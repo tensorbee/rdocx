@@ -5044,6 +5044,14 @@ status accompany output claims. Python requires current wheel member and origin
 proofs, strict typing and stubtest. CLI requires safe publication and help tests.
 WASM, deterministic hashes and affected verified archives remain separate gates.
 
+### Copied comment namespace lifetime
+
+The existing document aggregate f382_copied_comment_namespace_lifetime contains24named consumer and lifecycle rows. Its inherited-root positive is paired with an actually locally closed donor. Both require qualified raw/model ids, full111 physical ownership, real owner-local relationships and payload before import. Actual temporary buffers before and after numbering patch distinguish empty and nonidentity maps. Alias, shadow, foreign-lookalike, opaque, populated-host, repeated, rich and template cases retain qualified relationship and local-anchor policy through saved/reopened graphs. The template branch fixture uses a real operation and lineage for actual Source and Bytes calls, with provisional results kept distinct from final public rendering.
+
+The lower f382_comment_namespace_publication_paths aggregate has ten named rows covering ordinary, modeled empty and revision-only preserved hyperlinks, actual Field emission, inherited fallback occupancy and scope restoration on success, error and unwind. The late Native control first proves a loaded host with a foreign fixed writer prefix saves its retained comment bytes unchanged. It then requires the exact existing publication InvalidValue after observed candidate entry/temporary progress, with original package, model, identifiers, nonempty revisions and owned/held state unchanged. An earlier admission or setup error is not that late observation.
+
+Four installed test_fragment_comment_namespace_lifetime nodes read five additive Native-qualified external-hyperlink companion files, with exact owner-local type, External mode and literal URL assertions. The original internal-target Native inputs and payload-part graph observations remain immutable. Companion donor load/import/save/reopen and companion late-host baseline/refusal/atomicity must qualify through Native before installed use. The four donor topologies and full111 ownership, anchors, qualified ids and namespace state stay the same. They compare public insertion return/default/refusal behavior, held and fresh handles, real qualified own graphs, source preservation and save/reopen. Meaningful compiled mutation sensitivity, scoped source checks and independent clean microscope remain required. These internal observations do not replace final SDK, Word, full binding/typing, Source/performance or immutable hash qualification.
+
 ## Word live-story and page-authoring controls
 
 Section controls compare inherited resolved geometry without cloned story

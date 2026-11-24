@@ -5953,3 +5953,98 @@ fn template_default_copy_is_reserved_against_actual_word_input() {
     }
     assert!(copied > 0);
 }
+
+#[cfg(test)]
+pub(crate) fn f382_import_repeated_comment_fixture(
+    original: &Document,
+    source_branch: bool,
+) -> Result<(Document, TemplateProgram)> {
+    // This is the real operation/lineage setup used by render_grammar, bounded
+    // to the body-and-comment fixture. It supplies no synthetic Source owner.
+    let data = Value::Null;
+    let records = original.template_word_record_inputs();
+    let mut paragraphs = Vec::new();
+    crate::document::visit_body_paragraphs(&original.document.body.content, false, &mut |p| {
+        paragraphs.push(p);
+    });
+    let mut raw = records.records();
+    if let Some(comments) = &original.comments {
+        raw.extend(comments.extra_xml.iter().map(|(_, bytes)| bytes.as_slice()));
+        for comment in &comments.comments {
+            paragraphs.extend(comment.paragraphs.iter());
+            raw.extend(comment.extra_xml.iter().map(|(_, bytes)| bytes.as_slice()));
+        }
+    }
+    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        original
+            .package
+            .parts
+            .iter()
+            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+            .collect(),
+        paragraphs,
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        raw,
+        &data,
+    )?;
+    let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(original);
+    lineage.records = Some(&records);
+    let mut evaluation = TemplateEvaluation {
+        data: &data,
+        operation,
+        lineage,
+        sources: Default::default(),
+        versioned: true,
+        occurrence: 0,
+        callback_locations: None,
+        identity_state: None,
+        formatter: None,
+    };
+    let programs = candidate.template_programs_scoped(
+        &mut evaluation.operation,
+        &evaluation.lineage,
+        &mut evaluation.sources,
+    )?;
+    let body = programs
+        .iter()
+        .find(|program| program.story.kind() == crate::StoryKind::Body)
+        .ok_or_else(|| template_error("F382 fixture has no actual body program"))?;
+    let item = body
+        .items
+        .first()
+        .ok_or_else(|| template_error("F382 fixture has no selected paragraph"))?;
+    let selected = if source_branch {
+        let parent = body
+            .source
+            .as_ref()
+            .ok_or_else(|| template_error("F382 fixture has no actual Source"))?;
+        let selected = evaluation.operation.compose_sources(&[(
+            Some(parent.as_ref()),
+            item.range.start - body.ranges[0].start..item.range.end - body.ranges[0].start,
+            &[],
+        )])?;
+        let selected = evaluation
+            .operation
+            .close_source_namespaces(selected, &item.scope)?;
+        crate::document::TemplateFragmentSelection::Source(Box::new(selected))
+    } else {
+        crate::document::TemplateFragmentSelection::Bytes(
+            crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?,
+        )
+    };
+    let mut copied_stories = Vec::new();
+    let mut pending_drawings = HashSet::new();
+    let imported = candidate.template_import_repeated_blocks(
+        body,
+        selected,
+        true,
+        &mut copied_stories,
+        &mut pending_drawings,
+        &mut evaluation,
+    )?;
+    // Return the actual owning candidate and provisional imported program.
+    // The document aggregate inspects both. This is not final publication.
+    Ok((candidate, imported))
+}

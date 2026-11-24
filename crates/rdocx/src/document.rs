@@ -59027,6 +59027,1528 @@ fn annotate_undrawable_images(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn f382_copied_comment_namespace_lifetime() {
+        const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        const COMMENTS: &str = "/word/comments.xml";
+        const PUBLIC_URL: &str = "https://example.test/F382-comment";
+        const PUBLIC_HOST_URL: &str = "https://example.test/F382-host";
+        fn retain_public_input(label: &str, bytes: &[u8]) {
+            if let Some(directory) = std::env::var_os("F382_NATIVE_FIXTURE_DIR") {
+                let path = std::path::Path::new(&directory).join(format!("PY-{label}.docx"));
+                if path.exists() {
+                    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+                } else {
+                    let mut file = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(path)
+                        .unwrap();
+                    std::io::Write::write_all(&mut file, bytes).unwrap();
+                }
+            }
+        }
+        fn written(package: &OpcPackage) -> Vec<u8> {
+            let mut output = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut output).unwrap();
+            output.into_inner()
+        }
+        fn ids(xml: &[u8], owner: Option<&str>) -> Vec<Option<String>> {
+            let mut reader = NsReader::from_reader(xml);
+            let mut output = Vec::new();
+            let mut current_comment = None;
+            let mut buffer = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element)
+                        if element.local_name().as_ref() == b"comment"
+                            && matches!(reader.resolver().resolve_element(element.name()).0,
+                            ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()) =>
+                    {
+                        current_comment = element.attributes().map(|a| a.unwrap()).find_map(|attribute| {
+                            let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                            (local.as_ref() == b"id" && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()))
+                                .then(|| attribute.decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, element.decoder()).unwrap().into_owned())
+                        });
+                    }
+                    Event::End(element) if element.local_name().as_ref() == b"comment" => {
+                        current_comment = None;
+                    }
+                    Event::Start(element) | Event::Empty(element)
+                        if element.local_name().as_ref() == b"hyperlink"
+                            && owner.is_none_or(|id| current_comment.as_deref() == Some(id))
+                            && matches!(reader.resolver().resolve_element(element.name()).0,
+                                ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()) =>
+                    {
+                        let id = element.attributes().map(|a| a.unwrap()).find_map(|attribute| {
+                            let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                            (local.as_ref() == b"id"
+                                && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == R.as_bytes()))
+                                .then(|| attribute.decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, element.decoder()).unwrap().into_owned())
+                        });
+                        output.push(id);
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            output
+        }
+        fn markers(xml: &[u8]) -> Vec<(String, String)> {
+            let mut reader = NsReader::from_reader(xml);
+            let mut output = Vec::new();
+            let mut buffer = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element)
+                        if matches!(reader.resolver().resolve_element(element.name()).0,
+                            ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes())
+                            && matches!(
+                                element.local_name().as_ref(),
+                                b"commentRangeStart" | b"commentRangeEnd" | b"commentReference"
+                            ) =>
+                    {
+                        let id = element.attributes().map(|a| a.unwrap()).find_map(|attribute| {
+                            let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                            (local.as_ref() == b"id" && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()))
+                                .then(|| attribute.decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, element.decoder()).unwrap().into_owned())
+                        }).expect("qualified comment marker id");
+                        output.push((
+                            String::from_utf8(element.local_name().as_ref().to_vec()).unwrap(),
+                            id,
+                        ));
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            output
+        }
+        fn bookmark_names(xml: &[u8]) -> Vec<String> {
+            let mut reader = NsReader::from_reader(xml);
+            let mut buffer = Vec::new();
+            let mut result = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element)
+                        if element.local_name().as_ref() == b"bookmarkStart"
+                            && matches!(reader.resolver().resolve_element(element.name()).0,
+                                ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()) =>
+                    {
+                        for attribute in element.attributes().map(|a| a.unwrap()) {
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if local.as_ref() == b"name"
+                                && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes())
+                            {
+                                result.push(
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            result
+        }
+        fn verify(package: &OpcPackage, stage: &str, label: &str, external: bool) {
+            let xml = package.get_part(COMMENTS).unwrap();
+            println!("F382 {label} {stage} XML {}", String::from_utf8_lossy(xml));
+            let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();
+            let expected_comments = if label == "G-POPULATED" && !stage.ends_with("donor") {
+                2
+            } else {
+                1
+            };
+            assert_eq!(
+                model.comments.len(),
+                expected_comments,
+                "{label} {stage} actual comment owners"
+            );
+            let selected = model
+                .comments
+                .iter()
+                .find(|comment| {
+                    comment.paragraphs.iter().any(|p| {
+                        p.hyperlinks
+                            .iter()
+                            .any(|h| h.tooltip.as_deref() == Some("F382-relationship"))
+                    })
+                })
+                .unwrap();
+            let comment_id = selected.id.to_string();
+            assert_eq!(
+                markers(package.get_part("/word/document.xml").unwrap())
+                    .into_iter()
+                    .filter(|(_, id)| id == &comment_id)
+                    .collect::<Vec<_>>(),
+                [
+                    ("commentRangeStart".into(), comment_id.clone()),
+                    ("commentRangeEnd".into(), comment_id.clone()),
+                    ("commentReference".into(), comment_id.clone()),
+                ],
+                "{label} {stage} full111 owner linkage"
+            );
+            let links = &selected.paragraphs[0].hyperlinks;
+            assert_eq!(links.len(), 2, "{label} {stage} actual link multiplicity");
+            assert_eq!(links[0].tooltip.as_deref(), Some("F382-relationship"));
+            assert_eq!(links[1].tooltip.as_deref(), Some("F382-local"));
+            assert_eq!(
+                links[0].anchor.as_deref(),
+                Some("Mark"),
+                "F348 qualified-id anchor policy"
+            );
+            let expected_local = if matches!(stage, "generated-donor" | "normalized-donor") {
+                "Mark"
+            } else {
+                "MailMerge1"
+            };
+            assert_eq!(
+                bookmark_names(package.get_part("/word/document.xml").unwrap()),
+                [expected_local],
+                "{label} {stage} actual qualified body target"
+            );
+            assert_eq!(
+                links[1].anchor.as_deref(),
+                Some(expected_local),
+                "F348 local-only anchor follows copied target"
+            );
+            let raw_ids = ids(xml, Some(&comment_id));
+            assert_eq!(raw_ids.len(), 2, "{label} {stage} qualified Word links");
+            assert_eq!(
+                raw_ids[0], links[0].rel_id,
+                "{label} {stage} raw/model relationship agreement"
+            );
+            let id = links[0]
+                .rel_id
+                .as_deref()
+                .expect("qualified Relationship id must survive");
+            assert_eq!(raw_ids[1], None);
+            assert_eq!(links[1].rel_id, None);
+            let relationship = package
+                .get_part_rels(COMMENTS)
+                .unwrap()
+                .get_by_id(id)
+                .unwrap();
+            assert_eq!(relationship.rel_type, rel_types::HYPERLINK);
+            if external {
+                assert_eq!(relationship.target_mode.as_deref(), Some("External"));
+                assert_eq!(relationship.target, PUBLIC_URL);
+                assert_eq!(
+                    package
+                        .get_part_rels(COMMENTS)
+                        .unwrap()
+                        .items
+                        .iter()
+                        .filter(|edge| edge.id == id)
+                        .count(),
+                    1
+                );
+            } else {
+                assert_eq!(relationship.target_mode, None);
+                let target = OpcPackage::resolve_rel_target(COMMENTS, &relationship.target);
+                assert_eq!(
+                    package.get_part(&target).unwrap(),
+                    b"<target owner='F382-comment'/>"
+                );
+            }
+            if label == "G-SHADOW" {
+                assert!(
+                    selected
+                        .extra_attributes
+                        .iter()
+                        .any(|(name, value)| name == "xmlns:r" && value == "urn:foreign"),
+                    "the actual comment-local shadow must survive root declaration closure"
+                );
+            }
+            if label == "G-FOREIGN" {
+                assert!(
+                    links[0]
+                        .extra_attributes
+                        .iter()
+                        .any(|(name, value)| name == "r:id" && value == "foreign-id"),
+                    "foreign id remains opaque"
+                );
+            }
+            if matches!(label, "G-OPAQUE" | "G-POPULATED") {
+                assert!(
+                    selected
+                        .extra_attributes
+                        .iter()
+                        .any(|(name, value)| name == "x:flag" && value == "x:item")
+                );
+                assert!(
+                    selected.extra_xml.iter().any(|(_, raw)| raw.as_slice()
+                        == b"<x:opaque x:qname='x:item'><x:kept/></x:opaque>")
+                );
+                assert!(
+                    selected
+                        .extra_xml
+                        .iter()
+                        .any(|(_, raw)| raw.as_slice() == b"<unprefixed/>")
+                );
+                if !stage.ends_with("donor") {
+                    assert!(
+                        selected
+                            .extra_attributes
+                            .iter()
+                            .any(|(name, value)| name == "xmlns:x" && value == "urn:F382-source")
+                    );
+                    assert!(
+                        selected
+                            .extra_attributes
+                            .iter()
+                            .any(|(name, value)| name == "xmlns" && value.is_empty()),
+                        "source empty default stays empty in a populated host"
+                    );
+                    assert!(
+                        !selected
+                            .extra_attributes
+                            .iter()
+                            .any(|(name, _)| matches!(name.as_str(), "mc:Ignorable" | "data-root"))
+                    );
+                }
+            }
+        }
+        fn install_numbering(package: &mut OpcPackage, number: u32, format: &str, text: &str) {
+            package.set_part("/word/numbering.xml", format!(r#"<w:numbering xmlns:w="{W_NS}"><w:abstractNum w:abstractNumId="{number}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="{format}"/><w:lvlText w:val="{text}"/></w:lvl></w:abstractNum><w:num w:numId="{number}"><w:abstractNumId w:val="{number}"/></w:num></w:numbering>"#).into_bytes());
+            package.content_types.add_override(
+                "/word/numbering.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+            );
+            let rels = package.get_or_create_part_rels("/word/document.xml");
+            rels.items
+                .retain(|edge| edge.rel_type != rel_types::NUMBERING);
+            rels.add_with_id("rIdF382numbering", rel_types::NUMBERING, "numbering.xml");
+        }
+        fn num_ids(xml: &[u8]) -> Vec<u32> {
+            let mut reader = NsReader::from_reader(xml);
+            let mut buffer = Vec::new();
+            let mut result = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element)
+                        if element.local_name().as_ref() == b"numId"
+                            && matches!(reader.resolver().resolve_element(element.name()).0, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()) =>
+                    {
+                        for attribute in element.attributes().map(|a| a.unwrap()) {
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if local.as_ref() == b"val"
+                                && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes())
+                            {
+                                result.push(
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .parse()
+                                        .unwrap(),
+                                );
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            result
+        }
+        fn fixture(label: &str, local: bool, external: bool) -> (Document, Vec<u8>) {
+            let mut seed = Document::new();
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:bookmarkStart w:id="7" w:name="Mark"/><w:r><w:t>selected</w:t></w:r><w:bookmarkEnd w:id="7"/><w:commentRangeStart w:id="1"/><w:r><w:t>commented</w:t></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes());
+            let local_declaration = if local {
+                format!(r#" xmlns:r="{R}""#)
+            } else {
+                String::new()
+            };
+            package.set_part(COMMENTS, format!(r#"<w:comments xmlns:w="{W_NS}" xmlns:r="{R}"><w:comment w:id="1" w:author="F382"><w:p><w:hyperlink{local_declaration} r:id="rIdF382" w:anchor="Mark" w:tooltip="F382-relationship"><w:r><w:t>relationship-label</w:t></w:r></w:hyperlink><w:hyperlink w:anchor="Mark" w:tooltip="F382-local"><w:r><w:t>local-label</w:t></w:r></w:hyperlink></w:p></w:comment></w:comments>"#).into_bytes());
+            if matches!(label, "G-ALIAS" | "G-SHADOW" | "G-FOREIGN") {
+                let mut xml =
+                    String::from_utf8(package.get_part(COMMENTS).unwrap().to_vec()).unwrap();
+                if label == "G-SHADOW" {
+                    xml = xml.replacen(
+                        "w:author=\"F382\"",
+                        "w:author=\"F382\" xmlns:r=\"urn:foreign\"",
+                        1,
+                    );
+                    xml = xml.replacen(
+                        "<w:hyperlink r:id=",
+                        &format!("<w:hyperlink xmlns:rr=\"{R}\" rr:id="),
+                        1,
+                    );
+                } else {
+                    xml = xml.replacen(
+                        &format!("xmlns:r=\"{R}\""),
+                        &format!("xmlns:r=\"urn:foreign\" xmlns:rr=\"{R}\""),
+                        1,
+                    );
+                    xml = xml.replacen(" r:id=\"rIdF382\"", " rr:id=\"rIdF382\"", 1);
+                    if label == "G-FOREIGN" {
+                        xml = xml.replacen(
+                            " rr:id=\"rIdF382\"",
+                            " rr:id=\"rIdF382\" r:id=\"foreign-id\"",
+                            1,
+                        );
+                    }
+                }
+                package.set_part(COMMENTS, xml.into_bytes());
+            }
+            if matches!(label, "G-OPAQUE" | "G-POPULATED") {
+                let mut xml =
+                    String::from_utf8(package.get_part(COMMENTS).unwrap().to_vec()).unwrap();
+                xml = xml.replacen("<w:comments ", "<w:comments xmlns:x=\"urn:F382-source\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x\" data-root=\"source-only\" ", 1);
+                xml = xml.replacen(
+                    "w:author=\"F382\"",
+                    "w:author=\"F382\" x:flag=\"x:item\"",
+                    1,
+                );
+                xml = xml.replacen(
+                    "</w:comment>",
+                    "<x:opaque x:qname='x:item'><x:kept/></x:opaque><unprefixed/></w:comment>",
+                    1,
+                );
+                package.set_part(COMMENTS, xml.into_bytes());
+            }
+            package.content_types.add_override(
+                COMMENTS,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+            );
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .add_with_id("rIdF382comments", rel_types::COMMENTS, "comments.xml");
+            package.get_or_create_part_rels(COMMENTS).add_with_id(
+                "rIdF382",
+                rel_types::HYPERLINK,
+                "f382-target.xml",
+            );
+            if external {
+                let edge = package
+                    .get_or_create_part_rels(COMMENTS)
+                    .items
+                    .iter_mut()
+                    .find(|edge| edge.id == "rIdF382")
+                    .unwrap();
+                edge.target = PUBLIC_URL.into();
+                edge.target_mode = Some("External".into());
+            }
+            package.set_part(
+                "/word/f382-target.xml",
+                b"<target owner='F382-comment'/>".to_vec(),
+            );
+            package
+                .content_types
+                .add_override("/word/f382-target.xml", "application/xml");
+            if label == "G-NUMMAP" {
+                install_numbering(&mut package, 7, "decimal", "%1.");
+                for owner in ["/word/document.xml", COMMENTS] {
+                    let xml = String::from_utf8(package.get_part(owner).unwrap().to_vec()).unwrap();
+                    package.set_part(owner, xml.replacen("<w:p>", "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"7\"/></w:numPr></w:pPr>", 1).into_bytes());
+                }
+            }
+            verify(&package, "generated-donor", label, external);
+            let mut donor = Document::from_bytes(&written(&package)).unwrap();
+            let donor_before = donor.to_bytes().unwrap();
+            let normalized = OpcPackage::from_reader(std::io::Cursor::new(&donor_before)).unwrap();
+            verify(&normalized, "normalized-donor", label, external);
+            let source_comment = &donor.comments.as_deref().unwrap().comments[0];
+            assert_eq!(
+                source_comment.paragraphs[0].hyperlinks[0].rel_id.as_deref(),
+                Some("rIdF382")
+            );
+            let body = normalized.get_part("/word/document.xml").unwrap();
+            let body_model = rdocx_oxml::document::CT_Document::from_xml(body).unwrap();
+            assert_eq!(body_model.body.content.len(), 1);
+            assert_eq!(
+                markers(body),
+                [
+                    ("commentRangeStart".into(), "1".into()),
+                    ("commentRangeEnd".into(), "1".into()),
+                    ("commentReference".into(), "1".into()),
+                ],
+                "actual full111 qualified source event order"
+            );
+            if !external
+                && matches!(label, "G-ROOT" | "G-LOCAL" | "G-ALIAS" | "G-SHADOW")
+                && let Some(directory) = std::env::var_os("F382_NATIVE_FIXTURE_DIR")
+            {
+                std::fs::create_dir_all(&directory).unwrap();
+                let path = std::path::Path::new(&directory).join(format!("{label}.docx"));
+                if path.exists() {
+                    assert_eq!(
+                        std::fs::read(&path).unwrap(),
+                        donor_before,
+                        "frozen actual Native input must not be re-recorded"
+                    );
+                } else {
+                    let mut file = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&path)
+                        .unwrap();
+                    std::io::Write::write_all(&mut file, &donor_before).unwrap();
+                }
+            }
+            (donor, donor_before)
+        }
+        fn document_with_body(body: &str) -> Document {
+            let mut seed = Document::new();
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{body}<w:sectPr/></w:body></w:document>"#).into_bytes());
+            Document::from_bytes(&written(&package)).unwrap()
+        }
+        fn verify_active_copies(package: &OpcPackage, label: &str, targets: &[&str]) {
+            let body = package.get_part("/word/document.xml").unwrap();
+            assert_eq!(
+                bookmark_names(body),
+                targets,
+                "{label} exact final qualified bookmark names"
+            );
+            let events = markers(body);
+            assert_eq!(
+                events.len(),
+                targets.len() * 3,
+                "{label} complete full111 copies"
+            );
+            let xml = package.get_part(COMMENTS).unwrap();
+            println!(
+                "F382 {label} active-copy XML {}",
+                String::from_utf8_lossy(xml)
+            );
+            let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();
+            let mut seen = std::collections::BTreeSet::new();
+            for (events, local_target) in events.chunks_exact(3).zip(targets) {
+                assert_eq!(
+                    events
+                        .iter()
+                        .map(|(name, _)| name.as_str())
+                        .collect::<Vec<_>>(),
+                    ["commentRangeStart", "commentRangeEnd", "commentReference"]
+                );
+                assert!(events.iter().all(|(_, id)| id == &events[0].1));
+                assert!(
+                    seen.insert(events[0].1.clone()),
+                    "{label} distinct actual comment owners"
+                );
+                let id = events[0].1.parse::<i32>().unwrap();
+                let comment = model
+                    .comments
+                    .iter()
+                    .find(|comment| comment.id == id)
+                    .unwrap();
+                let links = &comment.paragraphs[0].hyperlinks;
+                assert_eq!(links.len(), 2);
+                assert_eq!(links[0].tooltip.as_deref(), Some("F382-relationship"));
+                assert_eq!(links[1].tooltip.as_deref(), Some("F382-local"));
+                assert_eq!(links[0].anchor.as_deref(), Some("Mark"));
+                assert_eq!(links[1].anchor.as_deref(), Some(*local_target));
+                let raw = ids(xml, Some(&events[0].1));
+                assert_eq!(raw, [links[0].rel_id.clone(), None]);
+                let id = links[0]
+                    .rel_id
+                    .as_deref()
+                    .expect("actual copied qualified Relationship id");
+                let edge = package
+                    .get_part_rels(COMMENTS)
+                    .unwrap()
+                    .get_by_id(id)
+                    .unwrap();
+                assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                assert_eq!(edge.target_mode, None);
+                assert_eq!(
+                    package
+                        .get_part(&OpcPackage::resolve_rel_target(COMMENTS, &edge.target))
+                        .unwrap(),
+                    b"<target owner='F382-comment'/>"
+                );
+            }
+        }
+        struct Recorder;
+        impl Drop for Recorder {
+            fn drop(&mut self) {
+                crate::field::F382_COMMENT_NUMBERING_BYTES.with(|record| {
+                    record.borrow_mut().take();
+                });
+            }
+        }
+        let mut failures = Vec::new();
+        for (label, local) in [
+            ("G-ROOT", false),
+            ("G-LOCAL", true),
+            ("G-ALIAS", false),
+            ("G-SHADOW", false),
+            ("G-FOREIGN", false),
+            ("G-OPAQUE", false),
+            ("G-POPULATED", false),
+            ("G-EMPTYMAP", false),
+            ("G-NUMMAP", false),
+            ("G-REPEAT", false),
+        ] {
+            let observation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (mut donor, donor_before) = fixture(label, local, false);
+                let start = donor.direct_body_item_location(0).unwrap().unwrap();
+                let fragment = DocumentFragment::from_range(
+                    &donor,
+                    &start,
+                    &ContentLocation::end(start.story().clone()),
+                    false,
+                )
+                .unwrap();
+                let mut host = Document::new();
+                host.add_paragraph("host-held");
+                if label == "G-POPULATED" {
+                    let mut host_package =
+                        OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap()))
+                            .unwrap();
+                    host_package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:commentRangeStart w:id="9"/><w:r><w:t>host-held</w:t></w:r><w:commentRangeEnd w:id="9"/><w:r><w:commentReference w:id="9"/></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes());
+                    host_package.set_part(COMMENTS, format!(r#"<w:comments xmlns:w="{W_NS}" xmlns="urn:F382-host-default" xmlns:r="urn:F382-host-r" xmlns:h="{R}" xmlns:x="urn:F382-host"><w:comment w:id="9" w:author="Host"><w:p><w:r><w:t>host-comment-kept</w:t></w:r></w:p><x:kept h:id="rIdHost"/></w:comment></w:comments>"#).into_bytes());
+                    host_package.content_types.add_override(COMMENTS, "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml");
+                    host_package
+                        .get_or_create_part_rels("/word/document.xml")
+                        .add_with_id("rIdHostComments", rel_types::COMMENTS, "comments.xml");
+                    host_package.get_or_create_part_rels(COMMENTS).add_with_id(
+                        "rIdHost",
+                        rel_types::HYPERLINK,
+                        "host-target.xml",
+                    );
+                    host_package
+                        .set_part("/word/host-target.xml", b"<target owner='host'/>".to_vec());
+                    host_package
+                        .content_types
+                        .add_override("/word/host-target.xml", "application/xml");
+                    host = Document::from_bytes(&written(&host_package)).unwrap();
+                }
+
+                if label == "G-NUMMAP" {
+                    let mut package =
+                        OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap()))
+                            .unwrap();
+                    install_numbering(&mut package, 1, "lowerRoman", "host.%1)");
+                    host = Document::from_bytes(&written(&package)).unwrap();
+                }
+                let held = host.direct_body_item_location(0).unwrap().unwrap();
+                let held_xml = host.paragraph_element_xml(&held).unwrap();
+                let mut recorder_off = host.clone_for_staging();
+                let off_destination = recorder_off.direct_body_item_location(0).unwrap().unwrap();
+                recorder_off
+                    .import_fragment(
+                        &off_destination,
+                        &fragment,
+                        FragmentConflictPolicy::reuse_equivalent(),
+                    )
+                    .unwrap();
+                let off_bytes = recorder_off.to_bytes().unwrap();
+                crate::field::F382_COMMENT_NUMBERING_BYTES.with(|record| {
+                    assert!(record.borrow().is_none());
+                    *record.borrow_mut() = Some(Vec::new());
+                });
+                let _guard = Recorder;
+                host.import_fragment(&held, &fragment, FragmentConflictPolicy::reuse_equivalent())
+                    .unwrap();
+                let recorded = crate::field::F382_COMMENT_NUMBERING_BYTES
+                    .with(|record| record.borrow_mut().take().unwrap());
+                assert_eq!(
+                    recorded.len(),
+                    1,
+                    "{label} actual temporary serialization producer"
+                );
+                for (before, after) in &recorded {
+                    println!(
+                        "F382 {label} temporary-before {}",
+                        String::from_utf8_lossy(before)
+                    );
+                    println!(
+                        "F382 {label} temporary-after {}",
+                        String::from_utf8_lossy(after)
+                    );
+                    if label == "G-NUMMAP" {
+                        assert_ne!(
+                            before, after,
+                            "actual nonidentity numbering map must patch this real temporary comment"
+                        );
+                        let old = num_ids(before);
+                        let new = num_ids(after);
+                        assert_eq!(old.len(), 1);
+                        assert_eq!(new.len(), 1);
+                        assert_ne!(
+                            old, new,
+                            "real numId values changed, not just declaration spelling"
+                        );
+                    } else {
+                        assert_eq!(before, after, "actual empty numbering map");
+                    }
+                }
+                let saved = host.to_bytes().unwrap();
+                assert_eq!(
+                    saved, off_bytes,
+                    "{label} recorder-on/off Result and output equivalence"
+                );
+                assert_eq!(
+                    donor.to_bytes().unwrap(),
+                    donor_before,
+                    "source remains unchanged"
+                );
+                // This public operation invalidates old positions. The retained model
+                // owner is compared through a fresh location after the inserted row.
+                let fresh = host.direct_body_item_location(1).unwrap().unwrap();
+                assert_eq!(host.paragraph_element_xml(&fresh).unwrap(), held_xml);
+                let saved_package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                verify(&saved_package, "saved-host", label, false);
+                if label == "G-POPULATED" {
+                    let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                        saved_package.get_part(COMMENTS).unwrap(),
+                    )
+                    .unwrap();
+                    let old = comments
+                        .comments
+                        .iter()
+                        .find(|comment| comment.id == 9)
+                        .unwrap();
+                    assert_eq!(old.author.as_deref(), Some("Host"));
+                    assert_eq!(old.paragraphs[0].text(), "host-comment-kept");
+                    assert_eq!(old.extra_xml[0].1.as_slice(), b"<x:kept h:id=\"rIdHost\"/>");
+                    let old_edge = saved_package
+                        .get_part_rels(COMMENTS)
+                        .unwrap()
+                        .get_by_id("rIdHost")
+                        .unwrap();
+                    assert_eq!(old_edge.rel_type, rel_types::HYPERLINK);
+                    assert_eq!(old_edge.target_mode, None);
+                    assert_eq!(
+                        saved_package
+                            .get_part(&OpcPackage::resolve_rel_target(COMMENTS, &old_edge.target))
+                            .unwrap(),
+                        b"<target owner='host'/>"
+                    );
+                }
+
+                if label == "G-NUMMAP" {
+                    let numbers = num_ids(saved_package.get_part(COMMENTS).unwrap());
+                    assert_eq!(numbers.len(), 1);
+                    let numbering = CT_Numbering::from_xml(
+                        saved_package.get_part("/word/numbering.xml").unwrap(),
+                    )
+                    .unwrap();
+                    let actual = numbering.get_abstract_num_for(numbers[0]).unwrap();
+                    assert_eq!(actual.levels[0].num_fmt, Some(ST_NumberFormat::Decimal));
+                    assert_eq!(actual.levels[0].lvl_text.as_deref(), Some("%1."));
+                }
+                if label == "G-REPEAT" {
+                    let second = host.direct_body_item_location(1).unwrap().unwrap();
+                    host.import_fragment(
+                        &second,
+                        &fragment,
+                        FragmentConflictPolicy::reuse_equivalent(),
+                    )
+                    .unwrap();
+                    let twice = host.to_bytes().unwrap();
+                    verify_active_copies(
+                        &OpcPackage::from_reader(std::io::Cursor::new(&twice)).unwrap(),
+                        label,
+                        &["MailMerge1", "MailMerge2"],
+                    );
+                    let mut reopened_twice = Document::from_bytes(&twice).unwrap();
+                    verify_active_copies(
+                        &OpcPackage::from_reader(std::io::Cursor::new(
+                            reopened_twice.to_bytes().unwrap(),
+                        ))
+                        .unwrap(),
+                        label,
+                        &["MailMerge1", "MailMerge2"],
+                    );
+                    assert_eq!(donor.to_bytes().unwrap(), donor_before);
+                    let held_after = host.direct_body_item_location(2).unwrap().unwrap();
+                    assert_eq!(host.paragraph_element_xml(&held_after).unwrap(), held_xml);
+                }
+                let mut reopened = Document::from_bytes(&saved).unwrap();
+                let reopened_package =
+                    OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap()))
+                        .unwrap();
+                verify(&reopened_package, "reopened-host", label, false);
+                println!("F382 {label} PASS");
+            }));
+            if observation.is_err() {
+                failures.push(label);
+            }
+        }
+        for label in ["R-SEPARATE", "R-SECTIONS", "R-REGIONS"] {
+            let observation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (mut donor, frozen) = fixture(label, false, false);
+                let body = if label == "R-REGIONS" {
+                    "<w:p><w:fldSimple w:instr=' MERGEFIELD TableStart:Items '><w:r><w:t>start</w:t></w:r></w:fldSimple></w:p><w:p><w:fldSimple w:instr=' MERGEFIELD Body '><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p><w:p><w:fldSimple w:instr=' MERGEFIELD TableEnd:Items '><w:r><w:t>end</w:t></w:r></w:fldSimple></w:p>"
+                } else {
+                    "<w:p><w:fldSimple w:instr=' MERGEFIELD Body '><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p>"
+                };
+                let mut host = document_with_body(body);
+                let host_before = host.to_bytes().unwrap();
+                let record = || crate::MailMergeRecord {
+                    values: BTreeMap::from([(
+                        "Body".into(),
+                        crate::MailMergeValue::Fragment(frozen.clone()),
+                    )]),
+                    ..Default::default()
+                };
+                let data = crate::MailMergeData {
+                    records: if label == "R-REGIONS" {
+                        vec![crate::MailMergeRecord {
+                            regions: BTreeMap::from([("Items".into(), vec![record(), record()])]),
+                            ..Default::default()
+                        }]
+                    } else {
+                        vec![record(), record()]
+                    },
+                    ..Default::default()
+                };
+                let mut outputs = if label == "R-SECTIONS" {
+                    vec![host.mail_merge_sections_rich(&data, None).unwrap()]
+                } else {
+                    host.mail_merge_rich(&data, None).unwrap()
+                };
+                assert_eq!(outputs.len(), if label == "R-SEPARATE" { 2 } else { 1 });
+                for output in &mut outputs {
+                    let saved = output.to_bytes().unwrap();
+                    let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                    let expected: &[&str] = if label == "R-SEPARATE" {
+                        &["MailMerge1"]
+                    } else if label == "R-SECTIONS" {
+                        &["MailMerge1", "MailMerge3"]
+                    } else {
+                        &["MailMerge2", "MailMerge4"]
+                    };
+                    verify_active_copies(&package, label, expected);
+                    let mut reopened = Document::from_bytes(&saved).unwrap();
+                    verify_active_copies(
+                        &OpcPackage::from_reader(std::io::Cursor::new(
+                            reopened.to_bytes().unwrap(),
+                        ))
+                        .unwrap(),
+                        label,
+                        expected,
+                    );
+                }
+                assert_eq!(donor.to_bytes().unwrap(), frozen);
+                assert_eq!(host.to_bytes().unwrap(), host_before);
+                println!("F382 {label} PASS");
+            }));
+            if observation.is_err() {
+                failures.push(label);
+            }
+        }
+        for (label, source_branch) in [("T-SOME", true), ("T-NONE", false)] {
+            let observation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (mut donor, frozen) = fixture(label, false, false);
+                let (candidate, imported) =
+                    crate::template::f382_import_repeated_comment_fixture(&donor, source_branch)
+                        .unwrap();
+                assert_eq!(
+                    imported.source.is_some(),
+                    source_branch,
+                    "{label} actual returned Source branch"
+                );
+                if let Some(source) = &imported.source {
+                    assert_eq!(
+                        source.as_bytes(),
+                        imported.raw.as_slice(),
+                        "actual returned same program bytes"
+                    );
+                }
+                println!(
+                    "F382 {label} imported actual program {}",
+                    String::from_utf8_lossy(&imported.raw)
+                );
+                let closed =
+                    close_content_fragment_namespaces(&imported.raw, &imported.scope).unwrap();
+                let events = markers(&closed);
+                assert_eq!(events.len(), 3, "{label} selected full111 returned owner");
+                assert!(events.iter().all(|(_, id)| id == &events[0].1));
+                let id = events[0].1.parse::<i32>().unwrap();
+                let comment = candidate
+                    .comments
+                    .as_deref()
+                    .unwrap()
+                    .comments
+                    .iter()
+                    .find(|comment| comment.id == id)
+                    .unwrap();
+                let links = &comment.paragraphs[0].hyperlinks;
+                assert_eq!(links.len(), 2);
+                assert_eq!(links[0].anchor.as_deref(), Some("Mark"));
+                assert_eq!(
+                    links[1].anchor.as_deref(),
+                    Some("Mark"),
+                    "first actual template copy keeps the selected name"
+                );
+                let id = links[0].rel_id.as_deref().expect("same real copied model retains qualified Relationship id before another reparse");
+                let edge = candidate
+                    .package
+                    .get_part_rels(COMMENTS)
+                    .unwrap()
+                    .get_by_id(id)
+                    .unwrap();
+                assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                assert_eq!(edge.target_mode, None);
+                assert_eq!(
+                    candidate
+                        .package
+                        .get_part(&OpcPackage::resolve_rel_target(COMMENTS, &edge.target))
+                        .unwrap(),
+                    b"<target owner='F382-comment'/>"
+                );
+                assert_eq!(donor.to_bytes().unwrap(), frozen);
+                println!(
+                    "F382 {label} PASS actual branch/candidate, provisional program not final publication"
+                );
+            }));
+            if observation.is_err() {
+                failures.push(label);
+            }
+        }
+        for label in ["T-LEGACY0", "T-LEGACY2", "T-GRAMMAR1", "T-FORMATTER"] {
+            let observation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (mut donor, frozen) = fixture(label, false, false);
+                let payload = serialize_content_fragment(Arc::unwrap_or_clone(Arc::clone(
+                    &donor.document.body.content[0],
+                )))
+                .unwrap();
+                let mut package = OpcPackage::from_reader(std::io::Cursor::new(&frozen)).unwrap();
+                let mut main = format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>"#).into_bytes();
+                main.extend_from_slice(&payload);
+                main.extend_from_slice(b"<w:p><w:r><w:t>{{ item }}</w:t></w:r></w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>");
+                package.set_part("/word/document.xml", main);
+                let template_input = written(&package);
+                let mut actual = Document::from_bytes(&template_input).unwrap();
+                let snapshot = actual.clone_for_staging();
+                let data = if label == "T-LEGACY0" {
+                    serde_json::json!({"items":[]})
+                } else {
+                    serde_json::json!({"items":["one","two"]})
+                };
+                let mut callbacks = Vec::new();
+                let count = if label == "T-FORMATTER" {
+                    actual
+                        .render_template_with_formatter(&data, &mut |context, value| {
+                            callbacks.push((context.path.to_owned(), context.occurrence));
+                            value.text.push('!');
+                            Ok(())
+                        })
+                        .unwrap()
+                } else if label == "T-GRAMMAR1" {
+                    actual.render_template_versioned(&data, 1).unwrap()
+                } else {
+                    actual.render_template(&data).unwrap()
+                };
+                assert_eq!(
+                    count,
+                    if label == "T-LEGACY0" { 0 } else { 2 },
+                    "{label} actual scalar/copy count"
+                );
+                if label == "T-FORMATTER" {
+                    assert_eq!(callbacks, [("item".into(), 0), ("item".into(), 1)]);
+                } else {
+                    assert!(callbacks.is_empty());
+                }
+                let saved = actual.to_bytes().unwrap();
+                let saved_package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                if label == "T-LEGACY0" {
+                    assert!(
+                        markers(saved_package.get_part("/word/document.xml").unwrap()).is_empty()
+                    );
+                    assert!(
+                        bookmark_names(saved_package.get_part("/word/document.xml").unwrap())
+                            .is_empty()
+                    );
+                    assert!(
+                        !String::from_utf8_lossy(
+                            saved_package.get_part("/word/document.xml").unwrap()
+                        )
+                        .contains("commented")
+                    );
+                } else {
+                    verify_active_copies(&saved_package, label, &["Mark", "MailMerge1"]);
+                    assert_eq!(
+                        actual.paragraph(1).unwrap().text(),
+                        if label == "T-FORMATTER" {
+                            "one!"
+                        } else {
+                            "one"
+                        }
+                    );
+                    assert_eq!(
+                        actual.paragraph(3).unwrap().text(),
+                        if label == "T-FORMATTER" {
+                            "two!"
+                        } else {
+                            "two"
+                        }
+                    );
+                    let mut reopened = Document::from_bytes(&saved).unwrap();
+                    verify_active_copies(
+                        &OpcPackage::from_reader(std::io::Cursor::new(
+                            reopened.to_bytes().unwrap(),
+                        ))
+                        .unwrap(),
+                        label,
+                        &["Mark", "MailMerge1"],
+                    );
+                }
+                let mut snapshot = snapshot;
+                assert_eq!(
+                    snapshot.to_bytes().unwrap(),
+                    Document::from_bytes(&template_input)
+                        .unwrap()
+                        .to_bytes()
+                        .unwrap(),
+                    "actual owned pre-publication snapshot remains unchanged"
+                );
+                assert_eq!(donor.to_bytes().unwrap(), frozen);
+                println!("F382 {label} PASS");
+            }));
+            if observation.is_err() {
+                failures.push(label);
+            }
+        }
+        for label in ["U-HELD", "U-UNRELATED", "U-ABSENT"] {
+            let observation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (mut donor, mut frozen) = if label == "U-ABSENT" {
+                    let mut plain =
+                        document_with_body("<w:p><w:r><w:t>no-comment-source</w:t></w:r></w:p>");
+                    let frozen = plain.to_bytes().unwrap();
+                    (plain, frozen)
+                } else {
+                    fixture(label, false, false)
+                };
+                if label == "U-UNRELATED" {
+                    let mut package =
+                        OpcPackage::from_reader(std::io::Cursor::new(&frozen)).unwrap();
+                    let xml =
+                        String::from_utf8(package.get_part(COMMENTS).unwrap().to_vec()).unwrap();
+                    package.set_part(COMMENTS, xml.replacen("</w:comments>", "<w:comment w:id=\"99\" w:author=\"Unselected\"><w:p><w:r><w:t>unselected-comment</w:t></w:r></w:p></w:comment></w:comments>", 1).into_bytes());
+                    package.set_part(
+                        "/word/source-unselected.xml",
+                        b"<unrelated owner='source'/>".to_vec(),
+                    );
+                    package
+                        .content_types
+                        .add_override("/word/source-unselected.xml", "application/xml");
+                    donor = Document::from_bytes(&written(&package)).unwrap();
+                    frozen = donor.to_bytes().unwrap();
+                    let comments = donor.comments.as_deref().unwrap();
+                    assert_eq!(
+                        comments
+                            .comments
+                            .iter()
+                            .find(|comment| comment.id == 1)
+                            .unwrap()
+                            .paragraphs[0]
+                            .hyperlinks[0]
+                            .rel_id
+                            .as_deref(),
+                        Some("rIdF382")
+                    );
+                    assert_eq!(
+                        comments
+                            .comments
+                            .iter()
+                            .find(|comment| comment.id == 99)
+                            .unwrap()
+                            .paragraphs[0]
+                            .text(),
+                        "unselected-comment"
+                    );
+                }
+                let source_location = donor.direct_body_item_location(0).unwrap().unwrap();
+                let source_held = donor.paragraph_element_xml(&source_location).unwrap();
+                let fragment = DocumentFragment::from_range(
+                    &donor,
+                    &source_location,
+                    &ContentLocation::end(source_location.story().clone()),
+                    false,
+                )
+                .unwrap();
+                let mut host = document_with_body("<w:p><w:r><w:t>host-held</w:t></w:r></w:p>");
+                host.package.set_part(
+                    "/word/host-unrelated.xml",
+                    b"<unrelated owner='host'/>".to_vec(),
+                );
+                host.package
+                    .content_types
+                    .add_override("/word/host-unrelated.xml", "application/xml");
+                let held = host.direct_body_item_location(0).unwrap().unwrap();
+                let host_held = host.paragraph_element_xml(&held).unwrap();
+                let host_before = host.to_bytes().unwrap();
+                let mut host_snapshot = host.clone_for_staging();
+                let mut donor_snapshot = donor.clone_for_staging();
+                host.import_fragment(&held, &fragment, FragmentConflictPolicy::reuse_equivalent())
+                    .unwrap();
+                let fresh = host.direct_body_item_location(1).unwrap().unwrap();
+                assert_eq!(host.paragraph_element_xml(&fresh).unwrap(), host_held);
+                assert_eq!(
+                    host_snapshot.paragraph_element_xml(&held).unwrap(),
+                    host_held
+                );
+                assert_eq!(
+                    donor.paragraph_element_xml(&source_location).unwrap(),
+                    source_held
+                );
+                assert_eq!(host_snapshot.to_bytes().unwrap(), host_before);
+                assert_eq!(donor_snapshot.to_bytes().unwrap(), frozen);
+                assert_eq!(donor.to_bytes().unwrap(), frozen);
+                let saved = host.to_bytes().unwrap();
+                let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                assert_eq!(
+                    package.get_part("/word/host-unrelated.xml").unwrap(),
+                    b"<unrelated owner='host'/>"
+                );
+                if label == "U-ABSENT" {
+                    assert!(host.comments.is_none());
+                    assert!(host.comments_part_name.is_none());
+                    assert!(package.get_part(COMMENTS).is_none());
+                    assert_eq!(host.paragraph(0).unwrap().text(), "no-comment-source");
+                } else {
+                    verify_active_copies(&package, label, &["MailMerge1"]);
+                    let mut reopened = Document::from_bytes(&saved).unwrap();
+                    verify_active_copies(
+                        &OpcPackage::from_reader(std::io::Cursor::new(
+                            reopened.to_bytes().unwrap(),
+                        ))
+                        .unwrap(),
+                        label,
+                        &["MailMerge1"],
+                    );
+                    if label == "U-UNRELATED" {
+                        let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                            package.get_part(COMMENTS).unwrap(),
+                        )
+                        .unwrap();
+                        assert_eq!(
+                            comments.comments.len(),
+                            1,
+                            "only selected comment is copied"
+                        );
+                        assert!(
+                            comments
+                                .comments
+                                .iter()
+                                .all(|comment| comment.author.as_deref() != Some("Unselected"))
+                        );
+                        assert!(package.get_part("/word/source-unselected.xml").is_none());
+                    }
+                }
+                println!(
+                    "F382 {label} PASS owned snapshots/fresh owners, no simultaneous mutable/immutable loan claim"
+                );
+            }));
+            if observation.is_err() {
+                failures.push(label);
+            }
+        }
+        let first_error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut observations = Vec::new();
+            for local in [false, true] {
+                let (donor, _) = fixture("E-FIRST", local, false);
+                let start = donor.direct_body_item_location(0).unwrap().unwrap();
+                let mut fragment = DocumentFragment::from_range(
+                    &donor,
+                    &start,
+                    &ContentLocation::end(start.story().clone()),
+                    false,
+                )
+                .unwrap();
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(&fragment.package)).unwrap();
+                let rels = package.get_part_rels_mut(COMMENTS).unwrap();
+                assert!(rels.get_by_id("rIdF382").is_some());
+                rels.items.retain(|edge| edge.id != "rIdF382");
+                fragment.package = written(&package);
+                let mut host =
+                    document_with_body("<w:p><w:r><w:t>first-error-held</w:t></w:r></w:p>");
+                let before = host.to_bytes().unwrap();
+                let document = Arc::clone(&host.document.value);
+                let identifiers = Arc::clone(&host.identifiers);
+                let destination = host.direct_body_item_location(0).unwrap().unwrap();
+                let held = host.paragraph_element_xml(&destination).unwrap();
+                let error = host
+                    .import_fragment(
+                        &destination,
+                        &fragment,
+                        FragmentConflictPolicy::reuse_equivalent(),
+                    )
+                    .unwrap_err();
+                let expected = Error::Other(
+                    "document fragment comment relationship rIdF382 is missing".into(),
+                )
+                .to_string();
+                assert_eq!(
+                    error.to_string(),
+                    expected,
+                    "actual old owning-relationship error precedes namespace work"
+                );
+                assert!(Arc::ptr_eq(&document, &host.document.value));
+                assert!(Arc::ptr_eq(&identifiers, &host.identifiers));
+                assert_eq!(host.paragraph_element_xml(&destination).unwrap(), held);
+                assert_eq!(host.to_bytes().unwrap(), before);
+                observations.push(error.to_string());
+            }
+            assert_eq!(
+                observations[0], observations[1],
+                "root/local first cause agreement"
+            );
+            println!("F382 E-FIRST PASS {observations:?}");
+        }));
+        if first_error.is_err() {
+            failures.push("E-FIRST");
+        }
+        for (label, local) in [
+            ("G-ROOT", false),
+            ("G-LOCAL", true),
+            ("G-ALIAS", false),
+            ("G-SHADOW", false),
+        ] {
+            let (mut donor, frozen) = fixture(label, local, true);
+            // The public constructor eagerly observes this same real owner graph.
+            donor.story_owner_snapshots().unwrap();
+            let original = std::env::var_os("F382_NATIVE_FIXTURE_DIR")
+                .map(|directory| std::path::Path::new(&directory).join(format!("{label}.docx")));
+            if let Some(path) = original {
+                let internal =
+                    OpcPackage::from_reader(std::io::Cursor::new(std::fs::read(path).unwrap()))
+                        .unwrap();
+                for owner in [COMMENTS, "/word/document.xml"] {
+                    assert_eq!(
+                        donor.package.get_part(owner).unwrap(),
+                        internal.get_part(owner).unwrap(),
+                        "external companion retains exact namespace and body topology"
+                    );
+                }
+            }
+            let start = donor.direct_body_item_location(0).unwrap().unwrap();
+            let fragment = DocumentFragment::from_range(
+                &donor,
+                &start,
+                &ContentLocation::end(start.story().clone()),
+                false,
+            )
+            .unwrap();
+            let mut host = Document::new();
+            host.add_paragraph("public-host-held");
+            let position = host.direct_body_item_location(0).unwrap().unwrap();
+            let held_xml = host.paragraph_element_xml(&position).unwrap();
+            crate::field::F382_COMMENT_NUMBERING_BYTES.with(|record| {
+                assert!(record.borrow().is_none());
+                *record.borrow_mut() = Some(Vec::new());
+            });
+            let _guard = Recorder;
+            host.import_fragment(
+                &position,
+                &fragment,
+                FragmentConflictPolicy::reuse_equivalent(),
+            )
+            .unwrap();
+            let recorded = crate::field::F382_COMMENT_NUMBERING_BYTES
+                .with(|record| record.borrow_mut().take().unwrap());
+            assert_eq!(recorded.len(), 1);
+            for (before, after) in recorded {
+                assert_eq!(
+                    before, after,
+                    "public companion actual empty-map temporary write"
+                );
+                let temporary = rdocx_oxml::comments::CT_Comments::from_xml(&before).unwrap();
+                assert_eq!(temporary.comments.len(), 1);
+                let comment = &temporary.comments[0];
+                assert_eq!(
+                    ids(&before, Some(&comment.id.to_string())),
+                    [comment.paragraphs[0].hyperlinks[0].rel_id.clone(), None]
+                );
+                assert!(comment.paragraphs[0].hyperlinks[0].rel_id.is_some());
+            }
+            let bytes = host.to_bytes().unwrap();
+            verify(
+                &OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap(),
+                "saved-host",
+                label,
+                true,
+            );
+            host.story_owner_snapshots().unwrap();
+            let fresh = host.direct_body_item_location(1).unwrap().unwrap();
+            assert_eq!(host.paragraph_element_xml(&fresh).unwrap(), held_xml);
+            let mut reopened = Document::from_bytes(&bytes).unwrap();
+            reopened.story_owner_snapshots().unwrap();
+            verify(
+                &OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap()))
+                    .unwrap(),
+                "reopened-host",
+                label,
+                true,
+            );
+            assert_eq!(donor.to_bytes().unwrap(), frozen);
+            retain_public_input(label, &frozen);
+            println!("F382 public companion {label} PASS");
+        }
+        for external in [false, true] {
+            let late_error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (mut donor, donor_before) = fixture("E-LATE", true, external);
+                let start = donor.direct_body_item_location(0).unwrap().unwrap();
+                let fragment = DocumentFragment::from_range(
+                    &donor,
+                    &start,
+                    &ContentLocation::end(start.story().clone()),
+                    false,
+                )
+                .unwrap();
+                let mut seed = Document::new();
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                        .unwrap();
+                package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:commentRangeStart w:id="9"/><w:r><w:t>late-host-held</w:t></w:r><w:ins w:id="41" w:author="Host" w:date="2026-11-24T00:00:00Z"><w:r><w:t>host-revision</w:t></w:r></w:ins><w:commentRangeEnd w:id="9"/><w:r><w:commentReference w:id="9"/></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes());
+                let host_comments = format!(r#"<d:comments xmlns:d="{W_NS}" xmlns:w="urn:F382-host-foreign" xmlns:h="{R}"><d:comment d:id="9" d:author="Host"><d:p><d:hyperlink h:id="rIdHost" d:tooltip="host-existing"><d:r><d:t>host-existing-link</d:t></d:r></d:hyperlink></d:p></d:comment></d:comments>"#).into_bytes();
+                package.set_part(COMMENTS, host_comments.clone());
+                package.content_types.add_override(
+                    COMMENTS,
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+                );
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .add_with_id("rIdHostComments", rel_types::COMMENTS, "comments.xml");
+                package.get_or_create_part_rels(COMMENTS).add_with_id(
+                    "rIdHost",
+                    rel_types::HYPERLINK,
+                    "host-late-target.xml",
+                );
+                if external {
+                    let edge = package
+                        .get_or_create_part_rels(COMMENTS)
+                        .items
+                        .iter_mut()
+                        .find(|edge| edge.id == "rIdHost")
+                        .unwrap();
+                    edge.target = PUBLIC_HOST_URL.into();
+                    edge.target_mode = Some("External".into());
+                }
+                package.set_part(
+                    "/word/host-late-target.xml",
+                    b"<target owner='late-host'/>".to_vec(),
+                );
+                package
+                    .content_types
+                    .add_override("/word/host-late-target.xml", "application/xml");
+                let mut host = Document::from_bytes(&written(&package)).unwrap();
+                let verify_host = |package: &OpcPackage| {
+                    let xml = package.get_part(COMMENTS).unwrap();
+                    assert_eq!(
+                        xml, host_comments,
+                        "real clean host preserves exact foreign preferred binding bytes"
+                    );
+                    assert_eq!(
+                        markers(package.get_part("/word/document.xml").unwrap()),
+                        [
+                            ("commentRangeStart".into(), "9".into()),
+                            ("commentRangeEnd".into(), "9".into()),
+                            ("commentReference".into(), "9".into())
+                        ]
+                    );
+                    assert_eq!(ids(xml, Some("9")), [Some("rIdHost".into())]);
+                    let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();
+                    assert_eq!(model.comments.len(), 1);
+                    assert_eq!(model.comments[0].id, 9);
+                    assert_eq!(
+                        model.comments[0].paragraphs[0].hyperlinks[0]
+                            .rel_id
+                            .as_deref(),
+                        Some("rIdHost")
+                    );
+                    let edge = package
+                        .get_part_rels(COMMENTS)
+                        .unwrap()
+                        .get_by_id("rIdHost")
+                        .unwrap();
+                    assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                    if external {
+                        assert_eq!(edge.target_mode.as_deref(), Some("External"));
+                        assert_eq!(edge.target, PUBLIC_HOST_URL);
+                        assert_eq!(
+                            package
+                                .get_part_rels(COMMENTS)
+                                .unwrap()
+                                .items
+                                .iter()
+                                .filter(|edge| edge.id == "rIdHost")
+                                .count(),
+                            1
+                        );
+                    } else {
+                        assert_eq!(edge.target_mode, None);
+                        assert_eq!(
+                            package
+                                .get_part(&OpcPackage::resolve_rel_target(COMMENTS, &edge.target))
+                                .unwrap(),
+                            b"<target owner='late-host'/>"
+                        );
+                    }
+                };
+                verify_host(&host.package);
+                let before = host.to_bytes().unwrap();
+                verify_host(&OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap());
+                if !external && let Some(directory) = std::env::var_os("F382_NATIVE_FIXTURE_DIR") {
+                    let path = std::path::Path::new(&directory).join("E-LATE-HOST.docx");
+                    if path.exists() {
+                        assert_eq!(std::fs::read(&path).unwrap(), before);
+                    } else {
+                        let mut file = std::fs::OpenOptions::new()
+                            .write(true)
+                            .create_new(true)
+                            .open(&path)
+                            .unwrap();
+                        std::io::Write::write_all(&mut file, &before).unwrap();
+                    }
+                }
+                assert!(
+                    !host.comments_dirty,
+                    "loaded host remains clean before the real import"
+                );
+                if external {
+                    host.story_owner_snapshots().unwrap();
+                    donor.story_owner_snapshots().unwrap();
+                }
+                let held = host.direct_body_item_location(0).unwrap().unwrap();
+                let held_xml = host.paragraph_element_xml(&held).unwrap();
+                let model = Arc::clone(&host.document.value);
+                let identifiers = Arc::clone(&host.identifiers);
+                let comments = Arc::clone(host.comments.as_ref().unwrap());
+                let package_parts = host.package.parts.clone();
+                let revision_snapshot = host
+                    .revisions()
+                    .iter()
+                    .map(|revision| {
+                        (
+                            revision.id(),
+                            revision.author().to_owned(),
+                            revision.timestamp().map(str::to_owned),
+                            format!("{:?}", revision.kind()),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(revision_snapshot.len(), 1);
+                assert_eq!(revision_snapshot[0].0, 41);
+                let mut owned_host_snapshot = host.clone_for_staging();
+                crate::field::F382_COMMENT_NUMBERING_BYTES.with(|record| {
+                    assert!(record.borrow().is_none());
+                    *record.borrow_mut() = Some(Vec::new());
+                });
+                let _guard = Recorder;
+                let error = host
+                    .import_fragment(&held, &fragment, FragmentConflictPolicy::reuse_equivalent())
+                    .unwrap_err();
+                let recorded = crate::field::F382_COMMENT_NUMBERING_BYTES
+                    .with(|record| record.borrow_mut().take().unwrap());
+                assert_eq!(
+                    recorded.len(),
+                    1,
+                    "actual candidate entry clone and temporary numbering stage precede the old output refusal"
+                );
+                for (before, after) in &recorded {
+                    println!(
+                        "F382 E-LATE temporary-before {}",
+                        String::from_utf8_lossy(before)
+                    );
+                    println!(
+                        "F382 E-LATE temporary-after {}",
+                        String::from_utf8_lossy(after)
+                    );
+                    assert_eq!(
+                        before, after,
+                        "ordinary empty map before old output failure"
+                    );
+                    let temporary = rdocx_oxml::comments::CT_Comments::from_xml(before).unwrap();
+                    assert_eq!(temporary.comments.len(), 1);
+                    let copied = &temporary.comments[0];
+                    assert_ne!(
+                        copied.id, 9,
+                        "actual new entry is distinct from the preserved host owner"
+                    );
+                    let relationship = copied.paragraphs[0].hyperlinks[0]
+                        .rel_id
+                        .clone()
+                        .expect("actual new temporary owner retains qualified relationship");
+                    assert_eq!(
+                        ids(before, Some(&copied.id.to_string())),
+                        [Some(relationship), None],
+                        "actual temporary raw/model qualified id agreement"
+                    );
+                }
+                let expected: Error = rdocx_oxml::OxmlError::InvalidValue(
+                "comments root: fixed writer prefix w has foreign namespace urn:F382-host-foreign"
+                    .into(),
+            )
+            .into();
+                assert_eq!(
+                    error.to_string(),
+                    expected.to_string(),
+                    "exact existing publication guard, not earlier admission or preflight"
+                );
+                assert!(Arc::ptr_eq(&model, &host.document.value));
+                assert!(Arc::ptr_eq(&identifiers, &host.identifiers));
+                assert!(Arc::ptr_eq(&comments, host.comments.as_ref().unwrap()));
+                assert_eq!(host.package.parts, package_parts);
+                assert!(!host.comments_dirty);
+                assert_eq!(
+                    host.revisions()
+                        .iter()
+                        .map(|revision| (
+                            revision.id(),
+                            revision.author().to_owned(),
+                            revision.timestamp().map(str::to_owned),
+                            format!("{:?}", revision.kind())
+                        ))
+                        .collect::<Vec<_>>(),
+                    revision_snapshot
+                );
+                assert_eq!(host.paragraph_element_xml(&held).unwrap(), held_xml);
+                assert_eq!(
+                    owned_host_snapshot.paragraph_element_xml(&held).unwrap(),
+                    held_xml
+                );
+                assert_eq!(owned_host_snapshot.to_bytes().unwrap(), before);
+                assert_eq!(host.to_bytes().unwrap(), before);
+                verify_host(&host.package);
+                assert_eq!(donor.to_bytes().unwrap(), donor_before);
+                if external {
+                    retain_public_input("E-LATE-HOST", &before);
+                    println!(
+                        "F382 public companion E-LATE PASS actual fixed-prefix output refusal after staged entry progress: {error}"
+                    );
+                } else {
+                    println!(
+                        "F382 E-LATE PASS actual fixed-prefix output refusal after staged entry progress: {error}"
+                    );
+                }
+            }));
+            if late_error.is_err() {
+                failures.push(if external { "public-E-LATE" } else { "E-LATE" });
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "F382 failed qualified rows: {failures:?}"
+        );
+    }
     #[test]
     fn fx363_registered_a1_fixture_keeps_exact_physical_source_context() {
         use sha2::{Digest, Sha256};

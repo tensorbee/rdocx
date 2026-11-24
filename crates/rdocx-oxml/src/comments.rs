@@ -501,6 +501,7 @@ fn write_comment<W: Write>(
     let mut id = itoa::Buffer::new();
     start.push_attribute(("w:id", id.format(comment.id)));
     push_preserved_attributes(&mut start, &comment.extra_attributes);
+    let _comment_scope = crate::text::emitted_binding_scope(&start, false, false)?;
     writer.write_event(Event::Start(start))?;
 
     write_raw_at(writer, &comment.extra_xml, 0)?;
@@ -615,6 +616,561 @@ fn write_raw_at<W: Write>(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn f382_comment_namespace_publication_paths() {
+        const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        fn raw_ids(xml: &[u8]) -> Vec<String> {
+            let mut reader = quick_xml::NsReader::from_reader(xml);
+            let mut buffer = Vec::new();
+            let mut result = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    quick_xml::events::Event::Start(element)
+                    | quick_xml::events::Event::Empty(element)
+                        if element.local_name().as_ref() == b"hyperlink" =>
+                    {
+                        for attribute in element.attributes().map(|a| a.unwrap()) {
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if local.as_ref() == b"id"
+                                && matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == R.as_bytes())
+                            {
+                                result.push(
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                        }
+                    }
+                    quick_xml::events::Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            result
+        }
+        fn shared_publishers() {
+            const W: &str = crate::namespace::W_NS;
+            const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+            // Each occupied prefix is actually used by a preserved root attribute.
+            // A namespace-only declaration may legitimately be omitted by RootAttributePlan.
+            let paragraph_xml = format!(
+                r#"<w:p xmlns:w="{W}" xmlns:r="urn:F382-r-shadow" xmlns:rr="{R}" xmlns:rdocxR="urn:F382-r0" xmlns:rdocxR1="urn:F382-r1" xmlns:rdocxW="urn:F382-w0" xmlns:rdocxW1="urn:F382-w1" w:rsidR="01020304" r:kept="keep-r" rdocxR:kept="keep-r0" rdocxR1:kept="keep-r1" rdocxW:kept="keep-w0" rdocxW1:kept="keep-w1"><q:hyperlink xmlns:q="{W}" xmlns:w="urn:F382-word-shadow" rr:id="rIdFirst"><q:r><q:t>first</q:t></q:r></q:hyperlink><w:hyperlink rr:id="rIdSibling"><w:r><w:t>sibling</w:t></w:r></w:hyperlink></w:p>"#
+            );
+            let paragraph = crate::text::CT_P::from_xml_fragment(paragraph_xml.as_bytes()).unwrap();
+            assert_eq!(paragraph.hyperlinks.len(), 2);
+            assert_eq!(paragraph.hyperlinks[0].rel_id.as_deref(), Some("rIdFirst"));
+            assert_eq!(
+                paragraph.hyperlinks[1].rel_id.as_deref(),
+                Some("rIdSibling")
+            );
+            assert_eq!(paragraph.text(), "firstsibling");
+            let mut writer = quick_xml::Writer::new(Vec::new());
+            let mut root = quick_xml::events::BytesStart::new("publisher");
+            root.push_attribute(("xmlns:w", W));
+            writer
+                .write_event(quick_xml::events::Event::Start(root.clone()))
+                .unwrap();
+            {
+                let _scope = crate::text::emitted_root_binding_scope(&root, 0, false).unwrap();
+                paragraph.to_xml(&mut writer).unwrap();
+            }
+            writer
+                .write_event(quick_xml::events::Event::End(
+                    quick_xml::events::BytesEnd::new("publisher"),
+                ))
+                .unwrap();
+            let standalone = writer.into_inner();
+            let body = crate::document::CT_Document::from_xml(
+                format!(
+                    r#"<w:document xmlns:w="{W}"><w:body>{paragraph_xml}</w:body></w:document>"#
+                )
+                .as_bytes(),
+            )
+            .unwrap()
+            .to_xml()
+            .unwrap();
+            let table = crate::document::CT_Document::from_xml(
+                format!(r#"<w:document xmlns:w="{W}"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{paragraph_xml}</w:tc></w:tr></w:tbl></w:body></w:document>"#).as_bytes()
+            ).unwrap().to_xml().unwrap();
+            let header = crate::header_footer::CT_HdrFtr::from_xml(
+                format!(r#"<w:hdr xmlns:w="{W}">{paragraph_xml}</w:hdr>"#).as_bytes(),
+            )
+            .unwrap()
+            .to_xml_header()
+            .unwrap();
+            let footer = crate::header_footer::CT_HdrFtr::from_xml(
+                format!(r#"<w:ftr xmlns:w="{W}">{paragraph_xml}</w:ftr>"#).as_bytes(),
+            )
+            .unwrap()
+            .to_xml_footer()
+            .unwrap();
+            let footnote = crate::footnotes::CT_Footnotes::from_xml(
+                format!(r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="2">{paragraph_xml}</w:footnote></w:footnotes>"#).as_bytes()
+            ).unwrap().to_xml_footnotes().unwrap();
+            let endnote = crate::footnotes::CT_Footnotes::from_xml(
+                format!(r#"<w:endnotes xmlns:w="{W}"><w:endnote w:id="2">{paragraph_xml}</w:endnote></w:endnotes>"#).as_bytes()
+            ).unwrap().to_xml_endnotes().unwrap();
+            for (label, output) in [
+                ("standalone", standalone),
+                ("body", body),
+                ("table", table),
+                ("header", header),
+                ("footer", footer),
+                ("footnote", footnote),
+                ("endnote", endnote),
+            ] {
+                oxml_core::xml::validate_strict_xml_1_0(&output).unwrap();
+                let mut reader = quick_xml::NsReader::from_reader(output.as_slice());
+                let mut buffer = Vec::new();
+                let mut starts = Vec::new();
+                let mut ends = Vec::new();
+                let mut ids = Vec::new();
+                let mut text = String::new();
+                let mut opaque = Vec::new();
+                loop {
+                    match reader.read_event_into(&mut buffer).unwrap() {
+                        quick_xml::events::Event::Start(element)
+                        | quick_xml::events::Event::Empty(element) => {
+                            let (namespace, local) =
+                                reader.resolver().resolve_element(element.name());
+                            let word = matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == W.as_bytes());
+                            let hyperlink = word && local.as_ref() == b"hyperlink";
+                            if hyperlink {
+                                starts.push(
+                                    String::from_utf8(element.name().as_ref().to_vec()).unwrap(),
+                                );
+                            }
+                            for attribute in
+                                element.attributes().map(|attribute| attribute.unwrap())
+                            {
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                let value = attribute
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        element.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned();
+                                if hyperlink && local.as_ref() == b"id" {
+                                    assert!(
+                                        matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == R.as_bytes()),
+                                        "{label} actual Relationship id namespace"
+                                    );
+                                    ids.push((
+                                        String::from_utf8(attribute.key.as_ref().to_vec()).unwrap(),
+                                        value.clone(),
+                                    ));
+                                }
+                                if word
+                                    && element.local_name().as_ref() == b"p"
+                                    && local.as_ref() == b"kept"
+                                {
+                                    let quick_xml::name::ResolveResult::Bound(
+                                        quick_xml::name::Namespace(uri),
+                                    ) = namespace
+                                    else {
+                                        panic!("{label} opaque attribute lost binding");
+                                    };
+                                    opaque.push((String::from_utf8(uri.to_vec()).unwrap(), value));
+                                }
+                            }
+                        }
+                        quick_xml::events::Event::End(element)
+                            if element.local_name().as_ref() == b"hyperlink" =>
+                        {
+                            let (namespace, _) = reader.resolver().resolve_element(element.name());
+                            assert!(
+                                matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == W.as_bytes()),
+                                "{label} actual close namespace"
+                            );
+                            ends.push(String::from_utf8(element.name().as_ref().to_vec()).unwrap());
+                        }
+                        quick_xml::events::Event::Text(value) => {
+                            text.push_str(&value.decode().unwrap())
+                        }
+                        quick_xml::events::Event::Eof => break,
+                        _ => {}
+                    }
+                    buffer.clear();
+                }
+                assert_eq!(
+                    starts,
+                    ["rdocxW2:hyperlink", "w:hyperlink"],
+                    "{label} collision and following sibling scope"
+                );
+                assert_eq!(ends, starts, "{label} retained exact start/end plan");
+                assert_eq!(
+                    ids,
+                    [
+                        ("rdocxR2:id".into(), "rIdFirst".into()),
+                        ("rdocxR2:id".into(), "rIdSibling".into())
+                    ],
+                    "{label} qualified own ids"
+                );
+                assert_eq!(text, "firstsibling", "{label} actual scalar/order");
+                opaque.sort();
+                let mut expected = vec![
+                    ("urn:F382-r-shadow".into(), "keep-r".into()),
+                    ("urn:F382-r0".into(), "keep-r0".into()),
+                    ("urn:F382-r1".into(), "keep-r1".into()),
+                    ("urn:F382-w0".into(), "keep-w0".into()),
+                    ("urn:F382-w1".into(), "keep-w1".into()),
+                ];
+                expected.sort();
+                assert_eq!(opaque, expected, "{label} real root attribute bindings");
+                println!("F382 subcase L-NONEMPTY publisher {label} PASS");
+            }
+        }
+        let mut failures = Vec::new();
+        let rows = [
+            (
+                "L-ROOT",
+                format!(r#"xmlns:r="{R}""#),
+                String::new(),
+                String::new(),
+                "r",
+                "<w:r><w:t>one</w:t></w:r>",
+                true,
+            ),
+            (
+                "L-LOCAL",
+                String::new(),
+                String::new(),
+                format!(r#"xmlns:r="{R}""#),
+                "r",
+                "<w:r><w:t>one</w:t></w:r>",
+                true,
+            ),
+            (
+                "L-ALIAS",
+                format!(r#"xmlns:rr="{R}" xmlns:r="urn:foreign""#),
+                String::new(),
+                String::new(),
+                "rr",
+                "<w:r><w:t>one</w:t></w:r>",
+                true,
+            ),
+            (
+                "L-SHADOW",
+                format!(r#"xmlns:r="{R}""#),
+                "xmlns:r=\"urn:foreign\"".into(),
+                format!(r#"xmlns:rr="{R}""#),
+                "rr",
+                "<w:r><w:t>one</w:t></w:r>",
+                true,
+            ),
+            (
+                "L-FOREIGN",
+                "xmlns:r=\"urn:foreign\"".into(),
+                String::new(),
+                String::new(),
+                "r",
+                "<w:r><w:t>one</w:t></w:r>",
+                false,
+            ),
+            (
+                "L-EMPTY",
+                format!(r#"xmlns:r="{R}""#),
+                String::new(),
+                String::new(),
+                "r",
+                "",
+                true,
+            ),
+            (
+                "L-NONEMPTY",
+                format!(r#"xmlns:r="{R}""#),
+                String::new(),
+                String::new(),
+                "r",
+                "<w:r><w:t>one</w:t></w:r><w:r><w:t>two</w:t></w:r>",
+                true,
+            ),
+            (
+                "L-PRESERVED",
+                format!(r#"xmlns:r="{R}" xmlns:x="urn:opaque""#),
+                String::new(),
+                String::new(),
+                "r",
+                "<w:ins w:id='7' w:author='F382'><w:r><w:t>revision</w:t></w:r></w:ins><x:opaque x:value='kept'/>",
+                true,
+            ),
+        ];
+        for (label, root, comment, hyperlink, prefix, payload, qualified) in rows {
+            let observation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let raw = format!(
+                    r#"<w:comments xmlns:w="{}" {root}><w:comment w:id="1" {comment}><w:p><w:hyperlink {hyperlink} {prefix}:id="rIdF382" w:tooltip="F382">{payload}</w:hyperlink><w:r><w:t>outside</w:t></w:r></w:p></w:comment></w:comments>"#,
+                    crate::namespace::W_NS
+                );
+                let mut parsed = super::CT_Comments::from_xml(raw.as_bytes()).unwrap();
+                if label == "L-EMPTY" {
+                    assert!(
+                        parsed.comments[0].paragraphs[0].hyperlinks.is_empty(),
+                        "zero-run source stays in the actual raw carrier"
+                    );
+                    assert_eq!(raw_ids(raw.as_bytes()), ["rIdF382"]);
+                    let paragraph = &mut parsed.comments[0].paragraphs[0];
+                    assert!(
+                        paragraph
+                            .extra_xml
+                            .iter()
+                            .any(|(_, raw)| String::from_utf8_lossy(raw).contains("hyperlink"))
+                    );
+                    let boundary = paragraph.runs.len();
+                    paragraph.hyperlinks.push(crate::text::HyperlinkSpan {
+                        rel_id: Some("rIdModeledEmpty".into()),
+                        anchor: None,
+                        tooltip: None,
+                        doc_location: None,
+                        run_start: boundary,
+                        run_end: boundary,
+                        extra_attributes: Vec::new(),
+                        extra_xml: Vec::new(),
+                        preserved_raw_before: None,
+                    });
+                    let output = parsed.to_xml().unwrap();
+                    println!("F382 {label} XML {}", String::from_utf8_lossy(&output));
+                    assert_eq!(raw_ids(&output), ["rIdF382", "rIdModeledEmpty"]);
+                    let again = super::CT_Comments::from_xml(&output).unwrap();
+                    assert_eq!(again.comments[0].paragraphs[0].text(), "outside");
+                    println!("F382 {label} PASS");
+                    return;
+                }
+                assert_eq!(
+                    parsed.comments[0].paragraphs[0].hyperlinks.len(),
+                    1,
+                    "{label} admitted hyperlink"
+                );
+                assert_eq!(
+                    parsed.comments[0].paragraphs[0].hyperlinks[0]
+                        .rel_id
+                        .as_deref(),
+                    qualified.then_some("rIdF382"),
+                    "{label} input qualified premise"
+                );
+                let output = parsed.to_xml().unwrap();
+                println!("F382 {label} XML {}", String::from_utf8_lossy(&output));
+                let again = super::CT_Comments::from_xml(&output).unwrap();
+                assert_eq!(
+                    again.comments[0].paragraphs[0].hyperlinks.len(),
+                    1,
+                    "{label} output hyperlink"
+                );
+                assert_eq!(
+                    again.comments[0].paragraphs[0].hyperlinks[0]
+                        .rel_id
+                        .as_deref(),
+                    qualified.then_some("rIdF382"),
+                    "{label} qualified id survives publication"
+                );
+                assert_eq!(
+                    again.comments[0].paragraphs[0].text(),
+                    parsed.comments[0].paragraphs[0].text(),
+                    "{label} scalar/order unchanged"
+                );
+                if label == "L-NONEMPTY" {
+                    shared_publishers();
+                }
+                if label == "L-PRESERVED" {
+                    assert!(
+                        parsed.comments[0].paragraphs[0].hyperlinks[0]
+                            .preserved_raw_before
+                            .is_some()
+                    );
+                    assert!(
+                        String::from_utf8_lossy(&output).contains("<x:opaque x:value='kept'/>")
+                    );
+                }
+                if !qualified {
+                    assert!(String::from_utf8_lossy(&output).contains("r:id=\"rIdF382\""));
+                }
+                if label == "L-ALIAS" {
+                    assert_eq!(raw.matches(" xmlns:r=\"urn:foreign\"").count(), 1);
+                    let alias_only = raw.replacen(" xmlns:r=\"urn:foreign\"", "", 1);
+                    let missing_preferred =
+                        super::CT_Comments::from_xml(alias_only.as_bytes()).unwrap();
+                    assert!(
+                        !missing_preferred
+                            .root_attributes
+                            .iter()
+                            .any(|(name, _)| name == "xmlns:r")
+                    );
+                    assert_eq!(
+                        missing_preferred.comments[0].paragraphs[0].hyperlinks[0]
+                            .rel_id
+                            .as_deref(),
+                        Some("rIdF382")
+                    );
+                    let output = missing_preferred.to_xml().unwrap();
+                    println!(
+                        "F382 subcase L-ALIAS missing-preferred XML {}",
+                        String::from_utf8_lossy(&output)
+                    );
+                    let again = super::CT_Comments::from_xml(&output).unwrap();
+                    let hyperlink = &again.comments[0].paragraphs[0].hyperlinks[0];
+                    assert_eq!(hyperlink.rel_id.as_deref(), Some("rIdF382"));
+                    assert!(
+                        hyperlink
+                            .extra_attributes
+                            .iter()
+                            .any(|(name, uri)| name == "xmlns:r" && uri == R),
+                        "actually absent preferred r receives its own emitted declaration"
+                    );
+                    assert_eq!(
+                        again.comments[0].paragraphs[0].text(),
+                        missing_preferred.comments[0].paragraphs[0].text()
+                    );
+                    println!("F382 subcase L-ALIAS missing-preferred PASS");
+                }
+                println!("F382 {label} PASS");
+            }));
+            if observation.is_err() {
+                failures.push(label);
+            }
+        }
+        let emission = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let raw = format!(
+                r#"<w:p xmlns:w="{}" xmlns:r="urn:foreign" xmlns:rdocxR="urn:occupied0" xmlns:rdocxR1="urn:occupied1" xmlns:rdocxW="urn:word-occupied0" xmlns:rdocxW1="urn:word-occupied1"><q:hyperlink xmlns:w="urn:word-shadow" xmlns:q="{}" xmlns:rr="{R}" rr:id="rIdF382"><q:r><q:t>field-emission</q:t></q:r></q:hyperlink><w:r><w:t>tail</w:t></w:r></w:p>"#,
+                crate::namespace::W_NS,
+                crate::namespace::W_NS
+            );
+            let paragraph = crate::text::CT_P::from_xml_fragment(raw.as_bytes()).unwrap();
+            assert_eq!(paragraph.hyperlinks[0].rel_id.as_deref(), Some("rIdF382"));
+            let mut work =
+                crate::text::WordOperationWork::model_fields(paragraph.writer_field_roots())
+                    .unwrap();
+            let emission = work.field_xml_emission();
+            let mut writer = quick_xml::Writer::new(Vec::new());
+            let mut root = quick_xml::events::BytesStart::new("w:comments");
+            root.push_attribute(("xmlns:w", crate::namespace::W_NS));
+            root.push_attribute(("xmlns:r", "urn:foreign"));
+            root.push_attribute(("xmlns:rdocxR", "urn:occupied0"));
+            root.push_attribute(("xmlns:rdocxR1", "urn:occupied1"));
+            root.push_attribute(("xmlns:rdocxW", "urn:word-occupied0"));
+            root.push_attribute(("xmlns:rdocxW1", "urn:word-occupied1"));
+            writer
+                .write_event(quick_xml::events::Event::Start(root.clone()))
+                .unwrap();
+            let _scope = crate::text::emitted_root_binding_scope(&root, 0, false).unwrap();
+            let mut comment = quick_xml::events::BytesStart::new("w:comment");
+            comment.push_attribute(("w:id", "1"));
+            writer
+                .write_event(quick_xml::events::Event::Start(comment))
+                .unwrap();
+            paragraph
+                .write_xml_core_in(
+                    &mut writer,
+                    None,
+                    crate::text::XmlWriteRole::Publication,
+                    None,
+                    &mut work,
+                    Some(&emission),
+                )
+                .unwrap();
+            writer
+                .write_event(quick_xml::events::Event::End(
+                    quick_xml::events::BytesEnd::new("w:comment"),
+                ))
+                .unwrap();
+            writer
+                .write_event(quick_xml::events::Event::End(
+                    quick_xml::events::BytesEnd::new("w:comments"),
+                ))
+                .unwrap();
+            let output = writer.into_inner();
+            println!("F382 L-EMISSION XML {}", String::from_utf8_lossy(&output));
+            oxml_core::xml::validate_strict_xml_1_0(&output).unwrap();
+            let again_comments = super::CT_Comments::from_xml(&output).unwrap();
+            let again = &again_comments.comments[0].paragraphs[0];
+            assert_eq!(again.hyperlinks[0].rel_id.as_deref(), Some("rIdF382"));
+            assert_eq!(again.text(), paragraph.text());
+            assert!(
+                String::from_utf8_lossy(&output).contains("rdocxR2:id=\"rIdF382\""),
+                "inherited fallback slots remain occupied"
+            );
+            assert!(
+                String::from_utf8_lossy(&output).contains("<rdocxW2:hyperlink "),
+                "actual inherited Word fallback slots stay occupied"
+            );
+            assert!(
+                String::from_utf8_lossy(&output).contains("</rdocxW2:hyperlink>"),
+                "the qualified Word close uses the same W2 start plan"
+            );
+            println!("F382 L-EMISSION PASS");
+        }));
+        if emission.is_err() {
+            failures.push("L-EMISSION");
+        }
+        let restoration = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            struct RefusingWriter;
+            impl std::io::Write for RefusingWriter {
+                fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                    Err(std::io::Error::other("F382 ordinary writer refusal"))
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            struct UnwindingWriter;
+            impl std::io::Write for UnwindingWriter {
+                fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                    panic!("F382 ordinary writer unwind")
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            let mut parent = quick_xml::events::BytesStart::new("host");
+            parent.push_attribute(("xmlns:r", "urn:parent"));
+            let mut physical_parent = quick_xml::Writer::new(Vec::new());
+            physical_parent
+                .write_event(quick_xml::events::Event::Start(parent.clone()))
+                .unwrap();
+            let _parent = crate::text::emitted_binding_scope(&parent, true, false).unwrap();
+            let before = crate::text::emitted_bindings()
+                .bindings()
+                .into_iter()
+                .map(|(a, b)| (a.to_owned(), b.to_owned()))
+                .collect::<Vec<_>>();
+            let parsed = super::CT_Comments::from_xml(format!(r#"<w:comments xmlns:w="{}"><w:comment w:id="1" xmlns:r="{R}"><w:p/></w:comment></w:comments>"#, crate::namespace::W_NS).as_bytes()).unwrap();
+            let comment = &parsed.comments[0];
+            super::write_comment(&mut quick_xml::Writer::new(Vec::new()), comment, None).unwrap();
+            assert!(
+                super::write_comment(&mut quick_xml::Writer::new(RefusingWriter), comment, None)
+                    .is_err()
+            );
+            assert!(
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::write_comment(
+                    &mut quick_xml::Writer::new(UnwindingWriter),
+                    comment,
+                    None
+                )))
+                .is_err()
+            );
+            let after = crate::text::emitted_bindings()
+                .bindings()
+                .into_iter()
+                .map(|(a, b)| (a.to_owned(), b.to_owned()))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                before, after,
+                "actual emitted scope restored after success, Err and unwind"
+            );
+            println!("F382 L-RESTORE PASS");
+        }));
+        if restoration.is_err() {
+            failures.push("L-RESTORE");
+        }
+        assert!(failures.is_empty(), "F382 lower failed rows: {failures:?}");
+    }
     #[test]
     fn issue434_comments_root_refuses_foreign_canonical_bindings() {
         for (prefix, namespace) in [("w", crate::namespace::W_NS), ("w14", super::W14_NS)] {

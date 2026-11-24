@@ -3314,6 +3314,8 @@ Fragment import keeps a main-part relationship id stable until the main story re
 
 Style import resolves a repeated style id to its first definition before the dependency closure. Equal first definitions add no copy. A different first definition adds one renamed copy, and that renamed copy is not a default. A later shadowed definition and its dependencies are ignored. Existing target duplicate style XML stays. Outside insertion default preservation, a source default whose id differs from the destination default still refuses as a second default.
 
+Selected ordinary comment entries carry missing namespace declarations from their source comments root in their existing attribute storage. Entry and descendant declarations keep precedence, including an explicit empty default scope when the source has none. Semantic root attributes and unselected root payload stay with that source part. The native importer owns this declaration-only transfer. The lower comments writer installs the actual emitted comment start as a child scope, and the shared hyperlink writer keeps one generated start plan through its matching close. Owning relationships and qualified-id anchor policy remain separate from lexical prefix selection.
+
 ## PowerPoint checked XML ownership
 
 The rpptx facade resolves checked XML against actual slide, layout or master

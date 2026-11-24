@@ -1250,6 +1250,7 @@ impl Document {
                     Error::Other("document fragment comment remap is incomplete".to_owned())
                 })?;
             let mut imported = source_comment.clone();
+            inherit_fragment_comment_namespace_declarations(&mut imported, &source.root_attributes);
             imported.id = new_id;
             for para_id in imported.paragraph_ids.iter_mut().flatten() {
                 *para_id = paragraph_remap.get(para_id).cloned().ok_or_else(|| {
@@ -2467,6 +2468,32 @@ fn validate_comment_date(date: Option<&str>) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+fn inherit_fragment_comment_namespace_declarations(
+    comment: &mut CT_Comment,
+    root_attributes: &[(String, String)],
+) {
+    for (name, value) in root_attributes {
+        if (name == "xmlns" || name.starts_with("xmlns:"))
+            && name != "xmlns:xml"
+            && !comment
+                .extra_attributes
+                .iter()
+                .any(|(local, _)| local == name)
+        {
+            comment.extra_attributes.push((name.clone(), value.clone()));
+        }
+    }
+    if !comment
+        .extra_attributes
+        .iter()
+        .any(|(name, _)| name == "xmlns")
+    {
+        comment
+            .extra_attributes
+            .push(("xmlns".into(), String::new()));
+    }
 }
 
 fn selected_fragment_comment_ids(

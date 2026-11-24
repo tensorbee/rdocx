@@ -1,5 +1,14 @@
 //! Pure evaluation of Word fields against an explicit document context.
 
+#[cfg(test)]
+type F382CommentNumberingPair = (Vec<u8>, Vec<u8>);
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static F382_COMMENT_NUMBERING_BYTES:
+        std::cell::RefCell<Option<Vec<F382CommentNumberingPair>>> = const { std::cell::RefCell::new(None) };
+}
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -6996,7 +7005,20 @@ fn import_fragment_content_with_state(
             let mut selected = CT_Comments::new();
             selected.comments.push(comment.clone());
             let mut xml = selected.to_xml()?;
+            #[cfg(test)]
+            let f382_before = F382_COMMENT_NUMBERING_BYTES
+                .with(|record| record.borrow().as_ref().map(|_| xml.clone()));
             patch_word_values(&mut xml, &[b"numId"], &numbering_values)?;
+            #[cfg(test)]
+            if let Some(before) = f382_before {
+                F382_COMMENT_NUMBERING_BYTES.with(|record| {
+                    record
+                        .borrow_mut()
+                        .as_mut()
+                        .expect("active F382 row")
+                        .push((before, xml.clone()));
+                });
+            }
             *comment = CT_Comments::from_xml(&xml)?.comments.remove(0);
         }
     }

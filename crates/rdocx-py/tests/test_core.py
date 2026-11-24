@@ -25928,3 +25928,151 @@ def test_row_boundary_native_fixtures_survive_python_resave(fixture_name):
     assert main_facts(reopened.to_bytes()) == native_facts
 
 # F375 TESTS-ONLY END.
+
+
+@pytest.mark.parametrize("case", ["G-ROOT", "G-LOCAL", "G-ALIAS", "G-SHADOW"])
+def test_fragment_comment_namespace_lifetime(case):
+    """Use the actual qualified Native input through installed General insertion."""
+    import os
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
+    directory = os.environ.get("F382_NATIVE_FIXTURE_DIR")
+    if directory is None:
+        raise RuntimeError("F382_NATIVE_FIXTURE_DIR must name the frozen qualified Native inputs")
+    frozen = (Path(directory) / f"PY-{case}.docx").read_bytes()
+    source = rdocx.Document.from_bytes(frozen)
+    held_source = source.paragraphs[0]
+    assert held_source.text == "selectedcommented"
+    assert len(source.comments) == 1
+    assert source.comments[0].author == "F382"
+    assert source.comments[0].anchor_text == "commented"
+    source_before = source.to_bytes()
+
+    def graph(data, copied):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            main = ET.fromstring(package.read("word/document.xml"))
+            comments = ET.fromstring(package.read("word/comments.xml"))
+            entries = comments.findall(f"{{{w}}}comment")
+            assert len(entries) == 1
+            entry = entries[0]
+            owner = entry.attrib[f"{{{w}}}id"]
+            markers = [
+                (element.tag.rsplit("}", 1)[-1], element.attrib[f"{{{w}}}id"])
+                for element in main.iter()
+                if element.tag in {f"{{{w}}}commentRangeStart", f"{{{w}}}commentRangeEnd", f"{{{w}}}commentReference"}
+            ]
+            assert markers == [("commentRangeStart", owner), ("commentRangeEnd", owner), ("commentReference", owner)]
+            links = list(entry.iter(f"{{{w}}}hyperlink"))
+            assert len(links) == 2
+            assert [element.get(f"{{{w}}}tooltip") for element in links] == ["F382-relationship", "F382-local"]
+            assert ["".join(element.itertext()) for element in links] == ["relationship-label", "local-label"]
+            assert links[0].get(f"{{{w}}}anchor") == "Mark"
+            assert links[1].get(f"{{{w}}}anchor") == ("MailMerge1" if copied else "Mark")
+            relationship_id = links[0].get(f"{{{r}}}id")
+            assert relationship_id is not None, "qualified Relationship id must survive"
+            assert links[1].get(f"{{{r}}}id") is None
+            relationships = ET.fromstring(package.read("word/_rels/comments.xml.rels"))
+            edges = [edge for edge in relationships.findall(f"{{{rel}}}Relationship") if edge.get("Id") == relationship_id]
+            assert len(edges) == 1
+            edge = edges[0]
+            assert edge.get("Type") == f"{r}/hyperlink"
+            assert edge.get("TargetMode") == "External"
+            assert edge.get("Target") == "https://example.test/F382-comment"
+            return tuple(markers), tuple(element.attrib for element in links), edge.attrib["Target"]
+
+    graph(frozen, False)
+    graph(source_before, False)
+
+    # The same host already qualified through Native E-LATE, not an early binding refusal.
+    late_frozen = (Path(directory) / "PY-E-LATE-HOST.docx").read_bytes()
+    late = rdocx.Document.from_bytes(late_frozen)
+    held_late_paragraph = late.paragraphs[0]
+    held_late_run = held_late_paragraph.runs[0]
+    late_text = held_late_paragraph.text
+    assert "late-host-held" in late_text
+    assert held_late_run.text == "late-host-held"
+
+    def late_graph(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            main = ET.fromstring(package.read("word/document.xml"))
+            comment_bytes = package.read("word/comments.xml")
+            comments = ET.fromstring(comment_bytes)
+            entries = comments.findall(f"{{{w}}}comment")
+            assert len(entries) == 1
+            assert entries[0].get(f"{{{w}}}id") == "9"
+            assert entries[0].get(f"{{{w}}}author") == "Host"
+            links = list(entries[0].iter(f"{{{w}}}hyperlink"))
+            assert len(links) == 1
+            assert links[0].get(f"{{{r}}}id") == "rIdHost"
+            assert "".join(links[0].itertext()) == "host-existing-link"
+            markers = [
+                (element.tag.rsplit("}", 1)[-1], element.get(f"{{{w}}}id"))
+                for element in main.iter()
+                if element.tag in {f"{{{w}}}commentRangeStart", f"{{{w}}}commentRangeEnd", f"{{{w}}}commentReference"}
+            ]
+            assert markers == [("commentRangeStart", "9"), ("commentRangeEnd", "9"), ("commentReference", "9")]
+            relationships = ET.fromstring(package.read("word/_rels/comments.xml.rels"))
+            edges = [edge for edge in relationships.findall(f"{{{rel}}}Relationship") if edge.get("Id") == "rIdHost"]
+            assert len(edges) == 1
+            assert edges[0].get("Type") == f"{r}/hyperlink"
+            assert edges[0].get("TargetMode") == "External"
+            assert edges[0].get("Target") == "https://example.test/F382-host"
+            return comment_bytes, tuple(markers), tuple(edges[0].attrib.items()), edges[0].attrib["Target"]
+
+    def revision_state(document):
+        return [(item.id, item.author, item.timestamp, item.kind, item.story, item.text) for item in document.revisions]
+
+    def comment_state(document):
+        return [(item.id, item.author, item.initials, item.date, item.text, item.parent_id, item.resolved, item.anchor_text) for item in document.comments]
+
+    late_before = late.to_bytes()
+    assert late_graph(late_before) == late_graph(late_frozen)
+    late_revisions = revision_state(late)
+    assert len(late_revisions) == 1
+    assert late_revisions[0][0] == 41
+    assert late_revisions[0][1] == "Host"
+    assert late_revisions[0][-1] == "host-revision"
+    late_comments = comment_state(late)
+    with pytest.raises(rdocx.XmlError) as error:
+        late.insert_document(source, at=0)
+    assert str(error.value) == (
+        "OXML parsing error: invalid value: comments root: fixed writer prefix w "
+        "has foreign namespace urn:F382-host-foreign"
+    )
+    assert late.to_bytes() == late_before
+    assert late_graph(late.to_bytes()) == late_graph(late_frozen)
+    assert revision_state(late) == late_revisions
+    assert comment_state(late) == late_comments
+    assert held_late_paragraph.text == late_text
+    assert held_late_run.text == "late-host-held"
+    assert held_source.text == "selectedcommented"
+    assert source.to_bytes() == source_before
+    destination = rdocx.Document()
+    destination.add_paragraph("host-held")
+    held_destination = destination.paragraphs[0]
+    before = destination.to_bytes()
+    assert destination.insert_document(rdocx.Document(), at=0) is None
+    assert destination.to_bytes() == before
+    assert held_destination.text == "host-held"
+    with pytest.raises(TypeError):
+        destination.insert_document(source, at=True)
+    assert destination.to_bytes() == before
+    assert held_destination.text == "host-held"
+    assert destination.insert_document(source, at=0) is None
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_destination.text
+    assert [paragraph.text for paragraph in destination.paragraphs] == ["selectedcommented", "host-held"]
+    assert len(destination.comments) == 1
+    assert destination.comments[0].anchor_text == "commented"
+    saved = destination.to_bytes()
+    expected = graph(saved, True)
+    reopened = rdocx.Document.from_bytes(saved)
+    assert graph(reopened.to_bytes(), True) == expected
+    assert reopened.comments[0].anchor_text == "commented"
+    assert held_source.text == "selectedcommented"
+    assert source.to_bytes() == source_before

@@ -506,6 +506,22 @@ pub(crate) fn emitted_bindings() -> EmittedBindingSnapshot {
 }
 
 impl EmittedBindingSnapshot {
+    fn namespace_for_parts(&self, stem: &str, suffix: &str) -> Option<&str> {
+        let mut next = self.0.as_deref();
+        while let Some(frame) = next {
+            if let Some((_, namespace)) = frame
+                .local
+                .iter()
+                .rev()
+                .find(|(prefix, _)| prefix.strip_prefix(stem) == Some(suffix))
+            {
+                return Some(namespace);
+            }
+            next = frame.parent.as_deref();
+        }
+        None
+    }
+
     pub(crate) fn has_foreign_word_binding(&self) -> bool {
         let mut next = self.0.as_deref();
         while let Some(frame) = next {
@@ -22449,7 +22465,7 @@ impl CT_P {
         }
 
         let mut current_hyperlink: Option<usize> = None;
-        let mut hyperlink_scope = None;
+        let mut hyperlink_scope: Option<(RootBindingScope, GeneratedWordName<'_>)> = None;
         let mut current_ruby: Option<usize> = None;
         let mut ruby_scope = None;
         let mut written_field_owner = None;
@@ -22484,24 +22500,16 @@ impl CT_P {
                     Some(work),
                     emission,
                 )?;
+                let plan = hyperlink_scope
+                    .as_ref()
+                    .expect("open hyperlink start plan")
+                    .1;
                 if let Some(emission) = emission {
-                    emission.write_word_end_planned(
-                        writer,
-                        safe_hyperlink_name(
-                            &self.hyperlinks[hyperlink_index],
-                            "w",
-                            "rdocxW",
-                            crate::namespace::W_NS,
-                            source_context,
-                            role,
-                        ),
-                        "hyperlink",
-                    )?;
+                    emission.write_word_end_planned(writer, plan, "hyperlink")?;
                 } else {
-                    writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-                        &self.hyperlinks[hyperlink_index],
-                        role,
-                        source_context,
+                    writer.write_event(Event::End(BytesEnd::new(format!(
+                        "{}:hyperlink",
+                        plan.render()
                     ))))?;
                 }
                 current_hyperlink = None;
@@ -22780,24 +22788,16 @@ impl CT_P {
                 Some(work),
                 emission,
             )?;
+            let plan = hyperlink_scope
+                .as_ref()
+                .expect("open hyperlink start plan")
+                .1;
             if let Some(emission) = emission {
-                emission.write_word_end_planned(
-                    writer,
-                    safe_hyperlink_name(
-                        &self.hyperlinks[hyperlink_index],
-                        "w",
-                        "rdocxW",
-                        crate::namespace::W_NS,
-                        source_context,
-                        role,
-                    ),
-                    "hyperlink",
-                )?;
+                emission.write_word_end_planned(writer, plan, "hyperlink")?;
             } else {
-                writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-                    &self.hyperlinks[hyperlink_index],
-                    role,
-                    source_context,
+                writer.write_event(Event::End(BytesEnd::new(format!(
+                    "{}:hyperlink",
+                    plan.render()
                 ))))?;
             }
         }
@@ -29920,7 +29920,7 @@ fn write_hyperlink_record<W: std::io::Write>(
     work: Option<&mut WordOperationWork>,
 ) -> Result<()> {
     let hyperlink = &boundary.hyperlinks[index];
-    let _scope = write_hyperlink_start_in(
+    let (_scope, plan) = write_hyperlink_start_in(
         writer,
         hyperlink,
         boundary.role,
@@ -29939,20 +29939,11 @@ fn write_hyperlink_record<W: std::io::Write>(
         boundary.emission,
     )?;
     if let Some(emission) = boundary.emission {
-        let plan = safe_hyperlink_name(
-            hyperlink,
-            "w",
-            "rdocxW",
-            crate::namespace::W_NS,
-            boundary.source_context,
-            boundary.role,
-        );
         emission.write_word_end_planned(writer, plan, "hyperlink")?;
     } else {
-        writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-            hyperlink,
-            boundary.role,
-            boundary.source_context,
+        writer.write_event(Event::End(BytesEnd::new(format!(
+            "{}:hyperlink",
+            plan.render()
         ))))?;
     }
     Ok(())
@@ -30002,13 +29993,13 @@ fn write_hyperlink_boundary<W: std::io::Write>(
     Ok(())
 }
 
-fn write_hyperlink_start_in<W: std::io::Write>(
+fn write_hyperlink_start_in<'a, W: std::io::Write>(
     writer: &mut Writer<W>,
-    hyperlink: &HyperlinkSpan,
+    hyperlink: &'a HyperlinkSpan,
     role: XmlWriteRole,
-    source_context: Option<&[(&str, &str)]>,
+    source_context: Option<&[(&'a str, &str)]>,
     emission: Option<&FieldXmlEmission>,
-) -> Result<RootBindingScope> {
+) -> Result<(RootBindingScope, GeneratedWordName<'a>)> {
     let word = safe_hyperlink_name(
         hyperlink,
         "w",
@@ -30042,42 +30033,7 @@ fn write_hyperlink_start_in<W: std::io::Write>(
     }
     let scope = emitted_binding_scope(element.element(), false, false)?;
     element.write(writer, false)?;
-    Ok(scope)
-}
-
-fn hyperlink_qname(
-    hyperlink: &HyperlinkSpan,
-    role: XmlWriteRole,
-    source_context: Option<&[(&str, &str)]>,
-) -> String {
-    let (prefix, _) = safe_hyperlink_prefix(
-        hyperlink,
-        "w",
-        "rdocxW",
-        crate::namespace::W_NS,
-        source_context,
-        role,
-    );
-    format!("{prefix}:hyperlink")
-}
-
-fn safe_hyperlink_prefix(
-    hyperlink: &HyperlinkSpan,
-    preferred: &str,
-    fallback: &str,
-    namespace: &str,
-    source_context: Option<&[(&str, &str)]>,
-    role: XmlWriteRole,
-) -> (String, bool) {
-    let plan = safe_hyperlink_name(
-        hyperlink,
-        preferred,
-        fallback,
-        namespace,
-        source_context,
-        role,
-    );
-    (plan.render(), plan.declaration)
+    Ok((scope, word))
 }
 
 fn safe_hyperlink_name<'a>(
@@ -30139,21 +30095,32 @@ fn safe_hyperlink_name<'a>(
         }
         unreachable!();
     }
-    match hyperlink
-        .extra_attributes
-        .iter()
-        .find(|(name, _)| name.strip_prefix("xmlns:") == Some(preferred))
-    {
-        None => {
+    let emitted = emitted_bindings();
+    let namespace_at = |stem: &str, suffix: &str| {
+        hyperlink
+            .extra_attributes
+            .iter()
+            .rev()
+            .find_map(|(name, value)| {
+                (name
+                    .strip_prefix("xmlns:")
+                    .and_then(|prefix| prefix.strip_prefix(stem))
+                    == Some(suffix))
+                .then_some(value.as_str())
+            })
+            .or_else(|| emitted.namespace_for_parts(stem, suffix))
+    };
+    match namespace_at(preferred, "") {
+        Some(value) if value == namespace => {
             return GeneratedWordName {
                 prefix: GeneratedWordPrefix::Existing(preferred),
                 declaration: false,
             };
         }
-        Some((_, value)) if value == namespace => {
+        None => {
             return GeneratedWordName {
                 prefix: GeneratedWordPrefix::Existing(preferred),
-                declaration: false,
+                declaration: true,
             };
         }
         Some(_) => {}
@@ -30165,18 +30132,14 @@ fn safe_hyperlink_name<'a>(
         } else {
             digits.format(suffix)
         };
-        if !hyperlink.extra_attributes.iter().any(|(name, _)| {
-            name.strip_prefix("xmlns:")
-                .and_then(|prefix| prefix.strip_prefix(fallback))
-                == Some(tail)
-        }) {
+        if namespace_at(fallback, tail).is_none() {
             return GeneratedWordName {
                 prefix: GeneratedWordPrefix::Fresh(fallback, suffix),
                 declaration: true,
             };
         }
     }
-    unreachable!("the finite attribute set cannot occupy every prefix")
+    unreachable!("the finite emitted scope cannot occupy every prefix")
 }
 
 fn shadowed_word_namespace(hyperlink: &HyperlinkSpan) -> Option<&str> {
@@ -31216,7 +31179,7 @@ fn write_empty_hyperlinks<W: std::io::Write>(
             && hyperlink.run_end == run_index
             && hyperlink.preserved_raw_before.is_none()
     }) {
-        let _hyperlink_scope =
+        let (_hyperlink_scope, plan) =
             write_hyperlink_start_in(writer, hyperlink, role, source_context, emission)?;
         write_hyperlink_boundary(
             writer,
@@ -31230,23 +31193,11 @@ fn write_empty_hyperlinks<W: std::io::Write>(
             emission,
         )?;
         if let Some(emission) = emission {
-            emission.write_word_end_planned(
-                writer,
-                safe_hyperlink_name(
-                    hyperlink,
-                    "w",
-                    "rdocxW",
-                    crate::namespace::W_NS,
-                    source_context,
-                    role,
-                ),
-                "hyperlink",
-            )?;
+            emission.write_word_end_planned(writer, plan, "hyperlink")?;
         } else {
-            writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-                hyperlink,
-                role,
-                source_context,
+            writer.write_event(Event::End(BytesEnd::new(format!(
+                "{}:hyperlink",
+                plan.render()
             ))))?;
         }
     }

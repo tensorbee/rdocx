@@ -368,12 +368,12 @@ output delta. Unknown harness delta blocks completion, not a baseline update.
 
 ## Implementation checklist
 
-- [ ] Independent contract review and explicit INT approval, current Base/ownership acknowledgment.
-- [ ] Freeze exact10lower/24Native and installed cases, actual predecessor premises/raw/model/own-edge evidence.
-- [ ] Localize declarations only at selected transfer, preserve temporary paths and actual root/local scope.
-- [ ] Use actual Publication bindings and stable paired start/end plans at every shared writer consumer, preserve Source role/budgets.
-- [ ] Fixed rows/installed lifecycle, meaningful restored mutants, scoped/HLD and independent0D0S0N microscope.
-- [ ] Normal prepare/integration, retain all final oracle/resource/native obligations and immutable evidence.
+- [x] Independent contract review and explicit INT approval, current Base/ownership acknowledgment.
+- [x] Freeze exact10lower/24Native and installed cases, actual predecessor premises/raw/model/own-edge evidence.
+- [x] Localize declarations only at selected transfer, preserve temporary paths and actual root/local scope.
+- [x] Use actual Publication bindings and stable paired start/end plans at every shared writer consumer, preserve Source role/budgets.
+- [x] Fixed rows/installed lifecycle, meaningful restored mutants, scoped/HLD and independent0D0S0N microscope.
+- [ ] INT integration and final sprint acceptance, retain all final oracle/resource/native obligations and immutable evidence.
 
 ## Open questions
 
@@ -452,3 +452,9 @@ Native must actually qualify the companion donor load and General import, and th
 ## Q-S961-INT-830, simplify the existing test recorder type
 
 Register under S96.1 F-X382. Strict all-target/all-feature Clippy reports type_complexity at field.rs:6 for the existing cfg(test) thread-local RefCell<Option<Vec<(Vec<u8>, Vec<u8>)>>> recorder, with two macro-expansion emissions from that one site. INT adopts one concrete test-only alias for the real before/after byte-buffer pair, retaining the same Vec storage, producer and consumers. No new generic, wrapper, API, module, lint suppression or production behavior. Preserve failed Clippy101 and exact repair/inverse evidence. Nine actual semantic mutant kills and exact source restorations remain attributed. Preparation waits for affected independent review, corrected scoped lint and applicable focused checks. NextQ831.
+
+## Worker local checkpoint
+
+Local implementation is ready for the sprint-final-acceptance preparation checkpoint. Actual qualified predecessor24/10, fixed Native24 and lower10, seven real shared publishers, five additive external public companions, installed four nodes on each Python3.9/3.12, nine compiled semantic mutants with exact restoration and twelve current controls are retained. The initial eight installed constructor failures remain unqualified historical observations. Independent full microscope1 findings were remediated and affected passes2/3/4 are zero defects, zero smells and zero nitpicks. Strict two-crate all-target/all-feature Clippy and formatting pass after Q830, with the original failed lint retained.
+
+The plan stays approved and shared status stays in-progress for INT integration. Full /verify, required policy256 with its currently retained seven environment errors and two skips, SDK3.0.1 Office2019/2021 MaxErrors0, user Word16.115/F322/F320step10/F329W1W2, complete supported bindings/typing/WASM, original Source/Field/performance checks, immutable49hash/seven samples, final-source F286 NativeAll/PythonAll/RSS/timing in a quiet window, the authorized single hosted CI push and normal dispatch owner_compatibility=false, three-host SemVer, F321 version, sprint review and close remain pending. No final oracle is promoted from XML or scoped success.

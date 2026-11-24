@@ -2245,6 +2245,10 @@ importer's rename path, so that path's existing refusals apply to it. Any
 value-kind, marker, relationship, identity, callback, allocation,
 serialization, or reopen failure discards the entire prospective result.
 
+Comment transfer closes only missing namespace declarations on the selected entry, in source order after its retained attributes. A local declaration, including a default undeclaration, wins. The closure survives the existing per-comment temporary numbering serialization and reparse for empty and nonidentity maps. It does not copy root semantic attributes such as mc:Ignorable or move unrelated root children. Unknown entry attributes, QName-valued payload and raw child order retain their actual bindings.
+
+Publication hyperlink names use the nearest actual emitted scope overlaid by the hyperlink's own declarations. A missing preferred prefix receives a local declaration. A foreign preferred binding stays intact while the writer selects the first unoccupied inherited or local fallback name. The comment scope remains active through its raw children, paragraphs and close, restoring the parent on success, error or unwind. Every nonempty, zero-run and preserved hyperlink close uses the exact plan selected for its start, including Field emission. Source-role name planning and its existing estimator remain unchanged. Existing fixed-prefix refusals and the single staged publication boundary remain authoritative.
+
 Versioned template expansion uses that same staged fragment transaction for a
 repeated range in any checked physical owner. Each copy receives fresh
 bookmark, control, drawing, note, comment and relationship identities before
