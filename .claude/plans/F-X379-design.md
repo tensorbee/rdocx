@@ -396,12 +396,12 @@ independently reviewed. Never re-record hashes or deterministic pixel baselines.
 
 ## Implementation checklist
 
-- [ ] Obtain F376 contract approval and actual genuine LOCAL completed/integrated context provider, then independent F379 contract approval before claim.
-- [ ] Reconfirm actual consumer Base, provider source/fields/seams, latest reviews and no competing Source/target writer. Freeze selectors/fixtures and literal marker observations.
-- [ ] Prove actual Base positioned empty-paragraph marker and loss for all three consumers, with exact unchanged ordinary controls.
-- [ ] Share only the implemented context proof, retain direct modes/first errors, add contextual refusal at all destructive boundaries, no new restoration gate or Source copy.
-- [ ] Actual fixed Native/installed public span/read-resave, physical-owner/current-edit/atomicity and positioned preservation, plus bounded provider/F293/F375 controls.
-- [ ] Meaningful compiled mutants and restoration, all listed HLD intent, earned scoped checks and independent microscope until0D0S0N.
+- [x] Obtain F376 contract approval and actual genuine LOCAL completed/integrated context provider, then independent F379 contract approval before claim.
+- [x] Reconfirm actual consumer Base, provider source/fields/seams, latest reviews and no competing Source/target writer. Freeze selectors/fixtures and literal marker observations.
+- [x] Prove actual Base positioned empty-paragraph marker and loss for all three consumers, with exact unchanged ordinary controls.
+- [x] Share only the implemented context proof, retain direct modes/first errors, add contextual refusal at all destructive boundaries, no new restoration gate or Source copy.
+- [x] Actual fixed Native/installed public span/read-resave, physical-owner/current-edit/atomicity and positioned preservation, plus bounded provider/F293/F375 controls.
+- [x] Meaningful compiled mutants and restoration, all listed HLD intent, earned scoped checks and independent microscope until0D0S0N.
 - [ ] Normal prepare/integration, keep full schema/Word/installed/resource/hash/CI/SemVer/F286/final union pending.
 
 ## Contract closure
@@ -507,3 +507,17 @@ Freeze the existing-aggregate test delta/inverse for independent review, then qu
 Register under S96.1 F-X379 from independent mutation contract source pass1, one recipe-construction defect, zero smells and zero nitpicks. M01 replaces span's sole ordinary_context use while retaining an unconstrained None local, so the proposed variant would stop at type inference before its intended semantic test. No variant has run and no kill is credited.
 
 INT adopts a recipe-only type-preserving false conjunction around the existing context expression, keeping the original direct guard, actual span consumer, baseline and every test assertion unchanged. Do not alter production or add storage, Source state, counter or public admission. Preserve the original20-member packet, seal the corrected literal/hash/inverse separately and obtain independent affected review before compilation. Actual diagnostics and the first reached assertion remain authoritative. M12/M13 remain current-state/owner mutations, not genuine stored-cache implementations or cache kills. All other planned scope, unsupported/survivor limits, actual campaign, unchanged controls and final gates remain. NextQ879.
+
+## Current local sprint-final-acceptance preparation
+
+The claimed Base remains70488995e4a54ebb2b19b720d8667438a86baf74. F376 genuine completed provider and integrated source are actual ancestors. Approved implementation and six HLD impacts are complete. Historical pending statements above describe their read-time state. The plan remains approved, the feature remains in-progress and no delivery ledger is updated.
+
+Actual local acceptance is retained in the existing worker progress and sealed packets: qualified Base Native three-schedule marker loss, both installed Base semantic losses and Native reading of allfour exported outputs, fixed Native context/policy/positioned/physical-owner/current/refusal/atomicity checks and both pinned installed public nodes. Q877 separately preserves inherited-only conditional refusal and qualifies locally declared zero-pPr conditional success across allthree schedules, all33layer observations PASS. Original failures, diagnostic data and missing historical input hash limitations remain unchanged.
+
+Fourteen actual compiled semantic mutations are killed with exact nine-file restores, without setup or compiler-failure credit. M12 and M13 exercise ignored current projection and wrong physical owner, not genuine cached-handle implementations or cache kills. Thirteen unchanged F293/F375/F376 controls and two restored affected lib bodies pass. Strict scoped alltarget/allfeature Clippy, formatting, prose and adapter drift all pass. Final fixed lib162f464d and good integration934a58fd are preserved.
+
+Full independent microscope1 covers exact table7519, Python57d, HLD6 and integration8cd. The zero-finding Q877 qualified fixture assessment covers only the complete8cd to e0c7 aggregate correction and proves every outside byte unchanged. The Q878 recipe correction and subsequent fourteen exact source restores add no uncovered implementation delta. Current source9 matches this complete full-plus-affected coverage. No redundant confirmation pass or unperformed runtime is claimed.
+
+Named immutable local packets are F-X379-mutants1-20261124 manifest9e37ec2e14f3574e0a191de452e7220d60d4ae96dba0ed7d7c26907eae643700 and F-X379-scoped1-20261124 manifest88b90f48a5663275335548337dd99de89b3d50e7f15097796543b87c6d7fee47. Their direct pins bind all earlier Base, installed, fixed, full-source and corrected-fixture records. Preparation and integration remain separate from completed delivery.
+
+Final checks remain unticked and pending: full verify, immutable49 and seven samples, SDK3.0.1 Office2019/2021 MaxErrors0, Word16.115 session union, complete installed Python and typing, Source/Field/resource/ordinary performance, F286 NativeAll/PythonAll and quiet RSS/timing, final authorized hosted CI push and manual dispatch, WASM and three-host SemVer/F321, required policy, sprint review and close. The known full256 policy has seven environment errors and two skips and remains unpassed, with no waiver.

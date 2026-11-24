@@ -1770,7 +1770,13 @@ Typed ordinary edits do not erase an opaque capsule, and an old ordinary
 capsule does not authorize discarding new current numbering or revision state.
 No inherited property is materialized or source capsule rewritten to obtain
 erasure permission. The surviving content retains its row-major order,
-identity and raw XML. Span and row-omission admission remain separate.
+identity and raw XML. Span and row-omission consumption share only this
+context proof. Each first applies its existing direct cell guard, using finite
+ordinary formatting for span growth and exact-default paragraphs for omissions.
+An unproved context then refuses with the existing operation-specific nonempty
+cell error before candidate publication. Earlier topology, range and width
+errors retain their order. Nonconsuming narrowing, restoration and no-op paths
+retain their original behavior.
 
 Within a row, boundary p precedes direct cell p, or is terminal at the direct
 cell count. Root-attribute carriers at usize::MAX never enter boundary

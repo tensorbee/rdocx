@@ -10247,13 +10247,41 @@ Design actual full-shape body root plus selected header and footer reply cases w
 **Test gate**: regression
 **Spec reference**: 03-architecture.md table mutation ownership and semantic content, 04-opc-and-packaging.md table consuming edits and refusal, 08-rendering-spec.md inherited paragraph and table-style numbering, 10-bindings-spec.md existing span/omission APIs, 12-testing-strategy.md semantic preservation and source-bound evidence.
 
-Q-S961-INT-117 registers a pre-existing semantic-content loss found while closing F376's default-numbering design. table.rs1012-1021 admits a lone CT_P::new with no direct properties in both span and strict omission modes. Width-only cell metadata passes1022-1036. Destructive callers are span2306/2324, leading omission2208/2213 and trailing2226/2231. Current Table has no document style context at1339. Renderer style_resolver486-523 includes docDefaults, table properties and default paragraph chains even with absent direct style/properties. engine12533-12561 forms effective numbering,12665-12667 generates a marker without a nonempty-run/text condition, and12748/12764 emits it before run conversion12898/13010. Table base/conditional/default styles also reach that path through table675/1738-1751/2162-2166/2228-2239. This is source-supported content loss, not an executed RED.
+Checked horizontal span growth and leading or trailing row-omission increases
+must not consume an empty paragraph that carries inherited semantic state.
+A paragraph with no direct properties or runs can display a numbering marker
+from document defaults, default paragraph chains or selected table styles.
+An explicit numId0 Total neighbor and real decimal numbering isolate the
+empty cell's marker in the bounded witness.
 
-A valid two-column row can have an ordinary Total origin with direct numId0 and an adjacent width-only empty paragraph inheriting a positive decimal list from docDefaults/default Normal or table style. The adjacent paragraph renders a number, but span growth deletes it. Empty leading/trailing edge cells have the same omission defect. F293's finite ordinary-property widening did not cause the pPrNone case and deliberately froze strict omissions. Its A4 semantic safety debt and F375's unchanged classifier constraint need this separate home, without relabelling their historical local results.
+Use the completed F376 current readonly styles/settings provider through real
+Document, related and nested Table/Row/Cell handles. The private context-only
+proof includes default paragraph and document defaults, selected or default
+table chains, settings candidates and conditional layers. Both finite current
+properties and exact selected retained source must prove ordinary formatting.
+Missing, ambiguous, cyclic, semantic or opaque context refuses consumption.
+Cancellation and unresolved numbering remain protected without requiring a
+visible marker. Unselected numbered styles do not reject unrelated tables.
 
-Adopt context-aware refusal at all three existing destructive boundaries, using the actual current immutable style/settings context that F376 must first provide through real Document, related-story and nested Table/Row/Cell handles. Recompute current paragraph/table facts at the operation, never cache a creation-time Boolean. Retain F293's finite direct formatting domain, strict formatted-omission refusal, current malformed/opaque/revision/section guards, width arithmetic, first errors, candidate atomicity and F375 boundary rebasing. Do not reuse merge's consumption policy wholesale or admit new cell content. Direct, default, inherited, conditional, missing/ambiguous and cancellation states require explicit conservative policy and independently qualified positive controls. No new public API, renderer, generic style framework or resource allowance is implied.
+All three consuming boundaries first retain their existing direct guard and
+then lazily apply this context proof. Span keeps finite direct formatting,
+omissions keep exact-default admission, and each uses its existing nonempty
+cell error. Earlier range, topology and width errors, complete candidate
+atomicity and boundary rebasing remain intact. Nonconsuming narrowing,
+restoration and no-op paths retain their original behavior. Sharing this proof
+with merge does not substitute merge's direct policy or admit new content.
 
-Require an approved F376 provider contract and actual genuine completed local context checkpoint on the consumer Base before implementation. Design must pin actual existing Native span/omission and Python span signatures, source/handle context, current empty-paragraph marker emission and exact context classification. Qualify current Base visible-content discrimination plus fixed atomic refusal for span and both omissions, same ordinary unnumbered positives, current/default/table-style changes and nested/related owner selection. Python has no omission setter, so use actual span calls and Native-output read/resave rather than inventing one. Use existing test carriers and literal expected marker/paragraph states, actual selected render/positioned marker evidence where promised, semantic mutants, independent clean contract/microscope, source restoration and scoped HLD gates. All Source/resource/performance, schema/Word, installed bindings, immutable49hash, CI/SemVer/F286/final gates remain. No Source, approval, provider completion, baseline repin, push or tag follows registration.
+Qualify actual bundled-font positioned markers and old saved loss against fixed
+refusal for all three schedules. Use the same input through installed public
+Python span and Native positioned reads of its actual outputs. Distinguish
+current edits and physical direct, nested and related owners, preserved held
+and fresh handles, exact raw source, ordinary positives, strict omissions and
+nonconsuming paths. Python omissions use actual Native-output read/resave.
+Existing carriers, meaningful compiled mutants, exact restoration, scoped gates
+and independent clean review are required. No new API, renderer, source factory,
+generic framework, resource allowance or baseline is introduced. Full schema,
+Word, installed typing/runtime, source/resource, immutable49hash, CI, SemVer,
+F286 and final sprint qualification remain separate gates.
 
 
 ### F-X380, Keep selected fragment story styles and numbering owned

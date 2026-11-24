@@ -702,8 +702,14 @@ spacing, indentation, keep/direction or qualified paragraph-mark formatting.
 It preserves the origin text and formatting, including leading whitespace.
 Semantic references, opaque/source-capsule properties, nontext payload and
 multiple paragraphs still refuse consumption. The consumed cell must retain
-width-only metadata. This finite span admission and the strict Native
-row-omission rule remain separate from merge's context-aware retention policy.
+width-only metadata. Span growth also requires the actual current document
+and selected table paragraph context to prove ordinary formatting. Native
+leading and trailing omission increases use the same context proof after their
+unchanged strict direct admission. Inherited numbering, cancellation, unresolved
+chains or opaque selected source refuse with the existing nonempty-cell error.
+These policies share context proof with merge while retaining their distinct
+direct guards. Narrowing, restoration and no-op paths retain their behavior.
+Python exposes the existing span setter, with no added omission setter.
 Count-changing spans keep Conservative publication, same-count edits keep
 property adoption, and merge keeps its TableGrid returned-owner policy.
 A refusal publishes neither candidate content nor new owner revisions.

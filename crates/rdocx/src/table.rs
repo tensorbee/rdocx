@@ -1361,19 +1361,12 @@ fn merge_default_style_is_ordinary(styles: &CT_Styles, kind: StyleType) -> bool 
     first.is_none_or(|style| merge_style_chain_is_ordinary(&style.style_id, kind, styles))
 }
 
-fn merge_paragraph_is_discardable(
-    paragraph: &CT_P,
-    table: &CT_Tbl,
+fn ordinary_table_paragraph_context(
+    properties: Option<&CT_TblPr>,
     styles: &CT_Styles,
     default_table_style: Option<&str>,
 ) -> bool {
-    if !lone_merge_paragraph_is_empty(paragraph)
-        || !paragraph
-            .properties
-            .as_ref()
-            .is_none_or(ordinary_grid_paragraph_properties)
-        || !merge_default_style_is_ordinary(styles, StyleType::Paragraph)
-    {
+    if !merge_default_style_is_ordinary(styles, StyleType::Paragraph) {
         return false;
     }
     if let Some(defaults) = &styles.doc_defaults
@@ -1387,16 +1380,26 @@ fn merge_paragraph_is_discardable(
     {
         return false;
     }
-    if let Some(id) = table
-        .properties
-        .as_ref()
-        .and_then(|properties| properties.style_id.as_deref())
-    {
+    if let Some(id) = properties.and_then(|properties| properties.style_id.as_deref()) {
         return merge_style_chain_is_ordinary(id, StyleType::Table, styles);
     }
     merge_default_style_is_ordinary(styles, StyleType::Table)
         && default_table_style
             .is_none_or(|id| merge_style_chain_is_ordinary(id, StyleType::Table, styles))
+}
+
+fn merge_paragraph_is_discardable(
+    paragraph: &CT_P,
+    table: &CT_Tbl,
+    styles: &CT_Styles,
+    default_table_style: Option<&str>,
+) -> bool {
+    lone_merge_paragraph_is_empty(paragraph)
+        && paragraph
+            .properties
+            .as_ref()
+            .is_none_or(ordinary_grid_paragraph_properties)
+        && ordinary_table_paragraph_context(table.properties.as_ref(), styles, default_table_style)
 }
 
 fn cell_is_discardable_for_grid_edit(cell: &CT_Tc, allow_paragraph_properties: bool) -> bool {
@@ -2601,6 +2604,8 @@ impl<'a> Table<'a> {
                 .ok_or_else(|| Error::Other(format!("table row {row_index} does not exist")))?,
             grid_widths.len(),
         )?;
+        let table_properties = candidate.properties.as_ref();
+        let mut ordinary_context = None;
         let row = candidate
             .rows
             .get_mut(row_index)
@@ -2631,7 +2636,15 @@ impl<'a> Table<'a> {
                 let cell = row.cells.first().ok_or_else(|| {
                     Error::Other("table row has no leading cell to omit".to_owned())
                 })?;
-                if !cell_is_discardable_for_grid_edit(cell, false) {
+                if !cell_is_discardable_for_grid_edit(cell, false)
+                    || !*ordinary_context.get_or_insert_with(|| {
+                        ordinary_table_paragraph_context(
+                            table_properties,
+                            self.styles,
+                            self.default_table_style,
+                        )
+                    })
+                {
                     return Err(Error::Other(
                         "table row cannot omit a nonempty leading cell".to_owned(),
                     ));
@@ -2649,7 +2662,15 @@ impl<'a> Table<'a> {
                 let cell = row.cells.last().ok_or_else(|| {
                     Error::Other("table row has no trailing cell to omit".to_owned())
                 })?;
-                if !cell_is_discardable_for_grid_edit(cell, false) {
+                if !cell_is_discardable_for_grid_edit(cell, false)
+                    || !*ordinary_context.get_or_insert_with(|| {
+                        ordinary_table_paragraph_context(
+                            table_properties,
+                            self.styles,
+                            self.default_table_style,
+                        )
+                    })
+                {
                     return Err(Error::Other(
                         "table row cannot omit a nonempty trailing cell".to_owned(),
                     ));
@@ -2724,6 +2745,8 @@ impl<'a> Table<'a> {
             .iter()
             .try_fold(0_i32, |total, width| total.checked_add(*width))
             .ok_or_else(|| Error::Other("horizontal merge width overflows".to_owned()))?;
+        let table_properties = candidate.properties.as_ref();
+        let mut ordinary_context = None;
         let row = &mut candidate.rows[row_index];
         if desired > current {
             let mut covered = current;
@@ -2731,7 +2754,15 @@ impl<'a> Table<'a> {
                 let next = row.cells.get(cell_index + 1).ok_or_else(|| {
                     Error::Other("horizontal merge exceeds the row grid".to_owned())
                 })?;
-                if !cell_is_discardable_for_grid_edit(next, true) {
+                if !cell_is_discardable_for_grid_edit(next, true)
+                    || !*ordinary_context.get_or_insert_with(|| {
+                        ordinary_table_paragraph_context(
+                            table_properties,
+                            self.styles,
+                            self.default_table_style,
+                        )
+                    })
+                {
                     return Err(Error::Other(
                         "horizontal merge cannot consume a nonempty cell".to_owned(),
                     ));
@@ -6825,5 +6856,415 @@ mod tests {
                 && xml.contains("<w:sectPr xmlns:w=\"urn:foreign\""),
             "{xml}"
         );
+    }
+
+    #[test]
+    fn checked_grid_consumption_preserves_inherited_numbering() {
+        fn exercise(mut document: crate::Document, mode: &str, label: &str, refuse: bool) {
+            if mode != "leading" {
+                document.table_mut(0).unwrap().inner.rows[0]
+                    .cells
+                    .swap(0, 1);
+            }
+            let target = usize::from(mode != "leading");
+            let before = document.table(0).unwrap().inner.clone();
+            assert!(
+                cell_is_discardable_for_grid_edit(&before.rows[0].cells[target], mode == "span"),
+                "{label}/{mode} old direct admission"
+            );
+            let styles = document.styles.clone();
+            let bytes = document.to_bytes().unwrap();
+            let result = match mode {
+                "span" => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(0, 0, Some(2)),
+                "leading" => {
+                    document
+                        .table_mut(0)
+                        .unwrap()
+                        .set_row_grid_omissions(0, Some(1), None)
+                }
+                "trailing" => {
+                    document
+                        .table_mut(0)
+                        .unwrap()
+                        .set_row_grid_omissions(0, None, Some(1))
+                }
+                _ => unreachable!(),
+            };
+            if refuse {
+                let message = match mode {
+                    "span" => "horizontal merge cannot consume a nonempty cell",
+                    "leading" => "table row cannot omit a nonempty leading cell",
+                    _ => "table row cannot omit a nonempty trailing cell",
+                };
+                assert_eq!(result.unwrap_err().to_string(), message, "{label}/{mode}");
+                assert_eq!(
+                    document.table(0).unwrap().inner,
+                    &before,
+                    "{label}/{mode} full candidate atomicity"
+                );
+                assert_eq!(document.styles, styles);
+                assert_eq!(
+                    document.to_bytes().unwrap(),
+                    bytes,
+                    "{label}/{mode} full package unchanged"
+                );
+                let reopened = crate::Document::from_bytes(&bytes).unwrap();
+                assert_eq!(
+                    reopened.table(0).unwrap().inner,
+                    &before,
+                    "{label}/{mode} full reopened table"
+                );
+            } else {
+                result.unwrap();
+                assert_eq!(document.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+                assert_eq!(
+                    document.table(0).unwrap().cell(0, 0).unwrap().text(),
+                    "Total"
+                );
+                assert_eq!(document.styles, styles);
+                let reopened = crate::Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                assert_eq!(reopened.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+                assert_eq!(
+                    reopened.table(0).unwrap().cell(0, 0).unwrap().text(),
+                    "Total"
+                );
+            }
+            println!("F379 context {label}/{mode} PASS refusal={refuse}");
+        }
+        let numbered =
+            r#"<q:pPr><q:numPr><q:ilvl q:val="0"/><q:numId q:val="7"/></q:numPr></q:pPr>"#;
+        let ordinary = r#"<q:pPr><q:jc q:val="right"/></q:pPr>"#;
+        for layer in ["defaults", "paragraph-base", "table-base", "conditional"] {
+            for mode in ["span", "leading", "trailing"] {
+                for (name, ppr, refuse) in
+                    [("numbered", numbered, true), ("ordinary", ordinary, false)]
+                {
+                    let (document, projection) = f376_imported_context(layer, ppr);
+                    assert_eq!(projection.as_ref().unwrap().num_id, refuse.then_some(7));
+                    exercise(document, mode, &format!("{layer}/{name}"), refuse);
+                }
+            }
+        }
+        for (layer, mode, ppr) in [
+            (
+                "defaults",
+                "span",
+                r#"<q:pPr x:kept="1"><q:jc q:val="right"/></q:pPr>"#,
+            ),
+            (
+                "paragraph-base",
+                "leading",
+                r#"<q:pPr><q:jc q:val="right" x:kept="1"/></q:pPr>"#,
+            ),
+            (
+                "conditional",
+                "trailing",
+                r#"<q:pPr x:kept="1"><q:jc q:val="right"/></q:pPr>"#,
+            ),
+        ] {
+            let (mut document, projection) = f376_imported_context(layer, ppr);
+            assert_eq!(projection.as_ref().unwrap().num_id, None);
+            assert_eq!(projection.as_ref().unwrap().jc, Some(ST_Jc::Right));
+            let old_sources = document.styles.clone();
+            let clean = CT_PPr {
+                jc: Some(ST_Jc::Right),
+                ..CT_PPr::default()
+            };
+            assert!(ordinary_grid_paragraph_properties(&clean));
+            let styles = std::sync::Arc::make_mut(&mut document.styles);
+            match layer {
+                "defaults" => {
+                    styles.doc_defaults.as_mut().unwrap().ppr = Some(clean);
+                    assert_eq!(
+                        styles.doc_defaults.as_ref().unwrap().source_xml,
+                        old_sources.doc_defaults.as_ref().unwrap().source_xml
+                    );
+                }
+                "paragraph-base" => {
+                    let style = styles
+                        .styles
+                        .iter_mut()
+                        .find(|s| s.style_id == "F376Base")
+                        .unwrap();
+                    style.ppr = Some(clean);
+                    assert_eq!(
+                        style.modeled_xml,
+                        old_sources.get_by_id("F376Base").unwrap().modeled_xml
+                    );
+                }
+                _ => {
+                    let style = styles
+                        .styles
+                        .iter_mut()
+                        .find(|s| s.style_id == "F376TableBase")
+                        .unwrap();
+                    style.conditional_table_styles[0].paragraph_properties = Some(clean);
+                    assert_eq!(
+                        style.conditional_table_styles[0].raw_xml,
+                        old_sources
+                            .get_by_id("F376TableBase")
+                            .unwrap()
+                            .conditional_table_styles[0]
+                            .raw_xml
+                    );
+                }
+            }
+            exercise(document, mode, &format!("{layer}/equal-typed-opaque"), true);
+        }
+        for (label, ppr) in [
+            (
+                "cancelled-zero",
+                r#"<q:pPr><q:numPr><q:numId q:val="0"/></q:numPr></q:pPr>"#,
+            ),
+            (
+                "unresolved-number",
+                r#"<q:pPr><q:numPr><q:numId q:val="999"/></q:numPr></q:pPr>"#,
+            ),
+        ] {
+            for mode in ["span", "leading", "trailing"] {
+                let (document, projection) = f376_imported_context("defaults", ppr);
+                assert!(projection.as_ref().unwrap().num_id.is_some());
+                exercise(document, mode, label, true);
+            }
+        }
+        for (location, mode) in [
+            ("explicit-table", "span"),
+            ("default-table", "leading"),
+            ("settings-table", "trailing"),
+        ] {
+            let (mut document, _) = f376_imported_context("table-base", numbered);
+            if location != "explicit-table" {
+                document
+                    .table_mut(0)
+                    .unwrap()
+                    .inner
+                    .properties
+                    .as_mut()
+                    .unwrap()
+                    .style_id = None;
+            }
+            if location == "default-table" {
+                for style in &mut std::sync::Arc::make_mut(&mut document.styles).styles {
+                    if style.style_type == StyleType::Table {
+                        style.is_default = style.style_id == "F376TableBase";
+                    }
+                }
+            } else if location == "settings-table" {
+                let settings = document.settings.get_or_insert_with(|| {
+                    std::sync::Arc::new(rdocx_oxml::settings::CT_Settings::new())
+                });
+                std::sync::Arc::make_mut(settings)
+                    .set_default_table_style("F376TableBase".to_owned())
+                    .unwrap();
+            }
+            exercise(document, mode, location, true);
+        }
+        for (layer, mode) in [
+            ("defaults", "span"),
+            ("paragraph-base", "leading"),
+            ("conditional", "trailing"),
+        ] {
+            let (mut document, _) = f376_imported_context(layer, ordinary);
+            let styles = std::sync::Arc::make_mut(&mut document.styles);
+            let current = match layer {
+                "defaults" => styles.doc_defaults.as_mut().unwrap().ppr.as_mut().unwrap(),
+                "paragraph-base" => styles
+                    .styles
+                    .iter_mut()
+                    .find(|s| s.style_id == "F376Base")
+                    .unwrap()
+                    .ppr
+                    .as_mut()
+                    .unwrap(),
+                _ => styles
+                    .styles
+                    .iter_mut()
+                    .find(|s| s.style_id == "F376TableBase")
+                    .unwrap()
+                    .conditional_table_styles[0]
+                    .paragraph_properties
+                    .as_mut()
+                    .unwrap(),
+            };
+            current.num_id = Some(7);
+            current.num_ilvl = Some(0);
+            exercise(
+                document,
+                mode,
+                &format!("{layer}/current-number-over-clean-source"),
+                true,
+            );
+        }
+        for mode in ["span", "leading", "trailing"] {
+            let (mut document, _) = f376_imported_context("table-base", numbered);
+            // A current selected clean table excludes an unrelated numbered chain.
+            document.table_mut(0).unwrap().set_style("F376Clean");
+            exercise(document, mode, "unselected-numbered-table-chain", false);
+        }
+    }
+
+    #[test]
+    fn checked_grid_context_policy_keeps_operation_specific_admission() {
+        let ordinary = r#"<q:pPr><q:jc q:val="right"/></q:pPr>"#;
+        for mode in ["span", "leading", "trailing"] {
+            let (mut document, _) = f376_imported_context("defaults", ordinary);
+            let target = usize::from(mode != "leading");
+            if target == 1 {
+                document.table_mut(0).unwrap().inner.rows[0]
+                    .cells
+                    .swap(0, 1);
+            }
+            {
+                let table = document.table_mut(0).unwrap();
+                let CellContent::Paragraph(p) = &mut table.inner.rows[0].cells[target].content[0]
+                else {
+                    panic!("real paragraph");
+                };
+                p.properties = Some(CT_PPr {
+                    jc: Some(ST_Jc::Right),
+                    ..CT_PPr::default()
+                });
+            }
+            let before = document.table(0).unwrap().inner.clone();
+            let result = match mode {
+                "span" => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(0, 0, Some(2)),
+                "leading" => {
+                    document
+                        .table_mut(0)
+                        .unwrap()
+                        .set_row_grid_omissions(0, Some(1), None)
+                }
+                _ => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, None, Some(1)),
+            };
+            if mode == "span" {
+                result.unwrap();
+                assert_eq!(document.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+            } else {
+                assert!(result.is_err());
+                assert_eq!(document.table(0).unwrap().inner, &before);
+            }
+            println!("F379 old true/false direct formatting {mode} PASS");
+        }
+        for mode in ["span", "leading", "trailing"] {
+            let (mut document, _) = f376_imported_context("defaults", ordinary);
+            if mode != "leading" {
+                document.table_mut(0).unwrap().inner.rows[0]
+                    .cells
+                    .swap(0, 1);
+            }
+            match mode {
+                "span" => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(0, 0, Some(2))
+                    .unwrap(),
+                "leading" => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, Some(1), None)
+                    .unwrap(),
+                _ => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, None, Some(1))
+                    .unwrap(),
+            }
+            let styles = std::sync::Arc::make_mut(&mut document.styles);
+            styles
+                .doc_defaults
+                .as_mut()
+                .unwrap()
+                .ppr
+                .as_mut()
+                .unwrap()
+                .num_id = Some(7);
+            match mode {
+                "span" => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(0, 0, None)
+                    .unwrap(),
+                _ => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, None, None)
+                    .unwrap(),
+            }
+            assert_eq!(document.table(0).unwrap().row(0).unwrap().cell_count(), 2);
+            // Same-count and omission no-op still do not consume this new semantic cell.
+            document
+                .table_mut(0)
+                .unwrap()
+                .set_cell_grid_span_checked(0, 0, Some(1))
+                .unwrap();
+            document
+                .table_mut(0)
+                .unwrap()
+                .set_row_grid_omissions(0, None, None)
+                .unwrap();
+            let result = match mode {
+                "span" => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(0, 0, Some(2)),
+                "leading" => {
+                    document
+                        .table_mut(0)
+                        .unwrap()
+                        .set_row_grid_omissions(0, Some(1), None)
+                }
+                _ => document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, None, Some(1)),
+            };
+            assert!(
+                result.is_err(),
+                "{mode} restored inherited-number cell now refuses consumption"
+            );
+            println!("F379 nonconsuming restoration/no-op {mode} PASS");
+        }
+        let (mut document, _) = f376_imported_context(
+            "defaults",
+            r#"<q:pPr><q:numPr><q:numId q:val="7"/></q:numPr></q:pPr>"#,
+        );
+        let before = document.table(0).unwrap().inner.clone();
+        for (row, cell, span, message) in [
+            (0, 0, Some(0), "table cell grid span must be positive"),
+            (99, 0, Some(2), "table row 99 does not exist"),
+            (0, 99, Some(2), "table row 0 cell 99 does not exist"),
+            (0, 0, Some(3), "horizontal merge exceeds the row grid"),
+        ] {
+            assert_eq!(
+                document
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(row, cell, span)
+                    .unwrap_err()
+                    .to_string(),
+                message
+            );
+            assert_eq!(document.table(0).unwrap().inner, &before);
+        }
+        assert_eq!(
+            document
+                .table_mut(0)
+                .unwrap()
+                .set_row_grid_omissions(0, Some(1), Some(1))
+                .unwrap_err()
+                .to_string(),
+            "table row omissions must leave at least one active column"
+        );
+        assert_eq!(document.table(0).unwrap().inner, &before);
+        println!("F379 old pre-context first errors PASS");
     }
 }

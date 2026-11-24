@@ -54362,3 +54362,906 @@ fn checked_merge_context_preserves_physical_owner_and_atomicity() {
         println!("F376 physical owner actual HTML Cell facade PASS");
     }
 }
+
+#[cfg(feature = "render")]
+fn checked_grid_marker_input(leading: bool, numbered: bool) -> Vec<u8> {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let mut seed = Document::new();
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let empty = r#"<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p/></w:tc>"#;
+    let total = r#"<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr><w:r><w:t>Total</w:t></w:r></w:p></w:tc>"#;
+    let cells = if leading {
+        format!("{empty}{total}")
+    } else {
+        format!("{total}{empty}")
+    };
+    package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W}"><w:body><w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid><w:tr>{cells}</w:tr></w:tbl></w:body></w:document>"#).into_bytes());
+    let ppr = if numbered {
+        r#"<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>"#
+    } else {
+        ""
+    };
+    package.set_part("/word/styles.xml", format!(r#"<w:styles xmlns:w="{W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>{ppr}</w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style></w:styles>"#).into_bytes());
+    package.set_part("/word/numbering.xml", format!(r#"<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).into_bytes());
+    package.content_types.add_override(
+        "/word/numbering.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+    );
+    let rels = package.get_or_create_part_rels("/word/document.xml");
+    if !rels
+        .items
+        .iter()
+        .any(|r| r.rel_type == rel_types::NUMBERING)
+    {
+        rels.add_with_id("rIdF379Numbering", rel_types::NUMBERING, "numbering.xml");
+    }
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut admitted = Document::from_bytes(bytes.get_ref()).unwrap();
+    admitted.to_bytes().unwrap()
+}
+
+#[cfg(feature = "render")]
+fn checked_grid_painted(document: &Document) -> Vec<(String, Vec<u16>, f64, f64, f64, f64)> {
+    use oxml_layout::PositionedElement;
+    let result = document.layout_deterministic().unwrap();
+    let mut runs = Vec::new();
+    for page in &result.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, transform| {
+            let value = match element {
+                PositionedElement::Text(run) => Some((
+                    &run.text,
+                    &run.glyph_ids,
+                    run.origin,
+                    run.font_size,
+                    run.advances.iter().sum::<f64>(),
+                )),
+                PositionedElement::MultilingualText(run) => Some((
+                    &run.logical_text,
+                    &run.glyph_ids,
+                    run.origin,
+                    run.font_size,
+                    run.x_advances.iter().sum::<f64>(),
+                )),
+                _ => None,
+            };
+            if let Some((text, glyphs, origin, size, advance)) = value {
+                let origin = transform.apply(origin);
+                runs.push((
+                    text.clone(),
+                    glyphs.clone(),
+                    origin.x,
+                    origin.y,
+                    size,
+                    advance,
+                ));
+            }
+        });
+    }
+    runs
+}
+
+#[cfg(feature = "render")]
+#[test]
+fn checked_grid_context_uses_current_physical_owner() {
+    use rdocx_oxml::document::BodyContent;
+    use rdocx_oxml::table::CellContent;
+
+    let mut failures = Vec::new();
+    for mode in ["span", "leading", "trailing"] {
+        let leading = mode == "leading";
+        for numbered in [true, false] {
+            let bytes = checked_grid_marker_input(leading, numbered);
+            let qualification = Document::from_bytes(&bytes).unwrap();
+            let target = usize::from(!leading);
+            let table = qualification.table(0).unwrap();
+            assert_eq!(table.column_count(), 2);
+            assert_eq!(table.row(0).unwrap().cell_count(), 2);
+            let BodyContent::Table(model) = qualification.body_children()[0].as_ref() else {
+                panic!("actual table owner");
+            };
+            let CellContent::Paragraph(empty) = &model.rows[0].cells[target].content[0] else {
+                panic!("actual target paragraph");
+            };
+            assert_eq!(model.rows[0].cells[target].content.len(), 1);
+            assert!(empty.properties.is_none());
+            assert!(empty.runs.is_empty());
+            assert_eq!(table.cell(0, target).unwrap().text(), "");
+            let total = table.cell(0, 1 - target).unwrap();
+            let total_paragraph = total.paragraphs().next().unwrap();
+            assert_eq!(total_paragraph.text(), "Total");
+            assert_eq!(total_paragraph.numbering(), Some((0, 0)));
+            let empty_cell = table.cell(0, target).unwrap();
+            let empty_paragraph = empty_cell.paragraphs().next().unwrap();
+            let effective = qualification.effective_paragraph_properties(&empty_paragraph);
+            assert_eq!(effective.num_id, numbered.then_some(7));
+            assert!(qualification.numbering_instance(7).is_some());
+            assert!(qualification.numbering_level(7, 0).is_some());
+            let before_painted = checked_grid_painted(&qualification);
+            let markers = before_painted
+                .iter()
+                .filter(|r| r.0 == "1.")
+                .collect::<Vec<_>>();
+            assert_eq!(
+                markers.len(),
+                usize::from(numbered),
+                "{mode} actual resolved marker premise"
+            );
+            if numbered {
+                let marker = markers[0];
+                assert!(!marker.1.is_empty());
+                assert!(marker.2.is_finite() && marker.3.is_finite() && marker.4.is_finite());
+                assert!(marker.5.is_finite() && marker.5 > 0.0);
+                let total = before_painted.iter().find(|r| r.0 == "Total").unwrap();
+                if leading {
+                    assert!(marker.2 + 50.0 < total.2);
+                } else {
+                    assert!(marker.2 > total.2 + 50.0);
+                }
+                println!(
+                    "F379 {mode} actual marker text={} glyphs={:?} page-origin=({}, {}) size={} advance={}",
+                    marker.0, marker.1, marker.2, marker.3, marker.4, marker.5
+                );
+            }
+            // The operation gets a fresh load, never the layout-primed clone.
+            let mut actual = Document::from_bytes(&bytes).unwrap();
+            let before_model = actual.body_children().to_vec();
+            let before_bytes = actual.to_bytes().unwrap();
+            let result = match mode {
+                "span" => actual
+                    .table_mut(0)
+                    .unwrap()
+                    .set_cell_grid_span_checked(0, 0, Some(2)),
+                "leading" => actual
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, Some(1), None),
+                "trailing" => actual
+                    .table_mut(0)
+                    .unwrap()
+                    .set_row_grid_omissions(0, None, Some(1)),
+                _ => unreachable!(),
+            };
+            let after_bytes = actual.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&after_bytes).unwrap();
+            let after_painted = checked_grid_painted(&reopened);
+            if let Ok(dir) = std::env::var("F379_WITNESS_DIR") {
+                let dir = std::path::Path::new(&dir);
+                std::fs::write(dir.join(format!("{mode}-{numbered}-input.docx")), &bytes).unwrap();
+                std::fs::write(
+                    dir.join(format!("{mode}-{numbered}-output.docx")),
+                    &after_bytes,
+                )
+                .unwrap();
+            }
+            if numbered {
+                if result.is_ok() {
+                    assert_eq!(reopened.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+                    assert!(
+                        !after_painted.iter().any(|r| r.0 == "1."),
+                        "{mode} Base actual marker loss"
+                    );
+                    println!(
+                        "F379 {mode} qualified old success removed empty target and positioned marker"
+                    );
+                    failures.push(mode);
+                    continue;
+                }
+                let message = match mode {
+                    "span" => "horizontal merge cannot consume a nonempty cell",
+                    "leading" => "table row cannot omit a nonempty leading cell",
+                    _ => "table row cannot omit a nonempty trailing cell",
+                };
+                assert_eq!(result.unwrap_err().to_string(), message);
+                assert_eq!(actual.body_children(), before_model);
+                assert_eq!(after_bytes, before_bytes);
+                let marker = after_painted.iter().find(|r| r.0 == "1.").unwrap();
+                let old = markers[0];
+                assert_eq!(marker.0, old.0);
+                assert_eq!(marker.1, old.1);
+                for (a, b) in [
+                    (marker.2, old.2),
+                    (marker.3, old.3),
+                    (marker.4, old.4),
+                    (marker.5, old.5),
+                ] {
+                    assert!((a - b).abs() <= 1e-6);
+                }
+            } else {
+                result.unwrap();
+                assert_eq!(reopened.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+                assert!(!after_painted.iter().any(|r| r.0 == "1."));
+                assert!(after_painted.iter().any(|r| r.0 == "Total"));
+                println!("F379 {mode} ordinary direct admission PASS");
+            }
+        }
+    }
+    if let Ok(python_dir) = std::env::var("F379_PYTHON_BASE_DIR") {
+        let native_dir =
+            std::env::var("F379_NATIVE_FIXTURE_DIR").expect("actual frozen Native input required");
+        let original =
+            std::fs::read(std::path::Path::new(&native_dir).join("span-true-input.docx")).unwrap();
+        let source = Document::from_bytes(&original).unwrap();
+        let original_painted = checked_grid_painted(&source);
+        let markers = original_painted
+            .iter()
+            .filter(|run| run.0 == "1.")
+            .collect::<Vec<_>>();
+        assert_eq!(markers.len(), 1);
+        assert!(!markers[0].1.is_empty());
+        assert!(markers[0].5.is_finite() && markers[0].5 > 0.0);
+        assert_eq!(source.table(0).unwrap().row(0).unwrap().cell_count(), 2);
+        let original_package = OpcPackage::from_reader(std::io::Cursor::new(&original)).unwrap();
+        for interpreter in ["39", "312"] {
+            for negative in ["False", "True"] {
+                let path = std::path::Path::new(&python_dir).join(format!(
+                    "outputs{interpreter}/span-true-{negative}-output.docx"
+                ));
+                let bytes = std::fs::read(&path).unwrap();
+                let output_package = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+                assert_eq!(
+                    output_package.get_part("/word/styles.xml"),
+                    original_package.get_part("/word/styles.xml")
+                );
+                assert_eq!(
+                    output_package.get_part("/word/numbering.xml"),
+                    original_package.get_part("/word/numbering.xml")
+                );
+                let output = Document::from_bytes(&bytes).unwrap();
+                assert!(output.numbering_instance(7).is_some());
+                assert!(output.numbering_level(7, 0).is_some());
+                let table = output.table(0).unwrap();
+                assert_eq!(table.row(0).unwrap().cell_count(), 1);
+                assert_eq!(table.cell(0, 0).unwrap().text(), "Total");
+                assert_eq!(
+                    table
+                        .cell(0, 0)
+                        .unwrap()
+                        .paragraphs()
+                        .next()
+                        .unwrap()
+                        .numbering(),
+                    Some((0, 0))
+                );
+                let runs = checked_grid_painted(&output);
+                assert!(!runs.iter().any(|run| run.0 == "1."));
+                assert!(runs.iter().any(|run| run.0 == "Total"));
+                println!(
+                    "F379 Native cross-reader Python{interpreter}/negative={negative} actual saved marker loss PASS"
+                );
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "F379 inherited positioned-content consumption must refuse: {failures:?}"
+    );
+}
+
+#[cfg(feature = "render")]
+#[test]
+fn checked_grid_selected_layers_have_real_positioned_markers() {
+    use rdocx_oxml::document::BodyContent;
+    use rdocx_oxml::table::CellContent;
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    for layer in [
+        "docDefaults",
+        "paragraph-base",
+        "explicit-table",
+        "default-table",
+        "conditional",
+        "conditional-local",
+    ] {
+        for mode in ["span", "leading", "trailing"] {
+            for numbered in [true, false] {
+                if layer == "conditional-local" && numbered {
+                    continue;
+                }
+                let refuse = numbered || layer == "conditional";
+                let leading = mode == "leading";
+                let initial = checked_grid_marker_input(leading, numbered);
+                let mut package = OpcPackage::from_reader(std::io::Cursor::new(&initial)).unwrap();
+                let ppr = if numbered {
+                    r#"<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>"#
+                } else {
+                    ""
+                };
+                let defaults = if layer == "docDefaults" {
+                    format!("<w:docDefaults><w:pPrDefault>{ppr}</w:pPrDefault></w:docDefaults>")
+                } else {
+                    String::new()
+                };
+                let base = if layer == "paragraph-base" {
+                    format!(
+                        r#"<w:style w:type="paragraph" w:styleId="F379ParagraphBase"><w:name w:val="Paragraph Base"/>{ppr}</w:style>"#
+                    )
+                } else {
+                    String::new()
+                };
+                let based_on = if layer == "paragraph-base" {
+                    r#"<w:basedOn w:val="F379ParagraphBase"/>"#
+                } else {
+                    ""
+                };
+                let default_table = if layer == "default-table" { ppr } else { "" };
+                let explicit_table = if layer == "explicit-table" { ppr } else { "" };
+                let conditional = match layer {
+                    "conditional" => {
+                        format!(r#"<w:tblStylePr w:type="firstRow">{ppr}</w:tblStylePr>"#)
+                    }
+                    "conditional-local" => {
+                        format!(r#"<w:tblStylePr xmlns:w="{W}" w:type="firstRow"></w:tblStylePr>"#)
+                    }
+                    _ => String::new(),
+                };
+                package.set_part("/word/styles.xml", format!(r#"<w:styles xmlns:w="{W}">{defaults}{base}<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>{based_on}</w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/>{default_table}</w:style><w:style w:type="table" w:styleId="F379Selected"><w:name w:val="Selected Table"/><w:basedOn w:val="TableNormal"/>{explicit_table}{conditional}</w:style></w:styles>"#).into_bytes());
+                if matches!(
+                    layer,
+                    "explicit-table" | "conditional" | "conditional-local"
+                ) {
+                    let source =
+                        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                            .unwrap();
+                    assert_eq!(source.matches("<w:tblPr>").count(), 1);
+                    let mut source = source.replacen(
+                        "<w:tblPr>",
+                        r#"<w:tblPr><w:tblStyle w:val="F379Selected"/>"#,
+                        1,
+                    );
+                    if matches!(layer, "conditional" | "conditional-local") {
+                        source = source.replacen("</w:tblPr>", r#"<w:tblLook w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr>"#, 1);
+                    }
+                    package.set_part("/word/document.xml", source.into_bytes());
+                }
+                let mut written = std::io::Cursor::new(Vec::new());
+                package.write_to(&mut written).unwrap();
+                let mut admitted = Document::from_bytes(written.get_ref()).unwrap();
+                let bytes = admitted.to_bytes().unwrap();
+                let qualification = Document::from_bytes(&bytes).unwrap();
+                if matches!(layer, "conditional" | "conditional-local") && !numbered {
+                    let actual_package =
+                        OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+                    let actual_styles = rdocx_oxml::styles::CT_Styles::from_xml(
+                        actual_package.get_part("/word/styles.xml").unwrap(),
+                    )
+                    .unwrap();
+                    let captured = &actual_styles
+                        .get_by_id("F379Selected")
+                        .unwrap()
+                        .conditional_table_styles;
+                    assert_eq!(captured.len(), 1);
+                    let captured = &captured[0];
+                    assert_eq!(
+                        captured.region,
+                        Some(rdocx_oxml::styles::TableStyleRegion::FirstRow)
+                    );
+                    assert!(captured.paragraph_properties.is_none());
+                    assert!(
+                        captured
+                            .extra_attributes
+                            .iter()
+                            .all(|(name, _)| name == "xmlns" || name.starts_with("xmlns:"))
+                    );
+                    let mut reader = quick_xml::NsReader::from_reader(captured.raw_xml.as_slice());
+                    let mut buffer = Vec::new();
+                    let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+                    let bound = matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == W.as_bytes());
+                    assert!(
+                        matches!(event, quick_xml::events::Event::Start(ref root) if root.local_name().as_ref() == b"tblStylePr")
+                    );
+                    if layer == "conditional-local" {
+                        assert!(
+                            bound,
+                            "actual standalone captured root must qualify without prebinding"
+                        );
+                        assert!(
+                            std::str::from_utf8(&captured.raw_xml)
+                                .unwrap()
+                                .contains(&format!(r#"xmlns:w="{W}""#))
+                        );
+                    } else {
+                        assert!(!bound, "original inherited-only capture remains unproved");
+                        assert_eq!(
+                            captured.raw_xml.as_slice(),
+                            br#"<w:tblStylePr w:type="firstRow"></w:tblStylePr>"#
+                        );
+                    }
+                    buffer.clear();
+                    let (_, next) = reader.read_resolved_event_into(&mut buffer).unwrap();
+                    assert!(
+                        matches!(next, quick_xml::events::Event::End(ref root) if root.local_name().as_ref() == b"tblStylePr"),
+                        "both actual paired captures retain zero pPr children"
+                    );
+                    buffer.clear();
+                    assert!(matches!(
+                        reader.read_resolved_event_into(&mut buffer).unwrap().1,
+                        quick_xml::events::Event::Eof
+                    ));
+                    println!(
+                        "F379 actual conditional capture {layer}/{mode} standalone_word_bound={bound} pPr=None region={:?} raw={}",
+                        captured.region,
+                        std::str::from_utf8(&captured.raw_xml).unwrap()
+                    );
+                }
+                let target = usize::from(!leading);
+                let BodyContent::Table(model) = qualification.body_children()[0].as_ref() else {
+                    panic!("actual table");
+                };
+                assert_eq!(model.rows[0].cells.len(), 2);
+                let [CellContent::Paragraph(empty)] =
+                    model.rows[0].cells[target].content.as_slice()
+                else {
+                    panic!("actual empty target");
+                };
+                assert!(empty.properties.is_none());
+                assert!(empty.runs.is_empty());
+                assert!(qualification.numbering_instance(7).is_some());
+                assert!(qualification.numbering_level(7, 0).is_some());
+                let before = checked_grid_painted(&qualification);
+                let markers = before.iter().filter(|r| r.0 == "1.").collect::<Vec<_>>();
+                assert_eq!(
+                    markers.len(),
+                    usize::from(numbered),
+                    "{layer}/{mode} actual selected renderer layer"
+                );
+                if numbered {
+                    let marker = markers[0];
+                    assert!(!marker.1.is_empty() && marker.5.is_finite() && marker.5 > 0.0);
+                    assert!(marker.2.is_finite() && marker.3.is_finite() && marker.4.is_finite());
+                    let total = before.iter().find(|r| r.0 == "Total").unwrap();
+                    if leading {
+                        assert!(marker.2 + 50.0 < total.2);
+                    } else {
+                        assert!(marker.2 > total.2 + 50.0);
+                    }
+                    println!(
+                        "F379 layer {layer}/{mode} marker glyphs={:?} page=({}, {}) size={} advance={}",
+                        marker.1, marker.2, marker.3, marker.4, marker.5
+                    );
+                }
+                let mut actual = Document::from_bytes(&bytes).unwrap();
+                let before_model = actual.body_children().to_vec();
+                let result = match mode {
+                    "span" => {
+                        actual
+                            .table_mut(0)
+                            .unwrap()
+                            .set_cell_grid_span_checked(0, 0, Some(2))
+                    }
+                    "leading" => {
+                        actual
+                            .table_mut(0)
+                            .unwrap()
+                            .set_row_grid_omissions(0, Some(1), None)
+                    }
+                    _ => actual
+                        .table_mut(0)
+                        .unwrap()
+                        .set_row_grid_omissions(0, None, Some(1)),
+                };
+                let after = actual.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&after).unwrap();
+                if refuse {
+                    let message = match mode {
+                        "span" => "horizontal merge cannot consume a nonempty cell",
+                        "leading" => "table row cannot omit a nonempty leading cell",
+                        _ => "table row cannot omit a nonempty trailing cell",
+                    };
+                    assert_eq!(result.unwrap_err().to_string(), message);
+                    assert_eq!(actual.body_children(), before_model);
+                    assert_eq!(after, bytes);
+                    assert_eq!(checked_grid_painted(&reopened), before);
+                } else {
+                    result.unwrap();
+                    assert_eq!(reopened.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+                    assert!(!checked_grid_painted(&reopened).iter().any(|r| r.0 == "1."));
+                }
+                println!(
+                    "F379 positioned layer {layer}/{mode} PASS numbered={numbered} refusal={refuse}"
+                );
+            }
+        }
+    }
+}
+
+fn checked_grid_owner_styles(mut document: Document) -> Document {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+    let numbered = r#"<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>"#;
+    package.set_part("/word/styles.xml", format!(r#"<w:styles xmlns:w="{W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="F379NumberedParagraph"><w:name w:val="Numbered Paragraph"/>{numbered}</w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/></w:style><w:style w:type="table" w:styleId="F379Numbered"><w:name w:val="Numbered Table"/>{numbered}</w:style><w:style w:type="table" w:styleId="F379Clean"><w:name w:val="Clean Table"/></w:style></w:styles>"#).into_bytes());
+    package.set_part("/word/numbering.xml", format!(r#"<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).into_bytes());
+    package.content_types.add_override(
+        "/word/numbering.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+    );
+    let rels = package.get_or_create_part_rels("/word/document.xml");
+    if !rels
+        .items
+        .iter()
+        .any(|r| r.rel_type == rel_types::NUMBERING)
+    {
+        rels.add_with_id("rIdF379Numbering", rel_types::NUMBERING, "numbering.xml");
+    }
+    let mut written = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut written).unwrap();
+    let result = Document::from_bytes(written.get_ref()).unwrap();
+    assert!(result.numbering_instance(7).is_some());
+    assert!(result.numbering_level(7, 0).is_some());
+    result
+}
+
+#[test]
+fn checked_grid_context_tracks_physical_owners_and_current_edits() {
+    use rdocx_oxml::table::CellContent;
+    fn initialize(table: &mut rdocx::table::Table<'_>, label: &str, leading: bool, numbered: bool) {
+        table.set_style(if numbered {
+            "F379Numbered"
+        } else {
+            "F379Clean"
+        });
+        table
+            .set_grid_widths(&[Length::twips(3000), Length::twips(3000)])
+            .unwrap();
+        let mut cell = table.cell(0, usize::from(leading)).unwrap();
+        cell.try_set_text(label).unwrap();
+        assert!(cell.paragraph_mut(0).unwrap().set_numbering(0, 0));
+    }
+    fn selected(document: &Document, label: &str) -> rdocx::ContentLocation {
+        let mut found = Vec::new();
+        for item in document.story_item_snapshots().unwrap() {
+            if item.location().item_kind() != StoryItemKind::Table {
+                continue;
+            }
+            let xml = document.table_element_xml(item.location()).unwrap();
+            let table = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(&xml).unwrap();
+            if table.rows.first().is_some_and(|row| row.cells.iter().any(|cell| matches!(cell.content.as_slice(), [CellContent::Paragraph(p)] if p.text() == label))) {
+                found.push(item.location().clone());
+            }
+        }
+        assert_eq!(found.len(), 1, "one actual physical table owner {label}");
+        found.pop().unwrap()
+    }
+    for route in ["direct", "insert", "nested", "deep", "header", "footer"] {
+        for numbered in [true, false] {
+            let mode = match route {
+                "insert" => "leading",
+                "deep" | "footer" => "trailing",
+                _ => "span",
+            };
+            let leading = mode == "leading";
+            let label = format!("Owner Total {route}");
+            let mut document;
+            if route == "header" || route == "footer" {
+                const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+                let mut seed = checked_grid_owner_styles(container_neutral_story_fixture());
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                        .unwrap();
+                let (part, close) = if route == "header" {
+                    ("/word/header-story.xml", "</a:hdr>")
+                } else {
+                    ("/word/footer-story.xml", "</w:ftr>")
+                };
+                let original = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+                let style = if numbered {
+                    "F379Numbered"
+                } else {
+                    "F379Clean"
+                };
+                let table = format!(
+                    r#"<w:tbl xmlns:w="{W}"><w:tblPr><w:tblStyle w:val="{style}"/><w:tblW w:w="6000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr><w:r><w:t>{label}</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#
+                );
+                assert_eq!(original.matches(close).count(), 1);
+                package.set_part(
+                    part,
+                    original
+                        .replace(close, &format!("{table}{close}"))
+                        .into_bytes(),
+                );
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                package.write_to(&mut bytes).unwrap();
+                document = Document::from_bytes(bytes.get_ref()).unwrap();
+            } else {
+                let mut seed = Document::new();
+                seed.add_paragraph("exact before neighbour");
+                seed.add_table(1, 1)
+                    .cell(0, 0)
+                    .unwrap()
+                    .try_set_text("exact unrelated table")
+                    .unwrap();
+                seed.add_paragraph("exact after neighbour");
+                document = checked_grid_owner_styles(seed);
+                if route == "direct" || route == "insert" {
+                    let mut table = if route == "insert" {
+                        document.insert_table(1, 1, 2)
+                    } else {
+                        document.add_table(1, 2)
+                    };
+                    initialize(&mut table, &label, leading, numbered);
+                } else {
+                    let mut outer = document.add_table(1, 1);
+                    outer.set_style(if numbered {
+                        "F379Clean"
+                    } else {
+                        "F379Numbered"
+                    });
+                    if route == "nested" {
+                        let mut row = outer.row(0).unwrap();
+                        let mut cell = row.cell(0).unwrap();
+                        let mut inner = cell.add_table(1, 2);
+                        initialize(&mut inner, &label, leading, numbered);
+                    } else {
+                        let mut row = outer.add_row().unwrap();
+                        let mut cell = row.cell(0).unwrap();
+                        let mut middle = cell.add_table_checked(1, 1).unwrap();
+                        middle.set_style(if numbered {
+                            "F379Clean"
+                        } else {
+                            "F379Numbered"
+                        });
+                        let mut inner_cell = middle.cell(0, 0).unwrap();
+                        let mut inner = inner_cell.add_table_checked(1, 2).unwrap();
+                        initialize(&mut inner, &label, leading, numbered);
+                    }
+                }
+            }
+            // The actual complete loaded history supplies the before-state.
+            let input = document.to_bytes().unwrap();
+            document = Document::from_bytes(&input).unwrap();
+            let location = selected(&document, &label);
+            let owner_part = location.story().part_name().to_owned();
+            if route == "header" {
+                assert_eq!(location.story().kind(), StoryKind::Header);
+            }
+            if route == "footer" {
+                assert_eq!(location.story().kind(), StoryKind::Footer);
+            }
+            let original_xml = document.table_element_xml(&location).unwrap();
+            let original_table =
+                rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(&original_xml).unwrap();
+            let target = usize::from(!leading);
+            let [CellContent::Paragraph(empty)] =
+                original_table.rows[0].cells[target].content.as_slice()
+            else {
+                panic!("actual sole empty physical paragraph");
+            };
+            assert!(empty.properties.is_none());
+            assert!(empty.runs.is_empty());
+            assert_eq!(
+                original_table
+                    .properties
+                    .as_ref()
+                    .unwrap()
+                    .style_id
+                    .as_deref(),
+                Some(if numbered {
+                    "F379Numbered"
+                } else {
+                    "F379Clean"
+                })
+            );
+            let before = document.to_bytes().unwrap();
+            let before_model = document.body_children().to_vec();
+            let before_package = OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+            let result = document.edit_story_table(&location, |table| match mode {
+                "span" => table.set_cell_grid_span_checked(0, 0, Some(2)),
+                "leading" => table.set_row_grid_omissions(0, Some(1), None),
+                _ => table.set_row_grid_omissions(0, None, Some(1)),
+            });
+            let saved = document.to_bytes().unwrap();
+            if numbered {
+                let message = match mode {
+                    "span" => "horizontal merge cannot consume a nonempty cell",
+                    "leading" => "table row cannot omit a nonempty leading cell",
+                    _ => "table row cannot omit a nonempty trailing cell",
+                };
+                assert_eq!(result.unwrap_err().to_string(), message);
+                assert_eq!(document.table_element_xml(&location).unwrap(), original_xml);
+                assert_eq!(document.body_children(), before_model);
+                assert_eq!(saved, before, "{route} complete package refusal");
+            } else {
+                result.unwrap();
+                let fresh = selected(&document, &label);
+                let after = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+                    &document.table_element_xml(&fresh).unwrap(),
+                )
+                .unwrap();
+                assert_eq!(after.rows[0].cells.len(), 1);
+                assert_eq!(after.rows[0].cells[0].text(), label);
+                let output = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                assert_eq!(output.parts.len(), before_package.parts.len());
+                for (part, data) in &before_package.parts {
+                    if part != &owner_part {
+                        assert_eq!(
+                            output.parts.get(part),
+                            Some(data),
+                            "{route} unrelated complete part {part}"
+                        );
+                    }
+                }
+            }
+            let reopened = Document::from_bytes(&saved).unwrap();
+            let fresh = selected(&reopened, &label);
+            let after = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+                &reopened.table_element_xml(&fresh).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(after.rows[0].cells.len(), if numbered { 2 } else { 1 });
+            if numbered {
+                assert_eq!(after, original_table);
+            }
+            println!("F379 physical {route}/{mode} PASS numbered={numbered}");
+        }
+    }
+    for numbered in [true, false] {
+        let mut seed = Document::new();
+        seed.add_table(1, 1);
+        seed.add_paragraph("exact local unrelated neighbour");
+        let mut document = checked_grid_owner_styles(seed);
+        let input = document.to_bytes().unwrap();
+        document = Document::from_bytes(&input).unwrap();
+        let before = document.to_bytes().unwrap();
+        let result = document.direct_body_table_cell_candidate(0, 0, 0, |cell| {
+            let mut nested = cell.add_table_checked(1, 2)?;
+            initialize(&mut nested, "local source Total", false, numbered);
+            nested.set_cell_grid_span_checked(0, 0, Some(2))
+        });
+        if numbered {
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                "horizontal merge cannot consume a nonempty cell"
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+        } else {
+            let candidate = result
+                .unwrap()
+                .expect("actual qualified source cell callback");
+            document.commit_direct_body_table(0, candidate);
+            let saved = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&saved).unwrap();
+            let location = selected(&reopened, "local source Total");
+            let table = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+                &reopened.table_element_xml(&location).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(table.rows[0].cells.len(), 1);
+            assert_eq!(
+                reopened.paragraph(0).unwrap().text(),
+                "exact local unrelated neighbour"
+            );
+        }
+        println!("F379 physical source-qualified local-cell/span PASS numbered={numbered}");
+    }
+    // Same returned mutable Table sees current properties, never a cached decision.
+    {
+        let mut document = checked_grid_owner_styles(Document::new());
+        let mut table = document.add_table(1, 2);
+        initialize(&mut table, "same handle Total", false, false);
+        table.set_style("F379Numbered");
+        assert_eq!(
+            table
+                .set_cell_grid_span_checked(0, 0, Some(2))
+                .unwrap_err()
+                .to_string(),
+            "horizontal merge cannot consume a nonempty cell"
+        );
+        assert_eq!(table.row(0).unwrap().cell_count(), 2);
+        table.set_style("F379Clean");
+        assert!(
+            table
+                .cell(0, 1)
+                .unwrap()
+                .paragraph_mut(0)
+                .unwrap()
+                .set_numbering(7, 0)
+        );
+        assert!(table.set_cell_grid_span_checked(0, 0, Some(2)).is_err());
+        assert!(
+            table
+                .cell(0, 1)
+                .unwrap()
+                .paragraph_mut(0)
+                .unwrap()
+                .set_numbering_value(None)
+        );
+        table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap();
+        assert_eq!(table.row(0).unwrap().cell_count(), 1);
+        println!("F379 current same-handle table/paragraph edits PASS");
+    }
+    for change in ["default-paragraph", "docDefaults", "settings-table"] {
+        let mut document = checked_grid_owner_styles(Document::new());
+        {
+            let mut table = document.add_table(1, 2);
+            if change == "settings-table" {
+                // The actual constructor has no explicit style. No clear-style API is invented.
+                table
+                    .set_grid_widths(&[Length::twips(3000), Length::twips(3000)])
+                    .unwrap();
+                let mut cell = table.cell(0, 0).unwrap();
+                cell.try_set_text("current default Total").unwrap();
+                assert!(cell.paragraph_mut(0).unwrap().set_numbering(0, 0));
+            } else {
+                initialize(&mut table, "current default Total", false, false);
+            }
+        }
+        if change == "settings-table" {
+            assert_eq!(document.table(0).unwrap().style_id(), None);
+        }
+        match change {
+            "default-paragraph" => document
+                .set_default_style(StyleType::Paragraph, "F379NumberedParagraph")
+                .unwrap(),
+            "docDefaults" => document
+                .set_default_paragraph_properties(Some(CT_PPr {
+                    num_id: Some(7),
+                    num_ilvl: Some(0),
+                    ..CT_PPr::default()
+                }))
+                .unwrap(),
+            _ => document.set_default_table_style("F379Numbered").unwrap(),
+        }
+        let before = document.to_bytes().unwrap();
+        assert_eq!(
+            document
+                .table_mut(0)
+                .unwrap()
+                .set_cell_grid_span_checked(0, 0, Some(2))
+                .unwrap_err()
+                .to_string(),
+            "horizontal merge cannot consume a nonempty cell"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        match change {
+            "default-paragraph" => document
+                .set_default_style(StyleType::Paragraph, "Normal")
+                .unwrap(),
+            "docDefaults" => document.set_default_paragraph_properties(None).unwrap(),
+            _ => {
+                document.remove_default_table_style().unwrap();
+            }
+        }
+        document
+            .table_mut(0)
+            .unwrap()
+            .set_cell_grid_span_checked(0, 0, Some(2))
+            .unwrap();
+        assert_eq!(document.table(0).unwrap().row(0).unwrap().cell_count(), 1);
+        println!("F379 current fresh default {change} PASS");
+    }
+    // A later direct trailing refusal discards already staged leading removal.
+    {
+        let mut document = checked_grid_owner_styles(Document::new());
+        {
+            let mut table = document.add_table(1, 3);
+            table
+                .cell(0, 1)
+                .unwrap()
+                .try_set_text("retained middle Total")
+                .unwrap();
+            assert!(
+                table
+                    .cell(0, 2)
+                    .unwrap()
+                    .paragraph_mut(0)
+                    .unwrap()
+                    .set_numbering(7, 0)
+            );
+        }
+        let before = document.to_bytes().unwrap();
+        let model = document.body_children().to_vec();
+        assert_eq!(
+            document
+                .table_mut(0)
+                .unwrap()
+                .set_row_grid_omissions(0, Some(1), Some(1))
+                .unwrap_err()
+                .to_string(),
+            "table row cannot omit a nonempty trailing cell"
+        );
+        assert_eq!(document.body_children(), model);
+        assert_eq!(document.to_bytes().unwrap(), before);
+        println!("F379 mixed candidate leading progress/trailing refusal atomicity PASS");
+    }
+}

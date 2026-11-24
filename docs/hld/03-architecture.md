@@ -1017,6 +1017,12 @@ are checked on the existing capsules. Missing or ambiguous proof retains the
 paragraph without adding a merge error. Source-only grammar acceptance never
 waives the unchanged current typed property guard.
 
+Checked span growth and row-omission increases combine their original direct
+cell admission with that same current context proof. Finite formatted span
+admission and exact-default omission admission remain separate. Context is
+read lazily within a consuming edit and discarded on return. Narrowing,
+restoration and no-op edits do not acquire a new context gate.
+
 New row and column cells continue the source cell's last paragraph properties
 and mark formatting, with direct last-run formatting as the fallback for an
 absent mark. List, section and paragraph revision ownership are excluded. New

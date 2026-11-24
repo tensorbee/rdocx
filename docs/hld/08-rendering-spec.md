@@ -1064,6 +1064,13 @@ Atomic list labels retain whole-marker shaping and grouping. Structural field ma
 retain their synthetic zero-advance glyphs. Neutral and PowerPoint shaping defaults
 remain separate from the Word producer.
 
+Word generates a resolved numbering marker before converting ordinary runs.
+A paragraph with no direct properties, runs or text can therefore carry visible
+numbering inherited from document defaults, paragraph styles or selected table
+styles. Empty text is not proof that a grid edit may consume that paragraph.
+Checked consuming edits preserve this content by refusing an unproved current
+context, without changing renderer cascade, list counters or marker shaping.
+
 ## Finite Word compatibility shaping and body metrics
 
 Document permission is independent of the nominal kern threshold. A false

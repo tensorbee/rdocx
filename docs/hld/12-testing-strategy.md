@@ -5178,6 +5178,27 @@ paragraph content. A partially consumed candidate followed by whitespace must
 refuse atomically. Both leading and trailing omission callers stay strict.
 Installed public controls observe held/fresh scopes, same-count edits and
 actual direct, nested, related and controlled physical table selection.
+Context-sensitive grid regressions use a real empty paragraph with no direct
+properties, a resolved decimal list and an explicit numId0 Total neighbor.
+Bundled deterministic positioned glyphs, nonempty glyph vectors, positive
+advance and accumulated group transforms establish the marker's actual cell.
+Independent fresh input clones distinguish old destructive success and saved
+marker loss from exact fixed refusal, complete candidate/package preservation
+and unchanged positioned markers. Span and both omission directions have
+separate witnesses. The same frozen bytes pass through installed public span
+calls with both equivalent index forms, held/fresh owners, clone and reopen.
+Native positioned reads qualify actual Python outputs. Omission outputs use
+public read/resave without inventing a Python setter.
+
+Current-owner and context cases distinguish document defaults, complete default
+paragraph chains, selected/default/settings table chains and conditional layers.
+Equal current projections do not erase opaque retained source. Current numbering
+or revision over independently ordinary old source remains semantic. Fresh and
+held handles select the correct direct, nested or related physical table, while
+unrelated tables and nonconsuming restoration/no-op paths retain their state.
+Meaningful compiled mutants, exact restorations and bounded unchanged provider
+controls qualify shared-policy sensitivity.
+
 These local regressions do not replace final schema/order, complete installed
 runtime/typing or deterministic hash/pixel qualification.
 

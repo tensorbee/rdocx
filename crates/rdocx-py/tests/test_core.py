@@ -26260,3 +26260,250 @@ def test_checked_merge_retains_semantic_paragraphs_and_owners():
         first.merge(other_table)
     assert document.to_bytes() == before
     assert first.text == "" and other_table.text == ""
+
+
+
+def test_checked_grid_context_refusal_preserves_owners():
+    """Same actual Native marker inputs through installed public span publication."""
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import rdocx
+
+    fixtures = Path(os.environ["F379_NATIVE_FIXTURE_DIR"])
+    output = Path(os.environ["F379_PYTHON_OUTPUT_DIR"])
+    output.mkdir(parents=True, exist_ok=True)
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    def members(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            return {name: package.read(name) for name in package.namelist()}
+
+    failures = []
+    for negative in [False, True]:
+        for numbered in [True, False]:
+            frozen = (fixtures / f"span-{str(numbered).lower()}-input.docx").read_bytes()
+            document = rdocx.Document.from_bytes(frozen)
+            clone = rdocx.Document.from_bytes(frozen)
+            table = document.tables[0]
+            assert [cell.text for cell in table.rows[0].cells] == ["Total", ""]
+            target = table.cell(0, 1)
+            paragraph = target.paragraphs[0]
+            total = table.cell(0, 0)
+            assert paragraph.text == ""
+            assert len(paragraph.runs) == 0
+            source = ET.fromstring(members(frozen)["word/document.xml"])
+            cells = source.findall(f"{{{w}}}body/{{{w}}}tbl/{{{w}}}tr/{{{w}}}tc")
+            assert len(cells) == 2
+            assert cells[1].find(f"{{{w}}}p/{{{w}}}pPr") is None
+            assert cells[0].find(f"{{{w}}}p/{{{w}}}pPr/{{{w}}}numPr/{{{w}}}numId").get(f"{{{w}}}val") == "0"
+            before = document.to_bytes()
+            before_members = members(before)
+            assert before_members == members(frozen)
+            row, col = (-1, -2) if negative else (0, 0)
+            error = None
+            try:
+                result = table.set_cell_grid_span(row, col, 2)
+                assert result is None
+            except rdocx.RdocxError as caught:
+                error = caught
+            saved = document.to_bytes()
+            (output / f"span-{str(numbered).lower()}-{negative}-output.docx").write_bytes(saved)
+            if numbered and error is None:
+                assert [cell.text for cell in document.tables[0].rows[0].cells] == ["Total"]
+                with pytest.raises(rdocx.StaleElementError):
+                    _ = target.text
+                failures.append(f"span/negative={negative}")
+                print(f"F379 installed admitted old span deleted target negative={negative}")
+            elif numbered:
+                assert str(error) == "horizontal merge cannot consume a nonempty cell"
+                assert target.text == ""
+                assert paragraph.text == ""
+                assert total.text == "Total"
+                assert [cell.text for cell in table.rows[0].cells] == ["Total", ""]
+                assert [cell.text for cell in document.tables[0].rows[0].cells] == ["Total", ""]
+                assert saved == before
+                assert members(saved) == before_members
+            else:
+                assert error is None
+                assert [cell.text for cell in document.tables[0].rows[0].cells] == ["Total"]
+                with pytest.raises(rdocx.StaleElementError):
+                    _ = target.text
+                print(f"F379 installed ordinary span PASS negative={negative}")
+            assert clone.to_bytes() == frozen
+            reopened = rdocx.Document.from_bytes(saved)
+            assert reopened.to_bytes() == saved
+
+    # There is no public omission setter. Read and resave actual Native outputs.
+    for mode in ["leading", "trailing"]:
+        for phase in ["input", "output"]:
+            frozen = (fixtures / f"{mode}-true-{phase}.docx").read_bytes()
+            document = rdocx.Document.from_bytes(frozen)
+            before = members(frozen)
+            saved = document.to_bytes()
+            assert members(saved) == before
+            reopened = rdocx.Document.from_bytes(saved)
+            assert members(reopened.to_bytes()) == before
+            print(f"F379 installed Native {mode}/{phase} read-resave PASS")
+    assert failures == [], f"F379 installed inherited marker target consumption must refuse: {failures}"
+
+
+
+def test_checked_grid_current_context_selects_physical_owners():
+    """Current source, selected owners and real fact-changing public publishers."""
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/package/2006/relationships"
+    native = Path(os.environ["F379_NATIVE_FIXTURE_DIR"])
+    retained = Path(os.environ["F379_OWNER_FIXTURE_DIR"])
+    retained.mkdir(parents=True, exist_ok=True)
+
+    def members(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            return {name: package.read(name) for name in package.namelist()}
+
+    def selected(document, route):
+        if route == "nested":
+            return document.tables[1].cell(0, 0).tables[0]
+        if route == "deep":
+            return document.tables[1].cell(0, 0).tables[0].cell(0, 0).tables[0]
+        if route == "header":
+            return document.section(0).header.tables[0]
+        if route == "footer":
+            return document.section(0).footer.tables[0]
+        return document.tables[1]
+
+    def fixture(route, numbered):
+        document = rdocx.Document()
+        document.add_paragraph("exact before neighbour")
+        document.add_table(1, 2).cell(0, 0).text = "exact unrelated table"
+        document.add_paragraph("exact after neighbour")
+        if route == "nested":
+            document.add_table(1, 1).cell(0, 0).add_table(1, 2)
+        elif route == "deep":
+            document.add_table(1, 1).cell(0, 0).add_table(1, 1).cell(0, 0).add_table(1, 2)
+        elif route == "header":
+            document.section(0).header.add_table(1, 2)
+        elif route == "footer":
+            document.section(0).footer.add_table(1, 2)
+        else:
+            document.add_table(1, 2)
+        table = selected(document, route)
+        table.grid_widths = [3000 * 635, 3000 * 635]
+        table.cell(0, 0).text = f"Owner Total {route}"
+        table.cell(0, 0).paragraphs[0].numbering = (0, 0)
+        data = members(document.to_bytes())
+        ppr = '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>'
+        data["word/styles.xml"] = (f'<w:styles xmlns:w="{w}">'
+            '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+            f'<w:style w:type="paragraph" w:styleId="F379NumberedParagraph"><w:name w:val="Numbered Paragraph"/>{ppr}</w:style>'
+            '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style>'
+            '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/></w:style>'
+            f'<w:style w:type="table" w:styleId="F379Numbered"><w:name w:val="Numbered Table"/>{ppr}</w:style>'
+            '<w:style w:type="table" w:styleId="F379Clean"><w:name w:val="Clean Table"/></w:style></w:styles>').encode()
+        data["word/numbering.xml"] = members((native / "span-true-input.docx").read_bytes())["word/numbering.xml"]
+        relations = ET.fromstring(data["word/_rels/document.xml.rels"])
+        numbering_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"
+        if not any(item.get("Type") == numbering_type for item in relations):
+            ET.SubElement(relations, f"{{{r}}}Relationship", {"Id": "rIdF379Numbering", "Type": numbering_type, "Target": "numbering.xml"})
+        data["word/_rels/document.xml.rels"] = ET.tostring(relations, encoding="utf-8", xml_declaration=True)
+        types = ET.fromstring(data["[Content_Types].xml"])
+        ct = "http://schemas.openxmlformats.org/package/2006/content-types"
+        if not any(item.get("PartName") == "/word/numbering.xml" for item in types):
+            ET.SubElement(types, f"{{{ct}}}Override", {"PartName": "/word/numbering.xml", "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"})
+        data["[Content_Types].xml"] = ET.tostring(types, encoding="utf-8", xml_declaration=True)
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as package:
+            for name, value in data.items():
+                package.writestr(name, value)
+        document = rdocx.Document.from_bytes(output.getvalue())
+        if route in ["nested", "deep"]:
+            document.tables[1].style = "F379Clean" if numbered else "F379Numbered"
+            if route == "deep":
+                document.tables[1].cell(0, 0).tables[0].style = "F379Clean" if numbered else "F379Numbered"
+        selected(document, route).style = "F379Numbered" if numbered else "F379Clean"
+        frozen = document.to_bytes()
+        (retained / f"{route}-{numbered}-input.docx").write_bytes(frozen)
+        document = rdocx.Document.from_bytes(frozen)
+        return document, frozen
+
+    for route in ["direct", "nested", "deep", "header", "footer"]:
+        for numbered in [True, False]:
+            document, frozen = fixture(route, numbered)
+            clone = rdocx.Document.from_bytes(frozen)
+            table = selected(document, route)
+            target, origin = table.cell(0, 1), table.cell(0, 0)
+            target_paragraph = target.paragraphs[0]
+            assert target.text == "" and len(target_paragraph.runs) == 0
+            assert target_paragraph.numbering is None
+            table_xml = ET.fromstring(table.element.xml)
+            cells = table_xml.findall(f"{{{w}}}tr/{{{w}}}tc")
+            assert len(cells) == 2
+            assert cells[1].find(f"{{{w}}}p/{{{w}}}pPr") is None
+            assert table.style == ("F379Numbered" if numbered else "F379Clean")
+            unrelated = document.tables[0]
+            unrelated_cell = unrelated.cell(0, 0)
+            unrelated_xml = unrelated.element.xml
+            old_origin = origin.paragraphs[0].element.xml
+            before = document.to_bytes()
+            before_members = members(before)
+            if numbered:
+                with pytest.raises(rdocx.RdocxError, match="^horizontal merge cannot consume a nonempty cell$"):
+                    table.set_cell_grid_span(-1, -2, 2)
+                assert target.text == "" and target_paragraph.text == ""
+                assert origin.text == f"Owner Total {route}"
+                assert unrelated_cell.text == "exact unrelated table"
+                assert table.element.xml == selected(document, route).element.xml
+                assert [cell.text for cell in selected(document, route).rows[0].cells] == [f"Owner Total {route}", ""]
+                assert document.to_bytes() == before
+                assert members(document.to_bytes()) == before_members
+            else:
+                table.set_cell_grid_span(-1, -2, 2)
+                with pytest.raises(rdocx.StaleElementError):
+                    _ = target.text
+                fresh = selected(document, route)
+                assert [cell.text for cell in fresh.rows[0].cells] == [f"Owner Total {route}"]
+                assert fresh.cell(0, 0).paragraphs[0].element.xml == old_origin
+            assert document.tables[0].element.xml == unrelated_xml
+            saved = document.to_bytes()
+            (retained / f"{route}-{numbered}-output.docx").write_bytes(saved)
+            assert clone.to_bytes() == frozen
+            reopened = rdocx.Document.from_bytes(saved)
+            assert members(reopened.to_bytes()) == members(saved)
+            assert len(selected(reopened, route).rows[0].cells) == (2 if numbered else 1)
+            assert reopened.tables[0].element.xml == unrelated_xml
+            print(f"F379 installed physical {route} PASS numbered={numbered}")
+
+    document, _ = fixture("direct", False)
+    table = selected(document, "direct")
+    target = table.cell(0, 1)
+    table.style = "F379Numbered"
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert target.text == "" and document.to_bytes() == before
+    table.style = "F379Clean"
+    target.paragraphs[0].numbering = (7, 0)
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert target.paragraphs[0].numbering == (7, 0)
+    assert document.to_bytes() == before
+    target.paragraphs[0].numbering = None
+    table.set_cell_grid_span(0, 0, 2)
+    assert len(selected(document, "direct").rows[0].cells) == 1
+    print("F379 installed current same-handle table/paragraph edits PASS")
+
+    document, _ = fixture("direct", False)
+    document.set_default_style("F379NumberedParagraph")
+    table = selected(document, "direct")
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert document.to_bytes() == before
+    document.set_default_style("Normal")
+    selected(document, "direct").set_cell_grid_span(0, 0, 2)
+    assert len(selected(document, "direct").rows[0].cells) == 1
+    print("F379 installed current fresh default paragraph PASS")
