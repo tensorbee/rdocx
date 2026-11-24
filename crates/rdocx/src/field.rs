@@ -16342,7 +16342,10 @@ pub(crate) fn attribute_value_span(
 
 /// Return where the name of one attribute starts in a start tag, and where
 /// its value starts and ends.
-fn attribute_source_span(element: &[u8], attribute_name: &[u8]) -> Option<(usize, usize, usize)> {
+pub(crate) fn attribute_source_span(
+    element: &[u8],
+    attribute_name: &[u8],
+) -> Option<(usize, usize, usize)> {
     let mut index = 1usize;
     while index < element.len() && !element[index].is_ascii_whitespace() {
         index += 1;

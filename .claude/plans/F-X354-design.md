@@ -6,9 +6,9 @@
 **Depends on**: F-X342
 **Test gate**: regression
 
-Sole approved design plan, reconciled with the separately qualified private evidence below. The original DOC-ONLY reconciliation phase and its historical source pins remain distinguished from later actual private observations. Private observations do not constitute formal design approval, claim or integrated implementation.
+Sole approved design plan. The original DOC-ONLY reconciliation, private source pins and finite private observations below remain historical evidence. The current worker preparation section records the formal claim, reviewed implementation and actual local qualification separately.
 
-The original DOC-ONLY reconciliation and its author text remain historical evidence. Later actual private characterization and independent whole-contract report3be3442c now close the design questions. INT approves this contract under the standing user direction. This is not a formal claim, integrated implementation or final acceptance. No implementation may start while the sprint-wide draft barrier remains.
+The original DOC-ONLY author text, private characterization and independent whole-contract report3be3442c record the design-approval history. The current S96.1 approved-story implementation ruling and subsequent claim authorize this worker. Final integration and acceptance remain separate from approved design and local preparation.
 
 ## Problem and actual evidence
 
@@ -220,11 +220,11 @@ Standing user ruling allows INT to adopt recommendations without another questio
 
 ## Implementation checklist
 
-- [ ] Authenticate actual formal claim-Base, F342 provider/source ancestry and current config against the finite private ordinary/scoped evidence above, without importing a stale whole private source file.
+- [x] Authenticated formal claim Base5de043a3, completed F342 integration ancestry, current source and configuration without importing a stale private whole source file.
 - [x] Different independent whole-contract review3be3442c is0D/0S/0N and fully read by INT. Contract approved, with no claim or implementation authority from approval alone.
-- [ ] Claim after F342done/source ancestry/policy and explicit source lease, exclusive tree/target.
-- [ ] Genuine public Base RED/controls, reviewed existing-file implementation, all A rows/meaningful variants/restoration and HLD04.
-- [ ] Scoped checks and independent microscope until0defects0smells0nitpicks, normal prepare/integrate.
+- [x] Claimed with Root source/compiler leases and exclusive tree/target after provider/ancestry checks. Required metadata policy remains explicitly UNPASSED with seven environment errors and two skips, without waiver.
+- [x] Qualified fresh public Base RED and reviewed local Native/public GREEN, generated-only implementation, seven finite semantic mutation kills and adopted M6 static method with exact restoration, and the HLD04 note subsection. Final binding/application riders remain pending.
+- [x] Passed scoped CHECK, strict changed-crate Clippy, formatting/prose/drift/diff, seven final controls and applicable clean full/affected/evidence reviews. Prepared normal integration without final completion.
 - [ ] Final integrated/source/binding/native/hash/CI/compatibility gates, no push/baseline shortcut.
 
 ## Contract closure
@@ -261,3 +261,20 @@ The implementation requirement remains unchanged: keep complete admitted childre
 The unchanged lower document3863ab1f80ca34ac3a19b16a9f03ccac8cb0c6c3bfd6b80b2f95ea8e1e955235 retains actual operation membership, maps/events, combined admission, sticky refusal, reservation and materialization order. This is bounded static correspondence at the named Native boundary, not a claim about all lower internal copies, global unreachability or operation-wide constructor totals. Separately earned healthy Source-owner and Field results remain complementary dynamic observations. Any affected constructor, caller or ownership change requires fresh affected assessment before reusing this method.
 
 The independent report authenticates all10 top members and214 child members, each actual build/catalogue/body/artifact-descriptor/source-restoration join, and the exact healthy helper/callee/lower correspondence. INT fully read and adopts that bounded method as current-source validation, preserving all mandatory implementation behavior, actual survivor and unvisited-negative limits. No new witness, counter, padding, Source policy, allowance or successful fallback is selected. Remaining restored-baseline controls, strict scoped checks, normal preparation/integration and every final sprint gate remain pending until their own actual outcomes. The WORKFLOW S96.1 approved-story implementation ruling supersedes the earlier historical global-draft barrier wording.
+
+
+## Current worker preparation, sprint-final-acceptance
+
+Formal Base5de043a37eb3698dec4f26c8913ff60c92bff39e and branch work/f-x354-codex bind this local implementation. Source remains exact Native7e1abb0b5e5fd250d092a284e19a244c293e92741e30489574ec04d7c959f8a8, Field9535e0df39615c09f6d47f2e4c1e2fdc09021b3fa78ae0abfe51563ac6be9dc0, Regressiondfcf65270f098a2115202b0968b695e6336a3ce1597c52c6b5fb0aae8521a5f3 and HLD04 6c2b677bd8819304eb8b1b2d1aec02fb7438b2fd4883989ceba81623574f7333. Only these four reviewed implementation files changed. Historical private source/runtime and the earlier DOC-ONLY readiness text are not relabelled current.
+
+Fresh tests-only Base public Footnote and Endnote each reached semantic RED at the generated note3 redundant canonical w declaration after actual input admission, retained VML/image/producer bytes, current/held and save/reopen premises. The later r and many-addition predicates were unvisited in those failing runs. Fixed1 qualified eight passing bodies and preserved the separate unqualified retained-Field producer failure. Q879's actual checked returned-Field preparation/install correction then passed the complete selected-note, parent-bound append, typed Field/cache, repeat and finish chain. Nine own functional selectors are qualified by exact source applicability.
+
+The reviewed campaign has seven actual compiling semantic kills and the actual two-body M6 survivor, with unconditional four-file restoration after every variant and at campaign end. M3 first fails the additional edit count, with later byte checks unvisited in that failed body. M5 supplies only its finite foreign-owner sensitivity, not an unexecuted Field-mutant outcome. M7a first fails the generic producer byte predicate, and M7b first fails the missing notice settings reference. No negative cross-product, runtime constructor count, allocation/copy absence or equivalence is inferred. The Root-adopted current static validation method above remains exact.
+
+Fresh scoped-final1 passed CHECK and strict rdocx alltargets/allfeatures Clippy with zero compiler-message events, plus fmt/prose/26adapter drift/diff. Fresh final-controls1 default Native and regression builds passed with zero diagnostics and exact positive catalogue membership. All seven approved bodies passed: three representative restoration checks and four unchanged affected controls. The explicit epoch map contains13 distinct qualified selectors overall, without replaying the other applicable own cases. Final artifact descriptors and both current binaries are preserved separately as data.
+
+Evidence is retained in the existing worker progress and .claude/scratch/F-X354-local-evidence1, manifest2c6a8f65df3b44a509bc1e5397a3a0b646b4e2d6536e4579e288b249ef83c579. Strict scoped manifestdfc9e95fb35378005735698ab1561a5182292dab1af3d66b57cfd4884d3530de and final control manifestc9d405cb55ca54e3ce73c6205218614724fa76915823e942786edb742b72aa5b keep exact commands, profiles, source/artifact identities and raw results. Full microscope1, Q879 affected source2, Q881 recipe source2 and actual campaign evidence1 are all clean and applicable to the final source. Root has read/adopted them. No redundant clean source review or unaffected test run is claimed.
+
+The plan remains approved and the shared feature remains in-progress. This is preparation for integration at sprint-final-acceptance, not final completion or a new provider checkpoint. Root owns integration/status, shared ledgers, policy and final adoption. Required policy remains UNPASSED with seven environment errors and two skips, without broader access or waiver. Source integration must preserve other workers' independent changes, especially neighboring HLD04 table sections.
+
+Final checks remain pending: immutable49 and seven samples without re-recording, whole Native/Python/lower/Source and actual exposed installed delegates, Word16.115/F322/F320step10/F329W1-W2, schema/order/application/oracle and deterministic rendering, quiet final-source F286, authorized hosted CI, three-host SemVer/F321, the required policy gate, full verify/sprint review/close. The declared intentional output change is omission of only generated canonical w/r wrapper attributes already supplied identically by the actual note destination. No passing harness or unperformed application/native result is inferred.

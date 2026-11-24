@@ -301,6 +301,23 @@ including positive-id specials. Occupied ids and imported raw bytes remain
 unchanged. Creation does not add settings `w:footnotePr` or `w:endnotePr` lists.
 The explicit note-policy API retains its separate settings behavior.
 
+Newly generated footnote and endnote wrappers inherit canonical `w` and `r`
+bindings only when the actual destination notes root already binds the same
+prefix to the same decoded Word or relationship URI. Missing or rebound
+bindings remain local. Root-only lexical edits preserve all `v`, `o`, default,
+foreign, producer and descendant declarations and every unrelated byte.
+Ordinary append and known generated custom/special replacement use this same
+rule. Generic imported/replaced note payloads and complete new-part writers do
+not opt into generated-wrapper cleanup.
+
+Scoped additions retain complete admitted child Sources until their kept
+physical ranges join the actual parent in one final bound composition. No
+stripped child is admitted separately or converted to untracked bytes. Existing
+source roles, copy producers, refusal order, note identities, special ordering
+and staged publication remain authoritative. Start and Empty roots, aliases,
+XML declarations and the physical UTF-8 signature displacement retain their
+actual destination coordinates.
+
 Rich footnote authoring reserves the relationship-resolved footnotes part,
 adds one normal note with an available internal ID, and inserts its body
 reference in one staged package. Reorder moves only the selected note element

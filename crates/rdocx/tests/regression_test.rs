@@ -425046,3 +425046,375 @@ fn fx371_reverse_toc_reopen_edit_and_held() {
     assert_eq!(held.paragraphs()[0].text(), "Earlier heading");
     assert_eq!(held.paragraphs()[1].text(), "Later heading");
 }
+
+// Generated note wrappers inherit only the actual destination's canonical w/r.
+fn fx354_current_note_fixture(endnotes: bool) -> (Document, String, String, i32) {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let mut seed = Document::new();
+    seed.add_paragraph("body sentinel");
+    let location = seed.paragraph_story_location(0).unwrap().unwrap();
+    let kind = if endnotes {
+        StoryKind::Endnote
+    } else {
+        StoryKind::Footnote
+    };
+    let id = if endnotes {
+        seed.create_endnote(&location, "seed").unwrap()
+    } else {
+        seed.create_footnote(&location, "seed").unwrap()
+    };
+    let story = if endnotes {
+        seed.endnote_story(id).unwrap().unwrap()
+    } else {
+        seed.footnote_story(id).unwrap().unwrap()
+    };
+    assert_eq!(story.kind(), kind);
+    let part = story.part_name().to_owned();
+    let bytes = seed.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let item = if endnotes { "endnote" } else { "footnote" };
+    let producer = format!(
+        r#"<w:{item} w:id="{id}" xmlns:x='urn:fx354:producer' x:kept='A&amp;B'><w:p><w:r><w:t>producer</w:t></w:r><w:r><w:pict><v:shape id="kept"><v:imagedata r:id="fx354Image" o:title="retained"/></v:shape></w:pict></w:r><x:opaque xmlns:r='urn:fx354:shadow' r:kept='exact'/></w:p></w:{item}>"#
+    );
+    let xml = format!(
+        r#"<w:{item}s xmlns:w="{W_NS}" xmlns:r="{R}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><w:{item} w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:{item}><w:{item} w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:{item}>{producer}</w:{item}s>"#
+    );
+    package.set_part(&part, xml.into_bytes());
+    package.get_or_create_part_rels(&part).add_with_id(
+        "fx354Image",
+        oxml_opc::relationship::rel_types::IMAGE,
+        "media/fx354.png",
+    );
+    package.set_part(
+        "/word/media/fx354.png",
+        f_x204_picture_fixture(b"fx354 retained"),
+    );
+    package
+        .content_types
+        .add_override("/word/media/fx354.png", "image/png");
+    let mut input = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let admitted =
+        Document::from_bytes(&input.into_inner()).expect("actual note fixture admission");
+    (admitted, part, producer, id)
+}
+
+fn fx354_assert_generated_note_opening(xml: &[u8], item: &[u8], id: i32) {
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let mut found = 0;
+    loop {
+        let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+        match event {
+            XmlEvent::Start(start) | XmlEvent::Empty(start)
+                if depth == 1
+                    && namespace
+                        == quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                            W_NS.as_bytes(),
+                        ))
+                    && start.local_name().as_ref() == item =>
+            {
+                let attributes = start.attributes().map(Result::unwrap).collect::<Vec<_>>();
+                if attributes.iter().any(|a| {
+                    a.key.as_ref() == b"w:id" && a.value.as_ref() == id.to_string().as_bytes()
+                }) {
+                    found += 1;
+                    for key in [b"xmlns:w".as_slice(), b"xmlns:r".as_slice()] {
+                        assert!(
+                            !attributes.iter().any(|a| a.key.as_ref() == key),
+                            "generated note {id} redundantly closes {} under its actual matching root: {}",
+                            String::from_utf8_lossy(key),
+                            String::from_utf8_lossy(xml)
+                        );
+                    }
+                }
+                // Note owners in this fixture are nonempty Start events.
+                depth += 1;
+            }
+            XmlEvent::Start(_) => depth += 1,
+            XmlEvent::End(_) => depth -= 1,
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    assert_eq!(found, 1, "exact generated owner {id}");
+}
+
+#[test]
+fn fx354_generated_notes_use_actual_destination_namespace_scope() {
+    let (mut document, part, producer, original_id) = fx354_current_note_fixture(false);
+    let held = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    for index in 0..3 {
+        if index > 0 {
+            let id = document.add_footnote(&format!("new footnote {index}"));
+            assert!(
+                document
+                    .footnotes()
+                    .iter()
+                    .any(|(n, text)| *n == id && text.contains(&format!("new footnote {index}")))
+            );
+        }
+        let bytes = document.to_bytes().unwrap();
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let xml = package.get_part(&part).unwrap();
+        assert!(
+            std::str::from_utf8(xml).unwrap().contains(&producer),
+            "producer note bytes changed"
+        );
+        assert_eq!(
+            package.get_part("/word/media/fx354.png").unwrap(),
+            f_x204_picture_fixture(b"fx354 retained")
+        );
+        assert_eq!(document.paragraph(0).unwrap().text(), "body sentinel");
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.footnotes(), document.footnotes());
+        assert_eq!(held.footnotes().len(), 1);
+        for (id, _) in document
+            .footnotes()
+            .into_iter()
+            .filter(|(id, _)| *id != original_id)
+        {
+            fx354_assert_generated_note_opening(xml, b"footnote", id);
+        }
+        document = reopened;
+    }
+}
+
+#[test]
+fn fx354_generated_endnotes_use_actual_destination_namespace_scope() {
+    let (mut document, part, producer, original_id) = fx354_current_note_fixture(true);
+    let held = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let original_story = held.endnote_story(original_id).unwrap().unwrap();
+    let original_text = held
+        .story_items(&original_story)
+        .unwrap()
+        .into_iter()
+        .filter_map(|item| item.text().unwrap())
+        .collect::<Vec<_>>();
+    for index in 0..3 {
+        let added = if index > 0 {
+            let location = document.paragraph_story_location(0).unwrap().unwrap();
+            Some(
+                document
+                    .create_endnote(&location, &format!("new endnote {index}"))
+                    .unwrap(),
+            )
+        } else {
+            None
+        };
+        let bytes = document.to_bytes().unwrap();
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let xml = package.get_part(&part).unwrap();
+        assert!(
+            std::str::from_utf8(xml).unwrap().contains(&producer),
+            "producer note bytes changed"
+        );
+        assert_eq!(
+            package.get_part("/word/media/fx354.png").unwrap(),
+            f_x204_picture_fixture(b"fx354 retained")
+        );
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(
+            held.story_items(&original_story)
+                .unwrap()
+                .into_iter()
+                .filter_map(|item| item.text().unwrap())
+                .collect::<Vec<_>>(),
+            original_text
+        );
+        if let Some(id) = added {
+            let live = document.endnote_story(id).unwrap().unwrap();
+            let saved = reopened.endnote_story(id).unwrap().unwrap();
+            let live_text = document
+                .story_items(&live)
+                .unwrap()
+                .into_iter()
+                .filter_map(|item| item.text().unwrap())
+                .collect::<Vec<_>>();
+            let saved_text = reopened
+                .story_items(&saved)
+                .unwrap()
+                .into_iter()
+                .filter_map(|item| item.text().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(live_text, saved_text);
+            assert!(
+                live_text
+                    .iter()
+                    .any(|text| text.contains(&format!("new endnote {index}")))
+            );
+            fx354_assert_generated_note_opening(xml, b"endnote", id);
+        }
+        document = reopened;
+    }
+}
+
+#[test]
+fn fx354_custom_and_special_note_publications_keep_generated_policy_and_lifecycle() {
+    for endnotes in [false, true] {
+        for special_first in [false, true] {
+            let family = if endnotes {
+                rdocx::NoteFamily::Endnote
+            } else {
+                rdocx::NoteFamily::Footnote
+            };
+            let item = if endnotes {
+                b"endnote".as_slice()
+            } else {
+                b"footnote".as_slice()
+            };
+            let (mut document, part, producer, original_id) = fx354_current_note_fixture(endnotes);
+            let held = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            let mut separator = CT_P::new();
+            separator.add_run("authored separator A&B");
+            if special_first {
+                assert_eq!(
+                    document
+                        .set_note_special_record(
+                            family,
+                            rdocx::NoteSpecialRecord::Separator,
+                            vec![separator.clone()]
+                        )
+                        .unwrap(),
+                    -1
+                );
+            }
+            let location = document.paragraph_story_location(0).unwrap().unwrap();
+            let custom_id = if endnotes {
+                document
+                    .create_endnote_with_mark(&location, "custom A&B", "*")
+                    .unwrap()
+            } else {
+                document
+                    .create_footnote_with_mark(&location, "custom A&B", "*")
+                    .unwrap()
+            };
+            assert_ne!(custom_id, original_id);
+            if !special_first {
+                assert_eq!(
+                    document
+                        .set_note_special_record(
+                            family,
+                            rdocx::NoteSpecialRecord::Separator,
+                            vec![separator]
+                        )
+                        .unwrap(),
+                    -1
+                );
+            }
+            let mut notice = CT_P::new();
+            notice.add_run("authored continuation notice");
+            let notice_id = document
+                .set_note_special_record(
+                    family,
+                    rdocx::NoteSpecialRecord::ContinuationNotice,
+                    vec![notice],
+                )
+                .unwrap();
+            assert_eq!(notice_id, -2);
+            let bytes = document.to_bytes().unwrap();
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+            let xml = package.get_part(&part).unwrap();
+            let source = std::str::from_utf8(xml).unwrap();
+            assert!(
+                source.contains(&producer),
+                "producer note changed: {source}"
+            );
+            for id in [custom_id, -1, notice_id] {
+                fx354_assert_generated_note_opening(xml, item, id);
+            }
+            let notes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).unwrap();
+            let facts = notes
+                .footnotes
+                .iter()
+                .map(|note| (note.id, note.note_type))
+                .collect::<Vec<_>>();
+            assert_eq!(facts.iter().filter(|(id, _)| *id == -1).count(), 1);
+            assert_eq!(facts.iter().filter(|(id, _)| *id == 0).count(), 1);
+            assert_eq!(facts.iter().filter(|(id, _)| *id == notice_id).count(), 1);
+            let custom = notes
+                .footnotes
+                .iter()
+                .find(|note| note.id == custom_id)
+                .unwrap();
+            assert_eq!(custom.paragraphs[0].text(), "* custom A&B");
+            assert!(
+                notes
+                    .footnotes
+                    .iter()
+                    .any(|note| note.id == -1
+                        && note.paragraphs[0].text() == "authored separator A&B")
+            );
+            let properties = document.note_properties(family).unwrap();
+            assert!(properties.special_references.contains(&notice_id));
+            assert!(properties.special_references.contains(&-1));
+            let body =
+                std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+            let mut reader = XmlReader::from_str(body);
+            let mut refs = Vec::new();
+            loop {
+                match reader.read_event().unwrap() {
+                    XmlEvent::Start(element) | XmlEvent::Empty(element)
+                        if element.local_name().as_ref()
+                            == if endnotes {
+                                b"endnoteReference".as_slice()
+                            } else {
+                                b"footnoteReference".as_slice()
+                            } =>
+                    {
+                        let attributes =
+                            element.attributes().map(Result::unwrap).collect::<Vec<_>>();
+                        let id = attributes
+                            .iter()
+                            .find(|a| a.key.as_ref() == b"w:id")
+                            .unwrap();
+                        let id = std::str::from_utf8(id.value.as_ref())
+                            .unwrap()
+                            .parse::<i32>()
+                            .unwrap();
+                        let marked = attributes.iter().any(|a| {
+                            a.key.as_ref() == b"w:customMarkFollows" && a.value.as_ref() == b"1"
+                        });
+                        refs.push((id, marked));
+                    }
+                    XmlEvent::Eof => break,
+                    _ => {}
+                }
+            }
+            assert!(refs.contains(&(original_id, false)));
+            assert!(refs.contains(&(custom_id, true)));
+            let mut reopened = Document::from_bytes(&bytes).unwrap();
+            assert_eq!(
+                reopened.note_properties(family),
+                document.note_properties(family)
+            );
+            let original_story = if endnotes {
+                held.endnote_story(original_id).unwrap().unwrap()
+            } else {
+                held.footnote_story(original_id).unwrap().unwrap()
+            };
+            assert!(!held.story_items(&original_story).unwrap().is_empty());
+            let location = reopened.paragraph_story_location(0).unwrap().unwrap();
+            let next = if endnotes {
+                reopened.create_endnote(&location, "after reopen").unwrap()
+            } else {
+                reopened.create_footnote(&location, "after reopen").unwrap()
+            };
+            assert_ne!(next, custom_id);
+            let final_bytes = reopened.to_bytes().unwrap();
+            let final_package =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&final_bytes)).unwrap();
+            let final_xml = final_package.get_part(&part).unwrap();
+            assert!(std::str::from_utf8(final_xml).unwrap().contains(&producer));
+            fx354_assert_generated_note_opening(final_xml, item, next);
+            let again = Document::from_bytes(&final_bytes).unwrap();
+            assert_eq!(
+                again.note_properties(family),
+                reopened.note_properties(family)
+            );
+        }
+    }
+}

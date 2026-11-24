@@ -8722,6 +8722,7 @@ thread_local! {
     static FAIL_NEXT_SCOPED_REOPEN: Cell<bool> = const { Cell::new(false) };
     static SCOPED_LITERAL_DELIVERIES: std::cell::RefCell<Option<Vec<(usize, bool, bool)>>> = const { std::cell::RefCell::new(None) };
     static FAIL_NEXT_STAGED_REOPEN: Cell<bool> = const { Cell::new(false) };
+    static FX354_STAGED_REOPEN_COUNTDOWN: Cell<usize> = const { Cell::new(0) };
     pub(crate) static STORY_SOURCE_BUILDS: Cell<usize> = const { Cell::new(0) };
     pub(crate) static REPLY_SOURCE_READS: Cell<Option<[usize; 2]>> = const { Cell::new(None) };
     pub(crate) static REPLY_FORCE_LEGACY_SOURCE_READS: Cell<bool> = const { Cell::new(false) };
@@ -18605,6 +18606,247 @@ fn append_story_sources_to_root(
             chunks.push((
                 Some(source.as_ref()),
                 after..source.as_bytes().len(),
+                &[][..],
+            ));
+        }
+    }
+    Ok(Arc::new(operation.compose_sources(&chunks)?))
+}
+
+// Only generated note wrappers use this policy. Producer fragments keep their
+// original declarations, even when the destination already binds them.
+fn generated_note_namespace_edits(
+    fragment: &[u8],
+    kind: StoryKind,
+    destination_scope: &BTreeMap<String, String>,
+) -> Result<Vec<Range<usize>>> {
+    let item = match kind {
+        StoryKind::Footnote => b"footnote".as_slice(),
+        StoryKind::Endnote => b"endnote".as_slice(),
+        _ => return Err(Error::Other("invalid note story kind".to_owned())),
+    };
+    let displacement = story_xml_source_displacement(fragment);
+    let mut reader = NsReader::from_reader(fragment);
+    let mut buffer = Vec::new();
+    loop {
+        let before = displacement + reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event_into(&mut buffer)
+            .map_err(|error| {
+                Error::Other(format!("generated note namespace scan failed: {error}"))
+            })?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                if !word_element(&namespace) || element.local_name().as_ref() != item {
+                    return Err(Error::Other(
+                        "generated note wrapper has the wrong qualified root".to_owned(),
+                    ));
+                }
+                let after = displacement + reader.buffer_position() as usize;
+                let opening = fragment.get(before..after).ok_or_else(|| {
+                    Error::Other("generated note opening is outside its source".to_owned())
+                })?;
+                let mut edits = Vec::new();
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| {
+                        Error::Other(format!("generated note attribute scan failed: {error}"))
+                    })?;
+                    let Some((prefix, value)) =
+                        decoded_story_namespace_declaration(&element, &attribute)?
+                    else {
+                        continue;
+                    };
+                    let expected = match prefix.as_str() {
+                        "w" => WORD_NAMESPACE,
+                        "r" => {
+                            "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                        }
+                        _ => continue,
+                    };
+                    if value != expected
+                        || destination_scope.get(&prefix).map(String::as_str) != Some(expected)
+                    {
+                        continue;
+                    }
+                    let (name_start, _, value_end) =
+                        crate::field::attribute_source_span(opening, attribute.key.as_ref())
+                            .ok_or_else(|| {
+                                Error::Other(
+                            "generated note namespace attribute has no complete source span"
+                                .to_owned(),
+                        )
+                            })?;
+                    let end = value_end
+                        .checked_add(1)
+                        .filter(|end| *end <= opening.len())
+                        .ok_or_else(|| {
+                            Error::Other(
+                                "generated note namespace attribute extends outside its opening"
+                                    .to_owned(),
+                            )
+                        })?;
+                    edits.push(before + name_start..before + end);
+                }
+                return Ok(edits);
+            }
+            Event::Eof => return Err(Error::Other("generated note has no wrapper".to_owned())),
+            _ => {}
+        }
+        buffer.clear();
+    }
+}
+
+fn generated_note_destination_scope(
+    xml: &[u8],
+    kind: StoryKind,
+) -> Result<BTreeMap<String, String>> {
+    let root = match kind {
+        StoryKind::Footnote => b"footnotes".as_slice(),
+        StoryKind::Endnote => b"endnotes".as_slice(),
+        _ => return Err(Error::Other("invalid note story kind".to_owned())),
+    };
+    let displacement = story_xml_source_displacement(xml);
+    let mut reader = NsReader::from_reader(xml);
+    let mut buffer = Vec::new();
+    loop {
+        let before = displacement + reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event_into(&mut buffer)
+            .map_err(|error| {
+                Error::Other(format!("generated note destination scan failed: {error}"))
+            })?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                if !word_element(&namespace) || element.local_name().as_ref() != root {
+                    return Err(Error::Other(
+                        "generated note destination has the wrong qualified root".to_owned(),
+                    ));
+                }
+                return story_namespace_scope_at(xml, before);
+            }
+            Event::Eof => {
+                return Err(Error::Other(
+                    "generated note destination has no root".to_owned(),
+                ));
+            }
+            _ => {}
+        }
+        buffer.clear();
+    }
+}
+
+fn append_generated_note_fragments_to_root(
+    xml: &[u8],
+    fragments: &[Vec<u8>],
+    kind: StoryKind,
+) -> Result<Vec<u8>> {
+    if fragments.is_empty() {
+        return Ok(xml.to_vec());
+    }
+    let (root, item) = match kind {
+        StoryKind::Footnote => (b"footnotes".as_slice(), b"footnote".as_slice()),
+        StoryKind::Endnote => (b"endnotes".as_slice(), b"endnote".as_slice()),
+        _ => return Err(Error::Other("invalid note story kind".to_owned())),
+    };
+    let displacement = story_xml_source_displacement(xml);
+    let position = story_append_position(&xml[displacement..], root, item)?;
+    let scope = generated_note_destination_scope(xml, kind)?;
+    let mut kept = Vec::new();
+    for fragment in fragments {
+        let mut cursor = 0;
+        for edit in generated_note_namespace_edits(fragment, kind, &scope)? {
+            kept.push(&fragment[cursor..edit.start]);
+            cursor = edit.end;
+        }
+        kept.push(&fragment[cursor..]);
+    }
+    match position {
+        StoryAppendPosition::At(boundary) => {
+            let boundary = displacement + boundary;
+            let mut updated = xml.to_vec();
+            updated.splice(boundary..boundary, kept.into_iter().flatten().copied());
+            Ok(updated)
+        }
+        StoryAppendPosition::Empty {
+            insertion,
+            after,
+            name,
+        } => {
+            let mut updated = Vec::new();
+            updated.extend_from_slice(&xml[..displacement + insertion]);
+            updated.push(b'>');
+            for chunk in kept {
+                updated.extend_from_slice(chunk);
+            }
+            updated.extend_from_slice(b"</");
+            updated.extend_from_slice(&name);
+            updated.push(b'>');
+            updated.extend_from_slice(&xml[displacement + after..]);
+            Ok(updated)
+        }
+    }
+}
+
+fn append_generated_note_sources_to_root(
+    operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    parent: Arc<rdocx_oxml::document::ScopedWordSource>,
+    fragments: &[Arc<rdocx_oxml::document::ScopedWordSource>],
+    kind: StoryKind,
+) -> Result<Arc<rdocx_oxml::document::ScopedWordSource>> {
+    if fragments.is_empty() {
+        return Ok(parent);
+    }
+    let (root, item) = match kind {
+        StoryKind::Footnote => (b"footnotes".as_slice(), b"footnote".as_slice()),
+        StoryKind::Endnote => (b"endnotes".as_slice(), b"endnote".as_slice()),
+        _ => return Err(Error::Other("invalid note story kind".to_owned())),
+    };
+    let displacement = story_xml_source_displacement(parent.as_bytes());
+    let position = story_append_position(&parent.as_bytes()[displacement..], root, item)?;
+    let scope = generated_note_destination_scope(parent.as_bytes(), kind)?;
+    let mut chunks = Vec::new();
+    let close = match &position {
+        StoryAppendPosition::Empty { name, .. } => {
+            Some([b"</".as_slice(), name.as_slice(), b">".as_slice()].concat())
+        }
+        StoryAppendPosition::At(_) => None,
+    };
+    match &position {
+        StoryAppendPosition::At(boundary) => {
+            chunks.push((Some(parent.as_ref()), 0..displacement + boundary, &[][..]))
+        }
+        StoryAppendPosition::Empty { insertion, .. } => {
+            chunks.push((Some(parent.as_ref()), 0..displacement + insertion, &[][..]));
+            chunks.push((None, 0..0, b">".as_slice()));
+        }
+    }
+    for fragment in fragments {
+        let mut cursor = 0;
+        for edit in generated_note_namespace_edits(fragment.as_bytes(), kind, &scope)? {
+            chunks.push((Some(fragment.as_ref()), cursor..edit.start, &[][..]));
+            cursor = edit.end;
+        }
+        chunks.push((
+            Some(fragment.as_ref()),
+            cursor..fragment.as_bytes().len(),
+            &[][..],
+        ));
+    }
+    match position {
+        StoryAppendPosition::At(boundary) => chunks.push((
+            Some(parent.as_ref()),
+            displacement + boundary..parent.as_bytes().len(),
+            &[][..],
+        )),
+        StoryAppendPosition::Empty { after, .. } => {
+            chunks.push((
+                None,
+                0..0,
+                close.as_deref().expect("actual empty note root"),
+            ));
+            chunks.push((
+                Some(parent.as_ref()),
+                displacement + after..parent.as_bytes().len(),
                 &[][..],
             ));
         }
@@ -31291,6 +31533,20 @@ impl Document {
                 ..PackageReadLimits::UNBOUNDED
             });
         }
+        #[cfg(test)]
+        if FX354_STAGED_REOPEN_COUNTDOWN.with(|remaining| {
+            let current = remaining.get();
+            if current == 0 {
+                return false;
+            }
+            remaining.set(current - 1);
+            current == 1
+        }) {
+            return self.reopen_prepared_staged_with_limits(PackageReadLimits {
+                max_entries: 0,
+                ..PackageReadLimits::UNBOUNDED
+            });
+        }
         self.reopen_prepared_staged()
     }
 
@@ -32871,23 +33127,21 @@ impl Document {
                 }
                 if all_sources {
                     let template = template.as_deref_mut().expect("scoped additive notes");
-                    let source = append_story_sources_to_root(
+                    let source = append_generated_note_sources_to_root(
                         template.operation,
                         parent.take().expect("actual existing note Source"),
                         &addition_sources,
-                        b"footnotes",
-                        b"footnote",
+                        StoryKind::Footnote,
                     )?;
                     let copied = template.operation.repeat_source(&source)?;
                     let bytes = template.operation.finish_source(copied)?;
                     emitted_part = Some(source);
                     bytes
                 } else {
-                    append_story_fragments_to_root(
+                    append_generated_note_fragments_to_root(
                         existing_xml,
-                        b"footnotes",
-                        b"footnote",
                         &additions,
+                        StoryKind::Footnote,
                     )?
                 }
             } else if let Some(template) = template.as_deref_mut() {
@@ -41415,7 +41669,8 @@ impl Document {
                 .map(|note| serialized_note_fragment(note, StoryKind::Endnote))
                 .collect::<Result<Vec<_>>>()?;
         fragments.push(serialized_note_fragment(&note, StoryKind::Endnote)?);
-        let updated = append_story_fragments_to_root(&source, b"endnotes", b"endnote", &fragments)?;
+        let updated =
+            append_generated_note_fragments_to_root(&source, &fragments, StoryKind::Endnote)?;
         set_story_source_xml(&mut candidate, &part_name, updated)?;
         candidate.invalidate_layout();
         let mut run = CT_R::new("");
@@ -41520,7 +41775,14 @@ impl Document {
             note_type: rdocx_oxml::footnotes::NoteType::Normal,
             paragraphs: vec![paragraph],
         };
-        let fragment = serialized_note_fragment(&note, kind)?;
+        let mut fragment = serialized_note_fragment(&note, kind)?;
+        let scope = generated_note_destination_scope(&xml, kind)?;
+        for edit in generated_note_namespace_edits(&fragment, kind, &scope)?
+            .into_iter()
+            .rev()
+        {
+            fragment.drain(edit);
+        }
         xml.splice(owner.full, fragment);
         set_story_source_xml(&mut candidate, &part_name, xml)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -41544,7 +41806,7 @@ impl Document {
         }
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
-        let (kind, part_name, root, item) = match family {
+        let (kind, part_name) = match family {
             NoteFamily::Footnote => {
                 candidate.reserve_footnotes_bundle()?;
                 (
@@ -41553,8 +41815,6 @@ impl Document {
                         .footnotes_part_name
                         .clone()
                         .ok_or_else(|| Error::Other("footnotes part is missing".to_owned()))?,
-                    b"footnotes".as_slice(),
-                    b"footnote".as_slice(),
                 )
             }
             NoteFamily::Endnote => {
@@ -41565,12 +41825,7 @@ impl Document {
                     rel_types::ENDNOTES,
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
                 )?;
-                (
-                    StoryKind::Endnote,
-                    part,
-                    b"endnotes".as_slice(),
-                    b"endnote".as_slice(),
-                )
+                (StoryKind::Endnote, part)
             }
         };
         let source = match candidate.package.get_part(&part_name) {
@@ -41620,7 +41875,7 @@ impl Document {
             note_type: record.note_type(),
             paragraphs,
         };
-        let fragment = serialized_note_fragment(&note, kind)?;
+        let mut fragment = serialized_note_fragment(&note, kind)?;
         let updated = if let Some((index, _)) = matches.first() {
             let spans = scan_story_owners(&source, kind, true, None)?
                 .into_iter()
@@ -41629,11 +41884,18 @@ impl Document {
             let span = spans
                 .get(*index)
                 .ok_or_else(|| Error::Other("special note owner cannot be located".to_owned()))?;
+            let scope = generated_note_destination_scope(&source, kind)?;
+            for edit in generated_note_namespace_edits(&fragment, kind, &scope)?
+                .into_iter()
+                .rev()
+            {
+                fragment.drain(edit);
+            }
             let mut xml = source;
             xml.splice(span.full.clone(), fragment);
             xml
         } else {
-            append_story_fragments_to_root(&source, root, item, &[fragment])?
+            append_generated_note_fragments_to_root(&source, &[fragment], kind)?
         };
         set_story_source_xml(&mut candidate, &part_name, updated)?;
         let mut properties = candidate
@@ -113950,4 +114212,682 @@ fn fx371_toc_registry_actual_word_refusal_precedes_role_assignment() {
     assert_eq!(*ids, *current.identifiers);
     assert_eq!(current.document.to_xml().unwrap(), before);
     assert!(context.sources.reader_source.is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn fx354_generated_note_ordinary_and_scoped_destination_matrix() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    for (kind, root, item) in [
+        (StoryKind::Footnote, "footnotes", "footnote"),
+        (StoryKind::Endnote, "endnotes", "endnote"),
+    ] {
+        for w in [None, Some(WORD_NAMESPACE), Some("urn:fx354:foreign-w")] {
+            for r in [None, Some(R), Some("urn:fx354:foreign-r")] {
+                for form in 0..3 {
+                    let bindings = [("w", w), ("r", r)]
+                        .into_iter()
+                        .filter_map(|(prefix, value)| {
+                            value.map(|value| format!(" xmlns:{prefix}=\"{value}\""))
+                        })
+                        .collect::<String>();
+                    let old_owner = format!(
+                        r#"<q:{item} q:id="1"><q:p><q:r><q:t>old</q:t></q:r><x:kept xmlns:x='urn:fx354:old' x:a='A&amp;B'/></q:p></q:{item}>"#
+                    );
+                    let parent = if form == 1 {
+                        format!(r#"<q:{root} xmlns:q="{WORD_NAMESPACE}"{bindings}/>"#)
+                    } else {
+                        format!(
+                            r#"<q:{root} xmlns:q="{WORD_NAMESPACE}"{bindings}>{old_owner}</q:{root}>"#
+                        )
+                    };
+                    let parent = if form == 2 {
+                        format!("\u{feff}<?xml version=\"1.0\"?>{parent}")
+                    } else {
+                        parent
+                    };
+                    let part = format!("/word/{root}.xml");
+                    let mut original = Document::new();
+                    original.package.set_part(&part, parent.as_bytes().to_vec());
+                    let mut paragraph = CT_P::new();
+                    paragraph.runs.push(CT_R::new("A&B"));
+                    original.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes {
+                        footnotes: vec![rdocx_oxml::footnotes::CT_Footnote {
+                            id: 7,
+                            note_type: rdocx_oxml::footnotes::NoteType::Normal,
+                            paragraphs: vec![paragraph],
+                        }],
+                    });
+                    let data = serde_json::Value::Null;
+                    let mut operation =
+                        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+                            original
+                                .package
+                                .parts
+                                .iter()
+                                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                                .collect(),
+                            original
+                                .footnotes
+                                .footnotes
+                                .iter()
+                                .flat_map(|note| note.paragraphs.iter())
+                                .collect(),
+                            vec![&original.document.body],
+                            Vec::new(),
+                            Vec::new(),
+                            Vec::new(),
+                            &data,
+                        )
+                        .unwrap();
+                    let (current, lineage) =
+                        crate::template::TemplateWordLineage::clone_for_staging(&original);
+                    let mut sources = TemplateMainSources::default();
+                    let mut context = TemplateMainWriter {
+                        operation: &mut operation,
+                        lineage: &lineage,
+                        sources: &mut sources,
+                    };
+                    let note = &current.footnotes.footnotes[0];
+                    let fragment = serialized_note_fragment(note, kind).unwrap();
+                    let child = Arc::new(
+                        serialized_note_fragment_in(note, kind, 0, None, &mut context)
+                            .unwrap()
+                            .expect("actual initial-model producer"),
+                    );
+                    assert_eq!(child.as_bytes(), fragment);
+                    let held_child = child.as_bytes().to_vec();
+                    let parent_source = Arc::new(
+                        context
+                            .operation
+                            .source_part(&part, 0..parent.len(), &BTreeMap::new())
+                            .unwrap(),
+                    );
+                    let held_parent = Arc::clone(&parent_source);
+                    let no_op = append_generated_note_sources_to_root(
+                        context.operation,
+                        Arc::clone(&parent_source),
+                        &[],
+                        kind,
+                    )
+                    .unwrap();
+                    assert!(Arc::ptr_eq(&no_op, &parent_source));
+                    assert_eq!(
+                        append_generated_note_fragments_to_root(parent.as_bytes(), &[], kind)
+                            .unwrap(),
+                        parent.as_bytes()
+                    );
+                    let mut kept = String::from_utf8(fragment.clone()).unwrap();
+                    for (prefix, value, expected) in [("w", w, WORD_NAMESPACE), ("r", r, R)] {
+                        if value == Some(expected) {
+                            let declaration = format!("xmlns:{prefix}=\"{expected}\"");
+                            assert_eq!(kept.matches(&declaration).count(), 1);
+                            kept = kept.replacen(&declaration, "", 1);
+                        }
+                    }
+                    let expected = if form == 1 {
+                        parent.strip_suffix("/>").unwrap().to_owned()
+                            + ">"
+                            + &kept
+                            + &format!("</q:{root}>")
+                    } else {
+                        parent.replacen(&format!("</q:{root}>"), &format!("{kept}</q:{root}>"), 1)
+                    };
+                    let ordinary = append_generated_note_fragments_to_root(
+                        parent.as_bytes(),
+                        &[fragment],
+                        kind,
+                    )
+                    .unwrap();
+                    let actual = append_generated_note_sources_to_root(
+                        context.operation,
+                        parent_source,
+                        &[Arc::clone(&child)],
+                        kind,
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        ordinary,
+                        expected.as_bytes(),
+                        "ordinary {kind:?}/{w:?}/{r:?}/{form}"
+                    );
+                    assert_eq!(
+                        actual.as_bytes(),
+                        expected.as_bytes(),
+                        "scoped {kind:?}/{w:?}/{r:?}/{form}"
+                    );
+                    assert_eq!(held_parent.as_bytes(), parent.as_bytes());
+                    assert_eq!(child.as_bytes(), held_child);
+                    let notes = context.operation.source_notes(&actual).unwrap();
+                    let index = if form == 1 { 0 } else { 1 };
+                    assert_eq!(notes.footnotes.len(), index + 1);
+                    assert_eq!(notes.footnotes[index].id, 7);
+                    assert_eq!(notes.footnotes[index].paragraphs[0].accepted_text(), "A&B");
+                    let readback = context
+                        .operation
+                        .source_model_note_from_read(
+                            &notes.footnotes[index],
+                            kind == StoryKind::Endnote,
+                            &actual,
+                            index,
+                        )
+                        .unwrap();
+                    assert!(
+                        std::str::from_utf8(readback.as_bytes())
+                            .unwrap()
+                            .contains("A&amp;B")
+                    );
+                }
+            }
+        }
+    }
+    // A real new note added after initial lineage has no invented current grant.
+    let original = Document::new();
+    let data = serde_json::Value::Null;
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        original
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect(),
+        Vec::new(),
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let (mut current, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
+    let mut paragraph = CT_P::new();
+    paragraph.add_run("new without an initial note slot");
+    Arc::make_mut(&mut current.footnotes)
+        .footnotes
+        .push(rdocx_oxml::footnotes::CT_Footnote {
+            id: 7,
+            note_type: rdocx_oxml::footnotes::NoteType::Normal,
+            paragraphs: vec![paragraph],
+        });
+    let mut sources = TemplateMainSources::default();
+    let mut context = TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    };
+    let note = &current.footnotes.footnotes[0];
+    assert!(
+        serialized_note_fragment_in(note, StoryKind::Footnote, 0, None, &mut context)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        String::from_utf8(serialized_note_fragment(note, StoryKind::Footnote).unwrap())
+            .unwrap()
+            .contains("new without an initial note slot")
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx354_generated_note_lexical_edits_preserve_foreign_and_nested_bytes() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    for (kind, item) in [
+        (StoryKind::Footnote, "footnote"),
+        (StoryKind::Endnote, "endnote"),
+    ] {
+        let w_entity = WORD_NAMESPACE.replacen("/main", "&#x2f;main", 1);
+        let fragment = format!(
+            r#"<q:{item} xmlns:q="{WORD_NAMESPACE}" xmlns:w = '{w_entity}' xmlns:r="{R}" xmlns:v='urn:fx354:v' xmlns:o="urn:fx354:o" xmlns='urn:fx354:default' q:id='7' data-kept='A&amp;B'><q:p><q:r><q:t>A&amp;B</q:t></q:r><x:kept xmlns:x='urn:fx354:opaque' xmlns:w='{WORD_NAMESPACE}' x:a='exact'/></q:p></q:{item}>"#
+        );
+        let scope = BTreeMap::from([
+            ("w".to_owned(), WORD_NAMESPACE.to_owned()),
+            ("r".to_owned(), R.to_owned()),
+            ("v".to_owned(), "urn:fx354:v".to_owned()),
+            ("o".to_owned(), "urn:fx354:o".to_owned()),
+            ("".to_owned(), "urn:fx354:default".to_owned()),
+        ]);
+        let edits = generated_note_namespace_edits(fragment.as_bytes(), kind, &scope).unwrap();
+        assert_eq!(edits.len(), 2);
+        assert!(edits.windows(2).all(|pair| pair[0].end <= pair[1].start));
+        let mut actual = fragment.as_bytes().to_vec();
+        for edit in edits.into_iter().rev() {
+            actual.drain(edit);
+        }
+        let expected = fragment
+            .replacen(&format!("xmlns:w = '{w_entity}'"), "", 1)
+            .replacen(&format!("xmlns:r=\"{R}\""), "", 1);
+        assert_eq!(actual, expected.as_bytes());
+        for preserved in [
+            "xmlns:v='urn:fx354:v'",
+            "xmlns:o=\"urn:fx354:o\"",
+            "xmlns='urn:fx354:default'",
+            "data-kept='A&amp;B'",
+            &format!("xmlns:w='{WORD_NAMESPACE}'"),
+        ] {
+            assert!(std::str::from_utf8(&actual).unwrap().contains(preserved));
+        }
+        assert!(
+            generated_note_namespace_edits(fragment.as_bytes(), kind, &BTreeMap::new())
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx354_generated_note_guards_keep_existing_errors_and_actual_source_ownership() {
+    let malformed = b"<w:footnotes";
+    let invalid_child = b"not XML".to_vec();
+    let expected = story_append_position(malformed, b"footnotes", b"footnote")
+        .err()
+        .unwrap()
+        .to_string();
+    let actual =
+        append_generated_note_fragments_to_root(malformed, &[invalid_child], StoryKind::Footnote)
+            .unwrap_err();
+    assert_eq!(
+        actual.to_string(),
+        expected,
+        "old parent validation precedes new child plan"
+    );
+    let parent = format!(r#"<w:footnotes xmlns:w="{WORD_NAMESPACE}"/>"#);
+    let child = format!(
+        r#"<w:footnote xmlns:w="{WORD_NAMESPACE}" w:id="7"><w:p><w:r><w:t>actual</w:t></w:r></w:p></w:footnote>"#
+    );
+    let mut owner = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+        vec![("parent", parent.as_bytes()), ("child", child.as_bytes())],
+        Vec::new(),
+    )
+    .unwrap();
+    let mut foreign = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+        vec![("parent", parent.as_bytes())],
+        Vec::new(),
+    )
+    .unwrap();
+    let original_parent = Arc::new(
+        owner
+            .source_part("parent", 0..parent.len(), &BTreeMap::new())
+            .unwrap(),
+    );
+    let original_child = Arc::new(
+        owner
+            .source_part("child", 0..child.len(), &BTreeMap::new())
+            .unwrap(),
+    );
+    let error = match append_generated_note_sources_to_root(
+        &mut foreign,
+        Arc::clone(&original_parent),
+        &[Arc::clone(&original_child)],
+        StoryKind::Footnote,
+    ) {
+        Err(error) => error,
+        Ok(_) => panic!("foreign operation cannot publish original Sources"),
+    };
+    assert!(
+        error.to_string().contains("another scoped operation"),
+        "{error}"
+    );
+    assert_eq!(original_parent.as_bytes(), parent.as_bytes());
+    assert_eq!(original_child.as_bytes(), child.as_bytes());
+    let same = append_generated_note_sources_to_root(
+        &mut owner,
+        Arc::clone(&original_parent),
+        &[],
+        StoryKind::Footnote,
+    )
+    .unwrap();
+    assert!(Arc::ptr_eq(&same, &original_parent));
+    let wrong = format!(r#"<w:p xmlns:w="{WORD_NAMESPACE}"/>"#);
+    assert!(
+        generated_note_namespace_edits(wrong.as_bytes(), StoryKind::Footnote, &BTreeMap::new())
+            .is_err()
+    );
+    let duplicate = format!(r#"<w:footnote xmlns:w="{WORD_NAMESPACE}" w:id="1" w:id="2"/>"#);
+    assert!(
+        generated_note_namespace_edits(duplicate.as_bytes(), StoryKind::Footnote, &BTreeMap::new())
+            .is_err()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx354_custom_note_actual_final_reopen_refuses_without_publication() {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            FX354_STAGED_REOPEN_COUNTDOWN.set(0);
+            FAIL_NEXT_STAGED_REOPEN.set(false);
+        }
+    }
+    for endnotes in [false, true] {
+        let _reset = Reset;
+        let mut document = Document::new();
+        document.add_paragraph("body sentinel");
+        let location = document.paragraph_story_location(0).unwrap().unwrap();
+        if endnotes {
+            document.create_endnote(&location, "existing").unwrap();
+        } else {
+            document.create_footnote(&location, "existing").unwrap();
+        }
+        let before = document.to_bytes().unwrap();
+        let before_parts = document.package.parts.clone();
+        let before_model = document.document.to_xml().unwrap();
+        let held_notes = Arc::clone(&document.footnotes);
+        let held_settings = document.settings.clone();
+        let mut healthy = document.clone_for_staging();
+        let location = healthy.paragraph_story_location(0).unwrap().unwrap();
+        let expected_id = if endnotes {
+            healthy
+                .create_endnote_with_mark(&location, "custom A&B", "*")
+                .unwrap()
+        } else {
+            healthy
+                .create_footnote_with_mark(&location, "custom A&B", "*")
+                .unwrap()
+        };
+        let expected = healthy.to_bytes().unwrap();
+        let location = document.paragraph_story_location(0).unwrap().unwrap();
+        assert!(!FAIL_NEXT_STAGED_REOPEN.get());
+        FX354_STAGED_REOPEN_COUNTDOWN.set(2);
+        let failure = if endnotes {
+            document
+                .create_endnote_with_mark(&location, "custom A&B", "*")
+                .unwrap_err()
+        } else {
+            document
+                .create_footnote_with_mark(&location, "custom A&B", "*")
+                .unwrap_err()
+        };
+        assert!(matches!(
+            &failure,
+            Error::Opc(oxml_opc::OpcError::PackageLimitExceeded {
+                kind: "entry count",
+                limit: 0
+            })
+        ));
+        assert!(failure.to_string().contains("entry count"));
+        assert_eq!(
+            FX354_STAGED_REOPEN_COUNTDOWN.get(),
+            0,
+            "actual second reopen reached, requiring inner create success"
+        );
+        assert!(!FAIL_NEXT_STAGED_REOPEN.get());
+        assert_eq!(document.package.parts, before_parts);
+        assert_eq!(document.document.to_xml().unwrap(), before_model);
+        assert!(Arc::ptr_eq(&held_notes, &document.footnotes));
+        assert_eq!(held_settings.is_some(), document.settings.is_some());
+        if let (Some(held), Some(current)) = (&held_settings, &document.settings) {
+            assert!(Arc::ptr_eq(held, current));
+        }
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let id = if endnotes {
+            document
+                .create_endnote_with_mark(&location, "custom A&B", "*")
+                .unwrap()
+        } else {
+            document
+                .create_footnote_with_mark(&location, "custom A&B", "*")
+                .unwrap()
+        };
+        assert_eq!(id, expected_id);
+        assert_eq!(document.to_bytes().unwrap(), expected);
+        let mut reopened = Document::from_bytes(&expected).unwrap();
+        assert_eq!(reopened.to_bytes().unwrap(), expected);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx354_generic_producer_notes_keep_exact_bytes_and_next_public_creation() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    for (kind, item) in [
+        (StoryKind::Footnote, "footnote"),
+        (StoryKind::Endnote, "endnote"),
+    ] {
+        for replace in [false, true] {
+            for scoped in [false, true] {
+                let mut seed = Document::new();
+                seed.add_paragraph("body");
+                let location = seed.paragraph_story_location(0).unwrap().unwrap();
+                let old = if kind == StoryKind::Footnote {
+                    seed.create_footnote(&location, "original").unwrap()
+                } else {
+                    seed.create_endnote(&location, "original").unwrap()
+                };
+                seed.to_bytes().unwrap();
+                let part = seed.note_part_name(kind).unwrap().unwrap();
+                let id = if replace { old } else { 7 };
+                let producer = format!(
+                    r#"<w:{item} xmlns:w='{WORD_NAMESPACE}' xmlns:r="{R}" xmlns:v='urn:fx354:v' xmlns:o="urn:fx354:o" xmlns='urn:fx354:default' w:id='{id}'><w:p><w:r><w:t>producer A&amp;B</w:t></w:r><x:kept xmlns:x='urn:fx354:opaque' xmlns:r='urn:fx354:shadow' r:value='exact'/></w:p></w:{item}>"#
+                );
+                seed.package
+                    .set_part("/word/fx354-incoming.xml", producer.as_bytes().to_vec());
+                let before_parts = seed.package.parts.clone();
+                let parent_before = seed.package.get_part(&part).unwrap().to_vec();
+                let mut operation = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+                    seed.package
+                        .parts
+                        .iter()
+                        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                        .collect(),
+                    Vec::new(),
+                )
+                .unwrap();
+                let incoming = Arc::new(
+                    operation
+                        .source_part(
+                            "/word/fx354-incoming.xml",
+                            0..producer.len(),
+                            &BTreeMap::new(),
+                        )
+                        .unwrap(),
+                );
+                let held = Arc::clone(&incoming);
+                let (mut current, lineage) =
+                    crate::template::TemplateWordLineage::clone_for_staging(&seed);
+                let mut sources = TemplateMainSources::default();
+                {
+                    let mut context = TemplateMainWriter {
+                        operation: &mut operation,
+                        lineage: &lineage,
+                        sources: &mut sources,
+                    };
+                    current
+                        .publish_fragment_note_staged_in(
+                            kind,
+                            &part,
+                            producer.as_bytes().to_vec(),
+                            replace.then_some(old),
+                            if scoped {
+                                Some((&mut context, incoming))
+                            } else {
+                                None
+                            },
+                        )
+                        .unwrap();
+                }
+                let xml = current.package.get_part(&part).unwrap();
+                assert!(
+                    std::str::from_utf8(xml).unwrap().contains(&producer),
+                    "generic {kind:?}/{replace}/{scoped}"
+                );
+                assert_eq!(held.as_bytes(), producer.as_bytes());
+                assert_eq!(seed.package.parts, before_parts);
+                assert_eq!(seed.package.get_part(&part).unwrap(), parent_before);
+                let bytes = current.to_bytes().unwrap();
+                let mut reopened = Document::from_bytes(&bytes).unwrap();
+                assert!(
+                    std::str::from_utf8(reopened.package.get_part(&part).unwrap())
+                        .unwrap()
+                        .contains(&producer)
+                );
+                let story = reopened.note_story(kind, id).unwrap().unwrap();
+                assert!(reopened.story_items(&story).unwrap().iter().any(|entry| {
+                    entry
+                        .text()
+                        .unwrap()
+                        .is_some_and(|text| text.contains("producer A&B"))
+                }));
+                let location = reopened.paragraph_story_location(0).unwrap().unwrap();
+                let next = if kind == StoryKind::Footnote {
+                    reopened
+                        .create_footnote(&location, "next generated")
+                        .unwrap()
+                } else {
+                    reopened
+                        .create_endnote(&location, "next generated")
+                        .unwrap()
+                };
+                assert_ne!(next, id);
+                let final_bytes = reopened.to_bytes().unwrap();
+                let final_document = Document::from_bytes(&final_bytes).unwrap();
+                let final_xml =
+                    std::str::from_utf8(final_document.package.get_part(&part).unwrap()).unwrap();
+                assert!(final_xml.contains(&producer));
+                let parsed =
+                    rdocx_oxml::footnotes::CT_Footnotes::from_xml(final_xml.as_bytes()).unwrap();
+                assert!(parsed.footnotes.iter().any(|note| note.id == id
+                    && note.note_type == rdocx_oxml::footnotes::NoteType::Normal));
+                assert!(parsed.footnotes.iter().any(|note| note.id == next
+                    && note.note_type == rdocx_oxml::footnotes::NoteType::Normal));
+                assert_eq!(
+                    parsed
+                        .footnotes
+                        .iter()
+                        .filter(|note| note.note_type == rdocx_oxml::footnotes::NoteType::Separator)
+                        .count(),
+                    1
+                );
+                assert_eq!(
+                    parsed
+                        .footnotes
+                        .iter()
+                        .filter(|note| note.note_type
+                            == rdocx_oxml::footnotes::NoteType::ContinuationSeparator)
+                        .count(),
+                    1
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx354_retained_field_note_keeps_actual_read_and_final_source_consumers() {
+    let xml = format!(
+        r#"<w:footnotes xmlns:w="{WORD_NAMESPACE}"><w:footnote w:id="2"><w:p><w:fldSimple w:instr="DATE"><w:r><w:t>kept field cache</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#
+    );
+    let mut original = Document::new();
+    original
+        .package
+        .set_part("/word/footnotes.xml", xml.as_bytes().to_vec());
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+        vec![("/word/footnotes.xml", xml.as_bytes())],
+        Vec::new(),
+    )
+    .unwrap();
+    let parent = Arc::new(
+        operation
+            .source_part("/word/footnotes.xml", 0..xml.len(), &BTreeMap::new())
+            .unwrap(),
+    );
+    let mut notes = operation.source_notes(&parent).unwrap();
+    assert!(
+        notes.footnotes[0]
+            .paragraphs
+            .iter()
+            .flat_map(|p| &p.runs)
+            .flat_map(|r| &r.content)
+            .any(|content| matches!(content, RunContent::Field(_)))
+    );
+    // Changing the authored note ID does not replace the actual returned Field.
+    notes.footnotes[0].id = 7;
+    {
+        let paragraph = &mut notes.footnotes[0].paragraphs[0];
+        let path = paragraph
+            .accepted_run_paths()
+            .into_iter()
+            .find(|path| {
+                paragraph
+                    .accepted_run(path)
+                    .expect("actual accepted run")
+                    .content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Field(_)))
+            })
+            .expect("actual returned Field accepted path");
+        let (slot, field) = paragraph
+            .accepted_run(&path)
+            .expect("same actual accepted run")
+            .content
+            .iter()
+            .enumerate()
+            .find_map(|(slot, content)| match content {
+                RunContent::Field(field) => Some((slot, field)),
+                _ => None,
+            })
+            .expect("actual returned Field content slot");
+        let prepared = operation
+            .prepare_template_field_from_read(field, parent.as_ref(), true)
+            .expect("checked Field preparation against the same actual notes read Source");
+        assert!(
+            operation
+                .install_template_prepared_fields(paragraph, &path, vec![(slot, prepared)], None)
+                .expect("checked prepared Field installation at the same accepted run slot")
+        );
+    }
+    let (_, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
+    let mut sources = TemplateMainSources::default();
+    let mut context = TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    };
+    let child = Arc::new(
+        serialized_note_fragment_in(
+            &notes.footnotes[0],
+            StoryKind::Footnote,
+            0,
+            Some(parent.as_ref()),
+            &mut context,
+        )
+        .unwrap()
+        .expect("actual selected read producer"),
+    );
+    let held = Arc::clone(&child);
+    let before = child.as_bytes().to_vec();
+    let output = append_generated_note_sources_to_root(
+        context.operation,
+        Arc::clone(&parent),
+        &[child],
+        StoryKind::Footnote,
+    )
+    .unwrap();
+    assert_eq!(parent.as_bytes(), xml.as_bytes());
+    assert_eq!(held.as_bytes(), before);
+    let returned = context.operation.source_notes(&output).unwrap();
+    assert_eq!(
+        returned
+            .footnotes
+            .iter()
+            .map(|note| note.id)
+            .collect::<Vec<_>>(),
+        [2, 7]
+    );
+    for note in &returned.footnotes {
+        assert_eq!(note.paragraphs[0].accepted_text(), "kept field cache");
+        assert!(
+            note.paragraphs
+                .iter()
+                .flat_map(|p| &p.runs)
+                .flat_map(|r| &r.content)
+                .any(|content| matches!(content, RunContent::Field(_)))
+        );
+    }
+    let copied = context.operation.repeat_source(&output).unwrap();
+    let bytes = context.operation.finish_source(copied).unwrap();
+    assert_eq!(bytes, output.as_bytes());
 }
