@@ -453,3 +453,13 @@ before claim. The three destructive boundaries, unchanged direct modes and
 first errors, actual positioned marker loss/refusal discriminator, installed
 Python route and all final riders remain binding. No Source fix, actual
 marker observation, RED/GREEN, dependency completion or integration is claimed.
+
+## Current completed-provider claim reconciliation
+
+F376 actual implementation is integrated at dc4a2766b7a7bec3d5b63bc2c5c285629cc8334a and its full approved genuine LOCAL conjunction is completed at provider checkpoint042b02caf3fe7b21be83a28763a699a977397cac. Both are ancestors of this claim prefix. Source08ee3e9d and consumed handoff8c732502 have independent clean source and LOCAL evidence reviews. The clean provider worktree is retired after all477 custody streams were authenticated. F376's plan remains approved with full final rider debt, so earlier unimplemented/readiness statements above are historical.
+
+Actual current Native table.rs is e34d535432f9845d717a41aab954ebb46488b4e520d2233a8545d672c03c5011 and Document is79e54fec1d1f90bc40c5e7b97b3fa068761ebfaed24fb436abb5d9cc20658221. The other five original layout/output/binding pins above remain exact. The actual F376 fields match the selected contract. Factor only its context decision, including default paragraph, docDefaults, selected/default/settings table chains and conditional/current-source proofs. Keep direct paragraph/payload guards in merge and old true/false grid admission first. Preserve F375 boundary semantics and all F376 Q848/Q850/Q851/Q855 controls. No private proposed helper is treated as an existing API.
+
+Parallel ownership is conflict-free with F393: F379 owns table.rs and its existing integration/test_core carriers, while F393 owns template.rs and the released Document test tail only. F379 reads Document but does not edit it. Shared HLD03/04/10/12/14 changes stay in distinct table/grid versus template replay sections, with F379 also owning its approved HLD08 intent. Compiler targets stay separate and Root grants one active compiler lane. The required policy gate remains unpassed after actual post-provider256tests/7environmenterrors/2skips, while focused live-owner metadata passes. No final gate or baseline is waived.
+
+The freshly reconciled sole F376 provider plan SHA256 is 7b91e8e032127f91a6eb9e9fa2c86345b5f72846c4a69399ffe8d20f3a5aaf26. Actual Base, positive marker evidence, RED/GREEN and all new consumer observations remain to be obtained in this claimed tree.

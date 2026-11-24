@@ -116,7 +116,7 @@
 | F-X376 | Keep semantic paragraph properties when merging table cells | M | done | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
 | F-X378 | Remap note and comment references in copied fragment stories | M | pending | - |
-| F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | pending | - |
+| F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | in-progress | codex |
 | F-X380 | Keep selected fragment story styles and numbering owned | M | pending | - |
 | F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
 | F-X382 | Preserve namespace context through copied comment serialization | M | in-progress | codex |
