@@ -5,7 +5,7 @@
 **Size**: L
 **Depends on**: none
 **Test gate**: regression
-**Readiness**: revision2 private draft, pending independent contract review and the bounded source-bound characterization specified below. This candidate does not install the sole canonical plan or authorize product implementation.
+**Readiness**: current canonical revision3 draft. The current-source continuation below supplements the retained revision2 mechanism and clean bounded review. Actual default-host/read/error characterization and independent complete contract closure remain pending. No product implementation or approval is authorized.
 
 ## Problem
 
@@ -215,3 +215,119 @@ See PROPOSED-CHARACTERIZATION.md in this private packet. It defines a fresh inde
 4. Use same style ID with changed defaults, paragraph mark and linked character style. Compare actual effective resolver outputs from the real parent, not a synthetic paragraph. This validates input construction, not a new cascade.
 
 This revision closes concrete source-level B1/B2 and selects a bounded B3/B4 mechanism plus the exact factual qualification required before approval. No acceptance is reduced and no product implementation, contract approval, independent review, current RED/GREEN or provider completion is claimed. Root owns any future shared adoption and grants.
+
+
+## Revision3, current canonical owner and guard handoff, 2026-11-25
+
+This normal `/design --draft` continuation is the current canonical drafting account, not a second plan or an approval. Preserve all217 prior lines except the explicit current-readiness label above. The prior clean bounded report F-X384-current-contract-pass-1 remains historical source assessment. It explicitly leaves branch/read/error/context characterization unobserved, and is not whole-contract approval. All A384-1 through A384-12 remain binding. The old private-packet wording and unspecified FACTS/PROPOSED-CHARACTERIZATION pointers are superseded for future ordinary work by the complete in-plan matrix and handoff below. Historical Q233/Q234/Q235/Q244/Q249/Q254 records are preserved. Their old loaders, controllers and process/permission work are not a prerequisite mechanism to be resumed or executed by this story.
+
+### Current source correspondence and dependency disposition
+
+The source account is literal canonical HEADc24bd43c80cec1aecbaf500c570fb94f4658e55b, with complete current file hashes in the existing F384 progress handover. Citations below refer to canonical files, not a retired worker, private prototype or installed candidate. Native comparison remains the only product implementation file proposed here. Ordinary source reads establish callables and ordering, not current semantic RED/GREEN or exact reader counts.
+
+| Retained route | Current concrete callable or value owner | Required adaptation |
+| --- | --- | --- |
+| Public real inputs | comparison.rs Metadata:701 and production initializers:1228/:1367 | Borrow each actual prepared input Document's CT_Styles, preserving role0/role1. No authored or original-only styles substitution |
+| Source owner context | SourceSnapshots:10363, capture_field_occurrence:10440, graph_owner:10790, capture_result_descendants:10824, paragraph source capture around11118 | Bind physical paragraph formatting after existing source qualification and before descending. An inherited slot is reused by synthetic results, never CT_P::default as an effective parent |
+| Clone handoff | FieldCloneBinding:11884, bind_field_clone:11893, bind_cloned_control_runs:11987, unbind:12031 | Save, propagate and restore context together with the existing actual owner relation. No numeric run ordinal or equality alone creates a source relation |
+| Inline controls | compare_control_from_xml:19627 and compare_control_runs_with_options:20174 | Use actual both-side run sources, raw cuts, control property admission and real clone bindings. Compare original runs before clone addresses become relevant |
+| Complex and Simple result | compare_field_xml:20916, prepared_field_result_owner:21923, tracked_field_result:21968 | Keep form/instruction/shell dispatch. Reuse both actual prepared models, outer role/story occurrences, and the two real result SourceSnapshots::paragraph calls |
+| VML and DrawingML main host | paired_run_replacement:24049 and project_paired_textboxes:24339 | Preserve current IgnoreFormatting operation. Add only qualified EquivalentResplit after genuine paired-host qualification, without flipping public ignore flags |
+| Related-story hosts | compare_story_inner_impl current qualified scan/recurse/mask/restore branch | Preserve this distinct current route and its own actual owner roots. Do not count a related-story pass as main-host coverage |
+| Independent package guards | GuardField:8883, GuardItem:8936, GuardHost:8956, GuardProjection:8966, guard_source_body_at:9434, project_source_body:9884 | Capture independent guard values from each actual guard Document and source, not from the comparison producer's decision or analysis clone |
+| Effective policy | document.rs:48772-48813 and style.rs:1014 | Existing defaults/style chain, paragraph-mark rPr, then direct rPr. Keep absent versus explicit direct-empty independently |
+
+Formal Depends on remains none, matching CURRENT/BACKLOG/HLD14. F279b/F291 are completed preservation contracts. F294 is integrated reviewed source4d039454, not a new absent public provider. F386 is integrated reviewed sourcec408eebe and supplies the current three-state property policy, not a new status completion by this draft. F385 is approved/unimplemented, F387 remains pending/unimplemented, and F388/F349 currently own both product writer seats. F388's adopted Q885 private deleted-arm/receipt contract is a pending same-file integration concern. Reconcile its actual committed callable/leaf transport at claim rather than replacing comparison.rs from this generation. No third source writer or compiler lease follows this design work.
+
+A real text replacement and existing supported direct bold/italic change remain mandatory positive companions on all five owner routes. Existing whole-host revisions can satisfy a real textbox edit only when both exact public destinations and original shell/graph policy pass. This story does not promise a new inner-only textbox revision shape. Unsupported additional formatting tracking belongs to the actual F387 decision, not a healthy no-op. If a required fixture actually needs F385 or F387 instead of the existing supported path, preserve the reached error, return that exact required producer seam to INT and obtain formal dependency reconciliation before approval/claim. Do not silently drop that fixture, mark those providers done or add a speculative stack edge. This is a remaining fixture/provider proof gate, not an invented source regression.
+
+### Concrete formatting ownership and lifetime
+
+The B1 Metadata styles pair is borrowed only while the two actual comparison_input Documents remain immutably available. Drop Metadata/frames before replacing any owning staged Document. The third production initializer at tracked_field_result:22041 copies the same role-bound styles pair while its local options borrow lives. Every test initializer must explicitly choose actual fixture styles or None. None means no new equivalence decision, not empty default styles. Current initializer census is three production plus seven test constructions, with the literal `Metadata {` search required again at claim after concurrent integrations.
+
+Only a real physical CT_P admitted by the existing paragraph/source routine creates a new format_paragraphs slot. The format_owners map's presence differentiates actual absent CT_PPr from unavailable ancestry. Call resplit_run_value only after the map returns Some, then flatten that proved property option for its parent operand. Physical table/cell/block-control boundaries never inherit a previous paragraph. Inline run/control/Field descendants inherit the admitted actual paragraph. The original Field slot explicitly binds its actual prepared synthetic result paragraph before that routine descends, so an existing binding prevents a fabricated default-parent slot. Actual nested physical p supersedes inherited context.
+
+Extend the existing FieldCloneBinding with saved prior format-owner membership. The same reverse cleanup records may restore a cloned run/control context with no Field occurrence/scope/facts changes, and restore cloned Field context beside those existing values. First perform existing cardinality/kind/source-owner checks. Only then copy a slot from the exact checked original/cloned relation, before recursively binding its admitted children. On error, unbind all completed bindings in reverse using the existing caller cleanup. Preserve the existing first error and frame pop ordering. No new global registry, model address retained after borrow, strong model snapshot, reader cache or Source permission is introduced.
+
+The B1 resolver remains private and concrete: resplit_effective_properties(styles:&CT_Styles, paragraph:Option<&CT_PPr>, direct:Option<&CT_RPr>)->CT_RPr. Reuse style::resolve_run_properties, then the actual existing merge_from calls in document.rs:48790-48813. Do not replace that order with a guessed style ID comparison. The value key retains direct Option equality and source residual/context separately from the resulting effective value. Different style graphs are compared by actual resolved values while opaque/explicit/source distinctions remain barriers.
+
+### Concrete value and guard output representation
+
+B2's private ResplitValue/ResplitAtom are owned operation-local value data, never a certificate reusable for another owner. Each qualified stretch retains exact direct properties, actual effective properties, typed Text/tab/break semantics and actual compatible source-root/context facts. Each unsupported scalar/raw/marker/Field/control/drawing boundary remains an ordered barrier. Only Text segmentation within one qualified contiguous stretch disappears. Empty formatted text is not discarded. Scalars are Unicode scalar positions, not byte offsets or grapheme clusters. Actual physical ranges and checked transport remain separate from those scalar comparisons.
+
+Use the B2 resplit_run_value signature and Result<Option<ResplitValue>> exactly. None retains the old checked continuation. Err is the actual existing checked-reader error and is never swallowed as equivalence unavailable. Both fully qualified values must compare equal for the new exception. Source existence, matching decoded values, matching part names or a model pointer is insufficient. No new Raw XML reader, global leaf scanner, source-normalization serializer or per-Field preparation getter is selected.
+
+Make the independent GuardItem optional view concrete with two private substantive records in comparison.rs:
+
+```rust
+struct GuardResplit {
+    content: String,
+    values: Vec<ResplitValue>,
+}
+
+struct SourceBodyProjectionItem {
+    content: String,
+    property_markers: GuardPropertyMarkers,
+    resplit: Option<GuardResplit>,
+}
+```
+
+These records hold the old signature plus a separately qualified view and its actual typed keys. They are not forwarding wrappers, public APIs or new framework layers. Replace only project_source_body's private output with Result<Vec<SourceBodyProjectionItem>> and add its final operand `resplit: Option<(&CT_Styles, &SourceSnapshots)>`. Preserve its first five existing operands. Its actual production guard call at :9538 passes the independently qualified guard styles/snapshots. The two Alignment calls at :9738/:9754 and the two current tests at :28763/:28791 pass None and select their same content/property fields. No generic lifetime parameter, trait or model-field API is added.
+
+Inside the existing project_source_body, perform every original source snapshot, empty-property observation, graph normalization and old signature/error first. Reuse those actual local empty-property-source identities when constructing any optional signature, not another parser invocation. The optional path has one private analysis clone, coalesces only the already qualified direct-run stretches, uses postcondition_body on it and appends the same existing source identities/property markers. Its GuardResplit.values retains the independently computed effective/source keys in actual owner order, preventing an equal text-only signature from hiding a context change. That analysis clone is not emitted, attached, resolved, saved or installed. Unsupported owners remain exact old signature atoms. No new result may erase an original signature error.
+
+GuardItem adds only the optional GuardResplit. Its equality still requires exact property markers, hosts, Field facts and content_metadata. When both optional views exist, their typed values must agree even if the legacy content strings match. Content equality can be legacy exact equality or the independently qualified optional content equality. With only one qualified view there is no new exception. With neither, legacy exact behavior remains. Original field_observations stay out of equality as today, not a new source key.
+
+GuardField's optional resplit_result is captured during graph_owner's already existing actual preparation before that temporary CT_P drops. Reuse its returned model and real physical-run fallback, preserving all earlier segment getters/graph reads and recursively captured fields. Replace only the segmentation component when both independently qualified result values exist. Form/instruction/cache/dirty/locked/legacy/nested/graph facts remain exact. A single qualified side cannot make the unqualified side equal. No additional cached_result_owner_projection call or retained temporary paragraph is authorized to obtain a convenient result.
+
+These private output changes require exact caller/inverse proof and source/type/borrow feasibility assessment before implementation. They concretize the existing B2 return custody rather than claim it already compiles. No lint suppression or public facade is selected to conceal an implementation contradiction.
+
+### Default textbox admission and old error policy
+
+Use B3's private TextBoxProjection argument on the existing project_paired_textboxes signature. All eight existing operands and Result<bool> remain, with the new final enum operand. The current single production call at :24087 supplies IgnoreFormatting. The new default path at that same paired publisher supplies EquivalentResplit only when actual matched complete raw/typed host sources and outside-shell correspondence already qualify. It never changes inserted.properties to original formatting. IgnoreFormatting remains the old policy, including all its mandatory readers and leaf restoration. Guard host comparison uses its actual independent Document, physical part and source, including qualified relationships/geometry and all bytes outside actual txbxContent intervals.
+
+Retain source discovery/admission as a read-only stage and do not mutate right RunSource, inserted model, IDs, diagnostics or leaf publications until the new-domain decision is selected. Real unknown/unproved hosts continue into the old outer path. A new checked error in the positively admitted domain remains Err at its explicit stage. Do not probe an otherwise opaque unsupported owner to manufacture that admission. The exact boundary between these conditions is one of the existing unperformed B3/B4 factual obligations below, not a discretionary permission to catch-and-retry or to accept a convenient fixture.
+
+For a selected equivalent pair, finish the existing real nested comparison, temporary-ID/Accept/Ids transport, leaf restoration, held-revision checks and drawing reconciliation before substituting the original proved inner bytes. Preserve allocator used-ID restoration only for its real local attempt, and do not publish discarded IDs. The successful outer faithful-publisher equality establishes the no-op and zero new revision IDs. Keep whole-drawing fallback for actual real edits under its original policy. Existing final Accept and Reject guards remain independent and receive no producer Boolean, receipt or cached model from this decision.
+
+If future integrated F388 changes paired_run_replacement's private return/leaf receipt, adapt this policy in that actual function without dropping its real deleted publication or New/period/later-owner records. Do not broaden revision.rs guards to satisfy split equality. Ordinary public no-observer and source-qualified nonempty observer behavior remains the integrated provider's contract, not a new F384 capability.
+
+### Complete in-plan discrimination matrix
+
+Use existing comparison.rs tests, existing regression_test.rs, an existing separate Python comparison carrier and existing CLI integration carrier. No new product/test binary, file, module or fixture framework is selected. The original C09/C15 literals and their verified donor identities remain. Source-code construction is local evidence, never an external native producer claim.
+
+| Row | Actual source/operation | Required distinction and proving criteria |
+| --- | --- | --- |
+| E1 | Original verified inline control and separately VML/DML/Complex/Simple result, one versus three equal bold runs | Default and explicit Run, Word and Character each have actual zero revisions and exact original member/source bytes. A1/A2 |
+| E2 | Same five pairs with a real word replacement and supported direct bold/italic edit | Actual revisions, independent accepted edited/rejected original text/format/graph and untouched neighbors. A3 |
+| E3 | Same style ID but different real defaults, paragraph style, paragraph-mark rPr or linked character style | Actual effective value differs or agrees as specified, direct None/empty/opaque facts still independent. A4 |
+| E4 | Two equal-text physical siblings, nested control, main versus header/footer/note textbox, repeated field/host and wrong part relationship | Only the admitted paired owner changes or qualifies, no ordinal/text/rId substitution. A5 |
+| E5 | Complex shared begin/separate/end, nested result, Simple fldData absent/one/ambiguous, instruction/form/dirty/locked/legacy variation | Equal only inside admitted unchanged result domain. Existing conversion/refusal and complete shell ownership remain. A6 |
+| E6 | VML/DML inline/anchor/AlternateContent with actual geometry/root/raw and qualified lookalikes | Exact outer shell/graph, unsupported/foreign/partial selection has its original policy, no default ignore flip. A5/A7 |
+| E7 | xml:space edges, empty formatted text, tabs/breaks, escaped Unicode/reference forms, opaque t/r/rPr metadata, marker/comment/PI/raw cuts | Only pure compatible scalar segmentation disappears, all barriers/lexical metadata preserved. A7 |
+| E8 | Each relevant ignore and supported combination, ignored textbox story, default versus explicit Run, Field inner formatting=false | Old option defaults/source bias remain and no route is enabled by changing options. A8 |
+| E9 | Wrong/missing/stale role/scope/frame plus actual early and later existing checked errors | Exact old first cause and whole original/edited package/held/current state untouched. No fake Source or fault flag. A9 |
+| E10 | Every positive real edit through pending save/reopen, both independently resolved saves/reopens and compare again | Expected destinations, true empty revision collection on subsequent comparison, repeat resolution observed separately. A10 |
+| E11 | Same actual required leaf/Field reader calls and source-parent correspondence along no-op/edit/refusal | C19/F294 old reads retained, added value/default-host work disclosed, no batching/elision/cache permission. A11 |
+
+The five surfaces and three granularities remain a required denominator, not samples replaceable by ordinary paragraphs. The matrix is risk-based within each axis, without demanding every Cartesian combination. Keep all original mutants plus effective-context mismatch under equal legacy content, wrong synthetic parent, guard-only segmentation mismatch, no-op before required late read and accidental IgnoreFormatting routing. Each claimed mutant must compile and fail its named semantic assertion, with exact restore. Equal diagnostics never supplies a zero-revision result.
+
+### Evidence and unresolved closure boundary
+
+No new user-facing product choice is answered by inference in this continuation. The intended rule remains proved owner-local effective/direct/source equivalence, unchanged bytes on no-op, existing tracked policy on real edits and original refusals outside admission. Concrete source/type/caller and runtime feasibility still need independent complete assessment. The following are evidence/producer prerequisites, not newly allocated finding IDs:
+
+1. On ordinary current canonical inputs, prove the main and related routing, actual effective parent and both independent guards for all five literal fixtures. Current source establishes the named entry points, not their actual reached body/first error for every fixture.
+2. Prove the exact actual prepared Field result is reused, synthetic inheritance survives real clone/unbind/drop and B2's optional guard representation preserves every old reader/first-error boundary. Type/borrow/storage effects are uncompiled design work.
+3. Prove B3's actual default-host positive admission versus unavailable/old-error boundary without speculative mutation, suppressed errors or opaque-source widening. Required valid positives may not be downgraded to unsupported merely because this new mechanism is difficult.
+4. Establish required A3/A10 provider use from actual fixture/source outcomes. A genuine missing F385/F387 capability requires INT dependency decision before approval/claim. The formal none field is not proof that those capabilities exist.
+
+Use ordinary existing-carrier public regressions and current-source citations for these facts after explicit authorization. Any needed bounded test-only observations must be a separately reviewed current-source proposal. No old loader/bootstrap/controller/probe/process work, executable dependency, hidden getter or stopped investigation is authorized. All old unperformed characterization remains unperformed history. There is no Source lease, claim, Cargo/runtime, approval, LOCAL/provider completion or global/status change here. Final actual Native/Python/CLI/Word/schema/49/seven-sample/F286/CI/SemVer/F321/full verification/sprint gates remain pending under WORKFLOW, with external oracle campaigns once at the final integrated union.
+
+### Current drafting checklist
+
+- [x] Reconcile sole draft/current status and source call correspondence, five owner denominator, current provider states and planned concurrent same-file integration.
+- [x] Specify concrete physical/effective context, clone cleanup, pure value and independent guard output custody without a new public API.
+- [x] Preserve all original criteria, real-edit/destination/lifecycle/reader obligations, complete in-plan matrix, HLD5 and risk routing.
+- [ ] Execute the separately authorized missing ordinary source-bound characterization and settle any actual producer/dependency contradiction with INT.
+- [ ] Obtain genuinely independent complete contract closure, including the new private caller/output choices. This author must not review or approve it.
+- [ ] After actual approval/claim/provider ancestry, run the normal genuine RED/fixed GREEN, sensitivity, full microscope, HLD/scoped/prepare/integrate workflow. No current result is claimed.
