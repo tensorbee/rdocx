@@ -86,7 +86,7 @@
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | in-progress | codex |
-| F-X349 | Keep no-break and soft hyphens in field result text | M | approved | - |
+| F-X349 | Keep no-break and soft hyphens in field result text | M | pending | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | in-progress | codex |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
@@ -94,9 +94,9 @@
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
-| F-X357 | Write full styles parts without redundant generated namespace declarations | M | approved | - |
+| F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
-| F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | approved | - |
+| F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | pending | - |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
@@ -125,14 +125,14 @@
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | pending | - |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M | in-progress | codex |
 | F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
-| F-X388 | Compare paragraph count and alignment changes inside table cells | M | approved | - |
-| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | approved | - |
-| F-X390 | Carry supported bookmarked heading boundaries during comparison | M | approved | - |
-| F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | approved | - |
+| F-X388 | Compare paragraph count and alignment changes inside table cells | M | pending | - |
+| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | pending | - |
+| F-X390 | Carry supported bookmarked heading boundaries during comparison | M | pending | - |
+| F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | pending | - |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | pending | - |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
-| F-X395 | Preserve hyperlinks in imported simple field results | M | approved | - |
+| F-X395 | Preserve hyperlinks in imported simple field results | M | pending | - |
 
 ## Sequencing note
 
@@ -5533,3 +5533,5 @@ Register under S96.1 F-X386. Before claim, both shared F386 execution rows conta
 ## Q-S961-INT-810, construct genuine F382 template branch fixtures
 
 Register under S96.1 F-X382. TemplateEvaluation fields are private to template.rs at :1005-1025, while promised T-SOME/T-NONE cases need genuine Source and Bytes evaluation paths. Existing template.rs tests near :5475 construct real with_template_word_inputs, lineage and scoped program state. INT authorizes one substantive cfg(test) fixture constructor in that existing file to use those actual construction paths and invoke the existing repeated-block method for both branches, returning real results for the document aggregate assertions. No production API/visibility, module/file, fake owner/context or generic framework is introduced. The production prefix stays unchanged. This extends only the approved test-carrier scope, with branch witnesses, original errors, recorder equivalence and final independent microscope still required. NextQ811.
+
+Q809 same-invariant closure: the remaining eight unclaimed execution rows F-X349, F-X357, F-X359, F-X388, F-X389, F-X390, F-X391 and F-X395 carried the same unsupported approved value in both shared execution tables. INT normalizes all sixteen cells to pending after confirming every sole plan and run-state design remains approved with no owner. No design approval, formal dependency, implementation state or derived pending count changes. Preserve exact beforeimages and row-diff receipt in S96.1-q809-execution-normalization-20261124. Independent affected metadata assessment and mandated status checks follow. No new finding ID is allocated for the same invariant.
