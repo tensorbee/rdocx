@@ -14109,3 +14109,15 @@ Q799 final factual disposition: actual diagnostic records are both Body /word/do
 ## Q-S961-INT-803, correct the F375 HLD prose separator
 
 Register under S96.1 F-X375. The worker's required prose gate found one prose semicolon in its existing HLD12 addition at docs/hld/12-testing-strategy.md:5082. INT adopts the punctuation-only full-stop correction. The worker preserved the failed gate, applied the exact own-section correction and obtained actual prose0 and generated-adapter drift0 with26 adapters synchronized. Product source, approved behavior and Native/installed observations are unchanged. Independent final working-diff review still covers that HLD addition. NextQ804.
+
+## Q-S961-INT-804, count empty textbox owners in the F383 test observer
+
+Register under S96.1 F-X383. After the independently clean pass2, the worker identified that its own qualified textbox counter at comparison.rs:25793-25815 handles paired Start/End but ignores Empty txbxContent. The no-extra-owner assertion at :25924 therefore misses an extra empty owner. INT adopts the smallest test-only correction: count the actual qualified Empty event using its measured source range and include a finite paired-plus-empty observation control proving both owners are counted. No product grammar, public behavior or revision policy changes. Existing positive fixtures contain nonempty boxes, so retain their actual consumer evidence with exact patch isolation. Required affected observer/owner execution and independent pass3 remain pending. NextQ805.
+
+## Q-S961-INT-805, repair the F375 test-only Clippy loop
+
+Register under S96.1 F-X375. After all eleven compiled semantic mutants were killed and the fixed source restored, required scoped Clippy exited101 on needless_range_loop at worker table.rs:4235. The span regression indexes widths through an existing bounded index range. INT adopts the equivalent enumerate iterator with take(count + 1) and skip(1), using the yielded width in the unchanged assertion. Preserve the same indices, assertion and count, with no product behavior change or lint suppression. Retain the failed log, require corrected Clippy and the focused fixed-source gate, and obtain independent affected review of assertion equivalence and retained mutation applicability. NextQ806.
+
+## Q-S961-INT-806, repair empty-string comparisons in F375 integration assertions
+
+Register under S96.1 F-X375. Corrected scoped Clippy next exposed two comparison_to_empty sites at worker integration_test.rs:53402 and :53637. INT adopts the exact test-only replacement of text == "" with text.is_empty() at both sites. Preserve the assertions, original failure log and precise forward/inverse proof. No product or behavior change follows. Require corrected Clippy, the fixed focused gate and affected independent review before preparation. NextQ807.
