@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 112 registered stories comprise 47 S, 42 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 113 registered stories comprise 48 S, 42 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -133,6 +133,7 @@
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X395 | Preserve hyperlinks in imported simple field results | M | pending | - |
+| F-X396 | Preserve optional hyphens during RTF import | S | pending | - |
 
 ## Sequencing note
 

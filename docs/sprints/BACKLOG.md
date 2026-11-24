@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 420 | 341 | 39 | 36 |
-| **Total** | **751** | **623** | **39** | **85** |
+| X, Cross-cutting | 421 | 341 | 39 | 37 |
+| **Total** | **752** | **623** | **39** | **86** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -993,6 +993,7 @@ HLD14 contract before adopting contributor changes.
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | in-progress |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.1 | XL | pending |
 | F-X395 | Preserve hyperlinks in imported simple field results | S96.1 | M | pending |
+| F-X396 | Preserve optional hyphens during RTF import | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

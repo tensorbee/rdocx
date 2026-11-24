@@ -12337,6 +12337,17 @@ Q-S961-INT-558 corrects the finite review activity attribution: ordinary source 
 Imported simple-field accepted projection discards hyperlink metadata while appending its result runs. Preserve real destinations and labels through admitted ordered results, nesting and accepted paragraph joins, without changing character semantics, opaque source or scalar fallback. Cover consumers of the shared projection and outer-link precedence, and retain source-kind, code, revision and save/reopen controls. Q-S961-INT-357 records the actual ordinary conversion observation and canonical source route. This story is pending design and unclaimed.
 
 
+### F-X396, Preserve optional hyphens during RTF import
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-176, F-177
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Native RTF import/export text and stable diagnostics, F176/F177 preservation and loss-reporting contracts.
+
+Q-S961-INT-894 identifies the existing reader silently discarding the optional-hyphen control while the writer emits it. Preserve that control as U+00AD through the existing Unicode append path, with the same destination, formatting, fallback and error policy as neighboring mapped controls. Prove Native byte/path consumer equivalence, ordinary and nested text, Unicode fallback, skipped destinations, escaped-literal controls, diagnostics and DOCX reopen. Include the genuine Simple-field RTF export/readback obligation exposed by F-X349, retaining all three no-break, soft-hyphen and tab characters. No new public API or F349 importer patch is selected. Final joint qualification retains full decoded U+00AD rather than reducing its expected text.
+
+
 ## Imported simple-field hyperlink metadata, Q-S961-INT-357
 
 Ordinary F349 diagnostics on source181e37e1 expose a distinct simple-field conversion failure. The parsed field has an ordered result with a real rId1 hyperlink, and normalization succeeds, but Markdown emits !x rather than literal ! followed by the link. The complex counterpart retains its link and independently exposes Q356 image syntax. These actual observations are retained in q356-preparation-diagnostic stdout/stderr. Neither result is a repaired-product pass.
