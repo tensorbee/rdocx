@@ -702,11 +702,22 @@ spacing, indentation, keep/direction or qualified paragraph-mark formatting.
 It preserves the origin text and formatting, including leading whitespace.
 Semantic references, opaque/source-capsule properties, nontext payload and
 multiple paragraphs still refuse consumption. The consumed cell must retain
-width-only metadata. This narrower admission does not change `Cell.merge`'s
-existing broader properties-only comparison or the strict Native row-omission
-rule. Count-changing spans keep Conservative publication, same-count edits
-keep property adoption, and merge keeps its TableGrid returned-owner policy.
+width-only metadata. This finite span admission and the strict Native
+row-omission rule remain separate from merge's context-aware retention policy.
+Count-changing spans keep Conservative publication, same-count edits keep
+property adoption, and merge keeps its TableGrid returned-owner policy.
 A refusal publishes neither candidate content nor new owner revisions.
+
+`Cell.merge` preserves a content-empty paragraph with semantic direct
+properties or potentially semantic current defaults, style chains or retained
+source. Clean finite ordinary direct and inherited formatting still permits
+empty-placeholder removal. Current typed properties and the selected physical
+source capsules must independently prove ordinary content. Direct, nested and
+related table routes use the actual owning document context and selected inner
+table. Public signatures, returned owner creation and held/fresh TableGrid
+revision behavior are unchanged. Native table retention of section state does
+not waive the existing public section-owning fragment refusal. That refusal
+leaves the package, held owners and unrelated content unchanged.
 
 `Paragraph.text` is writable, in body and table-cell paragraphs, through the
 native `Paragraph::set_text`, which follows the python-docx setter. The

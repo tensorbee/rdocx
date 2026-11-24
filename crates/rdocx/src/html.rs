@@ -3866,7 +3866,15 @@ impl Importer<'_> {
                 let mut cell = CT_Tc::new();
                 cell.content.clear();
                 {
-                    let mut facade = Cell { inner: &mut cell };
+                    let mut facade = Cell {
+                        inner: &mut cell,
+                        styles: &self.document.styles,
+                        default_table_style: self
+                            .document
+                            .settings
+                            .as_deref()
+                            .and_then(|settings| settings.default_table_style()),
+                    };
                     if model_cell.span > 1 {
                         facade.set_grid_span(model_cell.span as u32);
                     }

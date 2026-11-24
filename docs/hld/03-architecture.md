@@ -998,14 +998,29 @@ and every unmodelled property remain in their original schema slots. The
 and run properties from the final direct, style, and numbering identities. It
 does not maintain a second reader model.
 
-Checked table merge concatenates substantive cell content in row-major order.
-It drops only a single paragraph with no content beyond properties and root
-attributes. Nontext and opaque children, nested tables and multiple empty
-paragraphs remain content. An all-empty merge keeps the origin paragraph and
-its formatting. New row and column cells continue the source cell's last
-paragraph properties and mark formatting, with direct last-run formatting as
-the fallback for an absent mark. List, section and paragraph revision ownership
-are excluded. New split-cell paragraphs retain their separate default format.
+Checked table merge concatenates retained cell content in row-major order.
+It drops a sole content-empty paragraph only when its current direct properties
+and selected inherited context prove ordinary formatting. Revision, section,
+numbering, unresolved style and opaque source state retain the complete
+paragraph. Nontext children, nested tables and multiple empty paragraphs remain
+content. An all-ordinary-empty merge keeps the origin paragraph and its format.
+Mutable Table, Row and Cell handles borrow the owning document's current styles
+and optional settings table style through every direct, related and nested
+constructor. Merge reads the actual paragraph and selected table at operation
+time, without a cached decision or materialized inherited formatting.
+
+The current finite property guard and selected retained source are independent
+conjuncts. Document defaults, complete default paragraph chains, selected or
+default table chains and conditional layers must all be proved ordinary.
+Qualified source ownership, physical multiplicity and the finite child grammar
+are checked on the existing capsules. Missing or ambiguous proof retains the
+paragraph without adding a merge error. Source-only grammar acceptance never
+waives the unchanged current typed property guard.
+
+New row and column cells continue the source cell's last paragraph properties
+and mark formatting, with direct last-run formatting as the fallback for an
+absent mark. List, section and paragraph revision ownership are excluded. New
+split-cell paragraphs retain their separate default format.
 
 Horizontal span growth shares the lone-paragraph payload comparison with
 merge, then applies its narrower ordinary-format property guard. That guard
@@ -1014,8 +1029,8 @@ reconstructs qualified nested formatting without source tokens. Indirect
 styles, numbering, sections, revisions and opaque property capsules do not
 qualify. The surviving paragraph is never stripped or normalized. Width-only
 consumed cell metadata remains required. Leading and trailing row omissions
-retain the exact-default paragraph rule, and merge retains its broader
-historical properties-only rule.
+retain the exact-default paragraph rule. Merge has its own context-aware
+retention policy and does not widen either operation's consumption domain.
 
 The Native table boundary helpers own direct-cell insertion and removal for
 span and row-omission edits. Raw row children and admitted row controls move

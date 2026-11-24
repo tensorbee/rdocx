@@ -483,13 +483,13 @@ remain separate integrated obligations.
 
 ## Implementation checklist
 
-- [ ] Full independent contract pass, including default/table context and imported source-capsule proof, then approval before claim.
-- [ ] Reconfirm current Base, authoritative statuses, F293 constraints and concurrent table/document/HTML changes. Acknowledge applicable revisions.
-- [ ] Establish actual tests-only Base RED for direct semantic loss and absent-direct-property default numbering, with ordinary positives qualified.
-- [ ] Add concrete readonly context to all existing mutable handle constructors, no cached flags or styles cloning. Compile all actual paths.
-- [ ] Apply merge-only predicate, preserving comparator, finite helper, span/omission admission, first errors and publication seams.
-- [ ] Prove Native/public Python current context, returned/held/fresh ownership, section refusal, complete retained pPr/raw values and same-source ordinary positives.
-- [ ] Complete meaningful compiled mutants, exact restoration, scoped HLD/prose/drift/checks and independent microscope until0D0S0N.
+- [x] Full independent contract pass, including default/table context and imported source-capsule proof, then approval before claim.
+- [x] Reconfirm current Base, authoritative statuses, F293 constraints and concurrent table/document/HTML changes. Acknowledge applicable revisions.
+- [x] Establish actual tests-only Base RED for direct semantic loss and absent-direct-property default numbering, with ordinary positives qualified.
+- [x] Add concrete readonly context to all existing mutable handle constructors, no cached flags or styles cloning. Compile all actual paths.
+- [x] Apply merge-only predicate, preserving comparator, finite helper, span/omission admission, first errors and publication seams.
+- [x] Prove Native/public Python current context, returned/held/fresh ownership, section refusal, complete retained pPr/raw values and same-source ordinary positives.
+- [x] Complete meaningful compiled mutants, exact restoration, scoped HLD/prose/drift/checks and independent microscope until0D0S0N.
 - [ ] Prepare/integrate only through workflow, retain final full/schema/Word/runtime/resource/hash/CI/SemVer/F286 obligations as pending.
 
 ## Contract closure
@@ -618,3 +618,9 @@ INT adopts only the exact controlled generated header token replacement from `<w
 Register under S96.1 F-X376. Actual unchanged issue432 controls pass5. The existing fx293 selection passes4 and fails its semantic/opaque test tail, which deliberately expected the old broader merge to erase a numId7-only paragraph. Its preceding span refusals and full candidate equality checks complete. INT inspected the literal numbered fixture, old comment and actual Total-newline versus Total failure. This is the intentional F376 merge retention delta, not a span policy regression.
 
 Adopt only that tail's test expectation and comment: capture both complete actual pre-merge CellContent values, require the exact retained concatenated content and numId7 after merge, paragraph count2 and text Total followed by its paragraph separator. Preserve every span/refusal fixture, first-error and candidate equality assertion. No production, F293 finite helper, omission or admission change. Keep the failed control log and source epoch. Rerun the affected complete existing test, run the remaining control selections, and obtain ended independent affected review before qualification. Mutants and strict scoped gates remain due. NextQ856.
+
+## Worker local preparation checkpoint
+
+Implementation and genuine LOCAL conjuncts1-4 have actual applicable passing evidence. Independent full microscope1 findings are closed by zero-finding affected2 and3. The independent LOCAL evidence audit is0defects/0smells/0nitpicks. The exact fixed source passes all three Native aggregates, the public owner integration, both installed Python3.9/3.12 selections,13existing controls,12compiled semantic mutants with exact restoration and all scoped checks. Retained source-epoch applicability and limits are in the existing progress record and local-acceptance packet. Earlier design-only and failed-attempt statements above remain historical.
+
+Prepare only the sprint-final-acceptance handoff. Conjunct5 still needs normal source commit, validated preparation, actual integration and INT's provider-prefix/status/ancestor reconciliation. F379 receives no dependency completion from this worker checkpoint. The plan stays approved and the final checklist item stays unticked. Full verify, SDK3.0.1 Office2019/2021, Word16.115/F322, full Native/Python/binding/typing/WASM, immutable49/seven samples, Source/Field/performance/F286 final-source, authorized hosted CI, three-host SemVer/F321, required policy, sprint review and close remain pending. No delivery ledger, shared status, push, tag or release is performed here.

@@ -39449,7 +39449,14 @@ impl Document {
         edit: impl FnOnce(&mut Table<'_>) -> Result<T>,
     ) -> Result<T> {
         let mut table = self.story_table_model(location)?;
-        let result = edit(&mut Table { inner: &mut table })?;
+        let result = edit(&mut Table {
+            inner: &mut table,
+            styles: &self.styles,
+            default_table_style: self
+                .settings
+                .as_deref()
+                .and_then(|settings| settings.default_table_style()),
+        })?;
         self.replace_story_content(location, ContentFragment::table(table)?)?;
         Ok(result)
     }
@@ -42644,8 +42651,16 @@ impl Document {
     pub fn table_mut(&mut self, index: usize) -> Option<Table<'_>> {
         self.invalidate_layout();
         let mut remaining = index;
-        nth_table_in_body(&mut self.document.body.content, &mut remaining)
-            .map(|inner| Table { inner })
+        let styles = &self.styles;
+        let default_table_style = self
+            .settings
+            .as_deref()
+            .and_then(|settings| settings.default_table_style());
+        nth_table_in_body(&mut self.document.body.content, &mut remaining).map(|inner| Table {
+            inner,
+            styles,
+            default_table_style,
+        })
     }
 
     /// Append a formatted empty row through one checked package transaction.
@@ -43063,7 +43078,14 @@ impl Document {
                 Self::detached_table(rows, cols),
             ))));
         match std::sync::Arc::make_mut(self.document.body.content.last_mut().unwrap()) {
-            BodyContent::Table(t) => Table { inner: t },
+            BodyContent::Table(t) => Table {
+                inner: t,
+                styles: &self.styles,
+                default_table_style: self
+                    .settings
+                    .as_deref()
+                    .and_then(|settings| settings.default_table_style()),
+            },
             _ => unreachable!(),
         }
     }
@@ -43270,6 +43292,11 @@ impl Document {
         let mut table = (**source).clone();
         edit(&mut crate::table::Cell {
             inner: &mut table.rows[row].cells[cell],
+            styles: &self.styles,
+            default_table_style: self
+                .settings
+                .as_deref()
+                .and_then(|settings| settings.default_table_style()),
         })?;
         let mut body = CT_Body {
             content: vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))],
@@ -43342,7 +43369,14 @@ impl Document {
             .body
             .insert_table(index, Self::detached_table(rows, cols));
         match std::sync::Arc::make_mut(&mut self.document.body.content[index]) {
-            BodyContent::Table(t) => Table { inner: t },
+            BodyContent::Table(t) => Table {
+                inner: t,
+                styles: &self.styles,
+                default_table_style: self
+                    .settings
+                    .as_deref()
+                    .and_then(|settings| settings.default_table_style()),
+            },
             _ => unreachable!(),
         }
     }

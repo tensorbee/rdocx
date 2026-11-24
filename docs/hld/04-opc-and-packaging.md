@@ -1758,6 +1758,20 @@ alone cannot erase a tab's physical occurrence. The source paragraph is only
 compared, never rewritten to gain eligibility. Row omissions remain strict,
 and successful output retains the existing grid, width and child-order writer.
 
+Merge preserves complete semantic or opaque paragraphs instead of transferring
+their properties to another paragraph. It combines the unchanged finite direct
+property guard with current default paragraph, document default and selected
+table-style chains. Existing style modeled property slots, document-default
+source wrappers and conditional raw wrappers are checked independently of
+their typed projections. Duplicate owners or children, foreign or unresolved
+bindings, unsupported source and incomplete style chains retain the paragraph.
+Namespace-only wrappers and proved finite ordinary source remain eligible.
+Typed ordinary edits do not erase an opaque capsule, and an old ordinary
+capsule does not authorize discarding new current numbering or revision state.
+No inherited property is materialized or source capsule rewritten to obtain
+erasure permission. The surviving content retains its row-major order,
+identity and raw XML. Span and row-omission admission remain separate.
+
 Within a row, boundary p precedes direct cell p, or is terminal at the direct
 cell count. Root-attribute carriers at usize::MAX never enter boundary
 arithmetic. Removing cell i coalesces old boundaries i then i+1 in serialized

@@ -5313,6 +5313,28 @@ are separate gates.
 
 Table controls distinguish logical grid columns from physical cell vectors, reference-before and reference-after insertion, omitted boundaries, unequal widths, rectangular merges, empty vertical-merge rows and unmerged split no-ops. Invalid topology, opaque formatting cloning and late owner failures require exact whole-package rollback. Native and installed controls preserve source properties, bookmarks, related owners and reopen behavior.
 
+Semantic merge regressions cover origin and non-origin empty paragraphs,
+all-empty and mixed content, both orientations and reversed endpoints. They
+compare complete paragraphs and raw properties after an admitted complete
+input save/reopen, immediate merge and output reopen. Numbered document
+defaults and default paragraph chains qualify actual absent direct properties,
+effective numbering and real definitions before observing loss or retention.
+Selected, default, settings and conditional table contexts have ordinary
+positives, semantic cases and incomplete-chain retention controls.
+
+Imported context controls compare equal typed clean and opaque source owners,
+duplicate physical owners and aliased children, namespace-only positives and
+current ordinary, numbering and clear edits. Source-only Start/Empty grammar
+is tested separately from the unchanged finite current projection. Real public
+constructor controls cover mutable Table/Row/Cell, both nested constructors,
+related owners, local-cell and HTML construction, selected inner styles,
+complete neighbors, auto-traits and refusal atomicity. The installed binding
+control exercises actual returned, held and fresh owners, ordinary removal and
+section refusal on pinned Python3.9 and3.12 artifacts. Compiled semantic
+mutants require named assertion failures and exact restoration. Fixture or
+type failures are not semantic RED. Local controls do not replace final full,
+schema, Word, binding, hash, performance or integrated acceptance gates.
+
 Physical picture controls distinguish two occurrences sharing one relationship, preserve actual bytes and content type, and prove owner-local import and extent changes in body, cells, headers and text boxes. Options, aliases, foreign namespace lookalikes, source fingerprints, crop and anchors have positive and refusal controls. Internal links inspect actual anchors, tooltips, bookmark uniqueness, related source parts and absence of external link relationships. Current installed wheels require strict typing and stubtest with unchanged PowerPoint provenance. Native Word and pinned unattended LibreOffice captures remain independent evidence.
 
 Paired text-box controls inspect every physical counterpart, unequal typed run formatting, descendant cells, unselected owners and comment closure. Genuine logical counts, zero matches, asymmetric mapping, foreign MC and late failure determine atomicity. Passing a substring assertion or one selected branch never substitutes for complete physical-copy evidence.

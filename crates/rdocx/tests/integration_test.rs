@@ -53841,3 +53841,524 @@ fn row_boundary_saved_control_roundtrips() {
 }
 
 // F375 TESTS-ONLY END.
+
+#[test]
+fn checked_merge_context_preserves_physical_owner_and_atomicity() {
+    use rdocx_oxml::document::BodyContent;
+    use rdocx_oxml::table::CellContent;
+
+    fn mutable_handles_remain_send_sync<T: Send + Sync>() {}
+    mutable_handles_remain_send_sync::<rdocx::table::Table<'_>>();
+    mutable_handles_remain_send_sync::<rdocx::table::Row<'_>>();
+    mutable_handles_remain_send_sync::<rdocx::table::Cell<'_>>();
+
+    fn with_inherited_context(mut document: Document, numbered: bool) -> Document {
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+        let default_ppr = if numbered {
+            r#"<w:pPrDefault><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr></w:pPrDefault>"#
+        } else {
+            ""
+        };
+        package.set_part("/word/styles.xml", format!(r#"<w:styles xmlns:w="{W}"><w:docDefaults>{default_ppr}</w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style><w:style w:type="table" w:styleId="F376Numbered"><w:name w:val="Numbered Table"/><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr></w:style><w:style w:type="table" w:styleId="F376Clean"><w:name w:val="Clean Table"/><w:pPr><w:jc w:val="right"/></w:pPr></w:style></w:styles>"#).into_bytes());
+        package.set_part("/word/numbering.xml", format!(r#"<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).into_bytes());
+        package.content_types.add_override(
+            "/word/numbering.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+        );
+        if !package
+            .get_or_create_part_rels("/word/document.xml")
+            .items
+            .iter()
+            .any(|r| r.rel_type == rel_types::NUMBERING)
+        {
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .add_with_id("rIdF376Numbering", rel_types::NUMBERING, "numbering.xml");
+        }
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let loaded = Document::from_bytes(bytes.get_ref()).unwrap();
+        assert!(loaded.numbering_instance(7).is_some());
+        assert!(loaded.numbering_level(7, 0).is_some());
+        loaded
+    }
+
+    for route in [
+        "add",
+        "insert",
+        "table-mut",
+        "row-cell-nested",
+        "cell-nested-checked",
+        "add-row-two-level",
+    ] {
+        let mut seed = Document::new();
+        seed.add_paragraph("before exact neighbour");
+        seed.add_paragraph("after exact neighbour");
+        let mut document = with_inherited_context(seed, true);
+        let neighbours = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut document))
+            .unwrap()
+            .body
+            .content;
+        let table_index = 0;
+        {
+            let mut table = match route {
+                "insert" => document.insert_table(1, 1, 2),
+                _ => document.add_table(1, 2),
+            };
+            table.cell(0, 1).unwrap().try_set_text("Total").unwrap();
+            if route == "add" || route == "insert" {
+                assert_eq!(table.merge_cells((0, 0), (0, 1)).unwrap(), (0, 0));
+            }
+        }
+        if route == "table-mut" {
+            assert_eq!(
+                document
+                    .table_mut(table_index)
+                    .unwrap()
+                    .merge_cells((0, 0), (0, 1))
+                    .unwrap(),
+                (0, 0)
+            );
+        } else if route == "row-cell-nested" {
+            let mut table = document.table_mut(table_index).unwrap();
+            let mut row = table.row(0).unwrap();
+            let mut cell = row.cell(0).unwrap();
+            let mut nested = cell.add_table(1, 2);
+            nested
+                .cell(0, 1)
+                .unwrap()
+                .try_set_text("Nested Total")
+                .unwrap();
+            assert_eq!(nested.merge_cells((0, 0), (0, 1)).unwrap(), (0, 0));
+        } else if route == "cell-nested-checked" {
+            let mut table = document.table_mut(table_index).unwrap();
+            let mut cell = table.cell(0, 0).unwrap();
+            let mut nested = cell.add_table_checked(1, 2).unwrap();
+            nested
+                .cell(0, 1)
+                .unwrap()
+                .try_set_text("Nested Total")
+                .unwrap();
+            assert_eq!(nested.merge_cells((0, 0), (0, 1)).unwrap(), (0, 0));
+        } else if route == "add-row-two-level" {
+            let mut table = document.table_mut(table_index).unwrap();
+            let mut row = table.add_row().unwrap();
+            let mut cell = row.cell(0).unwrap();
+            let mut nested = cell.add_table_checked(1, 1).unwrap();
+            let mut inner_cell = nested.cell(0, 0).unwrap();
+            let mut inner = inner_cell.add_table(1, 2);
+            inner
+                .cell(0, 1)
+                .unwrap()
+                .try_set_text("Inner Total")
+                .unwrap();
+            assert_eq!(inner.merge_cells((0, 0), (0, 1)).unwrap(), (0, 0));
+        }
+        let bytes = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        let model = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut reopened)).unwrap();
+        let actual_neighbours = model
+            .body
+            .content
+            .iter()
+            .filter(|item| !matches!(item.as_ref(), BodyContent::Table(_)))
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!(
+            actual_neighbours, neighbours,
+            "{route} complete non-table neighbours"
+        );
+        let mut selected = model
+            .body
+            .content
+            .iter()
+            .find_map(|item| match item.as_ref() {
+                BodyContent::Table(table) => Some(table.as_ref()),
+                _ => None,
+            })
+            .unwrap();
+        for row in if route == "add-row-two-level" {
+            &[1, 0][..]
+        } else if route.contains("nested") {
+            &[0][..]
+        } else {
+            &[][..]
+        } {
+            selected = selected.rows[*row].cells[0]
+                .content
+                .iter()
+                .find_map(|item| match item {
+                    CellContent::Table(table) => Some(table),
+                    _ => None,
+                })
+                .unwrap();
+        }
+        assert_eq!(selected.rows[0].cells.len(), 1, "{route} merged width");
+        assert_eq!(
+            selected.rows[0].cells[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .grid_span,
+            Some(2)
+        );
+        let content = &selected.rows[0].cells[0].content;
+        assert_eq!(
+            content.len(),
+            2,
+            "{route} numbered empty paragraph retained once"
+        );
+        let [CellContent::Paragraph(blank), CellContent::Paragraph(total)] = content.as_slice()
+        else {
+            panic!("{route} exact paragraph owners")
+        };
+        assert!(blank.runs.is_empty());
+        assert!(
+            blank.properties.is_none(),
+            "{route} inherited, no direct numbering"
+        );
+        assert_eq!(
+            total.text(),
+            if route == "add-row-two-level" {
+                "Inner Total"
+            } else if route.contains("nested") {
+                "Nested Total"
+            } else {
+                "Total"
+            }
+        );
+        println!("F376 physical owner {route} PASS");
+    }
+    for (kind, part, close, foreign_marker) in [
+        (
+            StoryKind::Header,
+            "/word/header-story.xml",
+            "</a:hdr>",
+            r#"<x:header x:flag="exact"/>"#,
+        ),
+        (
+            StoryKind::Footer,
+            "/word/footer-story.xml",
+            "</w:ftr>",
+            r#"<x:footer x:flag="exact"/>"#,
+        ),
+    ] {
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut seed = with_inherited_context(container_neutral_story_fixture(), true);
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let original = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+        let table = format!(
+            r#"<w:tbl xmlns:w="{W}"><w:tblPr><w:tblStyle w:val="F376Numbered"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc><w:tc><w:p><w:r><w:t>Related Total</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#
+        );
+        package.set_part(
+            part,
+            original
+                .replace(close, &format!("{table}{close}"))
+                .into_bytes(),
+        );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+        let location = document
+            .story_item_snapshots()
+            .unwrap()
+            .into_iter()
+            .find(|item| {
+                item.location().story().kind() == kind
+                    && item.location().item_kind() == StoryItemKind::Table
+            })
+            .unwrap()
+            .location()
+            .clone();
+        let model = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+            &document.table_element_xml(&location).unwrap(),
+        )
+        .unwrap();
+        let expected = [
+            model.rows[0].cells[0].content.clone(),
+            model.rows[0].cells[1].content.clone(),
+        ]
+        .concat();
+        assert_eq!(expected.len(), 2);
+        let before = document.to_bytes().unwrap();
+        let error = document
+            .edit_story_table(&location, |table| table.merge_cells((0, 0), (9, 1)))
+            .unwrap_err();
+        assert_eq!(error.to_string(), "merge row is absent");
+        assert_eq!(
+            document.to_bytes().unwrap(),
+            before,
+            "{kind:?} full package after refusal"
+        );
+        assert_eq!(
+            document
+                .edit_story_table(&location, |table| table.merge_cells((0, 0), (0, 1)))
+                .unwrap(),
+            (0, 0)
+        );
+        let fresh = document
+            .story_item_snapshots()
+            .unwrap()
+            .into_iter()
+            .find(|item| {
+                item.location().story().kind() == kind
+                    && item.location().item_kind() == StoryItemKind::Table
+            })
+            .unwrap()
+            .location()
+            .clone();
+        let after = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+            &document.table_element_xml(&fresh).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            after.rows[0].cells[0].content, expected,
+            "{kind:?} complete retained content"
+        );
+        assert_eq!(after.rows[0].cells.len(), 1);
+        let saved = document.to_bytes().unwrap();
+        let output = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            std::str::from_utf8(output.get_part(part).unwrap())
+                .unwrap()
+                .contains(foreign_marker)
+        );
+        let before_package = OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+        for unaffected in [
+            "/word/document.xml",
+            "/word/footnotes-story.xml",
+            "/word/endnotes-story.xml",
+            "/word/comments-story.xml",
+            "/word/styles.xml",
+            "/word/numbering.xml",
+        ] {
+            assert_eq!(
+                output.get_part(unaffected).unwrap(),
+                before_package.get_part(unaffected).unwrap(),
+                "{kind:?} unrelated {unaffected}"
+            );
+        }
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let location = reopened
+            .story_item_snapshots()
+            .unwrap()
+            .into_iter()
+            .find(|item| {
+                item.location().story().kind() == kind
+                    && item.location().item_kind() == StoryItemKind::Table
+            })
+            .unwrap()
+            .location()
+            .clone();
+        let model = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(
+            &reopened.table_element_xml(&location).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(model.rows[0].cells[0].content, expected);
+        println!("F376 physical owner {kind:?} related PASS");
+    }
+    // The local-cell callback receives real source qualification, not a fabricated Cell.
+    {
+        let mut seed = Document::new();
+        seed.add_table(1, 1);
+        seed.add_paragraph("local exact neighbour");
+        let mut document = with_inherited_context(seed, true);
+        let before_model = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut document)).unwrap();
+        let candidate = document
+            .direct_body_table_cell_candidate(0, 0, 0, |cell| {
+                let mut nested = cell.add_table_checked(1, 2)?;
+                nested.cell(0, 1).unwrap().try_set_text("Local Total")?;
+                assert_eq!(nested.merge_cells((0, 0), (0, 1))?, (0, 0));
+                Ok(())
+            })
+            .unwrap()
+            .expect("actual source-qualified local candidate");
+        document.commit_direct_body_table(0, candidate);
+        let saved = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        let model = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut reopened)).unwrap();
+        assert_eq!(model.body.content[1], before_model.body.content[1]);
+        let BodyContent::Table(outer) = model.body.content[0].as_ref() else {
+            panic!("real local outer")
+        };
+        let inner = outer.rows[0].cells[0]
+            .content
+            .iter()
+            .find_map(|item| match item {
+                CellContent::Table(table) => Some(table),
+                _ => None,
+            })
+            .unwrap();
+        let [CellContent::Paragraph(blank), CellContent::Paragraph(total)] =
+            inner.rows[0].cells[0].content.as_slice()
+        else {
+            panic!("local actual retained owners")
+        };
+        assert!(blank.runs.is_empty());
+        assert!(blank.properties.is_none());
+        assert_eq!(total.text(), "Local Total");
+        assert_eq!(inner.rows[0].cells.len(), 1);
+        println!("F376 physical owner source-qualified local-cell PASS");
+    }
+
+    // Opposite styles on the parent and child identify the actual selected table.
+    for numbered_inner in [false, true] {
+        let mut document = with_inherited_context(Document::new(), false);
+        {
+            let mut outer = document.add_table(1, 1);
+            outer.set_style(if numbered_inner {
+                "F376Clean"
+            } else {
+                "F376Numbered"
+            });
+            let mut cell = outer.cell(0, 0).unwrap();
+            let mut inner = if numbered_inner {
+                cell.add_table(1, 2)
+            } else {
+                cell.add_table_checked(1, 2).unwrap()
+            };
+            inner.set_style(if numbered_inner {
+                "F376Numbered"
+            } else {
+                "F376Clean"
+            });
+            inner
+                .cell(0, 1)
+                .unwrap()
+                .try_set_text("Own Style Total")
+                .unwrap();
+            assert_eq!(inner.merge_cells((0, 0), (0, 1)).unwrap(), (0, 0));
+        }
+        let saved = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        let model = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut reopened)).unwrap();
+        let BodyContent::Table(outer) = model.body.content[0].as_ref() else {
+            panic!("actual outer")
+        };
+        assert_eq!(
+            outer.properties.as_ref().unwrap().style_id.as_deref(),
+            Some(if numbered_inner {
+                "F376Clean"
+            } else {
+                "F376Numbered"
+            })
+        );
+        let inner = outer.rows[0].cells[0]
+            .content
+            .iter()
+            .find_map(|item| match item {
+                CellContent::Table(table) => Some(table),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(
+            inner.properties.as_ref().unwrap().style_id.as_deref(),
+            Some(if numbered_inner {
+                "F376Numbered"
+            } else {
+                "F376Clean"
+            })
+        );
+        assert_eq!(
+            inner.rows[0].cells[0].content.len(),
+            if numbered_inner { 2 } else { 1 }
+        );
+        assert_eq!(
+            inner.rows[0].cells[0].text(),
+            if numbered_inner {
+                "\nOwn Style Total"
+            } else {
+                "Own Style Total"
+            }
+        );
+        println!("F376 physical owner inner-own-style PASS numbered={numbered_inner}");
+    }
+
+    #[cfg(feature = "html-import")]
+    {
+        let mut seed = Document::new();
+        seed.add_paragraph("HTML exact before");
+        seed.add_paragraph("HTML exact after");
+        let mut document = with_inherited_context(seed, true);
+        let body = document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == StoryKind::Body)
+            .unwrap();
+        document
+            .insert_html_fragment(
+                &rdocx::ContentLocation::end(body),
+                "<table><tr><th></th><th>HTML Total</th></tr></table>",
+                &[],
+            )
+            .unwrap();
+        let before_model = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut document)).unwrap();
+        let source_table = before_model
+            .body
+            .content
+            .iter()
+            .find_map(|item| match item.as_ref() {
+                BodyContent::Table(table) => Some(table),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(
+            source_table.rows[0].properties.as_ref().unwrap().header,
+            Some(true)
+        );
+        assert!(
+            source_table.rows[0].cells[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .shading
+                .is_some(),
+            "actual HTML Cell facade header shading path"
+        );
+        let expected = [
+            source_table.rows[0].cells[0].content.clone(),
+            source_table.rows[0].cells[1].content.clone(),
+        ]
+        .concat();
+        assert_eq!(expected.len(), 2);
+        assert_eq!(
+            document
+                .table_mut(0)
+                .unwrap()
+                .merge_cells((0, 0), (0, 1))
+                .unwrap(),
+            (0, 0)
+        );
+        let saved = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        let after_model = rdocx_oxml::CT_Document::from_xml(&document_xml(&mut reopened)).unwrap();
+        let table = after_model
+            .body
+            .content
+            .iter()
+            .find_map(|item| match item.as_ref() {
+                BodyContent::Table(table) => Some(table),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(table.rows[0].cells[0].content, expected);
+        let before_neighbours = before_model
+            .body
+            .content
+            .iter()
+            .filter(|item| !matches!(item.as_ref(), BodyContent::Table(_)))
+            .collect::<Vec<_>>();
+        let after_neighbours = after_model
+            .body
+            .content
+            .iter()
+            .filter(|item| !matches!(item.as_ref(), BodyContent::Table(_)))
+            .collect::<Vec<_>>();
+        assert_eq!(after_neighbours, before_neighbours);
+        println!("F376 physical owner actual HTML Cell facade PASS");
+    }
+}

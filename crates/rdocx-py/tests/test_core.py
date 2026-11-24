@@ -26076,3 +26076,187 @@ def test_fragment_comment_namespace_lifetime(case):
     assert reopened.comments[0].anchor_text == "commented"
     assert held_source.text == "selectedcommented"
     assert source.to_bytes() == source_before
+
+
+def test_checked_merge_retains_semantic_paragraphs_and_owners():
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ns = {"w": w}
+
+    def table_for(document, route):
+        if route == "nested":
+            return document.tables[0].cell(0, 0).tables[0]
+        if route == "header":
+            return document.section(0).header.tables[0]
+        return document.tables[0]
+
+    def loaded_fixture(route, ppr, defaults):
+        document = rdocx.Document()
+        document.add_paragraph("exact unrelated neighbour")
+        if route == "nested":
+            document.add_table(1, 1).cell(0, 0).add_table(1, 2)
+        elif route == "header":
+            document.section(0).header.add_table(1, 2)
+        else:
+            document.add_table(1, 2)
+        table_for(document, route).cell(0, 1).text = "Total"
+        # Section-bearing fixtures must enter through real package loading,
+        # before the existing public fragment refusal being tested at merge.
+        source = document.to_bytes()
+        with zipfile.ZipFile(io.BytesIO(source)) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        owner = next(name for name in members if re.fullmatch(r"word/header\d+\.xml", name)) if route == "header" else "word/document.xml"
+        def root_bindings(xml):
+            bindings = {}
+            for event, value in ET.iterparse(io.BytesIO(xml), events=("start-ns", "start")):
+                if event == "start":
+                    break
+                prefix, namespace = value
+                bindings[prefix] = namespace
+            return bindings
+
+        header_bindings = root_bindings(members[owner]) if route == "header" else {}
+        main_bindings = root_bindings(members["word/document.xml"]) if route == "header" else {}
+        root = ET.fromstring(members[owner])
+        tables = root.findall(".//w:tbl", ns)
+        selected = tables[1] if route == "nested" else tables[0]
+        paragraph = selected.find("w:tr/w:tc/w:p", ns)
+        assert paragraph is not None and not paragraph.findall("w:r", ns)
+        assert paragraph.find("w:pPr", ns) is None
+        if ppr:
+            paragraph.append(ET.fromstring(f'<w:pPr xmlns:w="{w}" xmlns:x="urn:F376-producer">{ppr}</w:pPr>'))
+        ET.register_namespace("w", w)
+        ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+        members[owner] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        if route == "header":
+            # Qualify only the controlled no-attribute generated empty paragraph.
+            empty_placeholder_count = members[owner].count(b"<w:p />")
+            if not ppr:
+                assert not paragraph.attrib and len(paragraph) == 0
+                assert paragraph.text in (None, "")
+                assert empty_placeholder_count >= 1
+            members[owner] = members[owner].replace(b"<w:p />", b"<w:p/>")
+            from xml.sax.saxutils import quoteattr
+            # Preserve actual existing header declarations and conflicts first.
+            # Only these actual main-root bindings are inherited for this fixture.
+            required = dict(header_bindings)
+            for prefix in ("mc", "r", "wp"):
+                if prefix in main_bindings:
+                    required.setdefault(prefix, main_bindings[prefix])
+            emitted = root_bindings(members[owner])
+            extra = []
+            for prefix, namespace in required.items():
+                if prefix in emitted:
+                    assert emitted[prefix] == namespace
+                else:
+                    name = "xmlns:" + prefix if prefix else "xmlns"
+                    extra.append(" " + name + "=" + quoteattr(namespace))
+            declaration_end = members[owner].find(b"?>")
+            root_start = members[owner].find(b"<", declaration_end + 2)
+            opening_end = members[owner].index(b">", root_start)
+            members[owner] = members[owner][:opening_end] + "".join(extra).encode() + members[owner][opening_end:]
+        if defaults is not None:
+            members["word/styles.xml"] = (f'<w:styles xmlns:w="{w}" xmlns:x="urn:F376-producer"><w:docDefaults><w:pPrDefault>{defaults}</w:pPrDefault></w:docDefaults>'
+                '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+                '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style></w:styles>').encode()
+        if defaults is not None and "numId" in defaults:
+            members["word/numbering.xml"] = (f'<w:numbering xmlns:w="{w}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>').encode()
+            relationships = ET.fromstring(members["word/_rels/document.xml.rels"])
+            relationship_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+            numbering_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"
+            if not any(edge.get("Type") == numbering_type for edge in relationships):
+                ET.SubElement(relationships, "{" + relationship_ns + "}Relationship", {"Id": "rIdF376Numbering", "Type": numbering_type, "Target": "numbering.xml"})
+            members["word/_rels/document.xml.rels"] = ET.tostring(relationships, encoding="utf-8", xml_declaration=True)
+            types = ET.fromstring(members["[Content_Types].xml"])
+            content_type_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+            if not any(entry.get("PartName") == "/word/numbering.xml" for entry in types):
+                ET.SubElement(types, "{" + content_type_ns + "}Override", {"PartName": "/word/numbering.xml", "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"})
+            members["[Content_Types].xml"] = ET.tostring(types, encoding="utf-8", xml_declaration=True)
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+        loaded = rdocx.Document.from_bytes(output.getvalue())
+        # One complete actual loaded history supplies all pre-merge expected XML.
+        loaded = rdocx.Document.from_bytes(loaded.to_bytes())
+        return loaded, owner
+
+    for route in ["direct", "nested", "header"]:
+        for name, ppr, defaults, retain in [
+            ("tracked-mark", '<w:rPr><w:ins w:id="17" w:author="F376"/></w:rPr>', None, True),
+            ("ordinary", '<w:jc w:val="right"/>', None, False),
+            ("numbered-sourced-default", "", '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>', True),
+            ("clean-sourced-default", "", '<w:pPr><w:jc w:val="right"/></w:pPr>', False),
+            ("opaque-sourced-default", "", '<w:pPr x:producer="kept"><w:jc w:val="right"/></w:pPr>', True),
+        ]:
+            document, owner = loaded_fixture(route, ppr, defaults)
+            table = table_for(document, route)
+            first, second = table.cell(0, 0), table.cell(0, 1)
+            neighbour = document.paragraphs[0]
+            before = document.to_bytes()
+            expected = [(p.text, p.element.xml) for cell in [first, second] for p in cell.paragraphs]
+            assert len(expected) == 2 and expected[0][0] == "" and expected[1][0] == "Total"
+            if name == "tracked-mark":
+                assert "F376" in expected[0][1]
+            if name.endswith("sourced-default"):
+                assert first.paragraphs[0].alignment is None
+                with zipfile.ZipFile(io.BytesIO(before)) as archive:
+                    assert defaults.encode() in archive.read("word/styles.xml")
+                    if name == "numbered-sourced-default":
+                        numbering = ET.fromstring(archive.read("word/numbering.xml"))
+                        instance = numbering.find("w:num[@w:numId='7']", ns)
+                        assert instance is not None and instance.find("w:abstractNumId", ns).get("{" + w + "}val") == "1"
+                        assert numbering.find("w:abstractNum[@w:abstractNumId='1']/w:lvl[@w:ilvl='0']/w:numFmt", ns).get("{" + w + "}val") == "decimal"
+            assert first.merge(first) is first
+            assert document.to_bytes() == before
+            merged = first.merge(second)
+            if not retain:
+                expected = expected[1:]
+            assert [(p.text, p.element.xml) for p in merged.paragraphs] == expected, (route, name)
+            assert neighbour.text == "exact unrelated neighbour"
+            for held in [first, second]:
+                with pytest.raises(rdocx.StaleElementError, match="Cell.merge"):
+                    _ = held.text
+            fresh = table_for(document, route)
+            assert len(fresh.rows[0].cells) == 1
+            assert [(p.text, p.element.xml) for p in fresh.cell(0, 0).paragraphs] == expected
+            saved = document.to_bytes()
+            reopened = rdocx.Document.from_bytes(saved)
+            assert [(p.text, p.element.xml) for p in table_for(reopened, route).cell(0, 0).paragraphs] == expected
+            with zipfile.ZipFile(io.BytesIO(before)) as old, zipfile.ZipFile(io.BytesIO(saved)) as new:
+                assert set(old.namelist()) == set(new.namelist())
+                assert all(old.read(part) == new.read(part) for part in old.namelist() if part != owner)
+            print(f"F376 installed {route}/{name} PASS")
+
+    document, _ = loaded_fixture("direct", '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>', None)
+    first, second = document.tables[0].cell(0, 0), document.tables[0].cell(0, 1)
+    neighbour = document.paragraphs[0]
+    before = document.to_bytes()
+    states = [(cell.text, cell.element.xml, [(p.text, p.element.xml) for p in cell.paragraphs]) for cell in [first, second]]
+    with pytest.raises(rdocx.RdocxError, match="section-owning paragraph"):
+        first.merge(second)
+    assert document.to_bytes() == before
+    assert [(cell.text, cell.element.xml, [(p.text, p.element.xml) for p in cell.paragraphs]) for cell in [first, second]] == states
+    assert neighbour.text == "exact unrelated neighbour"
+    assert len(document.tables[0].rows[0].cells) == 2
+    assert rdocx.Document.from_bytes(before).tables[0].cell(0, 0).element.xml == first.element.xml
+
+    document, _ = loaded_fixture("direct", '<w:rPr><w:ins w:id="17" w:author="F376"/></w:rPr>', None)
+    other = rdocx.Document()
+    other.add_table(1, 1)
+    first = document.tables[0].cell(0, 0)
+    foreign = other.tables[0].cell(0, 0)
+    before, other_before = document.to_bytes(), other.to_bytes()
+    with pytest.raises(ValueError, match="different document"):
+        first.merge(foreign)
+    assert document.to_bytes() == before and other.to_bytes() == other_before
+    assert first.text == "" and foreign.text == ""
+    document.add_table(1, 1)
+    first, other_table = document.tables[0].cell(0, 0), document.tables[1].cell(0, 0)
+    before = document.to_bytes()
+    with pytest.raises(ValueError, match="different physical tables"):
+        first.merge(other_table)
+    assert document.to_bytes() == before
+    assert first.text == "" and other_table.text == ""

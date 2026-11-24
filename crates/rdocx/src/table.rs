@@ -4,6 +4,7 @@ use rdocx_oxml::borders::{CT_BorderEdge, CT_PBdr, CT_TabStop, CT_Tabs};
 use rdocx_oxml::drawing::AnchorAlignH;
 use rdocx_oxml::properties::{CT_PPr, CT_RPr, CT_Shd};
 use rdocx_oxml::shared::ST_Jc;
+use rdocx_oxml::styles::{CT_Style, CT_Styles, StyleType, TableStyleRegion};
 pub use rdocx_oxml::table::VMerge;
 use rdocx_oxml::table::{
     CT_Row, CT_Tbl, CT_TblBorders, CT_TblCellMar, CT_TblLook, CT_TblPPr, CT_TblPr, CT_TblWidth,
@@ -1009,6 +1010,395 @@ fn ordinary_grid_paragraph_properties(value: &CT_PPr) -> bool {
     value == &ordinary
 }
 
+// The closed source proof is deliberately narrower than the typed F293 guard.
+// These are actual source-owner states, not a second paragraph model.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MergePprNode {
+    Defaults,
+    ParagraphDefault,
+    Conditional,
+    Paragraph,
+    Mark,
+    Toggle,
+    Justification,
+    Spacing,
+    Indentation,
+    Ignored,
+}
+
+fn merge_ppr_child(parent: MergePprNode, local: &[u8]) -> Option<(u8, MergePprNode)> {
+    use MergePprNode::*;
+    let order: &[&[u8]] = match parent {
+        Defaults => &[b"rPrDefault", b"pPrDefault"],
+        ParagraphDefault => &[b"pPr"],
+        Conditional => &[b"pPr", b"rPr", b"tblPr", b"trPr", b"tcPr"],
+        Paragraph => &[
+            b"keepNext",
+            b"keepLines",
+            b"pageBreakBefore",
+            b"widowControl",
+            b"suppressLineNumbers",
+            b"suppressAutoHyphens",
+            b"kinsoku",
+            b"wordWrap",
+            b"overflowPunct",
+            b"topLinePunct",
+            b"autoSpaceDE",
+            b"autoSpaceDN",
+            b"bidi",
+            b"adjustRightInd",
+            b"snapToGrid",
+            b"spacing",
+            b"ind",
+            b"contextualSpacing",
+            b"mirrorIndents",
+            b"suppressOverlap",
+            b"jc",
+            b"rPr",
+        ],
+        Mark => &[
+            b"b",
+            b"bCs",
+            b"i",
+            b"iCs",
+            b"caps",
+            b"smallCaps",
+            b"strike",
+            b"dstrike",
+            b"outline",
+            b"shadow",
+            b"emboss",
+            b"imprint",
+            b"noProof",
+            b"snapToGrid",
+            b"vanish",
+            b"webHidden",
+            b"rtl",
+            b"cs",
+        ],
+        _ => return None,
+    };
+    let rank = u8::try_from(order.iter().position(|name| *name == local)?).ok()?;
+    let child = match parent {
+        Defaults if local == b"pPrDefault" => ParagraphDefault,
+        Defaults => Ignored,
+        ParagraphDefault => Paragraph,
+        Conditional if local == b"pPr" => Paragraph,
+        Conditional => Ignored,
+        Paragraph if local == b"rPr" => Mark,
+        Paragraph if local == b"jc" => Justification,
+        Paragraph if local == b"spacing" => Spacing,
+        Paragraph if local == b"ind" => Indentation,
+        Paragraph | Mark => Toggle,
+        _ => return None,
+    };
+    Some((rank, child))
+}
+
+fn merge_ppr_source_attributes(
+    element: &quick_xml::events::BytesStart<'_>,
+    reader: &quick_xml::NsReader<&[u8]>,
+    node: MergePprNode,
+) -> bool {
+    use MergePprNode::*;
+    if node == Ignored {
+        return true;
+    }
+    let on_off = |value: &str| matches!(value, "" | "true" | "false" | "1" | "0" | "on" | "off");
+    let mut names = Vec::<Vec<u8>>::new();
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let Ok(value) = attribute
+            .decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, element.decoder())
+        else {
+            return false;
+        };
+        if attribute.key.as_ref() == b"xmlns" || attribute.key.as_ref().starts_with(b"xmlns:") {
+            continue;
+        }
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if !matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
+            || names.iter().any(|name| name.as_slice() == local.as_ref())
+        {
+            return false;
+        }
+        names.push(local.as_ref().to_vec());
+        let ordinary = match node {
+            Toggle => local.as_ref() == b"val" && on_off(&value),
+            Justification => local.as_ref() == b"val" && ST_Jc::from_str(&value).is_ok(),
+            Conditional => {
+                local.as_ref() == b"type" && TableStyleRegion::from_str(&value).is_some()
+            }
+            Spacing => match local.as_ref() {
+                b"before" | b"after" | b"line" => value.parse::<i32>().is_ok(),
+                b"lineRule" => matches!(value.as_ref(), "auto" | "exact" | "atLeast"),
+                b"beforeAutospacing" | b"afterAutospacing" => on_off(&value),
+                _ => false,
+            },
+            Indentation => {
+                matches!(
+                    local.as_ref(),
+                    b"left" | b"right" | b"start" | b"end" | b"firstLine" | b"hanging"
+                ) && value.parse::<i32>().is_ok()
+            }
+            _ => false,
+        };
+        if !ordinary {
+            return false;
+        }
+    }
+    !matches!(node, Justification | Conditional) || names.len() == 1
+}
+
+fn merge_context_ppr_source_is_ordinary(raw: &[u8], root: MergePprNode) -> bool {
+    use MergePprNode::*;
+    use quick_xml::events::Event;
+    // Reuse the existing lexical checks. They grant no property semantics.
+    if oxml_core::xml::validate_strict_xml_1_0(raw).is_err() {
+        return false;
+    }
+    let root_name: &[u8] = match root {
+        Paragraph => b"pPr",
+        Defaults => b"docDefaults",
+        Conditional => b"tblStylePr",
+        _ => return false,
+    };
+    let mut reader = quick_xml::NsReader::from_reader(raw);
+    let mut buffer = Vec::new();
+    let mut stack = Vec::<(MergePprNode, Option<u8>)>::new();
+    let mut seen_root = false;
+    loop {
+        let Ok(event) = reader.read_event_into(&mut buffer) else {
+            return false;
+        };
+        let opens = matches!(&event, Event::Start(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let node = if let Some((parent, previous)) = stack.last_mut() {
+                    if *parent == Ignored {
+                        Ignored
+                    } else {
+                        let (namespace, local) = reader.resolver().resolve_element(element.name());
+                        if !matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
+                        {
+                            return false;
+                        }
+                        let Some((rank, child)) = merge_ppr_child(*parent, local.as_ref()) else {
+                            return false;
+                        };
+                        if previous.is_some_and(|before| rank <= before) {
+                            return false;
+                        }
+                        *previous = Some(rank);
+                        child
+                    }
+                } else {
+                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    if seen_root
+                        || local.as_ref() != root_name
+                        || !matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
+                    {
+                        return false;
+                    }
+                    seen_root = true;
+                    root
+                };
+                if !merge_ppr_source_attributes(&element, &reader, node) {
+                    return false;
+                }
+                if opens {
+                    stack.push((node, None));
+                }
+            }
+            Event::End(_) => {
+                if stack.pop().is_none() {
+                    return false;
+                }
+            }
+            Event::Text(text) => match stack.last().map(|(node, _)| *node) {
+                Some(Ignored) => {}
+                Some(Toggle | Justification | Spacing | Indentation) if !text.is_empty() => {
+                    return false;
+                }
+                _ if !text
+                    .iter()
+                    .all(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r')) =>
+                {
+                    return false;
+                }
+                _ => {}
+            },
+            Event::Decl(_) if !seen_root => {}
+            Event::Eof => return seen_root && stack.is_empty(),
+            _ => return false,
+        }
+        buffer.clear();
+    }
+}
+
+// A local-name lookalike only REFUSES permission. It never grants authority.
+fn merge_extra_source_may_own_ppr(raw: &[u8]) -> bool {
+    use quick_xml::events::Event;
+    let mut reader = quick_xml::Reader::from_reader(raw);
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    loop {
+        match reader.read_event_into(&mut buffer) {
+            Ok(Event::Start(element)) => {
+                if depth == 0 && element.local_name().as_ref() == b"pPr" {
+                    return true;
+                }
+                depth += 1;
+            }
+            Ok(Event::Empty(element)) if depth == 0 && element.local_name().as_ref() == b"pPr" => {
+                return true;
+            }
+            Ok(Event::End(_)) => {
+                let Some(parent) = depth.checked_sub(1) else {
+                    return true;
+                };
+                depth = parent;
+            }
+            Ok(Event::Text(text))
+                if depth == 0
+                    && !text
+                        .iter()
+                        .all(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r')) =>
+            {
+                return true;
+            }
+            Ok(Event::Eof) => return depth != 0,
+            Err(_) => return true,
+            _ => {}
+        }
+        buffer.clear();
+    }
+}
+
+fn merge_style_ppr_source_is_ordinary(style: &CT_Style) -> bool {
+    if style
+        .extra_xml
+        .iter()
+        .any(|(rank, raw)| *rank == 20 || merge_extra_source_may_own_ppr(raw))
+        || style
+            .modeled_xml
+            .iter()
+            .any(|(rank, raw)| *rank != 20 && merge_extra_source_may_own_ppr(raw))
+    {
+        return false;
+    }
+    let mut owners = style.modeled_xml.iter().filter(|(rank, _)| *rank == 20);
+    let first = owners.next();
+    if owners.next().is_some() {
+        return false;
+    }
+    first.is_none_or(|(_, raw)| merge_context_ppr_source_is_ordinary(raw, MergePprNode::Paragraph))
+}
+
+fn merge_style_chain_is_ordinary(id: &str, kind: StyleType, styles: &CT_Styles) -> bool {
+    if id.is_empty() {
+        return false;
+    }
+    let chain = crate::style::collect_style_chain(id, styles);
+    if chain.is_empty() {
+        return false;
+    }
+    let mut expected = Some(id);
+    for style in chain {
+        if expected != Some(style.style_id.as_str())
+            || style.style_type != kind
+            || styles
+                .styles
+                .iter()
+                .filter(|candidate| candidate.style_id == style.style_id)
+                .count()
+                != 1
+            || !style
+                .ppr
+                .as_ref()
+                .is_none_or(ordinary_grid_paragraph_properties)
+            || !merge_style_ppr_source_is_ordinary(style)
+        {
+            return false;
+        }
+        if kind == StyleType::Table {
+            for layer in &style.conditional_table_styles {
+                if layer.region.is_none()
+                    || !layer
+                        .paragraph_properties
+                        .as_ref()
+                        .is_none_or(ordinary_grid_paragraph_properties)
+                    || layer
+                        .extra_attributes
+                        .iter()
+                        .any(|(name, _)| name != "xmlns" && !name.starts_with("xmlns:"))
+                    || (!layer.raw_xml.is_empty()
+                        && !merge_context_ppr_source_is_ordinary(
+                            &layer.raw_xml,
+                            MergePprNode::Conditional,
+                        ))
+                {
+                    return false;
+                }
+            }
+        }
+        expected = style.based_on.as_deref();
+    }
+    expected.is_none()
+}
+
+fn merge_default_style_is_ordinary(styles: &CT_Styles, kind: StyleType) -> bool {
+    let mut defaults = styles
+        .styles
+        .iter()
+        .filter(|style| style.style_type == kind && style.is_default);
+    let first = defaults.next();
+    if defaults.next().is_some() {
+        return false;
+    }
+    first.is_none_or(|style| merge_style_chain_is_ordinary(&style.style_id, kind, styles))
+}
+
+fn merge_paragraph_is_discardable(
+    paragraph: &CT_P,
+    table: &CT_Tbl,
+    styles: &CT_Styles,
+    default_table_style: Option<&str>,
+) -> bool {
+    if !lone_merge_paragraph_is_empty(paragraph)
+        || !paragraph
+            .properties
+            .as_ref()
+            .is_none_or(ordinary_grid_paragraph_properties)
+        || !merge_default_style_is_ordinary(styles, StyleType::Paragraph)
+    {
+        return false;
+    }
+    if let Some(defaults) = &styles.doc_defaults
+        && (!defaults
+            .ppr
+            .as_ref()
+            .is_none_or(ordinary_grid_paragraph_properties)
+            || defaults.source_xml.as_ref().is_some_and(|raw| {
+                !merge_context_ppr_source_is_ordinary(raw, MergePprNode::Defaults)
+            }))
+    {
+        return false;
+    }
+    if let Some(id) = table
+        .properties
+        .as_ref()
+        .and_then(|properties| properties.style_id.as_deref())
+    {
+        return merge_style_chain_is_ordinary(id, StyleType::Table, styles);
+    }
+    merge_default_style_is_ordinary(styles, StyleType::Table)
+        && default_table_style
+            .is_none_or(|id| merge_style_chain_is_ordinary(id, StyleType::Table, styles))
+}
+
 fn cell_is_discardable_for_grid_edit(cell: &CT_Tc, allow_paragraph_properties: bool) -> bool {
     let empty_content = matches!(
         cell.content.as_slice(),
@@ -1365,6 +1755,8 @@ fn vertical_merge_rows(
 /// A mutable reference to a table in a document.
 pub struct Table<'a> {
     pub(crate) inner: &'a mut CT_Tbl,
+    pub(crate) styles: &'a CT_Styles,
+    pub(crate) default_table_style: Option<&'a str>,
 }
 
 impl<'a> Table<'a> {
@@ -1418,6 +1810,8 @@ impl<'a> Table<'a> {
         *self.inner = candidate;
         Ok(Row {
             inner: self.inner.rows.last_mut().expect("the row was appended"),
+            styles: self.styles,
+            default_table_style: self.default_table_style,
         })
     }
 
@@ -1578,7 +1972,12 @@ impl<'a> Table<'a> {
         for (offset, (first, last)) in selected.iter().enumerate() {
             for cell in &candidate.rows[top + offset].cells[*first..=*last] {
                 let lone_empty = match cell.content.as_slice() {
-                    [CellContent::Paragraph(paragraph)] => lone_merge_paragraph_is_empty(paragraph),
+                    [CellContent::Paragraph(paragraph)] => merge_paragraph_is_discardable(
+                        paragraph,
+                        &candidate,
+                        self.styles,
+                        self.default_table_style,
+                    ),
                     _ => false,
                 };
                 if !lone_empty {
@@ -2471,7 +2870,11 @@ impl<'a> Table<'a> {
 
     /// Get a mutable reference to a row by index.
     pub fn row(&mut self, index: usize) -> Option<Row<'_>> {
-        self.inner.rows.get_mut(index).map(|r| Row { inner: r })
+        self.inner.rows.get_mut(index).map(|r| Row {
+            inner: r,
+            styles: self.styles,
+            default_table_style: self.default_table_style,
+        })
     }
 
     /// Get a mutable reference to a cell at (row, col).
@@ -2480,7 +2883,11 @@ impl<'a> Table<'a> {
             .rows
             .get_mut(row)
             .and_then(|r| r.cells.get_mut(col))
-            .map(|c| Cell { inner: c })
+            .map(|c| Cell {
+                inner: c,
+                styles: self.styles,
+                default_table_style: self.default_table_style,
+            })
     }
 
     fn ensure_tbl_pr(&mut self) -> &mut CT_TblPr {
@@ -2493,6 +2900,8 @@ impl<'a> Table<'a> {
 /// A mutable reference to a table row.
 pub struct Row<'a> {
     pub(crate) inner: &'a mut CT_Row,
+    pub(crate) styles: &'a CT_Styles,
+    pub(crate) default_table_style: Option<&'a str>,
 }
 
 impl<'a> Row<'a> {
@@ -2617,7 +3026,11 @@ impl<'a> Row<'a> {
 
     /// Get a mutable reference to a cell by index.
     pub fn cell(&mut self, index: usize) -> Option<Cell<'_>> {
-        self.inner.cells.get_mut(index).map(|c| Cell { inner: c })
+        self.inner.cells.get_mut(index).map(|c| Cell {
+            inner: c,
+            styles: self.styles,
+            default_table_style: self.default_table_style,
+        })
     }
 
     /// Get the number of cells in this row.
@@ -2635,6 +3048,8 @@ impl<'a> Row<'a> {
 /// A mutable reference to a table cell.
 pub struct Cell<'a> {
     pub(crate) inner: &'a mut CT_Tc,
+    pub(crate) styles: &'a CT_Styles,
+    pub(crate) default_table_style: Option<&'a str>,
 }
 
 impl<'a> Cell<'a> {
@@ -2977,7 +3392,11 @@ impl<'a> Cell<'a> {
         self.inner.content.push(CellContent::Table(tbl));
         self.inner.content.push(CellContent::Paragraph(CT_P::new()));
         match self.inner.content.get_mut(table_index) {
-            Some(CellContent::Table(t)) => Table { inner: t },
+            Some(CellContent::Table(t)) => Table {
+                inner: t,
+                styles: self.styles,
+                default_table_style: self.default_table_style,
+            },
             _ => unreachable!(),
         }
     }
@@ -3024,7 +3443,11 @@ impl<'a> Cell<'a> {
         self.inner.content.push(CellContent::Table(table));
         self.inner.content.push(CellContent::Paragraph(CT_P::new()));
         match self.inner.content.get_mut(table_index) {
-            Some(CellContent::Table(table)) => Ok(Table { inner: table }),
+            Some(CellContent::Table(table)) => Ok(Table {
+                inner: table,
+                styles: self.styles,
+                default_table_style: self.default_table_style,
+            }),
             _ => unreachable!(),
         }
     }
@@ -4064,7 +4487,12 @@ mod tests {
             [0, 0, 1, 2, 2, 3],
             "F375 controlled setter grammar/physical premise"
         );
-        let mut table = Table { inner: &mut inner };
+        let styles = CT_Styles::new();
+        let mut table = Table {
+            inner: &mut inner,
+            styles: &styles,
+            default_table_style: None,
+        };
         match mode {
             "span" => table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap(),
             "leading" => table.set_row_grid_omissions(0, Some(1), None).unwrap(),
@@ -4191,7 +4619,12 @@ mod tests {
                 .concat()
             );
             let survivor = original.cells.last().unwrap().clone();
-            let mut table = Table { inner: &mut inner };
+            let styles = CT_Styles::new();
+            let mut table = Table {
+                inner: &mut inner,
+                styles: &styles,
+                default_table_style: None,
+            };
             table
                 .set_cell_grid_span_checked(0, 0, Some((count + 1) as u32))
                 .unwrap();
@@ -4280,7 +4713,12 @@ mod tests {
                 let mut inner = row_boundary_fixture(&widths, &children);
                 let original = inner.rows[0].clone();
                 assert_eq!(row_boundary_positions(&original), vec![0, 0, 4, 4]);
-                let mut table = Table { inner: &mut inner };
+                let styles = CT_Styles::new();
+                let mut table = Table {
+                    inner: &mut inner,
+                    styles: &styles,
+                    default_table_style: None,
+                };
                 table
                     .set_row_grid_omissions(
                         0,
@@ -4473,7 +4911,12 @@ mod tests {
             };
             let mut inner = row_boundary_fixture(&[700, 1100, 1700], &children);
             let original = inner.clone();
-            let mut table = Table { inner: &mut inner };
+            let styles = CT_Styles::new();
+            let mut table = Table {
+                inner: &mut inner,
+                styles: &styles,
+                default_table_style: None,
+            };
             let error = table
                 .set_row_grid_omissions(0, leading.then_some(2), (!leading).then_some(2))
                 .unwrap_err();
@@ -4495,7 +4938,12 @@ mod tests {
         );
         let mut inner = row_boundary_fixture(&[700, 1100, 1700], &children);
         let original = inner.clone();
-        let mut table = Table { inner: &mut inner };
+        let styles = CT_Styles::new();
+        let mut table = Table {
+            inner: &mut inner,
+            styles: &styles,
+            default_table_style: None,
+        };
         assert_eq!(
             table
                 .set_cell_grid_span_checked(0, 0, Some(3))
@@ -4693,7 +5141,12 @@ mod tests {
         row.cells.push(CT_Tc::new());
         inner.rows.push(row);
 
-        let mut table = Table { inner: &mut inner };
+        let styles = CT_Styles::new();
+        let mut table = Table {
+            inner: &mut inner,
+            styles: &styles,
+            default_table_style: None,
+        };
         assert!(table.set_column_width(1, Length::twips(4_000)));
 
         let properties = table.inner.properties.as_ref().unwrap();
@@ -4725,7 +5178,12 @@ mod tests {
         });
         let before = inner.clone();
 
-        let mut table = Table { inner: &mut inner };
+        let styles = CT_Styles::new();
+        let mut table = Table {
+            inner: &mut inner,
+            styles: &styles,
+            default_table_style: None,
+        };
         assert!(!table.set_column_width(0, Length::twips(-1)));
         assert_eq!(*table.inner, before);
     }
@@ -4753,7 +5211,12 @@ mod tests {
         inner.rows.push(row);
         let before = inner.clone();
 
-        let mut table = Table { inner: &mut inner };
+        let styles = CT_Styles::new();
+        let mut table = Table {
+            inner: &mut inner,
+            styles: &styles,
+            default_table_style: None,
+        };
         assert!(table.set_row_grid_omissions(0, None, None).is_err());
         assert_eq!(*table.inner, before);
     }
@@ -4979,16 +5442,27 @@ mod tests {
             );
             assert_eq!(*table.inner, before);
         }
-        // The provider's broader pPr-only semantics deliberately remain broader.
+        // Merge retains the full numbered paragraph under its own context policy.
         let mut document = crate::Document::new();
         let mut table = document.add_table(1, 2);
         table.cell(0, 0).unwrap().set_text("Total");
         table.inner.rows[0].cells[1].content = vec![CellContent::Paragraph(issue432_paragraph(
             &format!("<w:p>{}</w:p>", fragments[0]),
         ))];
+        let expected = [
+            table.inner.rows[0].cells[0].content.clone(),
+            table.inner.rows[0].cells[1].content.clone(),
+        ]
+        .concat();
+        assert_eq!(expected.len(), 2);
+        let CellContent::Paragraph(numbered) = &expected[1] else {
+            panic!("actual numbered paragraph before merge")
+        };
+        assert_eq!(numbered.properties.as_ref().unwrap().num_id, Some(7));
         table.merge_cells((0, 0), (0, 1)).unwrap();
-        assert_eq!(table.cell(0, 0).unwrap().text(), "Total");
-        assert_eq!(table.cell(0, 0).unwrap().paragraph_count(), 1);
+        assert_eq!(table.inner.rows[0].cells[0].content, expected);
+        assert_eq!(table.cell(0, 0).unwrap().text(), "Total\n");
+        assert_eq!(table.cell(0, 0).unwrap().paragraph_count(), 2);
     }
 
     #[test]
@@ -5117,6 +5591,982 @@ mod tests {
             assert!(table.set_cell_grid_span_checked(0, 0, Some(2)).is_err());
             assert_eq!(*table.inner, before);
         }
+    }
+
+    fn f376_merge_pair(
+        first: &CT_P,
+        second: &CT_P,
+        vertical: bool,
+        reverse: bool,
+    ) -> (Vec<CellContent>, Vec<CellContent>, [CT_P; 2]) {
+        let mut document = crate::Document::new();
+        let actual;
+        let inputs;
+        {
+            let table =
+                document.add_table(if vertical { 2 } else { 1 }, if vertical { 1 } else { 2 });
+            let last = if vertical { (1, 0) } else { (0, 1) };
+            table.inner.rows[0].cells[0].content = vec![CellContent::Paragraph(first.clone())];
+            table.inner.rows[last.0].cells[last.1].content =
+                vec![CellContent::Paragraph(second.clone())];
+        }
+        let input_bytes = document.to_bytes().unwrap();
+        document = crate::Document::from_bytes(&input_bytes).unwrap();
+        {
+            let mut table = document.table_mut(0).unwrap();
+            let last = if vertical { (1, 0) } else { (0, 1) };
+            let [CellContent::Paragraph(first_input)] =
+                table.inner.rows[0].cells[0].content.as_slice()
+            else {
+                panic!("F376 first whole-input paragraph premise");
+            };
+            let [CellContent::Paragraph(second_input)] =
+                table.inner.rows[last.0].cells[last.1].content.as_slice()
+            else {
+                panic!("F376 second whole-input paragraph premise");
+            };
+            inputs = [first_input.clone(), second_input.clone()];
+            let endpoints = if reverse {
+                (last, (0, 0))
+            } else {
+                ((0, 0), last)
+            };
+            assert_eq!(table.merge_cells(endpoints.0, endpoints.1).unwrap(), (0, 0));
+            actual = table.inner.rows[0].cells[0].content.clone();
+            if vertical {
+                assert_eq!(
+                    table.inner.rows[1].cells[0].content,
+                    [CellContent::Paragraph(CT_P::new())]
+                );
+                assert_eq!(
+                    table.inner.rows[0].cells[0]
+                        .properties
+                        .as_ref()
+                        .unwrap()
+                        .v_merge,
+                    Some(VMerge::Restart)
+                );
+                assert_eq!(
+                    table.inner.rows[1].cells[0]
+                        .properties
+                        .as_ref()
+                        .unwrap()
+                        .v_merge,
+                    Some(VMerge::Continue)
+                );
+            } else {
+                assert_eq!(table.inner.rows[0].cells.len(), 1);
+                assert_eq!(
+                    table.inner.rows[0].cells[0]
+                        .properties
+                        .as_ref()
+                        .unwrap()
+                        .grid_span,
+                    Some(2)
+                );
+            }
+        }
+        let saved = document.to_bytes().unwrap();
+        let reopened = crate::Document::from_bytes(&saved).unwrap();
+        let after_reopen = reopened.table(0).unwrap().inner.rows[0].cells[0]
+            .content
+            .clone();
+        (actual, after_reopen, inputs)
+    }
+
+    fn f376_semantic_merge_rows(label: &str, semantic: &CT_P) -> Vec<String> {
+        assert!(semantic.runs.is_empty(), "{label} semantic-only premise");
+        assert!(
+            !ordinary_grid_paragraph_properties(semantic.properties.as_ref().unwrap()),
+            "{label} actual finite semantic/source premise"
+        );
+        let total = issue432_paragraph("<w:p><w:r><w:t>Total</w:t></w:r></w:p>");
+        let blank = CT_P::new();
+        let mut failures = Vec::new();
+        for (mode, origin, vertical, reverse, all_empty) in [
+            ("origin-mixed-across", true, false, false, false),
+            ("nonorigin-all-empty-down", false, true, false, true),
+            ("nonorigin-mixed-down-reversed", false, true, true, false),
+            ("origin-all-empty-across-reversed", true, false, true, true),
+        ] {
+            let other = if all_empty { &blank } else { &total };
+            let (first, second) = if origin {
+                (semantic, other)
+            } else {
+                (other, semantic)
+            };
+            let (actual, reopened, inputs) = f376_merge_pair(first, second, vertical, reverse);
+            let semantic_input = &inputs[usize::from(!origin)];
+            assert!(
+                semantic_input.runs.is_empty(),
+                "{label}/{mode} normalized semantic-only premise"
+            );
+            assert!(
+                !ordinary_grid_paragraph_properties(semantic_input.properties.as_ref().unwrap()),
+                "{label}/{mode} normalized semantic/source premise"
+            );
+            let expected = if all_empty {
+                vec![CellContent::Paragraph(semantic_input.clone())]
+            } else {
+                inputs
+                    .into_iter()
+                    .map(CellContent::Paragraph)
+                    .collect::<Vec<_>>()
+            };
+            if actual != expected || reopened != expected {
+                failures.push(format!("{label}/{mode}: semantic paragraph lost or changed, actual={actual:?}, reopened={reopened:?}"));
+                println!("F376 semantic {label}/{mode} FAIL after admitted merge/save/reopen");
+            } else {
+                println!("F376 semantic {label}/{mode} PASS");
+            }
+        }
+        failures
+    }
+
+    #[test]
+    fn checked_merge_retains_semantic_empty_paragraphs() {
+        let cases = [
+            (
+                "inserted-mark",
+                r#"<w:rPr><w:ins w:id="11" w:author="F376" w:date="2026-11-24T00:00:00Z"/></w:rPr>"#,
+            ),
+            (
+                "deleted-mark",
+                r#"<w:rPr><w:del w:id="12" w:author="F376" w:date="2026-11-24T00:00:00Z"/></w:rPr>"#,
+            ),
+            (
+                "property-change",
+                r#"<w:pPrChange w:id="13" w:author="F376"><w:pPr/></w:pPrChange>"#,
+            ),
+            (
+                "numbering-change",
+                r#"<w:numPr><w:numberingChange w:id="14" w:author="F376"/></w:numPr>"#,
+            ),
+            (
+                "numbering",
+                r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr>"#,
+            ),
+            (
+                "numbering-zero",
+                r#"<w:numPr><w:numId w:val="0"/></w:numPr>"#,
+            ),
+            (
+                "explicit-style",
+                r#"<w:pStyle w:val="F376UnresolvedStyle"/>"#,
+            ),
+        ];
+        let mut failures = Vec::new();
+        for (label, properties) in cases {
+            let semantic = issue432_paragraph(&format!("<w:p><w:pPr>{properties}</w:pPr></w:p>"));
+            failures.extend(f376_semantic_merge_rows(label, &semantic));
+        }
+        let ordinary = issue432_paragraph(
+            r#"<w:p><w:pPr><w:keepNext/><w:bidi/><w:spacing w:after="120"/><w:ind w:left="240"/><w:jc w:val="right"/><w:rPr><w:b/></w:rPr></w:pPr></w:p>"#,
+        );
+        assert!(ordinary_grid_paragraph_properties(
+            ordinary.properties.as_ref().unwrap()
+        ));
+        let total = issue432_paragraph("<w:p><w:r><w:t>Total</w:t></w:r></w:p>");
+        let (actual, reopened, inputs) = f376_merge_pair(&ordinary, &total, false, false);
+        assert_eq!(
+            inputs,
+            [ordinary.clone(), total.clone()],
+            "whole-input ordinary premise remains exact"
+        );
+        assert_eq!(actual, [CellContent::Paragraph(inputs[1].clone())]);
+        assert_eq!(reopened, actual);
+        println!("F376 ordinary combined-properties mixed PASS");
+        let (actual, reopened, inputs) = f376_merge_pair(&ordinary, &CT_P::new(), true, true);
+        assert_eq!(
+            inputs,
+            [ordinary, CT_P::new()],
+            "whole-input all-empty ordinary premise remains exact"
+        );
+        assert_eq!(actual, [CellContent::Paragraph(inputs[0].clone())]);
+        assert_eq!(reopened, actual);
+        println!("F376 ordinary all-empty top-left PASS");
+        assert!(
+            failures.is_empty(),
+            "F376 semantic retention failures: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn checked_merge_retains_section_and_opaque_paragraphs() {
+        let mut failures = Vec::new();
+        for (label, properties) in [
+            (
+                "section",
+                r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>"#,
+            ),
+            (
+                "opaque-source",
+                r#"<x:producer xmlns:x="urn:f376" x:kept="one"><x:child/></x:producer>"#,
+            ),
+        ] {
+            let semantic = issue432_paragraph(&format!("<w:p><w:pPr>{properties}</w:pPr></w:p>"));
+            if label == "section" {
+                assert!(semantic.properties.as_ref().unwrap().sect_pr.is_some());
+            } else {
+                assert!(
+                    semantic
+                        .properties
+                        .as_ref()
+                        .unwrap()
+                        .revision_xml
+                        .iter()
+                        .any(|raw| String::from_utf8_lossy(raw).contains("x:producer"))
+                );
+            }
+            failures.extend(f376_semantic_merge_rows(label, &semantic));
+        }
+        assert!(
+            failures.is_empty(),
+            "F376 section/opaque retention failures: {failures:?}"
+        );
+    }
+
+    fn f376_imported_context(layer: &str, ppr: &str) -> (crate::Document, Option<CT_PPr>) {
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut seed = crate::Document::new();
+        {
+            let mut table = seed.add_table(1, 2);
+            table.set_style("TableGrid");
+            table.inner.rows[0].cells[0].content = vec![CellContent::Paragraph(CT_P::new())];
+            table.inner.rows[0].cells[1].content = vec![CellContent::Paragraph(
+                issue432_paragraph("<w:p><w:r><w:t>Total</w:t></w:r></w:p>"),
+            )];
+        }
+        let defaults = if layer == "defaults" {
+            format!("<q:pPrDefault>{ppr}</q:pPrDefault>")
+        } else {
+            String::new()
+        };
+        let paragraph = if layer == "paragraph-base" { ppr } else { "" };
+        let table = if layer == "table-base" { ppr } else { "" };
+        let conditional = if layer == "conditional" {
+            format!("<q:tblStylePr q:type=\"firstRow\">{ppr}</q:tblStylePr>")
+        } else {
+            String::new()
+        };
+        let styles = format!(r#"<q:styles xmlns:q="{W}" xmlns:a="{W}" xmlns:x="urn:f376-producer"><q:docDefaults>{defaults}</q:docDefaults><q:style q:type="paragraph" q:styleId="F376Base"><q:name q:val="F376 Base"/>{paragraph}</q:style><q:style q:type="paragraph" q:default="1" q:styleId="Normal"><q:name q:val="Normal"/><q:basedOn q:val="F376Base"/></q:style><q:style q:type="table" q:default="1" q:styleId="TableNormal"><q:name q:val="Normal Table"/></q:style><q:style q:type="table" q:styleId="F376TableBase"><q:name q:val="F376 Table Base"/>{table}{conditional}</q:style><q:style q:type="table" q:styleId="TableGrid"><q:name q:val="Table Grid"/><q:basedOn q:val="F376TableBase"/></q:style><q:style q:type="table" q:styleId="F376Clean"><q:name q:val="F376 Clean"/></q:style></q:styles>"#).into_bytes();
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                .unwrap();
+        package.set_part("/word/styles.xml", styles.clone());
+        let numbering = format!(r#"<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).into_bytes();
+        package.set_part("/word/numbering.xml", numbering);
+        package.content_types.add_override(
+            "/word/numbering.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+        );
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id(
+                "rIdF376Numbering",
+                oxml_opc::relationship::rel_types::NUMBERING,
+                "numbering.xml",
+            );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = crate::Document::from_bytes(bytes.get_ref()).unwrap();
+        document = crate::Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let admitted =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                .unwrap();
+        assert_eq!(admitted.get_part("/word/styles.xml").unwrap(), styles);
+        assert!(document.numbering_instance(7).is_some());
+        assert!(document.numbering_level(7, 0).is_some());
+        let current = match layer {
+            "defaults" => document.styles.doc_defaults.as_ref().unwrap().ppr.clone(),
+            "paragraph-base" => document.styles.get_by_id("F376Base").unwrap().ppr.clone(),
+            "table-base" => document
+                .styles
+                .get_by_id("F376TableBase")
+                .unwrap()
+                .ppr
+                .clone(),
+            "conditional" => document
+                .styles
+                .get_by_id("F376TableBase")
+                .unwrap()
+                .conditional_table_styles[0]
+                .paragraph_properties
+                .clone(),
+            _ => unreachable!(),
+        };
+        (document, current)
+    }
+
+    fn f376_assert_context_merge(document: &mut crate::Document, label: &str, retain: bool) {
+        let before_styles = document.styles.clone();
+        let before_bytes = document.to_bytes().unwrap();
+        let before_package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&before_bytes)).unwrap();
+        let before_style_bytes = before_package
+            .get_part("/word/styles.xml")
+            .unwrap()
+            .to_vec();
+        let (blank, total) = {
+            let table = document.table(0).unwrap();
+            let cell = table.cell(0, 0).unwrap();
+            let paragraph = cell.paragraphs().next().unwrap();
+            assert!(paragraph.inner.runs.is_empty(), "{label} empty payload");
+            assert!(
+                paragraph
+                    .inner
+                    .properties
+                    .as_ref()
+                    .is_none_or(ordinary_grid_paragraph_properties),
+                "{label} absent or finite ordinary direct pPr"
+            );
+            (
+                table.inner.rows[0].cells[0].content[0].clone(),
+                table.inner.rows[0].cells[1].content[0].clone(),
+            )
+        };
+        let expected = if retain {
+            vec![blank, total]
+        } else {
+            vec![total]
+        };
+        assert_eq!(
+            document
+                .table_mut(0)
+                .unwrap()
+                .merge_cells((0, 0), (0, 1))
+                .unwrap(),
+            (0, 0)
+        );
+        let actual = document.table(0).unwrap().inner.rows[0].cells[0]
+            .content
+            .clone();
+        assert_eq!(actual, expected, "{label} complete immediate paragraphs");
+        assert_eq!(
+            document.styles, before_styles,
+            "{label} source capsules/current styles unchanged by merge"
+        );
+        let saved = document.to_bytes().unwrap();
+        let saved_package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert_eq!(
+            saved_package.get_part("/word/styles.xml").unwrap(),
+            before_style_bytes,
+            "{label} exact styles output bytes unchanged by merge"
+        );
+        let reopened = crate::Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened.table(0).unwrap().inner.rows[0].cells[0].content,
+            expected,
+            "{label} complete saved/reopened paragraphs"
+        );
+        println!("F376 imported context {label} PASS retain={retain}");
+    }
+
+    #[test]
+    fn checked_merge_observes_current_numbering_context() {
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let total = issue432_paragraph("<w:p><w:r><w:t>Total</w:t></w:r></w:p>");
+        let mut failures = Vec::new();
+        for (label, defaults, numbered) in [
+            ("numbered-docDefaults", true, true),
+            ("numbered-default-paragraph-base", false, true),
+            ("ordinary-sourced-docDefaults", true, false),
+            ("ordinary-sourced-paragraph-base", false, false),
+        ] {
+            let mut seed = crate::Document::new();
+            {
+                let mut table = seed.add_table(1, 2);
+                table.set_style("TableGrid");
+                table.inner.rows[0].cells[0].content = vec![CellContent::Paragraph(CT_P::new())];
+                table.inner.rows[0].cells[1].content = vec![CellContent::Paragraph(total.clone())];
+            }
+            let mut package =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                    .unwrap();
+            let leaf = if numbered {
+                r#"<q:numPr><q:ilvl q:val="0"/><q:numId q:val="7"/></q:numPr>"#
+            } else {
+                r#"<q:jc q:val="right"/>"#
+            };
+            let properties = format!("<q:pPr>{leaf}</q:pPr>");
+            let defaults_ppr = if defaults {
+                format!("<q:pPrDefault>{properties}</q:pPrDefault>")
+            } else {
+                String::new()
+            };
+            let base_ppr = if defaults { String::new() } else { properties };
+            let styles = format!(r#"<q:styles xmlns:q="{W}"><q:docDefaults>{defaults_ppr}</q:docDefaults><q:style q:type="paragraph" q:styleId="F376Base"><q:name q:val="F376 Base"/>{base_ppr}</q:style><q:style q:type="paragraph" q:default="1" q:styleId="Normal"><q:name q:val="Normal"/><q:basedOn q:val="F376Base"/></q:style><q:style q:type="table" q:default="1" q:styleId="TableNormal"><q:name q:val="Normal Table"/></q:style><q:style q:type="table" q:styleId="TableGrid"><q:name q:val="Table Grid"/><q:basedOn q:val="TableNormal"/></q:style></q:styles>"#).into_bytes();
+            package.set_part("/word/styles.xml", styles.clone());
+            let numbering = format!(r#"<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).into_bytes();
+            package.set_part("/word/numbering.xml", numbering.clone());
+            package.content_types.add_override(
+                "/word/numbering.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+            );
+            let relationships = package.get_or_create_part_rels("/word/document.xml");
+            if !relationships
+                .items
+                .iter()
+                .any(|edge| edge.rel_type == oxml_opc::relationship::rel_types::NUMBERING)
+            {
+                relationships.add_with_id(
+                    "rIdF376Numbering",
+                    oxml_opc::relationship::rel_types::NUMBERING,
+                    "numbering.xml",
+                );
+            }
+            let mut written = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut written).unwrap();
+            let mut document = crate::Document::from_bytes(written.get_ref()).unwrap();
+            let before = document.to_bytes().unwrap();
+            document = crate::Document::from_bytes(&before).unwrap();
+            let blank;
+            let current_total;
+            {
+                let table = document.table(0).unwrap();
+                let cell = table.cell(0, 0).unwrap();
+                let paragraph = cell.paragraphs().next().unwrap();
+                assert!(
+                    paragraph.inner.properties.is_none(),
+                    "{label} actual absent direct properties"
+                );
+                assert!(
+                    paragraph.inner.runs.is_empty(),
+                    "{label} actual no inline content"
+                );
+                let effective = document.effective_paragraph_properties(&paragraph);
+                if numbered {
+                    assert_eq!(
+                        effective.num_id,
+                        Some(7),
+                        "{label} real effective inherited id"
+                    );
+                    assert_eq!(effective.num_ilvl, Some(0));
+                    assert!(document.numbering_instance(7).is_some());
+                    assert!(document.numbering_level(7, 0).is_some());
+                } else {
+                    assert_eq!(effective.num_id, None);
+                    assert_eq!(effective.jc, Some(ST_Jc::Right));
+                }
+                blank = paragraph.inner.clone();
+                current_total = table.inner.rows[0].cells[1].content[0].clone();
+            }
+            println!(
+                "F376 context {label} premise PASS absent-direct effective-numbering={numbered}"
+            );
+            let expected = if numbered {
+                vec![CellContent::Paragraph(blank), current_total]
+            } else {
+                vec![current_total]
+            };
+            assert_eq!(
+                document
+                    .table_mut(0)
+                    .unwrap()
+                    .merge_cells((0, 0), (0, 1))
+                    .unwrap(),
+                (0, 0)
+            );
+            let actual = document.table(0).unwrap().inner.rows[0].cells[0]
+                .content
+                .clone();
+            let saved = document.to_bytes().unwrap();
+            let saved_package =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+            assert_eq!(
+                saved_package.get_part("/word/styles.xml").unwrap(),
+                styles,
+                "{label} source styles unchanged"
+            );
+            assert_eq!(
+                saved_package.get_part("/word/numbering.xml").unwrap(),
+                numbering,
+                "{label} source numbering unchanged"
+            );
+            let reopened = crate::Document::from_bytes(&saved).unwrap();
+            let after_reopen = &reopened.table(0).unwrap().inner.rows[0].cells[0].content;
+            if actual != expected || after_reopen != &expected {
+                failures.push(format!(
+                    "{label}: inherited semantic paragraph lost, actual={actual:?}"
+                ));
+                println!("F376 context {label} FAIL after admitted merge/save/reopen");
+            } else {
+                println!("F376 context {label} PASS");
+            }
+        }
+        // Equal typed projections do not erase retained-source opacity.
+        for layer in ["defaults", "paragraph-base", "table-base", "conditional"] {
+            let clean = r#"<q:pPr><q:jc q:val="right"/></q:pPr>"#;
+            let (_, clean_projection) = f376_imported_context(layer, clean);
+            assert_eq!(clean_projection.as_ref().unwrap().jc, Some(ST_Jc::Right));
+            for (name, source, retain, same_projection) in [
+                ("clean-empty-jc", clean, false, true),
+                (
+                    "clean-combined-source",
+                    r#"<q:pPr><q:keepNext/><q:bidi/><q:spacing q:before="120"/><q:ind q:left="240"/><q:jc q:val="right"/><q:rPr><q:b/><q:bCs/></q:rPr></q:pPr>"#,
+                    false,
+                    false,
+                ),
+                ("clean-empty-ppr-root", "<q:pPr/>", false, false),
+                ("clean-start-ppr-root", "<q:pPr></q:pPr>", false, false),
+                (
+                    "started-jc-current-raw",
+                    r#"<q:pPr><q:jc q:val="right"></q:jc></q:pPr>"#,
+                    true,
+                    false,
+                ),
+                (
+                    "clean-alias-whitespace",
+                    "<a:pPr>\n <a:jc a:val=\"right\"/>\n</a:pPr>",
+                    false,
+                    true,
+                ),
+                (
+                    "opaque-root",
+                    r#"<q:pPr x:producer="kept"><q:jc q:val="right"/></q:pPr>"#,
+                    true,
+                    true,
+                ),
+                (
+                    "opaque-child",
+                    r#"<q:pPr><q:jc q:val="right" x:producer="kept"/></q:pPr>"#,
+                    true,
+                    true,
+                ),
+                (
+                    "duplicate-owners",
+                    r#"<q:pPr><q:jc q:val="right"/></q:pPr><q:pPr><q:jc q:val="right"/></q:pPr>"#,
+                    true,
+                    true,
+                ),
+                (
+                    "duplicate-children",
+                    r#"<q:pPr><q:jc q:val="right"/><q:jc q:val="right"/></q:pPr>"#,
+                    true,
+                    true,
+                ),
+                (
+                    "alias-duplicate-children",
+                    r#"<q:pPr><q:jc q:val="right"/><a:jc a:val="right"/></q:pPr>"#,
+                    true,
+                    true,
+                ),
+                (
+                    "foreign-child",
+                    r#"<q:pPr><x:jc x:val="right"/></q:pPr>"#,
+                    true,
+                    false,
+                ),
+                (
+                    "shadowed-child",
+                    r#"<q:pPr><q:jc xmlns:q="urn:f376-foreign" q:val="right"/></q:pPr>"#,
+                    true,
+                    false,
+                ),
+                (
+                    "numbered-layer",
+                    r#"<q:pPr><q:numPr><q:ilvl q:val="0"/><q:numId q:val="7"/></q:numPr></q:pPr>"#,
+                    true,
+                    false,
+                ),
+                (
+                    "unresolved-inherited-layer",
+                    r#"<q:pPr><q:numPr><q:ilvl q:val="0"/><q:numId q:val="99"/></q:numPr></q:pPr>"#,
+                    true,
+                    false,
+                ),
+                (
+                    "explicit-zero-layer",
+                    r#"<q:pPr><q:numPr><q:numId q:val="0"/></q:numPr></q:pPr>"#,
+                    true,
+                    false,
+                ),
+            ] {
+                let label = format!("{layer}/{name}");
+                let (mut document, projected) = f376_imported_context(layer, source);
+                if name == "unresolved-inherited-layer" {
+                    let current = projected.as_ref().unwrap();
+                    assert_eq!(current.num_id, Some(99));
+                    assert_eq!(current.num_ilvl, Some(0));
+                    assert!(document.numbering_instance(99).is_none());
+                    assert!(document.numbering_level(99, 0).is_none());
+                    assert!(document.numbering_instance(7).is_some());
+                    assert!(document.numbering_level(7, 0).is_some());
+                    let table = document.table(0).unwrap();
+                    let cell = table.cell(0, 0).unwrap();
+                    let paragraph = cell.paragraphs().next().unwrap();
+                    assert!(
+                        paragraph.inner.properties.is_none(),
+                        "{label} actually absent direct pPr"
+                    );
+                    if layer == "defaults" || layer == "paragraph-base" {
+                        let effective = document.effective_paragraph_properties(&paragraph);
+                        assert_eq!(effective.num_id, Some(99));
+                        assert_eq!(effective.num_ilvl, Some(0));
+                    }
+                }
+                if name == "clean-combined-source" {
+                    let current = projected.as_ref().unwrap();
+                    assert!(
+                        ordinary_grid_paragraph_properties(current),
+                        "{label} actual finite combined current properties"
+                    );
+                    assert_eq!(current.keep_next, Some(true));
+                    assert_eq!(current.bidi, Some(true));
+                    assert_eq!(current.space_before, Some(rdocx_oxml::units::Twips(120)));
+                    assert_eq!(current.ind_left, Some(rdocx_oxml::units::Twips(240)));
+                    assert_eq!(current.jc, Some(ST_Jc::Right));
+                    let mark = current.rpr.as_ref().unwrap();
+                    assert_eq!(mark.bold, Some(true));
+                    assert_eq!(mark.bold_cs, Some(true));
+                }
+                if name == "started-jc-current-raw" {
+                    let current = projected.as_ref().unwrap();
+                    assert_eq!(current.jc, None, "{label} actual Start dispatch");
+                    assert!(
+                        !current.revision_xml.is_empty(),
+                        "{label} actual current raw carrier"
+                    );
+                    assert!(
+                        !ordinary_grid_paragraph_properties(current),
+                        "{label} unchanged typed guard"
+                    );
+                    let (raw, root) = match layer {
+                        "defaults" => (
+                            document
+                                .styles
+                                .doc_defaults
+                                .as_ref()
+                                .unwrap()
+                                .source_xml
+                                .as_ref()
+                                .unwrap()
+                                .as_slice(),
+                            MergePprNode::Defaults,
+                        ),
+                        "paragraph-base" | "table-base" => {
+                            let id = if layer == "paragraph-base" {
+                                "F376Base"
+                            } else {
+                                "F376TableBase"
+                            };
+                            let raw = &document
+                                .styles
+                                .get_by_id(id)
+                                .unwrap()
+                                .modeled_xml
+                                .iter()
+                                .find(|(rank, _)| *rank == 20)
+                                .unwrap()
+                                .1;
+                            (raw.as_slice(), MergePprNode::Paragraph)
+                        }
+                        "conditional" => (
+                            document
+                                .styles
+                                .get_by_id("F376TableBase")
+                                .unwrap()
+                                .conditional_table_styles[0]
+                                .raw_xml
+                                .as_slice(),
+                            MergePprNode::Conditional,
+                        ),
+                        _ => unreachable!(),
+                    };
+                    assert!(
+                        merge_context_ppr_source_is_ordinary(raw, root),
+                        "{label} source-only finite grammar, not current erasure authority"
+                    );
+                } else if name == "clean-empty-ppr-root" || name == "clean-start-ppr-root" {
+                    assert!(
+                        projected
+                            .as_ref()
+                            .is_none_or(|current| current == &CT_PPr::default()),
+                        "{label} actual finite absent/default current projection"
+                    );
+                }
+                if same_projection {
+                    assert_eq!(
+                        projected, clean_projection,
+                        "{label} actual equal typed projections"
+                    );
+                }
+                f376_assert_context_merge(&mut document, &label, retain);
+            }
+            for (name, source, change, retain) in [
+                ("current-ordinary-left", clean, "left", false),
+                ("current-numbering", clean, "number", true),
+                ("current-revision", clean, "revision", true),
+                (
+                    "opaque-current-cleared",
+                    r#"<q:pPr x:producer="kept"><q:jc q:val="right"/></q:pPr>"#,
+                    "clear",
+                    true,
+                ),
+                (
+                    "semantic-current-cleared",
+                    r#"<q:pPr><q:numPr><q:numId q:val="7"/></q:numPr></q:pPr>"#,
+                    "clear",
+                    true,
+                ),
+            ] {
+                let (mut document, initial_projection) = f376_imported_context(layer, source);
+                let before_sources = document.styles.clone();
+                if change == "revision" {
+                    let initial = initial_projection.as_ref().unwrap();
+                    assert_eq!(initial.jc, Some(ST_Jc::Right));
+                    assert!(initial.change.is_none());
+                    assert!(ordinary_grid_paragraph_properties(initial));
+                }
+                let styles = std::sync::Arc::make_mut(&mut document.styles);
+                let current = match layer {
+                    "defaults" => &mut styles.doc_defaults.as_mut().unwrap().ppr,
+                    "paragraph-base" => {
+                        &mut styles
+                            .styles
+                            .iter_mut()
+                            .find(|s| s.style_id == "F376Base")
+                            .unwrap()
+                            .ppr
+                    }
+                    "table-base" => {
+                        &mut styles
+                            .styles
+                            .iter_mut()
+                            .find(|s| s.style_id == "F376TableBase")
+                            .unwrap()
+                            .ppr
+                    }
+                    "conditional" => {
+                        &mut styles
+                            .styles
+                            .iter_mut()
+                            .find(|s| s.style_id == "F376TableBase")
+                            .unwrap()
+                            .conditional_table_styles[0]
+                            .paragraph_properties
+                    }
+                    _ => unreachable!(),
+                };
+                match change {
+                    "left" => current.as_mut().unwrap().jc = Some(ST_Jc::Left),
+                    "number" => {
+                        current.as_mut().unwrap().num_id = Some(7);
+                        current.as_mut().unwrap().num_ilvl = Some(0);
+                    }
+                    "revision" => {
+                        let changed = issue432_paragraph(
+                            r#"<w:p><w:pPr><w:jc w:val="right"/><w:pPrChange w:id="19" w:author="F376"><w:pPr><w:jc w:val="left"/></w:pPr></w:pPrChange></w:pPr></w:p>"#,
+                        );
+                        let revision = changed.properties.unwrap().change.unwrap();
+                        assert_eq!(revision.id(), 19);
+                        assert_eq!(revision.author(), "F376");
+                        current.as_mut().unwrap().change = Some(revision);
+                        assert!(current.as_ref().unwrap().change.is_some());
+                        assert!(!ordinary_grid_paragraph_properties(
+                            current.as_ref().unwrap()
+                        ));
+                    }
+                    "clear" => *current = None,
+                    _ => unreachable!(),
+                }
+                if change == "revision" {
+                    let (old, actual, root) = match layer {
+                        "defaults" => (
+                            before_sources
+                                .doc_defaults
+                                .as_ref()
+                                .unwrap()
+                                .source_xml
+                                .as_deref()
+                                .unwrap(),
+                            document
+                                .styles
+                                .doc_defaults
+                                .as_ref()
+                                .unwrap()
+                                .source_xml
+                                .as_deref()
+                                .unwrap(),
+                            MergePprNode::Defaults,
+                        ),
+                        "paragraph-base" | "table-base" => {
+                            let id = if layer == "paragraph-base" {
+                                "F376Base"
+                            } else {
+                                "F376TableBase"
+                            };
+                            let old = &before_sources
+                                .get_by_id(id)
+                                .unwrap()
+                                .modeled_xml
+                                .iter()
+                                .find(|(rank, _)| *rank == 20)
+                                .unwrap()
+                                .1;
+                            let actual = &document
+                                .styles
+                                .get_by_id(id)
+                                .unwrap()
+                                .modeled_xml
+                                .iter()
+                                .find(|(rank, _)| *rank == 20)
+                                .unwrap()
+                                .1;
+                            (old.as_slice(), actual.as_slice(), MergePprNode::Paragraph)
+                        }
+                        "conditional" => (
+                            before_sources
+                                .get_by_id("F376TableBase")
+                                .unwrap()
+                                .conditional_table_styles[0]
+                                .raw_xml
+                                .as_slice(),
+                            document
+                                .styles
+                                .get_by_id("F376TableBase")
+                                .unwrap()
+                                .conditional_table_styles[0]
+                                .raw_xml
+                                .as_slice(),
+                            MergePprNode::Conditional,
+                        ),
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        actual, old,
+                        "{layer}/{name} exact original selected source unchanged"
+                    );
+                    assert!(
+                        merge_context_ppr_source_is_ordinary(old, root),
+                        "{layer}/{name} independently clean old source"
+                    );
+                }
+                f376_assert_context_merge(&mut document, &format!("{layer}/{name}"), retain);
+            }
+        }
+        for location in ["explicit-table", "default-table", "settings-table"] {
+            for numbered in [false, true] {
+                let ppr = if numbered {
+                    r#"<q:pPr><q:numPr><q:ilvl q:val="0"/><q:numId q:val="7"/></q:numPr></q:pPr>"#
+                } else {
+                    r#"<q:pPr><q:jc q:val="right"/></q:pPr>"#
+                };
+                let (mut document, projection) = f376_imported_context("table-base", ppr);
+                assert_eq!(projection.as_ref().unwrap().num_id, numbered.then_some(7));
+                assert!(document.numbering_instance(7).is_some());
+                assert!(document.numbering_level(7, 0).is_some());
+                if location != "explicit-table" {
+                    document
+                        .table_mut(0)
+                        .unwrap()
+                        .inner
+                        .properties
+                        .as_mut()
+                        .unwrap()
+                        .style_id = None;
+                }
+                if location == "default-table" {
+                    for style in &mut std::sync::Arc::make_mut(&mut document.styles).styles {
+                        if style.style_type == StyleType::Table {
+                            style.is_default = style.style_id == "F376TableBase";
+                        }
+                    }
+                } else if location == "settings-table" {
+                    let settings = document.settings.get_or_insert_with(|| {
+                        std::sync::Arc::new(rdocx_oxml::settings::CT_Settings::new())
+                    });
+                    std::sync::Arc::make_mut(settings)
+                        .set_default_table_style("F376TableBase".to_owned())
+                        .unwrap();
+                    assert_eq!(
+                        document.settings.as_deref().unwrap().default_table_style(),
+                        Some("F376TableBase")
+                    );
+                }
+                f376_assert_context_merge(
+                    &mut document,
+                    &format!("{location}/numbered={numbered}"),
+                    numbered,
+                );
+            }
+        }
+        for problem in [
+            "missing-base",
+            "cycle",
+            "wrong-type",
+            "duplicate-id",
+            "duplicate-default",
+            "unknown-conditional",
+        ] {
+            let (mut document, _) =
+                f376_imported_context("conditional", r#"<q:pPr><q:jc q:val="right"/></q:pPr>"#);
+            let styles = std::sync::Arc::make_mut(&mut document.styles);
+            let index = styles
+                .styles
+                .iter()
+                .position(|s| s.style_id == "F376TableBase")
+                .unwrap();
+            match problem {
+                "missing-base" => styles.styles[index].based_on = Some("F376Missing".to_owned()),
+                "cycle" => styles.styles[index].based_on = Some("TableGrid".to_owned()),
+                "wrong-type" => styles.styles[index].style_type = StyleType::Paragraph,
+                "duplicate-id" => styles.styles.push(styles.styles[index].clone()),
+                "duplicate-default" => styles.styles[index].is_default = true,
+                "unknown-conditional" => {
+                    styles.styles[index].conditional_table_styles[0].region = None;
+                }
+                _ => unreachable!(),
+            }
+            // Duplicate default candidates matter only when no explicit table style selects one.
+            if problem == "duplicate-default" {
+                document
+                    .table_mut(0)
+                    .unwrap()
+                    .inner
+                    .properties
+                    .as_mut()
+                    .unwrap()
+                    .style_id = None;
+            }
+            f376_assert_context_merge(&mut document, problem, true);
+        }
+
+        // Selection is current, and an unselected opaque style is not global authority.
+        for opaque in [false, true] {
+            let source = if opaque {
+                r#"<q:pPr x:producer="kept"><q:jc q:val="right"/></q:pPr>"#
+            } else {
+                r#"<q:pPr><q:jc q:val="right"/></q:pPr>"#
+            };
+            let (mut document, _) = f376_imported_context("table-base", source);
+            let total = {
+                let mut table = document.table_mut(0).unwrap();
+                table.set_style("F376Clean");
+                // This is a real public same-handle style change before the operation.
+                assert_eq!(
+                    table.inner.properties.as_ref().unwrap().style_id.as_deref(),
+                    Some("F376Clean")
+                );
+                let total = table.inner.rows[0].cells[1].content[0].clone();
+                assert_eq!(table.merge_cells((0, 0), (0, 1)).unwrap(), (0, 0));
+                assert_eq!(table.inner.rows[0].cells[0].content, vec![total.clone()]);
+                total
+            };
+            let saved = document.to_bytes().unwrap();
+            let reopened = crate::Document::from_bytes(&saved).unwrap();
+            assert_eq!(
+                reopened.table(0).unwrap().inner.rows[0].cells[0].content,
+                vec![total]
+            );
+            println!("F376 current same-handle clean selection PASS old-opaque={opaque}");
+        }
+
+        assert!(
+            failures.is_empty(),
+            "F376 current context retention failures: {failures:?}"
+        );
     }
 
     #[test]
