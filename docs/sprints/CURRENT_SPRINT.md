@@ -5739,3 +5739,15 @@ Adopt only that tail's test expectation and comment: capture both complete actua
 Register under S96.1 F-X393. The staged first-fixed-tests-source assessment contains five prohibited prose semicolons on one line. Its prose check reported one affected line, but INT allowed a shell command chain to continue and created e7c31a30 with an incorrect passing prose trailer. That prose gate did not pass. No execution, product or provider credit follows the assessment.
 
 INT adopts an exact punctuation-only correction by the original review author, retaining all findings and limitations, then an actual passing tracked prose check and a normal forward commit. Preserve the failed gate and original commit rather than rewriting history. Subsequent dependent gate and commit operations must stop immediately on any failure. No source, test assertion or acceptance criterion changes. NextQ857.
+
+## Q-S961-INT-857, own the two cross-route test output snapshots
+
+Register under S96.1 F-X393. First fixed scoped CHECK stops101 before library build, catalogue or bodies with two own-test E0597 sites. Package get_part returns a borrowed byte slice, so clone copies the borrow and cannot survive the reopened Document used by each output collection loop. INT inspected both sites and adopts to_vec only at those two test snapshot collection points. Preserve identical byte comparisons and all other predicates. These snapshots are outside production observation windows and grant no Source, copy credit or production optimization permission.
+
+No product or observer-prefix change, helper API, hidden production copy or semantic RED credit is authorized. Keep the original compiler records and separate inline recorder warnings. Freeze the exact correction, obtain affected independent source assessment and qualify the same first fixed batch. Dependent build and body stages remain unvisited until actual successful compilation. NextQ858.
+
+## Q-S961-INT-858, require the exact prospective final-reopen error
+
+Register under S96.1 F-X393 from the independent prospective final-reopen source assessment, one test-coverage defect and zero smells or nitpicks. The unapplied Document test tail checks only an entry-count message substring. INT adopts matching the existing Native Error::Opc wrapper and PackageLimitExceeded entry-count kind with limit0, together with its normal message, while retaining actual hook consumption, callback completion, full caller atomicity and subsequent success assertions.
+
+Use only the existing private final-reopen hook and its established error. No new hook, accessor, error class, limit, allowance or Source authority is authorized. Correct and freeze the scratch proposal for affected independent source assessment. The test remains unapplied until F376 is integrated and retired and INT explicitly releases the Document carrier. Earlier errors or a missed hook remain unqualified. No runtime or final-reopen credit exists yet. NextQ859.
