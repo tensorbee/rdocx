@@ -983,7 +983,7 @@ HLD14 contract before adopting contributor changes.
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | in-progress |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.1 | L | pending |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | pending |
-| F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | approved |
+| F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | pending |
 | F-X387 | Track supported run formatting changes within protected owners | S96.1 | L | pending |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | approved |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | approved |
@@ -5578,3 +5578,11 @@ Register under S96.1 F-X375. Corrected scoped Clippy next exposed two comparison
 ## Q-S961-INT-807 and Q-S961-INT-808, repair F383 test-only lint findings
 
 Register both under S96.1 F-X383. Required scoped Clippy found Q807, reversed_empty_ranges at worker comparison.rs:25393, and Q808, useless_format at :25777. INT adopts the explicit Range { start: 9, end: 1 } representation for the same deliberate invalid scalar input, and the identical constant raw XML literal followed by to_owned. No input, assertion, product rule or public behavior changes. Preserve the failed Clippy log and exact forward/inverse patch. Corrected Clippy, the two affected cases and independent affected pass4 must pass. All six prior compiled semantic mutants retain their actual historical identities subject to precise equivalence proof. NextQ809.
+
+## Q-S961-INT-809, separate F386 design approval from execution status
+
+Register under S96.1 F-X386. Before claim, both shared F386 execution rows contained approved, while the canonical claim contract requires pending and reserves approval for the sole design plan and run state. INT adopts the exact two-row correction to pending, retaining the approved plan, approved run-state design and no owner. This normalizes execution metadata without revoking design approval or claiming implementation. Existing derived pending counts already include those approved rows and do not change. Require affected metadata checks before the ordinary clean-tree claim. NextQ810.
+
+## Q-S961-INT-810, construct genuine F382 template branch fixtures
+
+Register under S96.1 F-X382. TemplateEvaluation fields are private to template.rs at :1005-1025, while promised T-SOME/T-NONE cases need genuine Source and Bytes evaluation paths. Existing template.rs tests near :5475 construct real with_template_word_inputs, lineage and scoped program state. INT authorizes one substantive cfg(test) fixture constructor in that existing file to use those actual construction paths and invoke the existing repeated-block method for both branches, returning real results for the document aggregate assertions. No production API/visibility, module/file, fake owner/context or generic framework is introduced. The production prefix stays unchanged. This extends only the approved test-carrier scope, with branch witnesses, original errors, recorder equivalence and final independent microscope still required. NextQ811.
