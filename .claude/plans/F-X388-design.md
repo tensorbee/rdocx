@@ -292,3 +292,10 @@ Approved under the standing adopt-INT-recommendation ruling after actual indepen
 ## INT adoption of the LOCAL amendment
 
 Actual independent bounded amendment review17570a5dd44c1c73b2dae16acc29b979a82e1fdcaf249e1392ea84056f0268fc found0defects,0smells,0nitpicks against full private proposal610141bd and exact approved base2979cede. INT adopts that unchanged gate mechanism under the standing ruling. Only proposal/approval provenance above becomes active. All six substantive gate items and original local/final obligations remain exact. Provider status remains approved and unclaimed. Actual implementation, local evidence, integration and prefix completion remain pending. Final completion ledgers remain unwritten.
+
+
+## Q-S961-INT-880, reconcile the interrupted claim metadata before implementation
+
+Register under S96.1 F-X388. INT's claim-row parser included later non-delivery tables and stopped after changing only CURRENT_SPRINT. A separate tool invocation incorrectly continued and created partial claim179d1d3d plus its clean worker. No product source or test changed. INT corrects BACKLOG and regenerates summary counts from all751 unique delivery rows, with table headers excluded by their status. Preserve the original partial commit and repair through a normal forward commit. Advance the still-clean worker with fast-forward only to that complete claim and record its exact new Base before authorizing start. No forced Git or history rewrite is allowed.
+
+INT adopts a strict orchestration rule: inspect each tool's actual child exit before launching any dependent tool invocation, in addition to checked child commands inside a script. No new source or acceptance result is supplied. Required post-status policy runs on the reconciled claim and retains its actual result. Source ownership remains comparison/revision/lower table and existing libtest carriers, disjoint from F354 Document/Field/regression. All approved local and final requirements remain unchanged. NextQ881.
