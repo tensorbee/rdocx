@@ -6,7 +6,7 @@
 **Depends on**: F-X333
 **Test gate**: regression
 
-Normal design by Codex INT. The combined F331/F333 custody folder has no HANDOVER.md. Its original F333 contract pass1, latest independent pass4 and current provider evidence are retained sources, not approvals. The private phase made no product, prototype, Cargo, target or canonical status change. The INT now adopts this canonical draft, without approval. A different actual agent must independently review this draft.
+Design-only continuation on 2026-11-24, after reading the available F333 canonical-plan restoration HANDOVER, this sole plan, progress and ended current/refusal-boundary reviews. The original combined-custody HANDOVER absence and historical F4c receipts remain unchanged. This draft is not approved. The normal scalar, callback and physical-owner contract is reconciled below, while the actual same-part provider mechanism and post-provider F4c qualification remain unresolved. No source, prototype, runtime, status or provider-completion claim follows. A different actual agent must assess this continuation.
 
 ## Problem
 
@@ -25,9 +25,11 @@ A physical range copied within one header/footer is different from allocating a 
 
 ## Dependency readiness
 
-F333 remains pending with restored still-draft canonical contracte2fe78d8 and a clean independent canonical assessment. The rejected revision4 remains historical. F360 operand repair is genuinely locally completed and already a current prerequisite in F333. F353d259dee4 and F3625701ecfa remain unapproved provider contracts with source and required qualification pending. This draft may consume their selected directions, but cannot be approved until actual F333 and necessary provider contracts close, nor claimed until genuine completed transitive provider checkpoints are ancestors of the claim Base.
+Actual BACKLOG/CURRENT status remains F336 pending and its direct provider F333 pending. F333, F353 and F362 plans remain draft. F331 and F360 are done. The historical restored F333e2fe78d8 and earlier F353/F362 hashes below identify their read-time contract epochs, not the current whole-plan hashes. No status or formal edge is changed here.
 
-The concrete API for a same-part range copy is not yet selected. F353's historical whole-original fresh-part experiment remains research. Its current proposed exact-key materialization/demand and compose/rewrite/physical-recipe contracts do not by themselves prove the same-part route. If existing actual bounded range replay suffices after F362, use it without new credit. If actual unavoidable local copy needs a qualified per-occurrence credit, revise the owning provider contract and this consumer together before approval. No cycle from F333/F353 back to F336 is introduced.
+Before F336 approval, the actual F333 contract and necessary provider contracts must close with concrete callable composition. Before claim, genuine completed transitive provider checkpoints must be ancestors of the claim Base. Private Q564 check/strict/compile/eight-body evidence supplies only its stated finite repeat/guard result, not production API availability, complete provider acceptance or this consumer's F4c success.
+
+The SAME-PART copy mechanism remains unselected. The already adopted Q560 typed repeat outcome is a distinct selected documentary error-transport direction, not an answer to local copy eligibility or acceptance. Its proposed method is absent from current canonical lower document.rs. Do not infer that fresh-part eligibility supports an uncopied related-range copy, or select a new event/signature from historical experiments. The unchanged provider and A6/A7 obligations remain unresolved. This normal continuation does not resume resource/funding/witness experiments, derive allowances or authorize any historical private runner.
 
 ## Current evidence and source boundary
 
@@ -35,13 +37,13 @@ The original review's predecessor and rejected prototypes are historical. It rep
 
 Current template replay uses actual related roots, imports selected ranges and replays copies through the shared functions. Current opaque Source/Field ownership and operation checks stay unchanged in this draft. F362 has selected lower read/current-installation/preservation/terminal contracts and bounded private qualification, including a finite existing read/preparation success. Those facts supply no particular F336 related-range result or current provider availability. Current source/config pins must be captured before any representative prototype.
 
-There is no new reproduction, Cargo artifact, public-source gate, mutant or native Word result in this phase. The immediate technical blocker is measuring the actual post-provider F4c charge and identifying the actual occurrence/Source route before selecting an algorithm or public provider API.
+There is no new reproduction, Cargo artifact, public-source gate, mutant or native Word result in this continuation. The approval blocker remains the actual post-provider F4c mechanism and qualified physical occurrence route. The previously recorded resource/copy qualification is still unresolved and is not executed or extended here. Ordinary callable and physical-owner analysis does not resolve that mechanism or select another provider API.
 
 ## Approach
 
 Use existing template.rs, field.rs and document.rs consumers only if the final proven repair requires them. Lower provider edits belong to their separately revised approved contract, not a hidden F336 patch. No new product file, module, crate, trait, generic, flag, quota or public consumer API.
 
-First run the exact uncopied-header witness and footer counterpart against actual approved provider source. Attribute avoided inventory work to F362, copied-part eligibility to F333/F353, and local-range acceptance to the actual remaining path. Preserve each positive counter/control. Do not enlarge an allowance because the case is still red, or derive entitlement from the amount the operation happens to demand.
+Before future authorized implementation qualification, require the exact uncopied-header witness and footer counterpart against actual approved provider source. This plan-only continuation does not launch that qualification. Keep the existing F362 inventory, F333/F353 copied-part and same-part consumer responsibilities separate, without inventing an entitlement or changing any recorded control. No actual acceptance, allowance derivation or historical experiment is supplied here.
 
 Preferred policy is qualified reuse of the actual parent Source and selected absolute range during read inventory, with all actual output and namespace/normalization copies still charged. A copied local paragraph remains attached to its real original/current physical Field owner through actual range selection. It does not become a fresh original input because its destination part has the same name or bytes.
 
@@ -49,19 +51,19 @@ If actual per-occurrence copy work needs explicit provider support, require an o
 
 Retain exact canonical physical reference-slot recipes supplied by actual F360/F353. Scalar text changes only its own accepted text, Field instruction/cache/attributes keep their admitted semantics and Source lineage. A genuine local reference follows the correct copied bookmark. external HYPERLINK locations and tooltip/frame strings stay untouched. Do not solve copy matching by replacing every equal word in a Field interval.
 
-Map only the existing scoped-source/resource refusal at the template boundary to an existing named template error containing the actual related part and reason. Preserve ordinary missing path, invalid grammar and user callback errors. Do not catch arbitrary XML/OPC errors and treat them as a successful empty result. The concrete mapping owner must be reconciled with actual F333's approved residual-refusal policy before approval.
+Q560 governs the selected error mapping. At the direct related-repeat producer call before template_import_repeated_blocks, consume the proposed typed outcome exactly as specified in the existing shared-outcome section below. Only its inner error receives the selected part-qualified template_error reason, using actual checked Header/Footer kind and current.part. Outer errors retain their original conversion, and no import, replay or callback follows that refusal. Do not classify an arbitrary render-entry error by variant/message or a later state query. The current legacy repeat_source result cannot supply this discriminator. Actual provider implementation and broader producer coverage remain pending, with no new transport or source selected here.
 
 ## Consumer map
 
 | Consumer | Existing operation | Required lifecycle evidence |
 |---|---|---|
-| Versioned | Document::render_template_versioned(data,1) | Uncopied header/footer local range and exact Field/cache/scalar values |
-| Legacy | Document::render_template(data) | Same admitted scalar/range semantics under existing legacy grammar |
-| Formatter | Document::render_template_with_formatter(data,formatter) | Existing mutable carrier/count/location/path and staged errors |
+| Versioned | Document::render_template_versioned(&mut self, data: &serde_json::Value, grammar_version: u32) -> Result<usize>, grammar1 only | Uncopied header/footer local range and exact Field/cache/scalar values |
+| Legacy | Document::render_template(&mut self, data: &serde_json::Value) -> Result<usize> | Same admitted scalar/range semantics under existing legacy grammar |
+| Formatter | Existing render_template_with_formatter with exact callback signature below, grammar1 | Existing mutable carrier/count/location/path and staged errors |
 | Loop-only | Existing Native routes with scalar-free admitted range | Repeated Field/literal output, count0 where no scalar emits, no new API |
 | Related kinds | Default/first/even header and footer actual relationships | Exact owning part, local loops and flag/section controls |
 | Shared Source/copy engine | Actual parent/item/physical Field and provider operation | Once-only own credit if proven needed, no authority/budget renewal |
-| Python | Existing optional grammar_version delegate | Final Native parity and publication, no new formatter binding |
+| Python | Existing render_template(self, data: dict[str, _JsonValue], *, grammar_version: int \| None = None) -> int, exact stub1108 | Final Native parity and publication, no new formatter binding |
 | CLI/WASM | No template entrypoint | No new surface |
 
 ## Behavior contracts and evidence
@@ -261,3 +263,68 @@ Root retains one sequential Rust lane and the same exclusive Tree2 target, with 
 ### Private typed-repeat runtime result adopted
 
 INT fully read the different actual runtime assessment with zero defects, zero smells and zero nitpicks. Adopt only the finite Tree2 evidence: actual intended guard diagnostic RED, fixed check/strict/compile success and eight distinct focused fixed bodies passing. Preserve all named broader provider and Native obligations. Q564 is resolved at this private source/regression scope, without formal completion or production API availability.
+
+## Current bounded ordinary-consumer closure, 2026-11-24
+
+This section governs the ordinary caller/test reconciliation in this continuation. A1-A9, answered Q-F336 rows, Q450 and the complete Q560-Q564 adoption/runtime history are retained exactly. The earlier statement that cross-crate refusal transport was unselected describes its historical read time. Q560 already selects that documentary direction. It does not select the unresolved same-part copy mechanism, prove current provider availability or authorize renewed resource/funding/witness work. All implementation and final items stay unticked and status remains draft.
+
+### Existing callable and publication contract
+
+The Native formatter signature is unchanged:
+
+```rust
+pub fn render_template_with_formatter(
+    &mut self,
+    data: &serde_json::Value,
+    formatter: &mut dyn FnMut(
+        &TemplateFormatContext<'_>,
+        &mut MailMergeFormattedText,
+    ) -> Result<()>,
+) -> Result<usize>;
+```
+
+This is the existing callback type, not a new trait, generic, wrapper or binding. TemplateFormatContext borrows the original ContentLocation and expression path and carries the zero-based scalar occurrence. MailMergeFormattedText owns text: String and optional run_properties: Option<CT_RPr>. Callback text/properties are validated before publication. F336 keeps original physical identity, callback order and the existing mutable carrier. A formatter may have external side effects, so document/package atomicity never promises rollback of callback-owned external state or a callback dry-run.
+
+Legacy and grammar1 use the existing Native methods in the consumer map. Unsupported grammar versions keep their earlier refusal before rendering. Scalar-free loops use those SAME methods with no scalar expression, not a fourth method. In the isolated x-only loop hitems:[h0,h1], successful render must count2 and produce the two actual values beside intact own Field content. A present scalar that produces an empty string still counts as an occurrence. A zero-item loop produces no scalar callbacks/count, while a genuine scalar-free repeated literal/Field range has count0. Other authored chart/raw/root scalars contribute their existing counts separately and cannot be quietly added to the minimal witness.
+
+Python omission or explicit None selects existing legacy rendering and 1 selects grammar1, using the existing dict conversion and error mapping. There is no Python formatter, CLI or WASM template entry point. Python stages an owned candidate and publishes only a changed successful result through its existing revision/install path. Final installed same-input checks must observe actual source/output/count and held/fresh handle behavior rather than infer parity from the Native result alone. No binding or stub edit is selected.
+
+### Actual physical related owner
+
+The existing section inventory collects header_refs/footer_refs from paragraph section properties and the body section. It is not the layout-only active-header filter. Related story discovery resolves each relationship to its actual internal package part and deduplicates by StoryKind plus resolved part. Default/first/even kind and on/off layout flags must not replace that actual inventory with guessed header1/footer1 names. Multiple section references or relationship aliases to the SAME physical part cannot cause duplicate scalar callbacks. Distinct equal-byte parts remain distinct owners. Unsupported/missing relationships retain their existing refusal policy.
+
+TemplateProgram carries actual story, part, original ranges, optional Source and namespace scope. Repeated selection uses the existing Source/Bytes branch, followed by template_import_repeated_blocks and its original first-copy identity policy. Neither branch is permission to construct a new Source, promote bytes into an origin or add an allowance. The Q560 future typed mapping belongs only at the actual direct repeat producer, with the already checked current.part still in scope. The complete surrounding replay/callback is not its classification boundary.
+
+Callbacks observe the original document location through existing context.location.story().kind(), story().part_name(), item_kind() and index_path(), plus context.path and context.occurrence. ContentLocation's private fields are not a new construction interface. Retain original location correspondence across admitted normalization and expansion. The current Native renderer prepares a candidate and publishes once through prepare_and_reopen_staged then commit_template. A later failure discards the candidate, including earlier rendered related-owner changes, without changing the live model/package. Successful no-change output returns its count through the existing no-publication branch.
+
+### Proposed ordinary test grouping in existing carriers
+
+These are future test identities, not authored test files, observed results or a new module. Keep current integration_test.rs/regression_test.rs and existing Native modules as carriers. Preserve all original A1-A9 rows and historical2/20-item inputs, with risk-based groups rather than an exhaustive Cartesian product.
+
+| Proposed existing-carrier group | Inputs and exact observation | Required discriminator |
+| --- | --- | --- |
+| related_scalar_field_range_keeps_values_and_counts | Exact original uncopied header/footer F4c, no body copy or unrelated donor,0/1/3 plus historical2/20, PAGE/REF with scalar before/after/separate accepted run, all existing routes | Render values/cache/instructions and original whole package/model observations, with minimal x-only count and empty/zero/scalar-free counts distinguished |
+| related_scalar_field_range_keeps_physical_owner | All six default/first/even header/footer relationships, retained supported flags on/off, custom actual part names, section aliases to one part and distinct equal-byte parts | Actual relationship ownership, no filename/active-layout substitute, no duplicate alias callback, unchanged unrelated parts and exact saved/reopened reference targets |
+| related_scalar_field_range_keeps_formatter_and_atomicity | Formatter changes actual mutable carrier, original paragraph/table-cell location and lexical path, nested/sibling scopes, an ordinary callback error and the existing earlier path/grammar/refusal controls | Current value once, exact original physical callbacks/order/occurrence, callback error unchanged and no whole-render message classifier, full pre-call live/package/held-state retention on failure |
+| Existing provider/source rows A6-A7 and repeated/reopen A9 | Preserve their genuine input/occurrence/identity and existing qualification requirements without creating a replacement setup | No claim that ordinary scalar/callback tests prove the unresolved same-part provider mechanism, own-Field entitlement or typed producer qualification |
+
+For the formatting group, inspect both actual in-memory output and separately saved/reopened package. Full Field instruction/cache/properties, local bookmark/reference identity and external target/tooltip/frame literals remain distinct assertions. Text/count alone is insufficient. Accepted callback changes and a failure after earlier candidate edits need the same exact original model/package witness. Existing callback semantics do not promise that unrelated external state is rolled back.
+
+### Read-time source pins and limits
+
+At read-time integrated HEAD e1e3a5de0f630e63425a46563612816ba50afbbe the ordinary inspected boundaries are:
+
+| Source | SHA256 | Relevant inspected boundary |
+| --- | --- | --- |
+| crates/rdocx/src/template.rs | c7f44c27849190f0c1eb5774b01c2fc246eed43030f09e8fbfb8ec370f532509 | Context23, scalar callback1610 and occurrence increment1618, repeat selection2025/import2035, renderer2689, original location map2765, candidate commit3244-3254, template_error4503 |
+| crates/rdocx/src/document.rs | cb4feadb06f1b42bf8931a66cdbe9ea0d0c47f4fef011a4b125afa5f7a278b02 | ContentLocation1305/public readers1777, physical related discovery33892/33923, public template signatures53364-53392, scoped inventory53708, section-ref inventory54533 |
+| crates/rdocx/src/field.rs | 16e7d072a36dd181e1843bf1e2cd8ec177b6af5a866f693482a3f3e3901cad1c | Existing owned MailMergeFormattedText2746, no F354-owned code changed |
+| crates/rdocx-py/src/document.rs | e6ba9c7ac30b7ee5da491443b7045ddc141136ca6451220321abf9d2deeae8b9 | Existing grammar dispatch13818-13841 and changed-result revision/install13848-13853 |
+
+These hashes are read-time documentary identity, not a global source audit or future immutable Base. F354 owns separate Document/Field work and F388 owns its separate worker, so re-pin before any future source task. Current F333/F353/F362 plan hashes are respectively f4a22bb990f3ad61e5f2f66dcd00f4a28d38614b1ee4383a37168404283e13de, f26e5cc32713449f5f372f9a4d12346048759d89a450605897eef8f1f2662ff0 and3d95beec7804ad5aae4fd0a757db17bf1e88ebaf178b5255940251b55e260039. Only their dependency and selected documentary relation is recorded, with no expanded provider/resource audit or approval. Earlier hashes and private receipt counts keep their actual historical scope.
+
+### Precise unresolved decision and writer end
+
+The remaining substantive blocker is the actual approved same-part provider/copy mechanism and genuine post-provider F4c acceptance, including the unchanged A6/A7 eligibility and confinement obligations. The nested typed outcome resolves a documentary error-transport direction only. Its private historical repeat evidence neither installs that API into canonical source nor proves the uncopied related-range success. No new per-occurrence event, formula, allowance, Source factory, counter, parser or public API is selected by this continuation.
+
+No further normal caller fact removes that blocker. It must remain for Root/provider disposition under a separately authorized scope, rather than be answered by recreating a stopped resource/funding/witness experiment, retry, source forcing or error-text classifier. This plan remains DRAFT for a different-agent bounded contract assessment, all implementation gates unticked and genuine provider ancestry still required before claim. No compiler, runtime, native application, performance threshold, source edit, shared tracker or status result is claimed.
