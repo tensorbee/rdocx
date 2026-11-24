@@ -14,7 +14,7 @@ Diagnostic sourcee9f2790e88f026707be5e8c74d6b4a21538b508d68c6829da7ab19b7c10b656
 
 All five actual authentication receipts retain5567 unique membership/mode/size rows and220 fresh Rust/Cargo rows. Diagnostic pre/post agree, and fixed pre/actual-pre/post agree. Each phase matches its literal Source163/164 recipe. Both use the full archive plus ONE phase-specific text override. The219 non-text compiler identities match Source157. Other asset content remains inherited authority. These are retained Root observations, not a new live-tree walk by this reviewer. See HND.md:25.
 
-Saved163 is20968952B, SHAceff63585d8ac2534122fb4fc9b590a54c2ce39a7ca7f9051f3fb034a2eb796b. Saved164 is20968936B, SHA0b12e0f07ac583084cfb65845cda1ad6fb2950bb7d4e8f90cc956d497d3908e5. Binary hashes, recipes and dictionary additions agree. Dictionary163 preserves every162 entry and adds only diagnostic;164 preserves every163 entry and adds only fixed. No older result is overwritten.
+Saved163 is20968952B, SHAceff63585d8ac2534122fb4fc9b590a54c2ce39a7ca7f9051f3fb034a2eb796b. Saved164 is20968936B, SHA0b12e0f07ac583084cfb65845cda1ad6fb2950bb7d4e8f90cc956d497d3908e5. Binary hashes, recipes and dictionary additions agree. Dictionary163 preserves every162 entry and adds only diagnostic. 164 preserves every163 entry and adds only fixed. No older result is overwritten.
 
 ## Actual diagnostic frontiers
 

@@ -18,7 +18,7 @@ The corrected attempt removes that selector and uses the directly pinned Cargo, 
 
 ## Diagnostics remain visible
 
-Independently extracted every compiler-message record from corrected stdout and matched COMPILER-MESSAGES.json exactly. There are eleven warnings, all dead_code, and zero error records. Some warning groups repeat across the checked units; they are not eleven unique defects.
+Independently extracted every compiler-message record from corrected stdout and matched COMPILER-MESSAGES.json exactly. There are eleven warnings, all dead_code, and zero error records. Some warning groups repeat across the checked units. They are not eleven unique defects.
 
 The warnings identify unused Ruby from_raw/from_raw_with_texts, field_span_runs, write_field_frame_output, selected, update_nested_field_sources, rewrite_isolated_nested_field and remove_nested_field_sources, with their actual source spans retained in the message payloads. These remain partial-source staging feedback and cannot be described as baseline-clean or suppressed. The packet does not turn acknowledged incomplete wiring into invented semantic findings (`COMPILER-MESSAGES.json:1`, `HANDOVER.md:5` in the packet).
 

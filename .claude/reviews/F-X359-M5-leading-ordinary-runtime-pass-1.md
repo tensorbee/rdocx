@@ -10,7 +10,7 @@ The packet supports the bounded M5-leading semantic kill and exact restoration. 
 
 Independently authenticated all32 members of `.claude/scratch/F-X359-ordinary-M5-leading-20261120/MANIFEST.json`, SHA256 `7cf0a82f888633f02cff235e0b803adeeda95651f1df0a6f32c50ca16a2b9566`.
 
-Full before Field is `9fbc718003ae9ffa41e0a89e0279a30802be030b6a2b84d88445f362defe00c0`; full variant is `c358f5b7f662831d7721428661e9aa4c4db24f3fee44a772c72c194981fcd387`. Interpreting the actual forward and inverse hunks in memory reconstructs both complete files exactly. The sole production change substitutes last.start for payload.start when retaining the selected payload extent. The full test-module tail is identical. See the packet's `M5-leading-atom.patch:3`, `M5-leading-atom.inverse.patch:3`, `before-field.rs:14409`, `variant-field.rs:14409`.
+Full before Field is `9fbc718003ae9ffa41e0a89e0279a30802be030b6a2b84d88445f362defe00c0`. Full variant is `c358f5b7f662831d7721428661e9aa4c4db24f3fee44a772c72c194981fcd387`. Interpreting the actual forward and inverse hunks in memory reconstructs both complete files exactly. The sole production change substitutes last.start for payload.start when retaining the selected payload extent. The full test-module tail is identical. See the packet's `M5-leading-atom.patch:3`, `M5-leading-atom.inverse.patch:3`, `before-field.rs:14409`, `variant-field.rs:14409`.
 
 All5,567 before/restored input records are identical. Independently checked every restored file hash and length against current source, with zero differences. Thus regression source, lower/provider inputs and all remaining source/config inputs remain restored, rather than only the changed Field line. See `BEFORE-INPUTS.json:1` and `RESTORED-SOURCE-INPUTS.json:1` in the packet.
 

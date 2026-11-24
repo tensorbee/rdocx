@@ -20,7 +20,7 @@ In-memory application of all six directional patches exactly reconstructs their 
 
 ## S1 correction and representable final growth
 
-The fixed collector introduces only one private requested_goal scalar, initialized0 at `F:253` and `F:270`. It records a goal only after successful actual reservation at `F:330`. Allocator capacity remains separately authoritative for deciding whether growth is needed at `F:317`; sufficient capacity performs no request and does not reset the last request.
+The fixed collector introduces only one private requested_goal scalar, initialized0 at `F:253` and `F:270`. It records a goal only after successful actual reservation at `F:330`. Allocator capacity remains separately authoritative for deciding whether growth is needed at `F:317`. Sufficient capacity performs no request and does not reset the last request.
 
 Required count remains checked len+1 with element-width/isize validation before requesting storage at `F:307`. The maximum representable count is floor(isizeMAX/row_size). Checked doubling overflow selects that maximum, and otherwise doubling is clamped to it. Goal is max(required,clamped_double) at `F:318` through `F:322`. Since required already passed its representability check, goal stays representable without falsely rejecting a valid required count merely because speculative doubling overflowed.
 

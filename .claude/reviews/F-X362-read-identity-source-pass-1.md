@@ -28,7 +28,7 @@ All abbreviated prepared citations refer to `.claude/scratch/F-X362-read-identit
 
 ## Tests and scope limits
 
-The five complete additive bodies exercise meaningful independent premises: decoded actual model output; clone/repeated-read/legacy retirement; distinct same-byte Sources and foreign operations; actual note-family replacement; old/joint late duplicate-root failure parity; and real first-copy/second-copy refusal before checking failed-read survival. Sources: `.claude/scratch/F-X362-read-identity-source-prep-20261121/TEST-ADDITION.rs:1` and `.claude/scratch/F-X362-read-identity-source-prep-20261121/CALL-MAP.md:25`.
+The five complete additive bodies exercise meaningful independent premises: decoded actual model output, clone/repeated-read/legacy retirement, distinct same-byte Sources and foreign operations, actual note-family replacement, old/joint late duplicate-root failure parity, and real first-copy/second-copy refusal before checking failed-read survival. Sources: `.claude/scratch/F-X362-read-identity-source-prep-20261121/TEST-ADDITION.rs:1` and `.claude/scratch/F-X362-read-identity-source-prep-20261121/CALL-MAP.md:25`.
 
 The late-root test compares old/new error kind and message and checks only the specific uninstalled facts/publication condition. It does not claim universal registry rollback. The refusal test obtains genuine publication and copied input before expecting exhaustion, without manually changing a debit or allowance. Any admission or first/second-copy premise failure remains its actual setup stage. None is current runtime evidence or a semantic RED merely because an API was previously absent. Source: `.claude/scratch/F-X362-read-identity-source-prep-20261121/CALL-MAP.md:29`.
 

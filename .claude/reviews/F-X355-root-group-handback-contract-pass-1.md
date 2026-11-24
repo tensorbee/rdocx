@@ -32,7 +32,7 @@ The one proposed preserving setter is actual set_alignment_value. It returns wit
 
 The plan does not extend that classification to all mutable methods. Other setters, child-loan constructors and callbacks retire before mutation until individually qualified. Consuming builders must carry the storage through Self and stamp only at eventual Drop. Source: `.claude/plans/F-X355-design.md:737`. A census of170 declarations is not represented as an audit of their bodies.
 
-Actual Paragraph today contains only &mut CT_P at `crates/rdocx/src/paragraph.rs:886`; detached construction at `:894` assumes that layout. Introducing root-owning storage and Drop must adapt real constructors, direct inner uses, returned child borrows and consuming methods. The proposal names this work rather than asserting that existing wrappers already carry the new link.
+Actual Paragraph today contains only &mut CT_P at `crates/rdocx/src/paragraph.rs:886`. Detached construction at `:894` assumes that layout. Introducing root-owning storage and Drop must adapt real constructors, direct inner uses, returned child borrows and consuming methods. The proposal names this work rather than asserting that existing wrappers already carry the new link.
 
 ## Explicit integration and cost stops
 

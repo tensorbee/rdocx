@@ -10,7 +10,7 @@ Read HANDOVER first, CONTRACT-CORRESPONDENCE, the preserved decoder corresponden
 
 The beforeimage exactly equals39c42290. The intermediate warning-only image exactly equals the independently reviewed17d364c6. Its only additional transformation is the row1-excluding conditional around the post-edit parent-binding assertion, producing `3838bc8ba378b47f81f3d9bdec5ea49bab972560d535c8aa03403a01a6ea6350`. Independently verified full forward/inverse and Q419 forward/inverse hunks as exact whole-file transformations. Thus production and all other assertions/literals/tests remain exact through the already assessed Q417 component plus this single conditional.
 
-The 5567 before rows equal the warning packet's actual39 rows. Independently verified all actual private before hashes, lengths and executable modes. Candidate membership/modes are unchanged, with only Native hash/length changed. Live source remains39; no uninstalled candidate is represented as compiled evidence (`.claude/scratch/F-X355-q417-q419-source-composition-20261121/PROOF.json:2`).
+The 5567 before rows equal the warning packet's actual39 rows. Independently verified all actual private before hashes, lengths and executable modes. Candidate membership/modes are unchanged, with only Native hash/length changed. Live source remains39. No uninstalled candidate is represented as compiled evidence (`.claude/scratch/F-X355-q417-q419-source-composition-20261121/PROOF.json:2`).
 
 ## Contract correspondence
 

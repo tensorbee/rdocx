@@ -32,4 +32,4 @@ It then fails the blanket parent-binding assertion at Native59436: actual None v
 
 ## Bounded outcome
 
-The packet honestly preserves four actual101s, all warning diagnostics and the distinct first stages. No row reaches qualified_before_only=true. Full output receipts exist only where actually printed; no C/R is selected or manufactured. Original source reviews and histories remain immutable. Correction of registered issues needs a separate phase. Historical V4-V9/V7, whole A1/Q2, legacy-cache, Source/scoped funding, resource/error/provider and all formal/final gates remain open.
+The packet honestly preserves four actual101s, all warning diagnostics and the distinct first stages. No row reaches qualified_before_only=true. Full output receipts exist only where actually printed. No C/R is selected or manufactured. Original source reviews and histories remain immutable. Correction of registered issues needs a separate phase. Historical V4-V9/V7, whole A1/Q2, legacy-cache, Source/scoped funding, resource/error/provider and all formal/final gates remain open.
