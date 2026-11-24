@@ -5801,3 +5801,9 @@ Q867 qualifies an actual ordinary namespace/import or real publication/parser pr
 Q868 selects the existing admitted public nested-owner and known/opaque textbox controls named in the review. Confirm exact current-source membership and actual outcomes, retaining callback, namespace, raw payload, physical owner and reopened literal assertions. Supplement only if source inspection proves those controls do not traverse the changed branch. No unsupported textbox grammar becomes admitted.
 
 Preserve Q865 as a separate unpassed archive control. The Q858 final-reopen body has actually passed in its own source-bound packet, which does not discharge Q867. Freeze any test remediation for independent affected review, obtain the actual compiler lease and record real results. Meaningful mutants, scoped verification, clean full microscope and all final riders remain pending. No LOCAL or provider completion follows this adoption. NextQ869.
+
+## Q-S961-INT-869, install the existing Python test dependency before qualification
+
+Register under S96.1 F-X379. The fresh Base wheel builds successfully, and both pinned Python imports match its extension. Both exact test attempts stop with collection exit4 because the existing test_core.py imports Pillow and it is absent from the isolated environments. No selected body runs and no Python semantic RED is established.
+
+INT adopts installing ordinary cached Pillow offline into those isolated test environments, then rerunning the identical frozen node against the same Native input packages. Preserve the original collection failures, actual wheel/import identities and all fixture/refusal assertions. No network installation, product change, test weakening or successful body inference is authorized. Final Python/current-owner and all other local obligations remain pending. NextQ870.

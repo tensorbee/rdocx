@@ -467,3 +467,9 @@ The freshly reconciled sole F376 provider plan SHA256 is 7b91e8e032127f91a6eb9e9
 ## Q-S961-INT-866, import the actual existing cell-content type
 
 Register under S96.1 F-X379. The first tests-only scoped CHECK stops101 before build or body execution with E0432: the integration test imports CellContent from the document module, while the existing type belongs to rdocx_oxml::table. INT adopts only splitting that test import to its actual module. Preserve every fixture, glyph/transform and refusal assertion, and all product bytes. Keep the original source and compiler outcome. No semantic RED or marker observation exists before successful compilation. Corrected scoped qualification and independent implementation review remain required. NextQ867.
+
+## Q-S961-INT-869, install the existing Python test dependency before qualification
+
+Register under S96.1 F-X379. The fresh Base wheel builds successfully, and both pinned Python imports match its extension. Both exact test attempts stop with collection exit4 because the existing test_core.py imports Pillow and it is absent from the isolated environments. No selected body runs and no Python semantic RED is established.
+
+INT adopts installing ordinary cached Pillow offline into those isolated test environments, then rerunning the identical frozen node against the same Native input packages. Preserve the original collection failures, actual wheel/import identities and all fixture/refusal assertions. No network installation, product change, test weakening or successful body inference is authorized. Final Python/current-owner and all other local obligations remain pending. NextQ870.
