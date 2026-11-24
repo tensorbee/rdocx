@@ -10464,13 +10464,31 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
 
-Q-S961-INT-138 registers EMPTY-RPR as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C17 B15 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+Generated run-property changes keep raw absence, imported self-closing/model
+None and paired-empty/model Some distinct. A private versioned state attribute
+on the sole direct physical run-property change records prior absence, current
+absence or current self-closing intent. Pending save/reopen and selected
+resolution preserve those three destinations without blanket empty removal or
+None/empty equality.
 
-Source-supported generated-property lifecycle gap whose precise accept_all symptom still needs current reproduction. crates/rdocx/src/revision.rs:2910 and :2930 retain rPr where empty prior pPr/tblPr can elide. Existing F291/F279b tests intentionally distinguish imported absence from explicitly imported empty properties. Neither unconditional equality nor stripping every empty rPr is authorized.
+The actual selected retained property shell owns unsupported root attributes,
+opaque children and namespace obligations. Edited supported slots and physical
+presence/form are independent of content-source and prior-source roles. Every
+publisher keeps its declared shell policy, including standalone inserted runs.
+Compatible mixed-source formatting succeeds with existing diagnostics, while
+contradictory absence or self-closing destinations refuse atomically. Selected
+validation preserves old prior, descendant and retained errors. Direct numbering
+markers use the same strict selected-owned grammar. Legacy, foreign and
+unselected content retains existing behavior.
 
-Design exact generated-versus-imported provenance and resolution policy. Qualify accept and reject, save/reopen and a SECOND compare with actual story_revisions().is_empty(), literal formatting/source XML and both expected destinations. Preserve imported None versus explicit empty rPr, attributes/opaque children, effective/direct style semantics, unknown retained payload and original first errors. Compare diagnostics separately from actual revision emptiness. Scope the existing comparison/revision publishers and resource/lifetime effects before any repair, retaining compatible positives and atomic refusal controls.
-
-Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+Native, installed Python and CLI lifecycle controls inspect literal source,
+actual None/Some projection, diagnostics and actual revisions separately. Both
+resolved destinations are saved, reopened and compared again with zero actual
+revisions. Existing carriers cover source conflicts, all selectors, preserved
+opaque neighbors, held-state behavior and compiled wrong-rule discriminators.
+Actual provider completion and integrated ancestry remain required for dependent
+claims. Schema, actual Word marker retention, immutable49 entries, seven samples,
+F286, three-host compatibility and the final sprint gates remain required.
 
 
 ### F-X387, Track supported run formatting changes within protected owners

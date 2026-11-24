@@ -362,10 +362,10 @@ Expected unchanged for the immutable49 entries. No re-recording is permitted. An
 - [x] Specify adopted pass1 Q183 current-supported/original-opaque composition and Q184 direct numbering validation, preserving original criteria.
 - [x] Specify adopted Q189 state grammar, current-self-closing action and actual raw prior-shape proof, with new actual controls still due.
 - [x] Obtain actual independent full contract pass2 before plan approval. Separate start or claim remains pending.
-- [ ] Repin implementation Base and retain exact historical applicability only where valid.
-- [ ] Implement changed producer/resolver callables and both inserted publications, preserving all original criteria and unchanged caller roles.
-- [ ] Obtain actual repaired GREEN and required new source-bound RED/controls, raw/model assertions, installed/public atomicity and discriminating mutants.
-- [ ] Update every listed HLD file, obtain independent microscope to zero defects/smells/nitpicks and scoped verification.
+- [x] Repin implementation Base and retain exact historical applicability only where valid.
+- [x] Implement changed producer/resolver callables and both inserted publications, preserving all original criteria and unchanged caller roles.
+- [x] Obtain actual repaired GREEN and required new source-bound RED/controls, raw/model assertions, installed/public atomicity and discriminating mutants.
+- [x] Update every listed HLD file, obtain independent microscope to zero defects/smells/nitpicks and scoped verification.
 - [ ] Prepare/integrate and retain all final Word/installed/schema/resource/hash49/seven-sample/SemVer/full-sprint debt.
 
 ## Open questions
@@ -540,3 +540,15 @@ INT adopts correcting only the two Q834 readers to the actual physical package m
 Register under S96.1 F-X386. Q846 retains the original15 campaign exactly:13 compiled semantic kills and two initial survivors with zero kill credit. Independent first-publication assessment proves only successful-output equivalence for exact M07 under the current branches, not universal Result/error equivalence. Keep that limit and the literal source-role contract, with no invented compound-error witness or successful-case sweep. M08 is requalified using four existing literal lifecycle cases: two actual semantic failures and two passes after successful compilation, exact restoration. A separate M16 first-publication ignored-source-guard variant is killed by the existing ignored-formatting case with an actual retained-children refusal. There are now15 distinct meaningfully killed variants, plus uncredited M07, not a claim that all initial15 were killed. No existing first-error criterion or final rider is waived.
 
 Q847 is one strict Clippy byte_char_slices site at revision.rs:2684, emitted twice. INT adopts only [b'/'] to *b"/", both the identical one-byte array passed to the same splice. Affected microscope7 is zero findings and preserves prior semantic applicability without new binary credit. Corrected strict Clippy and three narrow self-closing/root controls actually pass on final restored source. Original lint, campaign, survivor and all follow-up packets remain distinct. Normal preparation still requires reconciliation of the complete local evidence and every named pending final gate. NextQ849.
+
+## Local implementation checkpoint for sprint-final-acceptance
+
+The claimed implementation Base is8905ebad93b1210475d7d5a2625542f1970d9577, preserving the integrated F383 reference-gate correction and F291 equality contract. Current source and all four HLD impact files implement the approved Q183/Q184/Q189 contract and adopted Q843/Q846/Q847 rulings. Plan status remains approved and execution remains in-progress. Preparation is authorized without final delivery completion.
+
+Fresh current-Base baseline2 reached seven semantic failures and five controls after input, compare, pending save/reopen and resolution qualification. Current Native25 is the retained24 plus corrected collision1. Installed Python27 per interpreter and real CLI lifecycle21, atomic2 and mixed3 modes are independently qualified. Final strict Clippy covers both changed Rust crates across all targets/features, and the three affected self-closing/root controls pass. Formatting, prose and adapter checks pass on applicable inputs. Independent LOCAL evidence pass1 and affected microscope6/7 each report zero defects, smells and nitpicks.
+
+Fifteen distinct compiled variants have meaningful semantic kills through the immutable first campaign and separate M08/M16 follow-ups. Original M07 remains an uncredited survivor with only successful-output branch equivalence established. No universal Result-equivalence claim, compound-error witness or first-error waiver is inferred. Exact source restores and Q847's identical one-byte spelling proof preserve the recorded applicability.
+
+Evidence is retained in the worker's existing F-X386 scratch progress and the directly named qualified-native-public-evidence-20261124, mutants1, m08-followup, m16-ignored-publication and final-scoped-evidence-20261124 packets. Historical setup, compiler, observer and semantic failures retain their original attribution. The permanent collision case observes proved physical installed/saved bytes separately from normalized writer output.
+
+Final integration and acceptance remain unticked. Mandatory debt includes actual Word16.115 pending-save retention of all three state values, schema placement, original unreduced donor/issue inputs, immutable49 hash entries and seven samples without re-recording, whole workspace/installed/typing/WASM/documentation union, final-source F286 and performance, hosted CI, three-host strict SemVer, F321 version and full sprint verification/review/close. No final gate is claimed by local preparation.

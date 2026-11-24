@@ -282,6 +282,13 @@ pub(crate) struct XmlTree<'a> {
     note_admission: Option<Vec<bool>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RunPropertyState {
+    PriorAbsent,
+    CurrentAbsent,
+    CurrentSelfClosing,
+}
+
 struct RenderState<'a> {
     resolution: Resolution,
     scope: RevisionScope<'a>,
@@ -293,6 +300,7 @@ struct RenderState<'a> {
     leaf_ranges: Vec<Option<Range<usize>>>,
     leaf_updates: Vec<usize>,
     retiring_simple_fields: HashSet<usize>,
+    accepted_run_property_states: HashMap<usize, RunPropertyState>,
 }
 
 impl RenderState<'_> {
@@ -614,6 +622,7 @@ impl Document {
             leaf_ranges: Vec::new(),
             leaf_updates: Vec::new(),
             retiring_simple_fields: HashSet::new(),
+            accepted_run_property_states: HashMap::new(),
         };
         state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
         let mut output = Vec::with_capacity(source.len());
@@ -1082,6 +1091,7 @@ fn render_with_source_ranges(
         leaf_elements: selected,
         leaf_updates: Vec::new(),
         retiring_simple_fields: HashSet::new(),
+        accepted_run_property_states: HashMap::new(),
     };
     state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
     let mut output = Vec::with_capacity(tree.source.len());
@@ -2538,6 +2548,144 @@ impl<'a> XmlTree<'a> {
         changed
     }
 
+    fn selected_run_property_state(
+        &self,
+        change: usize,
+        prior: Option<usize>,
+    ) -> Result<Option<RunPropertyState>> {
+        let element = &self.elements[change];
+        let scope = self.source_scope(change);
+        let mut reader = Reader::from_reader(&self.source[element.start..element.open_end]);
+        let event = reader.read_event().map_err(xml_error)?;
+        let (Event::Start(start) | Event::Empty(start)) = event else {
+            return Err(Error::Other("selected revision has no opening".into()));
+        };
+        let mut value = None;
+        for attribute in start.attributes().with_checks(false) {
+            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+            let key = std::str::from_utf8(attribute.key.as_ref())
+                .map_err(|error| Error::Other(error.to_string()))?;
+            let Some((prefix, "state")) = key.split_once(':') else {
+                continue;
+            };
+            if !scope.iter().any(|(name, uri)| {
+                name == prefix && uri == "urn:rdocx:comparison:run-property-provenance:1"
+            }) {
+                continue;
+            }
+            if value.is_some() {
+                return Err(Error::Other(
+                    "selected run-property state is duplicated".into(),
+                ));
+            }
+            let decoded = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                .map_err(xml_error)?;
+            value = Some(match decoded.as_ref() {
+                "prior-absent" => RunPropertyState::PriorAbsent,
+                "current-absent" => RunPropertyState::CurrentAbsent,
+                "current-self-closing" => RunPropertyState::CurrentSelfClosing,
+                _ => {
+                    return Err(Error::Other(
+                        "selected run-property state is invalid".into(),
+                    ));
+                }
+            });
+        }
+        let Some(value) = value else { return Ok(None) };
+        let owner = element
+            .parent
+            .ok_or_else(|| Error::Other("run-property state has no owner".into()))?;
+        let owner_element = &self.elements[owner];
+        let run = owner_element.parent.map(|parent| &self.elements[parent]);
+        if !element.word
+            || element.local != "rPrChange"
+            || !self.semantic_element(change)
+            || !owner_element.word
+            || owner_element.local != "rPr"
+            || !run.is_some_and(|run| run.word && run.local == "r")
+            || owner_element
+                .children
+                .iter()
+                .filter(|child| {
+                    let child = &self.elements[**child];
+                    child.word && child.local == "rPrChange"
+                })
+                .count()
+                != 1
+            || prior.is_none()
+        {
+            return Err(Error::Other(
+                "selected run-property state has an invalid physical envelope".into(),
+            ));
+        }
+        let prior = prior.expect("validated prior operand");
+        if element.children.as_slice() != [prior]
+            || !self.elements[prior].word
+            || self.elements[prior].local != "rPr"
+        {
+            return Err(Error::Other(
+                "selected run-property state has no unique prior".into(),
+            ));
+        }
+        if value == RunPropertyState::PriorAbsent {
+            let prior = &self.elements[prior];
+            let mut reader = Reader::from_reader(&self.source[prior.start..prior.open_end]);
+            let (Event::Start(start) | Event::Empty(start)) =
+                reader.read_event().map_err(xml_error)?
+            else {
+                return Err(Error::Other("absent prior has no opening".into()));
+            };
+            for attribute in start.attributes() {
+                let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                let key = attribute.key.as_ref();
+                if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                    || attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                        .map_err(xml_error)?
+                        .as_ref()
+                        != WORD_NS
+                {
+                    return Err(Error::Other("absent prior retains attributes".into()));
+                }
+            }
+            if !prior.children.is_empty()
+                || (!prior.empty
+                    && !self.source[prior.open_end..prior.close_start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace))
+            {
+                return Err(Error::Other("absent prior retains content".into()));
+            }
+        }
+        Ok(Some(value))
+    }
+
+    fn render_self_closing_run_property_owner(
+        &self,
+        owner: usize,
+        inner: &[u8],
+        destination: &[(String, String)],
+    ) -> Result<Vec<u8>> {
+        if !inner.iter().all(u8::is_ascii_whitespace) {
+            return Err(Error::Other(
+                "self-closing run properties retain content".into(),
+            ));
+        }
+        let element = &self.elements[owner];
+        let declarations = self.relocation_namespaces(owner, destination);
+        let mut opening = inject_namespace_declarations(
+            &self.source[element.start..element.open_end],
+            &element.namespace_declarations,
+            &declarations,
+        );
+        if !element.empty {
+            let end = opening.len() - 1;
+            opening.splice(end..end, *b"/");
+        }
+        Ok(opening)
+    }
+
     fn render(
         &self,
         index: usize,
@@ -2637,26 +2785,43 @@ impl<'a> XmlTree<'a> {
         if is_property_change(kind) {
             let prior = self.prior_property(index, kind)?;
             if matches!(state.resolution, Resolution::Accept) {
+                if let Some(value) = self.selected_run_property_state(index, Some(prior))?
+                    && !state.discarded
+                    && value != RunPropertyState::PriorAbsent
+                {
+                    state.accepted_run_property_states.insert(
+                        self.elements[index]
+                            .parent
+                            .expect("validated property owner"),
+                        value,
+                    );
+                }
                 return Ok(Vec::new());
             }
 
-            return self.render_with_namespaces(prior, state, false, destination);
+            let output = self.render_with_namespaces(prior, state, false, destination)?;
+            self.selected_run_property_state(index, Some(prior))?;
+            return Ok(output);
         }
 
         if self.is_contextual_marker(index) {
+            self.selected_run_property_state(index, None)?;
             return Ok(Vec::new());
         }
 
         if keeps_content(state.resolution, kind) {
-            self.render_inner_with_namespaces(
+            let output = self.render_inner_with_namespaces(
                 index,
                 state,
                 matches!(state.resolution, Resolution::Reject)
                     && matches!(kind, RevisionKind::Deletion | RevisionKind::MoveFrom),
                 destination,
-            )
+            )?;
+            self.selected_run_property_state(index, None)?;
+            Ok(output)
         } else {
             self.validate_selected_descendants(index, state)?;
+            self.selected_run_property_state(index, None)?;
             Ok(Vec::new())
         }
     }
@@ -2714,6 +2879,48 @@ impl<'a> XmlTree<'a> {
                 || self.subtree_contains_selected_contextual_marker(index, state));
         let inner =
             self.render_inner_with_namespaces(index, state, convert_deleted_text, &current_scope)?;
+        if let Some(value) = state.accepted_run_property_states.get(&index).copied() {
+            match value {
+                RunPropertyState::CurrentAbsent => {
+                    let mut reader =
+                        Reader::from_reader(&self.source[element.start..element.open_end]);
+                    let Event::Start(start) = reader.read_event().map_err(xml_error)? else {
+                        return Err(Error::Other(
+                            "absent current properties have no opening".into(),
+                        ));
+                    };
+                    for attribute in start.attributes() {
+                        let attribute =
+                            attribute.map_err(|error| Error::Other(error.to_string()))?;
+                        let key = attribute.key.as_ref();
+                        if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                            || attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    start.decoder(),
+                                )
+                                .map_err(xml_error)?
+                                .as_ref()
+                                != WORD_NS
+                        {
+                            return Err(Error::Other(
+                                "absent current properties retain attributes".into(),
+                            ));
+                        }
+                    }
+                    if !inner.iter().all(u8::is_ascii_whitespace) {
+                        return Err(Error::Other(
+                            "absent current properties retain content".into(),
+                        ));
+                    }
+                    return Ok(Vec::new());
+                }
+                RunPropertyState::CurrentSelfClosing => {
+                    return self.render_self_closing_run_property_owner(index, &inner, destination);
+                }
+                RunPropertyState::PriorAbsent => unreachable!(),
+            }
+        }
         if semantic
             && element.word
             && element.local == "tbl"
@@ -2911,7 +3118,8 @@ impl<'a> XmlTree<'a> {
         {
             prior_xml = insert_first_children(&prior_xml, "rPr", &markers, destination)?;
         }
-        let selected = selected
+        let selected_changes = selected;
+        let selected = selected_changes
             .iter()
             .map(|(change, _)| *change)
             .collect::<HashSet<_>>();
@@ -2922,6 +3130,67 @@ impl<'a> XmlTree<'a> {
             state,
             &prior_scope,
         )?;
+        let mut property_state = None;
+        for &(change, prior) in selected_changes {
+            if let Some(value) = self.selected_run_property_state(change, Some(prior))? {
+                property_state = Some(value);
+            }
+        }
+        if property_state == Some(RunPropertyState::PriorAbsent) {
+            let element = &self.elements[owner];
+            let mut reader = Reader::from_reader(&self.source[element.start..element.open_end]);
+            let Event::Start(start) = reader.read_event().map_err(xml_error)? else {
+                return Err(Error::Other("absent prior owner has no opening".into()));
+            };
+            for attribute in start.attributes() {
+                let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                let key = attribute.key.as_ref();
+                if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                    || attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                        .map_err(xml_error)?
+                        .as_ref()
+                        != WORD_NS
+                {
+                    return Err(Error::Other("absent prior owner retains attributes".into()));
+                }
+            }
+            if !retained.is_empty() {
+                return Err(Error::Other("absent prior owner retains content".into()));
+            }
+            // The shared residual knows the typed property's supported slots
+            // and its protected child attributes. Keep exact child subtrees;
+            // omit only the selected change and real outer ASCII separators.
+            let mut current = self.source[element.start..element.open_end].to_vec();
+            let mut cursor = element.open_end;
+            for &child in &element.children {
+                let child_element = &self.elements[child];
+                let gap = &self.source[cursor..child_element.start];
+                if !gap.iter().all(u8::is_ascii_whitespace) {
+                    current.extend_from_slice(gap);
+                }
+                if child != selected_changes[0].0 {
+                    current.extend_from_slice(&self.source[child_element.start..child_element.end]);
+                }
+                cursor = child_element.end;
+            }
+            let gap = &self.source[cursor..element.close_start];
+            if !gap.iter().all(u8::is_ascii_whitespace) {
+                current.extend_from_slice(gap);
+            }
+            current.extend_from_slice(&self.source[element.close_start..element.end]);
+            let inherited = element
+                .parent
+                .map(|parent| self.source_scope(parent))
+                .unwrap_or_default();
+            if !rdocx_oxml::properties::protected_source_residual(&current, &inherited)?.is_empty()
+            {
+                return Err(Error::Other(
+                    "absent prior owner retains protected source".into(),
+                ));
+            }
+            return Ok(Vec::new());
+        }
         let prior_element = &self.elements[prior];
         if prior_element.word
             && matches!(prior_element.local.as_str(), "pPr" | "tblPr")
@@ -2967,6 +3236,7 @@ impl<'a> XmlTree<'a> {
         state: &mut RenderState<'_>,
         destination: &[(String, String)],
     ) -> Result<Vec<u8>> {
+        let selected_order = selected;
         let selected = selected.iter().copied().collect::<HashSet<_>>();
         for marker in &selected {
             state.resolved.insert(*marker);
@@ -2980,6 +3250,9 @@ impl<'a> XmlTree<'a> {
         );
         let retained =
             self.render_retained_owner_children(owner, None, &selected, state, &current_scope)?;
+        for &marker in selected_order {
+            self.selected_run_property_state(marker, None)?;
+        }
         if retained.is_empty() {
             return Ok(Vec::new());
         }

@@ -21,7 +21,9 @@ use rdocx_oxml::text::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::revision::{FieldEvent, paragraph_field_events, validate_revision_timestamp};
+use crate::revision::{
+    FieldEvent, RunPropertyState, paragraph_field_events, validate_revision_timestamp,
+};
 use crate::{Document, Error, Result, StoryKind};
 
 type NamespaceBindings = Vec<(String, String)>;
@@ -13304,6 +13306,78 @@ fn patch_property_source(
     Ok(output)
 }
 
+/// Compose edited supported values/presence inside the original unsupported shell.
+fn compose_run_property_source(
+    before: &str,
+    generated_after: &str,
+    original_raw: Option<&str>,
+    edited_raw: Option<&str>,
+    ids: &IdAllocator,
+) -> Result<String> {
+    let mut current = patch_property_source(before, generated_after, original_raw, ids)?;
+    if current.is_empty() && edited_raw.is_some() {
+        current = ids.generated("<w:rPr></w:rPr>".to_owned())?;
+    }
+    let change = if current.is_empty() {
+        None
+    } else {
+        direct_property(&current, "rPrChange")?
+    };
+    if edited_raw.is_none()
+        || edited_raw.is_some_and(|raw| element_opening(raw).is_ok_and(|(_, empty, _)| empty))
+    {
+        let remainder = if current.is_empty() {
+            String::new()
+        } else {
+            without_property_children(&current, &["rPrChange"])?
+        };
+        if !remainder.is_empty() {
+            let (opening_end, empty, _) = element_opening(&remainder)?;
+            let content = if empty {
+                ""
+            } else {
+                &remainder[opening_end..paragraph_close_start(&remainder)?]
+            };
+            if !content.as_bytes().iter().all(u8::is_ascii_whitespace) {
+                return Err(Error::Other(
+                    "run-property destination shape conflicts with retained children".into(),
+                ));
+            }
+            if edited_raw.is_none() {
+                let mut reader = Reader::from_str(&remainder);
+                let (Event::Start(start) | Event::Empty(start)) = reader
+                    .read_event()
+                    .map_err(|error| Error::Other(error.to_string()))?
+                else {
+                    unreachable!()
+                };
+                for attribute in start.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    let key = attribute.key.as_ref();
+                    if !(key == b"xmlns" || key.starts_with(b"xmlns:")) {
+                        return Err(Error::Other(
+                            "absent run properties conflict with retained attributes".into(),
+                        ));
+                    }
+                }
+            }
+        }
+        if change.is_none() {
+            if edited_raw.is_none() {
+                return Ok(String::new());
+            }
+            let (end, empty, _) = element_opening(&current)?;
+            if !empty {
+                current = format!("{}/>", &current[..end - 1]);
+            }
+        }
+    } else if !current.is_empty() && element_opening(&current)?.1 {
+        let (opening, closing) = paragraph_shell(Some(&current))?;
+        current = format!("{opening}{closing}");
+    }
+    ids.generated(current)
+}
+
 fn preserve_prior_property_sources(current: &str, source: &str) -> Result<String> {
     let local = element_local_name(current);
     let change_local = match local {
@@ -14132,6 +14206,7 @@ fn preserve_run_source(
     generated: &str,
     original_properties: &str,
     sources: [&RunSource; 2],
+    property_source: &RunSource,
     content_run: &CT_R,
     selected_raw: &[(usize, usize, usize)],
     selected_typed: &[Option<TypedSourceSelection>],
@@ -14145,12 +14220,28 @@ fn preserve_run_source(
     }
     let raw_properties = direct_property(source, "rPr")?;
     let generated_properties = direct_property(generated, "rPr")?;
-    let current = patch_property_source(
-        original_properties,
-        generated_properties.as_deref().unwrap_or(""),
-        raw_properties.as_deref(),
-        ids,
-    )?;
+    let same_property_source = std::ptr::eq(property_source, shell_source);
+    let edited_properties = if same_property_source {
+        None
+    } else {
+        direct_property(&property_source.scoped, "rPr")?
+    };
+    let current = if same_property_source {
+        patch_property_source(
+            original_properties,
+            generated_properties.as_deref().unwrap_or(""),
+            raw_properties.as_deref(),
+            ids,
+        )?
+    } else {
+        compose_run_property_source(
+            original_properties,
+            generated_properties.as_deref().unwrap_or(""),
+            raw_properties.as_deref(),
+            edited_properties.as_deref(),
+            ids,
+        )?
+    };
     let current = if let Some(prior) = raw_properties.as_deref() {
         preserve_prior_property_sources(&current, prior)?
     } else {
@@ -14179,11 +14270,38 @@ fn preserve_run_source(
             let added = scoped_open
                 .checked_sub(raw_open)
                 .ok_or_else(|| Error::Other("retained run extraction shortened its root".into()))?;
-            restore_extracted_root(
-                &current,
-                &shell_source.raw[actual.start - added..actual.end - added],
-                &destination,
-            )?
+            let actual_raw = &shell_source.raw[actual.start - added..actual.end - added];
+            if !same_property_source && edited_properties.is_none() {
+                // Extraction closes inherited scope on the property. Only the
+                // actual authored opening can distinguish that from owned bytes.
+                let mut reader = Reader::from_str(actual_raw);
+                let (Event::Start(start) | Event::Empty(start)) = reader
+                    .read_event()
+                    .map_err(|error| Error::Other(error.to_string()))?
+                else {
+                    unreachable!()
+                };
+                for attribute in start.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    let key = attribute.key.as_ref();
+                    if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                        || attribute
+                            .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                            .map_err(|error| Error::Other(error.to_string()))?
+                            .as_ref()
+                            != W_NS
+                    {
+                        return Err(Error::Other(
+                            "absent run properties conflict with authored root obligations".into(),
+                        ));
+                    }
+                }
+            }
+            if current.is_empty() {
+                current
+            } else {
+                restore_extracted_root(&current, actual_raw, &destination)?
+            }
         } else {
             current
         };
@@ -15227,7 +15345,7 @@ fn compare_paragraph(
                             output.push_str(&compared_run_xml(
                                 &original.runs[i],
                                 &edited.runs[j],
-                                None,
+                                [None, None],
                                 None,
                                 &format!("{location}/run[{j}]"),
                                 &destination_parent,
@@ -15263,6 +15381,7 @@ fn compare_paragraph(
                         None,
                         None,
                         None,
+                        None,
                         &revision_parent,
                         metadata,
                     )?;
@@ -15281,6 +15400,7 @@ fn compare_paragraph(
                         &edited.runs[j],
                         &edited.runs[j],
                         paragraph_owned_run_xml(&edited.runs[j])?,
+                        None,
                         None,
                         None,
                         None,
@@ -15464,7 +15584,7 @@ fn compare_granular_paragraph(
                     compared_run_xml(
                         left,
                         right,
-                        None,
+                        [None, None],
                         None,
                         &format!("{location}/run[{index}]"),
                         &parent_for(index)?,
@@ -15928,6 +16048,7 @@ fn compare_granular_paragraph(
                     paragraph_owned_run_xml(left.as_ref().unwrap())?,
                     left_source.as_ref(),
                     None,
+                    None,
                     Some((&left_raw, &left_typed)),
                     &destination_parent,
                     metadata,
@@ -15935,7 +16056,7 @@ fn compare_granular_paragraph(
                 GranularAction::Equal => compared_run_xml(
                     left.as_ref().unwrap(),
                     right.as_ref().unwrap(),
-                    left_source.as_ref(),
+                    [left_source.as_ref(), right_source.as_ref()],
                     Some((&left_raw, &left_typed)),
                     &format!("{location}/run-unit[{}]", right_indices[0]),
                     &destination_parent,
@@ -15960,6 +16081,7 @@ fn compare_granular_paragraph(
                         left.as_ref().unwrap(),
                         deleted_run_xml(left.as_ref().unwrap())?,
                         left_source.as_ref(),
+                        None,
                         None,
                         Some((&left_raw, &left_typed)),
                         &revision_parent,
@@ -16010,6 +16132,7 @@ fn compare_granular_paragraph(
                         paragraph_owned_run_xml(&content)?,
                         shell_source,
                         right_source.as_ref(),
+                        None,
                         Some((&right_raw, &right_typed)),
                         &revision_parent,
                         metadata,
@@ -18152,7 +18275,7 @@ fn compare_complex_paragraph(
                     output.push_str(&compared_run_xml(
                         &original.runs[i],
                         &edited.runs[j],
-                        None,
+                        [None, None],
                         None,
                         &format!("{location}/run[{j}]"),
                         &destination_parent,
@@ -18184,6 +18307,7 @@ fn compare_complex_paragraph(
                     None,
                     None,
                     None,
+                    None,
                     &revision_parent,
                     metadata,
                 )?;
@@ -18202,6 +18326,7 @@ fn compare_complex_paragraph(
                     &edited.runs[j],
                     &edited.runs[j],
                     paragraph_owned_run_xml(&edited.runs[j])?,
+                    None,
                     None,
                     None,
                     None,
@@ -18766,6 +18891,7 @@ fn paragraph_children_xml(
                     &xml[span.clone()],
                     &run_property_xml(run.properties.as_ref())?,
                     [source, source],
+                    source,
                     &children.runs[index],
                     &raw,
                     &typed,
@@ -19117,6 +19243,7 @@ fn mark_control_owned_rows(
                 run,
                 run,
                 paragraph_owned_run_xml(run)?,
+                None,
                 None,
                 None,
                 None,
@@ -19995,7 +20122,7 @@ fn compare_control_content(
                 compared_run_xml(
                     left,
                     right,
-                    None,
+                    [None, None],
                     None,
                     location,
                     destination_parent,
@@ -20016,6 +20143,7 @@ fn compare_control_content(
                         left,
                         run_xml(left)?,
                         metadata.run_source(left),
+                        None,
                         None,
                         None,
                         destination_parent,
@@ -20337,6 +20465,7 @@ fn compare_control_runs_with_options(
                     paragraph_owned_run_xml(left.as_ref().unwrap())?,
                     left_source.as_ref(),
                     None,
+                    None,
                     Some((&left_raw, &left_typed)),
                     destination_parent,
                     metadata,
@@ -20344,7 +20473,7 @@ fn compare_control_runs_with_options(
                 GranularAction::Equal => compared_run_xml(
                     left.as_ref().unwrap(),
                     right.as_ref().unwrap(),
-                    left_source.as_ref(),
+                    [left_source.as_ref(), right_source.as_ref()],
                     Some((&left_raw, &left_typed)),
                     location,
                     destination_parent,
@@ -20369,6 +20498,7 @@ fn compare_control_runs_with_options(
                         left.as_ref().unwrap(),
                         deleted_run_xml(left.as_ref().unwrap())?,
                         left_source.as_ref(),
+                        None,
                         None,
                         Some((&left_raw, &left_typed)),
                         &revision_parent,
@@ -20401,6 +20531,7 @@ fn compare_control_runs_with_options(
                         paragraph_owned_run_xml(&content)?,
                         shell_source,
                         right_source.as_ref(),
+                        None,
                         Some((&right_raw, &right_typed)),
                         &revision_parent,
                         metadata,
@@ -20542,6 +20673,7 @@ fn marked_control_content(
                 None,
                 None,
                 None,
+                None,
                 &revision_parent,
                 metadata,
             )?;
@@ -20563,6 +20695,7 @@ fn publish_run_source(
     generated: String,
     source: Option<&RunSource>,
     content_source: Option<&RunSource>,
+    property_source: Option<&RunSource>,
     selection: Option<RunSourceSelection<'_>>,
     destination_parent: &NamespaceBindings,
     metadata: &Metadata<'_>,
@@ -20583,6 +20716,7 @@ fn publish_run_source(
             &generated,
             &run_property_xml(original.properties.as_ref())?,
             [source, content_source],
+            property_source.unwrap_or(source),
             content,
             raw,
             typed,
@@ -20597,7 +20731,7 @@ fn publish_run_source(
 fn compared_run_xml(
     original: &CT_R,
     edited: &CT_R,
-    source: Option<&RunSource>,
+    sources: [Option<&RunSource>; 2],
     selection: Option<RunSourceSelection<'_>>,
     location: &str,
     destination_parent: &NamespaceBindings,
@@ -20613,14 +20747,31 @@ fn compared_run_xml(
             compare_field_xml(original_field, edited_field, metadata)
         };
     }
-    let source = source.or_else(|| metadata.run_source(original)).cloned();
-    let generated = compared_run_xml_impl(original, edited, location, metadata, diagnostics)?;
+    let source = sources[0]
+        .or_else(|| metadata.run_source(original))
+        .cloned();
+    let changed = !metadata.options.ignore_formatting
+        && !(metadata.options.ignore_fields && (run_is_field(original) || run_is_field(edited)))
+        && modeled_run_properties(original) != modeled_run_properties(edited);
+    let edited_source = changed
+        .then(|| sources[1].or_else(|| metadata.run_source(edited)).cloned())
+        .flatten();
+    let generated = compared_run_xml_impl(
+        original,
+        edited,
+        [source.as_ref(), edited_source.as_ref()],
+        location,
+        destination_parent,
+        metadata,
+        diagnostics,
+    )?;
     publish_run_source(
         original,
         original,
         generated,
         source.as_ref(),
         None,
+        edited_source.as_ref(),
         selection,
         destination_parent,
         metadata,
@@ -20630,7 +20781,9 @@ fn compared_run_xml(
 fn compared_run_xml_impl(
     original: &CT_R,
     edited: &CT_R,
+    sources: [Option<&RunSource>; 2],
     location: &str,
+    destination_parent: &NamespaceBindings,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
 ) -> Result<String> {
@@ -20649,10 +20802,50 @@ fn compared_run_xml_impl(
         return metadata.ids.generated(paragraph_owned_run_xml(original)?);
     }
     let previous = run_property_xml(original_properties.as_ref())?;
-    let change =
-        metadata
-            .ids
-            .revision("rPrChange", metadata.author, metadata.timestamp, &previous)?;
+    let [Some(original_source), Some(edited_source)] = sources else {
+        return Err(Error::Other(
+            "formatting change has no correlated physical run sources".into(),
+        ));
+    };
+    let property_state = run_property_state([original, edited], [original_source, edited_source])?;
+    let mut change_parent = destination_parent.clone();
+    if property_state.is_some() {
+        // Retained snapshots can introduce child-local declarations after the
+        // change is written. Reserve their prefixes before choosing local MC
+        // bookkeeping names, without adopting any edited opaque payload.
+        for source in [original_source, edited_source] {
+            let mut reader = Reader::from_str(&source.scoped);
+            loop {
+                match reader
+                    .read_event()
+                    .map_err(|error| Error::Other(error.to_string()))?
+                {
+                    Event::Start(start) | Event::Empty(start) => {
+                        for attribute in start.attributes() {
+                            let attribute =
+                                attribute.map_err(|error| Error::Other(error.to_string()))?;
+                            let key = attribute.key.as_ref();
+                            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                change_parent.push((
+                                    std::str::from_utf8(key).map_err(utf8_error)?.to_owned(),
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            XmlVersion::Implicit1_0,
+                                            start.decoder(),
+                                        )
+                                        .map_err(|error| Error::Other(error.to_string()))?
+                                        .into_owned(),
+                                ));
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+        }
+    }
+    let change = run_property_change_xml(&previous, property_state, metadata, &change_parent)?;
     if unmodeled_run_properties_differ(original, edited) {
         formatting_diagnostic(diagnostics, location.to_owned());
     }
@@ -22211,6 +22404,109 @@ fn preserve_unmodeled_run_properties(current: &mut CT_R, original: &CT_R) {
     }
 }
 
+fn run_property_state(
+    runs: [&CT_R; 2],
+    sources: [&RunSource; 2],
+) -> Result<Option<RunPropertyState>> {
+    let mut properties = [None, None];
+    for (index, source) in sources.into_iter().enumerate() {
+        let spans = direct_word_element_spans(&source.scoped, "rPr")?;
+        if spans.len() > 1 {
+            return Err(Error::Other(
+                "formatting change has duplicate physical run properties".into(),
+            ));
+        }
+        properties[index] = spans
+            .first()
+            .map(|span| source_child(&source.scoped, span.clone()))
+            .transpose()?;
+        let present = properties[index].as_deref();
+        let modeled_present = match present {
+            Some(xml) => !element_opening(xml)?.1,
+            None => false,
+        };
+        if modeled_present != runs[index].properties.is_some() {
+            return Err(Error::Other(
+                "formatting model disagrees with physical property presence".into(),
+            ));
+        }
+    }
+    if properties[0].is_none() {
+        if runs[0].properties.is_some() || runs[1].properties.is_none() {
+            return Err(Error::Other(
+                "absent prior has no actual modeled formatting delta".into(),
+            ));
+        }
+        Ok(Some(RunPropertyState::PriorAbsent))
+    } else if properties[1].is_none() {
+        Ok(Some(RunPropertyState::CurrentAbsent))
+    } else if element_opening(properties[1].as_deref().expect("present edited properties"))?.1 {
+        Ok(Some(RunPropertyState::CurrentSelfClosing))
+    } else {
+        Ok(None)
+    }
+}
+
+fn run_property_change_xml(
+    prior_xml: &str,
+    property_state: Option<RunPropertyState>,
+    metadata: &mut Metadata<'_>,
+    parent: &NamespaceBindings,
+) -> Result<String> {
+    let change =
+        metadata
+            .ids
+            .revision("rPrChange", metadata.author, metadata.timestamp, prior_xml)?;
+    let Some(property_state) = property_state else {
+        return Ok(change);
+    };
+    let mut state_prefix = "rdocxPr".to_owned();
+    while parent
+        .iter()
+        .any(|(name, _)| name == &format!("xmlns:{state_prefix}"))
+        || change.contains(&format!("{state_prefix}:"))
+    {
+        state_prefix.push('_');
+    }
+    let mut mc_prefix = "mc".to_owned();
+    while parent
+        .iter()
+        .any(|(name, _)| name == &format!("xmlns:{mc_prefix}"))
+        || change.contains(&format!("{mc_prefix}:"))
+    {
+        mc_prefix.push('_');
+    }
+    let mut reader = Reader::from_str(&change);
+    let Event::Start(start) = reader
+        .read_event()
+        .map_err(|error| Error::Other(error.to_string()))?
+    else {
+        unreachable!()
+    };
+    let mut start = start.into_owned();
+    let end = reader.buffer_position() as usize;
+    start.push_attribute((
+        format!("xmlns:{state_prefix}").as_str(),
+        "urn:rdocx:comparison:run-property-provenance:1",
+    ));
+    start.push_attribute((format!("xmlns:{mc_prefix}").as_str(), oxml_core::xml::MC_NS));
+    start.push_attribute((
+        format!("{mc_prefix}:Ignorable").as_str(),
+        state_prefix.as_str(),
+    ));
+    let value = match property_state {
+        RunPropertyState::PriorAbsent => "prior-absent",
+        RunPropertyState::CurrentAbsent => "current-absent",
+        RunPropertyState::CurrentSelfClosing => "current-self-closing",
+    };
+    start.push_attribute((format!("{state_prefix}:state").as_str(), value));
+    let mut writer = Writer::new(Vec::new());
+    writer.write_event(Event::Start(start))?;
+    let mut output = String::from_utf8(writer.into_inner()).map_err(utf8_error)?;
+    output.push_str(&change[end..]);
+    metadata.ids.generated(output)
+}
+
 fn run_property_xml(properties: Option<&rdocx_oxml::properties::CT_RPr>) -> Result<String> {
     let mut bytes = Vec::new();
     if let Some(properties) = properties {
@@ -23764,7 +24060,7 @@ fn paired_run_replacement(
         return compared_run_xml(
             original,
             edited,
-            sources[0],
+            sources,
             selections[1],
             location,
             destination_parent,
@@ -23781,6 +24077,9 @@ fn paired_run_replacement(
     let left_selection = selections[0].unwrap_or((&left_complete.0, &left_complete.1));
     let right_selection = selections[1].unwrap_or((&right_complete.0, &right_complete.1));
     let mut inserted = edited.clone();
+    if !metadata.options.ignore_formatting {
+        preserve_unmodeled_run_properties(&mut inserted, original);
+    }
     let mut projected = false;
     if metadata.options.ignore_formatting {
         inserted.properties = original.properties.clone();
@@ -23811,6 +24110,11 @@ fn paired_run_replacement(
         paragraph_owned_run_xml(&inserted)?,
         left_source.as_ref(),
         right_source.as_ref(),
+        if metadata.options.ignore_formatting {
+            None
+        } else {
+            right_source.as_ref()
+        },
         Some(right_selection),
         destination_parent,
         metadata,
@@ -23821,6 +24125,7 @@ fn paired_run_replacement(
             original,
             paragraph_owned_run_xml(original)?,
             left_source.as_ref(),
+            None,
             None,
             Some(left_selection),
             destination_parent,
@@ -23849,6 +24154,11 @@ fn paired_run_replacement(
         paragraph_owned_run_xml(&inserted)?,
         left_source.as_ref(),
         right_source.as_ref(),
+        if metadata.options.ignore_formatting {
+            None
+        } else {
+            right_source.as_ref()
+        },
         Some(right_selection),
         &revision_parent,
         metadata,
@@ -23858,6 +24168,7 @@ fn paired_run_replacement(
         original,
         deleted_run_xml(original)?,
         left_source.as_ref(),
+        None,
         None,
         Some(left_selection),
         &revision_parent,
@@ -23880,6 +24191,12 @@ fn paired_run_replacement(
                 "ids":metadata.ids.used,
             }),
         );
+    }
+    if !metadata.options.ignore_formatting
+        && !(metadata.options.ignore_fields && (run_is_field(original) || run_is_field(edited)))
+        && unmodeled_run_properties_differ(original, edited)
+    {
+        formatting_diagnostic(diagnostics, location.to_owned());
     }
     Ok(format!("{deleted}{inserted}"))
 }
@@ -25303,6 +25620,1739 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 mod tests {
 
     #[test]
+    fn run_property_resolution_preserves_imported_opaque_shells() {
+        use super::*;
+        let left =
+            r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:b/><x:opaque x:kept="left"/></w:rPr>"#;
+        let right = r#"<w:rPr xmlns:y="urn:right" y:stamp="right"><w:i/><y:opaque y:kept="right"/></w:rPr>"#;
+        let projected =
+            r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i/><x:opaque x:kept="left"/></w:rPr>"#;
+        for texts in [["A", "A"], ["A", "B"], ["alpha beta", "alpha gamma"]] {
+            for granularity in [
+                ComparisonGranularity::Run,
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                let mut original = fx386_property_document(left, texts[0]);
+                let edited = fx386_property_document(right, texts[1]);
+                let options = ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                };
+                let diagnostics = original
+                    .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                    .unwrap();
+                assert!(
+                    !diagnostics.is_empty(),
+                    "original opaque-difference diagnostic {granularity:?}/{texts:?}: {diagnostics:?}"
+                );
+                assert!(diagnostics.iter().all(|item| item.message
+                    == "formatting differs and the original formatting was retained"));
+                let unmatched = granularity == ComparisonGranularity::Character
+                    && texts == ["alpha beta", "alpha gamma"];
+                let xml = std::str::from_utf8(
+                    original.package.get_part(&original.doc_part_name).unwrap(),
+                )
+                .unwrap();
+                let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+                let body = tree.elements[tree.root]
+                    .children
+                    .iter()
+                    .copied()
+                    .find(|child| {
+                        tree.elements[*child].word && tree.elements[*child].local == "body"
+                    })
+                    .unwrap();
+                let paragraph = tree.elements[body]
+                    .children
+                    .iter()
+                    .copied()
+                    .find(|child| tree.elements[*child].word && tree.elements[*child].local == "p")
+                    .unwrap();
+                let paragraph_bounds = tree.elements[paragraph].start..tree.elements[paragraph].end;
+                let owners = tree.elements.iter().enumerate().filter(|(_, element)| {
+                    if !element.word
+                        || element.local != "rPr"
+                        || !element.parent.is_some_and(|parent| {
+                            tree.elements[parent].word && tree.elements[parent].local == "r"
+                        })
+                        || element.start < paragraph_bounds.start
+                        || element.end > paragraph_bounds.end
+                    {
+                        return false;
+                    }
+                    let mut parent = element.parent;
+                    while let Some(index) = parent {
+                        let ancestor = &tree.elements[index];
+                        if ancestor.word && ancestor.local == "p" {
+                            return index == paragraph;
+                        }
+                        parent = ancestor.parent;
+                    }
+                    false
+                });
+                let mut observed_owners = 0;
+                let mut right_only = Vec::new();
+                let mut correlated = 0;
+                let mut deleted = 0;
+                let mut paired = 0;
+                for (owner_index, owner) in owners {
+                    observed_owners += 1;
+                    let current = &xml[owner.start..owner.end];
+                    let run = &tree.elements[owner.parent.unwrap()];
+                    let wrapper = run.parent.map(|index| &tree.elements[index]);
+                    let record = wrapper.and_then(|element| element.revision.as_ref());
+                    let mut run_text = String::new();
+                    for child in run.children.iter().map(|child| &tree.elements[*child]) {
+                        if child.word && child.local == "t" && !child.empty {
+                            run_text.push_str(
+                                &quick_xml::escape::unescape(
+                                    &xml[child.open_end..child.close_start],
+                                )
+                                .unwrap(),
+                            );
+                        }
+                    }
+                    let mut ancestry = Vec::new();
+                    let mut parent = owner.parent;
+                    while let Some(index) = parent {
+                        let ancestor = &tree.elements[index];
+                        ancestry.push((ancestor.name.as_str(), ancestor.start..ancestor.end));
+                        parent = ancestor.parent;
+                    }
+                    let context = format!(
+                        "{granularity:?}/{texts:?} owner={}@{}..{} paragraph={paragraph_bounds:?} ancestry={ancestry:?} text={run_text:?} actual={current}",
+                        owner.name, owner.start, owner.end
+                    );
+                    let expected_right = unmatched
+                        && wrapper.is_some_and(|element| element.word && element.local == "ins")
+                        && record.is_some_and(|record| {
+                            record.kind == crate::RevisionKind::Insertion
+                                && matches!((record.id, run_text.as_str()), (7, "g") | (9, "mma"))
+                        });
+                    let scope = tree.source_scope(owner_index);
+                    if expected_right {
+                        let id = record.unwrap().id;
+                        right_only.push((id, run_text));
+                        assert!(
+                            scope
+                                .iter()
+                                .any(|(prefix, uri)| prefix == "y" && uri == "urn:right"),
+                            "{context}"
+                        );
+                        assert!(current.contains(r#"y:stamp="right""#), "{context}");
+                        assert!(
+                            current.contains(r#"<y:opaque y:kept="right"/>"#),
+                            "{context}"
+                        );
+                        assert!(
+                            !current.contains("x:stamp") && !current.contains("x:opaque"),
+                            "{context}"
+                        );
+                        assert!(
+                            owner.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "i"),
+                            "{context}"
+                        );
+                        assert!(
+                            !owner.children.iter().any(|child| tree.elements[*child].word
+                                && matches!(
+                                    tree.elements[*child].local.as_str(),
+                                    "b" | "rPrChange"
+                                )),
+                            "{context}"
+                        );
+                        continue;
+                    }
+                    assert!(
+                        scope
+                            .iter()
+                            .any(|(prefix, uri)| prefix == "x" && uri == "urn:left"),
+                        "{context}"
+                    );
+                    assert!(current.contains(r#"x:stamp="left""#), "{context}");
+                    assert!(
+                        current.contains(r#"<x:opaque x:kept="left"/>"#),
+                        "{context}"
+                    );
+                    assert!(
+                        !current.contains("urn:right")
+                            && !current.contains("y:stamp")
+                            && !current.contains("y:opaque"),
+                        "{context}"
+                    );
+                    if let Some(change) = owner
+                        .children
+                        .iter()
+                        .map(|child| &tree.elements[*child])
+                        .find(|child| child.word && child.local == "rPrChange")
+                    {
+                        correlated += 1;
+                        let prior_index = change.children[0];
+                        let prior = &tree.elements[prior_index];
+                        assert!(
+                            tree.source_scope(prior_index)
+                                .iter()
+                                .any(|(prefix, uri)| prefix == "x" && uri == "urn:left"),
+                            "{context}"
+                        );
+                        assert!(
+                            prior.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "b"),
+                            "{context}"
+                        );
+                        assert!(
+                            !prior.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "i"),
+                            "{context}"
+                        );
+                        assert!(
+                            owner.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "i"),
+                            "{context}"
+                        );
+                        let BodyContent::Paragraph(current) =
+                            original.document.body.content[0].as_ref()
+                        else {
+                            unreachable!()
+                        };
+                        assert!(
+                            current.runs.iter().any(|run| run
+                                .properties
+                                .as_ref()
+                                .is_some_and(|properties| properties.italic == Some(true))),
+                            "{context}"
+                        );
+                    } else if record
+                        .is_some_and(|record| record.kind == crate::RevisionKind::Deletion)
+                    {
+                        deleted += 1;
+                        assert!(
+                            owner.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "b"),
+                            "{context}"
+                        );
+                        assert!(
+                            !owner.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "i"),
+                            "{context}"
+                        );
+                    } else {
+                        paired += 1;
+                        assert!(
+                            record.is_some_and(|record| record.kind == crate::RevisionKind::Insertion),
+                            "{context}"
+                        );
+                        assert!(
+                            owner.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "i"),
+                            "{context}"
+                        );
+                        assert!(
+                            !owner.children.iter().any(|child| tree.elements[*child].word
+                                && tree.elements[*child].local == "b"),
+                            "{context}"
+                        );
+                    }
+                }
+                assert!(observed_owners > 0, "actual paragraph {paragraph_bounds:?}");
+                if unmatched {
+                    assert_eq!(right_only, [(7, "g".to_owned()), (9, "mma".to_owned())]);
+                    assert_eq!(
+                        (observed_owners, correlated, deleted, paired),
+                        (10, 7, 1, 0)
+                    );
+                } else {
+                    assert!(right_only.is_empty());
+                    if texts[0] == texts[1] {
+                        assert_eq!((observed_owners, correlated, deleted, paired), (1, 1, 0, 0));
+                    }
+                    if texts == ["A", "B"]
+                        || granularity == ComparisonGranularity::Run && texts[0] == "alpha beta"
+                    {
+                        assert_eq!((observed_owners, correlated, deleted, paired), (2, 0, 1, 1));
+                    }
+                }
+                let bytes = original.to_bytes().unwrap();
+                for accept in [true, false] {
+                    let mut resolved = Document::from_bytes(&bytes).unwrap();
+                    if accept {
+                        resolved.accept_all().unwrap();
+                    } else {
+                        resolved.reject_all().unwrap();
+                    }
+                    let target = if accept { projected } else { left };
+                    let text = if accept { texts[1] } else { texts[0] };
+                    let inspect = |document: &Document| {
+                        let output = std::str::from_utf8(
+                            document.package.get_part(&document.doc_part_name).unwrap(),
+                        )
+                        .unwrap();
+                        assert_eq!(document.text(), format!("{text}\nsentinel\n"));
+                        assert!(output.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#));
+                        let tree = crate::revision::XmlTree::parse(output.as_bytes()).unwrap();
+                        let body = tree.elements[tree.root]
+                            .children
+                            .iter()
+                            .copied()
+                            .find(|child| {
+                                tree.elements[*child].word && tree.elements[*child].local == "body"
+                            })
+                            .unwrap();
+                        let paragraph = tree.elements[body]
+                            .children
+                            .iter()
+                            .copied()
+                            .find(|child| {
+                                tree.elements[*child].word && tree.elements[*child].local == "p"
+                            })
+                            .unwrap();
+                        let physical = tree.elements[paragraph]
+                            .children
+                            .iter()
+                            .copied()
+                            .filter(|child| {
+                                tree.elements[*child].word && tree.elements[*child].local == "r"
+                            })
+                            .collect::<Vec<_>>();
+                        let BodyContent::Paragraph(model) =
+                            document.document.body.content[0].as_ref()
+                        else {
+                            unreachable!()
+                        };
+                        assert_eq!(model.runs.len(), physical.len());
+                        assert!(!physical.is_empty());
+                        let expected_texts = if unmatched {
+                            if accept {
+                                vec!["a", "l", "p", "h", "a", " ", "g", "a", "mma"]
+                            } else {
+                                vec!["a", "l", "p", "h", "a", " ", "bet", "a"]
+                            }
+                        } else {
+                            Vec::new()
+                        };
+                        if unmatched {
+                            assert_eq!(model.runs.len(), expected_texts.len());
+                        }
+                        let mut observed_right = 0;
+                        for (ordinal, (&run_index, run)) in
+                            physical.iter().zip(&model.runs).enumerate()
+                        {
+                            let actual_text = run
+                                .content
+                                .iter()
+                                .map(|content| match content {
+                                    RunContent::Text(value) => value.text.as_str(),
+                                    _ => panic!("resolved literal text run"),
+                                })
+                                .collect::<String>();
+                            if unmatched {
+                                assert_eq!(actual_text, expected_texts[ordinal]);
+                            }
+                            let right_owned = unmatched && accept && matches!(ordinal, 6 | 8);
+                            let expected = if right_owned { right } else { target };
+                            let property_index = tree.elements[run_index]
+                                .children
+                                .iter()
+                                .copied()
+                                .find(|child| {
+                                    tree.elements[*child].word
+                                        && tree.elements[*child].local == "rPr"
+                                })
+                                .unwrap();
+                            let property = &tree.elements[property_index];
+                            let raw = &output[property.start..property.end];
+                            let (prefix, uri, stamp, opaque) = if right_owned {
+                                observed_right += 1;
+                                (
+                                    "y",
+                                    "urn:right",
+                                    r#"y:stamp="right""#,
+                                    r#"<y:opaque y:kept="right"/>"#,
+                                )
+                            } else {
+                                (
+                                    "x",
+                                    "urn:left",
+                                    r#"x:stamp="left""#,
+                                    r#"<x:opaque x:kept="left"/>"#,
+                                )
+                            };
+                            let context = format!(
+                                "{granularity:?}/{texts:?} accept={accept} ordinal={ordinal} span={}..{} text={actual_text:?} raw={raw}",
+                                property.start, property.end
+                            );
+                            assert!(
+                                tree.source_scope(property_index)
+                                    .iter()
+                                    .any(|(actual_prefix, actual_uri)| actual_prefix == prefix
+                                        && actual_uri == uri),
+                                "{context}"
+                            );
+                            assert!(raw.contains(stamp) && raw.contains(opaque), "{context}");
+                            if right_owned {
+                                assert!(
+                                    !raw.contains("x:stamp") && !raw.contains("x:opaque"),
+                                    "{context}"
+                                );
+                            } else {
+                                assert!(
+                                    !raw.contains("urn:right")
+                                        && !raw.contains("y:stamp")
+                                        && !raw.contains("y:opaque"),
+                                    "{context}"
+                                );
+                            }
+                            assert!(
+                                !property
+                                    .children
+                                    .iter()
+                                    .any(|child| tree.elements[*child].word
+                                        && tree.elements[*child].local == "rPrChange"),
+                                "{context}"
+                            );
+                            let expected_document = fx386_property_document(expected, &actual_text);
+                            let BodyContent::Paragraph(expected_model) =
+                                expected_document.document.body.content[0].as_ref()
+                            else {
+                                unreachable!()
+                            };
+                            assert_eq!(
+                                modeled_run_properties(run),
+                                modeled_run_properties(&expected_model.runs[0]),
+                                "{context}"
+                            );
+                        }
+                        assert_eq!(observed_right, if unmatched && accept { 2 } else { 0 });
+                        if texts[0].len() == 1 || granularity == ComparisonGranularity::Run {
+                            fx386_assert_property_destination(document, target, true, text);
+                        }
+                    };
+                    inspect(&resolved);
+                    let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                    inspect(&reopened);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn generated_property_provenance_is_selected_and_namespace_qualified() {
+        use super::*;
+        let uri = "urn:rdocx:comparison:run-property-provenance:1";
+        for (value, current, prior, accepted, accepted_some, rejected, rejected_some) in [
+            (
+                "prior-absent",
+                "<w:b/>",
+                "<w:rPr/>",
+                "<w:rPr><w:b/></w:rPr>",
+                true,
+                "",
+                false,
+            ),
+            (
+                "current-absent",
+                "",
+                "<w:rPr><w:b/></w:rPr>",
+                "",
+                false,
+                "<w:rPr><w:b/></w:rPr>",
+                true,
+            ),
+            (
+                "current-self-closing",
+                "",
+                "<w:rPr><w:b/></w:rPr>",
+                "<w:rPr/>",
+                false,
+                "<w:rPr><w:b/></w:rPr>",
+                true,
+            ),
+        ] {
+            let properties = format!(
+                r#"<w:rPr>{current}<w:rPrChange xmlns:alias="{uri}" alias:state="{value}" w:id="17" w:author="Ada" w:date="2026-11-24T00:00:00Z">{prior}</w:rPrChange></w:rPr>"#
+            );
+            let mut input = fx386_property_document(&properties, "A");
+            let bytes = input.to_bytes().unwrap();
+            for accept in [true, false] {
+                for selector in 0..4 {
+                    let mut resolved = Document::from_bytes(&bytes).unwrap();
+                    let before = resolved
+                        .package
+                        .get_part(&resolved.doc_part_name)
+                        .unwrap()
+                        .to_vec();
+                    assert_eq!(resolved.accept_revisions_by_author("other").unwrap(), 0);
+                    assert_eq!(
+                        resolved.package.get_part(&resolved.doc_part_name).unwrap(),
+                        before
+                    );
+                    let count = match (accept, selector) {
+                        (true, 0) => resolved.accept_all(),
+                        (false, 0) => resolved.reject_all(),
+                        (true, 1) => resolved.accept_revisions_by_author("Ada"),
+                        (false, 1) => resolved.reject_revisions_by_author("Ada"),
+                        (true, 2) => resolved.accept_revision_id(17),
+                        (false, 2) => resolved.reject_revision_id(17),
+                        (true, _) => resolved.accept_revisions_in_date_range(
+                            "2026-11-24T00:00:00Z",
+                            "2026-11-24T00:00:00Z",
+                        ),
+                        (false, _) => resolved.reject_revisions_in_date_range(
+                            "2026-11-24T00:00:00Z",
+                            "2026-11-24T00:00:00Z",
+                        ),
+                    }
+                    .unwrap();
+                    assert_eq!(count, 1);
+                    let (target, some) = if accept {
+                        (accepted, accepted_some)
+                    } else {
+                        (rejected, rejected_some)
+                    };
+                    fx386_assert_property_destination(&resolved, target, some, "A");
+                    let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                    fx386_assert_property_destination(&reopened, target, some, "A");
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                }
+            }
+        }
+        for attribute in [
+            r#"xmlns:q="urn:other" q:state="current-absent""#,
+            r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:2" q:state="current-absent""#,
+            r#"state="current-absent""#,
+            r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:absence="both""#,
+        ] {
+            let properties = format!(
+                r#"<w:rPr><w:rPrChange {attribute} w:id="17" w:author="Ada"><w:rPr><w:b/></w:rPr></w:rPrChange></w:rPr>"#
+            );
+            let mut legacy = fx386_property_document(&properties, "A");
+            assert_eq!(legacy.accept_all().unwrap(), 1);
+            fx386_assert_property_destination(&legacy, "<w:rPr></w:rPr>", true, "A");
+        }
+    }
+
+    #[test]
+    fn generated_property_provenance_refuses_conflicts_atomically() {
+        for (current, prior, attributes, extra) in [
+            (
+                "",
+                "<w:rPr/>",
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="invalid""#,
+                "",
+            ),
+            (
+                "",
+                "<w:rPr/>",
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" xmlns:z="urn:rdocx:comparison:run-property-provenance:1" q:state="prior-absent" z:state="prior-absent""#,
+                "",
+            ),
+            (
+                r#"<x:opaque xmlns:x="urn:kept"/>"#,
+                "<w:rPr/>",
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="prior-absent""#,
+                "",
+            ),
+            (
+                r#"<x:opaque xmlns:x="urn:kept"/>"#,
+                "<w:rPr><w:b/></w:rPr>",
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="current-self-closing""#,
+                "",
+            ),
+            (
+                "",
+                "<w:rPr/>",
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="prior-absent""#,
+                r#"<w:rPrChange w:id="18" w:author="other"><w:rPr/></w:rPrChange>"#,
+            ),
+        ] {
+            let properties = format!(
+                r#"<w:rPr>{current}<w:rPrChange {attributes} w:id="17" w:author="Ada">{prior}</w:rPrChange>{extra}</w:rPr>"#
+            );
+            for accept in [true, false] {
+                let mut input = fx386_property_document(&properties, "A");
+                let before = input
+                    .package
+                    .get_part(&input.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                assert_eq!(input.accept_revisions_by_author("unselected").unwrap(), 0);
+                // Payload conflicts affect the action which would erase it.
+                if (current.contains("opaque") && attributes.contains("prior-absent") && accept)
+                    || (attributes.contains("current-self-closing") && !accept)
+                {
+                    continue;
+                }
+                let error = if accept {
+                    input.accept_revisions_by_author("Ada")
+                } else {
+                    input.reject_revisions_by_author("Ada")
+                }
+                .unwrap_err();
+                assert!(matches!(error, super::Error::Other(_)));
+                assert!(
+                    error.to_string().contains("run-propert")
+                        || error.to_string().contains("absent prior")
+                        || error
+                            .to_string()
+                            .contains("self-closing run properties retain content"),
+                    "{error}"
+                );
+                assert_eq!(
+                    input.package.get_part(&input.doc_part_name).unwrap(),
+                    before
+                );
+                assert_eq!(input.text(), "A\nsentinel\n");
+            }
+        }
+    }
+
+    #[test]
+    fn changed_property_absence_and_empty_conflicts_preserve_inputs() {
+        for original in [
+            r#"<w:rPr xmlns:x="urn:kept" x:stamp="kept"><w:b/></w:rPr>"#,
+            r#"<w:rPr><w:b/><x:opaque xmlns:x="urn:kept"/></w:rPr>"#,
+            r#"<w:rPr><w:b/><!--retained--></w:rPr>"#,
+            r#"<w:rPr><w:b/><?retained value?></w:rPr>"#,
+            r#"<w:rPr><w:b/><![CDATA[retained]]></w:rPr>"#,
+        ] {
+            for edited in ["", "<w:rPr/>"] {
+                if original.contains("stamp") && !edited.is_empty() {
+                    continue;
+                }
+                let mut left = fx386_property_document(original, "A");
+                let right = fx386_property_document(edited, "A");
+                let before = left.package.get_part(&left.doc_part_name).unwrap().to_vec();
+                let donor = right
+                    .package
+                    .get_part(&right.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                let error = left
+                    .compare(&right, "Ada", "2026-11-24T00:00:00Z")
+                    .unwrap_err();
+                assert!(
+                    error.to_string().contains("run propert")
+                        || error.to_string().contains("run-property"),
+                    "{error}"
+                );
+                assert_eq!(left.package.get_part(&left.doc_part_name).unwrap(), before);
+                assert_eq!(right.package.get_part(&right.doc_part_name).unwrap(), donor);
+                assert_eq!(left.text(), "A\nsentinel\n");
+            }
+        }
+    }
+
+    #[test]
+    fn property_source_empty_root_keeps_original_attributes() {
+        use super::*;
+        let original_properties = r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:b/></w:rPr>"#;
+        let edited_properties = r#"<w:rPr xmlns:y="urn:right" y:stamp="right"/>"#;
+        let target = r#"<w:rPr xmlns:x="urn:left" x:stamp="left"/>"#;
+        for texts in [["A", "A"], ["A", "B"]] {
+            for granularity in [
+                ComparisonGranularity::Run,
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                let mut original = fx386_property_document(original_properties, texts[0]);
+                let edited = fx386_property_document(edited_properties, texts[1]);
+                let options = ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                };
+                assert!(
+                    original
+                        .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                        .unwrap()
+                        .is_empty()
+                );
+                let pending = original.to_bytes().unwrap();
+                for accept in [true, false] {
+                    let mut result = Document::from_bytes(&pending).unwrap();
+                    if accept {
+                        result.accept_all().unwrap();
+                    } else {
+                        result.reject_all().unwrap();
+                    }
+                    let expected = if accept { target } else { original_properties };
+                    let text = if accept { texts[1] } else { texts[0] };
+                    fx386_assert_property_destination(&result, expected, !accept, text);
+                    let xml = std::str::from_utf8(
+                        result.package.get_part(&result.doc_part_name).unwrap(),
+                    )
+                    .unwrap();
+                    assert!(xml.contains(r#"x:stamp="left""#));
+                    assert!(!xml.contains("urn:right"));
+                    let reopened = Document::from_bytes(&result.to_bytes().unwrap()).unwrap();
+                    fx386_assert_property_destination(&reopened, expected, !accept, text);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ignored_run_formatting_keeps_original_source_without_provenance() {
+        use super::*;
+        for granularity in [
+            ComparisonGranularity::Run,
+            ComparisonGranularity::Word,
+            ComparisonGranularity::Character,
+        ] {
+            let mut original = fx386_property_document("<w:rPr><w:b/></w:rPr>", "A");
+            let edited = fx386_property_document("", "B");
+            let options = ComparisonOptions {
+                granularity,
+                ignore_formatting: true,
+                ..Default::default()
+            };
+            assert!(
+                original
+                    .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                    .unwrap()
+                    .is_empty()
+            );
+            assert_eq!(original.story_revisions().unwrap().len(), 2);
+            let xml =
+                std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap())
+                    .unwrap();
+            assert!(!xml.contains("run-property-provenance"));
+            let pending = original.to_bytes().unwrap();
+            for accept in [true, false] {
+                let mut result = Document::from_bytes(&pending).unwrap();
+                if accept {
+                    result.accept_all().unwrap();
+                } else {
+                    result.reject_all().unwrap();
+                }
+                fx386_assert_property_destination(
+                    &result,
+                    "<w:rPr><w:b/></w:rPr>",
+                    true,
+                    if accept { "B" } else { "A" },
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn prior_absent_reject_uses_shared_protected_source_residual() {
+        use super::*;
+        for (current, allowed) in [
+            ("<w:b/>", true),
+            ("<w:i/>", true),
+            (r#"<w:sz w:val="24"/>"#, true),
+            (" \n <w:b/> \t <w:i/> ", true),
+            (
+                r#"<alias:b xmlns:alias="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#,
+                true,
+            ),
+            (r#"<w:b xmlns:x="urn:kept" x:unknown="kept"/>"#, false),
+            (r#"<w:b w:unknown="kept"/>"#, false),
+            (r#"<w:b><x:extra xmlns:x="urn:kept"/></w:b>"#, false),
+            (r#"<w:unsupported w:val="kept"/>"#, false),
+            (
+                r#"<x:opaque xmlns:x="urn:kept">
+ </x:opaque>"#,
+                false,
+            ),
+            ("<!--retained-->", false),
+            ("<?retained value?>", false),
+            ("<![CDATA[ ]]>", false),
+            ("&#32;", false),
+            (r#"<w:ins w:id="18" w:author="other"/>"#, false),
+        ] {
+            let properties = format!(
+                r#"<w:rPr>{current}<w:rPrChange xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="prior-absent" w:id="17" w:author="Ada"><w:rPr/></w:rPrChange>
+ </w:rPr>"#
+            );
+            let mut input = fx386_property_document(&properties, "A");
+            let before = input
+                .package
+                .get_part(&input.doc_part_name)
+                .unwrap()
+                .to_vec();
+            assert_eq!(input.reject_revisions_by_author("unselected").unwrap(), 0);
+            let result = input.reject_revisions_by_author("Ada");
+            if allowed {
+                assert_eq!(result.unwrap(), 1, "{current}");
+                fx386_assert_property_destination(&input, "", false, "A");
+                let reopened = Document::from_bytes(&input.to_bytes().unwrap()).unwrap();
+                fx386_assert_property_destination(&reopened, "", false, "A");
+            } else {
+                let error = result.unwrap_err();
+                assert!(matches!(error, Error::Other(_)), "{current}: {error}");
+                assert!(error.to_string().contains("retains"), "{current}: {error}");
+                assert_eq!(
+                    input.package.get_part(&input.doc_part_name).unwrap(),
+                    before
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn directly_consumed_numbering_markers_validate_owned_property_state() {
+        use super::*;
+        for retained in [
+            "",
+            r#"<w:ins w:id="18" w:author="other"><w:r><w:rPr><w:rPrChange w:id="19" w:author="Ada"/></w:rPr></w:r></w:ins>"#,
+        ] {
+            let mut input = fx386_property_document("", "A");
+            let xml =
+                std::str::from_utf8(input.package.get_part(&input.doc_part_name).unwrap()).unwrap();
+            let xml = xml.replacen("<w:p>", &format!(r#"<w:p><w:pPr><w:numPr><w:ins xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="current-absent" w:id="17" w:author="Ada"/>{retained}</w:numPr></w:pPr>"#), 1);
+            input
+                .package
+                .set_part(&input.doc_part_name, xml.into_bytes());
+            let mut input = Document::from_package(input.package).unwrap();
+            let before = input
+                .package
+                .get_part(&input.doc_part_name)
+                .unwrap()
+                .to_vec();
+            assert_eq!(input.reject_revisions_by_author("unselected").unwrap(), 0);
+            let error = input
+                .reject_revisions_by_author("Ada")
+                .unwrap_err()
+                .to_string();
+            if retained.is_empty() {
+                assert!(error.contains("physical envelope"), "{error}");
+            } else {
+                assert!(
+                    error.contains("exactly one prior"),
+                    "old retained-child error wins: {error}"
+                );
+            }
+            assert_eq!(
+                input.package.get_part(&input.doc_part_name).unwrap(),
+                before
+            );
+        }
+    }
+
+    #[test]
+    fn controlled_run_clones_keep_both_physical_property_sources() {
+        use super::*;
+        let controlled = |properties: &str| {
+            let mut document = fx386_property_document(properties, "A");
+            let source =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let first = source.find("<w:p>").unwrap() + "<w:p>".len();
+            let end = first + source[first..].find("</w:p>").unwrap();
+            let replacement = format!(
+                "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>",
+                &source[first..end]
+            );
+            let mut source = source.to_owned();
+            source.replace_range(first..end, &replacement);
+            document
+                .package
+                .set_part(&document.doc_part_name, source.into_bytes());
+            Document::from_package(document.package).expect("real inline control admission")
+        };
+        let inspect = |document: &Document, properties: &str, some: bool| {
+            let xml =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+            let control = tree
+                .elements
+                .iter()
+                .position(|element| element.word && element.local == "sdt")
+                .unwrap();
+            let content = tree.elements[control]
+                .children
+                .iter()
+                .copied()
+                .find(|child| {
+                    tree.elements[*child].word && tree.elements[*child].local == "sdtContent"
+                })
+                .unwrap();
+            let runs = tree.elements[content]
+                .children
+                .iter()
+                .copied()
+                .filter(|child| tree.elements[*child].word && tree.elements[*child].local == "r")
+                .collect::<Vec<_>>();
+            assert_eq!(runs.len(), 1);
+            let actual = tree.elements[runs[0]]
+                .children
+                .iter()
+                .copied()
+                .filter(|child| tree.elements[*child].word && tree.elements[*child].local == "rPr")
+                .collect::<Vec<_>>();
+            assert_eq!(actual.len(), usize::from(!properties.is_empty()));
+            if !properties.is_empty() {
+                let actual = &tree.elements[actual[0]];
+                assert_eq!(actual.empty, properties.ends_with("/>"));
+                let raw = &xml[actual.start..actual.end];
+                if properties.contains("x:stamp") {
+                    assert!(
+                        raw.contains(r#"x:stamp="left""#)
+                            && raw.contains(r#"<x:opaque x:kept="left"/>"#)
+                    );
+                    assert!(!raw.contains("urn:right") && !raw.contains("y:opaque"));
+                }
+            }
+            let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref()
+            else {
+                unreachable!()
+            };
+            assert_eq!(paragraph.content_controls.len(), 1);
+            let content = modeled_control_content(&paragraph.content_controls[0].3);
+            assert_eq!(content.len(), 1);
+            let SdtContent::Run(run) = content[0] else {
+                panic!("actual controlled run")
+            };
+            assert_eq!(run.properties.is_some(), some);
+            let expected = fx386_property_document(properties, "A");
+            let BodyContent::Paragraph(expected) = expected.document.body.content[0].as_ref()
+            else {
+                unreachable!()
+            };
+            assert_eq!(
+                modeled_run_properties(run),
+                modeled_run_properties(&expected.runs[0])
+            );
+            assert_eq!(document.text(), "A\nsentinel\n");
+            assert!(xml.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#));
+        };
+        for (left, left_some, right, accepted, accepted_some, opaque_diagnostic) in [
+            ("<w:rPr><w:b/></w:rPr>", true, "", "", false, false),
+            (
+                "",
+                false,
+                "<w:rPr><w:b/></w:rPr>",
+                "<w:rPr><w:b/></w:rPr>",
+                true,
+                false,
+            ),
+            (
+                "<w:rPr><w:b/></w:rPr>",
+                true,
+                "<w:rPr/>",
+                "<w:rPr/>",
+                false,
+                false,
+            ),
+            (
+                "<w:rPr><w:b/></w:rPr>",
+                true,
+                "<w:rPr></w:rPr>",
+                "<w:rPr></w:rPr>",
+                true,
+                false,
+            ),
+            (
+                r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:b/><x:opaque x:kept="left"/></w:rPr>"#,
+                true,
+                r#"<w:rPr xmlns:y="urn:right" y:stamp="right"><w:i/><y:opaque y:kept="right"/></w:rPr>"#,
+                r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i/><x:opaque x:kept="left"/></w:rPr>"#,
+                true,
+                true,
+            ),
+        ] {
+            for granularity in [
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                let mut original = controlled(left);
+                let edited = controlled(right);
+                inspect(&original, left, left_some);
+                let options = ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                };
+                let diagnostics = original
+                    .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                    .unwrap();
+                assert_eq!(!diagnostics.is_empty(), opaque_diagnostic);
+                let revisions = original.story_revisions().unwrap();
+                assert_eq!(revisions.len(), 1);
+                assert_eq!(revisions[0].kind(), crate::RevisionKind::RunPropertyChange);
+                let pending = original.to_bytes().unwrap();
+                for accept in [true, false] {
+                    let mut result = Document::from_bytes(&pending).unwrap();
+                    let count = if accept {
+                        result.accept_all().unwrap()
+                    } else {
+                        result.reject_all().unwrap()
+                    };
+                    assert_eq!(count, 1);
+                    let (properties, some) = if accept {
+                        (accepted, accepted_some)
+                    } else {
+                        (left, left_some)
+                    };
+                    inspect(&result, properties, some);
+                    let mut reopened = Document::from_bytes(&result.to_bytes().unwrap()).unwrap();
+                    inspect(&reopened, properties, some);
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                    assert!(
+                        reopened
+                            .compare_with_options(
+                                &controlled(properties),
+                                "Ada",
+                                "2026-11-24T00:00:00Z",
+                                &options
+                            )
+                            .unwrap()
+                            .is_empty()
+                    );
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn strict_owned_state_values_keep_old_prior_errors_first() {
+        use super::*;
+        for value in [
+            "both",
+            "prior",
+            "current",
+            "",
+            "prior-absent current-absent",
+        ] {
+            let properties = format!(
+                r#"<w:rPr><w:rPrChange xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="{value}" w:id="17" w:author="Ada"><w:rPr/></w:rPrChange></w:rPr>"#
+            );
+            for accept in [true, false] {
+                let mut document = fx386_property_document(&properties, "A");
+                let before = document
+                    .package
+                    .get_part(&document.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                assert_eq!(document.accept_revisions_by_author("other").unwrap(), 0);
+                let error = if accept {
+                    document.accept_all()
+                } else {
+                    document.reject_all()
+                }
+                .unwrap_err();
+                assert!(matches!(error, Error::Other(_)));
+                assert!(
+                    error.to_string().contains("state is invalid"),
+                    "{value}: {error}"
+                );
+                assert_eq!(
+                    document.package.get_part(&document.doc_part_name).unwrap(),
+                    before
+                );
+            }
+        }
+        let mut bad_prior = fx386_property_document(
+            r#"<w:rPr><w:rPrChange xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="both" w:id="17" w:author="Ada"/></w:rPr>"#,
+            "A",
+        );
+        let before = bad_prior
+            .package
+            .get_part(&bad_prior.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let error = bad_prior.accept_all().unwrap_err().to_string();
+        assert!(
+            error.contains("exactly one prior"),
+            "old prior error: {error}"
+        );
+        assert_eq!(
+            bad_prior
+                .package
+                .get_part(&bad_prior.doc_part_name)
+                .unwrap(),
+            before
+        );
+        for property in [
+            r#"<w:rPr><w:rPrChange xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="current-absent" w:id="17" w:author="Ada"><w:rPr><w:b/></w:rPr></w:rPrChange></w:rPr>"#,
+            r#"<w:pPrChange xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="current-absent" w:id="17" w:author="Ada"><w:pPr/></w:pPrChange>"#,
+        ] {
+            for accept in [true, false] {
+                let mut document = fx386_property_document("", "A");
+                let source = std::str::from_utf8(
+                    document.package.get_part(&document.doc_part_name).unwrap(),
+                )
+                .unwrap();
+                let source =
+                    source.replacen("<w:p>", &format!("<w:p><w:pPr>{property}</w:pPr>"), 1);
+                document
+                    .package
+                    .set_part(&document.doc_part_name, source.into_bytes());
+                let mut document = Document::from_package(document.package)
+                    .expect("actual wrong-placement admission");
+                let before = document
+                    .package
+                    .get_part(&document.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                assert_eq!(document.accept_revisions_by_author("other").unwrap(), 0);
+                let error = if accept {
+                    document.accept_all()
+                } else {
+                    document.reject_all()
+                }
+                .unwrap_err();
+                assert!(matches!(error, Error::Other(_)));
+                assert!(
+                    error.to_string().contains("invalid physical envelope"),
+                    "{error}"
+                );
+                assert_eq!(
+                    document.package.get_part(&document.doc_part_name).unwrap(),
+                    before
+                );
+            }
+        }
+        let input = fx386_property_document("", "A");
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        let mut derived = paragraph.runs[0].clone();
+        derived.properties = Some(Default::default());
+        assert_ne!(
+            modeled_run_properties(&paragraph.runs[0]),
+            modeled_run_properties(&derived)
+        );
+        let xml =
+            std::str::from_utf8(input.package.get_part(&input.doc_part_name).unwrap()).unwrap();
+        let (body, _) = main_body_source(xml.as_bytes()).unwrap();
+        let start = xml[..body.start].rfind('<').unwrap();
+        let end = body.end + xml[body.end..].find('>').unwrap() + 1;
+        let body = source_child(xml, start..end).unwrap();
+        let paragraph_xml = source_child(
+            &body,
+            direct_word_element_spans(&body, "p").unwrap()[0].clone(),
+        )
+        .unwrap();
+        let source = RunSource::capture(
+            Some(&paragraph.runs[0]),
+            &paragraph_xml,
+            direct_word_element_spans(&paragraph_xml, "r").unwrap()[0].clone(),
+        )
+        .unwrap();
+        assert!(run_property_state([&paragraph.runs[0], &derived], [&source, &source]).is_err());
+    }
+
+    #[test]
+    fn opaque_numbering_deletion_is_not_a_selected_revision() {
+        use super::*;
+        let mut document = fx386_property_document("", "A");
+        let xml = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        let xml = xml.replacen("<w:p>", r#"<w:p><w:pPr><w:numPr><w:del xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="both" w:id="17" w:author="Ada"><q:retained q:token="literal"/></w:del></w:numPr></w:pPr>"#, 1);
+        document
+            .package
+            .set_part(&document.doc_part_name, xml.into_bytes());
+        let document = Document::from_package(document.package)
+            .expect("actual opaque numbering deletion admission");
+        for accept in [true, false] {
+            let mut current = Document::from_package(document.package.clone())
+                .expect("actual opaque package admission per direction");
+            let before = current
+                .package
+                .get_part(&current.doc_part_name)
+                .unwrap()
+                .to_vec();
+            let model = current.text();
+            let properties = current.document.body.content[0].clone();
+            assert!(current.story_revisions().unwrap().is_empty());
+            let count = if accept {
+                current.accept_all().unwrap()
+            } else {
+                current.reject_all().unwrap()
+            };
+            assert_eq!(count, 0);
+            assert_eq!(
+                current.package.get_part(&current.doc_part_name).unwrap(),
+                before
+            );
+            assert_eq!(current.text(), model);
+            assert_eq!(current.document.body.content[0], properties);
+            assert!(current.story_revisions().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn numbering_validation_follows_successful_nonempty_retained_rendering() {
+        use super::*;
+        let retained = r#"<w:ins w:id="18" w:author="other"/>"#;
+        for remainder in ["", retained] {
+            for attribute in [
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:1" q:state="current-absent""#,
+                "",
+                r#"xmlns:q="urn:foreign" q:state="both""#,
+                r#"xmlns:q="urn:rdocx:comparison:run-property-provenance:2" q:state="both""#,
+            ] {
+                let owned = attribute.contains("provenance:1");
+                let mut input = fx386_property_document("", "A");
+                let xml =
+                    std::str::from_utf8(input.package.get_part(&input.doc_part_name).unwrap())
+                        .unwrap();
+                let xml = xml.replacen("<w:p>", &format!(r#"<w:p><w:pPr><w:numPr><w:ins {attribute} w:id="17" w:author="Ada"/>{remainder}</w:numPr></w:pPr>"#), 1);
+                input
+                    .package
+                    .set_part(&input.doc_part_name, xml.into_bytes());
+                let mut input =
+                    Document::from_package(input.package).expect("real numbering markers admitted");
+                let before = input
+                    .package
+                    .get_part(&input.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                let before_text = input.text();
+                assert_eq!(
+                    input.story_revisions().unwrap().len(),
+                    if remainder.is_empty() { 1 } else { 2 }
+                );
+                assert_eq!(input.reject_revisions_by_author("unselected").unwrap(), 0);
+                let result = input.reject_revisions_by_author("Ada");
+                if owned {
+                    let error = result.unwrap_err();
+                    assert!(matches!(error, Error::Other(_)));
+                    assert!(
+                        error.to_string().contains("invalid physical envelope"),
+                        "new validation after successful retained rendering: {error}"
+                    );
+                    assert_eq!(
+                        input.package.get_part(&input.doc_part_name).unwrap(),
+                        before
+                    );
+                    assert_eq!(
+                        input.story_revisions().unwrap().len(),
+                        if remainder.is_empty() { 1 } else { 2 }
+                    );
+                } else {
+                    assert_eq!(result.unwrap(), 1);
+                    let output =
+                        std::str::from_utf8(input.package.get_part(&input.doc_part_name).unwrap())
+                            .unwrap();
+                    let revisions = input.story_revisions().unwrap();
+                    if remainder.is_empty() {
+                        assert!(revisions.is_empty());
+                        assert!(!output.contains("<w:numPr"));
+                    } else {
+                        assert_eq!(revisions.len(), 1);
+                        assert_eq!(revisions[0].id(), 18);
+                        assert_eq!(revisions[0].author(), "other");
+                        assert!(
+                            output.contains(&format!("<w:numPr>{retained}</w:numPr>")),
+                            "{output}"
+                        );
+                    }
+                    assert!(!output.contains("w:id=\"17\""));
+                }
+                assert_eq!(input.text(), before_text);
+            }
+        }
+    }
+
+    #[test]
+    fn generated_property_state_avoids_used_namespace_prefix_collisions() {
+        use super::*;
+        let paragraph_open = format!(
+            r#"<w:p xmlns:rdocxPr="urn:occupied-state" xmlns:mc="urn:occupied-mc" xmlns:compat="{}" rdocxPr:tag="rdocxPr:ink" mc:token="mc:paint" compat:Ignorable="rdocxPr mc">"#,
+            oxml_core::xml::MC_NS
+        );
+        let text_open = r#"<w:t xmlns:q="urn:opaque" xmlns:rdocxPr="urn:child-state" xmlns:mc="urn:child-mc" q:lexical="rdocxPr:ink mc:ink" rdocxPr:tag="child" mc:token="mc:child" compat:Ignorable="rdocxPr mc">"#;
+        let create = |properties: &str| {
+            let mut input = fx386_property_document(properties, "A");
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body>{paragraph_open}<w:r>{properties}{text_open}A</w:t></w:r></w:p><w:p><w:r><w:t>sentinel</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            input
+                .package
+                .set_part(&input.doc_part_name, xml.into_bytes());
+            Document::from_package(input.package).expect("actual supported collision input")
+        };
+        let mut original = create("");
+        let edited = create("<w:rPr><w:b/></w:rPr>");
+        assert!(
+            original
+                .compare(&edited, "Ada", "2026-11-24T00:00:00Z")
+                .unwrap()
+                .is_empty()
+        );
+        let pending = original.to_bytes().unwrap();
+        let inspect_opaque = |document: &Document| {
+            let current_main = document.package.get_part(&document.doc_part_name).unwrap();
+            let xml = std::str::from_utf8(current_main).unwrap();
+            assert!(xml.contains(text_open), "actual text source opening: {xml}");
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+            let body = tree
+                .elements
+                .iter()
+                .position(|element| element.word && element.local == "body")
+                .unwrap();
+            let paragraph = tree
+                .elements
+                .iter()
+                .position(|element| {
+                    element.word && element.local == "p" && element.parent == Some(body)
+                })
+                .unwrap();
+            let text = tree
+                .elements
+                .iter()
+                .position(|element| element.word && element.local == "t")
+                .unwrap();
+            for (index, state_uri, mc_uri, tag, token) in [
+                (
+                    paragraph,
+                    "urn:occupied-state",
+                    "urn:occupied-mc",
+                    "rdocxPr:ink",
+                    "mc:paint",
+                ),
+                (text, "urn:child-state", "urn:child-mc", "child", "mc:child"),
+            ] {
+                let element = &tree.elements[index];
+                let scope = tree.source_scope(index);
+                for (prefix, uri) in [
+                    ("rdocxPr", state_uri),
+                    ("mc", mc_uri),
+                    ("compat", oxml_core::xml::MC_NS),
+                ] {
+                    assert!(
+                        scope
+                            .iter()
+                            .any(|(name, value)| name == prefix && value == uri),
+                        "actual use-site scope {scope:?}; XML {xml}"
+                    );
+                }
+                let mut reader = Reader::from_str(&xml[element.start..element.open_end]);
+                let Event::Start(start) = reader.read_event().unwrap() else {
+                    unreachable!()
+                };
+                let mut attributes = Vec::new();
+                for attribute in start.attributes() {
+                    let attribute = attribute.unwrap();
+                    let key = std::str::from_utf8(attribute.key.as_ref()).unwrap();
+                    let Some((prefix, local)) = key.split_once(':') else {
+                        continue;
+                    };
+                    let Some((_, uri)) = scope.iter().find(|(name, _)| name == prefix) else {
+                        continue;
+                    };
+                    let value = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                        .unwrap()
+                        .into_owned();
+                    attributes.push((uri.clone(), local.to_owned(), value));
+                }
+                for (uri, local, value) in [
+                    (state_uri, "tag", tag),
+                    (mc_uri, "token", token),
+                    (oxml_core::xml::MC_NS, "Ignorable", "rdocxPr mc"),
+                ] {
+                    assert!(
+                        attributes.iter().any(|actual| actual
+                            == &(uri.to_owned(), local.to_owned(), value.to_owned())),
+                        "actual expanded attributes {attributes:?}"
+                    );
+                }
+                if index == text {
+                    assert!(attributes.iter().any(|actual| actual
+                        == &(
+                            "urn:opaque".to_owned(),
+                            "lexical".to_owned(),
+                            "rdocxPr:ink mc:ink".to_owned()
+                        )));
+                }
+            }
+            assert_eq!(document.text(), "A\nsentinel\n");
+        };
+        for document in [&original, &Document::from_bytes(&pending).unwrap()] {
+            let revisions = document.story_revisions().unwrap();
+            assert_eq!(revisions.len(), 1, "real generated property revision");
+            assert_eq!(
+                revisions[0].kind(),
+                crate::revision::RevisionKind::RunPropertyChange
+            );
+            let current_main = document.package.get_part(&document.doc_part_name).unwrap();
+            let xml = std::str::from_utf8(current_main).unwrap();
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+            assert!(
+                !tree
+                    .elements
+                    .iter()
+                    .any(|element| element.word && matches!(element.local.as_str(), "ins" | "del"))
+            );
+            let changes = tree
+                .elements
+                .iter()
+                .enumerate()
+                .filter(|(_, element)| element.word && element.local == "rPrChange")
+                .collect::<Vec<_>>();
+            assert_eq!(changes.len(), 1);
+            let (change, element) = changes[0];
+            let owner = element.parent.unwrap();
+            assert!(tree.elements[owner].word && tree.elements[owner].local == "rPr");
+            let run = tree.elements[owner].parent.unwrap();
+            assert!(tree.elements[run].word && tree.elements[run].local == "r");
+            let scope = tree.source_scope(change);
+            let mut reader = Reader::from_str(&xml[element.start..element.open_end]);
+            let Event::Start(start) = reader.read_event().unwrap() else {
+                unreachable!()
+            };
+            let mut state = None;
+            let mut ignorable = None;
+            for attribute in start.attributes() {
+                let attribute = attribute.unwrap();
+                let key = std::str::from_utf8(attribute.key.as_ref()).unwrap();
+                let Some((prefix, local)) = key.split_once(':') else {
+                    continue;
+                };
+                let uri = scope
+                    .iter()
+                    .find(|(name, _)| name == prefix)
+                    .map(|(_, uri)| uri.as_str());
+                let value = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                    .unwrap()
+                    .into_owned();
+                if uri == Some("urn:rdocx:comparison:run-property-provenance:1") && local == "state"
+                {
+                    state = Some((prefix.to_owned(), value));
+                } else if uri == Some(oxml_core::xml::MC_NS) && local == "Ignorable" {
+                    ignorable = Some((prefix.to_owned(), value));
+                }
+            }
+            let (state_prefix, value) = state.expect("actual expanded generated state");
+            assert_eq!(
+                value, "prior-absent",
+                "qualified producer before collisions"
+            );
+            let (mc_prefix, tokens) = ignorable.expect("actual expanded local MC attribute");
+            inspect_opaque(document);
+            assert_ne!(state_prefix, "rdocxPr");
+            assert_ne!(mc_prefix, "mc");
+            assert!(
+                tokens
+                    .split_ascii_whitespace()
+                    .any(|token| token == state_prefix)
+            );
+            assert!(
+                element
+                    .namespace_declarations
+                    .iter()
+                    .any(|(prefix, uri)| prefix == &state_prefix
+                        && uri == "urn:rdocx:comparison:run-property-provenance:1")
+            );
+            assert!(
+                element
+                    .namespace_declarations
+                    .iter()
+                    .any(|(prefix, uri)| prefix == &mc_prefix && uri == oxml_core::xml::MC_NS)
+            );
+        }
+        for accept in [true, false] {
+            let mut result = Document::from_bytes(&pending).unwrap();
+            assert_eq!(
+                if accept {
+                    result.accept_all().unwrap()
+                } else {
+                    result.reject_all().unwrap()
+                },
+                1
+            );
+            inspect_opaque(&result);
+            let mut reopened = Document::from_bytes(&result.to_bytes().unwrap()).unwrap();
+            inspect_opaque(&reopened);
+            let BodyContent::Paragraph(paragraph) = reopened.document.body.content[0].as_ref()
+            else {
+                unreachable!()
+            };
+            assert_eq!(paragraph.runs[0].properties.is_some(), accept);
+            assert_eq!(
+                paragraph.runs[0]
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.bold),
+                accept.then_some(true)
+            );
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            assert!(
+                reopened
+                    .compare(
+                        &create(if accept { "<w:rPr><w:b/></w:rPr>" } else { "" }),
+                        "Ada",
+                        "2026-11-24T00:00:00Z"
+                    )
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(reopened.story_revisions().unwrap().is_empty());
+        }
+    }
+
+    fn fx386_property_document(properties: &str, text: &str) -> super::Document {
+        use super::*;
+        let mut document = Document::new();
+        document.package.set_part(&document.doc_part_name, format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r>{properties}<w:t>{text}</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p></w:body></w:document>"#
+        ).into_bytes());
+        Document::from_package(document.package).expect("F386 literal input admission")
+    }
+
+    fn fx386_assert_property_destination(
+        document: &super::Document,
+        expected_properties: &str,
+        expected_some: bool,
+        text: &str,
+    ) {
+        use super::*;
+        let xml = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        let (body, bindings) = main_body_source(xml.as_bytes()).unwrap();
+        let body_start = xml[..body.start].rfind('<').unwrap();
+        let body_end = body.end + xml[body.end..].find('>').unwrap() + 1;
+        let body_xml = source_child(xml, body_start..body_end).unwrap();
+        let paragraphs = direct_word_element_spans_in_scope(&body_xml, "p", &bindings).unwrap();
+        assert_eq!(
+            paragraphs.len(),
+            2,
+            "actual first physical paragraph and unchanged neighbor"
+        );
+        let paragraph = source_child(&body_xml, paragraphs[0].clone()).unwrap();
+        let runs = direct_word_element_spans(&paragraph, "r").unwrap();
+        assert_eq!(runs.len(), 1, "one actual direct resolved run");
+        let run = source_child(&paragraph, runs[0].clone()).unwrap();
+        let raw = direct_property(&run, "rPr").unwrap();
+        assert_eq!(
+            raw.is_some(),
+            !expected_properties.is_empty(),
+            "literal raw property presence: {run}"
+        );
+        if let Some(actual) = raw {
+            assert_eq!(
+                element_opening(&actual).unwrap().1,
+                element_opening(expected_properties).unwrap().1,
+                "actual Empty versus paired property form: {actual}"
+            );
+        }
+        let BodyContent::Paragraph(actual) = document.document.body.content[0].as_ref() else {
+            panic!("actual typed paragraph")
+        };
+        assert_eq!(actual.runs.len(), 1);
+        assert_eq!(
+            actual.runs[0].properties.is_some(),
+            expected_some,
+            "actual model None versus Some: {:?}",
+            actual.runs[0].properties
+        );
+        let target = fx386_property_document(expected_properties, text);
+        let BodyContent::Paragraph(expected) = target.document.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        assert_eq!(
+            actual.runs[0].properties, expected.runs[0].properties,
+            "literal expected supported property model"
+        );
+        assert_eq!(document.text(), format!("{text}\nsentinel\n"));
+        assert!(xml.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#),"unchanged paired-empty/opaque neighbor must stay exact");
+    }
+
+    fn fx386_property_lifecycle(
+        properties: [(&str, bool); 2],
+        texts: [&str; 2],
+        accept_first: bool,
+    ) {
+        use super::*;
+        for granularity in [
+            ComparisonGranularity::Run,
+            ComparisonGranularity::Word,
+            ComparisonGranularity::Character,
+        ] {
+            let mut original = fx386_property_document(properties[0].0, texts[0]);
+            let edited = fx386_property_document(properties[1].0, texts[1]);
+            fx386_assert_property_destination(
+                &original,
+                properties[0].0,
+                properties[0].1,
+                texts[0],
+            );
+            fx386_assert_property_destination(&edited, properties[1].0, properties[1].1, texts[1]);
+            let options = ComparisonOptions {
+                granularity,
+                ..Default::default()
+            };
+            let diagnostics = original
+                .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                .expect("qualified current-Base F386 comparison");
+            assert!(
+                diagnostics.is_empty(),
+                "simple supported property cases have no opaque-format diagnostic: {diagnostics:?}"
+            );
+            let revisions = original.story_revisions().unwrap();
+            if texts[0] == texts[1] {
+                assert_eq!(
+                    revisions.len(),
+                    1,
+                    "one real property change, not empty diagnostics alone"
+                );
+                assert_eq!(
+                    revisions[0].kind(),
+                    crate::revision::RevisionKind::RunPropertyChange
+                );
+            } else {
+                assert_eq!(
+                    revisions
+                        .iter()
+                        .map(|revision| revision.kind())
+                        .collect::<Vec<_>>(),
+                    [
+                        crate::revision::RevisionKind::Deletion,
+                        crate::revision::RevisionKind::Insertion
+                    ]
+                );
+            }
+            let count = revisions.len();
+            let pending_bytes = original.to_bytes().unwrap();
+            let pending = Document::from_bytes(&pending_bytes).unwrap();
+            assert_eq!(
+                pending.story_revisions().unwrap().len(),
+                count,
+                "pending save/reopen preserves actual revisions"
+            );
+            for accept in [accept_first, !accept_first] {
+                let mut resolved = Document::from_bytes(&pending_bytes).unwrap();
+                let selected = if accept {
+                    resolved.accept_all().unwrap()
+                } else {
+                    resolved.reject_all().unwrap()
+                };
+                assert_eq!(selected, count);
+                assert!(resolved.story_revisions().unwrap().is_empty());
+                let destination = usize::from(accept);
+                fx386_assert_property_destination(
+                    &resolved,
+                    properties[destination].0,
+                    properties[destination].1,
+                    texts[destination],
+                );
+                let mut reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                fx386_assert_property_destination(
+                    &reopened,
+                    properties[destination].0,
+                    properties[destination].1,
+                    texts[destination],
+                );
+                let target = fx386_property_document(properties[destination].0, texts[destination]);
+                assert!(
+                    reopened
+                        .compare_with_options(&target, "Ada", "2026-11-24T00:00:00Z", &options)
+                        .unwrap()
+                        .is_empty()
+                );
+                assert!(
+                    reopened.story_revisions().unwrap().is_empty(),
+                    "second compare has zero actual revisions"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn resolved_generated_run_properties_do_not_invent_empty_destination() {
+        fx386_property_lifecycle(
+            [("<w:rPr><w:b/></w:rPr>", true), ("", false)],
+            ["A", "B"],
+            true,
+        );
+    }
+    #[test]
+    fn resolved_pure_property_change_restores_absent_current() {
+        fx386_property_lifecycle(
+            [("<w:rPr><w:b/></w:rPr>", true), ("", false)],
+            ["A", "A"],
+            true,
+        );
+    }
+    #[test]
+    fn resolved_text_change_restores_self_closing_current() {
+        fx386_property_lifecycle(
+            [("<w:rPr><w:b/></w:rPr>", true), ("<w:rPr/>", false)],
+            ["A", "B"],
+            true,
+        );
+    }
+    #[test]
+    fn resolved_property_change_restores_self_closing_current() {
+        fx386_property_lifecycle(
+            [("<w:rPr><w:b/></w:rPr>", true), ("<w:rPr/>", false)],
+            ["A", "A"],
+            true,
+        );
+    }
+    #[test]
+    fn rejected_generated_run_properties_restore_exact_presence() {
+        fx386_property_lifecycle(
+            [("", false), ("<w:rPr><w:b/></w:rPr>", true)],
+            ["A", "A"],
+            false,
+        );
+    }
+    #[test]
+    fn rejected_imported_empty_property_keeps_self_closing_prior() {
+        fx386_property_lifecycle(
+            [("<w:rPr/>", false), ("<w:rPr><w:b/></w:rPr>", true)],
+            ["A", "A"],
+            false,
+        );
+    }
+    #[test]
+    fn resolved_paired_empty_properties_remain_paired() {
+        fx386_property_lifecycle(
+            [("<w:rPr><w:b/></w:rPr>", true), ("<w:rPr></w:rPr>", true)],
+            ["A", "A"],
+            true,
+        );
+    }
+    #[test]
+    fn resolved_whitespace_empty_properties_remain_paired() {
+        fx386_property_lifecycle(
+            [
+                ("<w:rPr><w:b/></w:rPr>", true),
+                ("<w:rPr> \n </w:rPr>", true),
+            ],
+            ["A", "A"],
+            true,
+        );
+    }
+    #[test]
+    fn rejected_paired_empty_properties_remain_paired() {
+        fx386_property_lifecycle(
+            [("<w:rPr></w:rPr>", true), ("<w:rPr><w:b/></w:rPr>", true)],
+            ["A", "A"],
+            false,
+        );
+    }
+    #[test]
+    fn absence_to_paired_properties_preserves_actual_option() {
+        fx386_property_lifecycle([("", false), ("<w:rPr></w:rPr>", true)], ["A", "A"], true);
+    }
+    #[test]
+    fn paired_to_self_closing_properties_preserves_projection() {
+        fx386_property_lifecycle(
+            [("<w:rPr></w:rPr>", true), ("<w:rPr/>", false)],
+            ["A", "A"],
+            true,
+        );
+    }
+    #[test]
+    fn self_closing_to_paired_properties_preserves_projection() {
+        fx386_property_lifecycle(
+            [("<w:rPr/>", false), ("<w:rPr></w:rPr>", true)],
+            ["A", "A"],
+            true,
+        );
+    }
+
+    #[test]
     fn source_text_fragment_accepts_qualified_reference_sequences() {
         use super::*;
         let context = vec![("xmlns:q".into(), W_NS.into())];
@@ -25561,6 +27611,7 @@ mod tests {
             &generated,
             "",
             [&source, &source],
+            &source,
             &content,
             &[],
             &selected,

@@ -3285,6 +3285,23 @@ with mutually exclusive id, exact-author, or paired date selectors. An omitted
 selector resolves all modeled revisions. Python and WASM continue to preserve
 the resulting document when they save it.
 
+Generated physical run-property changes preserve the distinct resolved
+absent, self-closing and paired-empty property states through pending save and
+reopen. The private versioned `run-property-provenance:1` state attribute carries
+only `prior-absent`, `current-absent` or `current-self-closing`. It adds no public
+method, argument or model field. Resolution validates that attribute only on a
+selected qualified physical owner, after existing prior, descendant and retained
+source checks. Unselected malformed content, unmarked legacy changes and foreign
+or unknown-version lookalikes retain their existing behavior. A selected owned
+malformed envelope or contradictory retained payload refuses atomically.
+Unsupported current-property source remains with its selected retained shell,
+independently of edited supported formatting and content-source selection.
+The existing formatting-difference diagnostic is returned once at a successful
+non-delegated paired publication when its existing unsupported-property predicate
+matches. Ignore policies and early field delegation keep their existing reports.
+These serialized-output semantics require behavioral compatibility review and
+actual Word retention qualification, separately from unchanged public signatures.
+
 Native callers generate tracked changes with `Document::compare`, supplying an
 edited document, author, and RFC 3339 timestamp. The additive
 `ComparisonDiagnostic` value reports stable locations and messages for

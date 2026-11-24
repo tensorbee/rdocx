@@ -1903,3 +1903,278 @@ def test_comparison_reference_leaves_preserve_public_destinations(tmp_path, gran
         assert reopened.revisions == ()
         assert reopened.to_bytes() == before_noop
         assert held_noop.text == held_noop_run.text == "unchanged sentinel"
+
+
+@pytest.mark.parametrize("granularity", ["run", "word", "character"])
+@pytest.mark.parametrize("left,right,before,after", [
+    ('<w:rPr><w:b/></w:rPr>', '', 'A', 'A'),
+    ('<w:rPr><w:b/></w:rPr>', '<w:rPr/>', 'A', 'A'),
+    ('<w:rPr><w:b/></w:rPr>', '<w:rPr></w:rPr>', 'A', 'A'),
+    ('', '<w:rPr><w:b/></w:rPr>', 'A', 'A'),
+    ('<w:rPr/>', '<w:rPr><w:b/></w:rPr>', 'A', 'A'),
+    ('<w:rPr></w:rPr>', '<w:rPr><w:b/></w:rPr>', 'A', 'A'),
+    ('<w:rPr><w:b/></w:rPr>', '', 'A', 'B'),
+])
+def test_comparison_run_property_presence_lifecycle(tmp_path, granularity, left, right, before, after):
+    import re
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    w = '{' + word + '}'
+    paths = [tmp_path / 'property-original.docx', tmp_path / 'property-edited.docx']
+    for path, properties, text in zip(paths, [left, right], [before, after]):
+        base = rdocx.Document()
+        base.add_paragraph(text)
+        base.save(path)
+        with zipfile.ZipFile(path) as package:
+            members = [(entry, package.read(entry)) for entry in package.infolist()]
+        main = (f'<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}'
+                f'<w:t>{text}</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr>'
+                '<w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/>'
+                '</w:r></w:p></w:body></w:document>').encode()
+        with zipfile.ZipFile(path, 'w') as package:
+            for entry, data in members:
+                package.writestr(entry, main if entry.filename == 'word/document.xml' else data)
+
+    def observe_saved(document, properties, text):
+        assert [paragraph.text for paragraph in document.paragraphs] == [text, 'sentinel']
+        assert document.paragraphs[0].runs[0].bold is (True if '<w:b/>' in properties else None)
+        saved = document.to_bytes()
+        with zipfile.ZipFile(io.BytesIO(saved)) as package:
+            xml = package.read('word/document.xml')
+        root = ET.fromstring(xml)
+        paragraphs = root.findall(w + 'body/' + w + 'p')
+        assert len(paragraphs) == 2
+        run = paragraphs[0].find(w + 'r')
+        assert run is not None
+        actual = run.find(w + 'rPr')
+        assert (actual is not None) == bool(properties)
+        # These literal fixtures and retained owners use the canonical w QName.
+        # Restrict lexical shape observation to the actual first paragraph.
+        physical = re.search(rb'<w:p(?:\s[^>]*)?>.*?</w:p>', xml, re.S)
+        assert physical is not None
+        opening = re.search(rb'<w:rPr(?=[\s/>])[^>]*>', physical.group())
+        assert (opening is not None) == bool(properties)
+        if properties:
+            assert opening.group().endswith(b'/>') == properties.endswith('/>')
+        sentinel = b'<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>'
+        assert sentinel in xml
+        return saved
+
+    redline = rdocx.Document(paths[0])
+    donor = rdocx.Document(paths[1])
+    observe_saved(redline, left, before)
+    observe_saved(donor, right, after)
+    held = redline.paragraphs[1]
+    held_run = held.runs[0]
+    donor_held = donor.paragraphs[1]
+    unchanged = redline.to_bytes()
+    assert redline.compare(rdocx.Document(paths[0]), 'Ada', '2026-11-24T00:00:00Z', granularity=granularity) == ()
+    assert redline.to_bytes() == unchanged
+    assert held.text == held_run.text == 'sentinel'
+    assert redline.compare(donor, 'Ada', '2026-11-24T00:00:00Z', granularity=granularity) == ()
+    assert len(redline.revisions) == (1 if before == after else 2)
+    assert donor_held.text == 'sentinel'
+    with pytest.raises(rdocx.StaleElementError, match=r'Document\.compare'):
+        _ = held.text
+    with pytest.raises(rdocx.StaleElementError, match=r'Document\.compare'):
+        _ = held_run.text
+    pending = redline.to_bytes()
+    assert len(rdocx.Document.from_bytes(pending).revisions) == len(redline.revisions)
+    for accept, properties, text, destination in [(True, right, after, paths[1]), (False, left, before, paths[0])]:
+        resolved = rdocx.Document.from_bytes(pending)
+        held_resolution = resolved.paragraphs[1]
+        count = resolved.accept_all() if accept else resolved.reject_all()
+        assert count == (1 if before == after else 2)
+        assert resolved.revisions == ()
+        with pytest.raises(rdocx.StaleElementError, match=r'Document\.(accept_all|reject_all)'):
+            _ = held_resolution.text
+        saved = observe_saved(resolved, properties, text)
+        reopened = rdocx.Document.from_bytes(saved)
+        observe_saved(reopened, properties, text)
+        assert reopened.revisions == ()
+        held_noop = reopened.paragraphs[1]
+        assert reopened.compare(rdocx.Document(destination), 'Ada', '2026-11-24T00:00:00Z', granularity=granularity) == ()
+        assert reopened.revisions == ()
+        assert held_noop.text == 'sentinel'
+
+
+@pytest.mark.parametrize('destination', ['', '<w:rPr/>'])
+def test_comparison_property_source_refusal_preserves_real_handles(tmp_path, destination):
+    import rdocx
+
+    word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    original_properties = '<w:rPr xmlns:x="urn:kept" x:stamp="kept"><w:b/><x:opaque x:kept="literal"/></w:rPr>'
+    paths = [tmp_path / 'opaque-original.docx', tmp_path / 'empty-edited.docx']
+    for path, properties in zip(paths, [original_properties, destination]):
+        base = rdocx.Document()
+        base.add_paragraph('A')
+        base.add_paragraph('sentinel')
+        base.save(path)
+        with zipfile.ZipFile(path) as package:
+            members = [(entry, package.read(entry)) for entry in package.infolist()]
+        main = (f'<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}'
+                '<w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>sentinel</w:t>'
+                '</w:r></w:p></w:body></w:document>').encode()
+        with zipfile.ZipFile(path, 'w') as package:
+            for entry, data in members:
+                package.writestr(entry, main if entry.filename == 'word/document.xml' else data)
+    original = rdocx.Document(paths[0])
+    edited = rdocx.Document(paths[1])
+    held = original.paragraphs[0]
+    held_run = held.runs[0]
+    sentinel = original.paragraphs[1]
+    donor_held = edited.paragraphs[0]
+    assert held_run.bold is True
+    before = original.to_bytes()
+    donor_before = edited.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match='run-property destination shape conflicts'):
+        original.compare(edited, 'Ada', '2026-11-24T00:00:00Z')
+    assert original.to_bytes() == before
+    assert edited.to_bytes() == donor_before
+    assert original.revisions == edited.revisions == ()
+    assert held.text == held_run.text == donor_held.text == 'A'
+    assert held_run.bold is True
+    assert sentinel.text == 'sentinel'
+    assert original.compare(rdocx.Document(paths[0]), 'Ada', '2026-11-24T00:00:00Z') == ()
+    assert held.text == held_run.text == 'A'
+    assert held_run.bold is True
+
+
+def test_opaque_numbering_deletion_keeps_real_handles_on_zero_selection(tmp_path):
+    import rdocx
+
+    path = tmp_path / 'opaque-numbering.docx'
+    base = rdocx.Document()
+    base.add_paragraph('A')
+    base.add_paragraph('sentinel')
+    base.save(path)
+    with zipfile.ZipFile(path) as package:
+        members = [(entry, package.read(entry)) for entry in package.infolist()]
+    main = (b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            b'<w:p><w:pPr><w:numPr><w:del xmlns:q="urn:rdocx:comparison:run-property-provenance:1" '
+            b'q:state="both" w:id="17" w:author="Ada"><q:retained q:token="literal"/>'
+            b'</w:del></w:numPr></w:pPr><w:r><w:t>A</w:t></w:r></w:p>'
+            b'<w:p><w:r><w:t>sentinel</w:t></w:r></w:p></w:body></w:document>')
+    with zipfile.ZipFile(path, 'w') as package:
+        for entry, data in members:
+            package.writestr(entry, main if entry.filename == 'word/document.xml' else data)
+    document = rdocx.Document(path)
+    held = document.paragraphs[0]
+    held_run = held.runs[0]
+    sentinel = document.paragraphs[1]
+    before = document.to_bytes()
+    assert document.revisions == ()
+    for action in [document.accept_all, document.reject_all]:
+        assert action() == 0
+        assert document.to_bytes() == before
+        assert document.revisions == ()
+        assert held.text == held_run.text == 'A'
+        assert held_run.bold is None
+        assert sentinel.text == 'sentinel'
+
+
+@pytest.mark.parametrize('granularity', ['run', 'word', 'character'])
+def test_mixed_property_sources_keep_public_projected_destinations(tmp_path, granularity):
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    w = '{' + word + '}'
+    left = '<w:rPr xmlns:x="urn:left" x:stamp="left"><w:b/><x:opaque x:kept="left"/></w:rPr>'
+    right = '<w:rPr xmlns:y="urn:right" y:stamp="right"><w:i/><y:opaque y:kept="right"/></w:rPr>'
+    projected = '<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i/><x:opaque x:kept="left"/></w:rPr>'
+    paths = [tmp_path / name for name in ['mixed-original.docx', 'mixed-edited.docx', 'mixed-projected.docx']]
+    for path, properties in zip(paths, [left, right, projected]):
+        base = rdocx.Document()
+        base.add_paragraph('A')
+        base.save(path)
+        with zipfile.ZipFile(path) as package:
+            members = [(entry, package.read(entry)) for entry in package.infolist()]
+        main = (f'<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}'
+                '<w:t>A</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t>'
+                '<x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p></w:body></w:document>').encode()
+        with zipfile.ZipFile(path, 'w') as package:
+            for entry, data in members:
+                package.writestr(entry, main if entry.filename == 'word/document.xml' else data)
+
+    def observe(data, pending, accepted):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            xml = package.read('word/document.xml')
+        root = ET.fromstring(xml)
+        paragraphs = root.findall(w + 'body/' + w + 'p')
+        assert len(paragraphs) == 2
+        runs = paragraphs[0].findall(w + 'r')
+        assert len(runs) == 1
+        current = runs[0].find(w + 'rPr')
+        assert current is not None
+        assert current.get('{urn:left}stamp') == 'left'
+        opaque = current.findall('{urn:left}opaque')
+        assert len(opaque) == 1 and opaque[0].get('{urn:left}kept') == 'left'
+        for node in current.iter():
+            assert not node.tag.startswith('{urn:right}')
+            assert all(not key.startswith('{urn:right}') for key in node.attrib)
+        italic = pending or accepted
+        assert (current.find(w + 'i') is not None) == italic
+        assert (current.find(w + 'b') is not None) == (not italic)
+        changes = current.findall(w + 'rPrChange')
+        assert len(changes) == int(pending)
+        if pending:
+            prior = changes[0].find(w + 'rPr')
+            assert prior is not None
+            assert prior.get('{urn:left}stamp') == 'left'
+            assert prior.find(w + 'b') is not None and prior.find(w + 'i') is None
+            prior_opaque = prior.findall('{urn:left}opaque')
+            assert len(prior_opaque) == 1 and prior_opaque[0].get('{urn:left}kept') == 'left'
+        # This same-text fixture has no unmatched inserted owners. Restrict the
+        # lexical namespace check to its actual physical property subtree.
+        first_paragraph = re.search(rb'<w:p(?:\s[^>]*)?>.*?</w:p>', xml, re.S).group()
+        property_source = re.search(rb'<w:rPr(?=[\s>]).*</w:rPr>', first_paragraph, re.S).group()
+        assert b'urn:right' not in property_source and b'y:opaque' not in property_source
+        assert property_source.count(b'<x:opaque x:kept="left"/>') == (2 if pending else 1)
+        sentinel = b'<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>'
+        assert sentinel in xml
+        reopened = rdocx.Document.from_bytes(data)
+        assert [paragraph.text for paragraph in reopened.paragraphs] == ['A', 'sentinel']
+        assert reopened.paragraphs[0].runs[0].italic is (True if italic else None)
+        assert reopened.paragraphs[0].runs[0].bold is (None if italic else True)
+
+    original = rdocx.Document(paths[0])
+    edited = rdocx.Document(paths[1])
+    held = original.paragraphs[1]
+    held_run = held.runs[0]
+    donor_held = edited.paragraphs[0]
+    donor_bytes = edited.to_bytes()
+    unchanged = original.to_bytes()
+    assert original.compare(rdocx.Document(paths[0]), 'Ada', '2026-11-24T00:00:00Z', granularity=granularity) == ()
+    assert original.to_bytes() == unchanged and held.text == held_run.text == 'sentinel'
+    diagnostics = original.compare(edited, 'Ada', '2026-11-24T00:00:00Z', granularity=granularity)
+    assert diagnostics
+    assert all(item.message == 'formatting differs and the original formatting was retained' for item in diagnostics)
+    assert len(original.revisions) == 1
+    assert edited.to_bytes() == donor_bytes and donor_held.text == 'A'
+    with pytest.raises(rdocx.StaleElementError, match=r'Document\.compare'):
+        _ = held.text
+    with pytest.raises(rdocx.StaleElementError, match=r'Document\.compare'):
+        _ = held_run.text
+    pending = original.to_bytes()
+    (tmp_path / 'mixed-pending.docx').write_bytes(pending)
+    observe(pending, True, True)
+    observe(rdocx.Document.from_bytes(pending).to_bytes(), True, True)
+    for accepted, destination in [(True, paths[2]), (False, paths[0])]:
+        result = rdocx.Document.from_bytes(pending)
+        held_resolution = result.paragraphs[1]
+        count = result.accept_all() if accepted else result.reject_all()
+        assert count == 1 and result.revisions == ()
+        with pytest.raises(rdocx.StaleElementError, match=r'Document\.(accept_all|reject_all)'):
+            _ = held_resolution.text
+        data = result.to_bytes()
+        observe(data, False, accepted)
+        output = tmp_path / ('mixed-accepted.docx' if accepted else 'mixed-rejected.docx')
+        output.write_bytes(data)
+        reopened = rdocx.Document(output)
+        observe(reopened.to_bytes(), False, accepted)
+        held_noop = reopened.paragraphs[1]
+        assert reopened.compare(rdocx.Document(destination), 'Ada', '2026-11-24T00:00:00Z', granularity=granularity) == ()
+        assert reopened.revisions == () and held_noop.text == 'sentinel'

@@ -10564,3 +10564,459 @@ fn compare_reference_leaves_keep_both_destinations() {
         }
     }
 }
+
+#[test]
+fn compare_run_property_presence_survives_cli_resolution() {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use rdocx_oxml::document::{BodyContent, CT_Document};
+
+    let word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let temp = TempWorkspace::new("comparison-property-presence");
+    let observe = |path: &Path, properties: &str, some: bool, text: &str| {
+        let xml = package_part_text(path, "/word/document.xml");
+        let model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let BodyContent::Paragraph(paragraph) = model.body.content[0].as_ref() else {
+            panic!("first actual paragraph");
+        };
+        assert_eq!(paragraph.runs.len(), 1);
+        assert_eq!(paragraph.runs[0].properties.is_some(), some);
+        assert_eq!(
+            paragraph.runs[0]
+                .properties
+                .as_ref()
+                .and_then(|item| item.bold),
+            properties.contains("<w:b/>").then_some(true)
+        );
+        let mut reader = quick_xml::NsReader::from_str(&xml);
+        let mut depth = 0;
+        let mut paragraph_count = 0;
+        let mut actual = Vec::new();
+        loop {
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let qualified =
+                matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == word.as_bytes());
+            match event {
+                Event::Start(start) => {
+                    if depth == 2 && qualified && start.local_name().as_ref() == b"p" {
+                        paragraph_count += 1;
+                    }
+                    if depth == 4
+                        && paragraph_count == 1
+                        && qualified
+                        && start.local_name().as_ref() == b"rPr"
+                    {
+                        actual.push(false);
+                    }
+                    depth += 1;
+                }
+                Event::Empty(start) => {
+                    if depth == 4
+                        && paragraph_count == 1
+                        && qualified
+                        && start.local_name().as_ref() == b"rPr"
+                    {
+                        actual.push(true);
+                    }
+                }
+                Event::End(_) => depth -= 1,
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(paragraph_count, 2);
+        assert_eq!(
+            actual,
+            if properties.is_empty() {
+                Vec::new()
+            } else {
+                vec![properties.ends_with("/>")]
+            }
+        );
+        assert!(xml.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#));
+        let reopened = Document::open(path).unwrap();
+        assert_eq!(reopened.text(), format!("{text}\nsentinel\n"));
+        assert!(reopened.story_revisions().unwrap().is_empty());
+    };
+    for (case, left, left_some, right, right_some, before, after) in [
+        (0, "<w:rPr><w:b/></w:rPr>", true, "", false, "A", "A"),
+        (
+            1,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "<w:rPr/>",
+            false,
+            "A",
+            "A",
+        ),
+        (
+            2,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "<w:rPr></w:rPr>",
+            true,
+            "A",
+            "A",
+        ),
+        (3, "", false, "<w:rPr><w:b/></w:rPr>", true, "A", "A"),
+        (
+            4,
+            "<w:rPr/>",
+            false,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "A",
+            "A",
+        ),
+        (
+            5,
+            "<w:rPr></w:rPr>",
+            true,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "A",
+            "A",
+        ),
+        (6, "<w:rPr><w:b/></w:rPr>", true, "", false, "A", "B"),
+    ] {
+        let original = temp.path.join(format!("original-{case}.docx"));
+        let edited = temp.path.join(format!("edited-{case}.docx"));
+        for (path, properties, text) in [(&original, left, before), (&edited, right, after)] {
+            write_document(path, &[text, "sentinel"]);
+            let mut package = OpcPackage::open(path).unwrap();
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}<w:t>{text}</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p></w:body></w:document>"#).into_bytes());
+            package.save(path).unwrap();
+        }
+        observe(&original, left, left_some, before);
+        observe(&edited, right, right_some, after);
+        for mode in ["run", "word", "character"] {
+            let pending = temp.path.join(format!("pending-{case}-{mode}.docx"));
+            let record = compare_record(&original, &edited, &pending, &["--granularity", mode]);
+            let expected_count = if before == after { 1 } else { 2 };
+            assert_eq!(record["revisions"], expected_count);
+            assert!(record["diagnostics"].as_array().unwrap().is_empty());
+            let list = cli(&["revision", "list", path_text(&pending), "--json"]);
+            assert_success(&list, "F386 actual pending revisions");
+            let list: Value = serde_json::from_slice(&list.stdout).unwrap();
+            assert_eq!(
+                list["revisions"].as_array().unwrap().len(),
+                expected_count as usize
+            );
+            for (action, properties, some, text, destination) in [
+                ("accept", right, right_some, after, &edited),
+                ("reject", left, left_some, before, &original),
+            ] {
+                let resolved = temp.path.join(format!("{action}-{case}-{mode}.docx"));
+                let result = cli(&[
+                    "revision",
+                    action,
+                    path_text(&pending),
+                    "--output",
+                    path_text(&resolved),
+                    "--json",
+                ]);
+                assert_success(&result, "F386 actual resolution");
+                let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+                assert_eq!(result["resolved"], expected_count);
+                observe(&resolved, properties, some, text);
+                let second = temp
+                    .path
+                    .join(format!("second-{action}-{case}-{mode}.docx"));
+                let repeated =
+                    compare_record(&resolved, destination, &second, &["--granularity", mode]);
+                assert_eq!(repeated["revisions"], 0);
+                assert!(repeated["diagnostics"].as_array().unwrap().is_empty());
+                observe(&second, properties, some, text);
+            }
+        }
+    }
+}
+
+#[test]
+fn compare_property_source_refusal_preserves_cli_files() {
+    let temp = TempWorkspace::new("comparison-property-refusal");
+    let original = temp.path.join("original.docx");
+    let edited = temp.path.join("edited.docx");
+    let output = temp.path.join("refused.docx");
+    for destination in ["", "<w:rPr/>"] {
+        for (path, properties) in [
+            (
+                &original,
+                r#"<w:rPr xmlns:x="urn:kept" x:stamp="kept"><w:b/><x:opaque x:kept="literal"/></w:rPr>"#,
+            ),
+            (&edited, destination),
+        ] {
+            write_document(path, &["A", "sentinel"]);
+            let mut package = OpcPackage::open(path).unwrap();
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r>{properties}<w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>sentinel</w:t></w:r></w:p></w:body></w:document>"#).into_bytes());
+            package.save(path).unwrap();
+        }
+        let original_bytes = fs::read(&original).unwrap();
+        let edited_bytes = fs::read(&edited).unwrap();
+        fs::write(&output, b"existing output sentinel").unwrap();
+        let result = cli(&[
+            "compare",
+            path_text(&original),
+            path_text(&edited),
+            "--author",
+            "Reviewer",
+            "--timestamp",
+            COMPARE_TIMESTAMP,
+            "--output",
+            path_text(&output),
+            "--json",
+        ]);
+        assert_eq!(result.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&result.stderr)
+                .contains("run-property destination shape conflicts")
+        );
+        assert_eq!(fs::read(&original).unwrap(), original_bytes);
+        assert_eq!(fs::read(&edited).unwrap(), edited_bytes);
+        assert_eq!(fs::read(&output).unwrap(), b"existing output sentinel");
+        assert!(
+            Document::open(&original)
+                .unwrap()
+                .story_revisions()
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            Document::open(&edited)
+                .unwrap()
+                .story_revisions()
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn mixed_property_sources_keep_cli_projected_destinations() {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use rdocx_oxml::document::{BodyContent, CT_Document};
+    let word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let temp = TempWorkspace::new("comparison-mixed-properties");
+    let original = temp.path.join("original.docx");
+    let edited = temp.path.join("edited.docx");
+    let projected = temp.path.join("projected.docx");
+    let left =
+        r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:b/><x:opaque x:kept="left"/></w:rPr>"#;
+    let right =
+        r#"<w:rPr xmlns:y="urn:right" y:stamp="right"><w:i/><y:opaque y:kept="right"/></w:rPr>"#;
+    let target =
+        r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i/><x:opaque x:kept="left"/></w:rPr>"#;
+    for (path, properties) in [(&original, left), (&edited, right), (&projected, target)] {
+        write_document(path, &["A", "sentinel"]);
+        let mut package = OpcPackage::open(path).unwrap();
+        package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}<w:t>A</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p></w:body></w:document>"#).into_bytes());
+        package.save(path).unwrap();
+    }
+    let observe = |path: &Path, pending: bool, accepted: bool| {
+        let xml = package_part_text(path, "/word/document.xml");
+        let mut reader = quick_xml::NsReader::from_str(&xml);
+        let mut depth = 0;
+        let mut paragraphs = 0;
+        let mut property_start = None;
+        let mut property = None;
+        let mut current_stamp = 0;
+        let mut prior_stamp = 0;
+        let mut current_opaque = 0;
+        let mut prior_opaque = 0;
+        let mut current_bold = 0;
+        let mut current_italic = 0;
+        let mut prior_bold = 0;
+        let mut prior_italic = 0;
+        let mut changes = 0;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let uri = match namespace {
+                ResolveResult::Bound(Namespace(uri)) => {
+                    Some(std::str::from_utf8(uri).unwrap().to_owned())
+                }
+                _ => None,
+            };
+            let empty = matches!(event, Event::Empty(_));
+            match event {
+                Event::Start(start) | Event::Empty(start) => {
+                    let local = start.local_name();
+                    let local = local.as_ref();
+                    if depth == 2 && uri.as_deref() == Some(word) && local == b"p" {
+                        paragraphs += 1;
+                    }
+                    if paragraphs == 1 {
+                        if depth == 4 && uri.as_deref() == Some(word) && local == b"rPr" {
+                            property_start = Some(before);
+                        }
+                        if uri.as_deref() == Some(word) && local == b"rPr" && matches!(depth, 4 | 6)
+                        {
+                            for attribute in start.attributes() {
+                                let attribute = attribute.unwrap();
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == b"urn:left")
+                                    && local.as_ref() == b"stamp"
+                                {
+                                    assert_eq!(
+                                        attribute
+                                            .decoded_and_normalized_value(
+                                                quick_xml::XmlVersion::Implicit1_0,
+                                                start.decoder()
+                                            )
+                                            .unwrap(),
+                                        "left"
+                                    );
+                                    if depth == 4 {
+                                        current_stamp += 1;
+                                    } else {
+                                        prior_stamp += 1;
+                                    }
+                                }
+                            }
+                        }
+                        if uri.as_deref() == Some("urn:left") && local == b"opaque" {
+                            if depth == 5 {
+                                current_opaque += 1;
+                            } else if depth == 7 {
+                                prior_opaque += 1;
+                            }
+                        }
+                        if uri.as_deref() == Some(word) {
+                            match (depth, local) {
+                                (5, b"b") => current_bold += 1,
+                                (5, b"i") => current_italic += 1,
+                                (7, b"b") => prior_bold += 1,
+                                (7, b"i") => prior_italic += 1,
+                                (5, b"rPrChange") => changes += 1,
+                                _ => {}
+                            }
+                        }
+                    }
+                    if !empty {
+                        depth += 1;
+                    }
+                }
+                Event::End(end) => {
+                    if depth == 5
+                        && paragraphs == 1
+                        && uri.as_deref() == Some(word)
+                        && end.local_name().as_ref() == b"rPr"
+                    {
+                        property = Some(property_start.unwrap()..reader.buffer_position() as usize);
+                    }
+                    depth -= 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(paragraphs, 2);
+        assert_eq!(
+            (
+                current_stamp,
+                prior_stamp,
+                current_opaque,
+                prior_opaque,
+                changes
+            ),
+            (
+                1,
+                usize::from(pending),
+                1,
+                usize::from(pending),
+                usize::from(pending)
+            )
+        );
+        let italic = pending || accepted;
+        assert_eq!(
+            (current_bold, current_italic, prior_bold, prior_italic),
+            (
+                usize::from(!italic),
+                usize::from(italic),
+                usize::from(pending),
+                0
+            )
+        );
+        let property = &xml[property.unwrap()];
+        assert!(
+            !property.contains("urn:right")
+                && !property.contains("y:opaque")
+                && !property.contains("y:stamp")
+        );
+        assert_eq!(
+            property.matches(r#"<x:opaque x:kept="left"/>"#).count(),
+            if pending { 2 } else { 1 }
+        );
+        assert!(xml.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#));
+        let model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let BodyContent::Paragraph(paragraph) = model.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        let properties = paragraph.runs[0].properties.as_ref().unwrap();
+        assert_eq!(properties.bold, (!italic).then_some(true));
+        assert_eq!(properties.italic, italic.then_some(true));
+        assert_eq!(Document::open(path).unwrap().text(), "A\nsentinel\n");
+    };
+    let original_bytes = fs::read(&original).unwrap();
+    let edited_bytes = fs::read(&edited).unwrap();
+    for mode in ["run", "word", "character"] {
+        let pending = temp.path.join(format!("pending-{mode}.docx"));
+        let record = compare_record(&original, &edited, &pending, &["--granularity", mode]);
+        assert_eq!(record["revisions"], 1);
+        let diagnostics = record["diagnostics"].as_array().unwrap();
+        assert!(!diagnostics.is_empty());
+        assert!(
+            diagnostics.iter().all(|item| item["message"]
+                == "formatting differs and the original formatting was retained")
+        );
+        assert_eq!(fs::read(&original).unwrap(), original_bytes);
+        assert_eq!(fs::read(&edited).unwrap(), edited_bytes);
+        observe(&pending, true, true);
+        let mut reopened = Document::open(&pending).unwrap();
+        let pending_reopen = temp.path.join(format!("pending-reopened-{mode}.docx"));
+        reopened.save(&pending_reopen).unwrap();
+        observe(&pending_reopen, true, true);
+        for (action, accepted, destination) in
+            [("accept", true, &projected), ("reject", false, &original)]
+        {
+            let result = temp.path.join(format!("{action}-{mode}.docx"));
+            let response = cli(&[
+                "revision",
+                action,
+                path_text(&pending_reopen),
+                "--output",
+                path_text(&result),
+                "--json",
+            ]);
+            assert_success(&response, "mixed literal property resolution");
+            let value: Value = serde_json::from_slice(&response.stdout).unwrap();
+            assert_eq!(value["resolved"], 1);
+            observe(&result, false, accepted);
+            assert!(
+                Document::open(&result)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+                    .is_empty()
+            );
+            let mut reopened = Document::open(&result).unwrap();
+            let saved = temp.path.join(format!("saved-{action}-{mode}.docx"));
+            reopened.save(&saved).unwrap();
+            observe(&saved, false, accepted);
+            let second = temp.path.join(format!("second-{action}-{mode}.docx"));
+            let record = compare_record(&saved, destination, &second, &["--granularity", mode]);
+            assert_eq!(record["revisions"], 0);
+            assert!(record["diagnostics"].as_array().unwrap().is_empty());
+            assert!(
+                Document::open(&second)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+                    .is_empty()
+            );
+            observe(&second, false, accepted);
+        }
+    }
+}

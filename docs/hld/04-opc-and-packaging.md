@@ -2118,8 +2118,30 @@ attributes survive. A changed unmodelled paragraph or table property reports
 a formatting diagnostic and retains the original bytes. Ignored main stories
 are excluded from acceptance and rejection postconditions after each staged
 revision resolution.
-Generated revisions use canonical `w`, `xml`, and `mc` prefixes in schema
-order, while reparse remains prefix tolerant. Source-span patching interleaves
+Run-property comparison keeps physical absence, an imported self-closing
+`w:rPr` with no modeled properties, and a paired empty `w:rPr` with explicit
+empty modeled properties distinct. The selected retained shell supplies
+unsupported root attributes, opaque children, QName and namespace obligations.
+The independent changed-property source supplies edited supported slots and
+actual property presence/form. A standalone inserted run retains its actual
+policy shell rather than acquiring a guessed original property owner.
+
+A generated physical run-property change may carry the private expanded
+attribute `{urn:rdocx:comparison:run-property-provenance:1}state`. Its only values
+are `prior-absent`, `current-absent` and `current-self-closing`. The attribute
+belongs to the sole direct qualified `w:rPrChange` in a physical run's qualified
+`w:rPr`, with one required prior value. Fresh local extension and MC bindings
+plus a local `mc:Ignorable` token avoid existing prefix collisions. Missing,
+foreign and unknown-version attributes retain legacy behavior. Only selected
+owned declarations are validated. Original prior/descendant/retained errors
+precede the new envelope and source-conflict checks, including directly consumed
+numbering markers. Absence or Empty restoration refuses a conflicting retained
+payload rather than dropping it. Unmarked paired-empty owners remain paired.
+Actual Word save retention is a separate qualification, since Ignorable does
+not guarantee that an external editor preserves the private attribute.
+
+Generated Word revision elements use canonical `w` names in schema order,
+while reparse remains prefix tolerant. Source-span patching interleaves
 changed owner bytes with the exact original gaps, preserving unowned
 whitespace, comments, processing instructions, foreign elements, prefix
 bindings, raw property children, and relationship targets. Nested text-box

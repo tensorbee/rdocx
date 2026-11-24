@@ -5086,6 +5086,23 @@ controls use independently opened inputs, inspect actual revisions, resolve both
 destinations, reopen them and verify a second comparison creates no revisions.
 Native, installed Python and CLI observations remain separate qualification.
 
+Run-property lifecycle controls distinguish literal absence, actual Empty XML
+with modeled None, and paired or whitespace-empty XML with explicit empty modeled
+properties. Independently opened inputs exercise Run, Word and Character
+comparison, pending save/reopen, both resolutions and another comparison with
+zero actual revisions. Diagnostics are checked separately. Source assertions
+follow each real publisher's shell/content/property roles, with literal original
+opaque and edited supported property expectations. Alias, owned three-state,
+legacy/foreign, unselected/selected and ambiguous-lineage controls preserve actual
+first errors and atomic package/model/held-handle state. Direct numbering
+consumption checks every selected marker after old retained-child work. Prior
+absence uses the shared protected-source residual to distinguish ordinary modeled
+slots from protected attributes, children and events, omitting only real outer
+ASCII separator gaps. Native, installed Python and real CLI observations are
+separate. Compiled mutants cover incorrect empty normalization, missing saved
+state, wrong source roles, opaque loss and selection/error-order shortcuts.
+Schema and actual Word 16.115 marker retention remain separate required gates.
+
 ## Word document-operation parity controls
 
 
