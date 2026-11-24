@@ -418,3 +418,9 @@ Register under S96.1 F-X388 from the same batch's first whitespace option resolu
 ## Continued Q896 source-backed caller adoption
 
 INT fully read Q896 outer-source contract pass1 and adopts its existing normal SourceSnapshots.body preparation for actual parsed Simple DATE fields in both real input roles. Keep actual live Field references, matching physical parts, spans and bindings, reader-created outer occurrences and all current guards. Do not supply hand-authored occurrence maps, forced Source or paired_field_story. The first correction reached the next missing fixture prerequisite, not a product defect. Successful Field None delegation and the later faithful no-op remain unperformed. Q897 individual options now pass and retain their finite applicability.
+
+## Q-S961-INT-899, observe the Field fragment in its actual namespace context
+
+Register under S96.1 F-X388 from Q896 parsed-field source pass1 D1, one fixture observation defect, zero smells and zero nitpicks. The normal parsed/source-frame preparation is otherwise sound. Its new word_ids call reads the inner publisher fragment without the actual inherited field_context, so a correct parent-scoped publication need not supply standalone qualified IDs. No runtime or product failure is inferred.
+
+INT adopts only a read-only source_fragment closure of the actual field_output using the actual field_context before the existing qualified word_ids scanner. Retain exactly two revision IDs, the unchanged original output and input assertions, normal reader-created ownership, no forced local declarations or metadata flags, and the later faithful projected no-op. Freeze the narrow successor and inverse for different affected assessment, then require real targeted successful delegation and all remaining assertions. Preserve prior failed epochs and every full LOCAL6, scoped, mutation, microscope and final gate. NextQ900.
