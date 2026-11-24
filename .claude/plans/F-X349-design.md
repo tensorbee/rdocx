@@ -239,3 +239,10 @@ Root read the complete normal HND and authenticated all61 direct manifest member
 ## INT GitHub refresh77 bounded adoption
 
 Root fully read the normal HND, authenticated all61 direct members and complete baseline pins, and independently parsed/compared all11 full raw responses against refresh76. Every response is byte exact, with exact GET arrays, actual exit0 and empty stderr. No new or changed issue, PR, comment, review or acceptance criterion needs allocation. Open18 and all-state PR237 remain unchanged. Original endpoint/since/pagination limits remain explicit. No personal response data was printed, remote mutation performed or local acceptance credit granted. Formal state unchanged.
+
+
+## Q-S961-INT-883, qualify the actual lower baseline selector
+
+Register under S96.1 F-X349. The first exact lower catalogue used tests::fx349_field_only_special_projection_keeps_source_and_ordinary_runs and discovered zero tests because the existing carrier is nested under text::tests. The current scoped CHECK and fresh lower/HTML build passed, but no lower body ran. Preserve the failed catalogue request, raw output, result and recorder assertion. Zero discovery is failed invocation setup and supplies no semantic RED or coverage.
+
+INT adopts only the execution selector correction to text::tests::fx349_field_only_special_projection_keeps_source_and_ordinary_runs. Require positive exact discovery before running that body from the already fresh source-bound artifact. The frozen three test insertions and every production byte remain unchanged. HTML keeps its existing tests:: prefix and Native its top-level selector. The other independent baseline bodies may proceed under the finite compiler grant. No additional source review, compilation or feature acceptance follows a command spelling correction. Full A1-A7 and final debt remain due. NextQ884.
