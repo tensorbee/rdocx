@@ -130,7 +130,7 @@
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | pending | - |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | pending | - |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
-| F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | pending | - |
+| F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X395 | Preserve hyperlinks in imported simple field results | M | pending | - |
 

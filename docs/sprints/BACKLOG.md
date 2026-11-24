@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 420 | 340 | 35 | 41 |
-| **Total** | **751** | **622** | **35** | **90** |
+| X, Cross-cutting | 420 | 340 | 36 | 40 |
+| **Total** | **751** | **622** | **36** | **89** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -990,7 +990,7 @@ HLD14 contract before adopting contributor changes.
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | pending |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | pending |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | pending |
-| F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | pending |
+| F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | in-progress |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.1 | XL | pending |
 | F-X395 | Preserve hyperlinks in imported simple field results | S96.1 | M | pending |
 
