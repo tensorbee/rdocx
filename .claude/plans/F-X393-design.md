@@ -225,7 +225,7 @@ Expected unchanged for all49entries. No re-recording is permitted. Ordinary succ
 - [x] Qualified local borrow/drop/namespace/error and R1 to R6 correspondence on exact fixed Source under the adopted Q865 local differential method.
 - [x] Qualified the adopted finite mutation methods and exact restorations: 12 distinct sensitivities, M12 survivor and four HELD classes explicitly uncredited.
 - [x] Implemented all five HLD impact sections, clean independent full microscope2 and actual scoped final2 verification.
-- [ ] Prepare/integrate through workflow, retain full F362 composition and final rider debt explicitly.
+- [x] Prepared and integrated through workflow at f513eacb, retaining full F362 composition and final rider debt explicitly.
 
 ## Open questions
 
@@ -412,3 +412,12 @@ Q865's original historical aggregate remains FAILED with its expected13b digest 
 Integration must apply only the Q858 test insertion in document.rs and preserve already integrated F376 constructor/context changes. Do not replace canonical document.rs with the worker beforeimage. F362 provider composition requires this integrated source as an ancestor of its consumer Base and its actual hard202/SAME-reader Arc/factory0 gates. No provider completion is recorded by this handoff.
 
 Final checks remain pending: Word16.115 and schema, immutable49 hash harness and seven samples, full Native/Python/CLI/binding/typing/WASM union, F362 composition, F286/performance, authorized hosted CI, three-host SemVer/F321, Q865 historical aggregate remediation and full sprint verification/review/close. No external oracle, deterministic render baseline, final delivery status or successful final policy gate is inferred.
+
+
+## Integrated local checkpoint, 2026-11-24
+
+INT consumed source e3444efb and handoff7a0eb39f through the validated batch workflow and integrated at f513eacb4ff690dc60f888030fd5b578dd7eb8fe. The sole plan conflict was mechanical. Independent integration reconciliation reports zero defects, smells and nitpicks, with all16 canonical Q sections retained. Integrated template is the reviewed c7f44c27. Document cb4feadb adds only the exact63-line Q858 test to canonical79e54, preserving every F376 constructor/context byte. Applicable local proof is consumed by this source correspondence, without claiming a fresh merged-prefix Native run.
+
+Run state is reviewed, shared delivery rows remain in-progress, and this plan remains approved. No provider completion, final acceptance or delivery ledger entry is recorded. Q865 historical control remediation, F362 composition and every named final rider remain due. The required post-reviewed policy suite actually ran256 tests in76.132 seconds, with seven existing environment errors, two skips and exit1. It is UNPASSED, with no broader process access or policy assertion change selected.
+
+Root authenticated all1126 custody archive members and five outer manifest members before removing the clean worker without force and its exact finished temporary target. The worker branch remains retained at7a0eb39f. Final source/progress, raw failures, survivor/held limits and the actual final baseline artifact remain in canonical restart custody. The approximately9.5GiB measured target footprint was removed, without attributing exact physical reclaimed bytes. Retired worker/target paths must not be used as later evidence sources.

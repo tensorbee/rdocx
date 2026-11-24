@@ -1,0 +1,19 @@
+# F-X379 Q877 qualified fixture pass 1
+
+Independent affected source assessment only. No source/test change, compiler, test or runtime execution performed.
+
+Verdict: 0 defects, 0 structural smells, 0 nitpicks. The authored correction addresses Q877's fixture-domain mismatch under the explicit adopted contract. Actual corrected qualification remains pending.
+
+Authenticated all11 ordinary members, manifest `18fabac784c1c25396b22be3b80317a672e9e804c84b3761202cfeefbdff881b`. The complete formatted whole-function forward equation reconstructs integration `e0c716ad75ced004d05e7201d2ec843b585aaffa3dbc46ca6dcd03525cda68a9` from8cd44690, and its inverse recovers that complete prior file. All bytes outside the existing layer aggregate are exact. All nine current file hashes match PROOF, including unchanged product7519, Python57d and HLD6. Document79e54 is unchanged. Prior full-review and diagnostic seals remain named in PINS.
+
+The Root-adopted Q877 amendment preserves the valid inherited-binding input as an unproved-capsule refusal control and requires a separate ordinary qualified positive. The revised loop implements that distinction explicitly. All30 original combinations remain. The three new conditional-local ordinary cases add one per operation, with no new numbered-local case or unrelated domain. Total33 is an authored membership count, not execution evidence.
+
+The inherited-only conditional constructor remains the original literal under its styles-root binding. Its ordinary case now requires the existing exact nonempty refusal, whole body/model and serialized package equality, and unchanged reopened positioned output. Its actual captured raw slice must remain exactly the original paired tblStylePr bytes with recognized FirstRow, zero pPr and no standalone Word binding. This is a truthful source-unproved control, not an invalid-document claim or a guard change.
+
+The separate conditional-local fixture authors canonical xmlns:w on the actual conditional root before initial load. It uses the same zero-pPr property state, selected style/table look, empty target, numbering graph, marker absence, fresh operation schedule and consumption assertions. No stored capsule is patched after capture, and no namespace is prebound into a reader or permission predicate.
+
+After actual save/admission, the test parses styles from the same retained package bytes. It requires exactly one conditional layer, recognized FirstRow, absent typed pPr and namespace-only extra attributes. A fresh NsReader on that actual captured slice verifies the standalone Word binding for the local case, then the paired end and EOF. The unproved case verifies the opposite binding fact and exact original raw bytes. The source check therefore distinguishes the relevant physical representation despite equal ordinary typed properties. Successful local consumption remains subject to the unchanged actual product proof.
+
+The only expectation change is the expressly adopted disposition for inherited-only conditional context. Numbered refusals, original other-layer ordinary positives, marker/glyph premises, all three operation errors and complete preservation assertions remain. No product guard, parser, renderer, provider, public API, Source state, allowance or new dependency is changed. Broader inherited-only acceptance is not selected.
+
+All corrected33 observations are UNCOMPILED/UNRUN. Preserve the original failed Source/runtime and diagnostic outputs, including their old-input hash limitation. Actual baseline/current source, catalogue, intended premise, complete outcomes and artifact bindings still need Root's runtime grant. Previously unvisited iterations receive no credit from source inspection. An earlier setup/refusal must remain unqualified. Scoped/sensitivity/full acceptance and all final riders remain due. End of affected pass.
