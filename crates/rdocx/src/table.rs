@@ -1204,21 +1204,48 @@ fn check_column_edit_topology(table: &CT_Tbl) -> Result<usize> {
     Ok(table.grid.as_ref().map_or(0, |grid| grid.columns.len()))
 }
 
-/// Insert `cell` before direct cell `index`, keeping preserved row children
-/// at their cell boundaries.
-fn insert_row_cell(row: &mut CT_Row, index: usize, cell: CT_Tc) {
+/// Insert `cell` before direct cell `index`, choosing which side of the
+/// existing boundary children owns the inserted cell.
+fn insert_row_cell(row: &mut CT_Row, index: usize, cell: CT_Tc, before_boundary_children: bool) {
     for (position, _) in &mut row.extra_xml {
-        if *position != usize::MAX && *position > index {
+        if *position != usize::MAX
+            && (*position > index || (before_boundary_children && *position == index))
+        {
+            *position += 1;
+        }
+    }
+    for (position, _, _) in &mut row.content_controls {
+        if *position != usize::MAX
+            && (*position > index || (before_boundary_children && *position == index))
+        {
             *position += 1;
         }
     }
     row.cells.insert(index, cell);
 }
 
-/// Remove direct cell `index`. Preserved row children before it move to the
-/// next cell boundary.
+/// Remove direct cell `index`, concatenating its preceding boundary with the
+/// following boundary in their serialized order.
 fn remove_row_cell(row: &mut CT_Row, index: usize) {
+    let left_raw_count = row
+        .extra_xml
+        .iter()
+        .filter(|(position, _)| *position == index)
+        .count();
+    // Stable grouping preserves each boundary's order and puts the left group
+    // before the right group even when their storage entries were interleaved.
+    row.extra_xml.sort_by_key(|(position, _)| *position);
+    row.content_controls
+        .sort_by_key(|(position, _, _)| *position);
     for (position, _) in &mut row.extra_xml {
+        if *position != usize::MAX && *position > index {
+            *position -= 1;
+        }
+    }
+    for (position, raw_before, _) in &mut row.content_controls {
+        if *position == index + 1 {
+            *raw_before += left_raw_count;
+        }
         if *position != usize::MAX && *position > index {
             *position -= 1;
         }
@@ -1476,7 +1503,7 @@ impl<'a> Table<'a> {
             cell.content = vec![CellContent::Paragraph(inherited_empty_paragraph(
                 &row.cells[source],
             ))];
-            insert_row_cell(row, at, cell);
+            insert_row_cell(row, at, cell, false);
         }
         if let Some(properties) = candidate.properties.as_mut() {
             widen_fixed(&mut properties.width, width)?;
@@ -1675,7 +1702,7 @@ impl<'a> Table<'a> {
             for (offset, width) in grid_widths[start + 1..end].iter().enumerate() {
                 let added =
                     formatted_empty_cell(&row.cells[index], Some(CT_TblWidth::dxa(*width)))?;
-                insert_row_cell(row, index + 1 + offset, added);
+                insert_row_cell(row, index + 1 + offset, added, false);
             }
         }
         validate_table_topology(&candidate)?;
@@ -2210,11 +2237,11 @@ impl<'a> Table<'a> {
                         "table row cannot omit a nonempty leading cell".to_owned(),
                     ));
                 }
-                row.cells.remove(0);
+                remove_row_cell(row, 0);
             }
         } else {
             for column in (target_before..current_before).rev() {
-                row.cells.insert(0, empty_grid_cell(grid_widths[column]));
+                insert_row_cell(row, 0, empty_grid_cell(grid_widths[column]), false);
             }
         }
 
@@ -2228,13 +2255,15 @@ impl<'a> Table<'a> {
                         "table row cannot omit a nonempty trailing cell".to_owned(),
                     ));
                 }
-                row.cells.pop();
+                let index = row.cells.len() - 1;
+                remove_row_cell(row, index);
             }
         } else {
             let first_column = grid_widths.len() - current_after;
             let last_column = grid_widths.len() - target_after;
             for width in &grid_widths[first_column..last_column] {
-                row.cells.push(empty_grid_cell(*width));
+                let index = row.cells.len();
+                insert_row_cell(row, index, empty_grid_cell(*width), true);
             }
         }
 
@@ -2321,12 +2350,11 @@ impl<'a> Table<'a> {
                         "horizontal merge cuts through an existing span".to_owned(),
                     ));
                 }
-                row.cells.remove(cell_index + 1);
+                remove_row_cell(row, cell_index + 1);
             }
         } else if desired < current {
             for (offset, width) in grid_widths[(start + desired)..end].iter().enumerate() {
-                row.cells
-                    .insert(cell_index + 1 + offset, empty_grid_cell(*width));
+                insert_row_cell(row, cell_index + 1 + offset, empty_grid_cell(*width), true);
             }
         }
         let properties = row.cells[cell_index]
@@ -3698,6 +3726,795 @@ impl<'a> CellRef<'a> {
 
 #[cfg(test)]
 mod tests {
+    // F375 TESTS-ONLY BEGIN.
+    fn row_boundary_fixture(widths: &[i32], children: &str) -> CT_Tbl {
+        let grid = widths
+            .iter()
+            .map(|width| format!("<w:gridCol w:w=\"{width}\"/>"))
+            .collect::<String>();
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:keep="urn:f375"><w:body><w:tbl><w:tblGrid>{grid}</w:tblGrid><w:tr w:rsidR="12345678">{children}</w:tr></w:tbl></w:body></w:document>"#
+        );
+        let parsed = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let rdocx_oxml::document::BodyContent::Table(table) =
+            std::sync::Arc::unwrap_or_clone(parsed.body.content.into_iter().next().unwrap())
+        else {
+            panic!("F375 table premise")
+        };
+        *table
+    }
+
+    fn row_boundary_cell(text: &str) -> String {
+        if text.is_empty() {
+            "<w:tc><w:p/></w:tc>".to_owned()
+        } else {
+            format!("<w:tc><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>")
+        }
+    }
+
+    fn row_boundary_order(row: &CT_Row) -> Vec<String> {
+        use quick_xml::events::Event;
+        let mut writer = quick_xml::Writer::new(Vec::new());
+        row.to_xml(&mut writer).unwrap();
+        let serialized = writer.into_inner();
+        let mut xml = br#"<w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:keep="urn:f375">"#.to_vec();
+        xml.extend(serialized);
+        xml.extend(b"</w:tbl>");
+        let mut reader = quick_xml::NsReader::from_reader(xml.as_slice());
+        let mut buffer = Vec::new();
+        let mut depth = 0;
+        let mut result = Vec::new();
+        loop {
+            let event = reader.read_event_into(&mut buffer).unwrap();
+            let opens = matches!(event, Event::Start(_));
+            match event {
+                Event::Start(element) | Event::Empty(element) => {
+                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    if depth == 2 {
+                        let namespace = match namespace {
+                            quick_xml::name::ResolveResult::Bound(value) => {
+                                String::from_utf8(value.as_ref().to_vec()).unwrap()
+                            }
+                            _ => panic!("F375 emitted child must be qualified"),
+                        };
+                        let local = String::from_utf8(local.as_ref().to_vec()).unwrap();
+                        result.push(
+                            if namespace
+                                == "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                            {
+                                format!("w:{local}")
+                            } else {
+                                format!("{{{namespace}}}{local}")
+                            },
+                        );
+                    }
+                    if opens {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    depth -= 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        result
+    }
+
+    fn row_boundary_positions(row: &CT_Row) -> Vec<usize> {
+        row.extra_xml
+            .iter()
+            .filter(|(position, _)| *position != usize::MAX)
+            .map(|(position, _)| *position)
+            .collect()
+    }
+
+    fn row_boundary_assert_raw(before: &CT_Row, after: &CT_Row) {
+        assert_eq!(
+            before
+                .extra_xml
+                .iter()
+                .map(|(_, bytes)| bytes)
+                .collect::<Vec<_>>(),
+            after
+                .extra_xml
+                .iter()
+                .map(|(_, bytes)| bytes)
+                .collect::<Vec<_>>(),
+            "F375 raw bytes/order/multiplicity"
+        );
+        assert_eq!(
+            before
+                .extra_xml
+                .iter()
+                .filter(|(p, _)| *p == usize::MAX)
+                .collect::<Vec<_>>(),
+            after
+                .extra_xml
+                .iter()
+                .filter(|(p, _)| *p == usize::MAX)
+                .collect::<Vec<_>>(),
+            "F375 root sentinel"
+        );
+    }
+
+    fn row_boundary_controlled_fixture(mode: &str) -> CT_Tbl {
+        let raw = |id| {
+            format!(
+                r#"<keep:marker keep:id="{id}"><keep:child keep:value=" exact {id} "/></keep:marker>"#
+            )
+        };
+        let control = |name| {
+            format!(
+                r#"<w:sdt><w:sdtPr><w:tag w:val="{name}"/><w:group/></w:sdtPr><w:sdtContent/></w:sdt>"#
+            )
+        };
+        let groups = [
+            format!("{}{}{}{}", raw(0), control("C0"), raw(1), control("C1")),
+            format!("{}{}{}", raw(2), control("C2"), control("C3")),
+            format!("{}{}{}{}", raw(3), control("C4"), raw(4), control("C5")),
+            format!("{}{}", raw(5), control("C6")),
+        ];
+        let texts = match mode {
+            "span" => ["A", "", "B"],
+            "leading" => ["", "A", "B"],
+            "trailing" => ["A", "B", ""],
+            _ => panic!("finite F375 control mode"),
+        };
+        let children = format!(
+            "{}{}{}{}{}{}{}",
+            groups[0],
+            row_boundary_cell(texts[0]),
+            groups[1],
+            row_boundary_cell(texts[1]),
+            groups[2],
+            row_boundary_cell(texts[2]),
+            groups[3]
+        );
+        row_boundary_fixture(&[700, 1100, 2300], &children)
+    }
+
+    fn row_boundary_assert_setter_controls(
+        row: &CT_Row,
+        expected: &[(usize, usize)],
+        original: &CT_Row,
+    ) {
+        use quick_xml::events::Event;
+        assert_eq!(
+            row.content_controls.len(),
+            7,
+            "F375 actual setter must retain all admitted controls"
+        );
+        assert_eq!(
+            row.content_controls
+                .iter()
+                .map(|(position, before, _)| (*position, *before))
+                .collect::<Vec<_>>(),
+            expected,
+            "F375 actual setter control boundaries/raw ordinals"
+        );
+        for (index, (_, _, control)) in row.content_controls.iter().enumerate() {
+            assert_eq!(
+                control, &original.content_controls[index].2,
+                "F375 control payload/source order at actual setter"
+            );
+        }
+        row_boundary_assert_raw(original, row);
+        let mut writer = quick_xml::Writer::new(Vec::new());
+        row.to_xml(&mut writer).unwrap();
+        let mut xml = br#"<w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:keep="urn:f375">"#.to_vec();
+        xml.extend(writer.into_inner());
+        xml.extend(b"</w:tbl>");
+        let mut reader = quick_xml::NsReader::from_reader(xml.as_slice());
+        let mut buffer = Vec::new();
+        let mut tags = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buffer).unwrap() {
+                Event::Start(element) | Event::Empty(element) => {
+                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    if local.as_ref() == b"tag"
+                        && matches!(namespace, quick_xml::name::ResolveResult::Bound(value) if value.as_ref() == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                    {
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if local.as_ref() == b"val"
+                                && matches!(namespace, quick_xml::name::ResolveResult::Bound(value) if value.as_ref() == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                            {
+                                tags.push(
+                                    std::str::from_utf8(attribute.value.as_ref())
+                                        .unwrap()
+                                        .to_owned(),
+                                );
+                            }
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        assert_eq!(
+            tags,
+            ["C0", "C1", "C2", "C3", "C4", "C5", "C6"],
+            "F375 qualified serialized control payload/order, not helper-only success"
+        );
+    }
+
+    fn row_boundary_assert_omission_properties(
+        row: &CT_Row,
+        expected_before: Option<u32>,
+        expected_after: Option<u32>,
+    ) {
+        use quick_xml::events::Event;
+        assert_eq!(
+            (
+                row.properties.as_ref().and_then(|p| p.grid_before),
+                row.properties.as_ref().and_then(|p| p.grid_after),
+            ),
+            (expected_before, expected_after),
+            "F375 actual modeled omission values"
+        );
+        let mut writer = quick_xml::Writer::new(Vec::new());
+        row.to_xml(&mut writer).unwrap();
+        let mut xml = br#"<w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:keep="urn:f375">"#.to_vec();
+        xml.extend(writer.into_inner());
+        xml.extend(b"</w:tbl>");
+        let mut reader = quick_xml::NsReader::from_reader(xml.as_slice());
+        let mut buffer = Vec::new();
+        let mut depth = 0;
+        let mut property_children_depth = None;
+        let mut properties_count = 0_usize;
+        let mut before_values = Vec::new();
+        let mut after_values = Vec::new();
+        loop {
+            let event = reader.read_event_into(&mut buffer).unwrap();
+            let opens = matches!(event, Event::Start(_));
+            match event {
+                Event::Start(element) | Event::Empty(element) => {
+                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    let word = matches!(namespace, quick_xml::name::ResolveResult::Bound(value) if value.as_ref() == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+                    if depth == 2 && word && local.as_ref() == b"trPr" {
+                        properties_count += 1;
+                        if opens {
+                            property_children_depth = Some(depth + 1);
+                        }
+                    }
+                    if property_children_depth == Some(depth)
+                        && word
+                        && matches!(local.as_ref(), b"gridBefore" | b"gridAfter")
+                    {
+                        let mut values = Vec::new();
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let (namespace, name) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if name.as_ref() == b"val"
+                                && matches!(namespace, quick_xml::name::ResolveResult::Bound(value) if value.as_ref() == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                            {
+                                values.push(
+                                    std::str::from_utf8(attribute.value.as_ref())
+                                        .unwrap()
+                                        .to_owned(),
+                                );
+                            }
+                        }
+                        assert_eq!(values.len(), 1, "F375 one qualified omission val");
+                        if local.as_ref() == b"gridBefore" {
+                            before_values.extend(values);
+                        } else {
+                            after_values.extend(values);
+                        }
+                    }
+                    if opens {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    depth -= 1;
+                    if property_children_depth == Some(depth + 1) {
+                        property_children_depth = None;
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        assert_eq!(
+            properties_count,
+            match (expected_before, expected_after) {
+                (None, None) => 0_usize,
+                _ => 1_usize,
+            },
+            "F375 emitted qualified row properties, including empty suppression"
+        );
+        assert_eq!(
+            before_values,
+            expected_before
+                .into_iter()
+                .map(|value| value.to_string())
+                .collect::<Vec<_>>(),
+            "F375 qualified serialized gridBefore value or absence"
+        );
+        assert_eq!(
+            after_values,
+            expected_after
+                .into_iter()
+                .map(|value| value.to_string())
+                .collect::<Vec<_>>(),
+            "F375 qualified serialized gridAfter value or absence"
+        );
+    }
+
+    fn row_boundary_controlled_setter_roundtrip(mode: &str) {
+        let mut inner = row_boundary_controlled_fixture(mode);
+        let original = inner.rows[0].clone();
+        row_boundary_assert_setter_controls(
+            &original,
+            &[(0, 1), (0, 2), (1, 1), (1, 1), (2, 1), (2, 2), (3, 1)],
+            &original,
+        );
+        assert_eq!(
+            row_boundary_positions(&original),
+            [0, 0, 1, 2, 2, 3],
+            "F375 controlled setter grammar/physical premise"
+        );
+        let mut table = Table { inner: &mut inner };
+        match mode {
+            "span" => table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap(),
+            "leading" => table.set_row_grid_omissions(0, Some(1), None).unwrap(),
+            "trailing" => table.set_row_grid_omissions(0, None, Some(1)).unwrap(),
+            _ => unreachable!(),
+        }
+        let (expected, order) = match mode {
+            "span" => (
+                vec![(0, 1), (0, 2), (1, 1), (1, 1), (1, 2), (1, 3), (2, 1)],
+                vec![
+                    "M", "S", "M", "S", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            "leading" => (
+                vec![(0, 1), (0, 2), (0, 3), (0, 3), (1, 1), (1, 2), (2, 1)],
+                vec![
+                    "P", "M", "S", "M", "S", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            "trailing" => (
+                vec![(0, 1), (0, 2), (1, 1), (1, 1), (2, 1), (2, 2), (2, 3)],
+                vec![
+                    "P", "M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "M", "S",
+                ],
+            ),
+            _ => unreachable!(),
+        };
+        row_boundary_assert_setter_controls(&table.inner.rows[0], &expected, &original);
+        let names = |tokens: Vec<&str>| {
+            tokens
+                .into_iter()
+                .map(|token| match token {
+                    "M" => "{urn:f375}marker",
+                    "S" => "w:sdt",
+                    "T" => "w:tc",
+                    "P" => "w:trPr",
+                    _ => unreachable!(),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            row_boundary_order(&table.inner.rows[0]),
+            names(order),
+            "F375 actual setter raw/control/cell interleaving"
+        );
+        let (expected_before, expected_after) = match mode {
+            "span" => (None, None),
+            "leading" => (Some(1), None),
+            "trailing" => (None, Some(1)),
+            _ => unreachable!(),
+        };
+        row_boundary_assert_omission_properties(
+            &table.inner.rows[0],
+            expected_before,
+            expected_after,
+        );
+        match mode {
+            "span" => table.set_cell_grid_span_checked(0, 0, None).unwrap(),
+            _ => table.set_row_grid_omissions(0, None, None).unwrap(),
+        }
+        let (expected, order) = match mode {
+            "span" => (
+                vec![(0, 1), (0, 2), (2, 1), (2, 1), (2, 2), (2, 3), (3, 1)],
+                vec![
+                    "M", "S", "M", "S", "T", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            "leading" => (
+                vec![(0, 1), (0, 2), (0, 3), (0, 3), (2, 1), (2, 2), (3, 1)],
+                vec![
+                    "M", "S", "M", "S", "M", "S", "S", "T", "T", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            "trailing" => (
+                vec![(0, 1), (0, 2), (1, 1), (1, 1), (3, 1), (3, 2), (3, 3)],
+                vec![
+                    "M", "S", "M", "S", "T", "M", "S", "S", "T", "T", "M", "S", "M", "S", "M", "S",
+                ],
+            ),
+            _ => unreachable!(),
+        };
+        row_boundary_assert_setter_controls(&table.inner.rows[0], &expected, &original);
+        assert_eq!(
+            row_boundary_order(&table.inner.rows[0]),
+            names(order),
+            "F375 actual setter restoration insertion tie"
+        );
+        row_boundary_assert_omission_properties(&table.inner.rows[0], None, None);
+        assert_eq!(table.inner.rows[0].cells.len(), 3);
+    }
+
+    #[test]
+    fn row_boundary_span_edits_preserve_children() {
+        row_boundary_controlled_setter_roundtrip("span");
+        let start = r#"<w:permStart w:id="5" w:edGrp="everyone"/>"#;
+        let bookmark = r#"<w:bookmarkStart w:id="7" w:name="F375"/><w:bookmarkEnd w:id="7"/>"#;
+        let end = r#"<w:permEnd w:id="5"/>"#;
+        for count in [1, 2] {
+            let widths = if count == 1 {
+                vec![700, 1100, 2300]
+            } else {
+                vec![700, 1100, 1700, 2300]
+            };
+            let children = format!(
+                "{start}{}{}{bookmark}{}{end}",
+                row_boundary_cell("A"),
+                (0..count)
+                    .map(|index| format!(
+                        "<keep:boundary keep:id=\"{index}\"/>{}",
+                        row_boundary_cell("")
+                    ))
+                    .collect::<String>(),
+                row_boundary_cell("B")
+            );
+            let mut inner = row_boundary_fixture(&widths, &children);
+            let original = inner.rows[0].clone();
+            assert_eq!(
+                row_boundary_positions(&original),
+                [
+                    vec![0],
+                    (1..=count).collect::<Vec<_>>(),
+                    vec![count + 1, count + 1, count + 2]
+                ]
+                .concat()
+            );
+            let survivor = original.cells.last().unwrap().clone();
+            let mut table = Table { inner: &mut inner };
+            table
+                .set_cell_grid_span_checked(0, 0, Some((count + 1) as u32))
+                .unwrap();
+            let row = &table.inner.rows[0];
+            assert_eq!(row.cells.len(), 2);
+            assert_eq!(row.cells[1], survivor);
+            assert_eq!(
+                row.cells[0].content, original.cells[0].content,
+                "F375 origin payload exact"
+            );
+            assert_eq!(
+                row_boundary_order(row),
+                [
+                    vec!["w:permStart", "w:tc"],
+                    vec!["{urn:f375}boundary"; count],
+                    vec!["w:bookmarkStart", "w:bookmarkEnd", "w:tc", "w:permEnd"]
+                ]
+                .concat(),
+                "F375 qualified serialized span sequence"
+            );
+            row_boundary_assert_raw(&original, row);
+            assert_eq!(
+                row_boundary_positions(row),
+                [vec![0], vec![1; count + 2], vec![2]].concat(),
+                "F375 span growth boundaries"
+            );
+            assert_eq!(
+                row.cells[0].properties.as_ref().unwrap().width,
+                Some(CT_TblWidth::dxa(widths[..count + 1].iter().sum()))
+            );
+            table.set_cell_grid_span_checked(0, 0, None).unwrap();
+            let row = &table.inner.rows[0];
+            assert_eq!(row.cells.len(), count + 2);
+            assert_eq!(row.cells.last().unwrap(), &survivor);
+            assert_eq!(
+                row_boundary_positions(row),
+                [vec![0], vec![count + 1; count + 2], vec![count + 2]].concat(),
+                "F375 narrowing inserts before following children"
+            );
+            row_boundary_assert_raw(&original, row);
+            for (index, &width) in widths.iter().enumerate().take(count + 1).skip(1) {
+                assert_eq!(
+                    row.cells[index].content,
+                    vec![CellContent::Paragraph(CT_P::new())],
+                    "F375 restored cells are actually empty"
+                );
+                assert_eq!(
+                    row.cells[index].properties.as_ref().unwrap().width,
+                    Some(CT_TblWidth::dxa(width))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn row_boundary_omissions_preserve_children() {
+        row_boundary_controlled_setter_roundtrip("leading");
+        row_boundary_controlled_setter_roundtrip("trailing");
+        for leading in [true, false] {
+            for count in [1, 2] {
+                let widths = [700, 1100, 1700, 2300];
+                let mark = r#"<w:bookmarkStart w:id="7" w:name="F375"/><w:bookmarkEnd w:id="7"/>"#;
+                let terminal = r#"<w:permStart w:id="5" w:edGrp="everyone"/><w:permEnd w:id="5"/>"#;
+                let cells = if leading {
+                    format!(
+                        "{}{}",
+                        row_boundary_cell("").repeat(count),
+                        ["A", "B", "C"]
+                            .iter()
+                            .take(4 - count)
+                            .map(|value| row_boundary_cell(value))
+                            .collect::<String>()
+                    )
+                } else {
+                    format!(
+                        "{}{}",
+                        ["A", "B", "C"]
+                            .iter()
+                            .take(4 - count)
+                            .map(|value| row_boundary_cell(value))
+                            .collect::<String>(),
+                        row_boundary_cell("").repeat(count)
+                    )
+                };
+                let children = format!("{mark}{cells}{terminal}");
+                let mut inner = row_boundary_fixture(&widths, &children);
+                let original = inner.rows[0].clone();
+                assert_eq!(row_boundary_positions(&original), vec![0, 0, 4, 4]);
+                let mut table = Table { inner: &mut inner };
+                table
+                    .set_row_grid_omissions(
+                        0,
+                        leading.then_some(count as u32),
+                        (!leading).then_some(count as u32),
+                    )
+                    .unwrap();
+                assert_eq!(
+                    table.inner.rows[0].cells.as_slice(),
+                    if leading {
+                        &original.cells[count..]
+                    } else {
+                        &original.cells[..4 - count]
+                    },
+                    "F375 surviving omission cells keep exact physical order/payload"
+                );
+                row_boundary_assert_raw(&original, &table.inner.rows[0]);
+                assert_eq!(
+                    row_boundary_positions(&table.inner.rows[0]),
+                    vec![0, 0, 4 - count, 4 - count],
+                    "F375 omission terminal and leading boundaries"
+                );
+                table.set_row_grid_omissions(0, Some(0), Some(0)).unwrap();
+                let row = &table.inner.rows[0];
+                assert_eq!(row.cells.len(), 4);
+                assert_eq!(
+                    row_boundary_positions(row),
+                    vec![0, 0, 4, 4],
+                    "F375 restoration tie"
+                );
+                assert_eq!(row.properties.as_ref().unwrap().grid_before, Some(0));
+                assert_eq!(row.properties.as_ref().unwrap().grid_after, Some(0));
+                row_boundary_assert_raw(&original, row);
+                let restored = if leading { 0..count } else { 4 - count..4 };
+                for index in restored {
+                    assert_eq!(
+                        row.cells[index].properties.as_ref().unwrap().width,
+                        Some(CT_TblWidth::dxa(widths[index]))
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn row_boundary_helpers_preserve_control_order() {
+        let control = |name| {
+            format!(
+                r#"<w:sdt><w:sdtPr><w:tag w:val="{name}"/><w:group/></w:sdtPr><w:sdtContent/></w:sdt>"#
+            )
+        };
+        let raw = |id| {
+            format!(
+                r#"<keep:bookmarkEnd xmlns:keep="urn:f375" keep:id="{id}"><keep:nested keep:flag=" exact "/></keep:bookmarkEnd>"#
+            )
+        };
+        let children = format!(
+            "{}{}{}{}{}{}{}{}{}{}{}{}",
+            raw(10),
+            control("L0"),
+            control("L0x"),
+            raw(11),
+            control("L1"),
+            row_boundary_cell(""),
+            raw(20),
+            control("R0"),
+            control("R0x"),
+            raw(21),
+            control("R1"),
+            row_boundary_cell("")
+        );
+        let mut table = row_boundary_fixture(&[700, 1100], &children);
+        let row = &mut table.rows[0];
+        assert_eq!(row.content_controls.len(), 6, "F375 parsed control premise");
+        let left = row
+            .extra_xml
+            .iter()
+            .filter(|(p, _)| *p == 0)
+            .cloned()
+            .collect::<Vec<_>>();
+        let right = row
+            .extra_xml
+            .iter()
+            .filter(|(p, _)| *p == 1)
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!((left.len(), right.len()), (2, 2));
+        let controls = row.content_controls.clone();
+        let root = row
+            .extra_xml
+            .iter()
+            .filter(|(p, _)| *p == usize::MAX)
+            .cloned()
+            .collect::<Vec<_>>();
+        row.extra_xml = [
+            vec![
+                left[0].clone(),
+                right[0].clone(),
+                left[1].clone(),
+                right[1].clone(),
+            ],
+            root.clone(),
+        ]
+        .concat();
+        row.content_controls = vec![
+            controls[0].clone(),
+            controls[3].clone(),
+            controls[1].clone(),
+            controls[4].clone(),
+            controls[2].clone(),
+            controls[5].clone(),
+        ];
+        remove_row_cell(row, 0);
+        assert_eq!(row_boundary_positions(row), vec![0, 0, 0, 0]);
+        assert_eq!(
+            row.extra_xml
+                .iter()
+                .filter(|(p, _)| *p != usize::MAX)
+                .map(|(_, raw)| raw)
+                .collect::<Vec<_>>(),
+            vec![&left[0].1, &left[1].1, &right[0].1, &right[1].1],
+            "F375 coalescing uses boundary sequence, not interleaved storage"
+        );
+        for (index, (position, raw_before, content)) in row.content_controls.iter().enumerate() {
+            assert_eq!(
+                (*position, *raw_before),
+                (0, [1, 1, 2, 3, 3, 4][index]),
+                "F375 right ordinals include left raw count"
+            );
+            assert_eq!(content, &controls[index].2);
+        }
+        assert_eq!(
+            row.extra_xml
+                .iter()
+                .filter(|(p, _)| *p == usize::MAX)
+                .cloned()
+                .collect::<Vec<_>>(),
+            root
+        );
+        assert_eq!(
+            row_boundary_order(row),
+            vec![
+                "{urn:f375}bookmarkEnd",
+                "w:sdt",
+                "w:sdt",
+                "{urn:f375}bookmarkEnd",
+                "w:sdt",
+                "{urn:f375}bookmarkEnd",
+                "w:sdt",
+                "w:sdt",
+                "{urn:f375}bookmarkEnd",
+                "w:sdt",
+                "w:tc"
+            ],
+            "F375 serialized control/raw interleaving"
+        );
+        let boundary = row.extra_xml.clone();
+        insert_row_cell(row, 0, empty_grid_cell(700), false);
+        assert_eq!(
+            row.extra_xml, boundary,
+            "F375 old after-children insertion tie"
+        );
+        let mut empty = CT_Row::new();
+        empty.extra_xml.push((0, raw(99).into_bytes()));
+        let mut before_children = empty.clone();
+        insert_row_cell(&mut empty, 0, empty_grid_cell(700), false);
+        assert_eq!(row_boundary_positions(&empty), vec![0]);
+        insert_row_cell(&mut before_children, 0, empty_grid_cell(700), true);
+        assert_eq!(row_boundary_positions(&before_children), vec![1]);
+        assert_eq!(before_children.extra_xml[0].1, raw(99).into_bytes());
+    }
+
+    #[test]
+    fn row_boundary_edits_refuse_atomically() {
+        for leading in [true, false] {
+            let children = if leading {
+                format!(
+                    "{}{}{}",
+                    row_boundary_cell(""),
+                    row_boundary_cell(" "),
+                    row_boundary_cell("A")
+                )
+            } else {
+                format!(
+                    "{}{}{}",
+                    row_boundary_cell("A"),
+                    row_boundary_cell(" "),
+                    row_boundary_cell("")
+                )
+            };
+            let mut inner = row_boundary_fixture(&[700, 1100, 1700], &children);
+            let original = inner.clone();
+            let mut table = Table { inner: &mut inner };
+            let error = table
+                .set_row_grid_omissions(0, leading.then_some(2), (!leading).then_some(2))
+                .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                if leading {
+                    "table row cannot omit a nonempty leading cell"
+                } else {
+                    "table row cannot omit a nonempty trailing cell"
+                }
+            );
+            assert_eq!(*table.inner, original);
+        }
+        let children = format!(
+            "{}{}{}",
+            row_boundary_cell("A"),
+            row_boundary_cell(""),
+            row_boundary_cell(" ")
+        );
+        let mut inner = row_boundary_fixture(&[700, 1100, 1700], &children);
+        let original = inner.clone();
+        let mut table = Table { inner: &mut inner };
+        assert_eq!(
+            table
+                .set_cell_grid_span_checked(0, 0, Some(3))
+                .unwrap_err()
+                .to_string(),
+            "horizontal merge cannot consume a nonempty cell"
+        );
+        assert_eq!(*table.inner, original);
+        assert_eq!(
+            table
+                .set_cell_grid_span_checked(99, 99, Some(0))
+                .unwrap_err()
+                .to_string(),
+            "table cell grid span must be positive"
+        );
+        assert_eq!(*table.inner, original);
+    }
+    // F375 TESTS-ONLY END.
+
     use super::*;
     use rdocx_oxml::shared::ST_Border;
     use rdocx_oxml::table::{CT_Row, CT_TblGrid, CT_TblGridCol, CT_TblLook};

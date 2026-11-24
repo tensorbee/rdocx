@@ -327,13 +327,13 @@ Final deterministic font/pixel and archive checks remain integrated obligations.
 
 ## Implementation checklist
 
-- [ ] Obtain a full independent contract pass and resolve its findings before approval/start.
-- [ ] Reconfirm actual Base, shared statuses, F293 finite contract and other active table writers. Claim only through the workflow.
-- [ ] Freeze common Native/Python input bytes and actual argument/expected-output cases in existing carriers, then obtain actual Base RED.
-- [ ] Repair existing helpers and the six span/omission publishers, preserve all unchanged caller policies and classifiers, audit equivalent vector publishers.
-- [ ] Prove boundary/control interleaving, terminal emission, raw identity, retained cells, error ordering and candidate atomicity with fixed-source tests.
-- [ ] Complete real installed binding comparisons and compiled semantic mutants with Source restoration evidence.
-- [ ] Update the listed HLD intent, repeat independent microscope to zero defects/smells/nitpicks, complete scoped gates and structured preparation.
+- [x] Obtain a full independent contract pass and resolve its findings before approval/start.
+- [x] Reconfirm actual Base, shared statuses, F293 finite contract and other active table writers. Claim only through the workflow.
+- [x] Freeze common Native/Python input bytes and actual argument/expected-output cases in existing carriers, then obtain actual Base RED.
+- [x] Repair existing helpers and the six span/omission publishers, preserve all unchanged caller policies and classifiers, audit equivalent vector publishers.
+- [x] Prove boundary/control interleaving, terminal emission, raw identity, retained cells, error ordering and candidate atomicity with fixed-source tests.
+- [x] Complete real installed binding comparisons and compiled semantic mutants with Source restoration evidence.
+- [x] Update the listed HLD intent, repeat independent microscope to zero defects/smells/nitpicks, complete scoped gates and structured preparation.
 - [ ] Leave final full/schema/Word/Python/resource/CI/SemVer/F286 union pending until the authorized final gate.
 
 ## Contract closure

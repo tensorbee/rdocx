@@ -2614,6 +2614,17 @@ publication. These are additive pre-1.0 native APIs. WASM and CLI gain no row
 or cell methods. Python binds the checked row and cell setters and the span
 and vertical merge operations, as described under the Python API shape.
 
+Span and Native omission edits preserve raw row children and admitted controls
+at direct-cell boundaries, including the terminal boundary. Span growth and
+both omission increases concatenate boundary groups in left-to-right order.
+Leading omission restoration leaves children before the restored cells. Span
+narrowing and trailing restoration put restored cells before following children,
+with widths and loop order retained. Python exposes the existing span setter
+and keeps its count-dependent Conservative or property publication policy.
+There is no Python omission setter: Native omission outputs are observed
+through existing Python open, table/cell reads and save. No admission or
+first-error rule changes with boundary rebasing.
+
 Row cloning and removal depend on package-wide identities, so the additive
 native operations live on `Document` as `clone_table_row(table, source,
 insert_at) -> Result<usize>` and `remove_table_row(table, row) -> Result<bool>`.

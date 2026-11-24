@@ -1017,6 +1017,16 @@ consumed cell metadata remains required. Leading and trailing row omissions
 retain the exact-default paragraph rule, and merge retains its broader
 historical properties-only rule.
 
+The Native table boundary helpers own direct-cell insertion and removal for
+span and row-omission edits. Raw row children and admitted row controls move
+together, including the terminal boundary. Removal concatenates the preceding
+boundary before the following one and offsets following controls by the
+preceding raw count. Explicit insertion ties keep leading children before
+restored leading cells, while span and trailing restoration place cells before
+following children. Existing column and split callers retain their previous
+tie. Content admission, first errors and validated candidate publication remain
+operation-specific.
+
 `CT_PPr` types the complete authored paragraph-property set. Text frame
 placement, line-number suppression, document-grid right indentation, contextual
 spacing, mirrored indentation, frame overlap suppression, text flow, vertical

@@ -5070,6 +5070,22 @@ Text watermark opacity coverage includes exact named refusals for zero, one and 
 
 ## Word document-operation parity controls
 
+
+Row-boundary regressions exercise actual span growth/narrowing and both Native
+omission increase/restoration directions with the same raw/control fixtures.
+Checks cover zero, intermediate and terminal boundaries, unequal widths,
+left-before-right coalescing, control raw-before ordinals and exact qualified
+saved/reopened order and payloads. Private zero-cell controls distinguish both
+insertion ties without treating them as public empty-row admission. Existing
+column/split tie and formatting controls remain separate. Refusal checks retain
+complete candidate state and original errors after a legal prefix. Installed
+Python span uses the same inputs across direct, nested and related owners.
+Native omission artifacts feed actual Python read/resave, without an invented
+binding method. Compile/setup failure is not semantic RED, and actual reached
+setter/save/reopen work must be established from source and raw evidence rather
+than a reused helper's source line. Local cases do not replace installed,
+compiled mutation, schema, Word, hash or final integrated qualification.
+
 Related paragraph text regressions enter through the actual public
 `Document.story_items` paragraph handle. The in-tree gate compares complete
 saved and reopened members with pinned literal bytes for the same retained

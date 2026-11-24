@@ -10163,11 +10163,25 @@ F374 also consumes F380's real selected-header/footer style/list dependency and 
 **Test gate**: regression
 **Spec reference**: 03-architecture.md table mutation ownership, 04-opc-and-packaging.md preserved raw XML, 10-bindings-spec.md Word table edits and schema sequence, 12-testing-strategy.md structural and atomicity controls.
 
-Q-S961-INT-111 registers PR448's independently uncovered row-boundary loss. Current Native table.rs2213-2237 and2324-2330 remove/insert/pop/push cells directly. Preserved row XML is indexed at direct-cell boundaries and emitted by lower table.rs217-225 and3257-3275. A terminal marker beyond the reduced cell count is omitted, and leading edits can move a range boundary onto another cell. Existing Native marker-aware helpers at1207-1227 establish a concrete policy owner. These are static source proofs, not executed failures.
+The existing Native table boundary helpers preserve raw row XML and admitted
+row controls through all six span and omission directions. A boundary precedes
+its direct cell or is terminal at the cell count. Removal coalesces old i then
+i+1, adds the left raw count to following control ordinals and preserves
+left-before-right equal-ordinal order. Span narrowing and trailing restoration
+insert before following children, while leading restoration and existing
+column/split callers keep the after-children tie. Root-attribute carriers and
+all lexical raw/control payloads stay exact. The lower writer is unchanged.
 
-Adopt marker-aware removal and explicit before/after-boundary insertion semantics for span growth/narrowing and leading/trailing omission consumption/restoration. Preserve every qualified bookmark/permission marker, lexical raw payload, pairing, physical cell association and schema order, including terminal and empty boundaries. Audit all callers and equivalent raw vector publishers. Keep F293's approved finite span admission and strict omission/numbering/opaque refusals. This story does not adopt the donor's broader consumption rules or add a new API/validator/module.
-
-Require actual Base/fixed marker and retained-cell discriminators, both directions and round trips, zero/one/many markers, nested payload and incompatible/atomic controls through Native and existing Python surfaces. HLD intent, independent clean review, meaningful compiled mutations and scoped gates precede integration. Full schema/application/binding/resource/hash49/CI/SemVer/F286 and sprint gates remain pending. Existing boundary helper availability is not new implementation evidence.
+Keep F293's finite span admission, strict omissions, original first errors and
+candidate atomicity. F376/F379 retain their separate semantic-property/context
+and inherited-numbering ownership. Qualification covers actual setters and
+saved/reopened rows, all six directions, zero/one/many raw children and controls,
+physical cells/widths, incompatible atomic refusal and the existing installed
+Python span plus Native-omission read/resave routes. Private zero-cell ties do
+not widen public topology. Actual Base/fixed evidence, meaningful compiled
+mutants, HLD intent, independent clean microscope and scoped gates precede
+integration. Full schema/application/binding/resource/hash49/CI/SemVer/F286 and
+sprint gates remain pending.
 
 ### F-X376, Keep semantic paragraph properties when merging table cells
 

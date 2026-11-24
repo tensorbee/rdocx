@@ -53391,3 +53391,453 @@ fn fx347_relationship_shadow_keeps_closed_source_leaves_and_foreign_payload() {
     assert_eq!(snapshot.source, options.source);
     println!("F347 R inherited closure ids={ids} preserved-header=true preserved-foreign=true");
 }
+
+// F375 TESTS-ONLY BEGIN.
+#[test]
+fn row_boundary_public_edits_survive_saved_reopen() {
+    row_boundary_saved_control_roundtrips();
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    for mode in ["span", "leading", "trailing"] {
+        let cell = |text: &str| {
+            if text.is_empty() {
+                "<w:tc><w:p/></w:tc>".to_owned()
+            } else {
+                format!("<w:tc><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>")
+            }
+        };
+        let start = r#"<w:permStart w:id="5" w:edGrp="everyone"/>"#;
+        let book = r#"<w:bookmarkStart w:id="7" w:name="F375"/><w:bookmarkEnd w:id="7"/>"#;
+        let end = r#"<w:permEnd w:id="5"/>"#;
+        let children = match mode {
+            "span" => format!("{start}{}{}{book}{}{end}", cell("A"), cell(""), cell("B")),
+            "leading" => format!("{start}{}{book}{}{}{end}", cell(""), cell("A"), cell("B")),
+            _ => format!("{start}{}{}{book}{}{end}", cell("A"), cell("B"), cell("")),
+        };
+        let xml = format!(
+            r#"<w:document xmlns:w="{W}"><w:body><w:tbl><w:tblGrid><w:gridCol w:w="700"/><w:gridCol w:w="1100"/><w:gridCol w:w="2300"/></w:tblGrid><w:tr w:rsidR="12345678">{children}</w:tr></w:tbl><w:p><w:r><w:t>unrelated</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let mut seed = Document::new();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let input = bytes.into_inner();
+        let mut document = Document::from_bytes(&input).unwrap();
+        let mut source_clone = Document::from_bytes(&input).unwrap();
+        let clone_before = document_xml(&mut source_clone);
+        let untouched = document.direct_body_paragraph_xml(1).unwrap();
+        {
+            let mut table = document.table_mut(0).unwrap();
+            match mode {
+                "span" => table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap(),
+                "leading" => table.set_row_grid_omissions(0, Some(1), None).unwrap(),
+                _ => table.set_row_grid_omissions(0, None, Some(1)).unwrap(),
+            }
+        }
+        let saved = document.to_bytes().unwrap();
+        if let Some(directory) = std::env::var_os("F375_NATIVE_FIXTURE_DIR") {
+            use std::io::Write;
+            let directory = std::path::PathBuf::from(directory);
+            for (suffix, bytes) in [("input", input.as_slice()), ("edited", saved.as_slice())] {
+                let path = directory.join(format!("f375-{mode}-{suffix}.docx"));
+                let mut file = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)
+                    .unwrap();
+                file.write_all(bytes).unwrap();
+            }
+        }
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        let main = document_xml(&mut reopened);
+        let parsed = rdocx_oxml::CT_Document::from_xml(&main).unwrap();
+        let rdocx_oxml::document::BodyContent::Table(table) = parsed.body.content[0].as_ref()
+        else {
+            panic!("F375 public saved table")
+        };
+        let positions = table.rows[0]
+            .extra_xml
+            .iter()
+            .filter(|(p, _)| *p != usize::MAX)
+            .map(|(p, _)| *p)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            positions,
+            match mode {
+                "span" => vec![0, 1, 1, 2],
+                "leading" => vec![0, 0, 0, 2],
+                _ => vec![0, 2, 2, 2],
+            },
+            "F375 actual serialized public boundaries: {mode}"
+        );
+        assert_eq!(reopened.direct_body_paragraph_xml(1).unwrap(), untouched);
+        assert_eq!(document_xml(&mut source_clone), clone_before);
+        {
+            let mut table = reopened.table_mut(0).unwrap();
+            match mode {
+                "span" => table.set_cell_grid_span_checked(0, 0, None).unwrap(),
+                _ => table.set_row_grid_omissions(0, None, None).unwrap(),
+            }
+        }
+        let again = reopened.to_bytes().unwrap();
+        let mut again = Document::from_bytes(&again).unwrap();
+        assert_eq!(again.table(0).unwrap().row(0).unwrap().cell_count(), 3);
+        let restored_xml = document_xml(&mut again);
+        for local in ["permStart", "permEnd", "bookmarkStart", "bookmarkEnd"] {
+            let mut reader = quick_xml::NsReader::from_reader(restored_xml.as_slice());
+            let mut buffer = Vec::new();
+            let mut count = 0;
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    quick_xml::events::Event::Start(element)
+                    | quick_xml::events::Event::Empty(element) => {
+                        let (namespace, name) = reader.resolver().resolve_element(element.name());
+                        if name.as_ref() == local.as_bytes() {
+                            assert!(
+                                matches!(namespace, quick_xml::name::ResolveResult::Bound(value) if value.as_ref() == W.as_bytes())
+                            );
+                            count += 1;
+                        }
+                    }
+                    quick_xml::events::Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            assert_eq!(
+                count, 1,
+                "F375 qualified endpoint multiplicity {mode}/{local}"
+            );
+        }
+    }
+}
+fn row_boundary_saved_control_facts(
+    document: &mut Document,
+) -> (rdocx_oxml::table::CT_Row, Vec<String>, Vec<String>) {
+    use quick_xml::events::Event;
+    let main = document_xml(document);
+    let parsed = rdocx_oxml::CT_Document::from_xml(&main).unwrap();
+    let rdocx_oxml::document::BodyContent::Table(table) = parsed.body.content[0].as_ref() else {
+        panic!("F375 saved controlled table premise")
+    };
+    let row = table.rows[0].clone();
+    let mut reader = quick_xml::NsReader::from_reader(main.as_slice());
+    let mut buffer = Vec::new();
+    let mut depth = 0;
+    let mut row_children = None;
+    let mut order = Vec::new();
+    let mut tags = Vec::new();
+    loop {
+        let event = reader.read_event_into(&mut buffer).unwrap();
+        let opens = matches!(event, Event::Start(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let (namespace, local) = reader.resolver().resolve_element(element.name());
+                let namespace = match namespace {
+                    quick_xml::name::ResolveResult::Bound(value) => value.as_ref().to_vec(),
+                    _ => Vec::new(),
+                };
+                let word =
+                    namespace == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+                if word && local.as_ref() == b"tr" {
+                    assert!(row_children.is_none());
+                    row_children = Some(depth + 1);
+                } else if row_children == Some(depth) {
+                    order.push(
+                        match (namespace.as_slice(), local.as_ref()) {
+                            (
+                                b"http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                                b"tc",
+                            ) => "T",
+                            (
+                                b"http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                                b"sdt",
+                            ) => "S",
+                            (b"urn:f375", b"marker") => "M",
+                            (
+                                b"http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                                b"trPr",
+                            ) => "P",
+                            _ => panic!("F375 unexpected saved direct row child"),
+                        }
+                        .to_owned(),
+                    );
+                }
+                if row_children.is_some() && word && local.as_ref() == b"tag" {
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                        if local.as_ref() == b"val"
+                            && matches!(namespace, quick_xml::name::ResolveResult::Bound(value) if value.as_ref() == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                        {
+                            tags.push(
+                                std::str::from_utf8(attribute.value.as_ref())
+                                    .unwrap()
+                                    .to_owned(),
+                            );
+                        }
+                    }
+                }
+                if opens {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                if row_children == Some(depth) {
+                    row_children = None;
+                }
+                depth -= 1;
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    order.retain(|name| name != "P");
+    for id in 0..6 {
+        let raw = format!("<keep:child keep:value=\" exact {id} \"/>");
+        assert!(
+            main.windows(raw.len()).any(|bytes| bytes == raw.as_bytes()),
+            "F375 saved unknown control-neighbor subtree bytes"
+        );
+    }
+    (row, order, tags)
+}
+
+fn row_boundary_modeled_main_package(mut package: OpcPackage, main: &[u8]) -> Vec<u8> {
+    let modeled_main = rdocx_oxml::CT_Document::from_xml(main)
+        .unwrap()
+        .to_xml()
+        .unwrap();
+    package.set_part("/word/document.xml", modeled_main);
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    bytes.into_inner()
+}
+
+fn row_boundary_saved_control_roundtrips() {
+    let raw = |id| {
+        format!(
+            r#"<keep:marker keep:id="{id}"><keep:child keep:value=" exact {id} "/></keep:marker>"#
+        )
+    };
+    let control = |name| {
+        format!(
+            r#"<w:sdt><w:sdtPr><w:tag w:val="{name}"/><w:group/></w:sdtPr><w:sdtContent/></w:sdt>"#
+        )
+    };
+    let groups = [
+        format!("{}{}{}{}", raw(0), control("C0"), raw(1), control("C1")),
+        format!("{}{}{}", raw(2), control("C2"), control("C3")),
+        format!("{}{}{}{}", raw(3), control("C4"), raw(4), control("C5")),
+        format!("{}{}", raw(5), control("C6")),
+    ];
+    let cell = |text: &str| {
+        if text.is_empty() {
+            "<w:tc><w:p/></w:tc>".to_owned()
+        } else {
+            format!("<w:tc><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>")
+        }
+    };
+    for mode in ["span", "leading", "trailing"] {
+        let texts = match mode {
+            "span" => ["A", "", "B"],
+            "leading" => ["", "A", "B"],
+            _ => ["A", "B", ""],
+        };
+        let children = format!(
+            "{}{}{}{}{}{}{}",
+            groups[0],
+            cell(texts[0]),
+            groups[1],
+            cell(texts[1]),
+            groups[2],
+            cell(texts[2]),
+            groups[3]
+        );
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:keep="urn:f375"><w:body><w:tbl><w:tblGrid><w:gridCol w:w="700"/><w:gridCol w:w="1100"/><w:gridCol w:w="2300"/></w:tblGrid><w:tr w:rsidR="12345678">{children}</w:tr></w:tbl><w:p><w:r><w:t>unrelated</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let mut seed = Document::new();
+        let package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let modeled_input = row_boundary_modeled_main_package(package, xml.as_bytes());
+        let mut document = Document::from_bytes(&modeled_input).unwrap();
+        let baseline_input = document.to_bytes().unwrap();
+        let mut document = Document::from_bytes(&baseline_input).unwrap();
+        let unrelated = document.direct_body_paragraph_xml(1).unwrap();
+        let (original, original_order, tags) = row_boundary_saved_control_facts(&mut document);
+        assert_eq!(
+            original.content_controls.len(),
+            7,
+            "F375 actual public saved controls grammar premise"
+        );
+        assert_eq!(
+            original
+                .content_controls
+                .iter()
+                .map(|(p, b, _)| (*p, *b))
+                .collect::<Vec<_>>(),
+            [(0, 1), (0, 2), (1, 1), (1, 1), (2, 1), (2, 2), (3, 1)]
+        );
+        assert_eq!(tags, ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]);
+        assert_eq!(
+            original_order,
+            [
+                "M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S"
+            ]
+        );
+        // A second lower-model publication must stabilize the actual baseline
+        // before any semantic setter, not merely retain unchanged input bytes.
+        let baseline_main = document_xml(&mut document);
+        let package = OpcPackage::from_reader(std::io::Cursor::new(baseline_input)).unwrap();
+        let modeled_noop = row_boundary_modeled_main_package(package, &baseline_main);
+        let mut modeled_noop = Document::from_bytes(&modeled_noop).unwrap();
+        let input = modeled_noop.to_bytes().unwrap();
+        let mut document = Document::from_bytes(&input).unwrap();
+        let (stable, stable_order, stable_tags) = row_boundary_saved_control_facts(&mut document);
+        assert_eq!(
+            stable.content_controls.len(),
+            7,
+            "F375 modeled no-op controls"
+        );
+        assert_eq!(
+            stable.content_controls, original.content_controls,
+            "F375 modeled no-op whole controls, coordinates and namespace contexts"
+        );
+        assert_eq!(
+            stable.extra_xml, original.extra_xml,
+            "F375 modeled no-op complete raw boundary bytes"
+        );
+        assert_eq!(
+            stable_order, original_order,
+            "F375 modeled no-op full child order"
+        );
+        assert_eq!(
+            stable_tags, tags,
+            "F375 modeled no-op qualified control tags"
+        );
+        assert_eq!(
+            document.direct_body_paragraph_xml(1).unwrap(),
+            unrelated,
+            "F375 modeled no-op untouched neighbor bytes"
+        );
+        {
+            let mut table = document.table_mut(0).unwrap();
+            match mode {
+                "span" => table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap(),
+                "leading" => table.set_row_grid_omissions(0, Some(1), None).unwrap(),
+                _ => table.set_row_grid_omissions(0, None, Some(1)).unwrap(),
+            }
+        }
+        let edited = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&edited).unwrap();
+        let (row, order, tags) = row_boundary_saved_control_facts(&mut reopened);
+        let (expected, expected_order) = match mode {
+            "span" => (
+                vec![(0, 1), (0, 2), (1, 1), (1, 1), (1, 2), (1, 3), (2, 1)],
+                vec![
+                    "M", "S", "M", "S", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            "leading" => (
+                vec![(0, 1), (0, 2), (0, 3), (0, 3), (1, 1), (1, 2), (2, 1)],
+                vec![
+                    "M", "S", "M", "S", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            _ => (
+                vec![(0, 1), (0, 2), (1, 1), (1, 1), (2, 1), (2, 2), (2, 3)],
+                vec![
+                    "M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "M", "S",
+                ],
+            ),
+        };
+        assert_eq!(
+            row.content_controls
+                .iter()
+                .map(|(p, b, _)| (*p, *b))
+                .collect::<Vec<_>>(),
+            expected,
+            "F375 saved actual setter control coordinates"
+        );
+        assert_eq!(
+            order, expected_order,
+            "F375 saved actual setter full qualified child order"
+        );
+        assert_eq!(tags, ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]);
+        for (index, (_, _, control)) in row.content_controls.iter().enumerate() {
+            assert_eq!(
+                control, &original.content_controls[index].2,
+                "F375 saved control payload"
+            );
+        }
+        {
+            let mut table = reopened.table_mut(0).unwrap();
+            match mode {
+                "span" => table.set_cell_grid_span_checked(0, 0, None).unwrap(),
+                _ => table.set_row_grid_omissions(0, None, None).unwrap(),
+            }
+        }
+        let restored = reopened.to_bytes().unwrap();
+        let mut restored_document = Document::from_bytes(&restored).unwrap();
+        let (row, order, tags) = row_boundary_saved_control_facts(&mut restored_document);
+        let (expected, expected_order) = match mode {
+            "span" => (
+                vec![(0, 1), (0, 2), (2, 1), (2, 1), (2, 2), (2, 3), (3, 1)],
+                vec![
+                    "M", "S", "M", "S", "T", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            "leading" => (
+                vec![(0, 1), (0, 2), (0, 3), (0, 3), (2, 1), (2, 2), (3, 1)],
+                vec![
+                    "M", "S", "M", "S", "M", "S", "S", "T", "T", "M", "S", "M", "S", "T", "M", "S",
+                ],
+            ),
+            _ => (
+                vec![(0, 1), (0, 2), (1, 1), (1, 1), (3, 1), (3, 2), (3, 3)],
+                vec![
+                    "M", "S", "M", "S", "T", "M", "S", "S", "T", "T", "M", "S", "M", "S", "M", "S",
+                ],
+            ),
+        };
+        assert_eq!(
+            row.content_controls
+                .iter()
+                .map(|(p, b, _)| (*p, *b))
+                .collect::<Vec<_>>(),
+            expected,
+            "F375 saved restoration control insertion tie"
+        );
+        assert_eq!(order, expected_order);
+        assert_eq!(tags, ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]);
+        for (index, (_, _, control)) in row.content_controls.iter().enumerate() {
+            assert_eq!(control, &original.content_controls[index].2);
+        }
+        assert_eq!(
+            restored_document.direct_body_paragraph_xml(1).unwrap(),
+            unrelated
+        );
+        if let Some(directory) = std::env::var_os("F375_NATIVE_FIXTURE_DIR") {
+            use std::io::Write;
+            for (suffix, bytes) in [
+                ("input", input.as_slice()),
+                ("edited", edited.as_slice()),
+                ("restored", restored.as_slice()),
+            ] {
+                let path = std::path::PathBuf::from(&directory)
+                    .join(format!("f375-control-{mode}-{suffix}.docx"));
+                let mut file = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)
+                    .unwrap();
+                file.write_all(bytes).unwrap();
+            }
+        }
+    }
+}
+
+// F375 TESTS-ONLY END.

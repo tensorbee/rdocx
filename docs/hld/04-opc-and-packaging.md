@@ -1758,6 +1758,19 @@ alone cannot erase a tab's physical occurrence. The source paragraph is only
 compared, never rewritten to gain eligibility. Row omissions remain strict,
 and successful output retains the existing grid, width and child-order writer.
 
+Within a row, boundary p precedes direct cell p, or is terminal at the direct
+cell count. Root-attribute carriers at usize::MAX never enter boundary
+arithmetic. Removing cell i coalesces old boundaries i then i+1 in serialized
+order. Controls from the following boundary gain the preceding ordinary raw
+count in their raw-before ordinal, with left controls before right controls at
+an equal ordinal. Stable boundary grouping preserves that order even when
+storage groups were interleaved. Raw payloads and control contents stay exact.
+Insertion shifts entire boundary groups and keeps their raw-before ordinals.
+Leading restoration keeps children before the inserted cell. Span narrowing
+and trailing restoration insert cells before following or terminal children.
+This coalescing policy does not reconstruct which side of a removed empty
+cell each child originally occupied. The lower boundary writer is unchanged.
+
 Existing direct table rows clone and remove through a staged `Document`
 mutation. A clone retains the complete row, cell, nested-content, relationship,
 and raw XML model, then freshens bookmark, content-control, and drawing

@@ -25716,3 +25716,215 @@ def test_fx304_late_graph_refusal_is_unchanged(tmp_path):
         assert str(refused.value) == expected, name
         print("FX304_LATE_REFUSAL", name, type(refused.value).__name__, str(refused.value))
     assert path.read_bytes() == package
+
+# F375 TESTS-ONLY BEGIN.
+@pytest.mark.parametrize("owner", ["direct", "nested", "footer"])
+def test_row_boundary_span_edits_preserve_children(owner):
+    import posixpath
+    from xml.etree import ElementTree as etree
+    import rdocx
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
+    row = ('<w:tr w:rsidR="12345678"><w:permStart w:id="5" w:edGrp="everyone"/>'
+           '<w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc>'
+           '<w:bookmarkStart w:id="7" w:name="F375"/><w:bookmarkEnd w:id="7"/>'
+           '<w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc><w:permEnd w:id="5"/></w:tr>')
+    document = rdocx.Document()
+    document.add_table(1, 3).cell(0, 0).text = "unrelated table"
+    if owner == "nested":
+        table = document.add_table(1, 1).cell(0, 0).add_table(1, 3)
+    elif owner == "footer":
+        table = document.section(0).footer.add_table(1, 3)
+    else:
+        table = document.add_table(1, 3)
+    table.grid_widths = [700 * 635, 1100 * 635, 2300 * 635]
+    part = "word/document.xml"
+    if owner == "footer":
+        with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+            relations = etree.fromstring(archive.read("word/_rels/document.xml.rels"))
+        targets = [item.get("Target") for item in relations.findall(f"{{{rel}}}Relationship")
+                   if item.get("Type") == word.replace("wordprocessingml/2006/main", "officeDocument/2006/relationships/footer")
+                   and item.get("TargetMode") != "External"]
+        assert len(targets) == 1
+        part = posixpath.normpath(posixpath.join("word", targets[0])).lstrip("/")
+
+    def replace(name, data):
+        if name != part:
+            return data
+        starts = list(re.finditer(rb"<w:tr(?:\s[^>]*)?>", data))
+        assert starts
+        chosen = starts[-1]
+        end = data.index(b"</w:tr>", chosen.end()) + len(b"</w:tr>")
+        return data[:chosen.start()] + row.encode() + data[end:]
+
+    document = _rewrite_package(document, replace)
+    frozen = document.to_bytes()
+
+    def selected(doc):
+        if owner == "nested":
+            return doc.tables[1].cell(0, 0).tables[0]
+        if owner == "footer":
+            return doc.section(0).footer.tables[0]
+        return doc.tables[1]
+
+    def child_names(doc):
+        with zipfile.ZipFile(io.BytesIO(doc.to_bytes())) as archive:
+            root = etree.fromstring(archive.read(part))
+        rows = root.findall(f".//{{{word}}}tr")
+        return [child.tag for child in rows[-1] if child.tag != f"{{{word}}}trPr"]
+
+    names = [f"{{{word}}}{name}" for name in ["permStart", "tc", "tc", "bookmarkStart", "bookmarkEnd", "tc", "permEnd"]]
+    assert child_names(document) == names
+    for negative in [False, True]:
+        candidate = rdocx.Document.from_bytes(frozen)
+        clone = rdocx.Document.from_bytes(frozen)
+        table = selected(candidate)
+        sibling = candidate.tables[0].element.xml
+        held = table.cell(0, 1)
+        row_index, col_index = (-1, -3) if negative else (0, 0)
+        assert table.set_cell_grid_span(row_index, col_index, 2) is None
+        with pytest.raises(rdocx.StaleElementError, match="Table.set_cell_grid_span"):
+            _ = held.text
+        assert child_names(candidate) == [f"{{{word}}}{name}" for name in ["permStart", "tc", "bookmarkStart", "bookmarkEnd", "tc", "permEnd"]]
+        fresh = selected(candidate)
+        assert [cell.text for cell in fresh.rows[0].cells] == ["A", "B"]
+        assert candidate.tables[0].element.xml == sibling
+        before_refusal = candidate.to_bytes()
+        live = fresh.cell(0, 0)
+        with pytest.raises(rdocx.RdocxError, match="positive"):
+            fresh.set_cell_grid_span(0, 0, 0)
+        assert live.text == "A"
+        assert candidate.to_bytes() == before_refusal
+        fresh.set_cell_grid_span(0, 0, 2)
+        assert live.text == "A", "same-count property edit keeps owner"
+        selected(candidate).set_cell_grid_span(-1 if negative else 0, -2 if negative else 0, None)
+        assert child_names(candidate) == names
+        reopened = rdocx.Document.from_bytes(candidate.to_bytes())
+        assert [cell.text for cell in selected(reopened).rows[0].cells] == ["A", "", "B"]
+        assert child_names(reopened) == names
+        assert clone.to_bytes() == frozen
+    if owner == "direct":
+        # These are actual Native-produced outputs from the same frozen integration case.
+        fixture_dir = os.environ.get("F375_NATIVE_FIXTURE_DIR")
+        assert fixture_dir, "installed omission read/resave needs actual Native fixture artifacts"
+        for omission, expected in [
+            ("leading", ["permStart", "bookmarkStart", "bookmarkEnd", "tc", "tc", "permEnd"]),
+            ("trailing", ["permStart", "tc", "tc", "bookmarkStart", "bookmarkEnd", "permEnd"]),
+        ]:
+            with open(os.path.join(fixture_dir, f"f375-{omission}-edited.docx"), "rb") as artifact:
+                native_output = artifact.read()
+            imported = rdocx.Document.from_bytes(native_output)
+            assert len(imported.tables[0].rows[0].cells) == 2
+            with zipfile.ZipFile(io.BytesIO(native_output)) as archive:
+                native_root = etree.fromstring(archive.read("word/document.xml"))
+            native_row = native_root.find(f".//{{{word}}}tr")
+            assert [node.tag for node in native_row if node.tag != f"{{{word}}}trPr"] == [f"{{{word}}}{name}" for name in expected]
+            with zipfile.ZipFile(io.BytesIO(imported.to_bytes())) as archive:
+                python_root = etree.fromstring(archive.read("word/document.xml"))
+            python_row = python_root.find(f".//{{{word}}}tr")
+            assert etree.tostring(python_row) == etree.tostring(native_row)
+    if owner == "direct":
+        fixture_dir = os.environ.get("F375_NATIVE_FIXTURE_DIR")
+        assert fixture_dir, "Q129 actual Native controlled-row artifacts required"
+
+        def controlled_facts(doc):
+            with zipfile.ZipFile(io.BytesIO(doc.to_bytes())) as archive:
+                root = etree.fromstring(archive.read("word/document.xml"))
+            actual_row = root.find(f".//{{{word}}}tr")
+            position = 0
+            raw_before = 0
+            facts, payloads, order = [], [], []
+            for child in actual_row:
+                if child.tag == f"{{{word}}}trPr":
+                    continue
+                if child.tag == f"{{{word}}}tc":
+                    order.append("T")
+                    position += 1
+                    raw_before = 0
+                elif child.tag == f"{{{word}}}sdt":
+                    tag = child.find(f"{{{word}}}sdtPr/{{{word}}}tag")
+                    assert tag is not None
+                    facts.append((position, raw_before, tag.get(f"{{{word}}}val")))
+                    payloads.append(etree.tostring(child))
+                    order.append("S")
+                else:
+                    assert child.tag == "{urn:f375}marker"
+                    assert child.find("{urn:f375}child") is not None
+                    raw_before += 1
+                    order.append("M")
+            return facts, payloads, order
+
+        def native_control_artifact(mode, suffix):
+            with open(os.path.join(fixture_dir, f"f375-control-{mode}-{suffix}.docx"), "rb") as artifact:
+                return artifact.read()
+
+        source_bytes = native_control_artifact("span", "input")
+        controlled = rdocx.Document.from_bytes(source_bytes)
+        initial, payloads, initial_order = controlled_facts(controlled)
+        assert initial == [(0, 1, "C0"), (0, 2, "C1"), (1, 1, "C2"), (1, 1, "C3"), (2, 1, "C4"), (2, 2, "C5"), (3, 1, "C6")]
+        assert initial_order == ["M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S"]
+        controlled.tables[0].set_cell_grid_span(0, 0, 2)
+        facts, saved_payloads, order = controlled_facts(controlled)
+        assert [(p, b) for p, b, _ in facts] == [(0, 1), (0, 2), (1, 1), (1, 1), (1, 2), (1, 3), (2, 1)]
+        assert [name for _, _, name in facts] == ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
+        assert saved_payloads == payloads
+        assert order == ["M", "S", "M", "S", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S"]
+        controlled.tables[0].set_cell_grid_span(0, 0, None)
+        facts, saved_payloads, order = controlled_facts(rdocx.Document.from_bytes(controlled.to_bytes()))
+        assert [(p, b) for p, b, _ in facts] == [(0, 1), (0, 2), (2, 1), (2, 1), (2, 2), (2, 3), (3, 1)]
+        assert saved_payloads == payloads
+        assert order == ["M", "S", "M", "S", "T", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S"]
+        for mode, suffix, coordinates, expected_order in [
+            ("leading", "edited", [(0, 1), (0, 2), (0, 3), (0, 3), (1, 1), (1, 2), (2, 1)], ["M", "S", "M", "S", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S"]),
+            ("leading", "restored", [(0, 1), (0, 2), (0, 3), (0, 3), (2, 1), (2, 2), (3, 1)], ["M", "S", "M", "S", "M", "S", "S", "T", "T", "M", "S", "M", "S", "T", "M", "S"]),
+            ("trailing", "edited", [(0, 1), (0, 2), (1, 1), (1, 1), (2, 1), (2, 2), (2, 3)], ["M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "M", "S"]),
+            ("trailing", "restored", [(0, 1), (0, 2), (1, 1), (1, 1), (3, 1), (3, 2), (3, 3)], ["M", "S", "M", "S", "T", "M", "S", "S", "T", "T", "M", "S", "M", "S", "M", "S"]),
+        ]:
+            native_input = rdocx.Document.from_bytes(native_control_artifact(mode, "input"))
+            _, native_payloads, _ = controlled_facts(native_input)
+            native_output = rdocx.Document.from_bytes(native_control_artifact(mode, suffix))
+            facts, actual_payloads, order = controlled_facts(native_output)
+            assert [(p, b) for p, b, _ in facts] == coordinates
+            assert [name for _, _, name in facts] == ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
+            assert actual_payloads == native_payloads
+            assert order == expected_order
+
+
+@pytest.mark.parametrize("fixture_name", ['f375-span-input.docx', 'f375-span-edited.docx', 'f375-leading-input.docx', 'f375-leading-edited.docx', 'f375-trailing-input.docx', 'f375-trailing-edited.docx', 'f375-control-span-input.docx', 'f375-control-span-edited.docx', 'f375-control-span-restored.docx', 'f375-control-leading-input.docx', 'f375-control-leading-edited.docx', 'f375-control-leading-restored.docx', 'f375-control-trailing-input.docx', 'f375-control-trailing-edited.docx', 'f375-control-trailing-restored.docx'])
+def test_row_boundary_native_fixtures_survive_python_resave(fixture_name):
+    from xml.etree import ElementTree as etree
+    import rdocx
+
+    fixture_dir = os.environ.get("F375_NATIVE_FIXTURE_DIR")
+    assert fixture_dir, "all15 bridge cases require actual Native GREEN11 fixtures"
+    with open(os.path.join(fixture_dir, fixture_name), "rb") as fixture:
+        native_bytes = fixture.read()
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    def main_facts(package_bytes):
+        with zipfile.ZipFile(io.BytesIO(package_bytes)) as package:
+            main = etree.fromstring(package.read("word/document.xml"))
+        row = main.find(f"{{{word}}}body/{{{word}}}tbl/{{{word}}}tr")
+        neighbor = main.find(f"{{{word}}}body/{{{word}}}p")
+        assert row is not None and neighbor is not None
+        return etree.tostring(row), etree.tostring(neighbor)
+
+    mode = fixture_name.removesuffix(".docx").split("-")[-2]
+    expected = {
+        "span": ["A", "", "B"],
+        "leading": ["", "A", "B"],
+        "trailing": ["A", "B", ""],
+    }[mode]
+    if fixture_name.endswith("-edited.docx"):
+        expected = ["A", "B"]
+    native_facts = main_facts(native_bytes)
+    imported = rdocx.Document.from_bytes(native_bytes)
+    assert [cell.text for cell in imported.tables[0].rows[0].cells] == expected
+    saved = imported.to_bytes()
+    assert main_facts(saved) == native_facts
+    reopened = rdocx.Document.from_bytes(saved)
+    assert [cell.text for cell in reopened.tables[0].rows[0].cells] == expected
+    assert main_facts(reopened.to_bytes()) == native_facts
+
+# F375 TESTS-ONLY END.
