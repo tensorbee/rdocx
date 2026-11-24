@@ -325,3 +325,9 @@ Q863 retains the real Body parse/evaluate/replay route and selects the returned 
 Q864 preserves the real glossary category and supplies its accepted AutoText gallery autoTxt through the existing public constructor. Require the selected gallery explicitly after reopen alongside all original name/category/part/ordinal, complete unchanged glossary bytes, opaque payload, literal expression, rendered body and no-glossary-callback assertions. No category removal, validation bypass, new glossary templating or weakened preservation is authorized. The original construction failure and unvisited stages remain preserved.
 
 Freeze these test-only corrections for independent affected assessment, then run only the corrected cases under the actual compiler lease. No production/API/grammar or full LOCAL credit follows. Remaining final-reopen, real-copy/error, F331, HLD, mutant, scoped and full independent microscope obligations remain pending. NextQ865.
+
+## Document test carrier release after F376 retirement
+
+F376 is integrated at dc4a2766 and its clean worktree is retired after full evidence authentication. INT releases the existing Document test carrier to F393 only after its active unchanged-control batch ends and source guards are sealed. Apply only the exact independently reviewed Q858 final-reopen test tail, preserving the existing hook and all actual error/callback/atomicity predicates. No production constructor, hook, API or limit change is authorized. The original approved plan permits this existing carrier. The earlier template-only restriction protected F376 while active and no longer blocks this narrow test addition.
+
+Keep the worker Base constructor code rather than copying the complete canonical Document file. Later integration must retain F376 constructor changes through normal source reconciliation. No other worker may write Document concurrently. Actual final-reopen qualification, full microscope and all LOCAL/final debt remain pending.
