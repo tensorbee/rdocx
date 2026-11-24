@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 420 | 340 | 33 | 43 |
-| **Total** | **751** | **622** | **33** | **92** |
+| X, Cross-cutting | 420 | 340 | 34 | 42 |
+| **Total** | **751** | **622** | **34** | **91** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -983,7 +983,7 @@ HLD14 contract before adopting contributor changes.
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | in-progress |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.1 | L | pending |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | pending |
-| F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | pending |
+| F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | in-progress |
 | F-X387 | Track supported run formatting changes within protected owners | S96.1 | L | pending |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | approved |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | approved |

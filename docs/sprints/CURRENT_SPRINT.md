@@ -123,7 +123,7 @@
 | F-X383 | Compare changed text leaves containing XML character references | M | in-progress | codex |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | pending | - |
-| F-X386 | Keep generated empty run properties from creating false resolved revisions | M | pending | - |
+| F-X386 | Keep generated empty run properties from creating false resolved revisions | M | in-progress | codex |
 | F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M | approved | - |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | approved | - |
