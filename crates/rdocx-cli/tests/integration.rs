@@ -10465,3 +10465,102 @@ fn fx308_profiles_do_not_cross_ffi() {
     );
     assert_eq!(workspace.matches("panic = \"abort\"").count(), 1);
 }
+
+#[test]
+fn compare_reference_leaves_keep_both_destinations() {
+    let temp = TempWorkspace::new("comparison-reference-leaves");
+    for owner in ["body", "header"] {
+        for (index, before, after) in [
+            (0, "A&B", "A+B"),
+            (
+                1,
+                "Smith&Sons pay \"now\", café 😀.",
+                "Smith+Sons pay \"later\", café 😀.",
+            ),
+        ] {
+            let original = temp.path.join(format!("original-{owner}-{index}.docx"));
+            let edited = temp.path.join(format!("edited-{owner}-{index}.docx"));
+            for (path, text) in [(&original, before), (&edited, after)] {
+                write_document(
+                    path,
+                    &[
+                        if owner == "body" { text } else { "Anchor" },
+                        "unchanged sentinel",
+                    ],
+                );
+                if owner == "header" {
+                    let mut document = Document::open(path).unwrap();
+                    document.set_header(text);
+                    document.save(path).unwrap();
+                }
+            }
+            let part = if owner == "body" {
+                "/word/document.xml"
+            } else {
+                "/word/header1.xml"
+            };
+            let mut package = OpcPackage::open(&original).unwrap();
+            let xml = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+            assert!(xml.contains("&amp;"));
+            package.set_part(
+                part,
+                xml.replace("&amp;", "&#x26;")
+                    .replace('é', "&#233;")
+                    .replace('😀', "&#x1F600;")
+                    .into_bytes(),
+            );
+            package.save(&original).unwrap();
+            for mode in ["word", "character", "run"] {
+                let redline = temp
+                    .path
+                    .join(format!("redline-{owner}-{index}-{mode}.docx"));
+                let record = compare_record(&original, &edited, &redline, &["--granularity", mode]);
+                assert!(record["revisions"].as_u64().unwrap() > 0);
+                assert!(
+                    !Document::open(&redline)
+                        .unwrap()
+                        .story_revisions()
+                        .unwrap()
+                        .is_empty()
+                );
+                for (action, expected, destination) in
+                    [("reject", before, &original), ("accept", after, &edited)]
+                {
+                    let resolved = temp
+                        .path
+                        .join(format!("{action}-{owner}-{index}-{mode}.docx"));
+                    assert_success(
+                        &cli(&[
+                            "revision",
+                            action,
+                            path_text(&redline),
+                            "--output",
+                            path_text(&resolved),
+                        ]),
+                        action,
+                    );
+                    let reopened = Document::open(&resolved).unwrap();
+                    if owner == "body" {
+                        assert_eq!(reopened.text(), format!("{expected}\nunchanged sentinel\n"));
+                    } else {
+                        assert_eq!(reopened.header_text().unwrap(), expected);
+                    }
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                    let second = temp
+                        .path
+                        .join(format!("second-{action}-{owner}-{index}-{mode}.docx"));
+                    let repeated =
+                        compare_record(&resolved, destination, &second, &["--granularity", mode]);
+                    assert_eq!(repeated["revisions"], 0);
+                    assert!(
+                        Document::open(&second)
+                            .unwrap()
+                            .story_revisions()
+                            .unwrap()
+                            .is_empty()
+                    );
+                }
+            }
+        }
+    }
+}

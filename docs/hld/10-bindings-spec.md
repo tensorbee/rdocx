@@ -3575,6 +3575,14 @@ attributes and whitespace policy survive through the original publication
 selectors. Protected atoms, paired-leaf/control publication and the actual Word
 fallback remain boundaries. Run and Character output policies, public options,
 revision texts and resolution behavior do not change.
+Word and Character comparison can split a checked ordinary text leaf containing
+predefined or numeric XML references. Selection counts decoded Unicode scalars,
+so equivalent reference spellings select the same value and an astral character
+counts once. The emitted fragment retains its qualified source shell and escapes
+its payload once. This leaf rule does not admit CDATA, nested elements, comments
+or processing instructions into the selected fragment. Existing public defaults,
+options, source qualification and revision-resolution destinations still apply.
+
 A graph-only added crossing reply creates one comment-package revision, with no
 body text revision. Selective acceptance retains its range, reference, initials
 and parent link. Rejection restores the original graph. Existing crossing replies

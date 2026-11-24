@@ -5068,6 +5068,16 @@ substituted into deterministic expectations.
 
 Text watermark opacity coverage includes exact named refusals for zero, one and a non-half interior value on absent and existing owners, with byte-identical package and settings. Qualified half-opacity controls select one WPS paint or one fallback-only type136 textpath paint, retain the inactive physical source and refuse foreign or rebound projection. Native endpoint failures remain evidence for the explicit limitation, not passed acceptance.
 
+Comparison reference-leaf regressions cover mixed Text and GeneralRef events,
+all predefined references, decimal and hexadecimal equivalents, astral scalars,
+empty slices and newly exposed whitespace edges. Checked lexical errors precede
+shape and range errors. Opaque mixed events remain refused by the selected-leaf
+path. Real source publishers retain qualified shells and reject mismatched
+ordinals, payloads and repeated physical scalar provenance. Public comparison
+controls use independently opened inputs, inspect actual revisions, resolve both
+destinations, reopen them and verify a second comparison creates no revisions.
+Native, installed Python and CLI observations remain separate qualification.
+
 ## Word document-operation parity controls
 
 

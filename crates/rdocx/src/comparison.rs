@@ -14051,7 +14051,6 @@ fn source_text_fragment(
         ));
     };
     let mut reader = Reader::from_str(xml);
-    let mut texts = 0;
     let mut depth = 0;
     loop {
         match reader
@@ -14068,9 +14067,7 @@ fn source_text_fragment(
             Event::End(_) => {
                 depth -= 1;
             }
-            Event::Text(_) if depth == 1 && texts == 0 => {
-                texts += 1;
-            }
+            Event::Text(_) | Event::GeneralRef(_) if depth == 1 => {}
             Event::Eof => break,
             _ => return Err(Error::Other("split text has opaque mixed events".into())),
         }
@@ -25305,6 +25302,183 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
 
+    #[test]
+    fn source_text_fragment_accepts_qualified_reference_sequences() {
+        use super::*;
+        let context = vec![("xmlns:q".into(), W_NS.into())];
+        for (encoded, decoded) in [
+            ("A&amp;B&lt;C&gt;&quot;&apos;", "A&B<C>\"'"),
+            ("A&#38;B", "A&B"),
+            ("A&#x26;B", "A&B"),
+            ("a&#x1F600;b", "a😀b"),
+            ("&amp;", "&"),
+            ("", ""),
+            (" a&amp;b ", " a&b "),
+        ] {
+            for root in ["t", "delText"] {
+                let xml = format!("<q:{root} xml:space=\"preserve\">{encoded}</q:{root}>");
+                let count = decoded.chars().count();
+                for start in 0..=count {
+                    for end in start..=count {
+                        let fragment = source_text_fragment(&xml, &context, start..end)
+                            .expect("checked reference leaf admits decoded scalar selection");
+                        assert!(
+                            fragment.starts_with(&format!("<q:{root} xml:space=\"preserve\">"))
+                        );
+                        let model = source_content_model(&fragment, &context).unwrap().unwrap();
+                        let actual = match model {
+                            RunContent::Text(text) | RunContent::DeletedText(text) => text.text,
+                            _ => panic!("selected source remains text"),
+                        };
+                        assert_eq!(
+                            actual,
+                            decoded
+                                .chars()
+                                .skip(start)
+                                .take(end - start)
+                                .collect::<String>()
+                        );
+                    }
+                }
+            }
+        }
+        let fragment = source_text_fragment("<q:t>ab&#32;c</q:t>", &context, 2..4).unwrap();
+        assert!(fragment.contains("xml:space=\"preserve\""));
+        assert!(fragment.ends_with("> c</q:t>"));
+    }
+
+    #[test]
+    fn reference_leaf_keeps_checked_errors_and_opaque_cuts() {
+        use super::*;
+        let context = vec![("xmlns:w".into(), W_NS.into())];
+        for payload in [
+            "&unknown;",
+            "&#0;",
+            "&#xD800;",
+            "&#x110000;",
+            "&#xZZ;",
+            "<![CDATA[abc]]>",
+            "a<!--opaque-->b",
+            "a<?kept x?>b",
+            "a<w:tab/>b",
+        ] {
+            let xml = format!("<w:t>{payload}</w:t>");
+            assert!(
+                source_text_fragment(&xml, &context, 0..1).is_err(),
+                "{payload}"
+            );
+        }
+        for (start, end) in [(2, 1), (0, 4)] {
+            let error =
+                source_text_fragment("<w:t>A&amp;B</w:t>", &context, start..end).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "split text scalar range is outside its source"
+            );
+        }
+        for (start, end) in [(0, 1), (9, 1)] {
+            let compound =
+                source_text_fragment("<w:t>&unknown;<!--opaque--></w:t>", &context, start..end)
+                    .unwrap_err();
+            assert!(
+                matches!(compound, Error::Oxml(_)),
+                "checked admission must precede shape/range: {compound:?}"
+            );
+        }
+        let opaque =
+            source_text_fragment("<w:t>A<!--opaque-->B</w:t>", &context, 0..1).unwrap_err();
+        assert!(
+            matches!(opaque,Error::Other(ref message) if message=="split text has opaque mixed events")
+        );
+        let lexical =
+            source_text_fragment("<w:t>&unknown;</w:t>", &context, Range { start: 9, end: 1 })
+                .unwrap_err();
+        assert_ne!(
+            lexical.to_string(),
+            "split text scalar range is outside its source"
+        );
+    }
+
+    #[test]
+    fn comparison_reference_leaf_has_real_public_red_green() {
+        use super::*;
+        let open = |payload: &str| {
+            let mut document = Document::new();
+            document.package.set_part(&document.doc_part_name, format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>{payload}</w:t></w:r></w:p><w:p><w:r><w:t>unchanged sentinel</w:t></w:r></w:p></w:body></w:document>"#
+            ).into_bytes());
+            Document::from_package(document.package)
+                .expect("independent original fixture admission")
+        };
+        for granularity in [
+            ComparisonGranularity::Word,
+            ComparisonGranularity::Character,
+            ComparisonGranularity::Run,
+        ] {
+            let mut original = open("A&amp;B");
+            let edited = open("A+B");
+            let original_text = original.text();
+            let edited_text = edited.text();
+            assert_eq!(original_text, "A&B\nunchanged sentinel\n");
+            assert!(
+                original
+                    .compare_with_options(
+                        &edited,
+                        "Ada",
+                        "2026-11-24T00:00:00Z",
+                        &ComparisonOptions {
+                            granularity,
+                            ..Default::default()
+                        }
+                    )
+                    .expect("admitted public reference comparison")
+                    .is_empty()
+            );
+            assert!(
+                !original.revisions().is_empty(),
+                "real revisions, not diagnostics alone"
+            );
+            let tracked = original.to_bytes().unwrap();
+            for accept in [false, true] {
+                let mut resolved = Document::from_bytes(&tracked).unwrap();
+                if accept {
+                    resolved.accept_all().unwrap();
+                } else {
+                    resolved.reject_all().unwrap();
+                }
+                let mut reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                assert_eq!(
+                    reopened.text(),
+                    if accept {
+                        edited_text.as_str()
+                    } else {
+                        original_text.as_str()
+                    }
+                );
+                assert!(reopened.revisions().is_empty());
+                let destination = open(if accept { "A+B" } else { "A&amp;B" });
+                assert!(
+                    reopened
+                        .compare_with_options(
+                            &destination,
+                            "Ada",
+                            "2026-11-24T00:00:00Z",
+                            &ComparisonOptions {
+                                granularity,
+                                ..Default::default()
+                            }
+                        )
+                        .unwrap()
+                        .is_empty()
+                );
+                assert!(
+                    reopened.revisions().is_empty(),
+                    "second compare creates no actual revisions"
+                );
+            }
+        }
+    }
+
     fn fx294_reference_alignment(
         original: &[String],
         edited: &[String],
@@ -25356,6 +25530,524 @@ mod tests {
         }
         result
     }
+
+    #[test]
+    fn reference_leaf_publication_rejects_wrong_source() {
+        use super::*;
+        let parent = format!(
+            r#"<w:p xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:x="urn:producer"><w:r><w:t x:slot="actual">A&amp;B</w:t></w:r><q:r><q:t x:slot="actual">A&#38;B</q:t></q:r></w:p>"#
+        );
+        let mut document = Document::new();
+        document.package.set_part(
+            &document.doc_part_name,
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{parent}</w:body></w:document>"#)
+                .into_bytes(),
+        );
+        let document = Document::from_package(document.package).unwrap();
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        let spans = modeled_paragraph_run_spans(paragraph, &parent).unwrap();
+        let source =
+            RunSource::capture(Some(&paragraph.runs[0]), &parent, spans[0].clone()).unwrap();
+        let context = root_namespace_bindings(&source.scoped, "r", &source.parent).unwrap();
+        let selected = [Some(TypedSourceSelection {
+            ordinal: 0,
+            scalars: Some((1, 2)),
+        })];
+        let content = CT_R::new("&");
+        let generated = format!(r#"<w:r xmlns:w="{W_NS}"><w:t>&amp;</w:t></w:r>"#);
+        let output = preserve_run_source(
+            &generated,
+            "",
+            [&source, &source],
+            &content,
+            &[],
+            &selected,
+            &context,
+            &IdAllocator::new(HashSet::new()),
+        )
+        .unwrap();
+        assert!(output.contains(r#"x:slot="actual""#));
+        let leaves = emitted_fragment_leaves(
+            &output,
+            &content,
+            &source,
+            &[],
+            &selected,
+            false,
+            false,
+            &context,
+        )
+        .unwrap();
+        assert_eq!(
+            leaves.len(),
+            1,
+            "real selected metadata-bearing publication"
+        );
+        assert_eq!(leaves[0].owner, &paragraph.runs[0] as *const CT_R as usize);
+        assert_eq!(leaves[0].scalars, 1..2);
+        for ordinal in [1, 9] {
+            let wrong = [Some(TypedSourceSelection {
+                ordinal,
+                scalars: Some((1, 2)),
+            })];
+            assert!(
+                emitted_fragment_leaves(
+                    &output,
+                    &content,
+                    &source,
+                    &[],
+                    &wrong,
+                    false,
+                    false,
+                    &context
+                )
+                .is_err()
+            );
+        }
+        let changed = output.replace("&amp;", "+");
+        assert!(
+            emitted_fragment_leaves(
+                &changed,
+                &CT_R::new("+"),
+                &source,
+                &[],
+                &selected,
+                false,
+                false,
+                &context
+            )
+            .is_err()
+        );
+        let other =
+            RunSource::capture(Some(&paragraph.runs[1]), &parent, spans[1].clone()).unwrap();
+        assert_ne!(
+            source.owner, other.owner,
+            "independently issued actual run owners"
+        );
+        assert_eq!(
+            paragraph.runs[0].text(),
+            paragraph.runs[1].text(),
+            "equal decoded reference values"
+        );
+        let other_context = root_namespace_bindings(&other.scoped, "r", &other.parent).unwrap();
+        let alias = r#"<q:r><q:t x:slot="actual">&amp;</q:t></q:r>"#;
+        let foreign_leaves = emitted_fragment_leaves(
+            alias,
+            &content,
+            &other,
+            &[],
+            &selected,
+            false,
+            false,
+            &other_context,
+        )
+        .unwrap();
+        assert_eq!(foreign_leaves.len(), 1, "genuine qualified alias publisher");
+        let sources = [vec![Some(source.clone()), Some(other)], Vec::new()];
+        let mut ledgers =
+            projection_action_ledgers(&[[Some((0, 0)), None]], [&paragraph.runs, &[]], &sources)
+                .unwrap();
+        let units = attributed_run_units(
+            &paragraph.runs[..1],
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Character,
+                ..Default::default()
+            },
+        );
+        let alignment = (0..units.len())
+            .map(|index| (Some(index), None))
+            .collect::<Vec<_>>();
+        record_projection_actions(
+            &mut ledgers,
+            GranularAction::Delete,
+            0..units.len(),
+            &alignment,
+            [&units, &[]],
+            &sources,
+        )
+        .unwrap();
+        let mut positive = vec![leaves.clone()];
+        attach_projection_actions(&mut positive, &ledgers).unwrap();
+        let mut wrong_owner = vec![foreign_leaves];
+        let before = occurrence_leaf_diagnostic(&wrong_owner[0][0]);
+        assert!(
+            attach_projection_actions(&mut wrong_owner, &ledgers)
+                .unwrap_err()
+                .to_string()
+                .contains("lost its selected logical occurrence")
+        );
+        assert_eq!(
+            occurrence_leaf_diagnostic(&wrong_owner[0][0]),
+            before,
+            "refused association publishes no changed leaf"
+        );
+        let mut rebound = other_context.clone();
+        rebound.retain(|(key, _)| key != "xmlns:q");
+        rebound.push(("xmlns:q".into(), "urn:foreign".into()));
+        let before_alias = alias.as_bytes().to_vec();
+        assert!(
+            emitted_fragment_leaves(
+                alias,
+                &content,
+                sources[0][1].as_ref().unwrap(),
+                &[],
+                &selected,
+                false,
+                false,
+                &rebound
+            )
+            .is_err()
+        );
+        assert_eq!(
+            alias.as_bytes(),
+            before_alias,
+            "refused rebound destination stays exact"
+        );
+        let maps = [Some(leaves[0].range.clone()), Some(leaves[0].range.clone())];
+        assert!(
+            restore_resolved_leaf_occurrences(
+                output.as_bytes(),
+                &[leaves[0].clone(), leaves[0].clone()],
+                &maps
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("repeats physical")
+        );
+    }
+
+    #[test]
+    fn comparison_reference_leaves_preserve_each_physical_story() {
+        use super::*;
+        let make = |owner: &str, payload: &str| {
+            let text = format!(
+                r#"<w:p><w:r><w:t>{payload}</w:t></w:r></w:p><w:p><w:r><w:t>sentinel</w:t><x:kept xmlns:x="urn:producer" x:literal="exact"/></w:r></w:p>"#
+            );
+            let mut document = Document::new();
+            let mut body = "<w:p><w:r><w:t>Anchor</w:t></w:r></w:p>".to_owned();
+            let part = match owner {
+                "header" => "/word/header1.xml",
+                "footer" => "/word/footer1.xml",
+                "footnote" => "/word/footnotes.xml",
+                "endnote" => "/word/endnotes.xml",
+                "comment" => "/word/comments.xml",
+                _ => "/word/document.xml",
+            };
+            match owner {
+                "body" => body = text,
+                "text-box" => {
+                    body = format!(
+                        r#"<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:100pt;height:50pt"><v:textbox><w:txbxContent>{text}</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+                    )
+                }
+                _ => {
+                    let (rel_type, root, item, content_type) = match owner {
+                        "header" => (rel_types::HEADER, "hdr", "", "header"),
+                        "footer" => (rel_types::FOOTER, "ftr", "", "footer"),
+                        "footnote" => (rel_types::FOOTNOTES, "footnotes", "footnote", "footnotes"),
+                        "endnote" => (rel_types::ENDNOTES, "endnotes", "endnote", "endnotes"),
+                        "comment" => (rel_types::COMMENTS, "comments", "comment", "comments"),
+                        _ => unreachable!(),
+                    };
+                    let content = if item.is_empty() {
+                        text
+                    } else if owner == "comment" {
+                        format!(r#"<w:comment w:id="2" w:author="Original">{text}</w:comment>"#)
+                    } else {
+                        format!(r#"<w:{item} w:id="2">{text}</w:{item}>"#)
+                    };
+                    document.package.set_part(
+                        part,
+                        format!(r#"<w:{root} xmlns:w="{W_NS}">{content}</w:{root}>"#).into_bytes(),
+                    );
+                    document.package.content_types.add_override(part, &format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{content_type}+xml"));
+                    document
+                        .package
+                        .get_or_create_part_rels("/word/document.xml")
+                        .items
+                        .push(Relationship {
+                            id: "selectedStory".into(),
+                            rel_type: rel_type.into(),
+                            target: part.trim_start_matches("/word/").into(),
+                            target_mode: None,
+                        });
+                    if owner == "header" || owner == "footer" {
+                        body.push_str(&format!(r#"<w:sectPr><w:{owner}Reference w:type="default" r:id="selectedStory"/></w:sectPr>"#));
+                    } else if owner == "comment" {
+                        body = r#"<w:p><w:commentRangeStart w:id="2"/><w:r><w:t>Anchor</w:t></w:r><w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r></w:p>"#.to_owned();
+                    } else {
+                        body = format!(
+                            r#"<w:p><w:r><w:t>Anchor</w:t><w:{owner}Reference w:id="2"/></w:r></w:p>"#
+                        );
+                    }
+                }
+            }
+            document.package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{}"><w:body>{body}</w:body></w:document>"#,rdocx_oxml::namespace::R_NS).into_bytes());
+            (
+                Document::from_package(document.package).expect("physical story fixture admission"),
+                part,
+            )
+        };
+        let text_boxes = |raw: &str| {
+            let mut reader = NsReader::from_str(raw);
+            let mut start = None;
+            let mut boxes = Vec::new();
+            loop {
+                let before = reader.buffer_position() as usize;
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                let word = matches!(namespace,ResolveResult::Bound(Namespace(uri)) if uri==W_NS.as_bytes());
+                match event {
+                    Event::Start(element)
+                        if word && element.local_name().as_ref() == b"txbxContent" =>
+                    {
+                        assert!(start.replace(before).is_none());
+                    }
+                    Event::Empty(element)
+                        if word && element.local_name().as_ref() == b"txbxContent" =>
+                    {
+                        boxes.push(before..reader.buffer_position() as usize)
+                    }
+                    Event::End(element)
+                        if word && element.local_name().as_ref() == b"txbxContent" =>
+                    {
+                        boxes.push(start.take().unwrap()..reader.buffer_position() as usize)
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert!(start.is_none());
+            boxes
+        };
+        // Observation-only XML, not a new Word fixture/admission claim.
+        let observed = format!(
+            r#"<scope xmlns:w="{W_NS}" xmlns:q="urn:foreign"><w:txbxContent><w:p/></w:txbxContent><w:txbxContent/><q:txbxContent/></scope>"#
+        );
+        let observed_boxes = text_boxes(&observed);
+        assert_eq!(
+            observed_boxes.len(),
+            2,
+            "paired and Empty qualified owners both count, foreign owner does not"
+        );
+        assert_eq!(
+            &observed[observed_boxes[0].clone()],
+            "<w:txbxContent><w:p/></w:txbxContent>"
+        );
+        assert_eq!(&observed[observed_boxes[1].clone()], "<w:txbxContent/>");
+        let box_values = |raw: &str, span: Range<usize>| {
+            let closed = source_child(raw, span).unwrap();
+            let context = root_namespace_bindings(&closed, "txbxContent", &Vec::new()).unwrap();
+            let content =
+                element_opening(&closed).unwrap().0..paragraph_close_start(&closed).unwrap();
+            let parsed = story_document(&closed[content], &context).unwrap();
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|item| {
+                    let BodyContent::Paragraph(paragraph) = item.as_ref() else {
+                        panic!("fixture has only actual box paragraphs")
+                    };
+                    paragraph
+                        .runs
+                        .iter()
+                        .flat_map(|run| &run.content)
+                        .map(|content| match content {
+                            RunContent::Text(text) | RunContent::DeletedText(text) => {
+                                text.text.as_str()
+                            }
+                            _ => panic!("fixture box paragraph has only actual text leaves"),
+                        })
+                        .collect::<String>()
+                })
+                .collect::<Vec<_>>()
+        };
+        let complex_original = "Smith&amp;Sons pay &quot;now&quot;, caf&#233; &#x1F600;.";
+        let complex_edited = "Smith+Sons pay &quot;later&quot;, caf&#233; &#x1F600;.";
+        for (owner, original_payload, edited_payload) in [
+            ("body", "A&amp;B", "A+B"),
+            ("header", "A&amp;B", "A+B"),
+            ("footer", "A&amp;B", "A+B"),
+            ("footnote", "A&amp;B", "A+B"),
+            ("endnote", "A&amp;B", "A+B"),
+            ("comment", "A&amp;B", "A+B"),
+            ("text-box", "A&amp;B", "A+B"),
+            ("body", complex_original, complex_edited),
+            ("header", complex_original, complex_edited),
+        ] {
+            for granularity in [
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                if original_payload != complex_original
+                    && granularity == ComparisonGranularity::Character
+                {
+                    continue;
+                }
+                let (mut original, part) = make(owner, original_payload);
+                let (edited, _) = make(owner, edited_payload);
+                if owner == "text-box" {
+                    let raw =
+                        std::str::from_utf8(original.package.get_part(part).unwrap()).unwrap();
+                    let boxes = text_boxes(raw);
+                    assert_eq!(boxes.len(), 1, "unique original physical fixture box");
+                    assert_eq!(box_values(raw, boxes[0].clone()), ["A&B", "sentinel"]);
+                }
+                let options = ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                };
+                assert!(
+                    original
+                        .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                        .unwrap_or_else(|error| panic!("{owner}: {error}"))
+                        .is_empty()
+                );
+                let actual_revisions = original.story_revisions().unwrap();
+                let changes = actual_revisions
+                    .iter()
+                    .map(|revision| (revision.kind(), revision.text().to_owned()))
+                    .collect::<Vec<_>>();
+                assert!(!changes.is_empty(), "{owner}");
+                if owner == "text-box" {
+                    // This admitted opaque drawing is revised as a whole Body
+                    // owner. No inner text-box revision projection is claimed.
+                    let story = original
+                        .stories()
+                        .unwrap()
+                        .into_iter()
+                        .find(|story| story.kind() == StoryKind::Body)
+                        .expect("actual current Body StoryId");
+                    assert_eq!(actual_revisions.len(), 2);
+                    assert_eq!(
+                        actual_revisions[0].kind(),
+                        crate::revision::RevisionKind::Deletion
+                    );
+                    assert_eq!(
+                        actual_revisions[1].kind(),
+                        crate::revision::RevisionKind::Insertion
+                    );
+                    assert!(
+                        actual_revisions
+                            .iter()
+                            .all(|revision| revision.story() == &story),
+                        "expected actual Body {story:?}, actual {actual_revisions:?}"
+                    );
+                    let saved = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+                    let raw = std::str::from_utf8(saved.package.get_part(part).unwrap()).unwrap();
+                    let boxes = text_boxes(raw);
+                    assert_eq!(
+                        boxes.len(),
+                        2,
+                        "exactly two comparison copies and no unowned box"
+                    );
+                    let spans = crate::revision::modeled_revision_spans(raw.as_bytes()).unwrap();
+                    assert_eq!(spans.len(), 2);
+                    for ((span, _), (kind, expected)) in
+                        spans.iter().zip([("del", "A&B"), ("ins", "A+B")])
+                    {
+                        assert_eq!(element_local_name(&raw[span.clone()]), kind);
+                        let owned = boxes
+                            .iter()
+                            .filter(|range| span.start < range.start && range.end < span.end)
+                            .collect::<Vec<_>>();
+                        assert_eq!(
+                            owned.len(),
+                            1,
+                            "one physical box inside this actual drawing revision"
+                        );
+                        assert_eq!(box_values(raw, owned[0].clone()), [expected, "sentinel"]);
+                        assert_eq!(
+                            raw[owned[0].clone()]
+                                .matches(r#"<x:kept xmlns:x="urn:producer" x:literal="exact"/>"#)
+                                .count(),
+                            1
+                        );
+                    }
+                } else if granularity == ComparisonGranularity::Word {
+                    let mut expected = vec![
+                        (crate::revision::RevisionKind::Deletion, "&".to_owned()),
+                        (crate::revision::RevisionKind::Insertion, "+".to_owned()),
+                    ];
+                    if original_payload == complex_original {
+                        expected.extend([
+                            (crate::revision::RevisionKind::Deletion, "now".to_owned()),
+                            (crate::revision::RevisionKind::Insertion, "later".to_owned()),
+                        ]);
+                    }
+                    assert_eq!(changes, expected, "{owner}");
+                }
+                let tracked = original.to_bytes().unwrap();
+                for accept in [false, true] {
+                    let mut resolved = Document::from_bytes(&tracked).unwrap();
+                    if accept {
+                        resolved.accept_all().unwrap();
+                    } else {
+                        resolved.reject_all().unwrap();
+                    }
+                    let mut reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                    let raw =
+                        std::str::from_utf8(reopened.package.get_part(part).unwrap()).unwrap();
+                    assert!(
+                        raw.contains(r#"<x:kept xmlns:x="urn:producer" x:literal="exact"/>"#),
+                        "{owner}: {raw}"
+                    );
+                    if owner == "text-box" {
+                        let boxes = text_boxes(raw);
+                        assert_eq!(
+                            boxes.len(),
+                            1,
+                            "resolved drawing has exactly one physical box"
+                        );
+                        assert_eq!(
+                            box_values(raw, boxes[0].clone()),
+                            [if accept { "A+B" } else { "A&B" }, "sentinel"]
+                        );
+                        let story = reopened
+                            .stories()
+                            .unwrap()
+                            .into_iter()
+                            .find(|story| story.kind() == StoryKind::TextBox)
+                            .unwrap();
+                        let values = reopened
+                            .story_items(&story)
+                            .unwrap()
+                            .iter()
+                            .filter_map(|item| item.text().unwrap())
+                            .collect::<Vec<_>>();
+                        assert_eq!(values, [if accept { "A+B" } else { "A&B" }, "sentinel"]);
+                    }
+                    let (destination, _) = make(
+                        owner,
+                        if accept {
+                            edited_payload
+                        } else {
+                            original_payload
+                        },
+                    );
+                    assert!(
+                        reopened
+                            .compare_with_options(
+                                &destination,
+                                "Ada",
+                                "2026-11-24T00:00:00Z",
+                                &options
+                            )
+                            .unwrap()
+                            .is_empty(),
+                        "{owner}"
+                    );
+                    assert!(
+                        reopened.story_revisions().unwrap().is_empty(),
+                        "{owner}: actual second comparison"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn fx294_r1_same_source_work_after_full_normalization() {
         use super::*;

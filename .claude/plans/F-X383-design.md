@@ -152,12 +152,12 @@ Expected unchanged for all49 immutable baseline entries and the seven required s
 
 ## Implementation checklist
 
-- [ ] Independent contract review, INT disposition and approval, then normal claim/start with current source pins.
-- [ ] Confirm fixture qualification and actual public old-source semantic RED before the bounded helper repair.
-- [ ] Preserve both caller policies, original checked parse/read/error order, all unrelated test bodies and source proofs.
-- [ ] Actual GREEN, both destinations, strict wrong-source and malformed/opaque controls, semantic mutants and source restoration.
-- [ ] Installed binding/CLI evidence, applicable scoped gate and repeated independent clean microscope.
-- [ ] Implement listed HLD impact and prepare structured handoff with honest pending final riders.
+- [x] Independent contract review, INT disposition and approval, then normal claim/start with current source pins.
+- [x] Confirm fixture qualification and actual public old-source semantic RED before the bounded helper repair.
+- [x] Preserve both caller policies, original checked parse/read/error order, all unrelated test bodies and source proofs.
+- [x] Actual GREEN, both destinations, strict wrong-source and malformed/opaque controls, semantic mutants and source restoration.
+- [x] Installed binding/CLI evidence, applicable scoped gate and repeated independent clean microscope.
+- [x] Implement listed HLD impact and prepare structured handoff with honest pending final riders.
 - [ ] Integrate and complete final union before final acceptance.
 
 ## Open questions

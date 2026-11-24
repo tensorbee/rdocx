@@ -1819,3 +1819,87 @@ def test_fx257_supported_providers_match_oracle_and_snapshot_divergences_are_exp
         w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
         observed.append((root.find('.//'+w+'color').attrib, root.find('.//'+w+'pgMar').get(w+'left'), root.find('.//'+w+'tab').attrib))
     assert observed[0] == observed[1]
+
+
+@pytest.mark.parametrize("granularity", ["word", "character", "run"])
+@pytest.mark.parametrize("owner", ["body", "header"])
+@pytest.mark.parametrize("complex_pair", [False, True])
+def test_comparison_reference_leaves_preserve_public_destinations(tmp_path, granularity, owner, complex_pair):
+    import rdocx
+
+    before = 'Smith&Sons pay "now", café 😀.' if complex_pair else "A&B"
+    after = 'Smith+Sons pay "later", café 😀.' if complex_pair else "A+B"
+    original = rdocx.Document()
+    original.add_paragraph(before if owner == "body" else "Anchor")
+    original.add_paragraph("unchanged sentinel")
+    if owner == "header":
+        original.set_header(before)
+    original_path = tmp_path / "reference-original.docx"
+    original.save(original_path)
+    with zipfile.ZipFile(original_path) as archive:
+        members = [(item, archive.read(item)) for item in archive.infolist()]
+    selected = ["word/document.xml"] if owner == "body" else [
+        item.filename for item, _ in members
+        if item.filename.startswith("word/header") and item.filename.endswith(".xml")]
+    assert all(name in [item.filename for item, _ in members] for name in selected)
+    assert len(selected) == 1
+    with zipfile.ZipFile(original_path, "w") as archive:
+        for item, data in members:
+            if item.filename == selected[0]:
+                assert b"&amp;" in data
+                data = data.replace(b"&amp;", b"&#38;").replace("é".encode(), b"&#233;").replace("😀".encode(), b"&#x1F600;")
+            archive.writestr(item, data)
+    edited = rdocx.Document()
+    edited.add_paragraph(after if owner == "body" else "Anchor")
+    edited.add_paragraph("unchanged sentinel")
+    if owner == "header":
+        edited.set_header(after)
+    edited_path = tmp_path / "reference-edited.docx"
+    edited.save(edited_path)
+    redline = rdocx.Document(original_path)
+    values = [item.text for item in redline.story_items if item.story.kind == owner and item.kind == "paragraph"]
+    assert values[0] == before
+    held = redline.paragraphs[-1]
+    held_run = held.runs[0]
+    unchanged = redline.to_bytes()
+    assert redline.compare(rdocx.Document(original_path), "Ada", "2026-11-24T00:00:00Z", granularity=granularity) == ()
+    assert redline.to_bytes() == unchanged
+    assert held.text == held_run.text == "unchanged sentinel"
+    with pytest.raises(rdocx.RdocxError):
+        redline.compare(rdocx.Document(edited_path), "Ada", "2026-11-24T00:00:00Z", granularity="invalid-mode")
+    assert redline.to_bytes() == unchanged
+    assert held.text == held_run.text == "unchanged sentinel"
+    assert redline.compare(rdocx.Document(edited_path), "Ada", "2026-11-24T00:00:00Z",
+                           granularity=granularity) == ()
+    assert len(redline.revisions) > 0
+    with pytest.raises(rdocx.StaleElementError, match=r"Document\.compare"):
+        _ = held.text
+    with pytest.raises(rdocx.StaleElementError, match=r"Document\.compare"):
+        _ = held_run.text
+    assert redline.paragraphs[-1].text == "unchanged sentinel"
+    tracked = redline.to_bytes()
+    for accept, expected, destination in [(False, before, original_path), (True, after, edited_path)]:
+        resolved = rdocx.Document.from_bytes(tracked)
+        held_resolution = resolved.paragraphs[-1]
+        held_resolution_run = held_resolution.runs[0]
+        count = resolved.accept_all() if accept else resolved.reject_all()
+        assert count > 0
+        with pytest.raises(rdocx.StaleElementError, match=r"Document\.(accept_all|reject_all)"):
+            _ = held_resolution.text
+        with pytest.raises(rdocx.StaleElementError, match=r"Document\.(accept_all|reject_all)"):
+            _ = held_resolution_run.text
+        assert resolved.paragraphs[-1].text == "unchanged sentinel"
+        output = tmp_path / ("accepted.docx" if accept else "rejected.docx")
+        resolved.save(output)
+        reopened = rdocx.Document(output)
+        values = [item.text for item in reopened.story_items if item.story.kind == owner and item.kind == "paragraph"]
+        assert values == ([expected, "unchanged sentinel"] if owner == "body" else [expected])
+        assert reopened.revisions == ()
+        held_noop = reopened.paragraphs[-1]
+        held_noop_run = held_noop.runs[0]
+        before_noop = reopened.to_bytes()
+        assert reopened.compare(rdocx.Document(destination), "Ada", "2026-11-24T00:00:00Z",
+                                granularity=granularity) == ()
+        assert reopened.revisions == ()
+        assert reopened.to_bytes() == before_noop
+        assert held_noop.text == held_noop_run.text == "unchanged sentinel"

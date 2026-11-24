@@ -1756,6 +1756,14 @@ whitespace edge. It does not combine temporary scalar space flags. Actual
 source selectors and the existing publication and partition validators remain
 authoritative. Whole Word fallback and control or paired-leaf publication keep
 their existing emission policy.
+Selected comparison text fragments use the checked Text or DeletedText model as
+the decoded Unicode scalar authority. A depth-one sequence of Text and
+GeneralRef events can supply that leaf. Selection retains the qualified source
+shell and escapes the selected scalars once, adding xml:space preservation for
+a new whitespace edge. Other mixed events remain outside this selected-leaf
+grammar. Checked parsing precedes shape and scalar-range checks, and physical
+owner publication remains independently qualified.
+
 The protected-owner exception requires actual equal typed content and formatting
 under every caller ignore policy, including zero-width formatting facts. It also
 requires the existing source-residual equality. Only physical run partitions may
