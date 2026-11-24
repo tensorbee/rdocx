@@ -1,0 +1,54 @@
+# F-X388 paired-publication contract and evidence assessment, pass 1
+
+**Verdict**: 1 contract/evidence defect, 0 smells, 0 nitpicks. The first repaired bodies genuinely pass their finite assertions. Their current publisher/input relation does not discharge mandatory paired removed-source None and later-owner mapping. This is not full implementation microscope or a claim that a public comparison destination is wrong.
+
+Read both source/runtime HANDOVERs first, the full current sole approved plan and all six LOCAL conjuncts, then affected frozen production/test sources and actual receipts. Read the later boundary HANDOVER before its four-member packet. Only this report is written. No product execution, Cargo, controller/helper, process, target, held or retired tree was accessed. The saved libtest was excluded from all opening, hashing, querying and execution.
+
+## Authentication and actual scope
+
+Authenticated all23 ordinary source members against manifest `a68b3a33d8e98d44ed5bf1845ec8f3544305ed78204d2ae96260390d45147286`, all131 ordinary runtime members against `a1df9943415040657c433e00110f3fb5c77f6ea82637b74445fbd55016ba7fae`, and all four boundary members against `42b5a2eb8b227afaeedfc5f48b9b38737ea29a20201146c0932418ad42ab5d44`. Both sets of three direct documentary pins match. Runtime manifest membership excludes saved-current-libtest. ARTIFACT is descriptor-only evidence and no described executable path was expanded.
+
+The assessed frozen product identities are comparison `abf483b99f21730c9434dccea795e55f2a4b426877d51c1e69c680d7a9caddeb`, revision `11f4e7c3221e01e5c98bc211d2067a15352ed6b546ebd23c5a0751a174764cec` and lower table `fdd0c04f4adadd19e54ae794644c563fd8313f32fd3baa7d1a7daf69dd9823fc`. Source packet, actual requests, artifact descriptor and eight-file postguards agree. The reviewer consumes immutable snapshots while other tests are authored separately.
+
+Actual CHECK and LIB exit0. Their JSON streams end with successful build-finished records and no compiler-message events. The fresh test artifact record appears in LIB output. Recorded artifact digest `d95b111e61e81ebb7543acf15a91447e1942186bd24ab169edcfee97abc2978b` agrees across body requests and final guard. Four positive exact catalogues precede four body exits0 on that artifact. Raw stdout/stderr hashes agree with individual and aggregate results. Recorded configuration uses the pinned toolchain, locked/offline/jobs2, stack8388608, worker-exclusive target, cleared wrappers and one test thread. These are recorded results, not reviewer execution or current binary authentication.
+
+All24 structural rows pass their selected repaired assertions. L0 passes its actual nonempty paired transport. All four corrected terminal rows pass input qualification, public comparison, pending reopen, both resolved/reopened destinations, property/outside/source controls and subsequent empty actual revisions. The renderer component independently passes its own four-leaf None/later-map assertions. None of these results completes the broader contract.
+
+Independently joined all nine saved projection events to their exact wrapped/tracked/resolved UTF8 files and actual raw diagnostics. Five events are nonempty, one L0 plus four terminal initial transports. Four repeat transports are empty. Every nonempty captured leaf maps Some and its wrapped slice equals its resolved mapped slice. The four terminal initial events contain precisely payloads New and a period. Actual deletion events have the selected temporary first-paragraph deletion mark, retained terminating paragraph and two-to-one cell merge. Insertions retain two cell paragraphs. The ordinary outside paragraph is not among the publications.
+
+For raw receipt citations below, paths are relative to the worker's `.claude/scratch/F-X388-green1-runtime-20261124`. Source citations use immutable implementation1/fixed line numbering.
+
+## Defect
+
+### D1, the mandatory paired observation contract lacks its removed-publication relation
+
+`.claude/plans/F-X388-design.md:140`, `.claude/plans/F-X388-design.md:212`, `crates/rdocx/src/comparison.rs:16173`, `crates/rdocx/src/comparison.rs:18827`, `crates/rdocx/src/comparison.rs:24971`, `body3.stderr:97`, `body3.stderr:3149`.
+
+A6/LOCAL2 require actual retained and removed source occurrences through the real paired consumer, including removed-source None and a later mapped owner. Current terminal success has only retained New/period publications. The selected merge is real, but no removed observed leaf or later-owner output range enters this invocation. The component proves renderer behavior for its different caller, not the missing production publication relation. The runtime packet reports this limitation honestly. LOCAL cannot be marked satisfied from these four passing bodies.
+
+The concrete current relation is:
+
+1. Paired comparison enables leaf capture, extracts only records produced by its inner comparison, shifts/sorts their actual ranges and calls the real resolver with Accept and precisely its temporary Ids. It does not add absent observations. See `crates/rdocx/src/comparison.rs:24940` and `crates/rdocx/src/comparison.rs:24985`.
+2. Both granular capture selectors choose the right source for Replace/Insert and the left source for Equal/Preserve. Delete/Drop yield no selected record. A Replace's old deleted arm is therefore not observed either, although its generated deleted XML is physically present. See `crates/rdocx/src/comparison.rs:16066`, `crates/rdocx/src/comparison.rs:16173` and `crates/rdocx/src/comparison.rs:20922`.
+3. Unmatched deleted/final paragraphs use the existing paragraph child publisher and revision wrappers without adding their own LeafPublication records. The child helper takes immutable Metadata. Merely changing terminal fixture text cannot make that emitter publish a removed occurrence. See `crates/rdocx/src/comparison.rs:14778`, `crates/rdocx/src/comparison.rs:18827` and `crates/rdocx/src/comparison.rs:18866`.
+4. The unchanged outside paragraph is exact model/source equality and can return retained source directly. Public preservation of its metadata/text/properties is not an observed later range update. See `crates/rdocx/src/comparison.rs:12324`, `crates/rdocx/src/comparison.rs:15248` and `body3.stderr:97`.
+
+The existing observer admits actual whole qualified t/delText ranges, initializes their output mappings to None and updates retained rendered leaves. It can express a truly removed observation when the production publisher supplies one. Source selection and revision selection are distinct prerequisites. See `crates/rdocx/src/revision.rs:819`, `crates/rdocx/src/revision.rs:1120`, `crates/rdocx/src/revision.rs:2890` and `crates/rdocx/src/revision.rs:3009`. The present missing relation is not evidence that the renderer needs a broader scope or that every possible admitted producer route is globally unreachable.
+
+## Bounded recommendation for normal amendment
+
+Preserve A6/LOCAL2, the real temporary Accept/Ids consumer and all ordinary/observer refusal boundaries. Before changing product, adopt and independently review a concrete private publisher amendment that records a genuinely generated deleted fragment from its existing source attribution. The smallest directly available candidate is the old deleted arm already generated for the changed paired paragraph, rather than adding opaque metadata to an unmatched terminal and recreating Q882's prerequisite failure.
+
+The granular emitter already holds the actual left merged run, cloned RunSource, selected raw/typed slots and destination revision namespace frame before publishing Replace/Delete. See `crates/rdocx/src/comparison.rs:15923`, `crates/rdocx/src/comparison.rs:16066` and `crates/rdocx/src/comparison.rs:16078`. An amendment should retain that actual emitted deleted arm at its publication point, prove its unique qualified run/text role against those actual slots, and append a genuine LeafPublication with exact emitted byte interval and existing physical owner/ordinal/scalar/action identity. Do not reconstruct a record from equal text or inject one from a test.
+
+The current emitted_fragment_leaves callable cannot simply be passed the whole deleted wrapper as an ordinary fragment. Its Boolean inserted mode unwraps an insertion only, otherwise it expects a unique direct run, and it requires proved typed source plus nonempty source metadata. See `crates/rdocx/src/comparison.rs:13521`, `crates/rdocx/src/comparison.rs:13547` and `crates/rdocx/src/comparison.rs:13588`. The exact amendment must specify deletion-envelope ownership, Text-to-delText source correspondence, physical source availability, generated revision identity and checked local offset composition. It must preserve those existing proof filters, error behavior and source custody. Existing New/period publications and all actual output bytes remain controls. No new public API, global leaf scan, synthetic carrier, framework or observer bypass is justified.
+
+This is a bounded source-available direction, not a claim that an exact new callable has been designed, compiled or validated. If its publisher cannot retain an authoritative deleted source role under existing mechanisms, record that precise obstacle and revise the private contract through independent review. Do not force Source or broaden accepted source metadata to obtain a witness.
+
+For the later-owner discriminator, add a genuinely changed paired paragraph after the chain with compatible metadata on both inputs, while keeping the existing unchanged repeated-text outside control. Let ordinary comparison produce its real publication. Require the actual event to contain that later physical owner and prove its mapped bytes independently, so a global extra shift cannot hide behind public text equality. This is a prospective fixture route, not credit for an unexecuted input.
+
+The eventual paired test must show an actual selected deleted fragment entering the resolver and mapping None, retained chain leaves mapping correct slices after terminal prefix/merge assembly, and a real later publication remaining correct. Keep real preprojection bytes, selected paragraph mark and terminating partner, public destinations, atomicity, pending/resolved reopen and actual revision emptiness. No publication clearing, manually assembled leaf vector, component substitution or silent contract waiver is acceptable.
+
+## Remaining scope
+
+Zero smells and zero nitpicks are reported explicitly. No further product correctness claim is made by this bounded assessment. Full implementation microscope, remaining original local bounds/options/owner/source/atomicity coverage, meaningful mutations, scoped gates and every final rider remain pending. Root must register/adopt the finding and review the exact amendment before affected product changes. The review ends here.
