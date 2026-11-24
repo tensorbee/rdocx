@@ -244,8 +244,10 @@ ordinary source composites. The latter retention is an explicit conservative
 boundary for IMPORTED CONTEXT source, not a restriction of the unchanged F293
 direct typed ordinary helper. Clean context sources using the listed ordinary
 forms, including the original F293 right-alignment and combined ordinary
-same-source controls, must continue to permit removal. Authored contexts with
-no retained source still use the complete existing typed finite guard.
+same-source controls, must continue to permit removal when the actual current
+typed projection also passes the unchanged finite guard. Source grammar
+acceptance alone does not authorize removal. Authored contexts with no retained
+source still use the complete existing typed finite guard.
 
 Require the existing Word pPr/rPr schema order for the accepted finite children,
 using the corresponding ordering already defined by their lower writers.
@@ -254,8 +256,13 @@ Reject repeated qualified pPr children, including aliases for the same expanded
 name, even when both project to the same value. Attribute checks similarly use
 expanded namespace identity and explicit attribute membership, not only the
 typed projection or lexical prefix. Use both Start and Empty event forms with
-the same finite grammar. A normally closed leaf containing children or text
-does not become ordinary merely because its typed field was read successfully.
+the same finite source grammar. Current typed eligibility is a separate
+conjunct. For example, the existing parser retains Started jc as a raw
+revision_xml capsule instead of typed jc, so that current projection retains
+the paragraph even when its source-only grammar is ordinary. Genuine Empty
+and Start/End pPr-root default projections, Empty-jc and supported combined
+ordinary positives remain required. A normally closed leaf containing children
+or text does not become ordinary merely because its typed field was read successfully.
 No new numeric conversion, rounding or fallback rule is introduced by the
 proof. Representational uncertainty retains instead of returning a merge error.
 
@@ -373,7 +380,7 @@ the donor's broader cell metadata/omission/numbering consumption.
 | T7 | Direct/Row.cell/nested/related construction, same physical indexes in different tables, held/fresh neighbors | Actual current owner context and existing live scopes remain, independent of numeric ordinal coincidence | Fallback default styles, dropped context on one constructor, unrelated owner retirement |
 | T8 | Multi-paragraph, whitespace, empty formatted run, bookmark/field/nested table, rejected cell metadata and partial rectangle | Existing substantive content and first errors unchanged, complete failure bytes/model preserved | New universal emptiness, premature publication, checking only output text |
 | T9 | Freeze a clean namespace-only `<q:pPr><q:jc q:val='right'/></q:pPr>` source and paired pPr-root or jc-child `x:producer='kept'` source. Repeat on docDefaults, default paragraph/base, selected table/base and conditional pPr owners | First qualify equal typed pPr projections and unequal retained raw payloads, then clean source permits ordinary removal while opaque source retains the selected paragraph. Retained style/default source bytes stay exact in all outputs | Typed equality as opacity proof, rejecting all sourced properties, checking only child names |
-| T10 | One/two physical pPr owners, one/two jc children, aliased expanded duplicates and ordinary XML-whitespace/namespace aliases. Both Start/End and Empty forms, shadowed/unbound and foreign lookalikes | Single clean finite owner is positive. Any duplicate or namespace/source ambiguity retains without changing merge errors. The actual full selected occurrence count is checked, not last typed value | Selecting a convenient duplicate, lexical prefix/local-name checks, stale or borrowed namespace context |
+| T10 | One/two physical pPr owners, one/two jc children, aliased expanded duplicates and ordinary XML-whitespace/namespace aliases. Both Start/End and Empty forms, shadowed/unbound and foreign lookalikes | A single source-ordinary owner with a qualifying current typed projection is positive. Started jc retained as raw by the existing parser is an explicit retention case. Any duplicate or namespace/source ambiguity retains without changing merge errors. The actual full selected occurrence count is checked, not last typed value | Selecting a convenient duplicate, lexical prefix/local-name checks, stale or borrowed namespace context |
 | T11 | Import clean ordinary source, change current typed jc right-to-left, then add current numbering/revision. Separately clear typed properties while retained source has opaque or semantic state, and select a clean different style | Ordinary edit stays eligible with unchanged retained source, semantic current edit retains, source opacity remains a conservative retention gate after clear. An unselected opaque style does not globally affect a clean selected layer | Stale original source overriding current facts, regenerated typed bytes replacing the real source, global style scan |
 
 T9's actual frozen sources explicitly declare q as the Word namespace and x as
@@ -577,3 +584,13 @@ INT inspected f376_merge_pair at table.rs:5122-5182 and expected-content constru
 ## Q-S961-INT-840, remove the unused initial test binding mutability
 
 Register under S96.1 F-X376. Q838 CHECK passes with one own-test unused_mut warning at table.rs:5132. After pre-merge normalization moved the actual merge into the second block, the first construction binding only edits through its existing inner mutable reference. INT adopts removing only that first binding mut, with all fixture, expected-content and numbering assertions unchanged. Preserve the warning log, count no warning as RED and keep production Base-exact until the qualified baseline boundary. The corrected batch has29 genuine admitted old losses and13 positive observations, with prior cache-only failures now passing. NextQ841.
+
+## Q-S961-INT-844 and Q-S961-INT-845, close the first retention proof compile boundary
+
+Register both under S96.1 F-X376. First retention implementation CHECK stops101 before tests with three diagnostics from two narrow causes. Q844 is ambiguous BytesText.as_ref receiver inference at table.rs:1223/:1270 in the new finite source proof. INT adopts direct deref-slice is_empty/iter calls with identical byte and whitespace predicates. Q845 is the nonexistent CT_TblPr.style field at :1397. Use its actual style_id field with the same selected table-style lookup semantics. No admission, public API, proof-policy or runtime-result claim changes. Preserve failed diagnostics and do not count compilation as GREEN or RED. Freeze exact corrections, then resume scoped qualification at the next compiler boundary. NextQ846.
+
+## Q-S961-INT-848, distinguish source grammar from actual current projection
+
+Register under S96.1 F-X376. Independent Started-property fixture contract pass1 confirms one unshipped contract/fixture discrepancy and no product defect. Started jc is retained in revision_xml with jc None, while Empty jc sets typed Right. The unchanged finite typed guard rejects that raw capsule. Expanded tests failed an equal-typed premise before merge, not a retention rule.
+
+INT adopts the explicit active-plan amendment: Start/Empty source grammar acceptance and actual finite current typed eligibility are independent conjuncts. Keep Started jc on every layer as retention with its actual None/raw premise, and separately prove its source-only checker acceptance. Add genuine Empty and Start/End pPr-root default-projection positives per layer. Retain all Empty-jc clean/opaque-root/opaque-child equal-typed pairs, numbering, current edits, duplicates, aliases and A8/T9-T11/source identity obligations. No lower parser, existing finite helper, admission or merge policy widening. Preserve initial expanded failure/logs and qualify the corrected complete aggregate before provider readiness. The full pre-amendment plan is retained in canonical scratch. NextQ849.

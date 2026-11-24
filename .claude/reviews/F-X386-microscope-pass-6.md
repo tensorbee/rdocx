@@ -1,0 +1,15 @@
+# F-X386 affected microscope pass 6
+
+Scope: Q843 observer authority correction following the ended text-owner assessment. No execution or product changes performed.
+
+Defects: 0. Structural smells: 0. Nitpicks: 0.
+
+Authenticated all five ordinary Q843 packet members and manifest SHA256 `8c32d0a31209d9636b74670d37103a7aae6e5c9544312b484904c84eb5ce4861`. Fixed comparison.rs SHA256 `35e27199c76efec7b2690cd47aab7bc31fbfaa797f25b3281451add46e1b1d8c` matches current source. EDIT.json's unique whole-body replacement and inverse reproduce the complete images exactly, as do both unified diffs. Relative to the already reviewed Q839 fixed image, the final complete source differs only in the two XML readers selecting the document's installed physical main part. Temporary Q842 diagnostics are removed. All seven other freeze2 files remain exact, including revision.rs, both public carriers and four HLD files.
+
+The actual Q842 JSON contains ten owners and matches all ten JSON rows emitted by the retained stderr log. Nine ordinary XML owner files match their embedded XML, lengths and SHA256 identities. The tenth observation is the pending ZIP's length/hash receipt, not an XML source or independently inspected binary. Both initial physical inputs and their comparison_input-prepared physical parts retain the exact opening. Clean normalized writers omit it already before comparison. Post-compare installed bytes and pending reopened physical bytes are identical, SHA256 `82f93039d2a427c65eb8570e578105be416a5edb1a610fa461f6145c8e8c24c5`, and retain the complete opening. These source observations resolve the earlier ambiguity without deeper slot hooks. See worker `.claude/scratch/F-X386-q842-observations.json:1` and the corresponding `F-X386-q842-owner1.xml:1` through owner8 and owner10.
+
+The two final readers use the actual installed package at post-compare/reopened-pending and resolved/reopened points. Comparison installs tracked physical XML and reopens its candidate before commit, while resolution publishes its physical result. The observer therefore checks the relevant current source rather than a normalized model-writer projection. The independently recorded clean-writer omission is not asserted as required product behavior. See worker `crates/rdocx/src/comparison.rs:26880` and `:26975`.
+
+Byte equality with Q839 plus exactly those two substitutions preserves the supported paragraph/text fixture, identical input openings/text, one actual RunPropertyChange, direct qualified rPrChange, prior-absent and no-ins/del qualification before collision checks. It also preserves every use-site expanded-name, opaque value, QName/MC token, generated prefix, exact text opening, sentinel, literal destination, reopen/model and repeated-comparison predicate. Ordinary positive controls and the failed fixture/diagnostic receipts remain unchanged.
+
+The recorded diagnostic build exited 0 and body exited 101 at the old observer. This supplies owner provenance, not a successful corrected Q834 body. Corrected CHECK and the affected case are separately pending at this review boundary. No scoped, mutation, Word or final acceptance result is inferred.
