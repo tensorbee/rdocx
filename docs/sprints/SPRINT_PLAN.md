@@ -8042,3 +8042,7 @@ Register under S96.1 F-X375. After all eleven compiled semantic mutants were kil
 ## Q-S961-INT-806, repair empty-string comparisons in F375 integration assertions
 
 Register under S96.1 F-X375. Corrected scoped Clippy next exposed two comparison_to_empty sites at worker integration_test.rs:53402 and :53637. INT adopts the exact test-only replacement of text == "" with text.is_empty() at both sites. Preserve the assertions, original failure log and precise forward/inverse proof. No product or behavior change follows. Require corrected Clippy, the fixed focused gate and affected independent review before preparation. NextQ807.
+
+## Q-S961-INT-807 and Q-S961-INT-808, repair F383 test-only lint findings
+
+Register both under S96.1 F-X383. Required scoped Clippy found Q807, reversed_empty_ranges at worker comparison.rs:25393, and Q808, useless_format at :25777. INT adopts the explicit Range { start: 9, end: 1 } representation for the same deliberate invalid scalar input, and the identical constant raw XML literal followed by to_owned. No input, assertion, product rule or public behavior changes. Preserve the failed Clippy log and exact forward/inverse patch. Corrected Clippy, the two affected cases and independent affected pass4 must pass. All six prior compiled semantic mutants retain their actual historical identities subject to precise equivalence proof. NextQ809.

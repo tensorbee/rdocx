@@ -402,3 +402,7 @@ Source budgets, first errors, consumer matrix and all final riders remain due.
 Approval does not claim a Source fix, admitted predecessor RED, runtime GREEN,
 provider completion or integration. Formal dependency is none. Shared source
 writers must still be scheduled exclusively before claim and implementation.
+
+## Current canonical preparation-pin reconciliation
+
+Before claim, INT reauthenticated all five product inputs. Four retain the preparation identities above. Native field.rs is now958aff38fea1e45b471040595ab651126b5c42d4f57d03f225063f21bba68f76 after integrated F348 commit5e05f870. That commit's parent field bytes hash exactly the old preparation a90eaa01477d64fbde3b6c4f7926a465adf8587fc89d97eecdcc7d2e7f8982d3. Full production delta is confined to local_hyperlink_anchor and its reference collection/edit consumers, preserving qualified relationship-id anchor behavior. The F382 selected-comment transfer and temporary numbering serialize/patch/reparse seam remain unchanged. Preserve the integrated F348 anchor contract and its tests, with no new formal dependency, historical RED credit or live F348 access. The implementing owner must acknowledge this current Base delta before source work. F375 now integrated at d0b7eb56 changes separate table/test-core paths and releases their exclusive writer ownership.
