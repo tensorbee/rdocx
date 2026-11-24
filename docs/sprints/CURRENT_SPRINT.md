@@ -91,7 +91,7 @@
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | in-progress | codex |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
-| F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |
+| F-X354 | Write generated note items with only destination-missing namespace bindings | S | in-progress | codex |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |

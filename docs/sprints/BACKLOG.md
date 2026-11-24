@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 420 | 341 | 36 | 39 |
-| **Total** | **751** | **623** | **36** | **88** |
+| X, Cross-cutting | 420 | 341 | 37 | 38 |
+| **Total** | **751** | **623** | **37** | **87** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -933,7 +933,7 @@ HLD14 contract before adopting contributor changes.
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | in-progress |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.1 | S | pending |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.1 | M | pending |
-| F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | pending |
+| F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | in-progress |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.1 | M | pending |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | in-progress |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | pending |
