@@ -120,7 +120,7 @@
 | F-X380 | Keep selected fragment story styles and numbering owned | M | pending | - |
 | F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
 | F-X382 | Preserve namespace context through copied comment serialization | M | pending | - |
-| F-X383 | Compare changed text leaves containing XML character references | M | pending | - |
+| F-X383 | Compare changed text leaves containing XML character references | M | in-progress | codex |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | pending | - |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M | approved | - |
