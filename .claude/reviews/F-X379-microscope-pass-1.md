@@ -1,0 +1,47 @@
+# F-X379 full microscope pass 1
+
+Reviewed all nine frozen product/test/HLD files against claim Base `70488995e4a54ebb2b19b720d8667438a86baf74`:1615 added and29 removed lines. Read the approved sole plan through Q866/Q869/Q870, current execution rows, progress, prior bounded reviews, provider contracts and all six HLD impact changes. No execution, remediation or source/test edit performed.
+
+Verdict: 0 defects, 0 structural smells, 0 nitpicks. This is a source-clean implementation review with required runtime and completion gates still open.
+
+Authenticated all31 ordinary members of the full-working packet, manifest `86f346bd334ca60086396db31f22611c5765ebe24150449493b5cba60762b586`. Every beforeimage is byte-exact claim Base. All nine current worker files match the fixed snapshots, as confirmed under the author's freeze. Product table7519ce3f is whole-file identical to the prior first-production review, and Document79e54fec remains unchanged. New integration8cd44690, Python57d934fa and HLD6 carry no inferred execution credit.
+
+## Correctness and contract, zero defects
+
+The private ordinary_table_paragraph_context at table1364 factors exactly F376's context proof: complete default paragraph chain, current typed and retained-source docDefaults, explicit selected table chain or default table conjoined with the settings candidate, including selected conditional layers. Missing/cyclic/duplicate/ambiguous or opaque proof remains false. Unrelated numbered styles outside selected chains do not globally reject clean tables. No typed projection is substituted for retained-source proof.
+
+Merge at table1391 retains its original direct empty-payload and ordinary paragraph checks before the factored context. The finite/source/chain helpers remain byte-identical. The only production consumers of the grid classifier remain leading omission2639, trailing omission2665 and span growth2757. Each preserves its old false/false/true direct mode first, then lazily computes one operation-local context result. No result is stored in a handle or reused after return.
+
+The candidate table properties and mutable rows are borrowed separately. Existing cloned candidate, range/grid/width checks, next-target existence, span arithmetic, boundary-aware removals, final topology and sole live assignment retain their order. Context refusal occurs at the documented existing nonempty-cell boundary with each exact old operation error. Partial candidate work cannot publish on later failure. Earlier errors stay first, with no promise that an old later error must precede the new specified contextual refusal.
+
+Narrowing, same-count/property changes, omission no-op and restoration gain no context gate. A restored cell may inherit numbering and subsequently refuse consumption. F293's finite span formatting and strict exact-default omission policy remain distinct. No renderer, constructor, binding signature, public error class, style framework, Source factory or allowance changes. F375 boundary insertion/removal behavior and F376 merge semantics retain their actual consumers.
+
+## OOXML and panics, zero defects
+
+The production delta adds only conservative permission checks and helper factoring. It adds no XML generation, namespace normalization, child reordering, relationship allocation or model erasure on refusal. Existing retained properties, raw capsules and boundary XML remain attached to the original candidate/content. Current opaque/revision/numbering state cannot be erased by clean historical bytes, and cleared current projection cannot erase an opaque capsule.
+
+No new unchecked product index, slice, unwrap, arithmetic or recursion is introduced. The optional context cache stores a Boolean after actual immutable proof, with checked operation geometry unchanged. Test unwraps and indexing are on controlled fixture assumptions that must qualify during execution. Compilation of the new extensions remains an actual pending gate.
+
+## Tests and consumer coverage, zero authored defects
+
+The original direct witness and Python bridge retain their qualified Base-loss versus fixed-refusal purpose and exact frozen inputs. Two substantive integration fixture/glyph routines are extracted for actual existing test consumers. The painter still uses deterministic bundled layout, actual Text/MultilingualText glyphs, positive finite advance and accumulated Transform, with physical position separated from numId0 Total. Qualification layout runs on an independent load, while the destructive operation receives an unprimed load. Complete model/bytes and marker/glyph/position comparisons remain substantive.
+
+The added positioned aggregate authors the named T2 layers: docDefaults, paragraph-basedOn, explicit table, default table and selected first-row conditional pPr. Together with the original default-paragraph witness, it checks real empty target paragraphs, numbering graph, actual marker and ordinary pairs across all three operations. This is source-qualified additional coverage, not observed Base RED or GREEN. Genuine table-base/source/current distinctions also remain in the Native context aggregate and preserved provider proof. No extra Cartesian requirement is inferred beyond the approved risk-based matrix.
+
+The Native owner aggregate uses actual direct/inserted, nested/deep and header/footer table construction, current qualified public locations and real edit_story_table publication. Unique selected labels are checked within actual direct cell paragraphs rather than matching containing outer table text. Opposite outer/inner styles discriminate physical context. Refusal compares original owner XML, body model and whole saved bytes. Ordinary success preserves all unrelated complete parts, and reopened selected ownership is checked. The existing public source-qualified local-cell candidate and actual current default/style/settings APIs are callable seams, not new private origins.
+
+Same returned mutable Table tests change its current table and paragraph properties before consuming. Fresh operations follow actual default paragraph, docDefaults and settings edits. The mixed omission case requires later trailing refusal to discard already staged leading removal. These are meaningful current-state and atomicity assertions.
+
+The new installed owner test uses real public direct/nested/deep/header/footer tables, selected inner versus outer styles, actual held/fresh owners and complete saved member/clone/reopen checks. Numbered refusal retains held target/paragraph/origin/unrelated values. Ordinary success retains existing stale-target publication behavior and origin paragraph XML. Actual same-handle table/paragraph and fresh default changes are separately exercised. Native omission packages remain read/resave controls without inventing a Python setter. The primary Native/Python bridge continues to use identical frozen bytes. No new owner-input equality with an independently constructed Native fixture is claimed.
+
+## Structure and HLD, zero smells or nitpicks
+
+The concrete helper owns substantive selection/source policy and serves merge plus three real grid consumers. It is not a forwarding wrapper. No new trait, generic, module, file, feature or public API is introduced. Test helpers contain real fixture/glyph work in existing carriers. All six approved HLD files describe implemented intent, operation-specific direct guards, context/refusal semantics, actual marker evidence and separate final gates. Their text does not claim pending tests passed. Shared sprint ledgers and totals are not worker changes.
+
+## Actual applicability and remaining gates
+
+The previously recorded first fixed batch binds unchanged table7519/Document79e54 to CHECK0/build0 and six exact body passes, including42 context observations, policy/nonconsuming/first-error checks, three unchanged F376 aggregates and the primary positioned witness. The fresh fixed installed node passes once on each pinned3.9/3.12 interpreter against the same product closure. Its numbered saved outputs equal the actual marker-bearing Native inputs. Selected documentary receipt hashes match the sealed a45987b5 and9acee6fc manifests. These remain their original qualified observations, not executions of the expanded files.
+
+The new integration layer/owner/current tests and new installed owner/current test are UNCOMPILED/UNRUN. Earlier first-batch credit cannot discharge them. Actual compilation, named catalogue membership, intended setup/frontier, outcomes and source/build/artifact binding remain required. Qualify all added groups and retain any first failure honestly. The two extracted test helpers' current compiled applicability must be established by that batch without claiming an unchanged historical whole integration file.
+
+Bounded unchanged F293/F375 and complete F376 physical-owner/HTML controls, meaningful compiled/restored mutants, strict/scoped checks and normal prepare/integrate remain due under the sole plan. Any source/test repair receives affected independent review. Full Word/schema, installed runtime/typing, immutable49/seven samples, resource/Source/performance, F286, hosted CI, WASM/three-host SemVer/F321 and sprint-final gates stay pending. The known policy256 result with seven environment errors and two skips remains unpassed. No LOCAL, dependency-prefix completion or final acceptance follows this source-clean pass. End of full microscope.
