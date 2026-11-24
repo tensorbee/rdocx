@@ -3106,6 +3106,16 @@ flush. It cannot be reused after preparation. Actual installed Field receipts
 move with the model, while later package and import writers still need their
 producer handoffs. No equality or serialized package lookup discovers an origin.
 
+Template replay retains its joined scoped Source without finishing an extra
+raw carrier for read-only access. Lengths, equality checks, XML readers, body
+extraction and edit geometry borrow the same live carrier. Nested paired-copy
+root restoration reborrows the checked parent opening only after actual child
+replay. Two scoped carriers use checked composition. Other storage pairs
+consume the actual child once before the existing owned fallback. Real range
+imports, required empty-cell production, parser output and package publication
+remain distinct operations with their original checks and error order. Source
+publication and raw invalidation keep their existing branches.
+
 Scoped document and standalone-paragraph readers publish selected property facts
 only after successful retained factory return and delivered Field joins. Child
 container companions stay pending through late parent failures and control raw

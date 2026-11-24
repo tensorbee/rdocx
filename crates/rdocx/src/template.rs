@@ -1667,22 +1667,31 @@ fn format_program_execution<'data>(
     Ok(())
 }
 
-struct TemplateReplay {
-    raw: Vec<u8>,
-    source: Option<rdocx_oxml::document::ScopedWordSource>,
+#[expect(
+    clippy::large_enum_variant,
+    reason = "Keep the operation-produced Source inline without a new heap allocation per replay carrier"
+)]
+enum TemplateReplay {
+    Scoped(rdocx_oxml::document::ScopedWordSource),
+    Unscoped(Vec<u8>),
 }
 
 impl TemplateReplay {
-    fn from_source(
-        source: rdocx_oxml::document::ScopedWordSource,
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Scoped(source) => source.as_bytes(),
+            Self::Unscoped(raw) => raw,
+        }
+    }
+
+    fn into_bytes(
+        self,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-    ) -> Result<Self> {
-        let retained = operation.repeat_source(&source)?;
-        let raw = operation.finish_source(retained)?;
-        Ok(Self {
-            raw,
-            source: Some(source),
-        })
+    ) -> Result<Vec<u8>> {
+        match self {
+            Self::Scoped(source) => Ok(operation.finish_source(source)?),
+            Self::Unscoped(raw) => Ok(raw),
+        }
     }
 }
 
@@ -1732,22 +1741,14 @@ fn replay_program_blocks<'data>(
                     return Err(template_error("import changed template source topology"));
                 }
                 let owner_start = current.ranges[0].start;
-                let mut raw_source = current
-                    .source
-                    .as_ref()
-                    .map(|parent| {
-                        evaluation.operation.compose_sources(&[(
-                            Some(parent.as_ref()),
-                            item.range.start - owner_start..item.range.end - owner_start,
-                            &[],
-                        )])
-                    })
-                    .transpose()?;
-                let mut raw = if let Some(source) = &raw_source {
-                    let retained = evaluation.operation.repeat_source(source)?;
-                    evaluation.operation.finish_source(retained)?
+                let mut raw = if let Some(parent) = &current.source {
+                    TemplateReplay::Scoped(evaluation.operation.compose_sources(&[(
+                        Some(parent.as_ref()),
+                        item.range.start - owner_start..item.range.end - owner_start,
+                        &[],
+                    )])?)
                 } else {
-                    item.raw.clone()
+                    TemplateReplay::Unscoped(item.raw.clone())
                 };
                 let mut nested = Vec::new();
                 for ((source, execution), actual) in program.children[*index]
@@ -1774,11 +1775,12 @@ fn replay_program_blocks<'data>(
                             original_alias = None;
                             actual
                         } else {
-                            let source_bytes = raw.get(relative.clone()).ok_or_else(|| {
-                                template_error("paired template child source is stale")
-                            })?;
-                            original_alias = Some(source_bytes.to_vec());
-                            alias_source = if let Some(parent) = &raw_source {
+                            let source_bytes =
+                                raw.bytes().get(relative.clone()).ok_or_else(|| {
+                                    template_error("paired template child source is stale")
+                                })?;
+                            original_alias = Some(relative.clone());
+                            alias_source = if let TemplateReplay::Scoped(parent) = &raw {
                                 let selected = evaluation.operation.compose_sources(&[(
                                     Some(parent),
                                     relative.clone(),
@@ -1812,39 +1814,13 @@ fn replay_program_blocks<'data>(
                             false,
                             evaluation,
                         )?;
-                        if let Some(original_alias) = original_alias.as_deref() {
-                            // Parsing the copy declares inherited namespaces on
-                            // its root. The stored copy keeps the root it had.
-                            if let (Some(parent), Some(rendered)) =
-                                (&raw_source, replacement.source.take())
-                            {
-                                let original_end = fragment_root_start_tag_end(original_alias)?;
-                                let rendered_end =
-                                    fragment_root_start_tag_end(rendered.as_bytes())?;
-                                let restored = evaluation.operation.compose_sources(&[
-                                    (
-                                        Some(parent),
-                                        relative.start..relative.start + original_end,
-                                        &[],
-                                    ),
-                                    (
-                                        Some(&rendered),
-                                        rendered_end..rendered.as_bytes().len(),
-                                        &[],
-                                    ),
-                                ])?;
-                                replacement = TemplateReplay::from_source(
-                                    restored,
-                                    &mut evaluation.operation,
-                                )?;
-                            } else {
-                                let restored =
-                                    restore_paired_copy_root(original_alias, &replacement.raw)?;
-                                replacement = TemplateReplay {
-                                    raw: restored,
-                                    source: None,
-                                };
-                            }
+                        if let Some(alias_range) = original_alias {
+                            replacement = restore_paired_copy_root(
+                                &raw,
+                                alias_range,
+                                replacement,
+                                &mut evaluation.operation,
+                            )?;
                         }
                         nested.push((relative, replacement));
                     }
@@ -1856,88 +1832,95 @@ fn replay_program_blocks<'data>(
                 {
                     return Err(template_error("template child sources overlap"));
                 }
-                if let Some(source) = raw_source.take() {
-                    let mut pieces = Vec::new();
-                    let mut at = 0;
-                    for (range, replacement) in &nested {
-                        pieces.push((Some(&source), at..range.start, &[][..]));
-                        if let Some(child) = &replacement.source {
-                            pieces.push((Some(child), 0..child.as_bytes().len(), &[][..]));
-                        } else {
-                            pieces.push((None, 0..0, replacement.raw.as_slice()));
+                raw = match raw {
+                    TemplateReplay::Scoped(source) => {
+                        let mut pieces = Vec::new();
+                        let mut at = 0;
+                        for (range, replacement) in &nested {
+                            pieces.push((Some(&source), at..range.start, &[][..]));
+                            match replacement {
+                                TemplateReplay::Scoped(child) => {
+                                    pieces.push((Some(child), 0..child.as_bytes().len(), &[][..]))
+                                }
+                                TemplateReplay::Unscoped(bytes) => {
+                                    pieces.push((None, 0..0, bytes.as_slice()))
+                                }
+                            }
+                            at = range.end;
                         }
-                        at = range.end;
+                        pieces.push((Some(&source), at..source.as_bytes().len(), &[][..]));
+                        TemplateReplay::Scoped(evaluation.operation.compose_sources(&pieces)?)
                     }
-                    pieces.push((Some(&source), at..source.as_bytes().len(), &[][..]));
-                    let joined = evaluation.operation.compose_sources(&pieces)?;
-                    let retained = evaluation.operation.repeat_source(&joined)?;
-                    raw = evaluation.operation.finish_source(retained)?;
-                    raw_source = Some(joined);
-                } else {
-                    for (range, replacement) in nested.into_iter().rev() {
-                        raw.splice(range, replacement.raw);
+                    TemplateReplay::Unscoped(mut bytes) => {
+                        for (range, replacement) in nested.into_iter().rev() {
+                            bytes.splice(range, replacement.into_bytes(&mut evaluation.operation)?);
+                        }
+                        TemplateReplay::Unscoped(bytes)
                     }
-                }
+                };
                 if !structural && !scalars.is_empty() {
-                    if let Some(selected) = raw_source.take() {
-                        let selected = evaluation
-                            .operation
-                            .close_source_namespaces(selected, &item.scope)?;
-                        for (_, _, text, _, _, callback) in scalars {
-                            if let Some(event) = callback {
-                                evaluation
-                                    .operation
-                                    .register_template_callback_input(text, &event.copy)?;
-                            }
-                        }
-                        let operands = scalars
-                            .iter()
-                            .map(
-                                |(stretch, range, text, properties, dependencies, callback)| {
-                                    (
-                                        *stretch,
-                                        range.clone(),
-                                        text.as_str(),
-                                        properties.as_ref(),
-                                        callback.as_ref().map(|event| &event.field),
-                                        dependencies.as_slice(),
-                                    )
-                                },
-                            )
-                            .collect::<Vec<_>>();
-                        let formatted = evaluation.operation.format_paragraph(
-                            selected,
-                            Vec::new(),
-                            &operands,
-                        )?;
-                        let retained = evaluation.operation.repeat_source(&formatted)?;
-                        raw = evaluation.operation.finish_source(retained)?;
-                        raw_source = Some(formatted);
-                    } else {
-                        let closed =
-                            crate::document::close_content_fragment_namespaces(&raw, &item.scope)?;
-                        let mut paragraph = CT_P::from_xml_fragment(&closed)?;
-                        for (_, _, text, _, _, callback) in scalars {
-                            if let Some(event) = callback {
-                                evaluation
-                                    .operation
-                                    .register_template_callback_input(text, &event.copy)?;
-                            }
-                            evaluation
+                    raw = match raw {
+                        TemplateReplay::Scoped(selected) => {
+                            let selected = evaluation
                                 .operation
-                                .reserve_template_text_copy(text.len())?;
+                                .close_source_namespaces(selected, &item.scope)?;
+                            for (_, _, text, _, _, callback) in scalars {
+                                if let Some(event) = callback {
+                                    evaluation
+                                        .operation
+                                        .register_template_callback_input(text, &event.copy)?;
+                                }
+                            }
+                            let operands = scalars
+                                .iter()
+                                .map(
+                                    |(stretch, range, text, properties, dependencies, callback)| {
+                                        (
+                                            *stretch,
+                                            range.clone(),
+                                            text.as_str(),
+                                            properties.as_ref(),
+                                            callback.as_ref().map(|event| &event.field),
+                                            dependencies.as_slice(),
+                                        )
+                                    },
+                                )
+                                .collect::<Vec<_>>();
+                            let formatted = evaluation.operation.format_paragraph(
+                                selected,
+                                Vec::new(),
+                                &operands,
+                            )?;
+                            TemplateReplay::Scoped(formatted)
                         }
-                        let legacy = scalars
-                            .iter()
-                            .map(|(stretch, range, text, properties, _, _)| {
-                                (*stretch, range.clone(), text.clone(), properties.clone())
-                            })
-                            .collect::<Vec<_>>();
-                        placeholder::replace_prepared_occurrences(&mut paragraph, &legacy)?;
-                        let mut writer = quick_xml::Writer::new(Vec::new());
-                        paragraph.to_xml(&mut writer)?;
-                        raw = writer.into_inner();
-                    }
+                        TemplateReplay::Unscoped(bytes) => {
+                            let closed = crate::document::close_content_fragment_namespaces(
+                                &bytes,
+                                &item.scope,
+                            )?;
+                            let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+                            for (_, _, text, _, _, callback) in scalars {
+                                if let Some(event) = callback {
+                                    evaluation
+                                        .operation
+                                        .register_template_callback_input(text, &event.copy)?;
+                                }
+                                evaluation
+                                    .operation
+                                    .reserve_template_text_copy(text.len())?;
+                            }
+                            let legacy = scalars
+                                .iter()
+                                .map(|(stretch, range, text, properties, _, _)| {
+                                    (*stretch, range.clone(), text.clone(), properties.clone())
+                                })
+                                .collect::<Vec<_>>();
+                            placeholder::replace_prepared_occurrences(&mut paragraph, &legacy)?;
+                            let mut writer = quick_xml::Writer::new(Vec::new());
+                            paragraph.to_xml(&mut writer)?;
+                            TemplateReplay::Unscoped(writer.into_inner())
+                        }
+                    };
                 }
                 let gap_start = if local == 0 {
                     item.range.start
@@ -1955,17 +1938,11 @@ fn replay_program_blocks<'data>(
                         gap_start - owner_start..item.range.start - owner_start,
                         &[],
                     )])?;
-                    output_sources.push(TemplateReplay {
-                        raw: Vec::new(),
-                        source: Some(gap_source),
-                    });
-                    output_sources.push(TemplateReplay {
-                        raw,
-                        source: raw_source,
-                    });
+                    output_sources.push(TemplateReplay::Scoped(gap_source));
+                    output_sources.push(raw);
                 } else {
                     output.extend_from_slice(gap);
-                    output.extend(raw);
+                    output.extend(raw.into_bytes(&mut evaluation.operation)?);
                 }
             }
             ExecutedBlock::Repeat {
@@ -2043,9 +2020,15 @@ fn replay_program_blocks<'data>(
                         continue;
                     }
                     let selection = if let Some(source) = &fragment_source {
-                        crate::document::TemplateFragmentSelection::Source(Box::new(
-                            evaluation.operation.repeat_source(source)?,
-                        ))
+                        #[cfg(test)]
+                        f393_replay_carrier_attempt(4, source);
+                        let repeated = evaluation.operation.repeat_source(source);
+                        #[cfg(test)]
+                        f393_replay_carrier_repeat_result(4, repeated.is_ok());
+                        let repeated = repeated?;
+                        #[cfg(test)]
+                        f393_replay_carrier_finish_result(4, source, Ok(repeated.as_bytes()));
+                        crate::document::TemplateFragmentSelection::Source(Box::new(repeated))
                     } else {
                         crate::document::TemplateFragmentSelection::Bytes(fragment.clone())
                     };
@@ -2088,30 +2071,27 @@ fn replay_program_blocks<'data>(
                         let start = first.range.start - imported.ranges[0].start;
                         let suffix =
                             imported.raw.len() - (last.range.end - imported.ranges[0].start);
-                        let range = start..rendered.raw.len() - suffix;
+                        let range = start..rendered.bytes().len() - suffix;
                         if current.source.is_some() {
-                            let selected = rendered
-                                .source
-                                .as_ref()
-                                .map(|source| {
+                            output_sources.push(match rendered {
+                                TemplateReplay::Scoped(source) => TemplateReplay::Scoped(
                                     evaluation.operation.compose_sources(&[(
-                                        Some(source),
-                                        range.clone(),
+                                        Some(&source),
+                                        range,
                                         &[],
-                                    )])
-                                })
-                                .transpose()?;
-                            output_sources.push(TemplateReplay {
-                                raw: rendered.raw[range].to_vec(),
-                                source: selected,
+                                    )])?,
+                                ),
+                                TemplateReplay::Unscoped(bytes) => {
+                                    TemplateReplay::Unscoped(bytes[range].to_vec())
+                                }
                             });
                         } else {
-                            output.extend_from_slice(&rendered.raw[range]);
+                            output.extend_from_slice(&rendered.bytes()[range]);
                         }
                         continue;
                     }
                     let open = format!(r#"<w:document xmlns:w="{}">"#, rdocx_oxml::namespace::W_NS);
-                    if let Some(source) = rendered.source {
+                    if let TemplateReplay::Scoped(source) = rendered {
                         let wrapped = evaluation.operation.compose_sources(&[
                             (None, 0..0, open.as_bytes()),
                             (Some(&source), 0..source.as_bytes().len(), &[]),
@@ -2123,13 +2103,10 @@ fn replay_program_blocks<'data>(
                             false,
                             &BTreeMap::new(),
                         )?;
-                        output_sources.push(TemplateReplay::from_source(
-                            fragment,
-                            &mut evaluation.operation,
-                        )?);
+                        output_sources.push(TemplateReplay::Scoped(fragment));
                     } else {
                         let mut wrapped = open.into_bytes();
-                        wrapped.extend(rendered.raw);
+                        wrapped.extend(rendered.into_bytes(&mut evaluation.operation)?);
                         wrapped.extend_from_slice(b"</w:document>");
                         let fragment = crate::document::package_authoritative_body_fragment(
                             &wrapped,
@@ -2137,10 +2114,7 @@ fn replay_program_blocks<'data>(
                             &BTreeMap::new(),
                         )?;
                         if current.source.is_some() {
-                            output_sources.push(TemplateReplay {
-                                raw: fragment,
-                                source: None,
-                            });
+                            output_sources.push(TemplateReplay::Unscoped(fragment));
                         } else {
                             output.extend(fragment);
                         }
@@ -2152,30 +2126,60 @@ fn replay_program_blocks<'data>(
     if current.source.is_some() {
         let pieces = output_sources
             .iter()
-            .map(|piece| match &piece.source {
-                Some(source) => (Some(source), 0..source.as_bytes().len(), &[][..]),
-                None => (None, 0..0, piece.raw.as_slice()),
+            .map(|piece| match piece {
+                TemplateReplay::Scoped(source) => {
+                    (Some(source), 0..source.as_bytes().len(), &[][..])
+                }
+                TemplateReplay::Unscoped(bytes) => (None, 0..0, bytes.as_slice()),
             })
             .collect::<Vec<_>>();
         let source = evaluation.operation.compose_sources(&pieces)?;
-        TemplateReplay::from_source(source, &mut evaluation.operation)
+        Ok(TemplateReplay::Scoped(source))
     } else {
-        Ok(TemplateReplay {
-            raw: output,
-            source: None,
-        })
+        Ok(TemplateReplay::Unscoped(output))
     }
 }
 
-/// Drop namespace declarations added so a paired copy could be parsed alone.
-/// The copy's original root start tag stays, and the rendered interior stays.
-fn restore_paired_copy_root(original: &[u8], rendered: &[u8]) -> Result<Vec<u8>> {
-    let original_end = fragment_root_start_tag_end(original)?;
-    let rendered_end = fragment_root_start_tag_end(rendered)?;
-    let mut output = Vec::with_capacity(original_end + rendered.len().saturating_sub(rendered_end));
-    output.extend_from_slice(&original[..original_end]);
-    output.extend_from_slice(&rendered[rendered_end..]);
-    Ok(output)
+// Run only after the existing child replay. The range routes an actual parent,
+// while the owned child retains its own genuine producer and operation.
+fn restore_paired_copy_root(
+    parent: &TemplateReplay,
+    relative: std::ops::Range<usize>,
+    child: TemplateReplay,
+    operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+) -> Result<TemplateReplay> {
+    let original_alias = parent
+        .bytes()
+        .get(relative.clone())
+        .ok_or_else(|| template_error("paired template child source is stale"))?;
+    match (parent, child) {
+        (TemplateReplay::Scoped(parent), TemplateReplay::Scoped(rendered)) => {
+            let original_end = fragment_root_start_tag_end(original_alias)?;
+            let rendered_end = fragment_root_start_tag_end(rendered.as_bytes())?;
+            Ok(TemplateReplay::Scoped(operation.compose_sources(&[
+                (
+                    Some(parent),
+                    relative.start..relative.start + original_end,
+                    &[],
+                ),
+                (
+                    Some(&rendered),
+                    rendered_end..rendered.as_bytes().len(),
+                    &[],
+                ),
+            ])?))
+        }
+        (_, rendered) => {
+            let original_end = fragment_root_start_tag_end(original_alias)?;
+            let rendered = rendered.into_bytes(operation)?;
+            let rendered_end = fragment_root_start_tag_end(&rendered)?;
+            let mut restored =
+                Vec::with_capacity(original_end + rendered.len().saturating_sub(rendered_end));
+            restored.extend_from_slice(&original_alias[..original_end]);
+            restored.extend_from_slice(&rendered[rendered_end..]);
+            Ok(TemplateReplay::Unscoped(restored))
+        }
+    }
 }
 
 fn fragment_root_start_tag_end(xml: &[u8]) -> Result<usize> {
@@ -2212,13 +2216,17 @@ fn replay_program<'data>(
             && flattened_execution_items(blocks).is_empty())
     {
         return if let Some(source) = &current.source {
-            let source = evaluation.operation.repeat_source(source)?;
-            TemplateReplay::from_source(source, &mut evaluation.operation)
+            #[cfg(test)]
+            f393_replay_carrier_attempt(5, source);
+            let produced = evaluation.operation.repeat_source(source);
+            #[cfg(test)]
+            f393_replay_carrier_repeat_result(5, produced.is_ok());
+            let produced = produced?;
+            #[cfg(test)]
+            f393_replay_carrier_finish_result(5, source, Ok(produced.as_bytes()));
+            Ok(TemplateReplay::Scoped(produced))
         } else {
-            Ok(TemplateReplay {
-                raw: current.raw.clone(),
-                source: None,
-            })
+            Ok(TemplateReplay::Unscoped(current.raw.clone()))
         };
     }
     let output = replay_program_blocks(
@@ -2248,10 +2256,11 @@ fn replay_program<'data>(
     let end = base.items.last().expect("nonempty source").range.end - base.ranges[0].start;
     if let Some(source) = &base.source {
         let mut pieces = vec![(Some(source.as_ref()), 0..start, &[][..])];
-        if let Some(rendered) = &output.source {
-            pieces.push((Some(rendered), 0..rendered.as_bytes().len(), &[][..]));
-        } else {
-            pieces.push((None, 0..0, output.raw.as_slice()));
+        match &output {
+            TemplateReplay::Scoped(rendered) => {
+                pieces.push((Some(rendered), 0..rendered.as_bytes().len(), &[][..]))
+            }
+            TemplateReplay::Unscoped(bytes) => pieces.push((None, 0..0, bytes.as_slice())),
         }
         pieces.push((Some(source.as_ref()), end..source.as_bytes().len(), &[][..]));
         let source = evaluation.operation.compose_sources(&pieces)?;
@@ -2264,14 +2273,14 @@ fn replay_program<'data>(
         } else {
             source
         };
-        TemplateReplay::from_source(source, &mut evaluation.operation)
+        Ok(TemplateReplay::Scoped(source))
     } else {
         let mut raw = base.raw.clone();
-        raw.splice(start..end, output.raw);
+        raw.splice(start..end, output.into_bytes(&mut evaluation.operation)?);
         if current.required_paragraph {
             candidate.template_require_cell_paragraph(&mut raw, &current.scope)?;
         }
-        Ok(TemplateReplay { raw, source: None })
+        Ok(TemplateReplay::Unscoped(raw))
     }
 }
 
@@ -3039,8 +3048,8 @@ pub(crate) fn render_grammar(
         }
         let source =
             canonical_root_base(&mut candidate, &source, &pending_drawings, &mut evaluation)?;
-        changed |= rendered.raw != source.raw;
-        if let Some(produced) = rendered.source {
+        changed |= rendered.bytes() != source.raw.as_slice();
+        if let TemplateReplay::Scoped(produced) = rendered {
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -3050,7 +3059,10 @@ pub(crate) fn render_grammar(
             )?;
         } else {
             evaluation.sources.invalidate_model();
-            candidate.template_publish_program(&source, rendered.raw)?;
+            candidate.template_publish_program(
+                &source,
+                rendered.into_bytes(&mut evaluation.operation)?,
+            )?;
         }
     }
     // A header or footer copied with a repeated range runs its own program,
@@ -3134,8 +3146,8 @@ pub(crate) fn render_grammar(
             &pending_drawings,
             &mut evaluation,
         )?;
-        changed |= rendered.raw != source.raw;
-        if let Some(produced) = rendered.source {
+        changed |= rendered.bytes() != source.raw.as_slice();
+        if let TemplateReplay::Scoped(produced) = rendered {
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -3145,7 +3157,10 @@ pub(crate) fn render_grammar(
             )?;
         } else {
             evaluation.sources.invalidate_model();
-            candidate.template_publish_program(&source, rendered.raw)?;
+            candidate.template_publish_program(
+                &source,
+                rendered.into_bytes(&mut evaluation.operation)?,
+            )?;
         }
         copy_bindings.insert(key(&source), (index, bound));
     }
@@ -3191,8 +3206,8 @@ pub(crate) fn render_grammar(
             false,
             &mut evaluation,
         )?;
-        changed |= rendered.raw != current.raw;
-        if let Some(produced) = rendered.source {
+        changed |= rendered.bytes() != current.raw.as_slice();
+        if let TemplateReplay::Scoped(produced) = rendered {
             candidate.template_publish_program_source(
                 &current,
                 produced,
@@ -3202,7 +3217,10 @@ pub(crate) fn render_grammar(
             )?;
         } else {
             evaluation.sources.invalidate_model();
-            candidate.template_publish_program(&current, rendered.raw)?;
+            candidate.template_publish_program(
+                &current,
+                rendered.into_bytes(&mut evaluation.operation)?,
+            )?;
         }
     }
     if !bindings.is_empty() || !copy_bindings.is_empty() {
@@ -6047,4 +6065,1418 @@ pub(crate) fn f382_import_repeated_comment_fixture(
     // Return the actual owning candidate and provisional imported program.
     // The document aggregate inspects both. This is not final publication.
     Ok((candidate, imported))
+}
+
+// F393_R1_TEST_ONLY_BEGIN. No lower ledger observation or production behavior change.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct F393ReplayCarrierObservation {
+    attempts: [usize; 6],
+    repeat_ok: [usize; 6],
+    completed: [usize; 6],
+    bytes: [usize; 6],
+    equal_bytes: [usize; 6],
+    distinct_backing: [usize; 6],
+    source_pointer: [usize; 6],
+    source_length: [usize; 6],
+    overflow: bool,
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static F393_REPLAY_CARRIER_OBSERVATION:
+        std::cell::Cell<Option<F393ReplayCarrierObservation>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn f393_replay_carrier_attempt(site: usize, source: &rdocx_oxml::document::ScopedWordSource) {
+    F393_REPLAY_CARRIER_OBSERVATION.with(|slot| {
+        let Some(mut observation) = slot.get() else {
+            return;
+        };
+        if let Some(next) = observation.attempts[site].checked_add(1) {
+            observation.attempts[site] = next;
+        } else {
+            observation.overflow = true;
+        }
+        observation.source_pointer[site] = source.as_bytes().as_ptr() as usize;
+        observation.source_length[site] = source.as_bytes().len();
+        slot.set(Some(observation));
+    });
+}
+
+#[cfg(test)]
+fn f393_replay_carrier_repeat_result(site: usize, succeeded: bool) {
+    F393_REPLAY_CARRIER_OBSERVATION.with(|slot| {
+        let Some(mut observation) = slot.get() else {
+            return;
+        };
+        if succeeded {
+            if let Some(next) = observation.repeat_ok[site].checked_add(1) {
+                observation.repeat_ok[site] = next;
+            } else {
+                observation.overflow = true;
+            }
+        }
+        slot.set(Some(observation));
+    });
+}
+
+#[cfg(test)]
+fn f393_replay_carrier_finish_result(
+    site: usize,
+    source: &rdocx_oxml::document::ScopedWordSource,
+    result: std::result::Result<&[u8], ()>,
+) {
+    F393_REPLAY_CARRIER_OBSERVATION.with(|slot| {
+        let Some(mut observation) = slot.get() else {
+            return;
+        };
+        if let Ok(raw) = result {
+            let updates = [
+                observation.completed[site].checked_add(1),
+                observation.bytes[site].checked_add(raw.len()),
+                observation.equal_bytes[site].checked_add(usize::from(raw == source.as_bytes())),
+                observation.distinct_backing[site].checked_add(usize::from(
+                    !raw.is_empty() && raw.as_ptr() != source.as_bytes().as_ptr(),
+                )),
+            ];
+            if let [Some(completed), Some(bytes), Some(equal), Some(distinct)] = updates {
+                observation.completed[site] = completed;
+                observation.bytes[site] = bytes;
+                observation.equal_bytes[site] = equal;
+                observation.distinct_backing[site] = distinct;
+            } else {
+                observation.overflow = true;
+            }
+        }
+        slot.set(Some(observation));
+    });
+}
+
+#[cfg(test)]
+struct F393ReplayCarrierGuard {
+    active: bool,
+}
+
+#[cfg(test)]
+impl F393ReplayCarrierGuard {
+    fn begin(enabled: bool) -> Self {
+        F393_REPLAY_CARRIER_OBSERVATION.with(|slot| {
+            assert!(slot.get().is_none(), "F393 observer must enter disarmed");
+            if enabled {
+                slot.set(Some(F393ReplayCarrierObservation::default()));
+            }
+        });
+        Self { active: enabled }
+    }
+
+    fn finish(mut self) -> F393ReplayCarrierObservation {
+        let observation = F393_REPLAY_CARRIER_OBSERVATION.with(|slot| slot.replace(None));
+        self.active = false;
+        observation.unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+impl Drop for F393ReplayCarrierGuard {
+    fn drop(&mut self) {
+        if self.active {
+            F393_REPLAY_CARRIER_OBSERVATION.with(|slot| slot.set(None));
+        }
+    }
+}
+
+#[cfg(test)]
+fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarrierObservation) {
+    let mut original = Document::new();
+    // The default section is a real preserved inventory item, not a replay paragraph.
+    original.document.body.sect_pr = None;
+    assert!(
+        original.document.body.sect_pr.is_none(),
+        "F393 R1 controlled NoSection model"
+    );
+    assert!(
+        original.document.body.content.is_empty(),
+        "F393 R1 donor starts with zero body children"
+    );
+    for index in 0..count {
+        original.add_paragraph(&format!("F393 ordinary {index}"));
+    }
+    assert_eq!(
+        original.document.body.content.len(),
+        count,
+        "F393 R1 controlled model paragraph count"
+    );
+    assert!(
+        original.document.body.content.iter().all(|item| matches!(
+            item.as_ref(),
+            rdocx_oxml::document::BodyContent::Paragraph(_)
+        )),
+        "F393 R1 model contains only the requested ordinary paragraphs"
+    );
+    let initial_save = original.to_bytes();
+    eprintln!(
+        "F393 R1 count={count} observe={observe} donor={:?}",
+        initial_save.as_ref().map(Vec::len)
+    );
+    initial_save.expect("F393 R1 donor serialization must succeed before replay");
+    let old_package = original.package.parts.clone();
+    let data = Value::Null;
+    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        original
+            .package
+            .parts
+            .iter()
+            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+            .collect(),
+        Vec::new(),
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    );
+    eprintln!(
+        "F393 R1 count={count} observe={observe} operation_ok={}",
+        operation.is_ok()
+    );
+    let operation = operation.expect("F393 R1 actual donor admission must succeed");
+    let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&original);
+    let mut evaluation = TemplateEvaluation {
+        data: &data,
+        operation,
+        lineage,
+        sources: Default::default(),
+        versioned: true,
+        occurrence: 0,
+        callback_locations: None,
+        identity_state: None,
+        formatter: None,
+    };
+    let programs = candidate.template_programs_scoped(
+        &mut evaluation.operation,
+        &evaluation.lineage,
+        &mut evaluation.sources,
+    );
+    eprintln!(
+        "F393 R1 count={count} observe={observe} inventory_ok={}",
+        programs.is_ok()
+    );
+    let programs = programs.expect("F393 R1 current scoped inventory must succeed");
+    let body = programs
+        .iter()
+        .find(|program| program.story.kind() == crate::StoryKind::Body)
+        .expect("F393 R1 actual body program must exist");
+    assert_eq!(
+        body.items.len(),
+        count,
+        "F393 R1 exact admitted ordinary item count"
+    );
+    assert!(
+        body.items.iter().all(|item| matches!(
+            item.kind,
+            TemplateItemKind::Source(crate::StoryItemKind::Paragraph)
+        )),
+        "F393 R1 inventory contains only the requested ordinary paragraphs"
+    );
+    assert!(
+        body.source.is_some(),
+        "F393 R1 body must retain actual current Source"
+    );
+    let current_source = evaluation
+        .sources
+        .source
+        .as_ref()
+        .expect("F393 R1 main source must be actual scoped output");
+    let current_pointer = current_source.as_bytes().as_ptr();
+    let current_bytes = current_source.as_bytes().to_vec();
+    let parsed = {
+        let mut scoped = Some((&mut evaluation.operation, current_source.as_ref()));
+        let parsed = parse_program(body, true, false, &mut scoped);
+        eprintln!(
+            "F393 R1 count={count} observe={observe} parse_ok={}",
+            parsed.is_ok()
+        );
+        parsed.expect("F393 R1 actual no-tag parser must succeed")
+    };
+    assert!(
+        parsed.scalars.iter().all(Vec::is_empty),
+        "F393 R1 no scalar tags"
+    );
+    let blocks = evaluate_program_blocks(
+        &parsed,
+        &parsed.blocks,
+        &mut Vec::new(),
+        &mut evaluation,
+        true,
+    );
+    eprintln!(
+        "F393 R1 count={count} observe={observe} evaluate_ok={}",
+        blocks.is_ok()
+    );
+    let blocks = blocks.expect("F393 R1 no-tag evaluation must succeed");
+    let candidate_model = candidate.document.clone();
+    let candidate_package = candidate.package.parts.clone();
+    let guard = F393ReplayCarrierGuard::begin(observe);
+    let result = replay_program(
+        &parsed,
+        &blocks,
+        body,
+        0,
+        &mut candidate,
+        None,
+        &mut HashSet::new(),
+        false,
+        &mut evaluation,
+    );
+    let observation = guard.finish();
+    eprintln!(
+        "F393 R1 count={count} observe={observe} replay={:?} observation={observation:?}",
+        result.as_ref().map(|value| value.bytes().len())
+    );
+    let replayed =
+        result.expect("F393 R1 actual replay must succeed before intended duplicate RED");
+    assert_eq!(
+        replayed.bytes(),
+        body.raw.as_slice(),
+        "F393 R1 no-tag actual replay bytes"
+    );
+    let TemplateReplay::Scoped(source) = &replayed else {
+        panic!("F393 R1 replay retains its produced Source")
+    };
+    assert_eq!(
+        source.as_bytes(),
+        replayed.bytes(),
+        "F393 R1 actual same Source bytes"
+    );
+    if observe {
+        assert!(
+            !observation.overflow,
+            "F393 R1 primitive observation must not overflow"
+        );
+        if observation.attempts[0] != 0 {
+            assert_eq!(
+                observation.source_pointer[0],
+                source.as_bytes().as_ptr() as usize,
+                "F393 R1 reached C01 retains its actual input Source backing"
+            );
+            assert_eq!(observation.source_length[0], source.as_bytes().len());
+        }
+        assert_eq!(
+            observation.attempts[..4],
+            observation.repeat_ok[..4],
+            "F393 R1 every observed real repeat completed"
+        );
+        assert_eq!(
+            observation.attempts[..4],
+            observation.completed[..4],
+            "F393 R1 every observed real carrier finished"
+        );
+        assert_eq!(
+            observation.completed[..4],
+            observation.equal_bytes[..4],
+            "F393 R1 every completed carrier matches its retained Source bytes"
+        );
+    } else {
+        assert_eq!(observation, F393ReplayCarrierObservation::default());
+    }
+    let current_source = evaluation.sources.source.as_ref().unwrap();
+    assert_eq!(
+        current_source.as_bytes().as_ptr(),
+        current_pointer,
+        "F393 R1 original current Source backing remains live"
+    );
+    assert_eq!(current_source.as_bytes(), current_bytes.as_slice());
+    assert_eq!(
+        candidate.document, candidate_model,
+        "F393 R1 replay model remains candidate-local"
+    );
+    assert_eq!(
+        candidate.package.parts, candidate_package,
+        "F393 R1 no publication during replay"
+    );
+    assert_eq!(
+        original.package.parts, old_package,
+        "F393 R1 original package remains held"
+    );
+    F393_REPLAY_CARRIER_OBSERVATION.with(|slot| assert!(slot.get().is_none()));
+    (
+        replayed.into_bytes(&mut evaluation.operation).unwrap(),
+        observation,
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn replay_reads_keep_one_scoped_output() {
+    let mut qualified = Vec::new();
+    for count in [0, 1, 8] {
+        let disabled = f393_replay_r1_case(count, false);
+        let enabled = f393_replay_r1_case(count, true);
+        assert_eq!(
+            disabled.0, enabled.0,
+            "F393 R1 disabled/enabled actual bytes count={count}"
+        );
+        eprintln!("F393 R1 common_pass count={count}");
+        qualified.push((count, enabled.1));
+    }
+    // Intended fixed-policy assertion only after every actual producer/common premise.
+    for (count, observation) in qualified {
+        assert_eq!(
+            observation.attempts[..4],
+            [0; 4],
+            "F393 R1 representation-only carrier attempts must be zero count={count}"
+        );
+        assert_eq!(observation.completed[..4], [0; 4]);
+        assert_eq!(observation.bytes[..4], [0; 4]);
+        assert_eq!(observation.distinct_backing[..4], [0; 4]);
+    }
+}
+// F393_R1_TEST_ONLY_END.
+
+#[cfg(test)]
+#[test]
+fn replay_real_output_copies_remain_charged() {
+    let run = |copies: usize, enabled: bool| {
+        let mut document = Document::new();
+        document.add_paragraph("{% for row in rows %}");
+        document.add_paragraph("kept");
+        document.add_paragraph("{% endfor %}");
+        let data = serde_json::json!({"rows":vec![Value::Null; copies]});
+        let guard = F393ReplayCarrierGuard::begin(enabled);
+        let result = document.render_template_versioned(&data, 1);
+        let observed = guard.finish();
+        eprintln!(
+            "F393 R3 copies={copies} enabled={enabled} result={result:?} observation={observed:?}"
+        );
+        result.expect("actual independent repeated-copy producer must succeed");
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.text(), "kept\n".repeat(copies));
+        let main = reopened
+            .package
+            .get_part(&reopened.doc_part_name)
+            .unwrap()
+            .to_vec();
+        if enabled {
+            assert!(!observed.overflow);
+            assert_eq!(
+                observed.attempts[4], copies,
+                "one actual importer Source copy per occurrence"
+            );
+            assert_eq!(observed.repeat_ok[4], copies);
+            assert_eq!(observed.completed[4], copies);
+            assert_eq!(observed.equal_bytes[4], copies);
+            assert_eq!(observed.distinct_backing[4], copies);
+            assert_eq!(observed.bytes[4] > 0, copies > 0);
+            assert_eq!(observed.attempts[..4], [0; 4]);
+        } else {
+            assert_eq!(observed, F393ReplayCarrierObservation::default());
+        }
+        (main, observed)
+    };
+    for count in [0, 1, 3] {
+        let disabled = run(count, false);
+        let enabled = run(count, true);
+        assert_eq!(
+            disabled.0, enabled.0,
+            "real copy observation preserves actual output"
+        );
+    }
+    // A zero-copy loop in a real cell must keep its required paragraph producer.
+    let mut document = Document::new();
+    let mut table = CT_Tbl::new();
+    let mut row = CT_Row::new();
+    let mut cell = CT_Tc::new();
+    cell.content = ["{% for row in rows %}", "{{ row }}", "{% endfor %}"]
+        .into_iter()
+        .map(|text| {
+            let mut paragraph = CT_P::new();
+            paragraph.runs.push(rdocx_oxml::text::CT_R::new(text));
+            CellContent::Paragraph(paragraph)
+        })
+        .collect();
+    row.cells.push(cell);
+    table.rows.push(row);
+    document
+        .document
+        .body
+        .content
+        .push(Arc::new(rdocx_oxml::document::BodyContent::Table(
+            Box::new(table),
+        )));
+    let data = serde_json::json!({"rows":[]});
+    let guard = F393ReplayCarrierGuard::begin(true);
+    let result = document.render_template_versioned(&data, 1);
+    let observed = guard.finish();
+    eprintln!("F393 R3 required-cell result={result:?} observed={observed:?}");
+    result.unwrap();
+    assert!(
+        observed.attempts[5] > 0,
+        "actual first empty/required Source occurrence remains"
+    );
+    assert_eq!(observed.attempts[5], observed.repeat_ok[5]);
+    assert_eq!(observed.repeat_ok[5], observed.completed[5]);
+    assert_eq!(observed.attempts[..4], [0; 4]);
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let rdocx_oxml::document::BodyContent::Table(table) =
+        reopened.document.body.content[0].as_ref()
+    else {
+        unreachable!()
+    };
+    assert!(matches!(
+        table.rows[0].cells[0].content.as_slice(),
+        [CellContent::Paragraph(_)]
+    ));
+}
+
+#[cfg(test)]
+#[test]
+fn replay_storage_keeps_public_template_context() {
+    let mut outputs = Vec::new();
+    for mode in [0, 1, 2] {
+        let mut document = Document::new();
+        document.add_paragraph("Body {{ name }}");
+        let mut table = CT_Tbl::new();
+        let mut row = CT_Row::new();
+        let mut cell = CT_Tc::new();
+        let mut paragraph = CT_P::new();
+        paragraph
+            .runs
+            .push(rdocx_oxml::text::CT_R::new("Cell {{ name }}"));
+        cell.content = vec![CellContent::Paragraph(paragraph)];
+        row.cells.push(cell);
+        table.rows.push(row);
+        document
+            .document
+            .body
+            .content
+            .push(Arc::new(rdocx_oxml::document::BodyContent::Table(
+                Box::new(table),
+            )));
+        let data = serde_json::json!({"name":"A&B"});
+        let mut callbacks = Vec::new();
+        let count = match mode {
+            0 => document.render_template(&data),
+            1 => document.render_template_versioned(&data, 1),
+            _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                callbacks.push((
+                    format!("{:?}", context.location),
+                    context.path.to_owned(),
+                    context.occurrence,
+                ));
+                Ok(())
+            }),
+        }
+        .unwrap();
+        assert_eq!(count, 2);
+        if mode == 2 {
+            assert_eq!(callbacks.len(), 2);
+            assert_eq!(
+                callbacks
+                    .iter()
+                    .map(|(_, p, o)| (p.as_str(), *o))
+                    .collect::<Vec<_>>(),
+                [("name", 0), ("name", 1)]
+            );
+            assert_ne!(
+                callbacks[0].0, callbacks[1].0,
+                "actual body and cell retain distinct locations"
+            );
+        }
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.paragraphs()[0].text(), "Body A&B");
+        let rdocx_oxml::document::BodyContent::Table(table) =
+            reopened.document.body.content[1].as_ref()
+        else {
+            unreachable!()
+        };
+        let CellContent::Paragraph(paragraph) = &table.rows[0].cells[0].content[0] else {
+            unreachable!()
+        };
+        assert_eq!(paragraph.accepted_text(), "Cell A&B");
+        let main = reopened
+            .package
+            .get_part(&reopened.doc_part_name)
+            .unwrap()
+            .to_vec();
+        assert!(std::str::from_utf8(&main).unwrap().contains("A&amp;B"));
+        outputs.push(main);
+    }
+    assert!(
+        outputs.windows(2).all(|pair| pair[0] == pair[1]),
+        "same input across real three public routes"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn replay_storage_preserves_failure_atomicity() {
+    let mut results = Vec::new();
+    for enabled in [false, true] {
+        let mut document = Document::new();
+        document.add_paragraph("{% for row in rows %}");
+        document.add_paragraph("{{ row.value }}");
+        document.add_paragraph("{% endfor %}");
+        let before = document.to_bytes().unwrap();
+        let parts = document.package.parts.clone();
+        let model = document.document.clone();
+        let data = serde_json::json!({"rows":[{"value":"first"},{"value":"second"}]});
+        let mut calls = Vec::new();
+        let guard = F393ReplayCarrierGuard::begin(enabled);
+        let result = document.render_template_with_formatter(&data, &mut |context, _| {
+            calls.push((context.path.to_owned(), context.occurrence));
+            if calls.len() == 2 {
+                return Err(Error::Other("F393 ordinary late formatter refusal".into()));
+            }
+            Ok(())
+        });
+        let observed = guard.finish();
+        eprintln!("F393 R5 enabled={enabled} result={result:?} observed={observed:?}");
+        let error = result.unwrap_err();
+        assert!(
+            matches!(&error,Error::Other(message) if message=="F393 ordinary late formatter refusal")
+        );
+        assert_eq!(
+            calls.len(),
+            2,
+            "second actual callback refuses after first successful callback"
+        );
+        assert_eq!(document.package.parts, parts);
+        assert_eq!(document.document, model);
+        assert_eq!(document.to_bytes().unwrap(), before);
+        if enabled {
+            assert!(!observed.overflow);
+            assert_eq!(
+                observed.completed[4], 2,
+                "actual structural importer production precedes late callback failure"
+            );
+            assert_eq!(observed.attempts[4], observed.completed[4]);
+            assert_eq!(observed.attempts[..4], [0; 4]);
+        } else {
+            assert_eq!(observed, F393ReplayCarrierObservation::default())
+        }
+        results.push((format!("{error:?}"), calls, document.package.parts.clone()));
+    }
+    assert_eq!(
+        results[0], results[1],
+        "observer-disabled/enabled actual failure identity and caller state"
+    );
+    let data = Value::Null;
+    let word = format!(
+        r#"<w:p xmlns:w="{}"><w:r><w:t>kept</w:t></w:r></w:p>"#,
+        rdocx_oxml::namespace::W_NS
+    );
+    let mut original = expression_test_operation(&data, word.as_bytes());
+    let mut foreign = expression_test_operation(&data, word.as_bytes());
+    let source = original
+        .source_part("word/document.xml", 0..word.len(), &BTreeMap::new())
+        .unwrap();
+    let error = TemplateReplay::Scoped(source)
+        .into_bytes(&mut foreign)
+        .unwrap_err();
+    assert!(
+        matches!(error,Error::Oxml(oxml_core::OxmlError::InvalidValue(ref message)) if message=="source belongs to another scoped operation")
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn replay_related_owner_outputs_survive_reopen() {
+    for versioned in [false, true] {
+        let mut document = Document::new();
+        document.add_paragraph("{% for row in rows %}");
+        let note = document.add_footnote("Note {{ row }}");
+        document.add_paragraph("Entry").add_footnote_ref(note);
+        document.add_paragraph("{% endfor %}");
+        document.add_paragraph("sentinel");
+        let data = serde_json::json!({"row":"ROOT","rows":["ITER1","ITER2"]});
+        if versioned {
+            document.render_template_versioned(&data, 1).unwrap();
+        } else {
+            document.render_template(&data).unwrap();
+        }
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.text(), "Entry\nEntry\nsentinel\n");
+        let mut values = reopened
+            .footnotes
+            .footnotes
+            .iter()
+            .filter(|note| note.id > 0)
+            .map(|note| {
+                note.paragraphs
+                    .iter()
+                    .map(CT_P::accepted_text)
+                    .collect::<String>()
+                    .trim()
+                    .to_owned()
+            })
+            .collect::<Vec<_>>();
+        values.sort();
+        assert_eq!(values, ["Note ROOT", "Note ROOT", "Note ROOT"]);
+        let main = std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+            .unwrap();
+        let mut reader = Reader::from_str(main);
+        let mut references = Vec::new();
+        loop {
+            match reader.read_event().unwrap() {
+                Event::Empty(start) if start.name().as_ref() == b"w:footnoteReference" => {
+                    let value = start
+                        .attributes()
+                        .map(|attribute| attribute.unwrap())
+                        .find(|attribute| attribute.key.as_ref() == b"w:id")
+                        .unwrap();
+                    references.push(
+                        std::str::from_utf8(value.value.as_ref())
+                            .unwrap()
+                            .parse::<i32>()
+                            .unwrap(),
+                    );
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        references.sort_unstable();
+        let normal_ids = reopened
+            .footnotes
+            .footnotes
+            .iter()
+            .filter(|current| current.id > 0)
+            .map(|current| current.id)
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            normal_ids.len(),
+            3,
+            "retained original plus two actual copied normal notes"
+        );
+        assert!(
+            normal_ids.contains(&note),
+            "original note identity stays retained"
+        );
+        assert_eq!(references.len(), 2);
+        assert_ne!(
+            references[0], references[1],
+            "each actual body copy references its own note"
+        );
+        assert!(
+            references
+                .iter()
+                .all(|id| normal_ids.contains(id) && *id != note),
+            "two distinct referenced copied notes, not all retained normal IDs"
+        );
+        assert!(!main.contains("{{"));
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn replay_mixed_storage_preserves_nested_bytes() {
+    let word = rdocx_oxml::namespace::W_NS;
+    let original_alias = format!(
+        r#"<w:p xmlns:w="{word}" xmlns:x="urn:kept" x:root="original"><w:r><w:t>before</w:t></w:r></w:p>"#
+    );
+    let parent = format!(
+        r#"<w:body xmlns:w="{word}">{original_alias}<w:p><w:r><w:t>sentinel</w:t></w:r></w:p></w:body>"#
+    );
+    let child = format!(
+        r#"<w:p xmlns:w="{word}" xmlns:x="urn:kept" x:root="prepared"><w:r><w:t>A&amp;B</w:t></w:r><x:opaque x:kept="literal"/></w:p>"#
+    );
+    let relative = parent.find(&original_alias).unwrap()
+        ..parent.find(&original_alias).unwrap() + original_alias.len();
+    let original_end = fragment_root_start_tag_end(original_alias.as_bytes()).unwrap();
+    let child_end = fragment_root_start_tag_end(child.as_bytes()).unwrap();
+    let expected = [
+        &original_alias.as_bytes()[..original_end],
+        &child.as_bytes()[child_end..],
+    ]
+    .concat();
+    let data = Value::Null;
+    for parent_scoped in [false, true] {
+        for child_scoped in [false, true] {
+            let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_inputs(
+                vec![
+                    ("word/parent.xml", parent.as_bytes()),
+                    ("word/child.xml", child.as_bytes()),
+                ],
+                Vec::new(),
+                &data,
+            )
+            .unwrap();
+            let parent_value = if parent_scoped {
+                TemplateReplay::Scoped(
+                    operation
+                        .source_part("word/parent.xml", 0..parent.len(), &BTreeMap::new())
+                        .unwrap(),
+                )
+            } else {
+                TemplateReplay::Unscoped(parent.as_bytes().to_vec())
+            };
+            let child_value = if child_scoped {
+                TemplateReplay::Scoped(
+                    operation
+                        .source_part("word/child.xml", 0..child.len(), &BTreeMap::new())
+                        .unwrap(),
+                )
+            } else {
+                let raw = child.as_bytes().to_vec();
+                assert!(!raw.is_empty(), "actual raw child fixture must be nonempty");
+                let pointer = raw.as_ptr();
+                let length = raw.len();
+                let capacity = raw.capacity();
+                let moved = TemplateReplay::Unscoped(raw)
+                    .into_bytes(&mut operation)
+                    .unwrap();
+                assert_eq!(
+                    moved.as_ptr(),
+                    pointer,
+                    "private raw into_bytes moves the same nonempty Vec allocation"
+                );
+                assert_eq!(moved.len(), length);
+                assert_eq!(moved.capacity(), capacity);
+                assert_eq!(moved.as_slice(), child.as_bytes());
+                TemplateReplay::Unscoped(moved)
+            };
+            let parent_pointer = parent_value.bytes().as_ptr();
+            let restored = restore_paired_copy_root(
+                &parent_value,
+                relative.clone(),
+                child_value,
+                &mut operation,
+            )
+            .unwrap();
+            assert_eq!(
+                matches!(&restored, TemplateReplay::Scoped(_)),
+                parent_scoped && child_scoped
+            );
+            assert_eq!(
+                restored.bytes(),
+                expected.as_slice(),
+                "actual mixed parent={parent_scoped} child={child_scoped}"
+            );
+            assert_eq!(
+                restored.bytes().as_ptr(),
+                restored.bytes().as_ptr(),
+                "borrowed reads retain actual backing"
+            );
+            assert_eq!(parent_value.bytes(), parent.as_bytes());
+            assert_eq!(
+                parent_value.bytes().as_ptr(),
+                parent_pointer,
+                "held actual parent remains immutable"
+            );
+            assert_eq!(restored.into_bytes(&mut operation).unwrap(), expected);
+            let invalid_child = TemplateReplay::Unscoped(child.as_bytes().to_vec());
+            let error = match restore_paired_copy_root(
+                &parent_value,
+                0..parent.len() + 1,
+                invalid_child,
+                &mut operation,
+            ) {
+                Err(error) => error,
+                Ok(_) => panic!("real out-of-range alias must refuse"),
+            };
+            assert!(
+                matches!(error,Error::Other(ref message)if message=="invalid template: paired template child source is stale"),
+                "actual alias bounds refusal: {error:?}"
+            );
+            assert_eq!(parent_value.bytes(), parent.as_bytes());
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn replay_row_wrappers_preserve_aliases_opaque_siblings_and_order() {
+    let mut outputs = Vec::new();
+    for mode in [0, 1, 2] {
+        let mut seed = Document::new();
+        {
+            let mut table = seed.add_table(4, 1);
+            for (row, text) in [
+                "{% for row in rows %}",
+                "Value {{ row }}",
+                "{% endfor %}",
+                "sentinel",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                table.cell(row, 0).unwrap().set_text(text);
+            }
+        }
+        let rdocx_oxml::document::BodyContent::Table(table) =
+            Arc::make_mut(&mut seed.document.body.content[0])
+        else {
+            unreachable!()
+        };
+        for (index, kind) in [(1, "row"), (3, "sentinel")] {
+            let CellContent::Paragraph(paragraph) = &mut table.rows[index].cells[0].content[0]
+            else {
+                unreachable!()
+            };
+            let name = if index == 1 { "opaque" } else { "kept" };
+            paragraph.extra_xml.push((
+                paragraph.runs.len(),
+                format!(r#"<x:{name} xmlns:x="urn:f393-kept" x:kind="{kind}"/>"#).into_bytes(),
+            ));
+        }
+        let saved = seed
+            .to_bytes()
+            .expect("actual authored table serializes before alias fixture transformation");
+        let mut opened =
+            Document::from_bytes(&saved).expect("actual authored current serialization admits");
+        let canonical =
+            std::str::from_utf8(opened.package.get_part(&opened.doc_part_name).unwrap()).unwrap();
+        let aliased = canonical
+            .replace("xmlns:w=", "xmlns:q=")
+            .replace("w:", "q:");
+        opened
+            .package
+            .set_part(&opened.doc_part_name, aliased.into_bytes());
+        opened
+            .package
+            .set_part("/customXml/f393-kept.xml", b"<kept>literal</kept>".to_vec());
+        let mut document = Document::from_package(opened.package)
+            .expect("actual authored serialized alias fixture admits");
+        let data = serde_json::json!({"rows":["A&B","C+D"]});
+        let mut calls = Vec::new();
+        let count = match mode {
+            0 => document.render_template(&data),
+            1 => document.render_template_versioned(&data, 1),
+            _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                calls.push((
+                    format!("{:?}", context.location),
+                    context.path.to_owned(),
+                    context.occurrence,
+                ));
+                Ok(())
+            }),
+        }
+        .unwrap();
+        assert_eq!(count, 2);
+        if mode == 2 {
+            assert_eq!(calls.len(), 2);
+            assert!(calls.iter().all(|(_, path, _)| path == "row"));
+        }
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened
+                .package
+                .get_part("/customXml/f393-kept.xml")
+                .unwrap(),
+            b"<kept>literal</kept>"
+        );
+        let rdocx_oxml::document::BodyContent::Table(table) =
+            reopened.document.body.content[0].as_ref()
+        else {
+            unreachable!()
+        };
+        assert_eq!(table.rows.len(), 3);
+        let texts = table
+            .rows
+            .iter()
+            .map(|row| {
+                row.cells
+                    .iter()
+                    .flat_map(|cell| cell.content.iter())
+                    .filter_map(|content| match content {
+                        CellContent::Paragraph(p) => Some(p.accepted_text()),
+                        _ => None,
+                    })
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(texts, ["Value A&B", "Value C+D", "sentinel"]);
+        let main = reopened.package.get_part(&reopened.doc_part_name).unwrap();
+        let raw = std::str::from_utf8(main).unwrap();
+        assert_eq!(
+            raw.matches(r#"<x:opaque xmlns:x="urn:f393-kept" x:kind="row"/>"#)
+                .count(),
+            2
+        );
+        assert_eq!(
+            raw.matches(r#"<x:kept xmlns:x="urn:f393-kept" x:kind="sentinel"/>"#)
+                .count(),
+            1
+        );
+        assert!(!raw.contains("{%"));
+        assert!(!raw.contains("{{"));
+        outputs.push(main.to_vec());
+    }
+    assert!(outputs.windows(2).all(|pair| pair[0] == pair[1]));
+}
+
+#[cfg(test)]
+#[test]
+fn replay_actual_child_overlap_refuses_before_publication() {
+    let mut original = Document::new();
+    original.document.body.sect_pr = None;
+    let mut table = CT_Tbl::new();
+    let mut row = CT_Row::new();
+    for _ in 0..2 {
+        let mut cell = CT_Tc::new();
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(rdocx_oxml::text::CT_R::new("kept"));
+        cell.content = vec![CellContent::Paragraph(paragraph)];
+        row.cells.push(cell);
+    }
+    table.rows.push(row);
+    original
+        .document
+        .body
+        .content
+        .push(Arc::new(rdocx_oxml::document::BodyContent::Table(
+            Box::new(table),
+        )));
+    original.to_bytes().unwrap();
+    let data = Value::Null;
+    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        original
+            .package
+            .parts
+            .iter()
+            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+            .collect(),
+        Vec::new(),
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&original);
+    let mut evaluation = TemplateEvaluation {
+        data: &data,
+        operation,
+        lineage,
+        sources: Default::default(),
+        versioned: true,
+        occurrence: 0,
+        callback_locations: None,
+        identity_state: None,
+        formatter: None,
+    };
+    let programs = candidate
+        .template_programs_scoped(
+            &mut evaluation.operation,
+            &evaluation.lineage,
+            &mut evaluation.sources,
+        )
+        .unwrap();
+    let body = programs
+        .iter()
+        .find(|p| p.story.kind() == crate::StoryKind::Body)
+        .unwrap();
+    assert_eq!(body.items.len(), 1);
+    assert_eq!(
+        body.items[0].children.len(),
+        1,
+        "actual table grammar container"
+    );
+    let table_rows = &body.items[0].children[0];
+    assert!(
+        table_rows.table_rows,
+        "actual producer-issued row container"
+    );
+    assert_eq!(table_rows.items.len(), 1, "actual single authored row");
+    assert_eq!(
+        table_rows.items[0].children.len(),
+        2,
+        "two genuine existing cell programs required before negative corruption"
+    );
+    let main = evaluation.sources.source.as_ref().unwrap();
+    let parsed = {
+        let mut scoped = Some((&mut evaluation.operation, main.as_ref()));
+        parse_program(body, true, false, &mut scoped).unwrap()
+    };
+    let blocks = evaluate_program_blocks(
+        &parsed,
+        &parsed.blocks,
+        &mut Vec::new(),
+        &mut evaluation,
+        true,
+    )
+    .unwrap();
+    let mut corrupt = body.clone();
+    // Explicit negative metadata only: duplicate one actual returned child,
+    // never claim a second origin or healthy reader correspondence from it.
+    let row = &mut corrupt.items[0].children[0].items[0];
+    row.children[1] = row.children[0].clone();
+    let before_parts = candidate.package.parts.clone();
+    let before_model = candidate.document.clone();
+    let error = match replay_program(
+        &parsed,
+        &blocks,
+        &corrupt,
+        0,
+        &mut candidate,
+        None,
+        &mut HashSet::new(),
+        false,
+        &mut evaluation,
+    ) {
+        Err(error) => error,
+        Ok(_) => panic!("actual overlapping children must refuse"),
+    };
+    assert!(
+        matches!(error,Error::Other(ref message)if message=="invalid template: template child sources overlap"),
+        "{error:?}"
+    );
+    assert_eq!(candidate.package.parts, before_parts);
+    assert_eq!(candidate.document, before_model);
+}
+
+#[cfg(test)]
+#[test]
+fn replay_related_callbacks_keep_full_original_locations_and_literal_comments() {
+    use crate::{RunPosition, RunRange, StoryKind};
+    let mut outputs = Vec::new();
+    for mode in [0, 1, 2] {
+        let mut seed = Document::new();
+        seed.add_paragraph("Body {{ body }}");
+        seed.add_paragraph("untouched sentinel");
+        seed.set_header("Header {{ header }}");
+        seed.set_footer("Footer {{ footer }}");
+        let reference = seed.paragraph_story_location(0).unwrap().unwrap();
+        let note_id = seed
+            .create_endnote(&reference, "Endnote {{ endnote }}")
+            .unwrap();
+        let comment_id = seed
+            .add_comment(
+                RunRange {
+                    start: RunPosition {
+                        body_index: 0,
+                        run_index: 0,
+                    },
+                    end: RunPosition {
+                        body_index: 0,
+                        run_index: 1,
+                    },
+                },
+                "F393",
+                Some("F"),
+                "Literal {{ comment }} {% for x in missing %}",
+            )
+            .unwrap();
+        let bytes = seed.to_bytes().unwrap();
+        let mut document = Document::from_bytes(&bytes).unwrap();
+        document
+            .package
+            .set_part("/custom/f393-owner.bin", b"unrelated owner bytes".to_vec());
+        let original = document.story_range_paragraphs().unwrap();
+        let mut expected = BTreeMap::new();
+        for (location, xml) in &original {
+            if location.story().kind() == StoryKind::Comment {
+                continue;
+            }
+            let xml = std::str::from_utf8(xml).unwrap();
+            for path in ["body", "header", "footer", "endnote"] {
+                if xml.contains(&format!("{{{{ {path} }}}}")) {
+                    assert!(expected.insert(path.to_owned(), location.clone()).is_none());
+                }
+            }
+        }
+        assert_eq!(expected.len(), 4, "actual four original physical owners");
+        assert_eq!(expected["body"].story().kind(), StoryKind::Body);
+        assert_eq!(expected["header"].story().kind(), StoryKind::Header);
+        assert_eq!(expected["footer"].story().kind(), StoryKind::Footer);
+        assert_eq!(expected["endnote"].story().kind(), StoryKind::Endnote);
+        let comment_part = document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == StoryKind::Comment)
+            .unwrap()
+            .part_name()
+            .to_owned();
+        let comment_before = document.package.get_part(&comment_part).unwrap().to_vec();
+        let data =
+            serde_json::json!({"body":"A&B", "header":"H+1", "footer":"F<2", "endnote":"N&3"});
+        let mut calls = Vec::new();
+        let count = match mode {
+            0 => document.render_template(&data),
+            1 => document.render_template_versioned(&data, 1),
+            _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                calls.push((
+                    context.location.clone(),
+                    context.path.to_owned(),
+                    context.occurrence,
+                ));
+                Ok(())
+            }),
+        }
+        .unwrap();
+        assert_eq!(count, 4);
+        if mode == 2 {
+            assert_eq!(calls.len(), 4);
+            let mut seen = HashSet::new();
+            for (location, path, _) in &calls {
+                assert_eq!(
+                    location, &expected[path],
+                    "complete original ContentLocation for {path}"
+                );
+                assert!(seen.insert(path.clone()));
+            }
+            let mut occurrences = calls.iter().map(|(_, _, n)| *n).collect::<Vec<_>>();
+            occurrences.sort_unstable();
+            assert_eq!(occurrences, vec![0, 1, 2, 3]);
+        }
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(reopened.paragraph(0).unwrap().text(), "Body A&B");
+        assert_eq!(reopened.paragraph(1).unwrap().text(), "untouched sentinel");
+        assert_eq!(
+            reopened.package.get_part("/custom/f393-owner.bin").unwrap(),
+            b"unrelated owner bytes"
+        );
+        assert_eq!(
+            reopened.package.get_part(&comment_part).unwrap(),
+            comment_before
+        );
+        let mut owner_xml = BTreeMap::new();
+        for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+            let kind = location.story().kind();
+            if matches!(
+                kind,
+                StoryKind::Header | StoryKind::Footer | StoryKind::Endnote
+            ) {
+                owner_xml
+                    .entry(format!("{kind:?}"))
+                    .or_insert_with(Vec::new)
+                    .extend(xml);
+            }
+        }
+        assert!(
+            std::str::from_utf8(&owner_xml["Header"])
+                .unwrap()
+                .contains("Header H+1")
+        );
+        assert!(
+            std::str::from_utf8(&owner_xml["Footer"])
+                .unwrap()
+                .contains("Footer F&lt;2")
+        );
+        assert!(
+            std::str::from_utf8(&owner_xml["Endnote"])
+                .unwrap()
+                .contains("Endnote N&amp;3")
+        );
+        let comments =
+            std::str::from_utf8(reopened.package.get_part(&comment_part).unwrap()).unwrap();
+        assert!(comments.contains("Literal {{ comment }} {% for x in missing %}"));
+        assert!(comments.contains(&format!("w:id=\"{comment_id}\"")));
+        let endnote_part = reopened
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == StoryKind::Endnote)
+            .unwrap()
+            .part_name()
+            .to_owned();
+        let main = std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+            .unwrap();
+        assert!(main.contains(&format!("w:endnoteReference w:id=\"{note_id}\"")));
+        assert!(
+            std::str::from_utf8(reopened.package.get_part(&endnote_part).unwrap())
+                .unwrap()
+                .contains(&format!("w:id=\"{note_id}\""))
+        );
+        outputs.push((
+            reopened
+                .package
+                .get_part(&reopened.doc_part_name)
+                .unwrap()
+                .to_vec(),
+            owner_xml,
+        ));
+    }
+    assert!(outputs.windows(2).all(|pair| pair[0] == pair[1]));
+}
+
+#[cfg(test)]
+#[test]
+fn replay_glossary_entry_keeps_actual_part_and_opaque_body() {
+    use crate::{BuildingBlock, BuildingBlockKind};
+    let mut outputs = Vec::new();
+    for mode in [0, 1, 2] {
+        let mut document = Document::new();
+        document.add_paragraph("Body {{ name }}");
+        let mut body = rdocx_oxml::document::CT_Body {
+            sect_pr: None,
+            ..Default::default()
+        };
+        let mut paragraph = CT_P::new();
+        paragraph
+            .runs
+            .push(rdocx_oxml::text::CT_R::new("Glossary {{ missing }}"));
+        paragraph.extra_xml.push((
+            paragraph.runs.len(),
+            r#"<x:kept xmlns:x="urn:f393-glossary" x:value="literal"/>"#
+                .as_bytes()
+                .to_vec(),
+        ));
+        body.content
+            .push(Arc::new(rdocx_oxml::document::BodyContent::Paragraph(
+                Box::new(paragraph),
+            )));
+        let block = document
+            .create_building_block(BuildingBlock {
+                name: "F393 entry".to_owned(),
+                kind: BuildingBlockKind::AutoText,
+                category: Some("F393 category".to_owned()),
+                description: None,
+                guid: None,
+                gallery: Some("autoTxt".to_owned()),
+                behaviors: Vec::new(),
+                body,
+            })
+            .unwrap();
+        let before_glossary = document
+            .package
+            .get_part(&block.glossary_part)
+            .unwrap()
+            .to_vec();
+        let original_body = document.paragraph_story_location(0).unwrap().unwrap();
+        let data = serde_json::json!({"name":"A&B"});
+        let mut calls = Vec::new();
+        let count = match mode {
+            0 => document.render_template(&data),
+            1 => document.render_template_versioned(&data, 1),
+            _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                calls.push((
+                    context.location.clone(),
+                    context.path.to_owned(),
+                    context.occurrence,
+                ));
+                Ok(())
+            }),
+        }
+        .unwrap();
+        assert_eq!(count, 1);
+        if mode == 2 {
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].0, original_body);
+            assert_ne!(calls[0].0.story().part_name(), block.glossary_part);
+            assert_eq!(calls[0].1, "name");
+            assert_eq!(calls[0].2, 0);
+        }
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let blocks = reopened.building_blocks().unwrap();
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].glossary_part, block.glossary_part);
+        assert_eq!(blocks[0].ordinal, block.ordinal);
+        assert_eq!(blocks[0].block.name, block.block.name);
+        assert_eq!(blocks[0].block.category, block.block.category);
+        assert_eq!(blocks[0].block.gallery.as_deref(), Some("autoTxt"));
+        let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
+            blocks[0].block.body.content[0].as_ref()
+        else {
+            panic!("actual glossary paragraph");
+        };
+        assert_eq!(paragraph.accepted_text(), "Glossary {{ missing }}");
+        let xml = reopened.package.get_part(&block.glossary_part).unwrap();
+        let text = std::str::from_utf8(xml).unwrap();
+        assert!(text.contains("Glossary {{ missing }}"));
+        assert!(text.contains(r#"<x:kept xmlns:x="urn:f393-glossary" x:value="literal"/>"#));
+        assert_eq!(xml, before_glossary);
+        assert_eq!(reopened.paragraph(0).unwrap().text(), "Body A&B");
+
+        outputs.push(xml.to_vec());
+    }
+    assert!(outputs.windows(2).all(|pair| pair[0] == pair[1]));
+}
+
+#[cfg(test)]
+#[test]
+fn replay_actual_namespace_parser_failure_keeps_first_error_and_caller() {
+    let mut corresponding = Vec::new();
+    for enabled in [false, true] {
+        let mut seed = Document::new();
+        for text in [
+            "{% for row in rows %}",
+            "{{ row.value }}",
+            "{% endfor %}",
+            "untouched sentinel",
+        ] {
+            seed.add_paragraph(text);
+        }
+        let admitted_input = seed.to_bytes().unwrap();
+        let mut document = Document::from_bytes(&admitted_input)
+            .expect("actual ordinary input admission before negative formatter output");
+        let before = document.to_bytes().unwrap();
+        let parts = document.package.parts.clone();
+        let model = document.document.clone();
+        let notes = document.footnotes.clone();
+        assert!(
+            !std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                .unwrap()
+                .contains("xmlns:q")
+        );
+        let data = serde_json::json!({"rows":[{"value":"first"},{"value":"second"}]});
+        let mut calls = Vec::new();
+        let guard = F393ReplayCarrierGuard::begin(enabled);
+        let result = document.render_template_with_formatter(&data, &mut |context, formatted| {
+            calls.push((
+                context.location.clone(),
+                context.path.to_owned(),
+                context.occurrence,
+            ));
+            let mut properties = rdocx_oxml::properties::CT_RPr::default();
+            // The actual public callback returns Ok with this retained payload.
+            // Its ordinary writer emits it and the checked paragraph consumer
+            // must reject its actual unbound namespace, rather than fallback.
+            properties.revision_xml.push(b"<q:opaque/>".to_vec());
+            formatted.run_properties = Some(properties);
+            Ok(())
+        });
+        let observed = guard.finish();
+        eprintln!(
+            "F393 Q867 enabled={enabled} actual={result:?} observed={observed:?} callbacks={calls:?}"
+        );
+        let error = result
+            .expect_err("ordinary checked parser must reject unbound returned property prefix");
+        assert!(
+            matches!(&error, Error::Oxml(oxml_core::OxmlError::InvalidValue(message))
+            if message == "element XML: InvalidNamespace(\"unbound namespace prefix q\")"),
+            "actual first parser error: {error:?}"
+        );
+        assert_eq!(
+            calls.len(),
+            1,
+            "first callback returned Ok, ordinary namespace/parser refusal prevents second callback"
+        );
+        assert_eq!(calls[0].1, "row.value");
+        assert_eq!(calls[0].2, 0);
+        assert_eq!(document.package.parts, parts);
+        assert_eq!(document.document, model);
+        assert_eq!(document.footnotes, notes);
+        assert_eq!(document.to_bytes().unwrap(), before);
+        if enabled {
+            assert!(!observed.overflow);
+            assert_eq!(observed.attempts[..4], [0; 4]);
+            assert_eq!(
+                observed.completed[4], 2,
+                "both actual structural imports completed before checked formatter production refuses"
+            );
+            assert_eq!(observed.attempts[4], observed.completed[4]);
+        } else {
+            assert_eq!(observed, F393ReplayCarrierObservation::default());
+        }
+        corresponding.push((
+            format!("{error:?}"),
+            calls,
+            document.package.parts.clone(),
+            document.document.clone(),
+        ));
+    }
+    assert_eq!(
+        corresponding[0], corresponding[1],
+        "observer disabled/enabled retain exact first Result, original callback and caller state"
+    );
 }

@@ -104082,6 +104082,69 @@ mod tests {
             None
         ));
     }
+    #[test]
+    fn replay_final_reopen_failure_preserves_the_complete_caller() {
+        for mode in [0, 1, 2] {
+            let mut document = Document::new();
+            document.add_paragraph("Body {{ name }}");
+            document.set_header("Header {{ name }}");
+            let note = document.add_footnote("Note {{ name }}");
+            document.add_paragraph("Reference").add_footnote_ref(note);
+            let before = document.to_bytes().unwrap();
+            let parts = document.package.parts.clone();
+            let model = document.document.clone();
+            let notes = document.footnotes.clone();
+            let data = serde_json::json!({"name":"Ready"});
+            let mut calls = Vec::new();
+            assert!(!FAIL_NEXT_STAGED_REOPEN.replace(true));
+            let result = match mode {
+                0 => document.render_template(&data),
+                1 => document.render_template_versioned(&data, 1),
+                _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                    calls.push((context.path.to_owned(), context.occurrence));
+                    Ok(())
+                }),
+            };
+            let missed = FAIL_NEXT_STAGED_REOPEN.replace(false);
+            assert!(
+                !missed,
+                "actual existing final staged-reopen consumer reached"
+            );
+            let error = result.unwrap_err();
+            assert!(
+                matches!(
+                    &error,
+                    Error::Opc(oxml_opc::OpcError::PackageLimitExceeded {
+                        kind: "entry count",
+                        limit: 0
+                    })
+                ),
+                "actual final reopen error identity: {error:?}"
+            );
+            assert!(error.to_string().contains("entry count"), "{error:?}");
+            if mode == 2 {
+                assert_eq!(
+                    calls.len(),
+                    3,
+                    "all actual scalar callbacks complete before final reopen refuses"
+                );
+                assert!(calls.iter().all(|(path, _)| path == "name"));
+            }
+            assert_eq!(document.package.parts, parts);
+            assert_eq!(document.document, model);
+            assert_eq!(document.footnotes, notes);
+            assert_eq!(document.to_bytes().unwrap(), before);
+            assert_eq!(document.render_template_versioned(&data, 1).unwrap(), 3);
+            let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            assert_eq!(reopened.paragraphs()[0].text(), "Body Ready");
+            assert!(
+                !String::from_utf8_lossy(
+                    reopened.package.get_part(&reopened.doc_part_name).unwrap()
+                )
+                .contains("{{")
+            );
+        }
+    }
 }
 
 #[cfg(test)]

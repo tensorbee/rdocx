@@ -10760,11 +10760,30 @@ F-X393 follows the completed F-X331 provider. F-X362 now also requires F-X393 be
 **Test gate**: regression
 **Spec reference**: 03-architecture.md operation-local Source ownership, 04-opc-and-packaging.md bounded Source publication and template replay, 10-bindings-spec.md checked template consumers, 12-testing-strategy.md source-bound regression and resource qualification.
 
-Q-S961-INT-175 owns the Native dual-buffer replay finding. In frozen diagnostic Source5 template.rs:1670 and:1894 to:1950, the raw/source pair retains joined Source and pays repeat_source solely to finish another carrier into raw. Lower document.rs:5764 already exposes a borrowed read-only byte view. Actual public-copy interval evidence does not reveal lower counters or establish a current canonical RED.
+Native template replay uses one private concrete storage choice for an
+operation-bound scoped Source or genuinely unscoped owned bytes. Read-only
+length, equality, parser and assembly consumers borrow its byte view. Actual
+importer, parser and package outputs retain independent owned production.
+Finalization consumes a scoped Source through its existing operation or moves
+the unscoped bytes once. Checked parent openings are reborrowed after child
+replay, with source composition for scoped pairs and the existing owned
+fallback for other storage pairs.
 
-Design one private concrete storage choice for scoped Source or genuinely unscoped owned bytes. Every existing byte consumer must have explicit borrowing or genuinely charged materialization semantics. Preserve current/original/Field authority, errors and callbacks, source intervals, namespace closure, nested edits, final publication and all F362/F353 contracts. No hidden clone, broad aliasing permission, reader bypass, quota change, public API, flag, crate or module is adopted. Original inventory Program/Item range borrowing remains F-X362.
+Preserve original and current Field authority, source intervals, namespace
+closure, nested edits, callback identity, error ordering and staged publication.
+No public API, flag, origin shortcut, quota change or retained alias is added.
+Original inventory Program and Item range borrowing remains F-X362.
 
-Use existing test carriers for byte-equivalent ordinary no-tag replay, real and nested edits, required owned outputs, unscoped fallback, all related physical owners, stale/foreign state and late errors. Require actual current-source old/fixed distinction, exact resource effect observations, mutation sensitivity, independent contract/microscope and scoped verification. Full Native/Python/CLI, hard202/SAMEreaderArc/factory0 composition, hash49, Word/schema and final resource gates remain pending. Registration adopts the recommendation for design only, with no approval, claim or source grant.
+Existing-carrier regressions require a genuine current-source old/fixed
+representation distinction, all four storage pairs, real independent outputs,
+complete original callback locations, admitted related owners and preserved
+comment and glossary resources. Foreign state, actual refusal and late
+finalization errors must leave the caller unchanged. Primitive Native
+observations distinguish representation work from real production, without
+claiming lower Field values or measured performance. Meaningful mutations,
+independent microscope and scoped verification qualify the implementation.
+Full installed-consumer, Word/schema, hash49, F362/F353 composition and final
+resource gates remain in the integrated union.
 
 
 ## Exact custody capture binding, Q-S961-INT-176

@@ -1462,6 +1462,19 @@ numbering regression proves that mixed list and ordinary paragraphs retain one
 test compares row, cell, table, numbering, and raw XML state after reopen and
 checks the raw children at their schema boundaries.
 
+Replay ownership regressions distinguish borrowed representation work from
+actual importer, parser and package production. Same-input zero, one and eight
+item profiles require no duplicate carrier materialization, with actual byte
+and backing premises. Separate zero, one and multiple real-copy controls keep
+their independent outputs. Bounded Native test observations record primitive
+attempts, successful completion and byte lengths only. Observer-disabled and
+enabled runs preserve actual first Results and caller state. They expose no
+lower Field balance or performance claim. Four scoped/unscoped parent-child
+storage pairs, checked overlapping children, complete original callback
+locations, preserved related resources and late refusal test ownership and
+atomic publication. Mutation checks must reach the named semantic predicates.
+The integrated Word, schema, installed-consumer and hash gates remain separate.
+
 The flat mail-merge regression gate builds one readable record set in code and
 compares exact separate and sectioned outputs in record order. It proves that
 an absent record value becomes empty only under merge policy. Focused

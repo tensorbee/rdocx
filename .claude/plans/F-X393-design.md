@@ -8,7 +8,7 @@
 
 ## Problem
 
-Current `crates/rdocx/src/template.rs:1670` stores both owned raw bytes and a retained `ScopedWordSource` in `TemplateReplay`. Its `from_source` repeats the already produced Source solely to finish that second carrier into raw. The per-item replay at :1735 and :1877 repeats the same pattern after selection, nested assembly and scalar formatting. Equality, length, parsing and assembly consumers generally need a borrowed slice, while actual publishers and independent imported copies have separate ownership needs. Removing a representation copy must not remove a real producer or its charge.
+At the design base, `crates/rdocx/src/template.rs:1670` stores both owned raw bytes and a retained `ScopedWordSource` in `TemplateReplay`. Its `from_source` repeats the already produced Source solely to finish that second carrier into raw. The per-item replay at :1735 and :1877 repeats the same pattern after selection, nested assembly and scalar formatting. Equality, length, parsing and assembly consumers generally need a borrowed slice, while actual publishers and independent imported copies have separate ownership needs. Removing a representation copy must not remove a real producer or its charge.
 
 Q-S961-INT-175 registers this finding separately from F-X362 inventory range borrowing. Historical Source5 session49018 reached final replay join success and repeat entry before the unchanged public preflight Err. The final repeat success marker was not reached. Its exact lower guard, allowance and coverage remain UNKNOWN. This is not an executed current-canonical RED, evidence of an incorrect quota or proof of sufficient Native read eligibility.
 
@@ -23,9 +23,9 @@ Q-S961-INT-175 registers this finding separately from F-X362 inventory range bor
 
 ## Source facts and scope
 
-Drafting base is canonical `sprint/s96.1` HEAD `c3dc4bfa`. Actual status contains the pre-existing modified F353 plan and untracked sole F386 plan. This draft does not adopt or change either. F393 is pending in BACKLOG and CURRENT_SPRINT. No implementation or claim exists.
+Historical drafting base is canonical `sprint/s96.1` HEAD `c3dc4bfa`. Actual status contains the pre-existing modified F353 plan and untracked sole F386 plan. This draft does not adopt or change either. F393 is pending in BACKLOG and CURRENT_SPRINT. At that historical drafting epoch, no implementation or claim existed.
 
-The canonical ignored `F393-replay-storage-readiness1` packet, manifest `58bc180d0587ed242e5c120a9b04681bfcc98210bacf045ae2d0e2b54b792b74`, preserves complete Source snapshots, fullstats, 20 consumer groups and 78 lexical references. Those are documentary facts, not a second plan. The four current files still match its pins:
+The canonical ignored `F393-replay-storage-readiness1` packet, manifest `58bc180d0587ed242e5c120a9b04681bfcc98210bacf045ae2d0e2b54b792b74`, preserves complete Source snapshots, fullstats, 20 consumer groups and 78 lexical references. Those are documentary facts, not a second plan. The four files at that historical drafting epoch matched these pins:
 
 | File | SHA256 |
 | --- | --- |
@@ -219,12 +219,12 @@ Expected unchanged for all49entries. No re-recording is permitted. Ordinary succ
 ## Implementation checklist
 
 - [x] Actual independent contract pass1 is clean, INT approval recorded under Q175.
-- [ ] Recheck current Source pins, F331 integrated completion, caller inventory and Q175 before claim.
-- [ ] Prepare exact tests and actual admitted current-source RED without changing product.
-- [ ] Implement only the private enum/read/move and C01 to C16 callsites, keep C17 to C20 real producers.
-- [ ] Compile/verify borrow/drop/namespace/error correspondence and R1 to R6 on exact fixed Source.
-- [ ] Qualify every named meaningful mutation and restore exact Source.
-- [ ] Implement all HLD impact intent, independent microscope to0D/S/N and scoped verification.
+- [x] Rechecked claim Base6553701b, Source pins, completed F331 ancestry, caller inventory and Q175.
+- [x] Prepared exact tests and qualified fresh current-Base R1 semantic RED before product changes.
+- [x] Implemented private enum/read/move and C01 to C16, preserving C17 to C20 real producers.
+- [x] Qualified local borrow/drop/namespace/error and R1 to R6 correspondence on exact fixed Source under the adopted Q865 local differential method.
+- [x] Qualified the adopted finite mutation methods and exact restorations: 12 distinct sensitivities, M12 survivor and four HELD classes explicitly uncredited.
+- [x] Implemented all five HLD impact sections, clean independent full microscope2 and actual scoped final2 verification.
 - [ ] Prepare/integrate through workflow, retain full F362 composition and final rider debt explicitly.
 
 ## Open questions
@@ -395,3 +395,20 @@ Q874: replace both explicit drops of borrowed parser tuples with lexical parse b
 Q875: initialize the same mutable CT_Body with sect_pr: None and remaining default fields. Preserve every later paragraph/opaque insertion, glossary identity/category/gallery, public route, formatter exclusion, byte and reopen assertion. Do not remove the required section state.
 
 Freeze exact edits and inverses for affected independent review before rerunning gates. Preserve the failed nine-member packet. Runtime-inert annotation supplies no new behavior and does not itself invalidate unchanged mutation proof, while any semantic change would. The fresh baseline batch must include affected R1, overlap and glossary bodies, plus selected R2, namespace, callback and final-reopen restoration controls. Strict scoped checks, full clean microscope and all LOCAL/final debt remain. No allocation/funding investigation, new quota/API or runtime grant follows this design disposition. NextQ876.
+
+
+## Current worker preparation, sprint-final-acceptance
+
+The worker has implemented the approved private representation contract on claim Base6553701be3ff6fd3b01c220274be2ba806f0a7f2. The historical drafting, before-state and intermediate decision sections above remain historical evidence. Current local implementation and preparation supersede their pending or unclaimed descriptions. The plan remains approved, the shared feature remains in-progress, and integration and final acceptance are pending. Root decisions through Q875 are retained in full.
+
+Fresh current-Base tests-only R1 baseline1 qualified actual semantic RED after all six disabled/enabled count0/1/8 premises. Fixed local regressions and preserved real producers passed. Final scoped2 passed strict rdocx Clippy with all targets and features, formatting, prose, adapter drift and diff checks. Its fresh default LIB catalogue and seven exact restoration controls passed: R1, strengthened R2, overlap, glossary, fx363 full callback identity, Q867 ordinary namespace first-error atomicity and Q858 final-reopen atomicity. The complete source and five HLD sections have independent full microscope2 with zero defects, zero smells and zero nitpicks. No unaffected passing test was rerun for preparation.
+
+Evidence remains in baseline1, final-scoped2 and full-diff-freeze2 under .claude/scratch/F-X393-. Final seven-file freeze manifest is 4cc0662f6e0ffd534be0b97a60af7f9ec202845a9a7a27f8420fe97c03aaf018. Final scoped2 manifest is 1b32be4d6a8f174f069446e3378fbcb24e9b3dcb9f57db39646f8f76f51dce93. The final baseline executable is bound there by SHA256 1a4cc115a7f509cee9877bafac89d6ca243adddd412536acf0f8872672b8543d.
+
+Mutation qualification preserves the original campaign and both follow-ups. Twelve distinct variants reached qualified deciding failures and every variant restored exact Source. M12 remains a survivor without equivalence credit. M02, M09, M11 and M13 remain HELD and uncredited under Q871's explicit source-correspondence method. Original M01's earlier unqualified failure and original M16's passing result remain intact. No runtime allocation-absence, pure-copy refusal sensitivity or universal public raw-route claim follows.
+
+Q865's original historical aggregate remains FAILED with its expected13b digest unchanged. The adopted same-input Base/current all11-payload and whole-archive equality discharges only F393-local differential preservation. F355 namespace-owner remediation and the historical aggregate remain final sprint debt. The immutable49 baseline is unchanged and deferred to the final sprint gate.
+
+Integration must apply only the Q858 test insertion in document.rs and preserve already integrated F376 constructor/context changes. Do not replace canonical document.rs with the worker beforeimage. F362 provider composition requires this integrated source as an ancestor of its consumer Base and its actual hard202/SAME-reader Arc/factory0 gates. No provider completion is recorded by this handoff.
+
+Final checks remain pending: Word16.115 and schema, immutable49 hash harness and seven samples, full Native/Python/CLI/binding/typing/WASM union, F362 composition, F286/performance, authorized hosted CI, three-host SemVer/F321, Q865 historical aggregate remediation and full sprint verification/review/close. No external oracle, deterministic render baseline, final delivery status or successful final policy gate is inferred.

@@ -3023,6 +3023,12 @@ including a retained leading UTF8 signature. Existing admitted body and related
 table templates agree with qualified owner and namespace readers. Grammar,
 original callback identity, counts/order, atomic errors and binding signatures
 remain unchanged. Correct coordinates grant no new Source authority or work.
+Native replay borrows byte views from one private scoped-or-unscoped carrier
+without adding a public binding type or changing template methods. Legacy,
+grammar1 and formatter consumers retain the same original physical callback
+identity, namespace closure and staged package publication. Comments and
+glossary entries keep their existing preservation domains rather than gaining
+formatter admission through model preparation.
 
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.
