@@ -304,6 +304,36 @@ struct RenderState<'a> {
 }
 
 impl RenderState<'_> {
+    /// Validate one freshly rendered append before changing its coordinate frame.
+    fn shift_observed_leaves(&mut self, from: usize, offset: usize, length: usize) -> Result<()> {
+        for &index in self
+            .leaf_updates
+            .get(from..)
+            .ok_or_else(|| Error::Other("invalid cell observer update mark".into()))?
+        {
+            let range = self
+                .leaf_ranges
+                .get_mut(index)
+                .ok_or_else(|| Error::Other("invalid cell observer leaf index".into()))?;
+            if let Some(range) = range {
+                if range.start >= range.end || range.end > length {
+                    return Err(Error::Other(
+                        "cell observer range escapes its rendered child".into(),
+                    ));
+                }
+                range.start = range
+                    .start
+                    .checked_add(offset)
+                    .ok_or_else(|| Error::Other("cell observer offset overflow".into()))?;
+                range.end = range
+                    .end
+                    .checked_add(offset)
+                    .ok_or_else(|| Error::Other("cell observer offset overflow".into()))?;
+            }
+        }
+        Ok(())
+    }
+
     fn shift_leaves(&mut self, from: usize, offset: usize) {
         for &index in &self.leaf_updates[from..] {
             if let Some(range) = &mut self.leaf_ranges[index] {
@@ -2975,6 +3005,118 @@ impl<'a> XmlTree<'a> {
         Ok(output)
     }
 
+    /// Prove the same immediate-cell paragraph chain before any observed render.
+    fn observed_cell_merge_chain(
+        &self,
+        parent: usize,
+        child_slot: usize,
+        state: &RenderState<'_>,
+    ) -> Option<Vec<usize>> {
+        if !matches!(state.resolution, Resolution::Accept)
+            || !matches!(state.scope, RevisionScope::Ids(_))
+            || state.discarded
+        {
+            return None;
+        }
+        let cell = self.elements.get(parent)?;
+        if !cell.word || cell.local != "tc" || !cell.modeled || !self.semantic_element(parent) {
+            return None;
+        }
+        for &index in &state.leaf_elements {
+            let leaf = self.elements.get(index)?;
+            let run = self.elements.get(leaf.parent?)?;
+            if !leaf.word
+                || !matches!(leaf.local.as_str(), "t" | "delText")
+                || !leaf.children.is_empty()
+                || !run.word
+                || run.local != "r"
+                || !run.modeled
+                || !self.semantic_element(index)
+            {
+                return None;
+            }
+        }
+        let mut chain = Vec::new();
+        for &index in cell.children.get(child_slot..)? {
+            let paragraph = self.elements.get(index)?;
+            if paragraph.parent != Some(parent)
+                || !paragraph.word
+                || paragraph.local != "p"
+                || !paragraph.modeled
+                || !self.semantic_element(index)
+            {
+                return None;
+            }
+            if let Some(&previous) = chain.last() {
+                let previous: &XmlElement = self.elements.get(previous)?;
+                if !self
+                    .source
+                    .get(previous.end..paragraph.start)?
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                {
+                    return None;
+                }
+            }
+            let properties = paragraph
+                .children
+                .iter()
+                .copied()
+                .filter(|child| self.elements[*child].word && self.elements[*child].local == "pPr")
+                .collect::<Vec<_>>();
+            if properties.len() > 1
+                || properties
+                    .first()
+                    .is_some_and(|property| paragraph.children.first() != Some(property))
+            {
+                return None;
+            }
+            let mut pending = vec![index];
+            while let Some(current) = pending.pop() {
+                let element = self.elements.get(current)?;
+                if element.empty {
+                    continue;
+                }
+                if element.word
+                    && matches!(element.local.as_str(), "t" | "delText")
+                    && element.children.is_empty()
+                    && element.parent.is_some_and(|parent| {
+                        self.elements[parent].word && self.elements[parent].local == "r"
+                    })
+                {
+                    continue;
+                }
+                let mut cursor = element.open_end;
+                for &child in &element.children {
+                    let child_element = self.elements.get(child)?;
+                    if !self
+                        .source
+                        .get(cursor..child_element.start)?
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                    {
+                        return None;
+                    }
+                    cursor = child_element.end;
+                    pending.push(child);
+                }
+                if !self
+                    .source
+                    .get(cursor..element.close_start)?
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                {
+                    return None;
+                }
+            }
+            chain.push(index);
+            if !self.paragraph_mark_removes(index, state) {
+                return (chain.len() > 1).then_some(chain);
+            }
+        }
+        None
+    }
+
     fn render_inner_with_namespaces(
         &self,
         index: usize,
@@ -2997,9 +3139,28 @@ impl<'a> XmlTree<'a> {
                 && self.paragraph_mark_removes(child, state)
             {
                 if !state.leaf_elements.is_empty() {
-                    return Err(Error::Other(
-                        "comparison leaf transport does not admit paragraph merging".into(),
-                    ));
+                    let paragraphs = self
+                        .observed_cell_merge_chain(index, child_index, state)
+                        .ok_or_else(|| {
+                            Error::Other(
+                                "comparison leaf transport does not admit paragraph merging".into(),
+                            )
+                        })?;
+                    for pair in paragraphs.windows(2) {
+                        output.extend_from_slice(
+                            &self.source[self.elements[pair[0]].end..self.elements[pair[1]].start],
+                        );
+                    }
+                    let mark = state.leaf_updates.len();
+                    let rendered =
+                        self.render_merged_paragraphs(&paragraphs, state, destination)?;
+                    state.shift_observed_leaves(mark, output.len(), rendered.len())?;
+                    output.extend_from_slice(&rendered);
+                    cursor = self.elements[*paragraphs.last().expect("proved cell chain")].end;
+                    child_index = child_index
+                        .checked_add(paragraphs.len())
+                        .ok_or_else(|| Error::Other("cell chain index overflow".into()))?;
+                    continue;
                 }
                 let mut paragraphs = vec![child];
                 // A table whose every row is removed is crossed, so the
@@ -3674,6 +3835,38 @@ impl<'a> XmlTree<'a> {
             &current_element.namespace_declarations,
             &declarations,
         );
+        if !state.leaf_elements.is_empty() {
+            if let Some(properties) = next_element
+                .children
+                .iter()
+                .find(|child| self.elements[**child].word && self.elements[**child].local == "pPr")
+            {
+                let mark = state.leaf_updates.len();
+                let rendered =
+                    self.render_with_namespaces(*properties, state, false, &current_scope)?;
+                state.shift_observed_leaves(mark, output.len(), rendered.len())?;
+                output.extend_from_slice(&rendered);
+            }
+            for &paragraph in paragraphs {
+                for &child in &self.elements[paragraph].children {
+                    let child_element = &self.elements[child];
+                    if child_element.word && child_element.local == "pPr" {
+                        if paragraph != next {
+                            self.validate_selected_descendants(child, state)?;
+                        }
+                    } else {
+                        let mark = state.leaf_updates.len();
+                        let rendered =
+                            self.render_with_namespaces(child, state, false, &current_scope)?;
+                        state.shift_observed_leaves(mark, output.len(), rendered.len())?;
+                        output.extend_from_slice(&rendered);
+                    }
+                }
+            }
+            output
+                .extend_from_slice(&self.source[current_element.close_start..current_element.end]);
+            return Ok(output);
+        }
         if let Some(properties) = next_element
             .children
             .iter()
@@ -5109,4 +5302,340 @@ fn fx287_note_publication_endpoint_rewrite_preserves_payload_ranges_and_is_atomi
         assert_eq!(trace.roots, roots);
         assert_eq!(trace.source_hash, hash);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn cell_alignment_observer_same_cell_merge_component() {
+    let xml = format!(
+        r#"<w:document xmlns:w="{}" xmlns:x="urn:F388"><w:body><w:tbl><w:tr><w:tc><w:p><w:pPr><w:rPr><w:del w:id="41" w:author="F388" w:date="2026-11-16T00:00:00Z"/></w:rPr></w:pPr><w:r><w:t x:unknown="first">same</w:t></w:r><w:del w:id="42" w:author="F388" w:date="2026-11-16T00:00:00Z"><w:r><w:delText x:unknown="removed">Gone</w:delText></w:r></w:del></w:p> <w:p><w:r><w:t x:unknown="second">same</w:t></w:r></w:p><w:p><w:r><w:t x:unknown="later">Later.</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#,
+        WORD_NS
+    );
+    let tree = XmlTree::parse(xml.as_bytes()).unwrap();
+    let leaves = tree
+        .elements
+        .iter()
+        .filter(|element| element.word && matches!(element.local.as_str(), "t" | "delText"))
+        .map(|element| element.start..element.end)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        leaves.len(),
+        4,
+        "actual qualified physical text occurrences"
+    );
+    let ids = HashSet::from([41, 42]);
+    let ordinary =
+        resolve_story_xml(xml.as_bytes(), Resolution::Accept, RevisionScope::Ids(&ids)).unwrap();
+    assert_eq!(
+        ordinary.1, 2,
+        "actual paragraph mark and text deletion selected"
+    );
+    let observed = resolve_story_xml_with_leaf_ranges(
+        xml.as_bytes(),
+        Resolution::Accept,
+        RevisionScope::Ids(&ids),
+        &leaves,
+    );
+    eprintln!("F388_OBSERVER_COMPONENT source={xml} leaves={leaves:?} result={observed:?}");
+    let (output, count, mapped) =
+        observed.expect("supported same-tc Accept/Ids merge must preserve actual leaf ranges");
+    assert_eq!(
+        (output.clone(), count),
+        ordinary,
+        "ordinary renderer bytes unchanged"
+    );
+    assert_eq!(mapped.len(), 4);
+    assert!(mapped[1].is_none(), "removed actual source leaf");
+    for (index, owner) in [(0, "first"), (2, "second"), (3, "later")] {
+        let range = mapped[index]
+            .clone()
+            .expect("retained occurrence has output interval");
+        let leaf = std::str::from_utf8(&output[range]).unwrap();
+        assert!(leaf.starts_with("<w:t"));
+        assert!(leaf.ends_with("</w:t>"));
+        assert!(
+            leaf.contains(&format!("x:unknown=\"{owner}\"")),
+            "{owner}: {leaf}"
+        );
+    }
+    let resolved = XmlTree::parse(&output).unwrap();
+    assert_eq!(
+        resolved
+            .elements
+            .iter()
+            .filter(|element| element.word && element.local == "p")
+            .count(),
+        2
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn cell_alignment_observer_rejects_other_scopes_parents_and_source_gaps() {
+    let first = r#"<w:p><w:pPr><w:rPr><w:del w:id="7" w:author="F388" w:date="2026-11-16T00:00:00Z"/></w:rPr></w:pPr><w:r><w:t>First.</w:t></w:r></w:p>"#;
+    let last = "<w:p><w:r><w:t>Last.</w:t></w:r></w:p>";
+    let wrap = |inside: &str, cell: bool| {
+        format!(
+            r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:F388"><w:body>{inside}</w:body></w:document>"#,
+            inside = if cell {
+                format!("<w:tbl><w:tr><w:tc>{inside}</w:tc></w:tr></w:tbl>")
+            } else {
+                inside.to_owned()
+            }
+        )
+    };
+    let leaves = |xml: &str| {
+        XmlTree::parse(xml.as_bytes())
+            .unwrap()
+            .elements
+            .iter()
+            .filter(|e| e.word && matches!(e.local.as_str(), "t" | "delText"))
+            .map(|e| e.start..e.end)
+            .collect::<Vec<_>>()
+    };
+    let ids = HashSet::from([7]);
+    let xml = wrap(&format!("{first}{last}"), true);
+    for scope in [
+        RevisionScope::All,
+        RevisionScope::Id(7),
+        RevisionScope::Author("F388"),
+        date_scope("2026-11-16T00:00:00Z", "2026-11-16T00:00:00Z").unwrap(),
+    ] {
+        let error = resolve_story_xml_with_leaf_ranges(
+            xml.as_bytes(),
+            Resolution::Accept,
+            scope,
+            &leaves(&xml),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "comparison leaf transport does not admit paragraph merging"
+        );
+    }
+    let rejected = xml.replace("<w:del w:id=\"7\"", "<w:ins w:id=\"7\"");
+    let error = resolve_story_xml_with_leaf_ranges(
+        rejected.as_bytes(),
+        Resolution::Reject,
+        RevisionScope::Ids(&ids),
+        &leaves(&rejected),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "comparison leaf transport does not admit paragraph merging"
+    );
+    for (name, inside, cell) in [
+        ("body-parent", format!("{first}{last}"), false),
+        (
+            "retained-table",
+            format!("{first}<w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>{last}"),
+            true,
+        ),
+        (
+            "sibling-comment",
+            format!("{first}<!--unsafe-->{last}"),
+            true,
+        ),
+        ("sibling-pi", format!("{first}<?unsafe no?>{last}"), true),
+        (
+            "inner-comment",
+            format!(
+                "{}{last}",
+                first.replace("</w:r></w:p>", "</w:r><!--unsafe--></w:p>")
+            ),
+            true,
+        ),
+        (
+            "inner-cdata",
+            format!(
+                "{}{last}",
+                first.replace("</w:r></w:p>", "</w:r><![CDATA[unsafe]]></w:p>")
+            ),
+            true,
+        ),
+        (
+            "inner-text",
+            format!(
+                "{}{last}",
+                first.replace("</w:r></w:p>", "</w:r>unsafe</w:p>")
+            ),
+            true,
+        ),
+        (
+            "opaque-parent",
+            format!(
+                "{}{last}",
+                first.replace(
+                    "<w:r><w:t>First.</w:t></w:r>",
+                    "<x:opaque><w:r><w:t>First.</w:t></w:r></x:opaque>"
+                )
+            ),
+            true,
+        ),
+        ("missing-partner", first.to_owned(), true),
+    ] {
+        let xml = wrap(&inside, cell);
+        if name == "opaque-parent" {
+            let ordinary =
+                resolve_story_xml(xml.as_bytes(), Resolution::Accept, RevisionScope::Ids(&ids))
+                    .expect("ordinary opaque owner remains admitted");
+            let expected = wrap(
+                "<w:p><x:opaque><w:r><w:t>First.</w:t></w:r></x:opaque><w:r><w:t>Last.</w:t></w:r></w:p>",
+                true,
+            );
+            assert_eq!(
+                ordinary,
+                (expected.into_bytes(), 1),
+                "same input ordinary empty-observer bytes and selected count"
+            );
+        }
+        let error = resolve_story_xml_with_leaf_ranges(
+            xml.as_bytes(),
+            Resolution::Accept,
+            RevisionScope::Ids(&ids),
+            &leaves(&xml),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "comparison leaf transport does not admit paragraph merging",
+            "{name}: {error}"
+        );
+    }
+    let xml=wrap(&format!("{}{last}",first.replace("<w:r><w:t>First.</w:t></w:r>","<w:ins w:id=\"8\" w:author=\"F388\" w:date=\"2026-11-16T00:00:00Z\"><w:r><w:t>First.</w:t></w:r></w:ins>")),true);
+    let tree = XmlTree::parse(xml.as_bytes()).unwrap();
+    let root = tree
+        .elements
+        .iter()
+        .find(|element| {
+            element.word
+                && element.local == "r"
+                && element.parent.is_some_and(|parent| {
+                    tree.elements[parent]
+                        .revision
+                        .as_ref()
+                        .is_some_and(|r| r.id == 8)
+                })
+        })
+        .unwrap();
+    let error = resolve_story_xml_with_publication_roots(
+        xml.as_bytes(),
+        Resolution::Accept,
+        RevisionScope::Ids(&HashSet::from([7, 8])),
+        8,
+        std::slice::from_ref(&(root.start..root.end)),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "publication lacks one complete actual complex field",
+        "ordinary run input fails its existing complete-field prerequisite"
+    );
+    let field = rdocx_oxml::text::Field::from_raw(
+        "DATE",
+        rdocx_oxml::text::FieldForm::Complex,
+        vec![rdocx_oxml::text::CT_R::new("Field cache")],
+    )
+    .unwrap();
+    assert!(field.is_complex());
+    let mut run = rdocx_oxml::text::CT_R::new("");
+    run.content = vec![rdocx_oxml::text::RunContent::Field(field)];
+    let mut paragraph = CT_P::new();
+    paragraph.runs.push(run);
+    let mut writer = quick_xml::Writer::new(Vec::new());
+    paragraph.to_xml(&mut writer).unwrap();
+    let serialized = String::from_utf8(writer.into_inner()).unwrap();
+    let produced = wrap(&serialized, true);
+    let produced_tree = XmlTree::parse(produced.as_bytes()).unwrap();
+    let produced_paragraphs = produced_tree
+        .elements
+        .iter()
+        .filter(|e| e.word && e.local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(produced_paragraphs.len(), 1);
+    let produced_paragraph = produced_paragraphs[0];
+    let emitted = &produced[produced_paragraph.open_end..produced_paragraph.close_start];
+    let xml = wrap(&format!("{}{last}", first.replace("<w:r><w:t>First.</w:t></w:r>",
+        &format!("<w:ins w:id=\"8\" w:author=\"F388\" w:date=\"2026-11-16T00:00:00Z\">{emitted}</w:ins>"))), true);
+    let tree = XmlTree::parse(xml.as_bytes()).unwrap();
+    let owners = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| {
+            e.word && e.local == "ins" && e.revision.as_ref().is_some_and(|r| r.id == 8)
+        })
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>();
+    assert_eq!(owners.len(), 1);
+    let owner = &tree.elements[owners[0]];
+    let roots = owner
+        .children
+        .iter()
+        .map(|i| {
+            let e = &tree.elements[*i];
+            assert!(
+                e.word && e.local == "r",
+                "actual normal field serialization roots"
+            );
+            assert_eq!(e.parent, Some(owners[0]));
+            e.start..e.end
+        })
+        .collect::<Vec<_>>();
+    assert!(!roots.is_empty());
+    let selected_ids = HashSet::from([7, 8]);
+    let selected = publication_root_indices(
+        &tree,
+        Resolution::Accept,
+        &RevisionScope::Ids(&selected_ids),
+        8,
+        &roots,
+    )
+    .expect("genuine normal complete field qualifies before its observer refusal");
+    assert_eq!(selected.len(), roots.len());
+    assert!(!selected.is_empty());
+    assert!(selected.iter().all(|i| tree.elements[*i].local == "r"));
+    let error = resolve_story_xml_with_publication_roots(
+        xml.as_bytes(),
+        Resolution::Accept,
+        RevisionScope::Ids(&selected_ids),
+        8,
+        &roots,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "comparison leaf transport does not admit paragraph merging",
+        "qualified complete-field nontext roots reach the bounded merge refusal"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn cell_alignment_observer_keeps_reject_property_replacement_refusal() {
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:F388"><w:body><w:p><w:pPr><x:opaque><w:r><w:t>Held</w:t></w:r></x:opaque><w:pPrChange w:id="17" w:author="F388" w:date="2026-11-16T00:00:00Z"><w:pPr/></w:pPrChange></w:pPr><w:r><w:t>Body.</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let tree = XmlTree::parse(xml.as_bytes()).unwrap();
+    let leaf = tree
+        .elements
+        .iter()
+        .find(|element| {
+            element.word
+                && element.local == "t"
+                && &xml[element.open_end..element.close_start] == "Held"
+        })
+        .unwrap();
+    let error = resolve_story_xml_with_leaf_ranges(
+        xml.as_bytes(),
+        Resolution::Reject,
+        RevisionScope::Ids(&HashSet::from([17])),
+        std::slice::from_ref(&(leaf.start..leaf.end)),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "comparison leaf transport does not admit property replacement"
+    );
 }

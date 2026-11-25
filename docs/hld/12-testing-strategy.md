@@ -532,6 +532,33 @@ while a word-level insertion before bookmark and comment markers checks exact
 marker order after both resolutions. Compatible comment text remains covered
 by the existing full-story Word records.
 
+Cell alignment regressions preserve all thirteen literal donor pairs and the
+reporter's distinct merge and one-cell split packages. D01-D07 plus isolated
+middle deletion and first/middle insertion qualify locally under both retained
+donor modes. D08-D11 and D12-D13 remain the separate F389/F390 final union.
+Assertions inspect actual cell paragraph order, properties, nested anchors and
+neighbor sentinels, both resolved/reopened destinations and actual revision
+inventories. Equal-count legacy bytes and first errors remain controls.
+
+Real paired-textbox L0 setup requires nonempty producer publications. L01 and
+L02 require their own reached terminal-prefix and same-cell merge frontiers,
+actual temporary marks and retained partner, mapped retained/removed leaves
+and a later sibling. A renderer component cannot substitute for that producer.
+The genuine changed later owner distinguishes retained qualified text with a
+whole-leaf Some map from selected deleted text with a None map. Retained New
+and period records are selected by actual physical source and qualified cell
+ancestry before their payload and merged-owner placement are checked. Four
+insertion/property rows reach both literal destinations and reopen before
+missing deleted publication is judged. Bounded receipt controls retain the
+actual wrapper id, source-side action ledger and checked arm coordinates.
+Earlier source-metadata or admission refusals stay unqualified for a later
+frontier. Bounds cover other scopes/parents, nontext roots, crossed tables,
+significant gaps, property refusals, opaque carriers and failure atomicity.
+Meaningful compiled mutations and exact restores remain separate observations.
+All five affected HLD files precede scoped completion. Installed Python, CLI,
+Word/schema, public package/API compatibility and the full integrated gates
+remain independently required, with no baseline rerecord or local surrogate.
+
 The legacy form and glossary round-trip gate constructs every package in
 source. Current values and explicit reset defaults are separate observations.
 A local layout and PDF check uses the bundled deterministic fonts and shows a

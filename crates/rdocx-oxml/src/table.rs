@@ -2394,6 +2394,12 @@ pub struct CT_Tc {
 
 #[allow(non_snake_case)]
 impl CT_Tc {
+    /// Report whether one raw cell carrier retains root attributes.
+    #[doc(hidden)]
+    pub fn raw_is_root_attributes(position: usize, raw: &[u8]) -> bool {
+        position == ROOT_ATTRIBUTES_POSITION && is_root_attribute_record(raw)
+    }
+
     /// Parse one namespace-complete checked tc owner before staging.
     #[doc(hidden)]
     pub fn from_xml_fragment_checked(xml: &[u8]) -> Result<Self> {
@@ -2780,7 +2786,7 @@ impl CT_Tc {
         crate::document::admit_word_model(crate::document::WordOwner::Cell(self))?;
         let mut start = crate::text::FieldXmlStart::new("w:tc", emission)?;
         for (position, raw) in &self.extra_xml {
-            if *position == ROOT_ATTRIBUTES_POSITION && is_root_attribute_record(raw) {
+            if Self::raw_is_root_attributes(*position, raw) {
                 start.root_record(raw, None, role)?;
             }
         }
@@ -6146,6 +6152,44 @@ mod tests {
         let absent = parse_table(contents);
         assert!(absent.properties.is_none());
         assert!(!table_to_xml(&absent).contains("<w:tblPr"));
+    }
+
+    #[test]
+    fn cell_root_attribute_classification_keeps_position_and_writer_contract() {
+        let table = parse_table(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:tc xmlns:x="urn:F388" x:keep="yes"><w:p/></w:tc></w:tr>"#,
+        );
+        let cell = &table.rows[0].cells[0];
+        let carriers = cell
+            .extra_xml
+            .iter()
+            .filter(|(position, raw)| CT_Tc::raw_is_root_attributes(*position, raw))
+            .collect::<Vec<_>>();
+        assert_eq!(carriers.len(), 1);
+        let (position, raw) = carriers[0];
+        assert_eq!(*position, ROOT_ATTRIBUTES_POSITION);
+        assert!(is_root_attribute_record(raw));
+        assert!(!CT_Tc::raw_is_root_attributes(0, raw));
+        assert!(!CT_Tc::raw_is_root_attributes(
+            *position,
+            b"<x:rdocxRootAttributes/>"
+        ));
+        assert!(!CT_Tc::raw_is_root_attributes(*position, b"<ordinary/>"));
+        for bytes in [b"<rdocxRootAttributesTrailing/>".as_slice(), raw.as_slice()] {
+            assert_eq!(
+                CT_Tc::raw_is_root_attributes(*position, bytes),
+                is_root_attribute_record(bytes),
+                "existing prefix predicate is not a strict QName validator"
+            );
+        }
+        let written = table_to_xml(&table);
+        assert!(written.contains("x:keep=\"yes\""));
+        assert!(written.contains("xmlns:x=\"urn:F388\""));
+        assert!(!written.contains("rdocxRootAttributes"));
+        let mut reader = Reader::from_str(&written);
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let reparsed = CT_Tbl::from_xml(&mut reader).unwrap();
+        assert_eq!(reparsed.rows[0].cells[0].text(), cell.text());
     }
 }
 

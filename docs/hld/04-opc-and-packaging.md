@@ -2043,6 +2043,29 @@ all package part bytes and live document state unchanged. The ordinary
 deterministic save path writes the validated result later and preserves every
 unrelated part and relationship.
 
+Structural cell comparison retains the original cell opening, tcPr and
+closing shell. Recognized root-attribute carrier tuples agree byte for byte,
+and genuine nonroot raw children decline the alignment route. The lower
+CT_Tc::raw_is_root_attributes(position, raw) utility uses both the existing
+private carrier position and existing byte predicate. Its additive doc-hidden
+public method makes no XML-validity promise and exposes no private sentinel.
+The actual cell writer shares that classification.
+
+New paragraph alignment requires complete disjoint qualified child spans on
+both inputs and ASCII-only interior gaps. Original interior whitespace appears
+once with its original owner. Boundary comments and processing instructions
+stay in the original shell. Significant interior events refuse rather than
+being silently moved or discarded. Equal-count same-kind indexed comparisons
+retain their old source and first-error behavior. Final marking and owner-root
+restoration update only their actual byte-coordinate frame, with no equal-text
+range discovery or fabricated source occurrence. Deleted-arm observation uses
+the successful publisher's actual arm range and allocated id, not a substring
+search or reconstructed revision. Its sole qualified deletion owner and run,
+source metadata, selected typed roles and scalar payload qualify Text to
+deleted-text transport. Checked envelope, namespace-closure and arm rebases
+keep that observed leaf inside its actual output arm. Direct and insertion
+publication retain their existing paths and earlier failures.
+
 Document comparison uses the same package boundary. It clones the complete
 typed document and package state, resolves compatible story shells and
 relationships, and aligns modeled owners in each nonignored story.

@@ -267,14 +267,14 @@ Expected unchanged for the 49 immutable existing entries. New behavior concerns 
 
 ## Implementation checklist
 
-- [ ] Independent design contract review and approval before claim, current source/dependency applicability checked.
-- [ ] Preserve exact indexed branch and write actual source-bound local RED records for new structure and real nonempty observer cases.
-- [ ] Add the minimal lower CT_Tc classifier and use it from both actual consumers.
-- [ ] Implement explicit source-qualified paragraph-only alignment and gap/anchor/field/identity admission.
-- [ ] Implement cell-local final-string leaf assembly and proof-aware terminal mutation with no cleared proofs.
-- [ ] Implement only the bounded same-tc Accept/Ids observer merge transport, preserve ordinary and Reject guards.
-- [ ] Prove all local rows, actual mutations and first-error atomicity using existing test carriers.
-- [ ] Update exactly the listed HLD files, preserve final union/cross-story/native debts and run independent microscope to zero in all categories.
+- [x] Independent design contract review and approval before claim, current source/dependency applicability checked.
+- [x] Preserve exact indexed branch and write actual source-bound local RED records for new structure and real nonempty observer cases.
+- [x] Add the minimal lower CT_Tc classifier and use it from both actual consumers.
+- [x] Implement explicit source-qualified paragraph-only alignment and gap/anchor/field/identity admission.
+- [x] Implement cell-local final-string leaf assembly and proof-aware terminal mutation with no cleared proofs.
+- [x] Implement only the bounded same-tc Accept/Ids observer merge transport, preserve ordinary and Reject guards.
+- [x] Prove all local rows, actual mutations and first-error atomicity using existing test carriers.
+- [x] Update exactly the listed HLD files, preserve final union/cross-story/native debts and run independent microscope to zero in all categories.
 - [ ] Perform scoped verification/prepare/integrate under the normal workflow. Final union remains explicit until actually passed.
 
 ## Open questions
@@ -454,3 +454,12 @@ Register the two strict Clippy collapsible_if findings at comparison.rs:16351 an
 ## Q-S961-INT-911 and Q-S961-INT-912, retain one actual observer range
 
 Register the strict Clippy single_range_in_vec_init findings at revision.rs:5527 and :5634 respectively under S96.1 F-X388. INT adopts std::slice::from_ref on the same root or leaf Range expression. Keep one Range item and every actual negative-control argument/assertion. Do not use the suggested Vec of scalar indices or a lint suppression. Freeze the four-site successor and complete inverses for affected assessment, retaining all prior exact source evidence and qualifying only checks affected by the mechanical changes. Fresh successful strict checks remain mandatory. NextQ913.
+
+
+## Worker local preparation checkpoint
+
+The approved local implementation and finite evidence are ready for normal structured handoff. Actual claim-Base structural refusals and the qualified missing-deleted-publication RED are retained. Current Native structural, physical owner, option, Field/marker, source/receipt and observer controls passed. The real paired L0/L01/L02 includes four mark/property rows with actual deleted None, retained New/period and later-owner maps. Thirteen compiled semantic variants failed their named controls and restored source exactly. Actual same-input claim-Base/current indexed pending and both resolved archives, all thirty entry payloads, diagnostics, counts and exact errors are byte-equal under Q902.
+
+Independent full microscope pass2 reports zero defects, zero smells and zero nitpicks. Its Q909-Q912 mechanical successor equivalence retains historical evidence identities without inventing fresh executions. Actual current scoped fmt, strict all-target/all-feature changed-crate Clippy, prose, adapter drift and diff checks passed. HLD03/04/10/12/14 are implemented and reviewed. Source66fb0660/revisionc8d9229b/lower0c7e928d and HLD5 remain frozen.
+
+The final checklist item remains unticked because structured handoff, Root integration and the actual LOCAL6 ancestor/prefix record have not been consumed. This plan stays approved and the feature stays in-progress. All original named final obligations remain pending, including installed Python3.9/3.12 and CLI, F389/F390 and the thirteen-pair union, Word16.115/schema/native, immutable49 and seven samples, final-source F286, applicable API/SemVer/package/docs/size/WASM, hosted CI/three-host union/version/full verify/sprint review/close and policy environment debt. No delivery ledger, provider completion or final acceptance is claimed.

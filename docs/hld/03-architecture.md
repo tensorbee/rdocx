@@ -1759,6 +1759,31 @@ last paragraph, whose mark remains. Resolution stages every affected package par
 selected descendants before their enclosing subtree, reparses the complete
 candidate package, and commits once only after validation succeeds.
 
+Cell comparison keeps the indexed owner algorithm when content counts and
+pairwise child kinds agree. Its complementary route aligns supported paragraph
+changes inside the retained physical cell. Every nested table or typed control
+is paired in order, with no crossing of those barriers to complete a field.
+Both actual source frames qualify the modeled children and interior whitespace.
+The original cell shell, properties, grid context and neighboring owners remain.
+Child leaf publications stay local until terminal paragraph marking finishes.
+An unchanged source-tail proof remaps any changed paragraph prefix, then final
+entry lengths establish each cell-relative byte range exactly once.
+The actual paired run publisher returns its generated deletion arm and allocated
+revision id only while observation is active. Source-qualified original typed
+leaves become observed deleted-text leaves under that same generated wrapper.
+Their physical left owner and scalar interval join the existing action ledger,
+while retained leaves keep their existing publication and coordinate transport.
+Before paired resolution, each deleted observation must belong to its actual
+containing generated deletion selected by that invocation's temporary id set.
+
+The private paired-textbox resolver admits observed paragraph merging only for
+Accept with an explicit id set and a proved contiguous paragraph chain under
+one immediate qualified cell. Every observed item is a qualified text leaf of
+an actual run. Safe gaps, direct property placement and a retained terminating
+paragraph are required before rendering. Only each newly rendered append's
+updates move to its parent frame. Ordinary resolution and all other observer
+scope, parent and publication-root refusals retain their existing policy.
+
 Comparison equality ignores physical partitions of adjacent text runs with equal
 run properties, including their explicit presence. Fields, drawings, markers,
 opaque children and inline shells retain their boundaries and ordering. Equal

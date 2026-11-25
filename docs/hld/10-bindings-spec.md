@@ -3357,6 +3357,25 @@ formatting, textual whitespace, fields, comments, and any public
 `ComparisonStoryKind`. The non-exhaustive story enum names the main, header,
 footer, comment, text-box, footnote, and endnote categories. The comparison
 surface covers relationship-resolved stories, fields, and nested text boxes.
+Supported paragraph insertion, deletion, merge and split inside a retained
+cell use the existing comparison options and resolution selectors. Literal
+cell order, the final paragraph, original-side ignored values, unrelated cells
+and relationship identity remain authoritative. Unmatched nonparagraph anchors,
+unproved source gaps and incomplete field or shared-marker carriage refuse
+without publishing a candidate. The same Native result is consumed by Python
+and CLI, whose revision inventories and resolution counts remain distinct from
+comparison diagnostics. Save/reopen and a subsequent comparison check actual
+revision emptiness, not merely an empty diagnostics collection.
+
+The published lower CT_Tc type adds only the doc-hidden static Boolean utility
+raw_is_root_attributes(position: usize, raw: &[u8]). It neither constructs a
+carrier nor validates arbitrary XML, and has no Python or CLI counterpart.
+No comparison signature, default, selector, option or handle policy changes.
+The paired comparison's private deleted-arm receipt and leaf grammar are not
+public APIs. Python and CLI continue to consume the same Native candidate and
+selectors. Deleted observation is source and ledger proof for temporary paired
+resolution, without a new source constructor or persistent model flag.
+
 Normal-footnote topology is supported through the same native, Python and CLI
 comparison entry points. Physical reference sites retain their actual note ids.
 Omitted and explicit-normal types are normal at any signed id. Empty or unknown
