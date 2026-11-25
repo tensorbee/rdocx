@@ -275,7 +275,7 @@ Expected unchanged for the 49 immutable existing entries. New behavior concerns 
 - [x] Implement only the bounded same-tc Accept/Ids observer merge transport, preserve ordinary and Reject guards.
 - [x] Prove all local rows, actual mutations and first-error atomicity using existing test carriers.
 - [x] Update exactly the listed HLD files, preserve final union/cross-story/native debts and run independent microscope to zero in all categories.
-- [ ] Perform scoped verification/prepare/integrate under the normal workflow. Final union remains explicit until actually passed.
+- [x] Perform scoped verification/prepare/integrate under the normal workflow. Final union remains explicit until actually passed.
 
 ## Open questions
 
@@ -463,3 +463,11 @@ The approved local implementation and finite evidence are ready for normal struc
 Independent full microscope pass2 reports zero defects, zero smells and zero nitpicks. Its Q909-Q912 mechanical successor equivalence retains historical evidence identities without inventing fresh executions. Actual current scoped fmt, strict all-target/all-feature changed-crate Clippy, prose, adapter drift and diff checks passed. HLD03/04/10/12/14 are implemented and reviewed. Source66fb0660/revisionc8d9229b/lower0c7e928d and HLD5 remain frozen.
 
 The final checklist item remains unticked because structured handoff, Root integration and the actual LOCAL6 ancestor/prefix record have not been consumed. This plan stays approved and the feature stays in-progress. All original named final obligations remain pending, including installed Python3.9/3.12 and CLI, F389/F390 and the thirteen-pair union, Word16.115/schema/native, immutable49 and seven samples, final-source F286, applicable API/SemVer/package/docs/size/WASM, hosted CI/three-host union/version/full verify/sprint review/close and policy environment debt. No delivery ledger, provider completion or final acceptance is claimed.
+
+## INT genuine LOCAL6 provider implementation checkpoint
+
+All six local conjuncts have their actual required evidence. Sourcec01f109e and readyhandoff1619d727/da02de59 validated, then integration9d6c70db consumed the handoff. Product identities are the reviewed66fb0660/c8d9229b/0c7e928d. The approved contract survives with only local checklist completion, and HLD03/04/10/12/14 preserve the canonical parent plus the exact reviewed worker intent. This integration is an ancestor of the current sprint tip and must be an actual ancestor of F389 Base before its claim.
+
+Under WORKFLOW the provider implementation may be completed in the existing run state and done delivery cells solely to satisfy the dependency edge. This plan remains approved. The historical worker-preparation checkpoint above records its earlier pending phase. No final delivery, oracle or global gate is claimed and AS_BUILT/SPRINT_TRACKER wait for actual final acceptance. Known policy environment failures and every named installed, Native, donor13, Word/schema, API/SemVer/package/docs/WASM, hash49/seven-sample, F286, hosted-CI/three-host/version/full verify/review/close rider remain pending.
+
+Continued Q880 metadata guard: INT first stopped on the F-ID table header before writing derived backlog counts. Exclude that header explicitly, then validate all752 unique delivery rows and their exact done/in-progress/pending/archived totals before adoption. The corrected tally is624/38/86/4. No invalid derived count was written, and this is not product evidence.
