@@ -255,3 +255,10 @@ This is a draft, not an approved implementation contract or source grant. The ac
 INT adopts independent contract pass2 with0defects,0smells,0nitpicks after the sentence-only Q933 correction. The finite compatibility relation, complete ambiguity checks and checked scoped event recipe are approved as specified. The old live-model counterpart proposal remains withdrawn. This approval supersedes historical draft-only and pending-contract-review statements without asserting any implementation or runtime.
 
 The actual current-source RED, original alias18, public edit, opaque and shadow contrasts, atomicity, complete local/scoped/independent implementation review and all final union gates remain due. Normal claim and exclusive source ownership are still required. At most two product-source writers remain binding, so this approval does not start a third writer. NextQ934.
+
+
+## INT source ownership for claim, 2026-11-25
+
+F349 source integration and genuine LOCAL checkpoint remain ancestors of the current canonical source. F389 has explicitly stopped source writes at ca04ce4a and preserved its dirty tree, target and evidence. Its progress checkpoint3cdd3ca9 records the release. This claim uses the second product writer slot beside F395 under the S96.1 implementation ruling.
+
+The F397 worker owns existing document.rs and its existing internal test module. It does not edit F395's lower text.rs, HTML lib tests, epub.rs, engine.rs or Native regression_test.rs. HLD04 namespace preservation and the HLD10 Native staged-publication paragraph are its documentation scope, disjoint from F395's Word chart export paragraphs. Reconcile any newly earned overlap before editing. No new module or test binary is authorized. Preserve F389's recorded Base and do not read retired or held live paths. F398 is a separately registered, undesigned source-scope defect and grants no additional repair scope here.
