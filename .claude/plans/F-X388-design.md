@@ -446,3 +446,11 @@ INT adopts only the existing byte-iteration lowercase hex spelling for the same 
 Register under S96.1 F-X388 the first Q902 Base CHECK E0599 in the temporary observation tail. The pinned ZIP entry name call returns Result<Cow<str>, ZipError>, so direct to_owned cannot compile. No LIB, catalogue, body, input export, current epoch or byte differential ran. Actual owned children ended and all eight current files plus tail removal were restored exactly. Preserve that failed compiler epoch.
 
 INT adopts only entry.name().expect with the actual captured-name label followed by into_owned. Preserve exact decoded entry names, payloads, hash meaning, comparisons, source epochs and all-exit restoration. The nine-member successor updates both identical-tail images and full equations, with no product or expected-value change. Actual independent affected assessment and a fresh finite two-epoch grant remain required. No compile failure supplies semantic or compatibility credit. NextQ907.
+
+## Q-S961-INT-909 and Q-S961-INT-910, retain equivalent deleted-arm conditions
+
+Register the two strict Clippy collapsible_if findings at comparison.rs:16351 and :21163 respectively under S96.1 F-X388. INT adopts only equivalent left-to-right let-chains for the same deleted-arm and actual left-source conditions. Preserve every body statement, evaluation order, error, metadata and publication. No suppression or extra branch is authorized. The actual first scoped attempt remains fmt pass and Clippy101, with no successful scoped gate inferred.
+
+## Q-S961-INT-911 and Q-S961-INT-912, retain one actual observer range
+
+Register the strict Clippy single_range_in_vec_init findings at revision.rs:5527 and :5634 respectively under S96.1 F-X388. INT adopts std::slice::from_ref on the same root or leaf Range expression. Keep one Range item and every actual negative-control argument/assertion. Do not use the suggested Vec of scalar indices or a lint suppression. Freeze the four-site successor and complete inverses for affected assessment, retaining all prior exact source evidence and qualifying only checks affected by the mechanical changes. Fresh successful strict checks remain mandatory. NextQ913.
