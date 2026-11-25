@@ -6334,3 +6334,15 @@ The additional Q974 lower test has real parsed/materialized source/Field/cache/d
 Register under S96.1 F-X395 from the actual staged prose gate. The ended qualification-contract report contains one prose semicolon at line37. scripts/prose_check.py exits1 and the fail-fast orchestration stops before commit. No commit or passed-gate claim was produced. Preserve that observed failed check.
 
 INT adopts the review author's punctuation-only correction, retaining the independent verdict, scope, citations and evidence. Reconcile the corrected report digest in this plan and the shared sprint records before staging and rerunning the gate. No source, runtime, status or final acceptance changes. NextQ983.
+
+## Q-S961-INT-983, qualify the actual typed control paragraph route
+
+Register under S96.1 F-X395 from actual77-member runtime ad8f0033ddf7e9bfb07f25bc44869b2aaa3fdcb13e4cdeddb72af992af03cf3a. CHECK/builds/catalogues pass. The lower body completes eight depth1 views, including four direct/direct-SDT controls and four real insertion/moveTo views with missing inherited properties. It then panics at text.rs:53716 because the freshly inline-parsed control child is not the assumed SdtContent::Paragraph. Its remaining control-paragraph and depth2 cases are unvisited. The overall body failure is a fixture premise, not a qualified final property assertion across20 views.
+
+INT adopts source-based closure of an actual supported typed public-model paragraph-control producer containing the same genuinely parsed unchanged Field. Preserve inline import opacity and the failed literal input. Do not broaden the inline reader, manually install Source facts or call the unsupported parsed variant admitted. Record the exact actual constructor/current typed state and preserve its physical/model/nonmutation obligations before another run. Retain the four reached property-loss observations without inventing unvisited coverage. NextQ984.
+
+## Q-S961-INT-984, observe an authored Field as a retained lower carrier
+
+Register under S96.1 F-X395 from the same actual runtime. The HTML body fully completes inner, outer, HTMLCode, joined, cell and block modes. Its final authored-source-none row fails at lib.rs:2255 because CT_R::text aggregation yields PZ rather than PscalarZ before either renderer executes. The row created a real Field::from_raw with no source owner. No authored renderer result or product defect follows from that text getter.
+
+INT adopts checking the lower view's actual unchanged Field carrier, source-owner absence, scalar cache/current result, no imported hyperlinks and physical handle identity through the supported API. Preserve the real HTML and Markdown PscalarZ consumer obligations after those lower premises qualify. Do not require the lower generic text getter to expand a source-none Field, drop the authored case or add imported ownership. Obtain exact producer/consumer closure before test correction. Drawing and first six HTML successes remain separately qualified. No production repair or new all-criteria result. NextQ985.
