@@ -1,6 +1,6 @@
 # F-X398, Preserve hyperlink namespace custody in complete Field carriage
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none
@@ -57,7 +57,7 @@ Use the existing comparison::tests module, with proposed bodies `complete_field_
 
 The canonical attribution prerequisite has passed as evidence: actual L and R both return the same body-item1 acceptance error after real Whole/marker/validator/input-save premises. Their immediate atomicity checks pass before the required BOTH Ok assertion fails. A same-bytes reopened pass is not established. The earlier F389 passive attempt independently narrows the first changed bytes to the actual paragraph_xml staging interval. Preserve both source epochs and their seals. No additional attribution rerun is required merely for drafting or claiming this story. At claim, re-pin integrated product source and reuse these observations only where applicable.
 
-### Selected private Native envelope proposal
+### Selected private Native envelope contract
 
 The existing lower body-item writer is not a drop-in. Its generated part-root bindings and deliberate root-local-foreign-w Source branch need not equal the real receiving scope or the current Publication semantics. No lower/public API is selected. The F389 terminal compositor is an unintegrated algorithm reference, not a completed provider. This story owns the bounded ordinary-Whole compositor in existing canonical comparison.rs and a call-local optional emission-range output on the existing Native revision.rs tracked publisher after independent approval. The latter is a crate-private signature change, not a lower or public API. It supplies actual emitted ranges rather than a replacement serializer.
 
@@ -234,7 +234,7 @@ The exact observed gain is qualified as a failure only. Loss and pending/resolut
 
 Use a bounded discriminating matrix. Do not invent a new general XML framework or unrelated unsupported parent domain to fill a case.
 
-## Dependency and ownership readiness
+## Dependency readiness
 
 Formal dependency is none, exactly as registered. F389 is unintegrated and is not a completed provider. Current canonical reproduction is qualified as described below. F398 must re-pin its eventual claimed integrated Base and reconcile evidence applicability before repair. F397 owns Native document source and F395 owns lower/export sources in separate active trees. This design-only work consumes no product-writer slot and grants no simultaneous write to those files. Any eventual shared-file repair requires INT's normal exclusive ownership scheduling and re-pin of integrated source. No dependency cycle or automatic prerequisite completion is introduced.
 
@@ -275,7 +275,7 @@ Expected unchanged across49entries and seven samples. Repairing the identified s
 - [x] Qualify canonical Base45ee213b and both actual L/R RED cohorts, preserving source/runtime custody.
 - [ ] Re-pin the actual future claimed integrated Base and source applicability before repair.
 - [x] Attribute the first observed staging interval and draft exact private Native signature/operands/three builder hooks.
-- [ ] Obtain independent clean contract review and INT approval before claim or implementation.
+- [x] Obtain independent clean contract review and INT approval before claim or implementation.
 - [ ] Claim through normal workflow with product-file ownership available.
 - [ ] Preserve actual source-qualified RED and repair only the attributed ordinary-carriage invariant.
 - [ ] Complete A1-A8, bounded semantic mutants and all HLD impact.
@@ -287,10 +287,10 @@ Expected unchanged across49entries and seven samples. Repairing the identified s
 |---|---|---|---|
 | Q-S961-INT-935 | A1-A8 | Preserve actual supported Whole failure, strict guard, complete source/Field/graph custody and distinct L/R cohorts | Adopted by INT registration `d7631f96`, exact observed worker scope retained |
 | Q935, canonical/source attribution | A1/A2/A6/A7 | Canonical L/R both RED and actual staging interval are qualified, with the private Native mechanism above selected for review | Observed and adopted at9ae0e52c. Internal planner branch remains source interpretation, not a runtime trace |
-| Q935, proposed Native closure | A2/A5/A6/A7/A8 | Concrete helper plus Q957 actual tracking receipts/run groups and Q958 Native namespace-use analyzer, same-side slot proof, equal-inheritance stability, three finalization hooks and actual control-slot leaf offsets | Pending independent successor contract review. Literal unchanged-guard success is required acceptance, not inferred from valid XML |
+| Q935, proposed Native closure | A2/A5/A6/A7/A8 | Concrete helper plus Q957 actual tracking receipts/run groups and Q958 Native namespace-use analyzer, same-side slot proof, equal-inheritance stability, three finalization hooks and actual control-slot leaf offsets | Closed by independent pass2 and INT approval. Literal unchanged-guard success remains required actual acceptance, not inferred from valid XML |
 | Q935, concurrent product ownership | A2/A6 | Native/lower source currently owned by F397/F395, actual future Base must be re-pinned and writes serialized | Operational readiness pending, no invented formal dependency |
 
-All public operations above already exist. The private Native stage/receipt/analyzer callables and three builder hooks are proposals, not implemented APIs. This sole plan remains DRAFT, unclaimed and unapproved. Actual canonical RED is retained, while corrected output, full acceptance and final gates remain unperformed. Return to INT for independent contract review of the local-completeness/source-slot/offset proof before normal claim or source work.
+All public operations above already exist. The private Native stage/receipt/analyzer callables and three builder hooks are approved implementation contracts, not implemented APIs. This sole plan is approved and unclaimed. Actual canonical RED is retained, while corrected output, full acceptance and final gates remain unperformed. Normal claim requires an available exclusive source writer, the actual integrated Base and the existing scoped lifecycle.
 
 
 ## Actual finite staging attribution, 2026-11-25
@@ -333,3 +333,14 @@ INT adopts a concrete bounded Native dependency analyzer with actual source/curr
 This main-text revision responds to independent contract pass1 after INT adoption adb05f68. It selects an actual optional emission receipt on the existing Native tracked publisher, the owned comparison staging/group ledger and a bounded Native namespace-use analyzer. No lower/public API or completed F389 provider is assumed. Future source ownership includes comparison.rs and its existing tests plus the existing Native revision.rs publisher and tests for the optional receipt. HLD04 covers that producer handoff and HLD12 the exact receipt/dependency regressions, with no public signature or HLD10 capability change.
 
 The original A1-A8 acceptance block is byte-exact to the pre-remediation plan. DRAFT status, pending/unclaimed execution, all approval/implementation ticks and final debt are unchanged. These are proposed callable/algorithm obligations, not executed evidence or self-certification that Q957/Q958 are closed. A different independent successor must assess actual source-stage group correspondence, optional producer receipts, explicit namespace/token/default proof, literal guard feasibility and existing three hooks before INT approval. If a required shared/split or lexical-guard case cannot meet this mechanism, retain that open criterion and revise the design rather than narrowing it or waiving its error.
+
+
+## INT design approval after independent pass2, 2026-11-25
+
+INT fully read and adopts independent contract pass2, report7294b7b9d9be983e233b6390ce9ad7348e2a9559e1d5269af3574d3a336c8ffc, zero defects, smells and nitpicks on source8d954829. Q957 and Q958 are closed as design decisions by the concrete source/group ledger, actual optional tracked-publisher receipt and bounded Native namespace-use analyzer. The original A1 through A8 block is unchanged. Earlier draft and nonzero review checkpoints remain historical evidence. No required positive is discharged by a conservative refusal.
+
+## Behavior contracts and evidence
+
+Public compare, save, resolution and bindings signatures remain unchanged, as specified in the consumer map. No new numeric/storage conversion, setter, Source factory or public raw-XML interface is introduced. Existing Whole placement, current child ordering, qualified root/attribute/MC/XSI/default semantics, opaque source and atomic first errors govern the three existing builder contexts. The behavior contracts are the source-stage/receipt and local-completeness sections above, with actual evidence mapped to A1 through A8. Final schema/native/Word/public/CI and immutable harness riders remain pending.
+
+Formal dependencies remain none. Approval makes the design ready, not implemented. F395 and F397 keep their current worker ownership. Any F398 claim must use the normal workflow, an available product-writer slot, its own unique target and the actual newly pinned integrated Base. No push, tag, main merge, publication, completion ledger or provider completion follows from this design approval.
