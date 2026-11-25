@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 114 registered stories comprise 48 S, 43 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 115 registered stories comprise 48 S, 44 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -6109,3 +6109,8 @@ Register under S96.1 F-X397 from the actual Q951 postcheck diagnostic. Fresh Nat
 INT adopts a narrow restoration-root namespace closure contract. The exact retained shell must resolve its own element and attributes under the actual proposed emitted parent and its own declarations, as well as preserving current child meanings. Carry only bindings earned from that exact retained source shell and unique owner association. Emit any required binding physically at the proved owning scope while preserving the exact authored hyperlink shell. Preserve actual local shadows, empty-default meaning, all non-ID bytes, query-only value custody, complete ambiguity checks and ordinary strict matching. No implicit alias, global declaration union, unbound-prefix promotion, postcheck waiver or new public API.
 
 Before source changes, specify the concrete source-to-emitted declaration handoff and independently review its root and child meaning proof. Restore diagnostic84b1 byte-exact to functionalf7a1, retaining immutable diagnostic evidence and independent source review2981de45. Then qualify the same primitive, owner-context control, six saves and affected consumer after the approved narrow fix. Keep real allocator/collapsed/many owners, original alias18, mutants/scoped/microscope and final debt pending. NextQ953.
+
+
+## Q-S961-INT-953, reconcile the sprint sizing header with registration
+
+Register under S96.1 F-X398 registration metadata. The CURRENT_SPRINT sizing header still states114stories and43M after the F-X398 M row was registered. Direct parsing of the actual115 execution rows gives48S,44M,21L,2XL. INT adopts correcting only that header and preserving all existing row sizes, states, owners and delivery evidence. No design approval, implementation completion or capacity deadline follows. NextQ954.
