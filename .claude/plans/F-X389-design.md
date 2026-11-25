@@ -358,9 +358,9 @@ Register separate S96.1 F-X397 from independent F389 controls qualification pass
 
 INT adopts a separate bounded normal Native publisher repair with genuine physical owner identity and source lexical custody, compatible positives and ambiguity/refusal controls. Preserve the original alias test and exact failed epoch. Do not relocate declarations merely to defeat replay, normalize expected source shells, weaken owner checks or claim comparison execution. F-X397 is M, regression, pending design and unclaimed. Its exact mechanism needs normal independent contract closure. Serialize its Native source ownership after F349 and reconcile against the integrated source. F389 alias qualification remains pending until the Native prerequisite actually works. NextF-X398 and nextQ926.
 
-## Q924 private destination-context callable amendment, pending independent closure
+## Q924 approved private destination-context callable amendment
 
-INT selects this bounded callable amendment for independent contract closure. No implementation or runtime grant follows until that closure. Current product is frozen comparison07b50d70 and revision2156f58e. Read current canonical Q924/Q925 before any eventual implementation. Actual diagnostics da2d6f71 show the DML accepted guard has exactly one extra mc namespace tuple. Four complete VML cases do not qualify DML.
+INT adopts independent Q924 contract pass1 with zero defects, zero smells and zero nitpicks. The complete affected contract closes through existing callers and helpers. This authorizes the bounded private implementation under the existing sole writer. Actual qualification, full microscope and scoped gates remain due. Current product is frozen comparison07b50d70 and revision2156f58e. Read current canonical Q924/Q925 before any eventual implementation. Actual diagnostics da2d6f71 show the DML accepted guard has exactly one extra mc namespace tuple. Four complete VML cases do not qualify DML.
 
 ### Concrete private signatures
 
