@@ -133,7 +133,7 @@
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | codex |
-| F-X396 | Preserve optional hyphens during RTF import | S | pending | - |
+| F-X396 | Preserve optional hyphens during RTF import | S | in-progress | codex |
 | F-X397 | Preserve local hyperlink aliases during Native publication | M | in-progress | codex |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | pending | - |
 

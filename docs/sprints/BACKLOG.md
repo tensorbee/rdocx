@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 423 | 343 | 40 | 36 |
-| **Total** | **754** | **625** | **40** | **85** |
+| X, Cross-cutting | 423 | 343 | 41 | 35 |
+| **Total** | **754** | **625** | **41** | **84** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -993,7 +993,7 @@ HLD14 contract before adopting contributor changes.
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | in-progress |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.1 | XL | pending |
 | F-X395 | Preserve hyperlinks in imported simple field results | S96.1 | M | in-progress |
-| F-X396 | Preserve optional hyphens during RTF import | S96.1 | S | pending |
+| F-X396 | Preserve optional hyphens during RTF import | S96.1 | S | in-progress |
 | F-X397 | Preserve local hyperlink aliases during Native publication | S96.1 | M | in-progress |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | S96.1 | M | pending |
 

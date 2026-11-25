@@ -118,3 +118,12 @@ Register under S96.1 F-X396 from shared-contract pass1 N1, zero defects, zero sm
 ## INT adoption after shared contract closure
 
 INT fully read shared pass2, zero defects, zero smells and zero nitpicks, and adopts Q894 preservation plus Q898 naming under standing user authority. The complete A1-A5 contract and dependencies are approved. No implementation, runtime, provider completion or final acceptance is claimed. Source and dependency readiness are rechecked at claim.
+
+
+## INT current claim readiness and source ownership, 2026-11-25
+
+F176 and F177 remain done in BACKLOG. Current rtf.rs SHA25646f3a906c5bcde37048f345133fc1b64aa0b955e3b5fa2fe96deb95485a7cf51 matches the approved contract. F349 is integrated with its genuine LOCAL checkpoint and all named final debt retained. This supplies current existing APIs, not a new formal dependency or an executed F396 pass.
+
+F395 explicitly stopped product writes while its Q936/Q940 namespace contract is pending. This claim uses that released writer slot beside F397's exclusive document.rs work. F396 owns rtf.rs and its existing internal test module, with the listed HLD10 RTF paragraph and INT-coordinated HLD14 story intent. It does not edit document.rs, lower text.rs, HTML/EPUB/ODT code or the Native regression entrypoint. All local public byte/path/field readback cases can use the existing RTF module test carrier. No new source file or test binary. F395's later RTF diagnostic adapter must wait for clean F396 integration and current-source reconciliation.
+
+The worker must acknowledge current WORKFLOW S96.1 implementation ruling, sole approved plan and source ownership before editing. Use its own target and request the single compiler lane, currently held by F397's finite first-fix batch. Full/native/hash/SemVer and final joint F349 readback remain pending.
