@@ -6212,3 +6212,15 @@ Source supplies a real compatible route: current run emission can close Word w o
 Register under S96.1 F-X397 from the actual staged review prose check. The newly tracked affected-review report has three prose semicolons at lines23,25 and31. The check exits1, but INT's sequential tool orchestration still commits4d11db0a with a Tests line incorrectly claiming a passed prose check. Preserve that history and the actual failure. No product or runtime result changes.
 
 INT adopts punctuation-only replacement and this forward correction of the inaccurate gate claim. The review's source assessment and explicit pending scope remain unchanged. Validate newly written review content after it is included in the tracked gate, or through a direct file check. A default pre-tracking scan does not qualify a new untracked report. Execute future commit prerequisites through checked return codes or subprocess.check_call, so any failed gate stops the mutation rather than merely printing its result. Require actual prose and diff check exit0 before this successor commit. NextQ968.
+
+## Q-S961-INT-968, accept the actual body namespace slice
+
+Register under S96.1 F-X398 from whole-hooks runtime1 CHECK. At comparison.rs:12930 the actual body publisher supplies a namespace slice, while the new finalizer at:20028 requires a NamespaceBindings Vec reference. E0308 prevents compilation. Preserve source a498e018 and the failed scoped CHECK. No LIB, catalogue, body, shell-restoration or Whole semantic result is earned.
+
+INT adopts accepting the existing slice at the private finalizer boundary and retaining its exact binding values in one local owned NamespaceBindings for existing helpers. Preserve order, current scopes, original source authority and every semantic guard. No public/lower API, visibility or caller policy change is selected. Recheck the same finite batch after the exact correction is frozen.
+
+## Q-S961-INT-969, use available tree fields for direct body selection
+
+Register under S96.1 F-X398 from the same actual CHECK. The new physical scanner at comparison.rs:19460 and restored-output scanner at:19907 call XmlTree::direct_word_child, whose revision.rs:2536 method is private to its module. Actual E0624 at both sites prevents compilation. No semantic result follows.
+
+INT adopts selecting the unique direct actual Word body through the existing accessible tree elements and children, retaining the same namespace qualification, cardinality and error behavior. Keep the existing revision method private. No new module, helper API, visibility widening, convention binding or inferred source fact is selected. Preserve failed source/runtime evidence and freeze the narrow successor before its finite compile/test batch. NextQ970.

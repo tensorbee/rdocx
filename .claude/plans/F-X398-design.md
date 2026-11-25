@@ -344,3 +344,15 @@ INT fully read and adopts independent contract pass2, report7294b7b9d9be983e233b
 Public compare, save, resolution and bindings signatures remain unchanged, as specified in the consumer map. No new numeric/storage conversion, setter, Source factory or public raw-XML interface is introduced. Existing Whole placement, current child ordering, qualified root/attribute/MC/XSI/default semantics, opaque source and atomic first errors govern the three existing builder contexts. The behavior contracts are the source-stage/receipt and local-completeness sections above, with actual evidence mapped to A1 through A8. Final schema/native/Word/public/CI and immutable harness riders remain pending.
 
 Formal dependencies remain none. Approval makes the design ready, not implemented. F395 and F397 keep their current worker ownership. Any F398 claim must use the normal workflow, an available product-writer slot, its own unique target and the actual newly pinned integrated Base. No push, tag, main merge, publication, completion ledger or provider completion follows from this design approval.
+
+## Q-S961-INT-968, accept the actual body namespace slice
+
+Register under S96.1 F-X398 from whole-hooks runtime1 CHECK. At comparison.rs:12930 the actual body publisher supplies a namespace slice, while the new finalizer at:20028 requires a NamespaceBindings Vec reference. E0308 prevents compilation. Preserve source a498e018 and the failed scoped CHECK. No LIB, catalogue, body, shell-restoration or Whole semantic result is earned.
+
+INT adopts accepting the existing slice at the private finalizer boundary and retaining its exact binding values in one local owned NamespaceBindings for existing helpers. Preserve order, current scopes, original source authority and every semantic guard. No public/lower API, visibility or caller policy change is selected. Recheck the same finite batch after the exact correction is frozen.
+
+## Q-S961-INT-969, use available tree fields for direct body selection
+
+Register under S96.1 F-X398 from the same actual CHECK. The new physical scanner at comparison.rs:19460 and restored-output scanner at:19907 call XmlTree::direct_word_child, whose revision.rs:2536 method is private to its module. Actual E0624 at both sites prevents compilation. No semantic result follows.
+
+INT adopts selecting the unique direct actual Word body through the existing accessible tree elements and children, retaining the same namespace qualification, cardinality and error behavior. Keep the existing revision method private. No new module, helper API, visibility widening, convention binding or inferred source fact is selected. Preserve failed source/runtime evidence and freeze the narrow successor before its finite compile/test batch. NextQ970.
