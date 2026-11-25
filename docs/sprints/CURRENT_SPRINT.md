@@ -132,10 +132,10 @@
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
-| F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | codex |
+| F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | opencode |
 | F-X396 | Preserve optional hyphens during RTF import | S | in-progress | codex |
 | F-X397 | Preserve local hyperlink aliases during Native publication | M | in-progress | codex |
-| F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | codex |
+| F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | opencode |
 
 ## Sequencing note
 
