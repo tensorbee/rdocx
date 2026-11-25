@@ -6440,3 +6440,11 @@ INT adopts actual input/output opaque owner observations under their real namesp
 Register under S96.1 F-X395 from the same review D2. The new scanner checks namespaces only for present marker attributes and reopening checks only center alignment/direct bold. Changed valid insertion/deletion IDs, author or direct text can pass. Input immutability does not prove serialized output values.
 
 INT adopts exactly one qualified id/author per actual generated marker, with decoded insertion41/deletion42 and author Ada preserved, plus actual direct D text and corresponding reopened text. Keep all namespace, alignment, bold, order, raw, Result and input-handle checks. No weakened positive, source-precondition substitute, product change or runtime claim. Existing approved test contract governs the correction, and its successor source must receive a clean independent pass before compilation/execution. NextQ994.
+
+## Q991 no-result revision dispatch approved
+
+INT fully read independent review2882f4e332d1742e9644f98df8f366607a08040bd09c04d81566edce877d0623, zero defects, smells and nitpicks. Approve candidate97fb79b2892e5f2fb0c9d3efec5b52eda756730cad1dbfa2d7d5709a51ce1dea in authenticated11-member proposal760590d50f1dcdfb010f7235ee3c80ccc7166bc03a7af0740dbabe1bf4f98786. Root independently proved the unique whole-file forward/inverse and live10 pins.
+
+Only SourceSnapshots::paragraph changes: use the exact existing callee applicability predicate before raw lookup, continuing for kinds other than Insertion/MoveTo. Keep the original full enumerate ordinals and useful-kind raw validation/recursive registration. The callee, control caller and all tests stay exact. Avoiding irrelevant raw errors for existing no-result kinds creates no owner or Source authority. No hyperlink-wide skip or whole-link-as-revision substitution. Useful hyperlink raw-owner limitations remain unqualified without a genuine admitted caller.
+
+The separate grant may apply this exact change and run scoped Native all-target CHECK, fresh LIB, exact positive catalogue and the same groups body once. Zero capture/receipts/restoration, separate public held refusal and raw controls must actually pass. No new outcome or public zero admission is yet credited. Stop at any new frontier, with lifecycle and all remaining gates separately due.
