@@ -14744,3 +14744,10 @@ INT adopts deleting only that redundant local import, retaining the exact test i
 Register under S96.1 F-X389 from independent controls5 qualification pass1 D1. Frozen comparison.rs:40817-40823 checks resolved right alignment but omits the italic final-owner paragraph mark and absent original bold. The subsequent comparison ignores formatting and cannot detect this missing literal assertion. The actual passed body therefore does not yet qualify that property-source obligation.
 
 INT adopts adding exact saved/reopened paragraph-mark assertions to both independent resolutions, keeping the original differing inputs, literal text, right alignment, five revisions, effective-policy repeat comparisons and edited-input stability. Require italic present and original bold absent under the existing final-owner policy. This is test-only coverage work. Do not change production formatting, Field admission, carrier expectations or guards. Preserve the ended source/runtime and nonzero review. NextQ933.
+
+
+## Q-S961-INT-933, reconcile the selected Native alias design records
+
+Register under S96.1 F-X397 from independent contract pass1 N1. The sole draft line53 denies any selected new record, while lines88-112 select concrete private finite-replay records. INT adopts correcting only the stale denial to distinguish the withdrawn live-model counterpart proposal from the newly selected finite namespace-replay mechanism.
+
+Keep the plan draft until the correction receives an actual affected clean successor review. No product source, new API, claim or runtime grant follows from this prose correction. Preserve the first draft and nonzero review. NextQ934.
