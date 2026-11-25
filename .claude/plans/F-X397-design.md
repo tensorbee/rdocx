@@ -598,3 +598,9 @@ This is a method-contract substitution, not a claim that a naturally assigned-bu
 
 
 Implementation requires actual old-source RED, fixed GREEN, unchanged original18 completion, affected independent microscope and scoped gates. All final obligations remain pending.
+
+## Q-S961-INT-980, qualify the paragraph-change namespace observer
+
+Register under S96.1 F-X397 from actual lower ordering runtime d7d24170bfe66316fb8c1de4124e75e4f3e20ed22841a59e1d5799725e3adf81. CHECK, fresh LIB and both catalogues pass. All eight ordinary-run rows pass. The paragraph body completes initial count-zero ordering controls, then its q/count-zero Publication cross-reopen retained_xml equality at paragraph_properties.rs:3853 fails because the reopened change root carries an added xmlns:q. Positive-marker rows remain unvisited, with zero ordering RED credit. Preserve both raw byte arrays and the failed epoch.
+
+INT adopts qualifying the change payload observer against the existing namespace-closure transport rather than treating every added root declaration as changed payload. A real authored locally closed rPrChange can supply the exact-byte retained-payload control. Retain a distinct inherited-q case that checks actual root expanded meaning, id/author and exact inner payload after legitimate closure. Neither case may drop opaque bytes, change product namespace policy or waive marker ordering. Freeze the corrected test-only epoch and obtain actual ordering RED before the approved writer correction. NextQ981.
