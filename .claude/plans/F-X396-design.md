@@ -127,3 +127,10 @@ F176 and F177 remain done in BACKLOG. Current rtf.rs SHA25646f3a906c5bcde37048f3
 F395 explicitly stopped product writes while its Q936/Q940 namespace contract is pending. This claim uses that released writer slot beside F397's exclusive document.rs work. F396 owns rtf.rs and its existing internal test module, with the listed HLD10 RTF paragraph and INT-coordinated HLD14 story intent. It does not edit document.rs, lower text.rs, HTML/EPUB/ODT code or the Native regression entrypoint. All local public byte/path/field readback cases can use the existing RTF module test carrier. No new source file or test binary. F395's later RTF diagnostic adapter must wait for clean F396 integration and current-source reconciliation.
 
 The worker must acknowledge current WORKFLOW S96.1 implementation ruling, sole approved plan and source ownership before editing. Use its own target and request the single compiler lane, currently held by F397's finite first-fix batch. Full/native/hash/SemVer and final joint F349 readback remain pending.
+
+
+## Q-S961-INT-943, keep the RTF path fixture portable
+
+Register under S96.1 F-X396 from independent baseline source pass1 D1. The proposed new path test hardcodes /private/tmp at frozen rtf.rs:4547, which other supported hosts and Linux CI need not provide. A setup failure there would not qualify the optional-hyphen behavior.
+
+INT adopts std::env::temp_dir with the same uniquely owned rdocx-s961-f396 filename, retaining the actual write/open_rtf/remove_file sequence and all byte/path/save-reopen assertions. Keep explicit single-file cleanup before handling an open_rtf Err. No dependency, recursive cleanup, parser, production or expected-character change. Preserve the original source and uncompiled status, then obtain affected clean source review before the exact baseline batch. NextQ944.

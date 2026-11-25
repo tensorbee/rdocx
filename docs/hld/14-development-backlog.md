@@ -14829,3 +14829,10 @@ INT adopts the one-site explicit conversion into the existing Native Error::Othe
 Register under S96.1 F-X397 from independent marker-exclusion source pass1 D1. Current typed_hyperlink_owner compares complete NamespaceMarker equality at document.rs:4473 against an isolated normalization result, while the ordinary producer adds used-prefix facts. The same actual finite shell therefore remains in other_markers, making its q versus generated w raw name block the intended typed match. The first fixed runtime still refuses all six saves, but the first failed fallback tuple was not observed and this is not claimed as its sole cause.
 
 INT adopts subtracting only the exact finite-qualified shell occurrences by actual ranges bounded to the same owner bytes during marker production. Ordinary callers retain their existing complete marker behavior. Every other marker keeps full raw and namespace facts. Do not subtract by unscoped raw equality, ignore facts, weaken the general matcher or broaden finite grammar. Add a same-raw/different-local-scope control that retains the foreign/opaque marker while excluding only the actual qualified Word occurrence. Preserve original source, failed runtime and all ambiguity/current-meaning/scoped-output checks. Qualify the corrected relation and actual next save frontier before any further repair. NextQ943.
+
+
+## Q-S961-INT-943, keep the RTF path fixture portable
+
+Register under S96.1 F-X396 from independent baseline source pass1 D1. The proposed new path test hardcodes /private/tmp at frozen rtf.rs:4547, which other supported hosts and Linux CI need not provide. A setup failure there would not qualify the optional-hyphen behavior.
+
+INT adopts std::env::temp_dir with the same uniquely owned rdocx-s961-f396 filename, retaining the actual write/open_rtf/remove_file sequence and all byte/path/save-reopen assertions. Keep explicit single-file cleanup before handling an open_rtf Err. No dependency, recursive cleanup, parser, production or expected-character change. Preserve the original source and uncompiled status, then obtain affected clean source review before the exact baseline batch. NextQ944.
