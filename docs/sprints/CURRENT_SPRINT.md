@@ -6474,3 +6474,9 @@ INT adopts exact private context fields, borrowed lifetimes, real constructors a
 Register under S96.1 F-X395 from actual Root staged prose gate feedback df4b4f. One copied sentence in the Q995 disposition contains a prose semicolon across the plan and two shared records. The gate reports three violations and exits1 before any commit. No source or acceptance result changes.
 
 INT adopts replacing that punctuation with a full stop, preserving all Q994/Q995 scope and contract decisions. Preserve the actual feedback transcription and pre-correction hashes, then rerun the staged prose and diff gates before committing. No waiver or false earlier pass. NextQ997.
+
+## Q-S961-INT-997, use the actual story-wrapper byte result
+
+Register under S96.1 F-X398 from the first terminal/current composition CHECK, exit101. Compiler E0599 at comparison.rs:28031 reports as_bytes on the Vec<u8> returned by existing story_wrapper. The new test incorrectly treats those actual bytes as String. Fresh LIB, catalogues and both bodies are unrun. Source13 and the three integrated donor images remain exact, with no midbatch edit or retry.
+
+INT adopts the single test-call correction to wrapped.as_slice, passing the same actual bytes to CT_Document::from_xml. Preserve every input, parent frame, expected output, assertion, donor and production byte. Add no trait, decoder, parser or namespace normalizer. Retain the failed compile packet and prove the unique literal inverse before a fresh scoped CHECK/LIB/catalogues/two-body batch on the corrected source. A compile failure is not semantic RED or body credit. NextQ998.
