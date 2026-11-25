@@ -6186,3 +6186,22 @@ INT adopts a test-helper-only correction using get_part_rels with reopened.doc_p
 ## F-X398 design approval, 2026-11-25
 
 INT adopts independent contract pass2, zero defects, smells and nitpicks, after the concrete Q957 ledger/producer receipt and Q958 scoped namespace analyzer amendment. The sole plan is approved with A1 through A8 unchanged. Formal dependencies remain none. Execution stays pending and unclaimed until a product writer is available. Actual canonical L/R RED and all implementation, mutation, scoped/microscope, lifecycle and final union obligations remain. This approval adds no integrated implementation or completed delivery.
+
+
+## Q-S961-INT-964, qualify allocator input IDs from the actual source part
+
+Register under S96.1 F-X397 from remaining-controls runtime1 body1. CHECK and fresh LIB pass, but the raw CT_Document writer plus empty-binding inventory assertion fails before either actual allocator/query call. Preserve all50 members, manifest2937ceef0e693719f8cb3cf7bde7f6c2790a6a744618a9692a5c859fa4900ea6. No allocator result is credited. The real private caller performs Native namespace replay before deriving its current relationship inventory, whereas the test inspected an earlier unclosed image.
+
+INT adopts qualifying both original opaque sentinel IDs and rIdLink from the real normally opened OPC main, whose actual q/z/x declarations were preserved by the input constructor. Keep the same namespace-aware scanner without invented bindings, both actual query calls, public edit, exact opaque results, graph and persistence assertions. Preserve the failed earlier premise honestly. No production or namespace policy change is selected.
+
+## Q-S961-INT-965, exercise real collapsed and raw-only publication states
+
+Register under S96.1 F-X397 from remaining-controls body2. Public remove_run succeeds and the actual hyperlink count becomes zero, contradicting the proposed count1 premise. The documented operation removes an otherwise empty hyperlink. Its later save and the second raw-only cohort are unvisited. This is not evidence of a retained collapsed span.
+
+INT adopts a normally parsed accepted link run plus a real retained deletion child, followed by public removal of that accepted run. Require actual revision, placeholder and zero-width typed span facts before testing its query, save/reopen and repeat. Run the independent deletion-only typed wrapper without the false first gate. A preserved raw boundary does not imply an unmodeled occurrence: write_hyperlink_record emits its current typed header, so the modeled-only query expectation is empty. Keep actual retained revision and exact source-shell evidence. A separate canonical w/r empty raw hyperlink may qualify the no-typed-span opaque inventory through the real reader. No test installs a placeholder or fabricated mask record, and no supported positive is discharged by guessing an error. Any still-unqualified applied-but-unemitted rider stays explicit.
+
+## Q-S961-INT-966, prove the compatible shadow output instead of requiring refusal
+
+Register under S96.1 F-X397 from remaining-controls body4. The first three ambiguity/opaque cases pass their complete atomic refusal checks. The fourth foreign-w header with qualified q children returns Ok, contradicting a blanket Err assertion. Saved bytes were not retained by that failed epoch, so no output meaning or product cause is inferred.
+
+Source supplies a real compatible route: current run emission can close Word w on its actual child while preserving the authored foreign w on the retained hyperlink. INT adopts exercising that same shape separately as a required semantic/lexical positive. Require actual saved expanded Word root/run/text/property names, current text and bold properties, exact authored alias shell/foreign declaration/opaque attribute, owner relationship graph and repeat persistence. Do not demand one generated child prefix spelling. Keep the first three negative cases and the existing genuinely incompatible root/child unit controls unchanged. If the actual qualified output fails these assertions, preserve its precise frontier rather than normalizing expectations. Production and all previously passing controls remain unchanged. NextQ967.
