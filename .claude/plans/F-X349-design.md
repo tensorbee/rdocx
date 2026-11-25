@@ -125,12 +125,15 @@ HLD10 Word Markdown paragraph removes current complex-field omission sentence on
 
 ## Implementation checklist
 
-- [ ] Obtain source lease and authenticate exact Base sources/config/cwd/manifests and separate exclusive targets.
-- [ ] Actual representative Base RED/fixed GREEN for all3specials, simple extraction, soft-only visibility and source-kind code distinction.
-- [ ] Seven field calls plus nine owner computations and simple extraction use the scoped helper, ordinary APIs unchanged.
-- [ ] Actual ordered scalar override, current-child/parent precedence and prepared/fallback controls, no silent admitted typed-route failure.
-- [ ] Local original4618body plus restored24 complex-field cases, actual in-repo reader, seven exact-character guard and separate Tab controls, meaningful compiled mutants and hash-checked restore.
-- [ ] Bounded HLD10 changes and earned scoped checks, independent contract/microscope, no final gate promotion.
+- [x] Obtain source lease and authenticate exact Base sources/config/cwd/manifests and separate exclusive targets.
+- [x] Actual representative Base RED/fixed GREEN for all3specials, simple extraction, soft-only visibility and source-kind code distinction.
+- [x] Seven field calls plus nine owner computations and simple extraction use the scoped helper, ordinary APIs unchanged.
+- [x] Actual ordered scalar override, current-child/parent precedence and prepared/fallback controls, no silent admitted typed-route failure.
+- [x] Local original4618body plus restored24 complex-field cases, actual in-repo reader, seven exact-character guard and separate Tab controls, meaningful compiled mutants and hash-checked restore.
+- [x] Bounded HLD10 changes and earned scoped checks, independent contract/microscope, no final gate promotion.
+
+- [ ] Finish LOCAL349 reviewed integration and establish the actual integrated provider/gate ancestry before F395 claim.
+- [ ] Run final integrated actual two-reader A2 union, workspace/fullverify, Word/schema/hash49/F286, hosted CI, SemVer, native/application/installed/binding/WASM/package/version and final review/policy/close gates.
 
 ## Contract closure
 
@@ -430,3 +433,27 @@ The first prepared source987e03c4 and handoff3341ebfd remain immutable historica
 Independent affected implementation pass4 reports zero defects, zero smells and zero nitpicks on Markdown2bf63316 and HTML tests d9072a18. The genuine old four-case collector fails only the nonempty outer-covered Markdown target. Fixed same-input Markdown/HTML and five affected context bodies pass, followed by strict three-package Clippy and final format/prose/adapter/diff checks. Root authenticated all108 ordinary members of the final packet, manifest86096814974b062895751aa12833cd0de272be6aea035c317e741b3edf04bc94. Five peer sources and all fourteen qualified mutant fault scopes remain applicable. No new actual-reader run, F395 ingress repair or final acceptance is claimed.
 
 Normal append-only correction and refreshed handoff commits may now proceed with the actual new Head and validated source identities. The earlier prepared commits remain unconsumed historical evidence. Integration, genuine LOCAL349 completion/ancestry, cleanup and all final union debt remain separate actual steps.
+
+
+The first worker preparation section below is preserved verbatim as the historical987e03c4/3341ebfd attempt. The current refreshed preparation follows it and supersedes its source-sensitive claims.
+
+## Current worker preparation, 2026-11-25
+
+The worker retains claimed Base3b19904b2fabfdc0d60dd668deb91ebf8a1be499 on work/f-x349-codex. The current canonical approved contract through Q929 and its later equivalent lint-tail adoption is copied exactly before the six fulfilled local checklist ticks and this preparation note. Earlier design/read-time source and all-design-barrier statements remain historical. Current WORKFLOW and INT approved-story implementation ruling govern this preparation. No final acceptance or provider-consumer ancestry is inferred from approval.
+
+Actual local A1 and A3 to A6 cache/source-kind, accepted owner, scalar/current state, ordinary compatibility, Native consumer/visibility and unchanged-source/refusal/save-reopen controls pass within their recorded scopes. Local A2/A7 observes the actual in-repo parser on4618 plus restored24, total4642, the exact seven-character guard,36 positional/literal Tab rows and four additional reader-context controls. No independently packaged actual cmark or final two-reader union is claimed. Fourteen distinct compiled semantic variants have named failures and exact restorations. Initial M05/M07 selector survivors remain uncredited. Actual final M07 and M12 changed-path sensitivities and exact inverses carry their qualifications through the equivalent lint corrections.
+
+The two bounded HLD10 paragraphs implement current intent. Strict changed-crate all-target/all-feature Clippy, formatting, prose, adapter drift and source diff checks pass on final seven source pins. Full implementation pass1 identified Q926/Q927, which are repaired and qualified by actual old-source failures and ten fixed affected HTML bodies. Full implementation pass2 and affected pass3 end with0defects,0smells,0nitpicks. Their exact canonical records are included in the worker. The earlier actual failed qualifier/lint epochs remain retained, without false GREEN or kill credit.
+
+Evidence is retained in the existing F-X349-progress.md and immutable packets: mutation-campaign-20261125 manifest4f8f4496, local-reader-run1-20261125 e6aec47c, Q917-Q918-run1-20261125 ecde3b66, Q923-fallback-run1-20261125 6c5e5f9a, Q926-Q927-remediation-20261125 runtime0a7a6c70, Q929-lint-repair-20261125 869d40ba and Q929-lint-tail2-20261125 ae8fb5ac. Full packet names use the F-X349 prefix. Detailed exact requests, input/source/artifact guards, raw streams, first failures and applicability are preserved there, without executing saved artifacts.
+
+This is sprint-final-acceptance preparation only. LOCAL349 conjuncts1-4 are qualified locally. Conjunct5 includes the clean source microscope and remains incomplete until normal validated handoff and reviewed integration occur. Conjunct6 requires the integrated source and genuine gate to be actual ancestors of F395 Base before its claim. Plan status remains approved and shared execution remains in-progress. F395 imported Simple metadata and F396 RTF importer AD preservation remain separate. Actual external two-reader A2 raw/qualified e/s/r and character/mark/code/tab union, complete suites, native/application/installed/Word/schema/hash49/seven-sample/F286/hosted-CI/SemVer/version/binding/WASM/package/fullverify/policy/review/close debt remains pending. The global policy gate retains its known environment failures and no waiver. Existing49 baselines are unchanged and final harness is deferred, expected unchanged. No delivery ledger, final acceptance, push or completed feature is claimed.
+
+
+## Current refreshed worker preparation after reopened Q927
+
+The first source987e03c4 and handoff3341ebfd remain immutable, unconsumed historical commits. Root held integration after the actual enclosing-target precedence defect was identified in Markdown. The same genuine four-case typed-model composition now asserts exact raw Markdown target, complete current label, adjacent boundary, empty-child and no-mutation behavior in addition to unchanged HTML and real owner/source/child premises. Actual old-source collector fails only the nonempty outer-covered target, splitting L/label/R into outer/inner/outer targets.
+
+Only the common join changes to outer_link.or(field_link). Current Markdown2bf63316 and HTML tests d9072a18 pass the same four-case body and five affected context bodies, including full120 lifecycle, special/literal, both fallback controls and DeletedText4. Combined strict three-crate all-target/all-feature Clippy and final fmt/prose/adapters/diff all pass. Independent affected pass4 reports0defects,0smells,0nitpicks. Its exact record and the integration concern record are included. Root authenticated the complete108-member runtime/source packet manifest86096814974b062895751aa12833cd0de272be6aea035c317e741b3edf04bc94. All five peers and all fourteen qualified mutant families retain their documented source applicability, with no unnecessary native/reader/mutant replay.
+
+This qualifies current raw Markdown and HTML exporter ownership, not a new actual-reader target-event execution or combined-XML ingress. Existing Native/final actual-reader union and F395 A3 target events remain required. F395 Simple ingress and F396 RTF AD importer debt stay separate. Append-only correction and refreshed handoff commits follow normal validation. No earlier commit is rewritten and no source code changes after the correction Head. Local checklist ticks remain actual, status remains approved and all integration/ancestry and named final gates remain pending. Shared execution, ledgers, totals, push, tags and completed status are not worker-owned and are unchanged.

@@ -2884,7 +2884,14 @@ selected-MC raw-slot predicate support layout-only binding without changing
 producer serialization. CT_P.source_runs borrows initialized physical revision
 projections while the existing runs reader keeps its prior scope. Field readers
 expose effective instruction text, typed cached result runs and owned comment
-range markers. Cache setters validate their typed result on a staged clone and
+range markers. Field display maps no-break hyphens to U+2011, soft hyphens to
+U+00AD and positional tabs to U+0009, including current ordered and nested caches.
+Ordinary Run text and literal split offsets retain their existing policy.
+Ordered complex results preserve qualified hyperlink and revision ownership
+through cache publication, retaining independent physical, accepted and tracked
+run positions.
+A field containing only a soft hyphen has semantic text but remains invisible.
+Cache setters validate their typed result on a staged clone and
 preserve source form, instructions, lock controls and unrelated XML. Absent projections retain legacy callers. These pre-1.0 public struct and enum
 additions require exhaustive constructor updates and package consumer checks.
 Python gains the two report count getters. WASM and CLI gain no update methods.
@@ -5433,9 +5440,15 @@ span. Code runs that meet with nothing written between them share one code
 span, so no backtick of one joins the other's span as text, and an empty code
 run writes nothing. Inside a code run a break or carriage return is written
 as one space and a no-break hyphen as `-`, and a code run in a complex field
-result keeps its code span, as one in a simple field result does. The shared
-field display projection currently omits no-break and soft hyphens and
-positional tabs in a complex field result. Outside code spans, headings, body
+result keeps its code span, as one in a simple field result does. Simple and
+complex field displays retain actual no-break hyphen, soft hyphen and positional
+tab kinds. A code span maps only an actual no-break hyphen to ASCII hyphen,
+retaining literal U+2011, soft hyphen and tab characters. Field preparation keeps
+current child and parent cache authority, accepted order, formatting and link
+context through paragraph rendering. Scalar-authority and refused-owner fallback
+use current semantic text without guessing source kinds. HTML field-result links
+wrap actual emitted content, including whitespace and non-text payload. An empty
+current child does not create an empty link. Outside code spans, headings, body
 table cells, chart table cells and
 chart titles write every line ending as `<br>`, and headings and body table
 cells write a page break as a space. Bold, italic and strikethrough are

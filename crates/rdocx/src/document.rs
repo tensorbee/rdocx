@@ -94729,6 +94729,110 @@ mod tests {
     }
 
     #[test]
+    fn fx349_visibility_distinguishes_actual_soft_kind_literal_and_scalar_authority() {
+        use rdocx_oxml::text::{
+            Field, FieldForm, ST_PTabAlignment, ST_PTabLeader, ST_PTabRelativeTo, SpecialCharacter,
+        };
+        assert!(!paragraph_has_typed_visible_content(&CT_P::new()));
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for (name, content, expected_cache, expected_visible) in [
+                (
+                    "soft",
+                    vec![RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen)],
+                    "\u{00ad}",
+                    false,
+                ),
+                (
+                    "no-break",
+                    vec![RunContent::SpecialCharacter(
+                        SpecialCharacter::NoBreakHyphen,
+                    )],
+                    "\u{2011}",
+                    true,
+                ),
+                (
+                    "positional-tab",
+                    vec![RunContent::SpecialCharacter(
+                        SpecialCharacter::PositionalTab {
+                            alignment: ST_PTabAlignment::Left,
+                            relative_to: ST_PTabRelativeTo::Margin,
+                            leader: ST_PTabLeader::None,
+                        },
+                    )],
+                    "\t",
+                    true,
+                ),
+                ("empty", Vec::new(), "", false),
+                ("whitespace", CT_R::new(" ").content, " ", false),
+                (
+                    "literal-soft",
+                    CT_R::new("\u{00ad}").content,
+                    "\u{00ad}",
+                    true,
+                ),
+            ] {
+                let mut run = CT_R::new("");
+                run.content = content;
+                let field = Field::from_raw("PAGE", form, vec![run]).unwrap();
+                assert_eq!(field.cached_result, expected_cache, "{form:?}/{name}");
+                assert!(
+                    field.cached_result_runs().is_some(),
+                    "{form:?}/{name}: actual selected typed result"
+                );
+                let mut paragraph = CT_P::new();
+                paragraph.add_run("").content = vec![RunContent::Field(field)];
+                let before = paragraph.clone();
+                assert_eq!(
+                    paragraph_has_typed_visible_content(&paragraph),
+                    expected_visible,
+                    "{form:?}/{name}"
+                );
+                assert_eq!(paragraph, before);
+            }
+            for (value, visible) in [("\u{00ad}", true), ("", false)] {
+                let mut field = Field::from_raw("PAGE", form, vec![CT_R::new("old")]).unwrap();
+                field.cached_result = value.to_owned();
+                assert!(field.cached_result_runs().is_none());
+                let mut paragraph = CT_P::new();
+                paragraph.add_run("").content = vec![RunContent::Field(field)];
+                assert_eq!(
+                    paragraph_has_typed_visible_content(&paragraph),
+                    visible,
+                    "{form:?}: scalar authority has no special provenance"
+                );
+            }
+        }
+        let mut ordinary = CT_P::new();
+        ordinary.add_run("").content =
+            vec![RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen)];
+        assert!(!paragraph_has_typed_visible_content(&ordinary));
+        ordinary.runs[0] = CT_R::new("\u{00ad}");
+        assert!(paragraph_has_typed_visible_content(&ordinary));
+    }
+
+    #[test]
+    fn fx349_visibility_keeps_a_real_refused_ordered_owner_conservative_and_unmodified() {
+        use rdocx_oxml::document::CT_Document;
+        let document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" IF "><w:ins w:id="4" w:author="Ada"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:noBreakHyphen/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:ins></w:fldSimple></w:p></w:body></w:document>"#).unwrap();
+        let mut paragraph = document.body.paragraphs().next().unwrap().clone();
+        let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
+            panic!("actual parsed root Field")
+        };
+        assert!(field.cached_result_owner_projection().unwrap().is_some());
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        field.cached_field_mut(0).unwrap().set_locked(Some(true));
+        field.cached_result = "\u{00ad}".to_owned();
+        let error = field.cached_result_owner_projection().unwrap_err();
+        assert!(
+            error.to_string().contains("locked nested field owner"),
+            "{error}"
+        );
+        let before = paragraph.clone();
+        assert!(paragraph_has_typed_visible_content(&paragraph));
+        assert_eq!(paragraph, before);
+    }
+
+    #[test]
     fn paragraph_visibility_uses_current_picture_source_without_mutating_live_document() {
         let mut document = Document::new();
         document.add_paragraph("before");

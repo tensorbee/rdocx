@@ -6534,7 +6534,7 @@ impl Field {
             owner.pending = true;
             owner.pending_payload = true;
             owner.pending_payload_source_bytes = source_bytes;
-            candidate.cached_result = owner.paragraph.accepted_text();
+            candidate.cached_result = field_result_paragraph_text(&owner.paragraph);
             candidate
                 .derived_parent_cache
                 .clone_from(&candidate.cached_result);
@@ -6619,7 +6619,7 @@ impl Field {
             owner.pending = true;
             owner.pending_payload = true;
             owner.pending_payload_source_bytes = source_bytes;
-            candidate.cached_result = owner.paragraph.accepted_text();
+            candidate.cached_result = field_result_paragraph_text(&owner.paragraph);
             candidate
                 .derived_parent_cache
                 .clone_from(&candidate.cached_result);
@@ -6774,7 +6774,7 @@ impl Field {
         if !field_changes
             && !cache_override
             && !stored.pending_payload
-            && stored.paragraph.accepted_text() == stored.normalized_cache
+            && field_result_paragraph_text(&stored.paragraph) == stored.normalized_cache
         {
             return Ok(None);
         }
@@ -6816,7 +6816,7 @@ impl Field {
         let owner = candidate.ordered_result.as_mut().expect("retained result");
         let paragraph = Arc::make_mut(&mut owner.paragraph);
         paragraph.normalize_field_owners_in(work)?;
-        if explicit_cache && paragraph.accepted_text() != requested {
+        if explicit_cache && field_result_paragraph_text(paragraph) != requested {
             replace_ordered_result_text(
                 paragraph,
                 &requested,
@@ -6827,7 +6827,7 @@ impl Field {
             )?;
             paragraph.normalize_field_owners_in(work)?;
         }
-        let cache = paragraph.accepted_text();
+        let cache = field_result_paragraph_text(paragraph);
         if explicit_cache && cache != requested {
             return Err(OxmlError::InvalidValue(
                 "ordered field result did not publish the requested complete display".into(),
@@ -7412,7 +7412,8 @@ impl Field {
         // Keep the actual projection precedence used by nested_cached_projection.
         // The ordered owner is not a flat run cache.
         if let Some(owner) = &self.ordered_result {
-            return (owner.paragraph.accepted_text() == self.cached_result).then_some(runs);
+            return (field_result_paragraph_text(&owner.paragraph) == self.cached_result)
+                .then_some(runs);
         }
         let projected = self
             .typed_cached_runs
@@ -7840,7 +7841,7 @@ impl Field {
 
     fn nested_cached_projection(&self) -> Option<String> {
         if let Some(owner) = &self.ordered_result {
-            return Some(owner.paragraph.accepted_text());
+            return Some(field_result_paragraph_text(&owner.paragraph));
         }
         if let Some(runs) = self
             .typed_cached_runs
@@ -8197,7 +8198,11 @@ impl Field {
                         RunContent::Break(BreakType::Column) => {
                             vec![("\u{000b}", run.properties.as_ref(), self)]
                         }
-                        _ => vec![(CT_R::content_text(content), run.properties.as_ref(), self)],
+                        _ => vec![(
+                            field_result_content_text(content),
+                            run.properties.as_ref(),
+                            self,
+                        )],
                     })
                 })
                 .collect();
@@ -8238,7 +8243,11 @@ impl Field {
                             RunContent::Break(BreakType::Column) => {
                                 vec![("\u{000b}", run.properties.as_ref(), self)]
                             }
-                            _ => vec![(CT_R::content_text(content), run.properties.as_ref(), self)],
+                            _ => vec![(
+                                field_result_content_text(content),
+                                run.properties.as_ref(),
+                                self,
+                            )],
                         })
                     })
                     .collect();
@@ -8564,7 +8573,7 @@ impl Field {
                             self,
                         )),
                         other => segments.push((
-                            Cow::Borrowed(CT_R::content_text(other)),
+                            Cow::Borrowed(field_result_content_text(other)),
                             run.properties.as_ref(),
                             self,
                         )),
@@ -8613,7 +8622,7 @@ impl Field {
                                 ));
                             }
                             other => {
-                                let text = CT_R::content_text(other);
+                                let text = field_result_content_text(other);
                                 segments.push((
                                     std::borrow::Cow::Borrowed(text),
                                     run.properties.as_ref(),
@@ -8956,7 +8965,7 @@ fn cached_runs_display_eq(runs: &[CT_R], expected: &str) -> bool {
             RunContent::Field(field) => field.cached_result.as_str(),
             RunContent::Break(BreakType::Page) => "\u{000c}",
             RunContent::Break(BreakType::Column) => "\u{000b}",
-            _ => CT_R::content_text(content),
+            _ => field_result_content_text(content),
         };
         let Some(tail) = remaining.strip_prefix(piece) else {
             return false;
@@ -8966,6 +8975,15 @@ fn cached_runs_display_eq(runs: &[CT_R], expected: &str) -> bool {
     remaining.is_empty()
 }
 
+fn field_result_content_text(content: &RunContent) -> &str {
+    match content {
+        RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => "\u{2011}",
+        RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => "\u{00ad}",
+        RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => "\t",
+        _ => CT_R::content_text(content),
+    }
+}
+
 fn cached_run_display(run: &CT_R) -> String {
     run.content
         .iter()
@@ -8973,7 +8991,7 @@ fn cached_run_display(run: &CT_R) -> String {
             RunContent::Field(field) => field.cached_result.clone(),
             RunContent::Break(BreakType::Page) => "\u{000c}".into(),
             RunContent::Break(BreakType::Column) => "\u{000b}".into(),
-            _ => CT_R::content_text(content).to_owned(),
+            _ => field_result_content_text(content).to_owned(),
         })
         .collect()
 }
@@ -11484,6 +11502,7 @@ pub struct HyperlinkSpan {
 const HYPERLINK_REVISION_FLAG: usize = 1usize << (usize::BITS - 1);
 
 struct ParsedHyperlinkChildren {
+    run_projection_ends: Vec<(usize, usize, usize)>,
     ordinary_runs: Vec<Option<crate::document::WordOrdinaryFact>>,
     runs: Vec<CT_R>,
     run_sources: Vec<Option<Vec<u8>>>,
@@ -11815,7 +11834,7 @@ fn parse_simple_field_body(
             &prefixes,
             result_input.as_ref(),
         )?;
-        let cached_result = paragraph.accepted_text();
+        let cached_result = field_result_paragraph_text(&paragraph);
         if syntax.name.is_empty() {
             return Ok(None);
         }
@@ -12359,7 +12378,14 @@ fn replace_ordered_result_text(
         for content in std::mem::take(&mut run.content) {
             boundaries.push(next.len());
             match content {
-                RunContent::Text(_) | RunContent::Tab | RunContent::Break(_) => {
+                RunContent::Text(_)
+                | RunContent::Tab
+                | RunContent::Break(_)
+                | RunContent::SpecialCharacter(
+                    SpecialCharacter::NoBreakHyphen
+                    | SpecialCharacter::SoftHyphen
+                    | SpecialCharacter::PositionalTab { .. },
+                ) => {
                     if !written {
                         let start = next.len();
                         next.extend(replacement.iter().cloned());
@@ -12906,11 +12932,23 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                         BreakType::Column => '\u{000b}',
                     };
                     display.get_or_insert_default().push(marker);
-                } else if matches!(
-                    parse_typed_special_run_child(&element, &prefixes)?,
-                    Some(SpecialRunValue::Character(SpecialCharacter::CarriageReturn))
-                ) {
-                    display.get_or_insert_default().push('\n');
+                } else if let Some(SpecialRunValue::Character(character)) =
+                    parse_typed_special_run_child(&element, &prefixes)?
+                {
+                    match character {
+                        SpecialCharacter::CarriageReturn => {
+                            display.get_or_insert_default().push('\n')
+                        }
+                        SpecialCharacter::NoBreakHyphen => {
+                            display.get_or_insert_default().push('\u{2011}')
+                        }
+                        SpecialCharacter::SoftHyphen => {
+                            display.get_or_insert_default().push('\u{00ad}')
+                        }
+                        SpecialCharacter::PositionalTab { .. } => {
+                            display.get_or_insert_default().push('\t')
+                        }
+                    }
                 }
             }
             Event::End(end) if matches_local_name(end.name().as_ref(), b"r") => {
@@ -14699,7 +14737,7 @@ fn publish_complete_complex_result(
             }
         }
         **bookmark_markers = outside;
-        let cache = paragraph.accepted_text();
+        let cache = field_result_paragraph_text(&paragraph);
         let _publication =
             field.completed_result_publication_summary(&paragraph, result_range.len(), &cache)?;
         let normalized_xml = raw_xml[result_range.clone()].to_vec();
@@ -15408,7 +15446,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         RunContent::DeletedText(_) => "",
                         RunContent::Break(BreakType::Page) => "\u{000c}",
                         RunContent::Break(BreakType::Column) => "\u{000b}",
-                        _ => CT_R::content_text(content),
+                        _ => field_result_content_text(content),
                     };
                     for field in &mut stack {
                         if field.separate_run.is_some() {
@@ -17774,10 +17812,10 @@ pub(crate) fn set_simple_field_source_in(
 
 /// Append the text of the accepted view of `paragraph` to `output`, see
 /// [`CT_P::accepted_text`].
-fn append_accepted_text(paragraph: &CT_P, output: &mut String) {
+fn append_accepted_text(paragraph: &CT_P, output: &mut String, field_result: bool) {
     let wrapper_text = |raw: &[u8], prefixes: &[String], output: &mut String| {
         if let Some(content) = run_wrapper_paragraph(raw, prefixes) {
-            append_accepted_text(&content, output);
+            append_accepted_text(&content, output, field_result);
         }
     };
     for boundary in 0..=paragraph.runs.len() {
@@ -17795,28 +17833,44 @@ fn append_accepted_text(paragraph: &CT_P, output: &mut String) {
                 }
             }
             for run in runs {
-                append_current_run_text(run, output);
+                append_current_run_text(run, output, field_result);
             }
         }
         if let Some(run) = paragraph.runs.get(boundary) {
-            append_current_run_text(run, output);
+            append_current_run_text(run, output, field_result);
         }
     }
 }
 
-fn append_current_run_text(run: &CT_R, output: &mut String) {
+fn append_current_run_text(run: &CT_R, output: &mut String, field_result: bool) {
     if let [RunContent::Field(field)] = run.content.as_slice()
         && field.form() == FieldForm::Simple
-        && (field.ordered_result.is_some() || simple_field_source(run).is_none())
     {
         output.push_str(&field.effective_display());
     } else if let Some((raw, prefixes)) = simple_field_source(run) {
         if let Some(paragraph) = run_wrapper_paragraph(raw, prefixes) {
-            append_accepted_text(&paragraph, output);
+            append_accepted_text(&paragraph, output, field_result);
+        }
+    } else if field_result {
+        for content in &run.content {
+            match content {
+                RunContent::Field(field) => {
+                    if let Some(text) = field.effective_projected_text() {
+                        output.push_str(&text);
+                    }
+                }
+                other => output.push_str(field_result_content_text(other)),
+            }
         }
     } else {
         output.push_str(&run.text());
     }
+}
+
+fn field_result_paragraph_text(paragraph: &CT_P) -> String {
+    let mut text = String::new();
+    append_accepted_text(paragraph, &mut text, true);
+    text
 }
 
 struct CommentTextProjection {
@@ -18454,7 +18508,7 @@ impl CT_P {
     #[doc(hidden)]
     pub fn accepted_text(&self) -> String {
         let mut text = String::new();
-        append_accepted_text(self, &mut text);
+        append_accepted_text(self, &mut text, false);
         text
     }
 
@@ -21705,6 +21759,17 @@ impl CT_P {
                             );
                             extra_xml.push((run_start, raw));
                         } else {
+                            let accepted_start = projected_run_count;
+                            let tracked_start = tracked_run_count;
+                            run_projection_ends.extend(parsed.run_projection_ends.iter().map(
+                                |(physical, accepted, tracked)| {
+                                    (
+                                        run_start + physical,
+                                        accepted_start + accepted,
+                                        tracked_start + tracked,
+                                    )
+                                },
+                            ));
                             append_nested_bookmark_projection(
                                 &mut bookmark_markers,
                                 &mut projected_run_count,
@@ -26825,20 +26890,20 @@ fn replace_typed_field_cache(
 fn cached_runs_need_typed_projection(runs: &[CT_R]) -> bool {
     runs.iter().any(|run| {
         run.properties.is_some()
-            || run.content.iter().any(|content| match content {
-                RunContent::Tab
-                | RunContent::Break(_)
-                | RunContent::Symbol { .. }
-                | RunContent::Drawing(_)
-                | RunContent::DeletedText(_)
-                | RunContent::FootnoteRef { .. }
-                | RunContent::EndnoteRef { .. }
-                | RunContent::CommentReference { .. }
-                | RunContent::Field(_) => true,
-                RunContent::SpecialCharacter(character) => {
-                    !matches!(character, SpecialCharacter::SoftHyphen)
-                }
-                _ => false,
+            || run.content.iter().any(|content| {
+                matches!(
+                    content,
+                    RunContent::Tab
+                        | RunContent::Break(_)
+                        | RunContent::Symbol { .. }
+                        | RunContent::Drawing(_)
+                        | RunContent::DeletedText(_)
+                        | RunContent::FootnoteRef { .. }
+                        | RunContent::EndnoteRef { .. }
+                        | RunContent::CommentReference { .. }
+                        | RunContent::Field(_)
+                        | RunContent::SpecialCharacter(_)
+                )
             })
     })
 }
@@ -26932,6 +26997,29 @@ fn insert_legacy_cache_before_end_run(
     let cache = cache.into_inner().into_bytes();
     writer.get_mut().splice(run_start..run_start, &cache)?;
     Ok(())
+}
+
+// The four changed-cache Start/Empty, direct/nested result predicates share
+// the existing concrete special-value admission. Paired specials must be empty.
+fn complex_cache_special_is_replaceable(
+    element: &BytesStart<'_>,
+    prefixes: &[String],
+    following: Option<&Reader<&[u8]>>,
+) -> Result<bool> {
+    if ![b"noBreakHyphen".as_slice(), b"softHyphen", b"ptab"]
+        .iter()
+        .any(|name| is_word_element(element.name().as_ref(), name, prefixes))
+        || parse_typed_special_run_child(element, prefixes)?.is_none()
+    {
+        return Ok(false);
+    }
+    if let Some(reader) = following {
+        let mut following = (*reader).clone();
+        return Ok(
+            matches!(following.read_event()?, Event::End(end) if end.name() == element.name()),
+        );
+    }
+    Ok(true)
 }
 
 fn update_complex_field_source(
@@ -27106,13 +27194,23 @@ fn update_complex_field_source(
                     && ((outer_result
                         && field_depth == 1
                         && (is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                            || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                            || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                            || complex_cache_special_is_replaceable(
+                                &element,
+                                &prefixes,
+                                Some(&reader),
+                            )?))
                         || outer_result
                             && field_depth > 1
                             && (is_word_element(element.name().as_ref(), b"instrText", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"t", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                                || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                                || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                                || complex_cache_special_is_replaceable(
+                                    &element,
+                                    &prefixes,
+                                    Some(&reader),
+                                )?))
                 {
                     reader.read_to_end(element.name())?;
                     if outer_result && field_depth == 1 && !wrote_result {
@@ -27267,13 +27365,17 @@ fn update_complex_field_source(
                     && ((outer_result
                         && field_depth == 1
                         && (is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                            || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                            || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                            || complex_cache_special_is_replaceable(&element, &prefixes, None)?))
                         || outer_result
                             && field_depth > 1
                             && (is_word_element(element.name().as_ref(), b"instrText", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"t", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                                || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                                || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                                || complex_cache_special_is_replaceable(
+                                    &element, &prefixes, None,
+                                )?))
                 {
                     if outer_result && field_depth == 1 && !wrote_result {
                         write_field_result_content_with_binding(
@@ -29042,9 +29144,10 @@ fn parse_hyperlink_children(
     if collect_properties {
         ordinary_runs.resize_with(runs.len(), || None);
     }
-    let projection =
+    let (projection, run_projection_ends) =
         accepted_hyperlink_bookmark_projection(&runs, &revisions, &extra_xml, word_prefixes);
     Ok(ParsedHyperlinkChildren {
+        run_projection_ends,
         ordinary_runs,
         runs,
         run_sources,
@@ -29635,8 +29738,9 @@ fn accepted_hyperlink_bookmark_projection(
     revisions: &[(usize, CT_Revision)],
     extra_xml: &[(usize, usize, Vec<u8>)],
     word_prefixes: &[String],
-) -> AcceptedBookmarkProjection {
+) -> (AcceptedBookmarkProjection, Vec<(usize, usize, usize)>) {
     let mut output = AcceptedBookmarkProjection::default();
+    let mut run_projection_ends = Vec::new();
     for boundary in 0..=runs.len() {
         let boundary_revisions = revisions
             .iter()
@@ -29667,9 +29771,14 @@ fn accepted_hyperlink_bookmark_projection(
         if boundary < runs.len() {
             output.projected_run_count += 1;
             output.tracked_run_count += 1;
+            run_projection_ends.push((
+                boundary,
+                output.projected_run_count,
+                output.tracked_run_count,
+            ));
         }
     }
-    output
+    (output, run_projection_ends)
 }
 
 fn parse_hyperlink_attributes(
@@ -31752,6 +31861,473 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx349_exact_complex_inner_hyperlink_has_real_outer_and_child_owners() {
+        use super::*;
+        use crate::document::CT_Document;
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rIdLink"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:hyperlink><w:del w:id="6" w:author="Ada"><w:r><w:delText>DELETED</w:delText></w:r></w:del><w:r><w:t>S</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        assert_eq!(paragraph.runs.len(), 1, "actual outer span promotes once");
+        let field = parsed_field(paragraph, 0);
+        assert_eq!(field.form(), FieldForm::Complex);
+        assert_eq!(field.effective_instruction().name, "REF");
+        assert_eq!(field.effective_display(), "!a\u{2011}bS");
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        let child = field.cached_fields_in_source_order()[0];
+        assert_eq!(child.form(), FieldForm::Complex);
+        assert_eq!(child.effective_instruction().name, "PAGE");
+        assert_eq!(child.effective_display(), "a\u{2011}b");
+        let owner = field
+            .cached_result_owner_projection()
+            .unwrap()
+            .expect("actual complete result owner");
+        assert_eq!(owner.hyperlinks.len(), 1);
+        assert_eq!(owner.hyperlinks[0].rel_id.as_deref(), Some("rIdLink"));
+        assert_eq!(owner.revisions.len(), 1);
+        let bytes = document.to_xml().unwrap();
+        let written = std::str::from_utf8(&bytes).unwrap();
+        for retained in ["rIdLink", "HTMLCode", "DELETED", "<w:noBreakHyphen/>"] {
+            assert!(written.contains(retained), "{retained}: {written}");
+        }
+        let reopened = CT_Document::from_xml(&bytes).unwrap();
+        let reopened_field = parsed_field(reopened.body.paragraphs().next().unwrap(), 0);
+        assert_eq!(reopened_field.effective_display(), "!a\u{2011}bS");
+        assert_eq!(reopened_field.cached_fields_in_source_order().len(), 1);
+    }
+
+    #[test]
+    fn fx349_hyperlink_child_origins_rebase_independent_parent_and_revision_axes() {
+        use super::*;
+        let word = crate::namespace::W_NS;
+        let prefix = r#"<w:r><w:t>pre</w:t></w:r><w:ins w:id="1" w:author="Ada"><w:r><w:t>i1</w:t></w:r><w:r><w:t>i2</w:t></w:r></w:ins><w:del w:id="2" w:author="Ada"><w:r><w:delText>d</w:delText></w:r></w:del>"#;
+        let child = r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:bookmarkStart w:id="40" w:name="Child"/><w:r><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t></w:r><w:bookmarkEnd w:id="40"/><w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+        let xml = format!(
+            r#"<w:p xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">{prefix}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rIdLink"><w:ins w:id="3" w:author="Ada"><w:r><w:t>I</w:t></w:r></w:ins><w:del w:id="4" w:author="Ada"><w:r><w:delText>D1</w:delText></w:r><w:r><w:delText>D2</w:delText></w:r></w:del>{child}</w:hyperlink><w:r><w:t>S</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:fldSimple w:instr="REF Later"><w:r><w:t>tail</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+        assert_eq!(
+            paragraph.runs.len(),
+            3,
+            "pre, promoted outer, untouched later owner"
+        );
+        let field = parsed_field(&paragraph, 1);
+        assert_eq!(field.effective_instruction().name, "REF");
+        assert_eq!(field.effective_display(), "!Ia\u{2011}bS");
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        let child = field.cached_fields_in_source_order()[0];
+        let child_owner = child
+            .cached_result_owner_projection()
+            .unwrap()
+            .expect("child separator origin qualifies");
+        let marker_axes = child_owner
+            .bookmark_markers
+            .iter()
+            .map(|marker| {
+                (
+                    marker.id,
+                    marker.start,
+                    marker.projected_run_index(),
+                    marker.tracked_run_index(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            marker_axes,
+            [(Some(40), true, 0, 0), (Some(40), false, 1, 1)],
+            "each independent parent/child origin is subtracted exactly"
+        );
+        let owner = field.cached_result_owner_projection().unwrap().unwrap();
+        assert_eq!(owner.hyperlinks[0].rel_id.as_deref(), Some("rIdLink"));
+        assert_eq!(owner.revisions.len(), 2);
+        assert_eq!(paragraph.revisions.len(), 2);
+        let later = parsed_field(&paragraph, 2);
+        assert_eq!(later.form(), FieldForm::Simple);
+        assert_eq!(
+            later.effective_instruction().arguments,
+            [FieldArgument::Text("Later".to_owned())]
+        );
+        assert_eq!(later.effective_display(), "tail");
+        let bytes = serialized_paragraph(&paragraph);
+        for retained in ["rIdLink", "Child", "D1", "D2", "i1", "i2", "tail"] {
+            assert!(bytes.contains(retained), "{retained}: {bytes}");
+        }
+        let reopened_xml = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{bytes}</w:body></w:document>"#
+        );
+        let reopened_document = crate::document::CT_Document::from_xml(reopened_xml.as_bytes())
+            .expect("reopen emitted paragraph under its actual Word/relationship parent bindings");
+        let mut reopened_paragraphs = reopened_document.body.paragraphs();
+        let reopened = reopened_paragraphs
+            .next()
+            .expect("actual reopened paragraph");
+        assert!(
+            reopened_paragraphs.next().is_none(),
+            "exactly one emitted paragraph"
+        );
+        assert_eq!(
+            parsed_field(reopened, 1).effective_display(),
+            "!Ia\u{2011}bS"
+        );
+        assert_eq!(parsed_field(reopened, 2).effective_display(), "tail");
+    }
+
+    #[test]
+    fn fx349_hyperlink_zero_one_many_physical_runs_keep_marker_axes_and_later_owner() {
+        use super::*;
+        let word = crate::namespace::W_NS;
+        for count in [0usize, 1, 3] {
+            for with_revisions in [false, true] {
+                let prefix = r#"<w:r><w:t>pre</w:t></w:r><w:ins w:id="1" w:author="Ada"><w:r><w:t>i1</w:t></w:r><w:r><w:t>i2</w:t></w:r></w:ins><w:del w:id="2" w:author="Ada"><w:r><w:delText>d</w:delText></w:r></w:del>"#;
+                let revisions = if with_revisions {
+                    r#"<w:ins w:id="3" w:author="Ada"><w:r><w:t>I</w:t></w:r></w:ins><w:del w:id="4" w:author="Ada"><w:r><w:delText>D1</w:delText></w:r><w:r><w:delText>D2</w:delText></w:r></w:del>"#
+                } else {
+                    ""
+                };
+                let runs = "<w:r><w:t>L</w:t></w:r>".repeat(count);
+                let xml = format!(
+                    r#"<w:p xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:foreign">{prefix}<w:hyperlink r:id="link" x:keep="yes"><w:bookmarkStart w:id="50" w:name="Link"/>{revisions}{runs}<x:opaque/><w:bookmarkEnd w:id="50"/></w:hyperlink><w:bookmarkStart w:id="51" w:name="Later"/><w:fldSimple w:instr="REF Later"><w:r><w:t>tail</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="51"/></w:p>"#
+                );
+                let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+                assert_eq!(
+                    paragraph.runs.len(),
+                    count + 2,
+                    "only actual physical runs plus pre/later"
+                );
+                let inside_accepted = usize::from(with_revisions);
+                let inside_tracked = if with_revisions { 3 } else { 0 };
+                let axes = paragraph
+                    .bookmark_markers
+                    .iter()
+                    .map(|marker| {
+                        (
+                            marker.id,
+                            marker.start,
+                            marker.projected_run_index(),
+                            marker.tracked_run_index(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    axes,
+                    [
+                        (Some(50), true, 3, 4),
+                        (
+                            Some(50),
+                            false,
+                            3 + inside_accepted + count,
+                            4 + inside_tracked + count
+                        ),
+                        (
+                            Some(51),
+                            true,
+                            3 + inside_accepted + count,
+                            4 + inside_tracked + count
+                        ),
+                        (
+                            Some(51),
+                            false,
+                            4 + inside_accepted + count,
+                            5 + inside_tracked + count
+                        )
+                    ],
+                    "physical={count}/revision={with_revisions}"
+                );
+                let later = parsed_field(&paragraph, count + 1);
+                assert_eq!(later.effective_display(), "tail");
+                let output = serialized_paragraph(&paragraph);
+                for retained in [
+                    "x:keep=\"yes\"",
+                    "<x:opaque/>",
+                    "link",
+                    "Link",
+                    "Later",
+                    "tail",
+                ] {
+                    assert!(output.contains(retained), "{retained}: {output}");
+                }
+                let reopened_xml = format!(
+                    r#"<w:document xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:foreign"><w:body>{output}</w:body></w:document>"#
+                );
+                let reopened_document = crate::document::CT_Document::from_xml(reopened_xml.as_bytes())
+                    .unwrap_or_else(|error| panic!("physical={count}/revision={with_revisions}: reopen emitted paragraph with original namespaces: {error:?}"));
+                let mut reopened_paragraphs = reopened_document.body.paragraphs();
+                let reopened = reopened_paragraphs
+                    .next()
+                    .expect("actual reopened paragraph");
+                assert!(
+                    reopened_paragraphs.next().is_none(),
+                    "exactly one emitted paragraph"
+                );
+                assert_eq!(
+                    parsed_field(reopened, count + 1).effective_display(),
+                    "tail"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx349_complex_changed_scalar_replaces_only_qualified_textual_specials() {
+        use super::*;
+
+        let word = crate::namespace::W_NS;
+        let mut reached = 0;
+        for kind in ["noBreakHyphen", "softHyphen", "ptab"] {
+            for paired in [false, true] {
+                for nested in [false, true] {
+                    for scalar in ["", "current"] {
+                        let attributes = if kind == "ptab" {
+                            r#" w:alignment="left" w:relativeTo="margin" w:leader="none""#
+                        } else {
+                            ""
+                        };
+                        let special = if paired {
+                            format!("<w:{kind}{attributes}></w:{kind}>")
+                        } else {
+                            format!("<w:{kind}{attributes}/>")
+                        };
+                        let mut source_reader = Reader::from_str(&special);
+                        let start = match source_reader.read_event().unwrap() {
+                            Event::Start(start) if paired => start,
+                            Event::Empty(start) if !paired => start,
+                            other => panic!("actual special source representation: {other:?}"),
+                        };
+                        let actual_value = parse_typed_special_run_child(&start, &["w".to_owned()])
+                            .unwrap()
+                            .expect("actual supported source value before scalar assignment");
+                        match (kind, actual_value) {
+                            (
+                                "noBreakHyphen",
+                                SpecialRunValue::Character(SpecialCharacter::NoBreakHyphen),
+                            )
+                            | (
+                                "softHyphen",
+                                SpecialRunValue::Character(SpecialCharacter::SoftHyphen),
+                            ) => {}
+                            (
+                                "ptab",
+                                SpecialRunValue::Character(SpecialCharacter::PositionalTab {
+                                    alignment: ST_PTabAlignment::Left,
+                                    relative_to: ST_PTabRelativeTo::Margin,
+                                    leader: ST_PTabLeader::None,
+                                }),
+                            ) => {}
+                            _ => panic!("wrong actual supported source value"),
+                        }
+                        if paired {
+                            // This is checked empty paired source grammar, not a claim
+                            // that the existing run parser models paired specials.
+                            assert!(
+                                matches!(source_reader.read_event().unwrap(), Event::End(end) if end.name() == start.name())
+                            );
+                        }
+                        let foreign = if paired {
+                            format!("<x:{kind} x:keep=\"yes\"><x:opaque/></x:{kind}>")
+                        } else {
+                            format!("<x:{kind} x:keep=\"yes\"/>")
+                        };
+                        let old_result = format!(
+                            "<w:r><w:rPr><w:b/></w:rPr><w:t>old</w:t>{special}{foreign}<w:lastRenderedPageBreak/></w:r>"
+                        );
+                        let old_result = if nested {
+                            format!(
+                                "<w:r><w:t>prefix</w:t></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{old_result}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                            )
+                        } else {
+                            old_result
+                        };
+                        let raw = format!(
+                            "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{old_result}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                        );
+                        let wrap = |runs: &str| {
+                            format!("<w:p xmlns:w=\"{word}\" xmlns:x=\"urn:foreign\">{runs}</w:p>")
+                        };
+                        let original = CT_P::from_xml_fragment(wrap(&raw).as_bytes()).unwrap();
+                        let mut field = parsed_field(&original, 0).clone();
+                        assert_eq!(field.form(), FieldForm::Complex);
+                        let original_instruction = field.effective_instruction();
+                        assert_eq!(original_instruction.name, "REF");
+                        field.cached_result = scalar.to_owned();
+                        let work = WordOperationWork::model_field(&field).unwrap();
+                        let updated = update_complex_field_source(
+                            &field,
+                            raw.as_bytes(),
+                            &["w".to_owned()],
+                            true,
+                            false,
+                            &work,
+                            None,
+                        )
+                        .unwrap();
+                        let updated = String::from_utf8(updated).unwrap();
+                        let name =
+                            format!("{kind}/paired={paired}/nested={nested}/scalar={scalar:?}");
+                        assert!(
+                            !updated.contains(&format!("<w:{kind}")),
+                            "{name}: stale special: {updated}"
+                        );
+                        assert!(
+                            updated.contains(&foreign),
+                            "{name}: foreign source unchanged: {updated}"
+                        );
+                        assert!(
+                            updated.contains("<w:rPr><w:b/></w:rPr>"),
+                            "{name}: run formatting: {updated}"
+                        );
+                        assert!(
+                            updated.contains("<w:lastRenderedPageBreak/>"),
+                            "{name}: other kind: {updated}"
+                        );
+                        assert!(
+                            updated.contains(" REF Outer "),
+                            "{name}: instruction: {updated}"
+                        );
+                        let reopened = CT_P::from_xml_fragment(wrap(&updated).as_bytes()).unwrap();
+                        let reopened_field = parsed_field(&reopened, 0);
+                        assert_eq!(reopened_field.form(), FieldForm::Complex, "{name}");
+                        assert_eq!(
+                            reopened_field.effective_instruction(),
+                            original_instruction,
+                            "{name}"
+                        );
+                        assert_eq!(
+                            reopened_field.effective_display(),
+                            scalar,
+                            "{name}: exact current scalar"
+                        );
+                        assert_eq!(
+                            updated.matches("current").count(),
+                            usize::from(!scalar.is_empty()),
+                            "{name}: emit once"
+                        );
+                        reached += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(reached, 24);
+    }
+
+    #[test]
+    fn fx349_complex_changed_scalar_preserves_unmodelled_word_special_source() {
+        use super::*;
+        let word = crate::namespace::W_NS;
+        let mut reached = 0;
+        for retained in [
+            r#"<w:noBreakHyphen x:keep="yes"/>"#,
+            r#"<w:softHyphen w:producerFlag="1"/>"#,
+            r#"<w:ptab/>"#,
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin"/>"#,
+            r#"<w:ptab w:alignment="invalid" w:relativeTo="margin" w:leader="none"/>"#,
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none" x:keep="yes"/>"#,
+            r#"<w:noBreakHyphen><x:opaque x:keep="yes"/></w:noBreakHyphen>"#,
+            r#"<w:softHyphen><!--keep--></w:softHyphen>"#,
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none">retained</w:ptab>"#,
+            r#"<w:noBreakHyphen> </w:noBreakHyphen>"#,
+            r#"<w:softHyphen><?keep metadata?></w:softHyphen>"#,
+            r#"<w:noBreakHyphen x:keep="yes"></w:noBreakHyphen>"#,
+        ] {
+            for nested in [false, true] {
+                for scalar in ["", "current"] {
+                    let payload = format!("<w:r><w:t>old</w:t>{retained}</w:r>");
+                    let payload = if nested {
+                        format!(
+                            "<w:r><w:t>prefix</w:t></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{payload}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                        )
+                    } else {
+                        payload
+                    };
+                    let raw = format!(
+                        "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{payload}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                    );
+                    let input =
+                        format!("<w:p xmlns:w=\"{word}\" xmlns:x=\"urn:foreign\">{raw}</w:p>");
+                    let original = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+                    let mut field = parsed_field(&original, 0).clone();
+                    field.cached_result = scalar.to_owned();
+                    let work = WordOperationWork::model_field(&field).unwrap();
+                    let updated = update_complex_field_source(
+                        &field,
+                        raw.as_bytes(),
+                        &["w".to_owned()],
+                        true,
+                        false,
+                        &work,
+                        None,
+                    )
+                    .unwrap();
+                    let updated = String::from_utf8(updated).unwrap();
+                    assert!(
+                        updated.contains(retained),
+                        "nested={nested}/scalar={scalar:?}: exact opaque source lost: {updated}"
+                    );
+                    assert!(updated.contains(" REF Outer "), "{updated}");
+                    assert_eq!(
+                        updated.matches("current").count(),
+                        usize::from(!scalar.is_empty()),
+                        "emit once: {updated}"
+                    );
+                    reached += 1;
+                }
+            }
+        }
+        assert_eq!(reached, 48);
+    }
+
+    #[test]
+    fn fx349_parent_scalar_with_complex_special_child_publishes_and_reopens() {
+        use super::*;
+        use crate::document::{BodyContent, CT_Document};
+
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:fldSimple w:instr=" REF Outer "><w:r><w:t>P</w:t></w:r><w:ins w:id="4" w:author="Ada"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:ins><w:del w:id="6" w:author="Ada"><w:r><w:delText>DELETED</w:delText></w:r></w:del><w:r><w:t>S</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let original = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original_before = original.clone();
+        original.to_xml().expect("original parsed fixture persists");
+        let mut pending = original.clone();
+        {
+            let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut pending.body.content[0])
+            else {
+                panic!("actual root paragraph")
+            };
+            let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
+                panic!("actual parsed root field")
+            };
+            assert!(field.cached_result_owner_projection().unwrap().is_some());
+            assert_eq!(field.cached_fields_in_source_order().len(), 1);
+            assert_eq!(
+                field.cached_fields_in_source_order()[0].form(),
+                FieldForm::Complex
+            );
+            assert_eq!(
+                field.cached_fields_in_source_order()[0].effective_display(),
+                "a\u{2011}b"
+            );
+            field.cached_result = "\u{2011}parent".to_owned();
+            assert_eq!(field.effective_display(), "\u{2011}parent");
+        }
+        let snapshot = pending.clone();
+        let bytes = snapshot
+            .to_xml()
+            .expect("parent scalar publishes without stale child special");
+        assert_eq!(pending.to_xml().unwrap(), bytes);
+        assert_eq!(
+            pending, snapshot,
+            "serializer does not publish into pending model"
+        );
+        assert_eq!(original, original_before);
+        let reopened = CT_Document::from_xml(&bytes).unwrap();
+        assert_eq!(
+            reopened.body.paragraphs().next().unwrap().accepted_text(),
+            "\u{2011}parent"
+        );
+        assert_eq!(
+            reopened.to_xml().unwrap(),
+            bytes,
+            "stable reopened publication"
+        );
+    }
+
     #[test]
     fn mapped_final_writer_matches_vec_and_never_exempts_nested_records() {
         use super::*;
@@ -47193,6 +47769,237 @@ mod tests {
     }
 
     #[test]
+    fn fx349_ordered_scalar_override_removes_only_the_three_textual_specials() {
+        let specials = r#"<w:noBreakHyphen/><w:softHyphen/><w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#;
+        let opaque = r#"<x:keep xmlns:x="urn:producer" x:value='exact &amp; retained'/>"#;
+        for (name, result, expected) in [
+            (
+                "special-only anchor",
+                format!(
+                    "<w:r><w:rPr><w:b/></w:rPr>{specials}<w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/>{opaque}</w:r>"
+                ),
+                "\u{2011}\u{00ad}\t",
+            ),
+            (
+                "mixed text",
+                format!(
+                    "<w:r><w:rPr><w:b/></w:rPr><w:t>a</w:t>{specials}<w:t>b</w:t><w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/>{opaque}</w:r>"
+                ),
+                "a\u{2011}\u{00ad}\tb",
+            ),
+            (
+                "separate result runs",
+                format!(
+                    "<w:r><w:rPr><w:b/></w:rPr><w:noBreakHyphen/><w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/>{opaque}</w:r><w:r><w:softHyphen/></w:r><w:r><w:ptab w:alignment=\"left\" w:relativeTo=\"margin\" w:leader=\"none\"/></w:r>"
+                ),
+                "\u{2011}\u{00ad}\t",
+            ),
+        ] {
+            let source = format!(
+                r#"<w:fldSimple w:instr=" PAGE "><w:bookmarkStart w:id="5" w:name="Keep"/><w:ins w:id="4" w:author="Ada">{result}</w:ins><w:del w:id="6" w:author="Ada"><w:r><w:delText>gone</w:delText></w:r></w:del><w:bookmarkEnd w:id="5"/></w:fldSimple>"#
+            );
+            let original = parse_paragraph(&source);
+            assert_eq!(
+                parsed_field(&original, 0).cached_result,
+                expected,
+                "{name}: admitted accepted result"
+            );
+            assert!(
+                parsed_field(&original, 0)
+                    .cached_result_owner_projection()
+                    .unwrap()
+                    .is_some()
+            );
+            let original_bytes = serialized_paragraph(&original);
+            for requested in ["current", "", "literal\u{2011}current"] {
+                let mut changed = original.clone();
+                let RunContent::Field(field) = &mut changed.runs[0].content[0] else {
+                    panic!("actual parsed field")
+                };
+                field.cached_result = requested.to_owned();
+                field.normalize_cached_result_owner().unwrap();
+                assert_eq!(field.cached_result, requested, "{name}");
+                assert_eq!(field.effective_display(), requested, "{name}");
+                let owner = field.cached_result_owner_projection().unwrap().unwrap();
+                let content = owner
+                    .accepted_run_paths()
+                    .iter()
+                    .filter_map(|path| owner.accepted_run(path))
+                    .flat_map(|run| &run.content)
+                    .collect::<Vec<_>>();
+                assert!(
+                    !content.iter().any(|content| matches!(
+                        content,
+                        RunContent::SpecialCharacter(
+                            SpecialCharacter::NoBreakHyphen
+                                | SpecialCharacter::SoftHyphen
+                                | SpecialCharacter::PositionalTab { .. }
+                        )
+                    )),
+                    "{name}: no stale textual special"
+                );
+                assert_eq!(
+                    content
+                        .iter()
+                        .filter(|content| matches!(content, RunContent::Symbol { .. }))
+                        .count(),
+                    1,
+                    "{name}: unrelated symbol survives"
+                );
+                assert!(
+                    owner
+                        .accepted_run_paths()
+                        .iter()
+                        .filter_map(|path| owner.accepted_run(path))
+                        .any(|run| run
+                            .properties
+                            .as_ref()
+                            .is_some_and(|properties| properties.bold == Some(true))),
+                    "{name}: properties survive"
+                );
+                let output = serialized_paragraph(&changed);
+                assert!(
+                    output.contains(opaque),
+                    "{name}: exact opaque producer bytes"
+                );
+                assert!(
+                    output.contains("bookmarkStart") && output.contains("bookmarkEnd"),
+                    "{name}: markers survive"
+                );
+                assert!(
+                    output.contains("gone"),
+                    "{name}: deletion source remains preserved"
+                );
+                let reopened = parse_paragraph(
+                    output
+                        .strip_prefix("<w:p>")
+                        .unwrap()
+                        .strip_suffix("</w:p>")
+                        .unwrap(),
+                );
+                assert_eq!(
+                    parsed_field(&reopened, 0).cached_result,
+                    requested,
+                    "{name}: reopened scalar"
+                );
+                assert_eq!(
+                    serialized_paragraph(&original),
+                    original_bytes,
+                    "{name}: original remains unchanged"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx349_field_only_special_projection_keeps_source_and_ordinary_runs() {
+        let mut failures = Vec::new();
+        for (name, middle, character, literal) in [
+            ("no-break", "<w:noBreakHyphen/>", '\u{2011}', false),
+            ("soft", "<w:softHyphen/>", '\u{00ad}', false),
+            (
+                "positional-tab",
+                r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
+                '\t',
+                false,
+            ),
+            ("literal-no-break", "<w:t>\u{2011}</w:t>", '\u{2011}', true),
+            ("literal-soft", "<w:t>\u{00ad}</w:t>", '\u{00ad}', true),
+            (
+                "literal-tab",
+                "<w:t xml:space=\"preserve\">\t</w:t>",
+                '\t',
+                true,
+            ),
+        ] {
+            for form in [FieldForm::Simple, FieldForm::Complex] {
+                let result = format!("<w:r><w:t>a</w:t>{middle}<w:t>b</w:t></w:r>");
+                let source = match form {
+                    FieldForm::Simple => {
+                        format!(r#"<w:fldSimple w:instr=" PAGE ">{result}</w:fldSimple>"#)
+                    }
+                    FieldForm::Complex => format!(
+                        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                    ),
+                };
+                let paragraph = parse_paragraph(&source);
+                let before = serialized_paragraph(&paragraph);
+                assert_eq!(before, format!("<w:p>{source}</w:p>"));
+                let field = parsed_field(&paragraph, 0);
+                assert_eq!(field.instruction.name, "PAGE");
+                assert_eq!(field.is_parsed_complex(), form == FieldForm::Complex);
+                let physical = field
+                    .cached_result_physical_runs()
+                    .expect("admitted field retains its actual physical result");
+                let payload = physical
+                    .iter()
+                    .flat_map(|run| &run.content)
+                    .collect::<Vec<_>>();
+                assert_eq!(payload.len(), 3, "{name} {form:?}: {payload:?}");
+                assert!(
+                    match name {
+                        "no-break" => matches!(
+                            payload[1],
+                            RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen)
+                        ),
+                        "soft" => matches!(
+                            payload[1],
+                            RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen)
+                        ),
+                        "positional-tab" => matches!(
+                            payload[1],
+                            RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. })
+                        ),
+                        "literal-no-break" | "literal-soft" | "literal-tab" =>
+                            matches!(payload[1], RunContent::Text(text) if text.text == character.to_string()),
+                        _ => unreachable!(),
+                    },
+                    "{name} {form:?}: actual source kind"
+                );
+                let expected = format!("a{character}b");
+                let ordinary = if literal { expected.as_str() } else { "ab" };
+                assert_eq!(
+                    physical.iter().map(CT_R::text).collect::<String>(),
+                    ordinary
+                );
+                assert_eq!(parse_paragraph(&result).text(), ordinary);
+                let actual_segments = field
+                    .effective_display_field_segments()
+                    .iter()
+                    .map(|(text, _, _)| text.as_ref())
+                    .collect::<String>();
+                let actual_effective = field.effective_display();
+                if field.cached_result_runs().is_some() == literal {
+                    failures.push(format!(
+                        "{name} {form:?}: typed route must distinguish actual special from plain literal"
+                    ));
+                }
+                for (observer, actual) in [
+                    ("cache", field.cached_result.as_str()),
+                    ("effective", actual_effective.as_ref()),
+                    ("segments", actual_segments.as_str()),
+                ] {
+                    if actual != expected {
+                        failures.push(format!(
+                            "{name} {form:?} {observer}: expected {expected:?}, got {actual:?}"
+                        ));
+                    }
+                }
+                if form == FieldForm::Complex && paragraph.text() != expected {
+                    failures.push(format!("{name} {form:?} paragraph: {:?}", paragraph.text()));
+                }
+                let mut scalar = field.clone();
+                scalar.cached_result = "current".into();
+                assert_eq!(scalar.effective_display(), "current");
+                assert!(scalar.cached_result_runs().is_none());
+                assert_eq!(serialized_paragraph(&paragraph), before);
+                assert_eq!(parse_paragraph(&source), paragraph);
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
     fn visibility_parsed_nontext_field_results_keep_owned_order_and_current_cache() {
         let mut failures = Vec::new();
         for (name, result, expected_cache) in [
@@ -47200,11 +48007,11 @@ mod tests {
             ("break", "<w:br/>", "\n"),
             ("symbol", r#"<w:sym w:font="Wingdings" w:char="F0FC"/>"#, ""),
             ("cr", "<w:cr/>", "\n"),
-            ("no-break-hyphen", "<w:noBreakHyphen/>", ""),
+            ("no-break-hyphen", "<w:noBreakHyphen/>", "\u{2011}"),
             (
                 "positional-tab",
                 r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
-                "",
+                "\t",
             ),
         ] {
             for form in [FieldForm::Simple, FieldForm::Complex] {
@@ -47332,8 +48139,8 @@ mod tests {
         ] {
             let paragraph = parse_paragraph(source);
             let field = parsed_field(&paragraph, 0);
-            assert_eq!(field.cached_result, "");
-            assert!(field.cached_result_runs().is_none());
+            assert_eq!(field.cached_result, "\u{00ad}");
+            assert!(field.cached_result_runs().is_some());
             assert_eq!(
                 serialized_paragraph(&paragraph),
                 format!("<w:p>{source}</w:p>")

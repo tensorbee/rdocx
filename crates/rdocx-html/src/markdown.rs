@@ -755,8 +755,29 @@ fn collect_paragraph_text(
     boundaries: &[usize],
     opens: bool,
 ) -> String {
+    let segments =
+        collect_paragraph_segments(para, styles, hyperlink_urls, images, boundaries, None);
     let mut out = String::new();
+    for (link, pieces) in &segments {
+        push_inline(&mut out, pieces, *link, opens);
+    }
+    out
+}
 
+type MarkedPieces = Vec<(String, Marks)>;
+
+fn collect_paragraph_segments<'a>(
+    para: &CT_P,
+    styles: &CT_Styles,
+    hyperlink_urls: &'a HashMap<String, String>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
+    boundaries: &[usize],
+    prepared_context: Option<(Marks, &str)>,
+) -> Vec<(Option<&'a str>, MarkedPieces)> {
+    let (inherited, outer_following, prepared_fields) = prepared_context
+        .map_or((Marks::default(), "", false), |(marks, following)| {
+            (marks, following, true)
+        });
     // The runs the text readers read, those of content controls, tracked
     // insertions, smart tags and custom XML included, deleted ones left out.
     let (view, projected_boundaries) = para.accepted_view_with_field_owners();
@@ -791,36 +812,44 @@ fn collect_paragraph_text(
             let (_, pieces) = segments.last_mut().expect("segments is never empty");
             pieces.push((String::new(), Marks::default()));
         }
-        let in_link = hyperlink_map.get(&run_idx).copied();
-        let (current_link, pieces) = segments.last().expect("segments is never empty");
-        if in_link != *current_link {
-            if current_link.is_some() && pieces.iter().all(|(text, _)| text.is_empty()) {
-                segments.pop();
-            }
-            match segments.last_mut() {
-                Some((link, pieces)) if *link == in_link => {
-                    pieces.push((String::new(), Marks::default()));
-                }
-                _ => segments.push((in_link, Vec::new())),
-            }
-        }
-        let (_, pieces) = segments.last_mut().expect("segments is never empty");
         // A reference may continue into the runs after this one.
         let following = if run_has_ampersand(run) {
             reference_ahead(
                 para.runs[run_idx + 1..].iter().flat_map(|run| &run.content),
-                "",
+                outer_following,
             )
         } else {
             String::new()
         };
-        collect_run_pieces(run, styles, images, pieces, &following);
+        let outer_link = hyperlink_map.get(&run_idx).copied();
+        let collected = collect_run_segments(
+            run,
+            styles,
+            hyperlink_urls,
+            images,
+            &following,
+            inherited,
+            prepared_fields,
+        );
+        for (field_link, mut collected_pieces) in collected {
+            let in_link = outer_link.or(field_link);
+            let (current_link, pieces) = segments.last().expect("segments is never empty");
+            if in_link != *current_link {
+                if current_link.is_some() && pieces.iter().all(|(text, _)| text.is_empty()) {
+                    segments.pop();
+                }
+                match segments.last_mut() {
+                    Some((link, pieces)) if *link == in_link => {
+                        pieces.push((String::new(), Marks::default()));
+                    }
+                    _ => segments.push((in_link, Vec::new())),
+                }
+            }
+            let (_, pieces) = segments.last_mut().expect("segments is never empty");
+            pieces.append(&mut collected_pieces);
+        }
     }
-    for (link, pieces) in &segments {
-        push_inline(&mut out, pieces, *link, opens);
-    }
-
-    out
+    segments
 }
 
 /// Append formatted pieces to `out`, as the text of a link when `link` is set.
@@ -1018,13 +1047,7 @@ fn push_escaped_text(out: &mut String, text: &str, following: &str) {
 fn reference_text(content: &RunContent) -> Cow<'_, str> {
     match content {
         RunContent::Text(text) | RunContent::DeletedText(text) => Cow::Borrowed(&text.text),
-        RunContent::Field(field) => Cow::Owned(
-            field
-                .cached_display_segments()
-                .into_iter()
-                .map(|(text, _)| text)
-                .collect(),
-        ),
+        RunContent::Field(field) => field.effective_display(),
         RunContent::Tab | RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => {
             Cow::Borrowed("\t")
         }
@@ -1063,16 +1086,225 @@ fn run_has_ampersand(run: &CT_R) -> bool {
 
 /// Collect the text of a single run as formatted pieces. `following` is the
 /// text of the paragraph's later runs, as far as a reference can reach.
+fn collect_run_segments<'a>(
+    run: &CT_R,
+    styles: &CT_Styles,
+    hyperlink_urls: &'a HashMap<String, String>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
+    following: &str,
+    inherited: Marks,
+    prepared_fields: bool,
+) -> Vec<(Option<&'a str>, MarkedPieces)> {
+    if !run
+        .content
+        .iter()
+        .any(|content| matches!(content, RunContent::Field(_)))
+    {
+        let mut pieces = Vec::new();
+        if prepared_fields
+            && run
+                .content
+                .iter()
+                .any(|content| matches!(content, RunContent::DeletedText(_)))
+        {
+            let mut accepted = CT_R::new("");
+            accepted.properties = run.properties.clone();
+            accepted.content = run
+                .content
+                .iter()
+                .filter(|content| !matches!(content, RunContent::DeletedText(_)))
+                .cloned()
+                .collect();
+            collect_run_pieces(&accepted, styles, images, &mut pieces, following, inherited);
+        } else {
+            collect_run_pieces(run, styles, images, &mut pieces, following, inherited);
+        }
+        return vec![(None, pieces)];
+    }
+    let marks = Marks {
+        code: inherited.code || is_code(run.properties.as_ref(), styles),
+        ..inherited.overlay(run.properties.as_ref())
+    };
+    let mut segments = vec![(None, vec![(String::new(), Marks::default())])];
+    for (index, content) in run.content.iter().enumerate() {
+        if prepared_fields && matches!(content, RunContent::DeletedText(_)) {
+            continue;
+        }
+        let ahead = reference_ahead(run.content[index + 1..].iter(), following);
+        if let RunContent::Field(field) = content {
+            let prepared = (!prepared_fields)
+                .then(|| crate::emitter::prepare_field_display(field))
+                .flatten();
+            let selected = if prepared_fields {
+                Some(field)
+            } else {
+                prepared.as_ref()
+            };
+            let mut current = collect_field_segments(
+                field,
+                selected,
+                styles,
+                hyperlink_urls,
+                images,
+                &ahead,
+                marks,
+            );
+            segments.append(&mut current);
+            segments.push((None, vec![(String::new(), Marks::default())]));
+        } else {
+            let mut leaf = CT_R::new("");
+            leaf.properties = run.properties.clone();
+            leaf.content = vec![content.clone()];
+            let mut pieces = Vec::new();
+            collect_run_pieces(&leaf, styles, images, &mut pieces, &ahead, inherited);
+            segments.push((None, pieces));
+        }
+    }
+    segments
+}
+
+fn collect_field_segments<'a>(
+    original: &rdocx_oxml::text::Field,
+    prepared: Option<&rdocx_oxml::text::Field>,
+    styles: &CT_Styles,
+    hyperlink_urls: &'a HashMap<String, String>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
+    following: &str,
+    marks: Marks,
+) -> Vec<(Option<&'a str>, MarkedPieces)> {
+    if let Some(field) = prepared {
+        match field.cached_result_owner_projection() {
+            Ok(Some(owner)) => {
+                return collect_paragraph_segments(
+                    &owner,
+                    styles,
+                    hyperlink_urls,
+                    images,
+                    &[],
+                    Some((marks, following)),
+                );
+            }
+            Ok(None) if field.cached_result == field.effective_display() => {
+                if let Some(runs) = field.cached_result_runs() {
+                    let mut segments = Vec::new();
+                    for (index, run) in runs.iter().enumerate() {
+                        let ahead = reference_ahead(
+                            runs[index + 1..].iter().flat_map(|run| &run.content),
+                            following,
+                        );
+                        segments.append(&mut collect_run_segments(
+                            run,
+                            styles,
+                            hyperlink_urls,
+                            images,
+                            &ahead,
+                            marks,
+                            true,
+                        ));
+                    }
+                    return segments;
+                }
+            }
+            Ok(None) | Err(_) => {}
+        }
+    }
+    let mut pieces = vec![(String::new(), Marks::default())];
+    append_scalar_field_pieces(original, styles, &mut pieces, following, marks);
+    vec![(None, pieces)]
+}
+
+fn append_scalar_field_pieces(
+    field: &rdocx_oxml::text::Field,
+    styles: &CT_Styles,
+    pieces: &mut Vec<(String, Marks)>,
+    following: &str,
+    marks: Marks,
+) {
+    let segments = field
+        .effective_display_field_segments()
+        .into_iter()
+        .map(|(text, properties, _)| (text, properties))
+        .collect::<Vec<_>>();
+    for (segment, (text, properties)) in segments.iter().enumerate() {
+        let field_marks = marks.overlay(*properties);
+        // A result run in the code style stays code, as it does
+        // in a simple field.
+        if marks.code || is_code(*properties, styles) {
+            push_piece(
+                pieces,
+                &code_text(text),
+                Marks {
+                    code: true,
+                    ..field_marks
+                },
+            );
+            continue;
+        }
+        // A reference from the segment's last `&` may continue
+        // into its later segments and the content after the
+        // field. It reads letters, digits and `#` up to one other
+        // character, so the later text is gathered only that far.
+        let last = text.rfind('&');
+        let mut ahead = String::new();
+        if last.is_some() {
+            let mut ended = false;
+            for (later, _) in &segments[segment + 1..] {
+                ahead.push_str(later);
+                ended = later.contains(|character: char| {
+                    !character.is_ascii_alphanumeric() && character != '#'
+                });
+                if ended {
+                    break;
+                }
+            }
+            if !ended {
+                ahead.push_str(following);
+            }
+        }
+        let mut display = String::new();
+        for (at, character) in text.char_indices() {
+            match character {
+                '\t' => display.push('\t'),
+                '\n' | '\u{000b}' => {
+                    push_piece(pieces, &std::mem::take(&mut display), field_marks);
+                    pieces.push((String::new(), Marks::default()));
+                    pieces.push((LINE_BREAK.to_owned(), Marks::default()));
+                    pieces.push((String::new(), Marks::default()));
+                }
+                '\u{000c}' => {
+                    push_piece(pieces, &std::mem::take(&mut display), field_marks);
+                    pieces.push((String::new(), Marks::default()));
+                    pieces.push((PAGE_BREAK.to_owned(), Marks::default()));
+                    pieces.push((String::new(), Marks::default()));
+                }
+                '&' if Some(at) == last => {
+                    push_escaped(&mut display, '&', &format!("{}{ahead}", &text[at + 1..]))
+                }
+                character => {
+                    push_escaped(&mut display, character, &text[at + character.len_utf8()..])
+                }
+            }
+        }
+        push_piece(pieces, &display, field_marks);
+    }
+    pieces.push((String::new(), Marks::default()));
+}
+
 fn collect_run_pieces(
     run: &CT_R,
     styles: &CT_Styles,
     images: &mut crate::emitter::InlineImageEncoding<'_>,
     pieces: &mut Vec<(String, Marks)>,
     following: &str,
+    inherited: Marks,
 ) {
-    let marks = Marks::from_rpr(run.properties.as_ref());
+    let marks = if inherited == Marks::default() {
+        Marks::from_rpr(run.properties.as_ref())
+    } else {
+        inherited.overlay(run.properties.as_ref())
+    };
     let mut raw = String::new();
-    if is_code(run.properties.as_ref(), styles) {
+    if inherited.code || is_code(run.properties.as_ref(), styles) {
         for content in &run.content {
             match content {
                 RunContent::Text(text) | RunContent::DeletedText(text) => raw.push_str(&text.text),
@@ -1152,77 +1384,8 @@ fn collect_run_pieces(
             RunContent::Field(field) => {
                 push_piece(pieces, &std::mem::take(&mut raw), marks);
                 pieces.push((String::new(), Marks::default()));
-                let segments = field.cached_display_segments();
-                for (segment, (text, properties)) in segments.iter().enumerate() {
-                    let field_marks = marks.overlay(*properties);
-                    // A result run in the code style stays code, as it does
-                    // in a simple field.
-                    if is_code(*properties, styles) {
-                        push_piece(
-                            pieces,
-                            &code_text(text),
-                            Marks {
-                                code: true,
-                                ..field_marks
-                            },
-                        );
-                        continue;
-                    }
-                    // A reference from the segment's last `&` may continue
-                    // into its later segments and the content after the
-                    // field. It reads letters, digits and `#` up to one other
-                    // character, so the later text is gathered only that far.
-                    let last = text.rfind('&');
-                    let mut ahead = String::new();
-                    if last.is_some() {
-                        let mut ended = false;
-                        for (later, _) in &segments[segment + 1..] {
-                            ahead.push_str(later);
-                            ended = later.contains(|character: char| {
-                                !character.is_ascii_alphanumeric() && character != '#'
-                            });
-                            if ended {
-                                break;
-                            }
-                        }
-                        if !ended {
-                            ahead.push_str(&reference_ahead(
-                                run.content[index + 1..].iter(),
-                                following,
-                            ));
-                        }
-                    }
-                    let mut display = String::new();
-                    for (at, character) in text.char_indices() {
-                        match character {
-                            '\t' => display.push('\t'),
-                            '\n' | '\u{000b}' => {
-                                push_piece(pieces, &std::mem::take(&mut display), field_marks);
-                                pieces.push((String::new(), Marks::default()));
-                                pieces.push((LINE_BREAK.to_owned(), Marks::default()));
-                                pieces.push((String::new(), Marks::default()));
-                            }
-                            '\u{000c}' => {
-                                push_piece(pieces, &std::mem::take(&mut display), field_marks);
-                                pieces.push((String::new(), Marks::default()));
-                                pieces.push((PAGE_BREAK.to_owned(), Marks::default()));
-                                pieces.push((String::new(), Marks::default()));
-                            }
-                            '&' if Some(at) == last => push_escaped(
-                                &mut display,
-                                '&',
-                                &format!("{}{ahead}", &text[at + 1..]),
-                            ),
-                            character => push_escaped(
-                                &mut display,
-                                character,
-                                &text[at + character.len_utf8()..],
-                            ),
-                        }
-                    }
-                    push_piece(pieces, &display, field_marks);
-                }
-                pieces.push((String::new(), Marks::default()));
+                let ahead = reference_ahead(run.content[index + 1..].iter(), following);
+                append_scalar_field_pieces(field, styles, pieces, &ahead, marks);
             }
             RunContent::SpecialCharacter(character) => match character {
                 SpecialCharacter::CarriageReturn => {

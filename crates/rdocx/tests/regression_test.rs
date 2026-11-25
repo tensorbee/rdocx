@@ -407267,11 +407267,6 @@ fn markdown_adjacent_code_runs_read_as_written() {
             for (second, second_text, second_code) in special {
                 for second_marks in [PLAIN, BOLD] {
                     for (index, separator) in around.iter().enumerate() {
-                        // A complex field's display drops a no-break hyphen
-                        // before the writer sees it (Q-F337-4).
-                        if index == 2 && second.contains("noBreakHyphen") {
-                            continue;
-                        }
                         let one = content_run(first, first_code, first_marks);
                         let two = content_run(second, second_code, second_marks);
                         let xml = match index {
@@ -407314,6 +407309,12 @@ fn markdown_adjacent_code_runs_read_as_written() {
             PLAIN,
         )),
         vec![('a', PLAIN, true), ('b', PLAIN, true)],
+    );
+
+    assert_eq!(
+        cases.len(),
+        4642,
+        "original4618 plus restored24 expectations"
     );
 
     let mut package =
@@ -407418,6 +407419,505 @@ fn markdown_adjacent_code_runs_read_as_written() {
 /// F-X337: whitespace-blind reader sweeps do not prove a positional tab.
 /// Keep exact written characters in code, with literal-text controls so a
 /// future field projection repair cannot normalize a literal no-break hyphen.
+#[test]
+fn fx349_native_held_field_readers_and_ordinary_run_offsets_keep_their_contracts() {
+    let middle = r#"<w:noBreakHyphen/><w:softHyphen/><w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#;
+    let result = format!("<w:r><w:t>a</w:t>{middle}<w:t>b</w:t></w:r>");
+    let complex = format!(
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+    );
+    let simple = format!(r#"<w:fldSimple w:instr=" PAGE ">{result}</w:fldSimple>"#);
+    let mut seed = Document::new();
+    let relationship = seed.add_hyperlink_relationship("https://example.com/");
+    let paragraphs = format!(
+        "<w:p>{result}</w:p><w:p>{complex}</w:p><w:p>{simple}</w:p><w:p><w:hyperlink r:id=\"{relationship}\">{result}</w:hyperlink></w:p><w:p><w:r><w:t>a\u{2011}b</w:t></w:r></w:p>"
+    );
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let xml = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let end = xml.find("<w:sectPr").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{paragraphs}{}", &xml[..start], &xml[end..]).into_bytes(),
+    );
+    let mut fixture = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut fixture).unwrap();
+    let mut document = Document::from_bytes(fixture.get_ref()).unwrap();
+    assert_eq!(document.paragraph_count(), 5);
+    let field_text = "a\u{2011}\u{00ad}\tb";
+    let expected_document_text = format!("ab\n{field_text}\n{field_text}\nab\na\u{2011}b\n");
+    assert_eq!(document.text(), expected_document_text);
+    {
+        let ordinary = document.paragraph(0).unwrap();
+        assert_eq!(ordinary.run(0).unwrap().text(), "ab");
+        let linked = document.paragraph(3).unwrap();
+        let hyperlink = linked
+            .items()
+            .find_map(|item| match item {
+                ParagraphItemRef::Hyperlink(link) => Some(link),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(hyperlink.text(), "ab");
+        assert_eq!(hyperlink.relationship_id(), Some(relationship.as_str()));
+        let complex = document.paragraph(1).unwrap();
+        let runs = complex.runs().collect::<Vec<_>>();
+        assert_eq!(
+            runs.iter().map(RunRef::text).collect::<String>(),
+            field_text
+        );
+        let held = runs
+            .iter()
+            .flat_map(|run| run.items())
+            .find_map(|item| match item {
+                RunItemRef::Field(field) => Some(field),
+                _ => None,
+            })
+            .unwrap();
+        let held_segments = held.cached_display_segments();
+        assert_eq!(held.cached_result(), field_text);
+        assert_eq!(
+            held_segments
+                .iter()
+                .map(|segment| segment.text())
+                .collect::<String>(),
+            field_text
+        );
+        let before = document.to_bytes_as(WordPackageClass::Document).unwrap();
+        let html = document.to_html_fragment();
+        assert_eq!(html.lines().nth(1), Some("<p>a&#8209;&shy;&emsp;b</p>"));
+        assert_eq!(html.lines().nth(2), Some("<p>a&#8209;&shy;&emsp;b</p>"));
+        assert_eq!(document.to_html_fragment_with_diagnostics().0, html);
+        let markdown = document.to_markdown();
+        assert_eq!(markdown.split("\n\n").nth(1), Some(field_text));
+        assert_eq!(markdown.split("\n\n").nth(2), Some(field_text));
+        assert_eq!(document.to_markdown_with_diagnostics().0, markdown);
+        assert_eq!(
+            held.cached_result(),
+            field_text,
+            "held FieldRef after immutable exporters and save"
+        );
+        assert_eq!(
+            held_segments
+                .iter()
+                .map(|segment| segment.text())
+                .collect::<String>(),
+            field_text
+        );
+        let fresh = document.paragraph(1).unwrap();
+        let fresh_runs = fresh.runs().collect::<Vec<_>>();
+        let fresh_field = fresh_runs
+            .iter()
+            .flat_map(|run| run.items())
+            .find_map(|item| match item {
+                RunItemRef::Field(field) => Some(field),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(fresh_field.cached_result(), held.cached_result());
+        assert_eq!(
+            document.to_bytes_as(WordPackageClass::Document).unwrap(),
+            before
+        );
+    }
+    // The same real field cache reaches the declared flat-text exporters.
+    document.paragraph_mut(1).unwrap().set_style("Heading1");
+    let rtf = document.to_rtf_bytes().unwrap();
+    let raw_rtf = String::from_utf8_lossy(&rtf.bytes);
+    assert!(raw_rtf.contains(r"\u8209?") && raw_rtf.contains(r"\u173?"));
+    let rtf_read = Document::from_rtf_bytes(&rtf.bytes).unwrap();
+    assert_eq!(rtf_read.document.paragraph(1).unwrap().text(), field_text);
+    // Source-only Q894 candidate: the independent F349/F396 contract must
+    // adopt this evidence split before execution. Import preservation stays OPEN.
+    let simple_begin = "F349_RTF_SIMPLE_BEGIN";
+    let simple_end = "F349_RTF_SIMPLE_END";
+    let marked_simple = format!(
+        "<w:p><w:r><w:t>{simple_begin}</w:t></w:r>{simple}<w:r><w:t>{simple_end}</w:t></w:r></w:p>"
+    );
+    let mut simple_seed = Document::new();
+    let mut simple_package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(simple_seed.to_bytes().unwrap()))
+            .unwrap();
+    let simple_xml = String::from_utf8(
+        simple_package
+            .get_part("/word/document.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let simple_start = simple_xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let simple_finish = simple_xml.find("<w:sectPr").unwrap();
+    let marked_xml = format!(
+        "{}{marked_simple}{}",
+        &simple_xml[..simple_start],
+        &simple_xml[simple_finish..]
+    );
+    assert_eq!(marked_xml.matches("<w:fldSimple").count(), 1);
+    simple_package.set_part("/word/document.xml", marked_xml.into_bytes());
+    let mut simple_fixture = std::io::Cursor::new(Vec::new());
+    simple_package.write_to(&mut simple_fixture).unwrap();
+    let simple_document = Document::from_bytes(simple_fixture.get_ref()).unwrap();
+    let simple_expected = format!("{simple_begin}{field_text}{simple_end}");
+    assert_eq!(simple_document.paragraph_count(), 1);
+    assert_eq!(
+        simple_document.paragraph(0).unwrap().text(),
+        simple_expected
+    );
+    let simple_export = simple_document.to_rtf_bytes().unwrap();
+    let simple_raw = String::from_utf8_lossy(&simple_export.bytes);
+    let simple_local = simple_raw
+        .split_once(simple_begin)
+        .unwrap()
+        .1
+        .split_once(simple_end)
+        .unwrap()
+        .0;
+    assert!(
+        simple_local.contains(r"\_")
+            && simple_local.contains(r"\-")
+            && simple_local.contains(r"\tab "),
+        "all three actual Simple controls must be present within its unique paragraph: {simple_local:?}"
+    );
+    let simple_import = Document::from_rtf_bytes(&simple_export.bytes).unwrap();
+    let simple_observed = simple_import.document.paragraph(0).unwrap().text();
+    assert!(simple_observed.starts_with(simple_begin) && simple_observed.ends_with(simple_end));
+    let import_report = serde_json::json!({
+        "open_owner": "F-X396",
+        "preservation_obligation_remains_open": true,
+        "expected_all_characters": simple_expected,
+        "actual_import_text": simple_observed,
+        "observed_preserves_all_characters": simple_observed == simple_expected,
+        "simple_paragraph_emitted_fragment": simple_local,
+        "export_diagnostics": simple_export.diagnostics.iter().map(|diagnostic| serde_json::json!({"offset":diagnostic.offset,"destination":diagnostic.destination,"message":diagnostic.message})).collect::<Vec<_>>(),
+        "import_diagnostics": simple_import.diagnostics.iter().map(|diagnostic| serde_json::json!({"offset":diagnostic.offset,"destination":diagnostic.destination,"message":diagnostic.message})).collect::<Vec<_>>()
+    });
+    println!("F349_F396_IMPORT_OBSERVATION {import_report}");
+    if let Some(directory) = std::env::var_os("F349_RTF_CAPTURE_DIR") {
+        let directory = std::path::Path::new(&directory);
+        std::fs::create_dir_all(directory).unwrap();
+        let files = [
+            ("simple-input.docx", simple_fixture.get_ref().clone()),
+            ("simple-export.rtf", simple_export.bytes.clone()),
+            ("original-mixed-export.rtf", rtf.bytes.clone()),
+            (
+                "simple-import-observation.json",
+                serde_json::to_vec_pretty(&import_report).unwrap(),
+            ),
+        ];
+        for (name, bytes) in files {
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(directory.join(name))
+                .unwrap();
+            std::io::Write::write_all(&mut file, &bytes).unwrap();
+        }
+    }
+    let archive_text = |bytes: &[u8], name: &str| {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name(name).unwrap(), &mut text).unwrap();
+        text
+    };
+    let epub = document.to_epub_bytes().unwrap();
+    let navigation = archive_text(&epub.bytes, "EPUB/nav.xhtml");
+    assert!(
+        navigation.contains(field_text),
+        "exact field characters in actual heading label: {navigation}"
+    );
+    let odt = document.to_odt_bytes().unwrap();
+    let odf = archive_text(&odt.bytes, "content.xml");
+    assert!(odf.contains('\u{2011}') && odf.contains('\u{00ad}') && odf.contains("<text:tab/>"));
+    let odt_read = Document::from_odt_bytes(&odt.bytes).unwrap();
+    assert_eq!(odt_read.document.paragraph(1).unwrap().text(), field_text);
+    assert_eq!(odt_read.document.paragraph(2).unwrap().text(), field_text);
+    assert_eq!(document.text(), expected_document_text);
+    {
+        let mut paragraph = document.paragraph_mut(0).unwrap();
+        let run = paragraph.run_mut(0).unwrap();
+        assert_eq!(
+            run.text(),
+            "ab",
+            "ordinary mutable Run retains legacy text policy"
+        );
+    }
+    assert_eq!(document.split_run(0, 0, 1).unwrap(), 1);
+    {
+        let paragraph = document.paragraph(0).unwrap();
+        let runs = paragraph.runs().collect::<Vec<_>>();
+        assert_eq!(
+            runs.iter().map(RunRef::text).collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+        assert_eq!(
+            runs.iter()
+                .flat_map(|run| run.items())
+                .filter(|item| matches!(item, RunItemRef::SpecialCharacter(_)))
+                .count(),
+            3
+        );
+    }
+    assert_eq!(document.split_run(4, 0, 2).unwrap(), 1);
+    assert_eq!(
+        document
+            .paragraph(4)
+            .unwrap()
+            .runs()
+            .map(|run| run.text())
+            .collect::<Vec<_>>(),
+        vec!["a\u{2011}", "b"]
+    );
+    assert_eq!(document.text(), expected_document_text);
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(reopened.text(), expected_document_text);
+    assert_eq!(reopened.paragraph(1).unwrap().text(), field_text);
+    assert_eq!(reopened.paragraph(2).unwrap().text(), field_text);
+}
+
+#[test]
+fn fx349_native_field_special_text_and_soft_only_visibility() {
+    let mut cases = Vec::new();
+    for (name, middle, expected) in [
+        ("no-break", "<w:noBreakHyphen/>", "a\u{2011}b"),
+        ("soft", "<w:softHyphen/>", "a\u{00ad}b"),
+        (
+            "positional-tab",
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
+            "a\tb",
+        ),
+        ("literal-no-break", "<w:t>\u{2011}</w:t>", "a\u{2011}b"),
+        ("literal-soft", "<w:t>\u{00ad}</w:t>", "a\u{00ad}b"),
+        (
+            "literal-tab",
+            "<w:t xml:space=\"preserve\">\t</w:t>",
+            "a\tb",
+        ),
+    ] {
+        for simple in [false, true] {
+            let result = format!("<w:r><w:t>a</w:t>{middle}<w:t>b</w:t></w:r>");
+            let field = if simple {
+                format!(r#"<w:fldSimple w:instr=" PAGE ">{result}</w:fldSimple>"#)
+            } else {
+                format!(
+                    r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                )
+            };
+            cases.push((format!("{name} simple={simple}"), field, expected));
+        }
+    }
+    cases.push((
+        "soft-only".to_owned(),
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:softHyphen/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#.to_owned(),
+        "\u{00ad}",
+    ));
+    let paragraphs = cases
+        .iter()
+        .map(|(_, xml, _)| format!("<w:p>{xml}</w:p>"))
+        .collect::<String>();
+    let mut seed = Document::new();
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let xml = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let end = xml.find("<w:sectPr").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{paragraphs}{}", &xml[..start], &xml[end..]).into_bytes(),
+    );
+    let mut fixture = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut fixture).unwrap();
+    let mut document = Document::from_bytes(fixture.get_ref()).unwrap();
+    assert_eq!(document.paragraph_count(), cases.len());
+    let before = document.to_bytes().unwrap();
+    let visibility = document.paragraph_visibility().unwrap();
+    assert_eq!(visibility.len(), cases.len());
+    let mut failures = Vec::new();
+    for (index, (name, _, expected)) in cases.iter().enumerate() {
+        let actual = document.paragraph(index).unwrap().text();
+        if actual != *expected {
+            failures.push(format!("{name}: expected {expected:?}, got {actual:?}"));
+        }
+        assert_eq!(visibility[index], name != "soft-only", "{name}");
+    }
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let reopened = Document::from_bytes(&before).unwrap();
+    for index in 0..cases.len() {
+        assert_eq!(
+            reopened.paragraph(index).unwrap().text(),
+            document.paragraph(index).unwrap().text()
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn fx349_markdown_literal_and_positional_tabs_keep_exact_counts_and_order() {
+    use pulldown_cmark::{Event, Options, Parser};
+    let mut paragraphs = String::new();
+    let mut cases = Vec::new();
+    for form in ["ordinary", "simple", "complex"] {
+        for code in [false, true] {
+            for positional in [false, true] {
+                for count in [0usize, 1, 3] {
+                    let mut content = "<w:t>A0</w:t>".to_owned();
+                    let mut expected = "A0".to_owned();
+                    for index in 0..count {
+                        if positional {
+                            content.push_str(r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#);
+                            content.push_str(&format!("<w:t>B{index}</w:t>"));
+                        } else {
+                            content
+                                .push_str(&format!("<w:t xml:space=\"preserve\">\tB{index}</w:t>"));
+                        }
+                        expected.push('\t');
+                        expected.push_str(&format!("B{index}"));
+                    }
+                    let properties = if code {
+                        r#"<w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr>"#
+                    } else {
+                        ""
+                    };
+                    let run = format!("<w:r>{properties}{content}</w:r>");
+                    let xml = match form {
+                        "simple" => {
+                            format!(r#"<w:fldSimple w:instr=" AUTHOR ">{run}</w:fldSimple>"#)
+                        }
+                        "complex" => format!(
+                            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{run}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                        ),
+                        _ => run,
+                    };
+                    paragraphs.push_str(&format!(
+                        "<w:p>{xml}</w:p><w:p><w:r><w:t>FX349TABSEP</w:t></w:r></w:p>"
+                    ));
+                    cases.push((
+                        format!("{form}/code={code}/positional={positional}/count={count}"),
+                        form,
+                        code,
+                        positional,
+                        count,
+                        expected,
+                    ));
+                }
+            }
+        }
+    }
+    assert_eq!(cases.len(), 36);
+    let mut seed = Document::new();
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let original =
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let start = original.find("<w:body>").unwrap() + "<w:body>".len();
+    let end = original.find("<w:sectPr").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{paragraphs}{}", &original[..start], &original[end..]).into_bytes(),
+    );
+    let mut fixture = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut fixture).unwrap();
+    let mut document = Document::from_bytes(fixture.get_ref()).unwrap();
+    let before = document.to_bytes().unwrap();
+    let markdown = document.to_markdown();
+    let written = markdown.split("FX349TABSEP\n\n").collect::<Vec<_>>();
+    assert_eq!(written.len(), cases.len() + 1);
+    for (index, ((name, form, code, positional, count, expected), written)) in
+        cases.iter().zip(&written).enumerate()
+    {
+        let exact_written = if *code {
+            format!("`{expected}`\n\n")
+        } else {
+            format!("{expected}\n\n")
+        };
+        assert_eq!(
+            *written, exact_written,
+            "{name}: exact raw Markdown before filtering"
+        );
+        assert_eq!(
+            written
+                .chars()
+                .filter(|character| *character == '\t')
+                .count(),
+            *count,
+            "{name}: rawtab count"
+        );
+        let mut decoded = String::new();
+        for event in Parser::new_ext(
+            written,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        ) {
+            match event {
+                Event::Code(text) => {
+                    assert!(*code, "{name}: unexpected code");
+                    decoded.push_str(&text);
+                }
+                Event::Text(text) => {
+                    assert!(!*code, "{name}: expected code span");
+                    decoded.push_str(&text);
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(
+            decoded, *expected,
+            "{name}: actual production reader, no whitespace filtering"
+        );
+        let positions = decoded
+            .chars()
+            .enumerate()
+            .filter_map(|(at, character)| (character == '\t').then_some(at))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            positions,
+            (0..*count).map(|i| 2 + 3 * i).collect::<Vec<_>>(),
+            "{name}: actual tab order/positions"
+        );
+        let paragraph = document.paragraph(index * 2).unwrap();
+        let native_expected = if *form == "ordinary" && *positional {
+            expected.replace('\t', "")
+        } else {
+            expected.clone()
+        };
+        assert_eq!(
+            paragraph.text(),
+            native_expected,
+            "{name}: ordinary Run policy remains separate"
+        );
+        if *form != "ordinary" {
+            let runs = paragraph.runs().collect::<Vec<_>>();
+            let field = runs
+                .iter()
+                .flat_map(|run| run.items())
+                .find_map(|item| match item {
+                    RunItemRef::Field(field) => Some(field),
+                    _ => None,
+                })
+                .expect(name);
+            assert_eq!(
+                field.cached_result(),
+                expected.as_str(),
+                "{name}: actual Native field cache"
+            );
+            assert_eq!(
+                field
+                    .cached_display_segments()
+                    .iter()
+                    .map(|segment| segment.text())
+                    .collect::<String>(),
+                *expected,
+                "{name}: field segmentation tabs exact"
+            );
+        }
+    }
+    assert_eq!(
+        document.to_bytes().unwrap(),
+        before,
+        "readers do not publish"
+    );
+}
+
 #[test]
 fn markdown_code_special_characters_keep_exact_written_text() {
     let code = |content: &str| {

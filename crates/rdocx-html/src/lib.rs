@@ -279,6 +279,8 @@ mod tests {
     use std::cell::Cell;
 
     thread_local! {
+        pub(crate) static FX349_ROOT_CLONES: Cell<usize> = const { Cell::new(0) };
+        pub(crate) static FX349_NORMALIZATION_VISITS: Cell<usize> = const { Cell::new(0) };
         /// Payload bytes passed to the base64 encoder in this test thread.
         pub(crate) static FX301_BASE64_ENCODED_BYTES: Cell<usize> = const { Cell::new(0) };
         /// Force the optional encoded-text reservation to decline.
@@ -442,6 +444,1277 @@ mod tests {
         let input = simple_input("Test paragraph");
         let md = to_markdown(&input);
         assert!(md.contains("Test paragraph"));
+    }
+
+    #[test]
+    fn fx349_field_html_overlays_inherited_properties_before_markup() {
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::text::{CT_R, FieldForm, RunContent};
+        let mut failures = Vec::new();
+        let mut reached = 0;
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for (name, properties, marked) in [
+                ("inherit", "", true),
+                (
+                    "clear",
+                    r#"<w:rPr><w:b w:val="0"/><w:i w:val="0"/><w:strike w:val="0"/></w:rPr>"#,
+                    false,
+                ),
+                ("true", "<w:rPr><w:b/><w:i/><w:strike/></w:rPr>", true),
+            ] {
+                for nested in [false, true] {
+                    let result = format!("<w:r>{properties}<w:noBreakHyphen/><w:t>x</w:t></w:r>");
+                    let result = if nested {
+                        format!(r#"<w:fldSimple w:instr=" CHILD ">{result}</w:fldSimple>"#)
+                    } else {
+                        result
+                    };
+                    let field_xml = match form {
+                        FieldForm::Simple => {
+                            format!(r#"<w:fldSimple w:instr=" ROOT ">{result}</w:fldSimple>"#)
+                        }
+                        FieldForm::Complex => format!(
+                            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> ROOT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                        ),
+                    };
+                    let xml = format!(
+                        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{field_xml}</w:p></w:body></w:document>"#
+                    );
+                    let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                    let paragraph = document.body.paragraphs().next().unwrap();
+                    let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
+                        panic!("{form:?}/{name}/{nested}: actual parsed Field")
+                    };
+                    assert_eq!(field.form(), form);
+                    assert_eq!(
+                        field.cached_fields_in_source_order().len(),
+                        usize::from(nested)
+                    );
+                    assert!(crate::emitter::prepare_field_display(field).is_some());
+                    let mut input = simple_input("");
+                    let mut run = CT_R::new("L");
+                    run.properties = Some(CT_RPr {
+                        bold: Some(true),
+                        italic: Some(true),
+                        strike: Some(true),
+                        ..CT_RPr::default()
+                    });
+                    run.content.push(RunContent::Field(field.clone()));
+                    run.content.extend(CT_R::new("R").content);
+                    input.document.body = rdocx_oxml::document::CT_Body::new();
+                    let mut paragraph = CT_P::new();
+                    paragraph.runs = vec![CT_R::new("before"), run, CT_R::new("after")];
+                    input.document.body.add_paragraph(paragraph);
+                    let before = input.document.clone();
+                    let field_html = if marked {
+                        "<strong><em><s>&#8209;x</s></em></strong>"
+                    } else {
+                        "&#8209;x"
+                    };
+                    let expected = format!(
+                        "<p>before<strong><em><s>L</s></em></strong>{field_html}<strong><em><s>R</s></em></strong>after</p>\n"
+                    );
+                    let actual = to_html_fragment(&input, &HtmlOptions::default());
+                    if actual != expected {
+                        failures.push(format!(
+                            "{form:?}/{name}/nested={nested}: expected {expected:?}, got {actual:?}"
+                        ));
+                    }
+                    assert_eq!(input.document, before);
+                    reached += 1;
+                }
+            }
+        }
+        // This normal parsed ordered owner refuses only after a real locked
+        // child is reached by an explicit current parent replacement.
+        for (name, properties, marked) in [
+            ("inherit", "", true),
+            (
+                "clear",
+                r#"<w:rPr><w:b w:val="0"/><w:i w:val="0"/><w:strike w:val="0"/></w:rPr>"#,
+                false,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> ROOT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{properties}<w:t>prefix</w:t></w:r><w:ins w:id="4" w:author="Ada"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> CHILD </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{properties}<w:noBreakHyphen/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:ins><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#
+            );
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let paragraph = document.body.paragraphs().next().unwrap();
+            let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
+                panic!("actual parsed fallback owner")
+            };
+            let mut field = field.clone();
+            assert!(field.cached_result_owner_projection().unwrap().is_some());
+            assert_eq!(field.cached_fields_in_source_order().len(), 1);
+            field.cached_field_mut(0).unwrap().set_locked(Some(true));
+            field.cached_result = "\u{2011}current".into();
+            assert!(crate::emitter::prepare_field_display(&field).is_none());
+            let segments = field.effective_display_field_segments();
+            assert_eq!(
+                segments
+                    .iter()
+                    .map(|(s, _, _)| s.as_ref())
+                    .collect::<String>(),
+                "\u{2011}current"
+            );
+            if name == "clear" {
+                assert!(segments[0].1.is_some_and(|p| p.bold == Some(false)
+                    && p.italic == Some(false)
+                    && p.strike == Some(false)));
+            }
+            let mut input = simple_input("");
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
+                panic!("actual host")
+            };
+            let mut run = CT_R::new("L");
+            run.properties = Some(CT_RPr {
+                bold: Some(true),
+                italic: Some(true),
+                strike: Some(true),
+                ..CT_RPr::default()
+            });
+            run.content.push(RunContent::Field(field));
+            run.content.extend(CT_R::new("R").content);
+            paragraph.runs = vec![run];
+            let before = input.document.clone();
+            let middle = if marked {
+                "<strong><em><s>\u{2011}current</s></em></strong>"
+            } else {
+                "\u{2011}current"
+            };
+            let expected = format!(
+                "<p><strong><em><s>L</s></em></strong>{middle}<strong><em><s>R</s></em></strong></p>\n"
+            );
+            let actual = to_html_fragment(&input, &HtmlOptions::default());
+            if actual != expected {
+                failures.push(format!(
+                    "fallback/{name}: expected {expected:?}, got {actual:?}"
+                ));
+            }
+            assert_eq!(input.document, before);
+            reached += 1;
+        }
+        assert_eq!(reached, 14);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn fx349_field_html_keeps_actual_enclosing_paragraph_link() {
+        use rdocx_oxml::text::{FieldForm, RunContent};
+        let mut failures = Vec::new();
+        let mut reached = 0;
+        for outer in [false, true] {
+            for empty in [false, true] {
+                let text = if empty { "" } else { "label" };
+                let field = format!(
+                    r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>L</w:t></w:r><w:hyperlink r:id="inner"><w:r><w:t>{text}</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>old-child</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:hyperlink><w:r><w:t>R</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                );
+                let field_xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p>{field}</w:p></w:body></w:document>"#
+                );
+                let parsed = CT_Document::from_xml(field_xml.as_bytes()).unwrap();
+                let paragraph = parsed.body.paragraphs().next().unwrap();
+                let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
+                    panic!("actual independently parsed ordered Field")
+                };
+                let mut field = field.clone();
+                assert_eq!(
+                    field.cached_fields_in_source_order().len(),
+                    1,
+                    "genuine ordered child"
+                );
+                assert!(field.cached_result_owner_projection().unwrap().is_some());
+                field.cached_field_mut(0).unwrap().cached_result.clear();
+                let placeholder = "<w:r><w:t>placeholder</w:t></w:r>";
+                let selected = if outer {
+                    format!(r#"<w:hyperlink r:id="outer">{placeholder}</w:hyperlink>"#)
+                } else {
+                    placeholder.to_owned()
+                };
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>before</w:t></w:r>{selected}<w:r><w:t>after</w:t></w:r></w:p></w:body></w:document>"#
+                );
+                let mut input = simple_input("");
+                input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                {
+                    let BodyContent::Paragraph(paragraph) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                    else {
+                        panic!("actual parsed link paragraph")
+                    };
+                    assert_eq!(paragraph.runs.len(), 3);
+                    assert_eq!(paragraph.runs[1].text(), "placeholder");
+                    paragraph.runs[1].content = vec![RunContent::Field(field)];
+                }
+                input
+                    .hyperlink_urls
+                    .insert("inner".into(), "https://inner.example/?a=1&b=2".into());
+                input
+                    .hyperlink_urls
+                    .insert("outer".into(), "https://outer.example/?x=1&y=2".into());
+                let paragraph = input.document.body.paragraphs().next().unwrap();
+                let paths = paragraph.accepted_run_paths();
+                let owners = paths
+                    .iter()
+                    .filter_map(|p| paragraph.accepted_run(p))
+                    .flat_map(|r| &r.content)
+                    .filter_map(|c| {
+                        if let RunContent::Field(f) = c {
+                            Some(f)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(owners.len(), 1, "actual current outer Field");
+                assert_eq!(owners[0].form(), FieldForm::Complex);
+                assert_eq!(owners[0].cached_fields_in_source_order().len(), 1);
+                assert_eq!(
+                    owners[0].cached_fields_in_source_order()[0].effective_display(),
+                    ""
+                );
+                let owner = owners[0].cached_result_owner_projection().unwrap().unwrap();
+                assert_eq!(owner.hyperlinks.len(), 1, "actual accepted inner hyperlink");
+                assert_eq!(owner.hyperlinks[0].rel_id.as_deref(), Some("inner"));
+                assert_eq!(
+                    paragraph.hyperlinks.len(),
+                    usize::from(outer),
+                    "actual paragraph hyperlink"
+                );
+                if outer {
+                    assert_eq!(paragraph.hyperlinks[0].rel_id.as_deref(), Some("outer"));
+                }
+                assert!(crate::emitter::prepare_field_display(owners[0]).is_some());
+                let before = input.document.clone();
+                let target = if outer {
+                    "https://outer.example/?x=1&amp;y=2"
+                } else {
+                    "https://inner.example/?a=1&amp;b=2"
+                };
+                let middle = if outer {
+                    format!("<a href=\"{target}\">L{text}R</a>")
+                } else if !empty {
+                    format!("L<a href=\"{target}\">{text}</a>R")
+                } else {
+                    "LR".to_owned()
+                };
+                let expected = format!("<p>before{middle}after</p>\n");
+                let actual = to_html_fragment(&input, &HtmlOptions::default());
+                if actual != expected {
+                    failures.push(format!(
+                        "outer={outer}/empty={empty}: expected {expected:?}, got {actual:?}"
+                    ));
+                }
+                let markdown_target = if outer {
+                    "https://outer.example/?x=1&y=2"
+                } else {
+                    "https://inner.example/?a=1&b=2"
+                };
+                let markdown_middle = if outer {
+                    format!("[L{text}R]({markdown_target})")
+                } else if !empty {
+                    format!("L[{text}]({markdown_target})R")
+                } else {
+                    "LR".to_owned()
+                };
+                let expected_markdown = format!("before{markdown_middle}after\n\n");
+                let actual_markdown = to_markdown(&input);
+                if actual_markdown != expected_markdown {
+                    failures.push(format!(
+                        "Markdown outer={outer}/empty={empty}: expected {expected_markdown:?}, got {actual_markdown:?}"
+                    ));
+                }
+                assert_eq!(input.document, before);
+                reached += 1;
+            }
+        }
+        assert_eq!(reached, 4);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn fx349_prepared_field_links_follow_actual_emitted_payload_once() {
+        use rdocx_oxml::text::{FieldForm, RunContent};
+        let mut reached = 0;
+        for (name, before_child, after_child, linked_html) in [
+            ("empty-only", "", "", ""),
+            ("before", "<w:r><w:t>before</w:t></w:r>", "", "before"),
+            ("after", "", "<w:r><w:t>after</w:t></w:r>", "after"),
+            (
+                "both",
+                "<w:r><w:t>before</w:t></w:r>",
+                "<w:r><w:t>after</w:t></w:r>",
+                "beforeafter",
+            ),
+            (
+                "whitespace",
+                "",
+                "<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>",
+                " ",
+            ),
+            ("break", "", "<w:r><w:br/></w:r>", "<br>"),
+            (
+                "style-only",
+                "",
+                "<w:r><w:rPr><w:b/></w:rPr></w:r>",
+                "<strong></strong>",
+            ),
+            ("special", "", "<w:r><w:noBreakHyphen/></w:r>", "&#8209;"),
+        ] {
+            let child = r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>old</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+            let xml = format!(
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>L</w:t></w:r><w:hyperlink r:id="link">{before_child}{child}{after_child}</w:hyperlink><w:r><w:t>R</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#
+            );
+            let mut input = simple_input("");
+            input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            input
+                .hyperlink_urls
+                .insert("link".to_owned(), "https://example.com/?a=1&b=2".to_owned());
+            {
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
+                    panic!("{name}: actual parsed paragraph")
+                };
+                assert_eq!(paragraph.runs.len(), 1, "{name}: genuine outer owner");
+                let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
+                    panic!("{name}: actual parsed outer Field")
+                };
+                assert_eq!(field.cached_fields_in_source_order().len(), 1, "{name}");
+                assert_eq!(
+                    field.cached_fields_in_source_order()[0].form(),
+                    FieldForm::Complex,
+                    "{name}"
+                );
+                field
+                    .cached_field_mut(0)
+                    .unwrap()
+                    .set_cached_runs(Vec::new())
+                    .unwrap();
+                assert_eq!(
+                    field.cached_fields_in_source_order()[0].effective_display(),
+                    "",
+                    "{name}: real current empty child"
+                );
+                let before = field.clone();
+                let prepared = crate::emitter::prepare_field_display(field).expect(name);
+                assert_eq!(*field, before, "{name}: preparation does not mutate input");
+                let owner = prepared
+                    .cached_result_owner_projection()
+                    .unwrap()
+                    .expect("actual prepared owner");
+                let paths = owner.accepted_run_paths();
+                let mut actual_empty_linked_fields = 0;
+                for (index, path) in paths.iter().enumerate() {
+                    let run = owner.accepted_run(path).unwrap();
+                    if owner
+                        .hyperlinks
+                        .iter()
+                        .any(|link| link.run_start <= index && index < link.run_end)
+                    {
+                        for content in &run.content {
+                            if let RunContent::Field(child) = content {
+                                assert_eq!(
+                                    child.effective_display(),
+                                    "",
+                                    "{name}: actual linked Field is empty"
+                                );
+                                actual_empty_linked_fields += 1;
+                            }
+                        }
+                    }
+                }
+                assert_eq!(
+                    actual_empty_linked_fields, 1,
+                    "{name}: cannot replace real empty Field with text emptiness guess"
+                );
+            }
+            let before = input.document.clone();
+            let output = to_html_fragment(&input, &HtmlOptions::default());
+            let expected = if linked_html.is_empty() {
+                "<p>LR</p>\n".to_owned()
+            } else {
+                format!("<p>L<a href=\"https://example.com/?a=1&amp;b=2\">{linked_html}</a>R</p>\n")
+            };
+            assert_eq!(
+                output, expected,
+                "{name}: actual emitted payload determines wrapper"
+            );
+            assert_eq!(input.document, before, "{name}: emitter does not publish");
+            reached += 1;
+        }
+        assert_eq!(reached, 8);
+    }
+
+    #[test]
+    fn fx349_parsed_ordered_owners_keep_current_kind_authority_and_link_context() {
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::text::{
+            CT_P, CT_R, FieldArgument, FieldForm, RunContent, SpecialCharacter,
+        };
+        let code_run = |literal: bool| {
+            let mut run = CT_R::new(if literal { "a\u{2011}b" } else { "a" });
+            run.properties = Some(CT_RPr {
+                style_id: Some("HTMLCode".to_owned()),
+                ..CT_RPr::default()
+            });
+            if !literal {
+                run.content.push(RunContent::SpecialCharacter(
+                    SpecialCharacter::NoBreakHyphen,
+                ));
+                run.content.extend(CT_R::new("b").content);
+            }
+            run
+        };
+        let select_outer = |paragraph: &CT_P, name: &str, stage: &str, original_xml: &str| {
+            let mut candidates = Vec::new();
+            let paths = paragraph.accepted_run_paths();
+            for path in &paths {
+                let run = paragraph
+                    .accepted_run(path)
+                    .unwrap_or_else(|| panic!("{name}: actual accepted path did not resolve"));
+                for (slot, content) in run.content.iter().enumerate() {
+                    if matches!(content, RunContent::Field(_)) {
+                        candidates.push((path.clone(), slot));
+                    }
+                }
+            }
+            if stage == "original-pre-edit" && candidates.len() != 1 {
+                eprintln!(
+                    "{name}: failed selector stage={stage}; already evaluated accepted paths={paths:?}; candidate Field slots={candidates:?}"
+                );
+                eprintln!(
+                    "{name}: stage={stage}; exact original fixture XML (not current/reopened serialization)={original_xml}"
+                );
+                eprintln!("{name}: stage={stage}; actual stored CT_P={paragraph:#?}");
+            }
+            assert_eq!(
+                candidates.len(),
+                1,
+                "{name}: unique actual paragraph-level outer Field"
+            );
+            candidates.pop().unwrap()
+        };
+        let mut reached = 0;
+        for outer in [FieldForm::Simple, FieldForm::Complex] {
+            for wrapper in ["insertion", "control", "hyperlink"] {
+                // Imported Simple-field inner hyperlink metadata is F395's separate debt.
+                if outer == FieldForm::Simple && wrapper == "hyperlink" {
+                    continue;
+                }
+                for (kind, middle, semantic, written) in [
+                    ("no-break", "<w:noBreakHyphen/>", "\u{2011}", "-"),
+                    ("soft", "<w:softHyphen/>", "\u{00ad}", "\u{00ad}"),
+                    (
+                        "tab",
+                        r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
+                        "\t",
+                        "\t",
+                    ),
+                    ("literal", "<w:t>\u{2011}</w:t>", "\u{2011}", "\u{2011}"),
+                ] {
+                    let child = format!(
+                        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t>a</w:t>{middle}<w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                    );
+                    let wrapped = match wrapper {
+                        "insertion" => format!(r#"<w:ins w:id="4" w:author="Ada">{child}</w:ins>"#),
+                        "control" => format!(
+                            r#"<w:sdt><w:sdtPr/><w:sdtContent>{child}</w:sdtContent></w:sdt>"#
+                        ),
+                        "hyperlink" => {
+                            format!(r#"<w:hyperlink r:id="rIdLink">{child}</w:hyperlink>"#)
+                        }
+                        _ => unreachable!(),
+                    };
+                    let prefix = if wrapper == "hyperlink" { "!" } else { "P" };
+                    let result = format!(
+                        r#"<w:r><w:t>{prefix}</w:t></w:r>{wrapped}<w:del w:id="6" w:author="Ada"><w:r><w:delText>DELETED</w:delText></w:r></w:del><w:r><w:t>S</w:t></w:r>"#
+                    );
+                    let root = if outer == FieldForm::Simple {
+                        format!(r#"<w:fldSimple w:instr=" REF Outer ">{result}</w:fldSimple>"#)
+                    } else {
+                        format!(
+                            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                        )
+                    };
+                    let xml = format!(
+                        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p>{root}</w:p></w:body></w:document>"#
+                    );
+                    let original = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                    for operation in [
+                        "unchanged",
+                        "child-literal",
+                        "child-special",
+                        "parent-scalar",
+                        "both",
+                        "empty-child",
+                    ] {
+                        let name = format!("{outer:?}/{wrapper}/{kind}/{operation}");
+                        let mut input = simple_input("");
+                        input.document = original.clone();
+                        input
+                            .hyperlink_urls
+                            .insert("rIdLink".to_owned(), "https://example.com/".to_owned());
+                        let (wanted, child_written) = {
+                            let BodyContent::Paragraph(paragraph) =
+                                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                            else {
+                                panic!("actual root paragraph")
+                            };
+                            let (path, slot) =
+                                select_outer(paragraph, &name, "original-pre-edit", &xml);
+                            let mut selected_run = paragraph
+                                .accepted_run(&path)
+                                .unwrap_or_else(|| panic!("{name}: selected original run"))
+                                .clone();
+                            let RunContent::Field(field) = &mut selected_run.content[slot] else {
+                                panic!("{name}: selected original outer Field slot")
+                            };
+                            assert_eq!(field.form(), outer, "{name}: actual outer form");
+                            let original_instruction = field.effective_instruction();
+                            assert_eq!(
+                                original_instruction.name, "REF",
+                                "{name}: actual outer instruction"
+                            );
+                            assert_eq!(
+                                original_instruction.arguments,
+                                [FieldArgument::Text("Outer".to_owned())],
+                                "{name}: outer rather than PAGE child"
+                            );
+                            assert!(
+                                field.cached_result_owner_projection().unwrap().is_some(),
+                                "{name}"
+                            );
+                            assert_eq!(
+                                field.cached_fields_in_source_order().len(),
+                                1,
+                                "{name}: genuine child before edit"
+                            );
+                            assert_eq!(
+                                field.cached_fields_in_source_order()[0].form(),
+                                FieldForm::Complex,
+                                "{name}"
+                            );
+                            let (current, code) = match operation {
+                                "child-literal" => {
+                                    field
+                                        .cached_field_mut(0)
+                                        .unwrap()
+                                        .set_cached_runs(vec![code_run(true)])
+                                        .unwrap();
+                                    ("\u{2011}", "\u{2011}")
+                                }
+                                "child-special" | "both" => {
+                                    field
+                                        .cached_field_mut(0)
+                                        .unwrap()
+                                        .set_cached_runs(vec![code_run(false)])
+                                        .unwrap();
+                                    ("\u{2011}", "-")
+                                }
+                                "empty-child" => {
+                                    field
+                                        .cached_field_mut(0)
+                                        .unwrap()
+                                        .set_cached_runs(Vec::new())
+                                        .unwrap();
+                                    ("", "")
+                                }
+                                _ => (semantic, written),
+                            };
+                            if matches!(operation, "parent-scalar" | "both") {
+                                field.cached_result = "\u{2011}parent".to_owned();
+                            }
+                            let wanted = if matches!(operation, "parent-scalar" | "both") {
+                                "\u{2011}parent".to_owned()
+                            } else if operation == "empty-child" {
+                                format!("{prefix}S")
+                            } else {
+                                format!("{prefix}a{current}bS")
+                            };
+                            assert_eq!(
+                                field.effective_display(),
+                                wanted,
+                                "{name}: actual current authority"
+                            );
+                            if operation != "unchanged" {
+                                // A direct path installs the pending run. An admitted
+                                // revision path may publish/reparse through this real API.
+                                let replacement =
+                                    paragraph.replace_accepted_run(&path, selected_run);
+                                eprintln!(
+                                    "{name}: checked owner-preserving replacement path={path:?}, Result={replacement:?}"
+                                );
+                                assert!(
+                                    replacement.unwrap_or_else(|error| {
+                                        panic!("{name}: checked replacement failed: {error:?}")
+                                    }),
+                                    "{name}: original accepted path was not replaced"
+                                );
+                            }
+                            let (current_path, current_slot) =
+                                select_outer(paragraph, &name, "current-post-edit", &xml);
+                            let current_run = paragraph
+                                .accepted_run(&current_path)
+                                .unwrap_or_else(|| panic!("{name}: rediscovered current run"));
+                            let RunContent::Field(field) = &current_run.content[current_slot]
+                            else {
+                                panic!("{name}: rediscovered current outer Field slot")
+                            };
+                            assert_eq!(field.form(), outer, "{name}: current outer form");
+                            assert_eq!(
+                                field.effective_instruction(),
+                                original_instruction,
+                                "{name}: current outer instruction"
+                            );
+                            assert_eq!(
+                                field.effective_display(),
+                                wanted,
+                                "{name}: actual installed current authority"
+                            );
+                            let before = field.clone();
+                            let prepared = crate::emitter::prepare_field_display(field);
+                            if matches!(operation, "parent-scalar" | "both") {
+                                assert_eq!(
+                                    field.cached_result, wanted,
+                                    "{name}: explicit parent scalar"
+                                );
+                                if let Some(prepared) = prepared {
+                                    assert_eq!(
+                                        prepared.effective_display(),
+                                        wanted,
+                                        "{name}: prepared scalar authority"
+                                    );
+                                }
+                            } else {
+                                let prepared = prepared.expect(&name);
+                                assert_eq!(
+                                    prepared.effective_display(),
+                                    wanted,
+                                    "{name}: valid typed input cannot silently fall back"
+                                );
+                                assert!(
+                                    prepared.cached_result_owner_projection().unwrap().is_some(),
+                                    "{name}: selected accepted owner"
+                                );
+                            }
+                            assert_eq!(*field, before, "{name}: original pending model unchanged");
+                            (
+                                wanted,
+                                if operation == "empty-child" {
+                                    String::new()
+                                } else {
+                                    format!("`a{code}b`")
+                                },
+                            )
+                        };
+                        let model = input.document.clone();
+                        let markdown = to_markdown(&input);
+                        let expected = if matches!(operation, "parent-scalar" | "both") {
+                            "\u{2011}parent\n\n".to_owned()
+                        } else if wrapper == "hyperlink" && !child_written.is_empty() {
+                            format!("\\![{child_written}](https://example.com/)S\n\n")
+                        } else {
+                            format!("{prefix}{child_written}S\n\n")
+                        };
+                        assert_eq!(markdown, expected, "{name}");
+                        let html = to_html_fragment(&input, &HtmlOptions::default());
+                        assert!(!html.contains("DELETED"), "{name}");
+                        if matches!(operation, "parent-scalar" | "both") {
+                            assert_eq!(
+                                html, "<p>\u{2011}parent</p>\n",
+                                "{name}: literal scalar, no stale child or ASCII guess"
+                            );
+                        }
+                        if wrapper == "hyperlink"
+                            && !matches!(operation, "parent-scalar" | "both" | "empty-child")
+                        {
+                            assert!(
+                                html.contains("<a href=\"https://example.com/\">"),
+                                "{name}: actual accepted hyperlink"
+                            );
+                        }
+                        assert_eq!(input.document, model, "{name}: no consumer publication");
+                        let snapshot_serialization = model.to_xml();
+                        eprintln!(
+                            "{name}: pre-export snapshot serialization: {:?}",
+                            snapshot_serialization.as_ref().map(|xml| xml.len())
+                        );
+                        let live_serialization = input.document.to_xml();
+                        eprintln!(
+                            "{name}: live post-export serialization: {:?}",
+                            live_serialization.as_ref().map(|xml| xml.len())
+                        );
+                        let original_serialization = original.to_xml();
+                        eprintln!(
+                            "{name}: untouched original parsed fixture serialization: {:?}",
+                            original_serialization.as_ref().map(|xml| xml.len())
+                        );
+                        let before_xml = snapshot_serialization.unwrap_or_else(|error| {
+                            panic!("{name}: pre-export snapshot serialization failed: {error:?}")
+                        });
+                        assert_eq!(
+                            live_serialization.unwrap_or_else(|error| {
+                                panic!("{name}: live post-export serialization failed: {error:?}")
+                            }),
+                            before_xml,
+                            "{name}: exact checked serialization of pre-export snapshot"
+                        );
+                        let reopened = CT_Document::from_xml(&before_xml).unwrap();
+                        let reopened_paragraph = reopened.body.paragraphs().next().unwrap();
+                        let (reopened_path, reopened_slot) =
+                            select_outer(reopened_paragraph, &name, "reopened", &xml);
+                        let reopened_run = reopened_paragraph
+                            .accepted_run(&reopened_path)
+                            .unwrap_or_else(|| panic!("{name}: rediscovered reopened run"));
+                        let RunContent::Field(reopened_field) =
+                            &reopened_run.content[reopened_slot]
+                        else {
+                            panic!("{name}: rediscovered reopened outer Field slot")
+                        };
+                        assert_eq!(reopened_field.form(), outer, "{name}: reopened outer form");
+                        assert_eq!(
+                            reopened_field.effective_instruction().name,
+                            "REF",
+                            "{name}: reopened outer instruction"
+                        );
+                        assert_eq!(
+                            reopened_field.effective_instruction().arguments,
+                            [FieldArgument::Text("Outer".to_owned())],
+                            "{name}: reopened actual outer"
+                        );
+                        assert_eq!(
+                            reopened_field.effective_display(),
+                            wanted,
+                            "{name}: reopened actual current value"
+                        );
+                        assert_eq!(
+                            reopened_paragraph.accepted_text(),
+                            wanted,
+                            "{name}: save/reopen accepted text"
+                        );
+                        reached += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(reached, 120);
+    }
+
+    #[test]
+    fn fx349_current_cache_preparation_preserves_twenty_three_authority_states() {
+        use rdocx_oxml::text::{CT_R, Field, FieldForm, RunContent, SpecialCharacter};
+        let mut cases = Vec::new();
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for (kind, character, html, special) in [
+                (
+                    "no-break",
+                    '\u{2011}',
+                    "&#8209;",
+                    SpecialCharacter::NoBreakHyphen,
+                ),
+                ("soft", '\u{00ad}', "&shy;", SpecialCharacter::SoftHyphen),
+                (
+                    "tab",
+                    '\t',
+                    "&emsp;",
+                    SpecialCharacter::PositionalTab {
+                        alignment: rdocx_oxml::text::ST_PTabAlignment::Left,
+                        relative_to: rdocx_oxml::text::ST_PTabRelativeTo::Margin,
+                        leader: rdocx_oxml::text::ST_PTabLeader::None,
+                    },
+                ),
+            ] {
+                let mut run = CT_R::new("a");
+                run.content.push(RunContent::SpecialCharacter(special));
+                run.content.extend(CT_R::new("b").content);
+                let field = Field::from_raw("PAGE", form, vec![run]).unwrap();
+                cases.push((
+                    format!("{form:?} {kind}"),
+                    field,
+                    format!("a{character}b"),
+                    format!("<p>a{html}b</p>\n"),
+                    1,
+                    false,
+                    false,
+                ));
+            }
+            let literal = "a\u{2011}b";
+            cases.push((
+                format!("{form:?} literal"),
+                Field::from_raw("PAGE", form, vec![CT_R::new(literal)]).unwrap(),
+                literal.to_owned(),
+                format!("<p>{literal}</p>\n"),
+                1,
+                false,
+                false,
+            ));
+        }
+        for parent_form in [FieldForm::Simple, FieldForm::Complex] {
+            for child_form in [FieldForm::Simple, FieldForm::Complex] {
+                for change in ["child", "parent", "both"] {
+                    let child =
+                        Field::from_raw("PAGE", child_form, vec![CT_R::new("old")]).unwrap();
+                    let mut run = CT_R::new("");
+                    run.content = vec![RunContent::Field(child)];
+                    let mut parent = Field::from_raw("IF", parent_form, vec![run]).unwrap();
+                    if change != "parent" {
+                        parent.cached_field_mut(0).unwrap().cached_result =
+                            "child-current".to_owned();
+                    }
+                    if change != "child" {
+                        parent.cached_result = "parent-current".to_owned();
+                    }
+                    let expected = if change == "child" {
+                        "child-current"
+                    } else {
+                        "parent-current"
+                    };
+                    cases.push((
+                        format!("{parent_form:?}/{child_form:?} {change}"),
+                        parent,
+                        expected.to_owned(),
+                        format!("<p>{expected}</p>\n"),
+                        2,
+                        change == "child",
+                        change != "child",
+                    ));
+                }
+            }
+        }
+        let mut run = CT_R::new("");
+        run.content = vec![RunContent::Field(
+            Field::from_raw("PAGE", FieldForm::Simple, vec![CT_R::new("old")]).unwrap(),
+        )];
+        let mut empty_parent =
+            Field::from_raw("IF", FieldForm::Complex, vec![run.clone()]).unwrap();
+        empty_parent.cached_result.clear();
+        cases.push((
+            "explicit empty parent".to_owned(),
+            empty_parent,
+            String::new(),
+            "<p></p>\n".to_owned(),
+            2,
+            false,
+            true,
+        ));
+        let mut same_parent = Field::from_raw("IF", FieldForm::Complex, vec![run]).unwrap();
+        same_parent.cached_result = "old".to_owned();
+        cases.push((
+            "current equals derived".to_owned(),
+            same_parent,
+            "old".to_owned(),
+            "<p>old</p>\n".to_owned(),
+            2,
+            false,
+            false,
+        ));
+        cases.push((
+            "empty cache".to_owned(),
+            Field::from_raw("PAGE", FieldForm::Complex, Vec::new()).unwrap(),
+            String::new(),
+            "<p></p>\n".to_owned(),
+            1,
+            false,
+            false,
+        ));
+        assert_eq!(cases.len(), 23);
+        for (name, field, expected, html, nodes, derived, scalar) in cases {
+            let before = field.clone();
+            assert_eq!(
+                field.effective_display(),
+                expected,
+                "{name}: selected original semantics"
+            );
+            FX349_ROOT_CLONES.set(0);
+            FX349_NORMALIZATION_VISITS.set(0);
+            let prepared = crate::emitter::prepare_field_display(&field).expect(&name);
+            assert_eq!(FX349_ROOT_CLONES.get(), 1, "{name}");
+            assert_eq!(FX349_NORMALIZATION_VISITS.get(), nodes, "{name}");
+            assert_eq!(prepared.effective_display(), expected, "{name}");
+            assert_eq!(prepared.cached_result, expected, "{name}");
+            if derived {
+                assert!(
+                    prepared.cached_result_runs().is_some(),
+                    "{name}: actual typed route"
+                );
+            }
+            if scalar {
+                assert!(
+                    prepared.cached_result_runs().is_none(),
+                    "{name}: explicit scalar authority"
+                );
+            }
+            assert_eq!(field, before, "{name}: preparation cannot publish");
+            let mut input = simple_input("");
+            input.document = CT_Document::new();
+            let mut paragraph = CT_P::new();
+            paragraph.add_run("").content = vec![RunContent::Field(field)];
+            input.document.body.add_paragraph(paragraph);
+            let source = input.document.to_xml().unwrap();
+            assert_eq!(
+                to_html_fragment(&input, &HtmlOptions::default()),
+                html,
+                "{name}"
+            );
+            let markdown = if expected.is_empty() {
+                "\n".to_owned()
+            } else {
+                format!("{expected}\n\n")
+            };
+            assert_eq!(to_markdown(&input), markdown, "{name}");
+            assert_eq!(input.document.to_xml().unwrap(), source, "{name}");
+        }
+    }
+
+    #[test]
+    fn fx349_preparation_walk_visits_actual_cached_nodes_not_instruction_operands() {
+        use rdocx_oxml::text::{
+            CT_R, Field, FieldArgument, FieldForm, FieldInstruction, RunContent,
+        };
+        let leaf = || Field::from_raw("PAGE", FieldForm::Complex, vec![CT_R::new("leaf")]).unwrap();
+        let mut one_run = CT_R::new("");
+        one_run.content = vec![RunContent::Field(leaf())];
+        let one = Field::from_raw("IF", FieldForm::Complex, vec![one_run]).unwrap();
+        let mut wide_runs = Vec::new();
+        for _ in 0..8 {
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Field(leaf())];
+            wide_runs.push(run);
+        }
+        let wide = Field::from_raw("IF", FieldForm::Complex, wide_runs).unwrap();
+        let mut deep = leaf();
+        for _ in 0..8 {
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Field(deep)];
+            deep = Field::from_raw("IF", FieldForm::Complex, vec![run]).unwrap();
+        }
+        let instruction = FieldInstruction::new(
+            "IF",
+            vec![
+                FieldArgument::Nested(Box::new(leaf())),
+                FieldArgument::Text("=".to_owned()),
+                FieldArgument::Text("x".to_owned()),
+                FieldArgument::Text("yes".to_owned()),
+                FieldArgument::Text("no".to_owned()),
+            ],
+            Vec::new(),
+        )
+        .unwrap();
+        let operand =
+            Field::from_instruction(instruction, FieldForm::Complex, vec![CT_R::new("result")])
+                .unwrap();
+        assert_eq!(operand.nested_fields_in_source_order().len(), 1);
+        assert!(operand.cached_fields_in_source_order().is_empty());
+        for (name, field, nodes) in [
+            ("no child", leaf(), 1),
+            ("one child", one, 2),
+            ("wide", wide, 9),
+            ("deep", deep, 9),
+            ("instruction-only child", operand, 1),
+        ] {
+            let before = field.clone();
+            FX349_ROOT_CLONES.set(0);
+            FX349_NORMALIZATION_VISITS.set(0);
+            let prepared = crate::emitter::prepare_field_display(&field).expect(name);
+            assert_eq!(FX349_ROOT_CLONES.get(), 1, "{name}");
+            assert_eq!(FX349_NORMALIZATION_VISITS.get(), nodes, "{name}");
+            assert_eq!(
+                prepared.effective_display(),
+                before.effective_display(),
+                "{name}"
+            );
+            assert_eq!(field, before, "{name}");
+        }
+    }
+
+    #[test]
+    fn fx349_refused_child_only_edit_keeps_current_derived_fallback() {
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::text::{CT_R, FieldForm, RunContent};
+        let begin = r#"<w:r><w:fldChar w:fldCharType="begin" w:dirty="0"/></w:r>"#;
+        let separate = r#"<w:r><w:rPr><w:b/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r>"#;
+        let end = r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+        let grandchild = r#"<w:ins w:id="45" w:author="Prior"><w:sdt><w:sdtPr/><w:sdtContent><w:fldSimple w:instr=" INNER "><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:sdtContent></w:sdt></w:ins><w:del w:id="46" w:author="Prior"><w:r><w:delText>prior</w:delText></w:r></w:del>"#;
+        let child = format!(
+            r#"{begin}<w:r><w:instrText xml:space="preserve"> CHILD </w:instrText></w:r>{separate}{grandchild}{end}"#
+        );
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{begin}<w:r><w:instrText xml:space="preserve"> ROOT </w:instrText></w:r>{separate}{child}{end}</w:p></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
+            panic!("actual parsed outer owner")
+        };
+        let mut field = field.clone();
+        assert_eq!(field.form(), FieldForm::Complex);
+        assert_eq!(field.effective_instruction().name, "ROOT");
+        assert!(field.cached_result_owner_projection().unwrap().is_some());
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        let parsed_child = field.cached_fields_in_source_order()[0];
+        assert_eq!(parsed_child.form(), FieldForm::Complex);
+        assert_eq!(parsed_child.effective_instruction().name, "CHILD");
+        assert!(
+            parsed_child
+                .cached_result_owner_projection()
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(parsed_child.cached_fields_in_source_order().len(), 1);
+        let parsed_grandchild = parsed_child.cached_fields_in_source_order()[0];
+        assert_eq!(parsed_grandchild.form(), FieldForm::Simple);
+        assert_eq!(parsed_grandchild.effective_instruction().name, "INNER");
+        assert_eq!(parsed_grandchild.effective_display(), "stored");
+        assert_eq!(parsed_grandchild.locked(), None);
+        let parent_scalar = field.cached_result.clone();
+        let child = field.cached_field_mut(0).unwrap();
+        child.cached_result = "\u{2011}child-current".to_owned();
+        child.cached_field_mut(0).unwrap().set_locked(Some(true));
+        assert_eq!(
+            child.cached_fields_in_source_order()[0].locked(),
+            Some(true)
+        );
+        assert_eq!(
+            field.cached_result, parent_scalar,
+            "only actual child scalar and grandchild lock edited"
+        );
+        assert_ne!(
+            field.cached_result, "\u{2011}child-current",
+            "stored parent cache must be a stale discriminator"
+        );
+        assert_eq!(field.effective_display(), "\u{2011}child-current");
+        assert_eq!(
+            field
+                .effective_display_field_segments()
+                .iter()
+                .map(|(text, _, _)| text.as_ref())
+                .collect::<String>(),
+            "\u{2011}child-current"
+        );
+        let before = field.clone();
+        let mut refused = field.clone();
+        let error = refused
+            .normalize_cached_result_owner()
+            .expect_err("actual locked-owner normalization refusal");
+        assert!(
+            matches!(error, rdocx_oxml::OxmlError::InvalidValue(ref message) if message == "ordered text override reaches a locked nested field owner"),
+            "actual child override must reach the real locked grandchild: {error:?}"
+        );
+        assert!(
+            crate::emitter::prepare_field_display(&field).is_none(),
+            "actual optional preparation refuses"
+        );
+        assert_eq!(field, before, "refusal cannot mutate actual input");
+        let mut input = simple_input("");
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
+            panic!("actual host paragraph")
+        };
+        let mut run = CT_R::new("");
+        run.properties = Some(CT_RPr {
+            style_id: Some("HTMLCode".to_owned()),
+            ..CT_RPr::default()
+        });
+        run.content = vec![RunContent::Field(field)];
+        paragraph.runs = vec![run];
+        let before = input.document.clone();
+        assert_eq!(to_markdown(&input), "`\u{2011}child-current`\n\n");
+        assert_eq!(
+            to_html_fragment(&input, &HtmlOptions::default()),
+            "<p>\u{2011}child-current</p>\n"
+        );
+        assert_eq!(input.document, before, "fallback reads cannot publish");
+    }
+
+    #[test]
+    fn fx349_prepared_unwrapped_deleted_text_stays_hidden_but_ordinary_code_keeps_policy() {
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::text::{CT_R, Field, FieldForm, RunContent};
+        let mut reached = 0;
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for code in [false, true] {
+                let name = format!("{form:?}/code={code}");
+                let mut run = CT_R::new("keep");
+                let RunContent::Text(deleted) = CT_R::new("GONE").content.remove(0) else {
+                    unreachable!()
+                };
+                run.content.push(RunContent::DeletedText(deleted));
+                if code {
+                    run.properties = Some(CT_RPr {
+                        style_id: Some("HTMLCode".to_owned()),
+                        ..CT_RPr::default()
+                    });
+                }
+                let field = Field::from_raw("PAGE", form, vec![run.clone()])
+                    .expect("normal typed cache factory");
+                assert_eq!(
+                    field.cached_result, "keepGONE",
+                    "{name}: actual factory scalar, no fabricated acceptance"
+                );
+                let before = field.clone();
+                let prepared = crate::emitter::prepare_field_display(&field).expect(&name);
+                let selected = prepared
+                    .cached_result_runs()
+                    .expect("actual selected typed run");
+                assert!(selected.iter().flat_map(|run| &run.content).any(|content| matches!(content, RunContent::DeletedText(text) if text.text == "GONE")), "{name}: normal preparation must really retain unwrapped typed payload before emitter");
+                assert_eq!(field, before);
+                let mut input = simple_input("");
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
+                    panic!("host paragraph")
+                };
+                paragraph.runs[0].content = vec![RunContent::Field(field)];
+                let before = input.document.clone();
+                assert_eq!(
+                    to_html_fragment(&input, &HtmlOptions::default()),
+                    "<p>keep</p>\n",
+                    "{name}: accepted field HTML hides actual unwrapped deletion"
+                );
+                assert_eq!(
+                    to_markdown(&input),
+                    if code { "`keep`\n\n" } else { "keep\n\n" },
+                    "{name}: accepted field Markdown hides actual unwrapped deletion"
+                );
+                assert_eq!(input.document, before);
+                let mut ordinary = simple_input("");
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut ordinary.document.body.content[0])
+                else {
+                    panic!("ordinary paragraph")
+                };
+                paragraph.runs = vec![run];
+                assert_eq!(
+                    to_html_fragment(&ordinary, &HtmlOptions::default()),
+                    "<p>keepGONE</p>\n",
+                    "{name}: ordinary HTML policy unchanged"
+                );
+                assert_eq!(
+                    to_markdown(&ordinary),
+                    if code {
+                        "`keepGONE`\n\n"
+                    } else {
+                        "keepGONE\n\n"
+                    },
+                    "{name}: ordinary code branch keeps its policy"
+                );
+                reached += 1;
+            }
+        }
+        assert_eq!(reached, 4);
+    }
+
+    #[test]
+    fn fx349_refused_owner_uses_current_literal_scalar_fallback_without_publication() {
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::text::{CT_R, RunContent};
+        let document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" IF "><w:ins w:id="4" w:author="Ada"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:noBreakHyphen/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:ins></w:fldSimple></w:p></w:body></w:document>"#).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
+            panic!("actual parsed outer Field")
+        };
+        let mut field = field.clone();
+        assert!(field.cached_result_owner_projection().unwrap().is_some());
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        field.cached_field_mut(0).unwrap().set_locked(Some(true));
+        field.cached_result = "\u{2011}scalar".to_owned();
+        let before = field.clone();
+        assert_eq!(field.effective_display(), "\u{2011}scalar");
+        assert!(crate::emitter::prepare_field_display(&field).is_none());
+        assert_eq!(field, before);
+        let mut input = simple_input("");
+        input.document = CT_Document::new();
+        let mut paragraph = CT_P::new();
+        let mut run = CT_R::new("");
+        run.properties = Some(CT_RPr {
+            style_id: Some("HTMLCode".to_owned()),
+            ..CT_RPr::default()
+        });
+        run.content = vec![RunContent::Field(field)];
+        paragraph.runs.push(run);
+        input.document.body.add_paragraph(paragraph);
+        let before = input.document.clone();
+        assert_eq!(to_markdown(&input), "`\u{2011}scalar`\n\n");
+        assert_eq!(
+            to_html_fragment(&input, &HtmlOptions::default()),
+            "<p>\u{2011}scalar</p>\n"
+        );
+        assert_eq!(input.document, before);
+    }
+
+    #[test]
+    fn fx349_field_specials_keep_actual_kind_in_html_and_markdown() {
+        let mut failures = Vec::new();
+        for (name, middle, html_middle, markdown_middle) in [
+            ("no-break", "<w:noBreakHyphen/>", "&#8209;", "-"),
+            ("soft", "<w:softHyphen/>", "&shy;", "\u{00ad}"),
+            (
+                "positional-tab",
+                r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
+                "&emsp;",
+                "\t",
+            ),
+            (
+                "literal-no-break",
+                "<w:t>\u{2011}</w:t>",
+                "\u{2011}",
+                "\u{2011}",
+            ),
+            (
+                "literal-soft",
+                "<w:t>\u{00ad}</w:t>",
+                "\u{00ad}",
+                "\u{00ad}",
+            ),
+            (
+                "literal-tab",
+                "<w:t xml:space=\"preserve\">\t</w:t>",
+                "\t",
+                "\t",
+            ),
+        ] {
+            for simple in [false, true] {
+                let result = format!(
+                    r#"<w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t>a</w:t>{middle}<w:t>b</w:t></w:r>"#
+                );
+                let field = if simple {
+                    format!(r#"<w:fldSimple w:instr=" PAGE ">{result}</w:fldSimple>"#)
+                } else {
+                    format!(
+                        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                    )
+                };
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{field}</w:p></w:body></w:document>"#
+                );
+                let mut input = simple_input("");
+                input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let before = input.document.to_xml().unwrap();
+                assert!(String::from_utf8_lossy(&before).contains(middle));
+                let html = to_html_fragment(&input, &HtmlOptions::default());
+                let expected_html_middle = if name == "literal-tab" && !simple {
+                    "&emsp;"
+                } else {
+                    html_middle
+                };
+                if !html.contains(&format!("a{expected_html_middle}b")) {
+                    failures.push(format!("{name} simple={simple} HTML: {html:?}"));
+                }
+                let markdown = to_markdown(&input);
+                let expected = format!("`a{markdown_middle}b`\n\n");
+                if markdown != expected {
+                    failures.push(format!(
+                        "{name} simple={simple} Markdown: expected {expected:?}, got {markdown:?}"
+                    ));
+                }
+                assert_eq!(input.document.to_xml().unwrap(), before);
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
     #[test]
