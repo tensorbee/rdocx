@@ -434,3 +434,9 @@ INT adopts retaining every current control and obtaining a bounded actual claim-
 ## Q-S961-INT-903, distinguish mutant and restored source coordinates
 
 Register under S96.1 F-X388 the M01 semantic-summary coordinate mismatch. The immutable raw M01 panic is comparison.rs:36799, while CLASSIFICATIONS labels comparison.rs:36802 from the restored source. INT adopts the raw mutant coordinate for the actual frontier and retains the restored-coordinate context separately. The actual structural refusal, all result/status/restore records and semantic classification are unchanged. Preserve both immutable seals rather than editing historical evidence. NextQ904.
+
+## Q-S961-INT-904, use the pinned digest formatting contract
+
+Register under S96.1 F-X388 from Q902 indexed-source pass1 D1, one source/type defect, zero smells and zero nitpicks. The temporary hash closure repeats the unsupported sha2 0.11 digest Array LowerHex spelling already exposed by Q842. This review is source evidence, not a newly executed compiler failure.
+
+INT adopts only the existing byte-iteration lowercase hex spelling for the same digest bytes. Preserve the 64-character lowercase SHA256 meaning, actual input/output assertions, source epochs and all-exit exact restoration. Freeze a successor with both identical-tail images and their full insertion/removal equations, preserving the prior seal. Require affected assessment before the finite two-epoch execution. No dependency, helper, file, product behavior or baseline changes. NextQ905 reserved for the separately assessed F349 writer finding.
