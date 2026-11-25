@@ -12350,6 +12350,17 @@ Imported simple-field accepted projection discards hyperlink metadata while appe
 Q-S961-INT-894 identifies the existing reader silently discarding the optional-hyphen control while the writer emits it. Preserve that control as U+00AD through the existing Unicode append path, with the same destination, formatting, fallback and error policy as neighboring mapped controls. Prove Native byte/path consumer equivalence, ordinary and nested text, Unicode fallback, skipped destinations, escaped-literal controls, diagnostics and DOCX reopen. Include the genuine Simple-field RTF export/readback obligation exposed by F-X349, retaining all three no-break, soft-hyphen and tab characters. No new public API or F349 importer patch is selected. Final joint qualification retains full decoded U+00AD rather than reducing its expected text.
 
 
+### F-X397, Preserve local hyperlink aliases during Native publication
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md preserved source namespace ownership and checked publication, 10-bindings-spec.md Native save and source-qualified comparison preparation.
+
+Q-S961-INT-925 registers the actual ordinary save refusal for a parsed paragraph with local Word, relationship and opaque aliases around a hyperlink. Preserve genuine physical namespace-owner correspondence and exact source lexical custody through normal Native save and comparison input preparation. Keep unknown attributes, entity spelling, local shadows and existing ambiguity/refusal policy. Include no-op, edited, repeated and reopened publication plus actual alias comparisons. This is pending design and unclaimed. No new public API, namespace-cleanup pass, guard waiver or source ownership grant is selected. Native source writes must follow F349's active ownership and integrated source reconciliation.
+
+
 ## Imported simple-field hyperlink metadata, Q-S961-INT-357
 
 Ordinary F349 diagnostics on source181e37e1 expose a distinct simple-field conversion failure. The parsed field has an ordered result with a real rId1 hyperlink, and normalization succeeds, but Markdown emits !x rather than literal ! followed by the link. The complex counterpart retains its link and independently exposes Q356 image syntax. These actual observations are retained in q356-preparation-diagnostic stdout/stderr. Neither result is a repaired-product pass.
@@ -14632,3 +14643,17 @@ INT adopts test-only checks before each existing second comparison. Inspect the 
 Register under S96.1 F-X349 from independent A6 qualification pass1 D1 at frozen HTML fixed.rs:1159 and :1179-1182. Actual normalization returns Ok for the child-refresh fixture, invalidating its assumed refusal premise. A lock does not unconditionally forbid that Field's own refresh. The existing locked-owner guard is reached by explicit ordered display replacement encountering a locked nested Field. No product defect or M13 kill is established.
 
 INT adopts a normal parsed three-level fixture from existing lower deep-ownership shapes: Complex root, ordered Complex child and retained Simple grandchild. Assert those actual owners and the child's ordered projection before editing. Preserve the root scalar, override only the actual child's current scalar and lock its actual grandchild. Root normalization descends into the child's explicit replacement and must produce the precise existing locked-descendant error. Preparation must return None, then unchanged current child-derived HTML/Markdown, stale-root discrimination and no-mutation assertions must pass. No fabricated Source/geometry, source flag, stubbed fallback, root scalar override or product change. Keep the failed epoch and passing four DeletedText controls unchanged. Freeze the bounded fixture replacement and qualify its real premises before granting M13 mutation credit. NextQ924.
+
+
+## Q-S961-INT-924, publish terminal drawing runs in their actual destination scope
+
+Register under S96.1 F-X389 from independent controls qualification pass1 D1 at comparison.rs:19069-19108 and :23820-23861. The first real DrawingML direct-body gain fails its acceptance postcondition. Exact actual signatures differ only by one extra mc namespace binding. Standalone paragraph staging adds physical generated declarations before the actual enclosing drawing destination is available. The conservative drawing reader correctly retains that new physical dependency. Four complete VML cases remain qualified, while the other three DrawingML cases remain unvisited.
+
+INT adopts a bounded private actual-destination context amendment for the selected terminal pair's run publication and hyperlink shell restoration. Specify exact current callers and real selected consumers before implementation, with independent contract closure. Preserve ordinary caller behavior, authored declarations, opaque QName meanings, local shadows, existing namespace checks and public acceptance guards. Avoid only proven generated closure already provided by the actual final lexical parent. No global declaration stripping, dependency clearing, model-only masking or reduced fixture. Actual pending XML and both public saved/reopened resolutions must qualify. No new public API or Native document.rs write is authorized by this finding.
+
+
+## Q-S961-INT-925, preserve Native publication of a parsed alias owner
+
+Register separate S96.1 F-X397 from independent F389 controls qualification pass1 D2 at comparison.rs:39913-39949, Native document.rs:4440-4500 and :4851-4915, and lower text.rs:29996-30065. Actual public save refuses the parsed paragraph with local q Word, z relationship and x opaque aliases before any comparison. The exact pre-call source and parsed model are retained. Typed canonical hyperlink spelling versus exact raw owner-marker correspondence is a source-supported explanation, not an observed internal candidate dump or a universal alias diagnosis. comparison_input:3462-3465 also requires ordinary staged preparation, so removing the eager save cannot bypass this obligation.
+
+INT adopts a separate bounded normal Native publisher repair with genuine physical owner identity and source lexical custody, compatible positives and ambiguity/refusal controls. Preserve the original alias test and exact failed epoch. Do not relocate declarations merely to defeat replay, normalize expected source shells, weaken owner checks or claim comparison execution. F-X397 is M, regression, pending design and unclaimed. Its exact mechanism needs normal independent contract closure. Serialize its Native source ownership after F349 and reconcile against the integrated source. F389 alias qualification remains pending until the Native prerequisite actually works. NextF-X398 and nextQ926.

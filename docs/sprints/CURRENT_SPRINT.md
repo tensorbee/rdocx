@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 113 registered stories comprise 48 S, 42 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 114 registered stories comprise 48 S, 43 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -134,6 +134,7 @@
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X395 | Preserve hyperlinks in imported simple field results | M | pending | - |
 | F-X396 | Preserve optional hyphens during RTF import | S | pending | - |
+| F-X397 | Preserve local hyperlink aliases during Native publication | M | pending | - |
 
 ## Sequencing note
 
@@ -5944,3 +5945,17 @@ INT adopts test-only checks before each existing second comparison. Inspect the 
 Register under S96.1 F-X349 from independent A6 qualification pass1 D1 at frozen HTML fixed.rs:1159 and :1179-1182. Actual normalization returns Ok for the child-refresh fixture, invalidating its assumed refusal premise. A lock does not unconditionally forbid that Field's own refresh. The existing locked-owner guard is reached by explicit ordered display replacement encountering a locked nested Field. No product defect or M13 kill is established.
 
 INT adopts a normal parsed three-level fixture from existing lower deep-ownership shapes: Complex root, ordered Complex child and retained Simple grandchild. Assert those actual owners and the child's ordered projection before editing. Preserve the root scalar, override only the actual child's current scalar and lock its actual grandchild. Root normalization descends into the child's explicit replacement and must produce the precise existing locked-descendant error. Preparation must return None, then unchanged current child-derived HTML/Markdown, stale-root discrimination and no-mutation assertions must pass. No fabricated Source/geometry, source flag, stubbed fallback, root scalar override or product change. Keep the failed epoch and passing four DeletedText controls unchanged. Freeze the bounded fixture replacement and qualify its real premises before granting M13 mutation credit. NextQ924.
+
+
+## Q-S961-INT-924, publish terminal drawing runs in their actual destination scope
+
+Register under S96.1 F-X389 from independent controls qualification pass1 D1 at comparison.rs:19069-19108 and :23820-23861. The first real DrawingML direct-body gain fails its acceptance postcondition. Exact actual signatures differ only by one extra mc namespace binding. Standalone paragraph staging adds physical generated declarations before the actual enclosing drawing destination is available. The conservative drawing reader correctly retains that new physical dependency. Four complete VML cases remain qualified, while the other three DrawingML cases remain unvisited.
+
+INT adopts a bounded private actual-destination context amendment for the selected terminal pair's run publication and hyperlink shell restoration. Specify exact current callers and real selected consumers before implementation, with independent contract closure. Preserve ordinary caller behavior, authored declarations, opaque QName meanings, local shadows, existing namespace checks and public acceptance guards. Avoid only proven generated closure already provided by the actual final lexical parent. No global declaration stripping, dependency clearing, model-only masking or reduced fixture. Actual pending XML and both public saved/reopened resolutions must qualify. No new public API or Native document.rs write is authorized by this finding.
+
+
+## Q-S961-INT-925, preserve Native publication of a parsed alias owner
+
+Register separate S96.1 F-X397 from independent F389 controls qualification pass1 D2 at comparison.rs:39913-39949, Native document.rs:4440-4500 and :4851-4915, and lower text.rs:29996-30065. Actual public save refuses the parsed paragraph with local q Word, z relationship and x opaque aliases before any comparison. The exact pre-call source and parsed model are retained. Typed canonical hyperlink spelling versus exact raw owner-marker correspondence is a source-supported explanation, not an observed internal candidate dump or a universal alias diagnosis. comparison_input:3462-3465 also requires ordinary staged preparation, so removing the eager save cannot bypass this obligation.
+
+INT adopts a separate bounded normal Native publisher repair with genuine physical owner identity and source lexical custody, compatible positives and ambiguity/refusal controls. Preserve the original alias test and exact failed epoch. Do not relocate declarations merely to defeat replay, normalize expected source shells, weaken owner checks or claim comparison execution. F-X397 is M, regression, pending design and unclaimed. Its exact mechanism needs normal independent contract closure. Serialize its Native source ownership after F349 and reconcile against the integrated source. F389 alias qualification remains pending until the Native prerequisite actually works. NextF-X398 and nextQ926.

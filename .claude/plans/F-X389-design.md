@@ -343,3 +343,71 @@ INT adopts the existing approved minimal-closure contract. Retain the actual raw
 Register under S96.1 F-X389 from independent source-controls pass1 D1 at frozen comparison.rs:40241-40263. The new eight-case real-textbox test saves and reopens both public resolutions but relies on its second comparison as the only destination-value oracle. The approved A5/A9 contract requires literal destination checks. This is one test-contract defect, zero smells and zero nitpicks.
 
 INT adopts test-only checks before each existing second comparison. Inspect the saved/reopened main-part XML at its actual unique qualified txbxContent inside the intended VML or DrawingML host. Require Accept New lead. and Reject Old lead., the correct direct body or block-control terminal shape, literal Write to the desk plus its actual local target precisely when accept differs from loss, otherwise Call the desk. with no link. Preserve surrounding Anchor. host context and source attributes, and require zero public revisions before the comparison. Retain all eight cases, real passive observer/nonempty outside-leaf/map assertions and existing second compare/input atomicity. No equal-text owner selection, Source construction, fragment reattachment, expected-baseline change or product edit. Freeze the bounded assertions for affected-only independent assessment, reusing the unaffected eighteen-case fixture review. NextQ923.
+
+
+## Q-S961-INT-924, publish terminal drawing runs in their actual destination scope
+
+Register under S96.1 F-X389 from independent controls qualification pass1 D1 at comparison.rs:19069-19108 and :23820-23861. The first real DrawingML direct-body gain fails its acceptance postcondition. Exact actual signatures differ only by one extra mc namespace binding. Standalone paragraph staging adds physical generated declarations before the actual enclosing drawing destination is available. The conservative drawing reader correctly retains that new physical dependency. Four complete VML cases remain qualified, while the other three DrawingML cases remain unvisited.
+
+INT adopts a bounded private actual-destination context amendment for the selected terminal pair's run publication and hyperlink shell restoration. Specify exact current callers and real selected consumers before implementation, with independent contract closure. Preserve ordinary caller behavior, authored declarations, opaque QName meanings, local shadows, existing namespace checks and public acceptance guards. Avoid only proven generated closure already provided by the actual final lexical parent. No global declaration stripping, dependency clearing, model-only masking or reduced fixture. Actual pending XML and both public saved/reopened resolutions must qualify. No new public API or Native document.rs write is authorized by this finding.
+
+
+## Q-S961-INT-925, preserve Native publication of a parsed alias owner
+
+Register separate S96.1 F-X397 from independent F389 controls qualification pass1 D2 at comparison.rs:39913-39949, Native document.rs:4440-4500 and :4851-4915, and lower text.rs:29996-30065. Actual public save refuses the parsed paragraph with local q Word, z relationship and x opaque aliases before any comparison. The exact pre-call source and parsed model are retained. Typed canonical hyperlink spelling versus exact raw owner-marker correspondence is a source-supported explanation, not an observed internal candidate dump or a universal alias diagnosis. comparison_input:3462-3465 also requires ordinary staged preparation, so removing the eager save cannot bypass this obligation.
+
+INT adopts a separate bounded normal Native publisher repair with genuine physical owner identity and source lexical custody, compatible positives and ambiguity/refusal controls. Preserve the original alias test and exact failed epoch. Do not relocate declarations merely to defeat replay, normalize expected source shells, weaken owner checks or claim comparison execution. F-X397 is M, regression, pending design and unclaimed. Its exact mechanism needs normal independent contract closure. Serialize its Native source ownership after F349 and reconcile against the integrated source. F389 alias qualification remains pending until the Native prerequisite actually works. NextF-X398 and nextQ926.
+
+## Q924 private destination-context callable amendment, pending independent closure
+
+INT selects this bounded callable amendment for independent contract closure. No implementation or runtime grant follows until that closure. Current product is frozen comparison07b50d70 and revision2156f58e. Read current canonical Q924/Q925 before any eventual implementation. Actual diagnostics da2d6f71 show the DML accepted guard has exactly one extra mc namespace tuple. Four complete VML cases do not qualify DML.
+
+### Concrete private signatures
+
+```rust
+fn paragraph_children_xml(
+    paragraph: &CT_P, deleted: bool, metadata: &Metadata<'_>,
+    terminal_context: Option<&NamespaceBindings>,
+) -> Result<String>;
+
+fn deleted_paragraph(
+    paragraph: &CT_P, metadata: &mut Metadata<'_>,
+    terminal_parent: Option<&NamespaceBindings>,
+) -> Result<String>;
+
+fn final_paragraph<'a>(
+    paragraph: &'a CT_P, kind: &str, move_id: Option<i32>,
+    merged: PropertySide<'a>, metadata: &mut Metadata<'_>,
+    terminal_parent: Option<&NamespaceBindings>,
+) -> Result<(EmittedOwner<'a>, String)>;
+```
+
+No other publisher signature needs a new optional operand. In particular, inserted_paragraph is not an actual Some consumer: the admitted new terminal entry is always final_paragraph. Do not add an unused terminal operand to it or to moved_paragraph. Existing deleted_body_content, inserted_body_content and marked_control_content keep their signatures and pass None at their ordinary paragraph delegates. At positively selected F389 old-paragraph sites, the caller can invoke the same actual deleted_paragraph primitive with Some directly instead of the unchanged ordinary enum dispatcher. Other content variants retain their original dispatch.
+
+The four current children callers are moved_paragraph:13031, final_paragraph:14919, deleted_paragraph:19033 and inserted_paragraph:19051. Moved and inserted callers pass literal None. Deleted and final callers pass their computed optional context. Current ordinary compare_paragraph boundary replacement at:15377-15378 and every nonterminal/unadmitted/structural/provider call pass None. None executes the exact original paragraph_children_xml statements, including its original standalone publication_parent_at and revision_parent_scope, with no added source lookup or changed error order.
+
+### Actual Some consumers and custody
+
+Some is permitted only when the existing owned TerminalHyperlinkPair correlates the current entry to its actual old deletion or new final insertion and the alignment proves this deletion/insertion suffix. This is not a source flag or a heuristic based on the current text. Body compare_body_impl uses its actual source_bindings container frame. The extracted cell emitter uses its existing actual tc bindings. Block control uses its actual sdtContent bindings. These are the actual publication destination parents, not blindly the edited source parent. The pair still owns both actual source strings and source-parent bindings, so source and destination remain distinct facts.
+
+Real Some paths are the body old whole deletion and final inserted entry, the cell old whole deletion and final inserted entry, and the block-control old whole deletion and final inserted entry. The old entry always has the inserted partner following, so it publishes through deleted_paragraph. The inserted entry is the physically final paragraph and publishes through final_paragraph. Existing kind, trailing/next-owner and held-owner checks remain before publication. Every ordinary move, ordinary unmatched paragraph, existing Field carriage and unchanged F388 None route retains its old path.
+
+Each selected publisher already obtains its actual emitted paragraph opening through paragraph_shell(metadata.paragraph_source(paragraph)). Before mutable revision allocation, derive an owned content-scope vector from THAT actual opening and the supplied actual destination parent using actual_root_bindings. Pass only a short immutable borrow of this owned vector into paragraph_children_xml. No SourceSnapshots borrow survives a later id allocation, and no Metadata/RenderState field or persistent mode is added.
+
+### Selected child writer behavior
+
+For Some, retain all existing children construction, deletion conversion, modeled run span selection, source property checks, complete_run_selection and preserve_run_source. The changed operand is the actual final run-parent scope supplied to preserve_run_source. Direct runs use the actual emitted paragraph content scope. Runs in a hyperlink refine it with the actual qualified source hyperlink's local declarations, using the already admitted physical source paragraph/hyperlink/run coverage and actual active paragraph source for this same model key. The exact model run interval must correlate to one actual qualified source hyperlink envelope before its local namespace overrides are used. A missing, duplicate or contradictory association refuses. No equal-text search, array ordinal alone, canonical model spelling or invented Source certifies this context.
+
+The existing IdAllocator::revision_parent_scope at:799 adds only the binding actually owned by the generated revision wrapper under its existing local_word_binding policy. This generated wrapper frame is applied to the proved run-parent context. Preserve authored run declarations and all QName/opaque-value meaning. preserve_run_source still finishes with retain_source_root_namespaces at:14610, but now strips only extraction declarations proven redundant at this actual destination. It must not strip declarations authored on the real source run or needed by a different binding. Do not simply remove mc by name or alter drawing_signature, normalized_package, guards, parser projection or reconcile_projected_drawing.
+
+The immutable paragraph_children_xml source reads finish before tracked_paragraph_children allocates revision ids. Actual source checks and original Field/source work remain present, with no additional allowance or claimed performance result. If necessary qualification cannot be established, retain the structured contradiction rather than using a guessed context or falling through after partial output.
+
+### Generated hyperlink-child placement
+
+The existing restore_terminal_hyperlink_shells graph and raw-opening/root-closure coordinate proofs remain. Its current source_child call for each generated direct child at:23933 closes every inherited generated binding, which can itself recreate mc on the generated wrapper. Replace only that placement step with context-aware closure of the actual generated child slice. Determine its real generated-parent frame from the actual generated hyperlink, and its destination frame from the actual side-owned raw hyperlink opening plus the actual restored paragraph scope. Carry every inherited generated binding absent or different at that destination through the existing close_content_fragment_namespaces helper. Keep each authored local declaration on the actual child. Same bindings need no synthetic root declaration. Preserve QName and opaque-value meanings, current graph identity, generated interior bytes other than proven closure insertion, and checked disjoint final replacement.
+
+This is still actual namespace closure, not omission of source checks. It must cover both direct prefix runs and linked runs before final physical output is reparsed. Existing model-only reconciliation at:26022 remains a separate non-text proof and cannot substitute for this physical placement. No global namespace filtering or expected-value change is allowed.
+
+### Required qualification after adoption
+
+Keep the actual failed DML packet and alias save failure immutable. Run only the affected DML body/control gain/loss cases after source is coherent, retaining real nonempty preceding observations, actual temporary marks, no in-chain leaves, exact maps, both literal saved/reopened destinations and actual second comparisons. Preserve the four already passing VML cases and basic72 applicability with explicit source correspondence. Mandatory alias/lexical/property tests wait for genuine admissible Native inputs and the separate F397 provider disposition. Ordinary None publisher byte/error controls and actual authored declaration/local shadow/QName cases must discriminate this amendment. Meaningful mutants, independent full microscope, scoped and final riders remain required.
