@@ -59,7 +59,7 @@ The canonical attribution prerequisite has passed as evidence: actual L and R bo
 
 ### Selected private Native envelope proposal
 
-The existing lower body-item writer is not a drop-in. Its generated part-root bindings and deliberate root-local-foreign-w Source branch need not equal the real receiving scope or the current Publication semantics. No lower/public API is selected. The F389 terminal compositor is an unintegrated algorithm reference, not a completed provider. This story owns a new bounded ordinary-Whole implementation in existing canonical comparison.rs after independent approval.
+The existing lower body-item writer is not a drop-in. Its generated part-root bindings and deliberate root-local-foreign-w Source branch need not equal the real receiving scope or the current Publication semantics. No lower/public API is selected. The F389 terminal compositor is an unintegrated algorithm reference, not a completed provider. This story owns the bounded ordinary-Whole compositor in existing canonical comparison.rs and a call-local optional emission-range output on the existing Native revision.rs tracked publisher after independent approval. The latter is a crate-private signature change, not a lower or public API. It supplies actual emitted ranges rather than a replacement serializer.
 
 The proposed helper is concrete:
 
@@ -70,6 +70,7 @@ fn restore_whole_hyperlink_envelopes(
     raw_source: &str,
     source_parent: &NamespaceBindings,
     destination_parent: &NamespaceBindings,
+    stage: &WholeEnvelopeStage,
 ) -> Result<String>;
 ```
 
@@ -79,13 +80,62 @@ Obtain raw_source and source_parent from the SAME live paragraph-keyed SourceSna
 
 ### Envelope, attributes and current children
 
-Establish a complete unique qualified direct-hyperlink and actual run-boundary partition within that same source paragraph. Match current generated envelopes through the publisher's preserved physical child/run ledger and the actual parsed HyperlinkSpan membership intervals. This is a same-owner slot correspondence, not an ID or label lookup. Require complete source/current coverage, no duplicate or overlapping range, no multiply selected current owner and no extra/missing envelope. Zero-run/preserved-slot forms must have their actual separate boundary facts or retain refusal. A lexical same-value step cannot break a tie.
+The following Q957 producer and transport supply the actual ledger. It is newly proposed private code, not a claim that the current String-returning publisher already supplies it. Establish complete source/current coverage, no duplicate or overlapping physical envelope, no multiply selected current owner and no extra/missing direct envelope. A lexical same-value step cannot break a tie. No post-tracking call to modeled_paragraph_run_spans is permitted.
 
 Resolve both root names and all attributes in their actual source/current scopes, with duplicate lexical and expanded-name detection. Require identical known relationship id, anchor, tooltip and docLocation, including presence/absence. The current descriptor must agree with those qualified facts. Unknown nonnamespace attributes require exact lexical QName, resolved meaning and decoded value. Restore their complete source opening/closing spelling, quotes, entities, order and authored declarations. Do not rewrite unknown literal values as typed names. Authored redundant declarations remain authored. The generated local hyperlink xmlns:w can be replaced only because it is absent from that proven source envelope and the independent scope/child checks succeed, never because its URI happens to equal Word.
 
 The qualified TOC has an unchanged local anchor and no relationship ID. If a selected future case has rewritten IDs, require a real side-owned remap fact tied to this actual physical publisher occurrence and final owner graph. Otherwise refuse rather than guessing from a remap value. The helper does not change graph policy.
 
 Retain exact CURRENT inner bytes, revision IDs, ordering, instruction/cache data, whitespace and opaque gaps. Replace only the validated shell. Before replacement, capture each actual current child's scope from its real generated parent. If the retained shell would change a child's expanded meaning, close only its actually required current bindings at that real child root through the existing Native closure utility, then verify all affected names/dependencies and unchanged non-opening bytes. No old whole subtree is copied. Local declarations/shadows retain precedence.
+
+### Q957, concrete two-stage physical envelope ledger
+
+The actual original source paragraph is the raw/parent pair from the selected live paragraph key. Qualify it through its independently closed transport and verify that root closure changed only its opening, as SourceSnapshots already does at comparison.rs11278. Subtract that checked opening growth for descendant physical ranges. The actual CT_P was parsed from that input owner, and its HyperlinkSpan vector comes from the real direct-root parse, not a new label lookup. Body/cell/control cardinality checks and source errors remain first.
+
+Add these private comparison callables and concrete call-local records in the existing file:
+
+```rust
+fn capture_whole_envelope_stage(
+    paragraph: &CT_P,
+    staged: &str,
+    deleted: bool,
+    metadata: &Metadata<'_>,
+) -> Result<WholeEnvelopeStage>;
+
+fn finish_whole_envelope_stage(
+    stage: &mut WholeEnvelopeStage,
+    children: &str,
+    emitted: &[(Range<usize>, Range<usize>)],
+) -> Result<()>;
+```
+
+WholeEnvelopeStage owns the exact already-produced pretracking String, an ordered Vec of envelope entries, the grouped run-membership facts below, and the exact successful tracked-child String/ranges. Each envelope entry contains its actual HyperlinkSpan vector index, physical raw-source range, pretracking range and producer-returned child-output range. These are substantive per-emission data, not a Source, ownership token, stored mode or framework. The live paragraph reference remains on the existing local output slot and is not borrowed from Metadata.
+
+Call capture immediately after paragraph_children_xml has completed its current run-source overlays, using its actual returned String once. Scan actual source and staged direct Word hyperlink roots under their real frames. The source direct-root order is the input parser's actual HyperlinkSpan order. Require exact descriptor cardinality and qualified actual membership, then follow the lower writer's existing boundary schedule for those SAME descriptors. Its ordinary nonempty header consumes self.hyperlinks[hl_idx] at text.rs22618/30105, while zero/collapsed/preserved slots have distinct existing paths at29970-30032/31292. Validate the actual emitted direct-root list against that schedule and its run/opaque boundaries, never by equal header, text, anchor or ID. Multiple equal headers remain separate physical entries. No planned root may be found by searching for its raw bytes.
+
+Build run groups by walking the real input run vector and its existing field_source_run_fragments_at/field_source_replacements_at coverage, as the canonical correlator does at comparison.rs26058. An ordinary run is one logical slot and its actual physical run. A shared Field group records its ONE physical group and the complete logical coverage range once. Zero-length continuation placeholders belong to that group and are not another physical span. A split complex Field uses its real source owner and actual physical run count, including successive slots with that same owner. Keep each actual physical run's position within the group and within its containing direct hyperlink. A group crossing a hyperlink boundary records that physical partition rather than assigning its whole byte range to each logical slot. Validate the descriptor's logical membership against these actual source partitions and the corresponding staged schedule. Do not truncate, deduplicate by value, or require the overlapping logical whole-group witnesses to be disjoint. The physical envelope ranges themselves must remain distinct and completely covered. Missing or changed group evidence is the existing source/correlation refusal, not a fabricated membership or positive. Shared/split successful cases in the required matrix must actually qualify before completion, so this refusal is not an acceptance waiver.
+
+Transport through tracking at its actual event producer. Extend ONLY the existing Native crate-private function with an optional output operand:
+
+```rust
+pub(crate) fn tracked_paragraph_children(
+    source: &str,
+    deleted: bool,
+    inside_hyperlink: bool,
+    wrap: &mut impl FnMut(&str) -> Result<String>,
+    direct_hyperlink_ranges: Option<&mut Vec<(Range<usize>, Range<usize>)>>,
+) -> Result<String>;
+```
+
+The tuple is actual input range relative to that exact source String and actual output range relative to the returned tracked-child String. The existing XmlTree traversal already knows the source child start/end and real parent. For a qualified direct hyperlink whose parent is its actual paragraph, save output.len immediately before the existing header copy at revision.rs1353. Its existing frame retains the input range and that output start. After the existing child flush and exact closing copy at1299, record the actual output end. Only this actual direct-root producer records the tuple. Nested Field/control roots are not reclassified as direct paragraph hyperlinks. Existing nested/empty hyperlink refusals at1340-1350 stay in their original order. Accumulate the optional records locally and transfer them only with the final successful output, so an Err cannot publish partial observations.
+
+The four existing production uses are moved_paragraph at comparison.rs13008, final_paragraph at14896, deleted_paragraph at19010 and inserted_paragraph at19028. Moved and every noneligible call pass None, as do the existing revision tests. The three ordinary Whole publishers pass Some only for an actually carried, side-selected paragraph and move_id=None. Thread that optional call-local stage through their private publisher operands, including paragraph_children_xml capture, without a global Metadata switch. The selected ordinary body/cell/control branch knows its actual original/edited reference and carried set. Pass None for an uncarried, matched, moved or held path.
+
+finish_whole_envelope_stage consumes the actual receipt immediately, requires one exact staged input range per ledger entry and complete ordered receipt coverage, and stores the output ranges and exact successful child bytes. The copied staged header and closing must match the corresponding actual returned ranges, but their equality is validation of an actual producer record, never its selection rule. Shared Field physical groups need no reverse reconstruction below generated ins/del. A zero-run/preserved descriptor can use this path only if its real producer emitted a positive direct-root receipt and the existing tracked grammar accepted it. Existing empty/ambiguous cases still refuse, with no zero-size receipt invented.
+
+The selected local entry retains its borrowed input paragraph plus this owned stage. Its initial paragraph opening, generated pPr prefix and tracked-child start are actual construction lengths. Later previous-mark/final mutations may change only the paragraph opening/pPr region. Before finalization, verify the exact current non-property child tail equals the stored tracked-child String and closing, using qualified structural boundaries and checked opening growth, not find-by-text. Rebase its receipt ranges by the actual final child start. An unexpected changed child or root structure refuses. Thus the five existing owner/source operands plus the sixth stage operand transport real current hyperlink intervals after wrapping and after pPr mutations.
+
+During final source lookup choose the same live paragraph key and emitting side reference. Exclude synthetic Field-result owners using their actual result_origins/unproved_result_owners and owner_paths result steps, not the frame-wide last input_role scalar. Real result frames are created at comparison.rs10864 and22614. Missing/ambiguous ordinary root correspondence refuses before restoration. No source-frame borrow crosses mutable ID allocation. This capture and range extension requires normal Native comparison.rs/revision.rs source ownership at future claim, not lower/public API availability or an F389 provider.
 
 ### Local completeness closes the final-parent handoff
 
@@ -95,15 +145,42 @@ Independently compare expanded meanings and dependencies after closure. Calling 
 
 The two outer publishers at comparison.rs:1448-1459 and:2659-2668 add required Word/w14 bindings without replacing existing declarations. Existing restore_extracted_root:12726 can subsequently remove an unauthored declaration only when it equals the actual destination binding. That removes no semantic binding: the same URI remains in the real parent, and later fill-missing root declarations cannot override it. Enclosing restore_owner_root uses its own actual raw/parent record and does not rewrite the selected descendant's declarations. Preserve those exact predicates. Do not globally strip declarations or add a special xmlns:w deletion rule. This completeness/equal-inheritance lemma is an explicit independent-review obligation, not presumed from XML validity.
 
+### Q958, bounded Native namespace-use analyzer and closure
+
+Add ONE private analyzer in comparison.rs, with no lower visibility change:
+
+```rust
+fn whole_namespace_uses(
+    xml: &str,
+    parent: &NamespaceBindings,
+) -> Result<Vec<WholeNamespaceUse>>;
+```
+
+WholeNamespaceUse is a concrete local enum for an element name, nonnamespace attribute name or recognized QName-valued token. Each fact carries physical event order, attribute/token position excluding namespace declarations, local name and actual resolved namespace, with absence represented distinctly. Keep literal unknown QName/value bytes in the existing envelope/current-byte checks. This is output interpretation data only. There is no reader cache, Source factory, trait or new public model.
+
+Use the existing quick_xml reader and a stack initialized ONLY from the actual supplied frame. At each Start/Empty event validate duplicate lexical and expanded attributes, decode values using the existing XML1.0 policy, apply its real namespace declarations, then resolve names. xml is predefined. A nonempty prefix with no actual binding refuses. An unprefixed element uses the actual default, including explicit absence. An unprefixed attribute always has no namespace. Pop the exact frame on End. No conventional w or namespace inferred from spelling enters the analyzer. Its callers supply the actual surviving paragraph frame, retained source-envelope frame, or captured CURRENT child frame from the physical ledger.
+
+Interpret only the concrete recognized namespace-valued set. For attributes actually in the MC URI, Ignorable and MustUnderstand contain prefix tokens. ProcessContent, PreserveElements and PreserveAttributes contain the prefix of each qualified-name token, following the existing policy at lower text.rs788-809. For actual XSI URI/type, a prefixed token uses its named binding and an unprefixed token uses the actual default, including absence. Include unqualified Requires only on an actual MC Choice as the prefix-list context recognized by the existing outer fragment_uses_w14 path, not on an unrelated same-local attribute. Unresolved required prefixes refuse. Unknown opaque literal values are not interpreted as QNames. This finite Native implementation follows the named policy rather than calling the inaccessible lower pub(crate) helper or extending a lower API.
+
+First record source root/attribute uses and CURRENT child uses BEFORE replacing an envelope, under their separate true frames. The expected paragraph vector is a hybrid keyed by the actual receipt: source envelope root/attribute facts in source attribute order, CURRENT children and every other current event in their existing physical order. Do not compare a generated attribute ordinal with a reordered authored source attribute or use that mismatch to waive source order. The actual source opening supplies restored root fact positions, while the producer receipt maps the unchanged current subtree positions. Compute missing external obligations with binding-origin depth: a name/token whose binding comes from outside its selected fragment needs that exact URI locally, except predefined xml. An absent default used by an unprefixed element or unprefixed xsi:type needs an explicit empty default. A declaration already inside the fragment, including a real local shadow, supplies its own use and is never overridden. Do not collect unused parent bindings.
+
+Close CURRENT-child obligations at that actual child's existing root before transplant when the retained shell would change them. Use document::close_content_fragment_namespaces only as the supplied-binding attribute emitter after this analysis. Preserve every existing declaration and reject a conflict instead of overwriting it. Compare the child's full use vector before/after under its real new receiver and require unchanged non-opening bytes. Repeat the source root/attribute vector comparison under the proposed output parent with the exact restored opening. Both the root itself and all root attributes must retain expanded meaning, not merely the child text.
+
+Then analyze the complete surviving paragraph under the actual builder parent. Close genuinely external obligations at its paragraph root where that preserves the Word paragraph QName. A prefixed Word paragraph may carry xmlns="" to protect genuinely empty-default descendants. A Word-default paragraph keeps its actual Word default, so an empty-default CURRENT child instead receives xmlns="" on that actual child root. Never clear the paragraph's required Word default. Any local conflict or unprovable placement refuses. Existing authored declarations, including redundant declarations, are never removed by this analyzer. Use the existing attribute emitter, re-read the actual result with the SAME actual parent, and require equal complete use vectors. Event and nonnamespace-attribute ordering is unchanged, so added declarations do not disturb fact positions.
+
+This supplies the missing discovery and absence proof. The lower closure utility at document.rs5361 is only an insertion producer. Native required_external_bindings remains unchanged and is not used as proof of MC/XSI/default completeness. Its existing outer w/w14 calls retain their policy. The equal-inheritance removal lemma below applies only after these explicit source/current comparisons and the existing exact destination predicate, with the untouched literal acceptance guard still deciding actual success.
+
+Required new discriminators cover prefix-list and QName-list MC uses, prefixed/unprefixed xsi:type, foreign attributes whose local names resemble MC/XSI, local shadow, explicit empty-default versus absent-default, Word-default paragraph plus empty-default child, unprefixed attributes, an unresolved nonempty token and authored redundant declarations. Require exact retained shell bytes and both literal guard destinations beside expanded-use equality. Passing closure or valid XML alone still supplies no guard success.
+
 ### Actual three builder hooks and leaf transport
 
-Keep Option<&CT_P> bookkeeping on the actual local emitted entry ONLY when its emitting branch selects a paragraph from carried.original or carried.edited under ordinary Whole validation. It is the actual borrowed input reference, not a Source token. After all previous-mark/final-paragraph mutations, finalize those recorded slots before concatenation or leaf-prefix shifts:
+Keep the borrowed paragraph and its owned WholeEnvelopeStage on the actual local emitted entry ONLY when its emitting branch selects a paragraph from carried.original or carried.edited under ordinary Whole validation. It is the actual borrowed input reference, not a Source token. After all previous-mark/final-paragraph mutations, finalize those recorded slots before concatenation or leaf-prefix shifts:
 
 - Body: compare_body_impl, before interleave_story_source at:12604, using original source_bindings:12210 as receiving scope.
 - Cell: compare_aligned_cell, after its output loop and before rendered construction at:20011, using actual original-tc bindings:19873.
 - Block control: its ordinary paragraph alignment branch, after the content loop and before child-offset shifts/replacement at:20550-20579, using its original sdtContent bindings:20403.
 
-Fetch borrowed source-root data only during finalization, after ID-generating mutations have finished. Do not retain a source-frame borrow across mutable Metadata work. A selected Whole output must have zero in-entry LeafPublications before changing its shell. Its existing immutable paragraph_children_xml plus tracked wrapper publisher creates no such records. Unexpected in-entry observations refuse this new path rather than being discarded.
+Capture owned physical stage/receipt data at the actual publisher without borrowing Metadata across mutation. Fetch borrowed raw source-root data only during finalization, after ID-generating mutations have finished. Do not retain a source-frame borrow across mutable Metadata work. A selected Whole output must have zero in-entry LeafPublications before changing its shell. Its existing immutable paragraph_children_xml plus tracked wrapper publisher creates no such records. Unexpected in-entry observations refuse this new path rather than being discarded.
 
 Body owner_leaves and cell leaves already track individual final entries and are shifted during subsequent concatenation. Keep unrelated leaf vectors exact and derive following offsets from actual final lengths. Block controls currently record a byte offset too early. Retain their actual emitted content-slot index with each leaf slice, then derive its prefix from final content[..slot] lengths after all slot finalization, including whitespace entries. This index is actual push bookkeeping, not source-owner matching. Retain the existing checked final sdt-opening shift. Do not patch Source/leaf proofs by a guessed raw delta.
 
@@ -210,10 +287,10 @@ Expected unchanged across49entries and seven samples. Repairing the identified s
 |---|---|---|---|
 | Q-S961-INT-935 | A1-A8 | Preserve actual supported Whole failure, strict guard, complete source/Field/graph custody and distinct L/R cohorts | Adopted by INT registration `d7631f96`, exact observed worker scope retained |
 | Q935, canonical/source attribution | A1/A2/A6/A7 | Canonical L/R both RED and actual staging interval are qualified, with the private Native mechanism above selected for review | Observed and adopted at9ae0e52c. Internal planner branch remains source interpretation, not a runtime trace |
-| Q935, proposed Native closure | A2/A5/A6/A7/A8 | Concrete helper, same-side slot proof, local namespace completeness, equal-inheritance stability, three finalization hooks and actual control-slot leaf offsets | Pending independent contract review. Literal unchanged-guard success is required acceptance, not inferred from valid XML |
+| Q935, proposed Native closure | A2/A5/A6/A7/A8 | Concrete helper plus Q957 actual tracking receipts/run groups and Q958 Native namespace-use analyzer, same-side slot proof, equal-inheritance stability, three finalization hooks and actual control-slot leaf offsets | Pending independent successor contract review. Literal unchanged-guard success is required acceptance, not inferred from valid XML |
 | Q935, concurrent product ownership | A2/A6 | Native/lower source currently owned by F397/F395, actual future Base must be re-pinned and writes serialized | Operational readiness pending, no invented formal dependency |
 
-All public operations above already exist. The concrete private Native helper and three builder hooks are proposals, not implemented APIs. This sole plan remains DRAFT, unclaimed and unapproved. Actual canonical RED is retained, while corrected output, full acceptance and final gates remain unperformed. Return to INT for independent contract review of the local-completeness/source-slot/offset proof before normal claim or source work.
+All public operations above already exist. The private Native stage/receipt/analyzer callables and three builder hooks are proposals, not implemented APIs. This sole plan remains DRAFT, unclaimed and unapproved. Actual canonical RED is retained, while corrected output, full acceptance and final gates remain unperformed. Return to INT for independent contract review of the local-completeness/source-slot/offset proof before normal claim or source work.
 
 
 ## Actual finite staging attribution, 2026-11-25
@@ -249,3 +326,10 @@ INT adopts a concrete bounded producer/transport or a source-proved actual track
 Register under S96.1 F-X398 from independent contract pass1 D2. The existing Native closure utility injects supplied bindings at the root. It does not discover dependencies, interpret MC/XSI values or prove empty-default absence. The nearby Native required_external_bindings handles element and attribute names only, while the lower recognized-value helper is crate-private and no new lower API is selected.
 
 INT adopts a concrete bounded Native dependency analyzer with actual source/current frames and scoped before/after meaning comparison. Specify URI-qualified MC lists, xsi:type prefixed and unprefixed/default cases, real local shadows, unprefixed attribute exemption, unresolved-prefix refusal and exact empty-default insertion placement. Use the existing closure utility only after the actual obligations are known. No conventional prefix, missing binding or unused URI becomes a source fact. Keep all original acceptance criteria and the unchanged literal guard. The real three hooks, leaf-slot correction and conditional equal-binding removal remain applicable, without crediting a repaired output. Resolve both Q957 and Q958 and obtain an independent clean successor before approval. NextQ959.
+
+
+## Q957/Q958 normal design remediation, pending independent successor
+
+This main-text revision responds to independent contract pass1 after INT adoption adb05f68. It selects an actual optional emission receipt on the existing Native tracked publisher, the owned comparison staging/group ledger and a bounded Native namespace-use analyzer. No lower/public API or completed F389 provider is assumed. Future source ownership includes comparison.rs and its existing tests plus the existing Native revision.rs publisher and tests for the optional receipt. HLD04 covers that producer handoff and HLD12 the exact receipt/dependency regressions, with no public signature or HLD10 capability change.
+
+The original A1-A8 acceptance block is byte-exact to the pre-remediation plan. DRAFT status, pending/unclaimed execution, all approval/implementation ticks and final debt are unchanged. These are proposed callable/algorithm obligations, not executed evidence or self-certification that Q957/Q958 are closed. A different independent successor must assess actual source-stage group correspondence, optional producer receipts, explicit namespace/token/default proof, literal guard feasibility and existing three hooks before INT approval. If a required shared/split or lexical-guard case cannot meet this mechanism, retain that open criterion and revise the design rather than narrowing it or waiving its error.
