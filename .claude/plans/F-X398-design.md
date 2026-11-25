@@ -466,3 +466,21 @@ Require actual normal range/classifier and no-move predicates, current inner PAG
 The original proposal lists12 bodies. Avoid repeating the two already qualified current291b bodies for public8 and helper7. Root independently verified both complete bodies, all production bytes and their12 peers unchanged. Reuse only their actual32-member epoch866de09b8f14f1ab84964984952d36eae0b320a79d93ba876551b720f9383105, without relabeling a new execution. The actual new grant is scoped Native CHECK, fresh LIB, ten positive exact catalogues and the other ten independent bodies once. Record the explicit subset in the actual REQUEST while preserving the immutable proposed BATCH.
 
 Keep every diagnostic and F388 output flag absent. Only the existing midstory lifecycle receives a fresh owned F398 fixture directory with prior absence, and only actual exports may be inventoried. Preserve source13/config/target/stack joins, release the Rust lane before analysis, and make no midbatch edit or retry. Semantic mutants, HLD completion, strict scoped gate, clean full microscope and final union remain pending. No feature completion is credited.
+
+## Q-S961-INT-1013, isolate the terminal repeat save and reload interval
+
+Register under S96.1 F-X398 from independent actual-frontiers pass1 9839a58e3ef380c535c19700658988c07c62e56113d3a7b2bd40a8d7e09e0041 on actual110-member epoch ae697c6c02bbdb20a4927cf3bf9293046df0394ac67988a43c951acd8c137994. Root authenticated all22 source13/config/environment/target/stack joins, all markers and12 output ZIP CRC/member inventories. BODY01 completes one policy row, then a later post-repeat revision assertion fails. An unobserved clone/save/reload interval precedes Repeat.compare. The existing empty compare diagnostics do not establish zero changes or identify which operation introduced revisions.
+
+INT adopts a separately reviewed passive observation of the actual existing clone, save-return bytes, reload result, selected baseline, compare return and final revision result. Bind the same existing operations once without adding a writer, save, getter, parser or normalizer. Preserve labels and all original assertions. No guessed cache/property repair or expected refusal is authorized before joined operands identify the interval. NextQ1014.
+
+## Q-S961-INT-1014, qualify the actual prior owner publication and match role
+
+Register under S96.1 F-X398 from the same assessment D2. BODY02 compare_body returns but its vector filtered by the expected prior CT_R owners is empty. Actual total publications and alignment/move choices are not captured. Equal ignore-formatting signatures for crossed FIXED and Moved owners do not prove FIXED was a stable matched owner. The suffix, later modes and None contrasts are unvisited.
+
+INT adopts passive borrowing of actual existing signature/alignment/carried/move facts and publication owner/range/ordinal/scalar/payload fields before the filtered assertion. Preserve the real prior-leaf positive and obtain any necessary output-slot operands from the real branch. Do not rerun alignment, invent leaves, identify owners by text/ID or assert a producer defect from the empty filtered vector. Source or fixture remediation follows actual classification. NextQ1015.
+
+## Q-S961-INT-1015, identify the edited nested save owner refusal
+
+Register under S96.1 F-X398 from the same assessment D3. Actual BODY03 panic at comparison.rs:28614:50 is edited.to_bytes, after original.to_bytes returned at28613. The sealed HANDOVER mislabels this as the original failure. Root preserves it unchanged and adds a separate forward scope correction. Neither reload nor nested SDT/Whole/leaf premises are reached. The same error text in historical F397 evidence does not establish duplicate cause or a mutation in this test.
+
+INT adopts a bounded passive observation of the actual edited input/model, retained namespace owner/declarations/snapshot/markers, existing candidates/results and actual typed fallback decision. No additional candidate discovery, modeled-owner scan, snapshot generation or save may be invoked for logging. Preserve genuine input and expected nested positive. Do not inject bindings, simplify the fixture, force Source or claim a product cause from wording alone. Correct the delivery scope forward without modifying immutable evidence. NextQ1016.
