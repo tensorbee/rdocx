@@ -434,6 +434,32 @@ impl CT_EastAsianLayout {
     }
 }
 
+#[derive(Clone, Copy)]
+enum RPrWriteMode {
+    Run,
+    RunModeled,
+    ParagraphMark,
+    ParagraphMarkModeled,
+}
+
+impl RPrWriteMode {
+    fn positioned(self) -> bool {
+        matches!(self, Self::Run | Self::ParagraphMark)
+    }
+
+    fn paragraph_mark(self) -> bool {
+        matches!(self, Self::ParagraphMark | Self::ParagraphMarkModeled)
+    }
+
+    fn modeled(self) -> Self {
+        if self.paragraph_mark() {
+            Self::ParagraphMarkModeled
+        } else {
+            Self::RunModeled
+        }
+    }
+}
+
 /// `CT_RPr` — Run properties.
 #[derive(Debug, Default, PartialEq)]
 #[cfg_attr(not(debug_assertions), derive(Clone))]
@@ -1569,7 +1595,26 @@ impl CT_RPr {
             role,
             source_context,
             emission,
-            true,
+            RPrWriteMode::Run,
+        )
+    }
+
+    /// Paragraph marks use marker-first order, unlike physical run properties.
+    pub(crate) fn write_paragraph_mark_xml_role<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        foreign_word_namespace: Option<&str>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+    ) -> Result<()> {
+        self.write_xml_role_core(
+            writer,
+            foreign_word_namespace,
+            role,
+            source_context,
+            emission,
+            RPrWriteMode::ParagraphMark,
         )
     }
 
@@ -1580,16 +1625,16 @@ impl CT_RPr {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
-        positioned: bool,
+        mode: RPrWriteMode,
     ) -> Result<()> {
-        if if positioned {
+        if if mode.positioned() {
             self.is_empty()
         } else {
             self.is_empty_in(false)
         } {
             return Ok(());
         }
-        if positioned
+        if mode.positioned()
             && !self.revision_xml.is_empty()
             && self.revision_xml_positions.len() == self.revision_xml.len()
         {
@@ -1602,6 +1647,7 @@ impl CT_RPr {
                     role,
                     source_context,
                     Some(emission),
+                    mode.modeled(),
                 )?;
                 generated.into_inner().into_mapped_parts().0
             } else {
@@ -1612,8 +1658,32 @@ impl CT_RPr {
                     role,
                     source_context,
                     None,
+                    mode.modeled(),
                 )?;
                 generated.into_inner()
+            };
+            // Publication uses the existing modeled writer's binding guarantee.
+            // This is not a physical-parent proof or permission for opaque raw.
+            // Source starts only from the actual supplied source frame.
+            let word_prefixes = if mode.paragraph_mark() {
+                let destination = crate::text::emitted_bindings();
+                let publication = destination.bindings();
+                let context = if role == crate::text::XmlWriteRole::Source {
+                    source_context.unwrap_or(&[])
+                } else {
+                    &publication
+                };
+                context
+                    .iter()
+                    .filter(|(_, uri)| *uri == crate::namespace::W_NS)
+                    .map(|(name, _)| {
+                        name.strip_prefix("xmlns:")
+                            .unwrap_or(if *name == "xmlns" { "" } else { name })
+                            .to_owned()
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
             };
             return write_rpr_with_positioned_raw(
                 writer,
@@ -1621,6 +1691,8 @@ impl CT_RPr {
                 self,
                 foreign_word_namespace,
                 emission,
+                mode,
+                &word_prefixes,
             );
         }
 
@@ -1662,6 +1734,24 @@ impl CT_RPr {
             writer.write_event(Event::Start(start))?;
             prefix
         };
+
+        if mode.paragraph_mark() {
+            for revision in self.revision_markers.iter().filter(|revision| {
+                matches!(
+                    revision.kind(),
+                    crate::revision::RevisionKind::Insertion
+                        | crate::revision::RevisionKind::Deletion
+                )
+            }) {
+                revision.write_xml_with_role_override(
+                    writer,
+                    foreign_word_namespace,
+                    role,
+                    source_context,
+                    emission,
+                )?;
+            }
+        }
 
         if let Some(ref style_id) = self.style_id {
             write_word_value(writer, &word_prefix, "rStyle", style_id.as_str(), emission)?;
@@ -2133,7 +2223,14 @@ impl CT_RPr {
             write_word_toggle(writer, "oMath", office_math, role, source_context, emission)?;
         }
 
-        for revision in &self.revision_markers {
+        for revision in self.revision_markers.iter().filter(|revision| {
+            !mode.paragraph_mark()
+                || !matches!(
+                    revision.kind(),
+                    crate::revision::RevisionKind::Insertion
+                        | crate::revision::RevisionKind::Deletion
+                )
+        }) {
             revision.write_xml_with_role_override(
                 writer,
                 foreign_word_namespace,
@@ -2142,7 +2239,7 @@ impl CT_RPr {
                 emission,
             )?;
         }
-        if positioned {
+        if mode.positioned() {
             for raw in &self.revision_xml {
                 crate::text::write_raw_with_word_override_in(
                     writer,
@@ -2177,6 +2274,7 @@ impl CT_RPr {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        mode: RPrWriteMode,
     ) -> Result<()> {
         if self.is_empty_in(false) {
             let mut start = crate::text::FieldXmlStart::new("w:rPr", emission)?;
@@ -2199,7 +2297,7 @@ impl CT_RPr {
                 role,
                 source_context,
                 emission,
-                false,
+                mode,
             )
         }
     }
@@ -2583,6 +2681,8 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
     rpr: &CT_RPr,
     foreign_word_namespace: Option<&str>,
     emission: Option<&crate::text::FieldXmlEmission>,
+    mode: RPrWriteMode,
+    inherited_word_prefixes: &[String],
 ) -> Result<()> {
     let mut raw_order = (0..rpr.revision_xml.len())
         .filter(|index| {
@@ -2601,11 +2701,16 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
     let mut reader = Reader::from_reader(generated);
     reader.config_mut().trim_text(false);
     let mut inside = false;
+    let mut root_word_prefixes = Vec::new();
     loop {
         let event_start = reader.buffer_position() as usize;
         match reader.read_event()? {
             Event::Start(element) if !inside => {
                 inside = true;
+                if mode.paragraph_mark() {
+                    root_word_prefixes =
+                        word_prefixes_at(&element, inherited_word_prefixes)?.into_owned();
+                }
                 if let Some(emission) = emission {
                     emission.write_copy(
                         writer,
@@ -2617,15 +2722,25 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
             }
             Event::Start(element) => {
                 let slot = rpr_slot_for_name(element.local_name().as_ref());
-                write_rpr_raw_before(
-                    writer,
-                    rpr,
-                    &raw_order,
-                    &mut raw_index,
-                    (slot, occurrences[slot as usize]),
-                    foreign_word_namespace,
-                    emission,
-                )?;
+                let paragraph_marker = if mode.paragraph_mark() {
+                    let prefixes = word_prefixes_at(&element, &root_word_prefixes)?;
+                    is_word_element(element.name().as_ref(), b"ins", &prefixes)
+                        || is_word_element(element.name().as_ref(), b"del", &prefixes)
+                } else {
+                    false
+                };
+                // Early modeled markers do not drain opaque raw from base anchors.
+                if !paragraph_marker {
+                    write_rpr_raw_before(
+                        writer,
+                        rpr,
+                        &raw_order,
+                        &mut raw_index,
+                        (slot, occurrences[slot as usize]),
+                        foreign_word_namespace,
+                        emission,
+                    )?;
+                }
                 let end = crate::text::generated_subtree_end(&mut reader, element.name().as_ref())?;
                 if let Some(emission) = emission {
                     emission.write_copy(writer, &generated[event_start..end])?;
@@ -2636,15 +2751,25 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
             }
             Event::Empty(element) => {
                 let slot = rpr_slot_for_name(element.local_name().as_ref());
-                write_rpr_raw_before(
-                    writer,
-                    rpr,
-                    &raw_order,
-                    &mut raw_index,
-                    (slot, occurrences[slot as usize]),
-                    foreign_word_namespace,
-                    emission,
-                )?;
+                let paragraph_marker = if mode.paragraph_mark() {
+                    let prefixes = word_prefixes_at(&element, &root_word_prefixes)?;
+                    is_word_element(element.name().as_ref(), b"ins", &prefixes)
+                        || is_word_element(element.name().as_ref(), b"del", &prefixes)
+                } else {
+                    false
+                };
+                // Early modeled markers do not drain opaque raw from base anchors.
+                if !paragraph_marker {
+                    write_rpr_raw_before(
+                        writer,
+                        rpr,
+                        &raw_order,
+                        &mut raw_index,
+                        (slot, occurrences[slot as usize]),
+                        foreign_word_namespace,
+                        emission,
+                    )?;
+                }
                 let attributes = crate::properties::modeled_toggle_attributes(
                     &rpr.revision_xml,
                     &rpr.revision_xml_positions,
@@ -3557,5 +3682,131 @@ mod tests {
         let mut repeated = Vec::new();
         reparsed.to_xml(&mut Writer::new(&mut repeated)).unwrap();
         assert_eq!(repeated, output);
+    }
+    #[test]
+    fn ordinary_run_revision_order_stays_after_formatting_in_both_roles() {
+        use crate::text::XmlWriteRole;
+        for paired in [false, true] {
+            for prefix in ["w", "q"] {
+                let marker = |kind: &str, id: usize| {
+                    let opening =
+                        format!("<{prefix}:{kind} {prefix}:id='{id}' {prefix}:author='A'");
+                    if paired {
+                        format!("{opening}></{prefix}:{kind}>")
+                    } else {
+                        format!("{opening}/>")
+                    }
+                };
+                let raw = format!(
+                    "<{prefix}:rPr xmlns:w='{W_NS}' xmlns:q='{W_NS}' xmlns:x='urn:opaque'>{}{}<x:before x:lex='A&amp;B'/><{prefix}:b/><{prefix}:i/><x:after xmlns:w='urn:shadow'><w:i/></x:after><{prefix}:rPrChange {prefix}:id='9' {prefix}:author='A'><{prefix}:rPr><{prefix}:b/></{prefix}:rPr></{prefix}:rPrChange></{prefix}:rPr>",
+                    marker("ins", 3),
+                    marker("del", 0)
+                );
+                let wrapped = format!(
+                    "<w:r xmlns:w='{W_NS}' xmlns:q='{W_NS}' xmlns:x='urn:opaque'>{raw}<w:t>tail</w:t></w:r>"
+                );
+                let run = crate::text::CT_R::from_xml_fragment_checked(wrapped.as_bytes()).unwrap();
+                let rpr = run.properties.as_ref().unwrap();
+                assert_eq!(rpr.revision_markers.len(), 2);
+                assert_eq!((rpr.bold, rpr.italic), (Some(true), Some(true)));
+                assert!(rpr.change.is_some());
+                let context = [
+                    ("xmlns:w", W_NS),
+                    ("xmlns:q", W_NS),
+                    ("xmlns:x", "urn:opaque"),
+                ];
+                for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+                    let mut writer = Writer::new(Vec::new());
+                    rpr.write_xml_role(&mut writer, None, role, Some(&context), None)
+                        .unwrap();
+                    let output = String::from_utf8(writer.into_inner()).unwrap();
+                    let mut rd = Reader::from_str(&output);
+                    let mut depth = 0;
+                    let mut names = Vec::new();
+                    let mut scopes = vec![vec!["w".to_owned(), "q".to_owned()]];
+                    loop {
+                        match rd.read_event().unwrap() {
+                            Event::Start(e) => {
+                                let scope = word_prefixes_at(&e, scopes.last().unwrap())
+                                    .unwrap()
+                                    .into_owned();
+                                if depth == 1
+                                    && is_word_element(
+                                        e.name().as_ref(),
+                                        e.local_name().as_ref(),
+                                        &scope,
+                                    )
+                                {
+                                    names.push(
+                                        String::from_utf8(e.local_name().as_ref().to_vec())
+                                            .unwrap(),
+                                    );
+                                }
+                                scopes.push(scope);
+                                depth += 1;
+                            }
+                            Event::Empty(e) => {
+                                let scope = word_prefixes_at(&e, scopes.last().unwrap())
+                                    .unwrap()
+                                    .into_owned();
+                                if depth == 1
+                                    && is_word_element(
+                                        e.name().as_ref(),
+                                        e.local_name().as_ref(),
+                                        &scope,
+                                    )
+                                {
+                                    names.push(
+                                        String::from_utf8(e.local_name().as_ref().to_vec())
+                                            .unwrap(),
+                                    );
+                                }
+                            }
+                            Event::End(_) => {
+                                depth -= 1;
+                                scopes.pop();
+                            }
+                            Event::Eof => break,
+                            _ => {}
+                        }
+                    }
+                    assert_eq!(
+                        names,
+                        vec!["b", "i", "ins", "del", "rPrChange"],
+                        "ordinary run order: {output}"
+                    );
+                    let mut previous = 0;
+                    for fragment in &rpr.revision_xml {
+                        let fragment = std::str::from_utf8(fragment).unwrap();
+                        let at = output
+                            .find(fragment)
+                            .expect("ordinary opaque bytes retained");
+                        assert!(at >= previous);
+                        previous = at + fragment.len();
+                    }
+                    let wrapped = format!(
+                        "<w:r xmlns:w='{W_NS}' xmlns:q='{W_NS}' xmlns:x='urn:opaque'>{output}<w:t>tail</w:t></w:r>"
+                    );
+                    let reopened =
+                        crate::text::CT_R::from_xml_fragment_checked(wrapped.as_bytes()).unwrap();
+                    assert_eq!(
+                        reopened.properties.as_ref().unwrap().revision_markers.len(),
+                        2
+                    );
+                    assert_eq!(
+                        (
+                            reopened.properties.as_ref().unwrap().bold,
+                            reopened.properties.as_ref().unwrap().italic
+                        ),
+                        (Some(true), Some(true))
+                    );
+                    assert_eq!(reopened.text(), "tail");
+                    println!(
+                        "F397_Q973_ORDINARY paired={paired} prefix={prefix} source_role={} passed",
+                        role == XmlWriteRole::Source
+                    );
+                }
+            }
+        }
     }
 }

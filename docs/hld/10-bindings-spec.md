@@ -918,7 +918,20 @@ refuses adding, removing or changing physical section properties, including
 self-closing forms. Unchanged imported section XML, including opaque foreign
 attributes, is preserved. A temporary model failure on an admitted Empty
 section retains exact protected raw bytes and namespace meaning. Retained
-nested namespace owners require staged identity proof. A retained shadowed serializer prefix refuses that local publication
+nested namespace owners require staged identity proof. A finite hyperlink shell
+fallback additionally requires unique original and current owners, unchanged
+outer content and exact current-child namespace meaning. It retains the source
+shell while allowing only the selected typed text, bold/italic and direct
+revision-run interiors. Unsupported or ambiguous correspondence retains the
+ordinary strict refusal, and failures publish no staged package or model.
+Private relationship-mask analysis uses actual applied model assignments,
+literal paired writer outputs and unique retained owner correspondence to
+construct coherent temporary query facts. That owner association is earned
+before scanning and lends its namespace context only at the proved physical
+boundary, with explicit local shadows preserved. Opaque references sharing the old ID
+remain unchanged. Actual new query IDs are checked after replay, and these
+facts are discarded before return. Ordinary saves retain exact-ID matching.
+A retained shadowed serializer prefix refuses that local publication
 and leaves the package unchanged. PowerPoint `ShapeCollection.add_textbox`, `Shape.alt_text`, `Shape.left`,
 `FillFormat.solid` on a shape, and a stable `Shape.element.replace_xml` do the
 same for one slide child when the edit does not change relationships, connectors,

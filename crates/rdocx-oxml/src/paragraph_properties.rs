@@ -1944,7 +1944,7 @@ impl CT_PPr {
         }
 
         if let Some(ref rpr) = self.rpr {
-            rpr.write_xml_role(writer, None, role, source_context, emission)?;
+            rpr.write_paragraph_mark_xml_role(writer, None, role, source_context, emission)?;
         }
 
         if let Some(ref sect) = self.sect_pr {
@@ -3685,5 +3685,282 @@ mod tests {
         let reopened = crate::numbering::parse_scoped_ppr(&saved, &["w".to_owned()]).unwrap();
         assert_eq!(reopened.ind_first_line, None);
         assert_eq!(reopened.ind_hanging, Some(Twips(360)));
+    }
+    #[test]
+    fn paragraph_mark_revision_order_survives_roles_aliases_raw_gaps_and_reopen() {
+        use crate::text::{CT_P, XmlWriteRole};
+        const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        fn word_children(xml: &str) -> Vec<String> {
+            let mut reader = Reader::from_str(xml);
+            reader.config_mut().trim_text(false);
+            let mut scopes = vec![vec!["w".to_owned(), "q".to_owned()]];
+            let mut depth = 0;
+            let mut rpr_depth = None;
+            let mut result = Vec::new();
+            loop {
+                match reader.read_event().unwrap() {
+                    Event::Start(e) => {
+                        let prefixes = word_prefixes_at(&e, scopes.last().unwrap())
+                            .unwrap()
+                            .into_owned();
+                        if rpr_depth == Some(depth)
+                            && is_word_element(
+                                e.name().as_ref(),
+                                e.local_name().as_ref(),
+                                &prefixes,
+                            )
+                        {
+                            result
+                                .push(String::from_utf8(e.local_name().as_ref().to_vec()).unwrap());
+                        }
+                        if rpr_depth.is_none()
+                            && is_word_element(e.name().as_ref(), b"rPr", &prefixes)
+                        {
+                            rpr_depth = Some(depth + 1);
+                        }
+                        scopes.push(prefixes);
+                        depth += 1;
+                    }
+                    Event::Empty(e) => {
+                        let prefixes = word_prefixes_at(&e, scopes.last().unwrap())
+                            .unwrap()
+                            .into_owned();
+                        if rpr_depth == Some(depth)
+                            && is_word_element(
+                                e.name().as_ref(),
+                                e.local_name().as_ref(),
+                                &prefixes,
+                            )
+                        {
+                            result
+                                .push(String::from_utf8(e.local_name().as_ref().to_vec()).unwrap());
+                        }
+                    }
+                    Event::End(_) => {
+                        depth -= 1;
+                        scopes.pop();
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            result
+        }
+        let context = [
+            ("xmlns:w", WORD),
+            ("xmlns:q", WORD),
+            ("xmlns:x", "urn:opaque"),
+        ];
+        fn qualified_change_payload(
+            raw: &[u8],
+            actual_parent: &[String],
+        ) -> (Vec<u8>, String, String) {
+            let mut reader = Reader::from_reader(raw);
+            let Event::Start(root) = reader.read_event().unwrap() else {
+                panic!("actual paired change root")
+            };
+            let prefixes = word_prefixes_at(&root, actual_parent).unwrap().into_owned();
+            assert!(is_word_element(
+                root.name().as_ref(),
+                b"rPrChange",
+                &prefixes
+            ));
+            let mut ids = Vec::new();
+            let mut authors = Vec::new();
+            for attribute in root.attributes() {
+                let attribute = attribute.unwrap();
+                if is_word_attribute(attribute.key.as_ref(), b"id", &prefixes) {
+                    ids.push(
+                        crate::properties::attribute_text(&attribute, root.decoder()).unwrap(),
+                    );
+                }
+                if is_word_attribute(attribute.key.as_ref(), b"author", &prefixes) {
+                    authors.push(
+                        crate::properties::attribute_text(&attribute, root.decoder()).unwrap(),
+                    );
+                }
+            }
+            assert_eq!(ids, vec!["9"]);
+            assert_eq!(authors, vec!["A"]);
+            let start = reader.buffer_position() as usize;
+            let mut depth = 1;
+            let end = loop {
+                let position = reader.buffer_position() as usize;
+                match reader.read_event().unwrap() {
+                    Event::Start(_) => depth += 1,
+                    Event::End(_) => {
+                        depth -= 1;
+                        if depth == 0 {
+                            break position;
+                        }
+                    }
+                    Event::Eof => panic!("complete actual change payload"),
+                    _ => {}
+                }
+            };
+            (raw[start..end].to_vec(), ids.remove(0), authors.remove(0))
+        }
+        // Inherited-q closure is a separate semantic-root/exact-inner-payload
+        // observation, not the locally closed whole-record byte control below.
+        let inherited = format!(
+            "<w:p xmlns:w='{WORD}' xmlns:q='{WORD}'><w:pPr><q:rPr><q:i/><q:rPrChange q:id='9' q:author='A'><q:rPr><q:b/></q:rPr></q:rPrChange></q:rPr></w:pPr><w:r><w:t>tail</w:t></w:r></w:p>"
+        );
+        let inherited_paragraph = CT_P::from_xml_fragment_checked(inherited.as_bytes()).unwrap();
+        let actual_parent = vec!["w".to_owned(), "q".to_owned()];
+        let before_change = inherited_paragraph
+            .properties
+            .as_ref()
+            .unwrap()
+            .rpr
+            .as_ref()
+            .unwrap()
+            .change
+            .as_ref()
+            .unwrap();
+        let before_payload = qualified_change_payload(before_change.retained_xml(), &actual_parent);
+        assert_eq!(before_payload.0, b"<q:rPr><q:b/></q:rPr>");
+        for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+            let mut writer = Writer::new(Vec::new());
+            inherited_paragraph
+                .properties
+                .as_ref()
+                .unwrap()
+                .write_xml_role(&mut writer, role, Some(&context))
+                .unwrap();
+            let output = String::from_utf8(writer.into_inner()).unwrap();
+            let wrapped = format!(
+                "<w:p xmlns:w='{WORD}' xmlns:q='{WORD}'>{output}<w:r><w:t>tail</w:t></w:r></w:p>"
+            );
+            let reopened = CT_P::from_xml_fragment_checked(wrapped.as_bytes()).unwrap();
+            let after_change = reopened
+                .properties
+                .as_ref()
+                .unwrap()
+                .rpr
+                .as_ref()
+                .unwrap()
+                .change
+                .as_ref()
+                .unwrap();
+            assert_eq!(
+                qualified_change_payload(after_change.retained_xml(), &actual_parent),
+                before_payload
+            );
+            assert_eq!(reopened.text(), "tail");
+            println!(
+                "F397_Q980_INHERITED source_role={} qualified_root_and_attributes_exact_inner_payload=true",
+                role == XmlWriteRole::Source
+            );
+        }
+        let mut completed = 0;
+        for count in [0, 1, 2] {
+            for paired in [false, true] {
+                for prefix in ["w", "q"] {
+                    for raw in [false, true] {
+                        let marker = |kind: &str, id: usize| {
+                            let opening =
+                                format!("<{prefix}:{kind} {prefix}:id='{id}' {prefix}:author='A'");
+                            if paired {
+                                format!("{opening}></{prefix}:{kind}>")
+                            } else {
+                                format!("{opening}/>")
+                            }
+                        };
+                        let mut markers = String::new();
+                        if count > 0 {
+                            markers.push_str(&marker("ins", 3));
+                        }
+                        if count > 1 {
+                            markers.push_str(&marker("del", 0));
+                        }
+                        let before = if raw {
+                            "<x:before x:lex='A&amp;B'/><x:ins x:id='7'/>"
+                        } else {
+                            ""
+                        };
+                        let after = if raw {
+                            "<x:after xmlns:w='urn:shadow'><w:i/></x:after><w:moveFrom w:id='12' w:author='A'/>"
+                        } else {
+                            ""
+                        };
+                        let change = format!(
+                            "<{prefix}:rPrChange xmlns:{prefix}='{WORD}' {prefix}:id='9' {prefix}:author='A'><{prefix}:rPr><{prefix}:b/></{prefix}:rPr></{prefix}:rPrChange>"
+                        );
+                        let xml = format!(
+                            "<w:p xmlns:w='{WORD}' xmlns:q='{WORD}' xmlns:x='urn:opaque'><w:pPr><{prefix}:rPr>{markers}{before}<{prefix}:b/><{prefix}:i/>{after}{change}</{prefix}:rPr></w:pPr><w:r><w:t>tail</w:t></w:r></w:p>"
+                        );
+                        let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+                        let properties = paragraph.properties.as_ref().unwrap();
+                        let rpr = properties.rpr.as_ref().unwrap();
+                        assert_eq!(rpr.revision_markers.len(), count);
+                        assert_eq!((rpr.bold, rpr.italic), (Some(true), Some(true)));
+                        assert!(rpr.change.is_some());
+                        if raw {
+                            assert!(!rpr.revision_xml.is_empty());
+                            assert_eq!(rpr.revision_xml.len(), rpr.revision_xml_positions.len());
+                        } else {
+                            assert!(rpr.revision_xml.is_empty());
+                        }
+                        for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+                            let mut writer = Writer::new(Vec::new());
+                            properties
+                                .write_xml_role(&mut writer, role, Some(&context))
+                                .unwrap();
+                            let output = String::from_utf8(writer.into_inner()).unwrap();
+                            let names = word_children(&output);
+                            let mut expected = Vec::new();
+                            if count > 0 {
+                                expected.push("ins".to_owned());
+                            }
+                            if count > 1 {
+                                expected.push("del".to_owned());
+                            }
+                            expected.extend(["b".to_owned(), "i".to_owned()]);
+                            // Word move markers remain opaque, not repaired typed ins/del.
+                            if raw {
+                                expected.push("moveFrom".to_owned());
+                            }
+                            expected.push("rPrChange".to_owned());
+                            println!(
+                                "F397_Q973_ORDER count={count} paired={paired} prefix={prefix} raw={raw} source_role={} actual={names:?}",
+                                role == XmlWriteRole::Source
+                            );
+                            assert_eq!(
+                                names, expected,
+                                "paragraph mark requires marker-first order: {output}"
+                            );
+                            let mut previous = 0;
+                            for fragment in &rpr.revision_xml {
+                                let fragment = std::str::from_utf8(fragment).unwrap();
+                                let at = output
+                                    .find(fragment)
+                                    .expect("exact opaque raw member retained");
+                                assert!(at >= previous, "opaque member order retained");
+                                previous = at + fragment.len();
+                            }
+                            let wrapped = format!(
+                                "<w:p xmlns:w='{WORD}' xmlns:q='{WORD}' xmlns:x='urn:opaque'>{output}<w:r><w:t>tail</w:t></w:r></w:p>"
+                            );
+                            let reopened =
+                                CT_P::from_xml_fragment_checked(wrapped.as_bytes()).unwrap();
+                            let reopened_rpr =
+                                reopened.properties.as_ref().unwrap().rpr.as_ref().unwrap();
+                            assert_eq!(reopened_rpr.revision_markers.len(), count);
+                            assert_eq!(
+                                (reopened_rpr.bold, reopened_rpr.italic),
+                                (Some(true), Some(true))
+                            );
+                            assert_eq!(reopened.text(), "tail");
+                            assert_eq!(
+                                reopened_rpr.change.as_ref().unwrap().retained_xml(),
+                                rpr.change.as_ref().unwrap().retained_xml()
+                            );
+                            completed += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(completed, 48);
     }
 }

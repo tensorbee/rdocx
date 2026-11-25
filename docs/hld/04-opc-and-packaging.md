@@ -851,13 +851,47 @@ decimal numbering. Numbering serialization writes either form back unchanged.
 Layout and text exporters emit no marker for a format whose rendering
 semantics are not implemented.
 
+Paragraph-mark run properties serialize their parsed qualified insertion and
+deletion markers before base formatting, with the actual property change last.
+Ordinary physical run properties retain their base-before-marker order. The
+owning paragraph-property writer selects this context through the existing
+lower writer, including its positioned-raw path. Generated typed markers keep
+their actual role and scoped name qualification. Moving those known markers
+does not reorder retained opaque siblings or their base-property anchors,
+reinterpret foreign same-local names, or grant source authority. Opaque move
+markers and unsupported payloads keep their existing preservation path.
+
 The main document reader retains root, body, and modeled-owner namespace facts
 that preserved raw descendants depend on. Save replays those declarations on
 their logical owners through insertion, removal, and reordering without
 rewriting the raw subtree bytes. Prefix aliases, nested shadows, and ordinary
 namespace URI escaping are resolved by the XML parser. Serialization fails
 closed when owner identity or a serializer prefix binding cannot be preserved
-safely, leaving the opened package bytes authoritative.
+safely, leaving the opened package bytes authoritative. A strict owner-match miss
+may use the finite typed hyperlink relation. It preserves the exact source
+opening and closing shells while emitting actual current run text, supported
+bold/italic properties and direct inserted/deleted run children. Opaque root
+attributes keep their lexical names, values and resolved scope. Complete outer
+owner equality, all source-peer and current-candidate uniqueness, and unchanged
+current-child QName meanings remain required. Unsupported interiors keep the
+strict path and its refusal. Shell events use actual immutable replay-input
+coordinates and the existing staged Source recipe, without replacing children
+or granting source authority from a semantic match. Validated shell metadata
+uses generated recipe pieces. Complete assembled output reaches the existing
+scoped XML admission, while current child bytes keep their actual Source ranges.
+An isolated opening or closing event is not admitted as a complete Source.
+The private relationship inventory query records actual typed mask assignments
+and first earns the complete unique unmasked retained/current owner relation.
+Its prospective namespace frame applies only at that actual owner boundary in
+both independently offset writer streams, with literal local shadows taking
+precedence. The paired proof and subsequent query facts reuse that same
+association. Only actual qualified relationship value changes may differ. A fresh emitted finite
+hyperlink additionally requires its unique unmasked retained owner relation.
+Temporary query source openings are retargeted at their checked attribute
+spans and reparsed to rebuild coherent keys, projections and ambiguity facts.
+Query replay verifies the actual new IDs while opaque same-ID references stay
+unchanged. These call-local analysis facts never enter ordinary publication,
+which keeps exact relationship IDs and the original strict matcher.
 The main document, header, footer, comments, footnotes, endnotes, and styles
 roots retain their other attributes, such as `mc:Ignorable`, in source order.
 A rewrite keeps each compatibility attribute with declarations for every

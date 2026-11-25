@@ -234,14 +234,16 @@ Expected unchanged on the existing 49 entries. The actual alias refusal repair i
 
 ## Implementation checklist
 
-- [ ] Independently review the selected finite-interior relation and scoped event recipe, including the exact original18 and current child edits. Public callable closure is source-based, not runtime-qualified.
-- [ ] Obtain independent contract review. Integrated F349 source reconciliation is recorded above, with no retired-tree access.
-- [ ] Obtain exclusive Native source ownership through the normal claim lifecycle.
-- [ ] Preserve exact original Q925 input and record actual current-source RED before repair.
-- [ ] Implement only the approved private custody path with no guard waiver.
-- [ ] Qualify A1-A7 and the unchanged F389 alias body, with actual first frontiers and exact restores where applicable.
-- [ ] Implement the bounded HLD impact and earned scoped gates.
-- [ ] Complete independent microscope, repeat until clean, prepare and integrate through the normal workflow.
+- [x] Independently review the selected finite-interior relation and scoped event recipe, including the exact original18 and current child edits. Public callable closure is source-based, not runtime-qualified.
+- [x] Obtain independent contract review. Integrated F349 source reconciliation is recorded above, with no retired-tree access.
+- [x] Obtain exclusive Native source ownership through the normal claim lifecycle.
+- [x] Preserve exact original Q925 input and record actual current-source RED before repair.
+- [x] Implement only the approved private custody path with no guard waiver.
+- [x] Qualify A1-A7 and the unchanged F389 alias body, with actual first frontiers and exact restores where applicable.
+- [x] Implement the bounded HLD impact and earned scoped gates.
+- [x] Complete independent microscope and repeat until clean.
+- [x] Integrate the prepared sprint-final-acceptance checkpoint through the normal workflow.
+- [ ] Complete named final integrated sprint acceptance before delivery completion.
 
 ## Contract closure and open questions
 
@@ -616,3 +618,15 @@ INT adopts a private exact type alias for the existing root-key vector, shared b
 Register under S96.1 F-X397 from the same actual Clippy result at document.rs:27878. The call-local Vec of optional five-part root tuples triggers the second type_complexity diagnostic. Both lib and lib-test report these same two sites, not four independent findings.
 
 INT adopts a private exact alias for that existing pending paired-root tuple, retaining its actual offsets, namespace pairs and old/new values. Keep every constructor, destructuring, branch, ordering and source-authority operation unchanged. No replacement framework, public surface or lint suppression. The two aliases receive affected independent review and strict scoped checks before prepare. Earlier actual lower GREEN, original18 and Native mutants retain only explicitly assessed type-only applicability. NextQ987.
+
+## Current local preparation checkpoint, 2026-11-25
+
+The plan remains approved and the feature remains in-progress. This is sprint-final-acceptance preparation, not provider completion or final delivery. Earlier draft, proposed-mechanism, failed compiler, observer and runtime checkpoints remain historical. Subsequent adopted Q sections govern the current source, and their original text is preserved. The original A1 through A8 wording remains the contract, with the explicit Q973 method substitution governing the old natural-omission rider. That particular runtime witness is superseded, never executed or passed.
+
+All feature-local implementation items are now verified. Actual Native supported alias refusal becomes successful preserved publication with current children, exact opaque lexical shell and qualified owner graph. The lower paragraph-mark-specific typed ins/del serializer preserves marker-first order, while ordinary physical run-property order is unchanged. Native private aliases are exact original types with whole-source expansion proof. HLD04 and HLD10 are the reviewed final intent, with no new public API, Source permission or equality relaxation.
+
+Applicable actual local evidence is retained in existing worker scratch and integration custody. Qualified original Native RED and public owner no-op/edit/save/reopen controls, actual scoped Source/query/repeat and ambiguity/refusal controls, five compiled semantic mutants with exact restores, lower Q980 ordering RED and Q973 GREEN48 paragraph rows plus2 inherited-q plus8 ordinary rows, and unchanged original18 all18 in the reviewed five-overlay qualification all retain their precisely reviewed source applicability. Natural omitted publication is not claimed. Original18 covers both policy7 resolutions, exact current values/properties/alias shell/owner graph, save/reopen and revision-free second comparisons. Its36 exported ZIPs are inputs only.
+
+Independent full microscope3 dd391eba and affected exact-alias microscope4 619b4279 both report0 defects,0 smells,0 nitpicks. Final Native sourceb128429f expands to the full reviewed7b unchanged executable operations. Current lower RPr76a719/PPr4e645 and HLD0464db/HLD104ec are exact. Actual scoped packet71a2684d records fmt0, one combined strict affected two-crate Clippy0, prose0, adapters0 and diff0 with full source/environment guards. The failed strict packetfc55dfbb remains failed history. No product replay was needed solely for exact aliases or this metadata.
+
+Final sprint checks remain pending once on the integrated union: full verify and49 immutable hash baselines/seven samples, native schema and user's Word session, installed Native/Python/WASM/CLI/public checks and actual RSS/timing where required, hosted CI source-bound push/dispatch at its final gate, three-host SemVer union, version bump, sprint review and close. No hash baseline was re-recorded. Expected harness result is unchanged, deferred to the final sprint gate. AS_BUILT, SPRINT_TRACKER, shared done statuses, provider readiness, main/tag/release and publication are not part of this preparation.

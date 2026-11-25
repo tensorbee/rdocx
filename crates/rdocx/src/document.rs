@@ -3388,6 +3388,46 @@ struct NestedNamespaceOwner {
     ambiguous_without_namespace: bool,
     same_marker_structural_alternate: bool,
     same_namespace_structural_alternate: bool,
+    typed_hyperlinks: Option<TypedHyperlinkOwner>,
+}
+
+type FiniteHyperlinkRootKey = Vec<(String, String, String, String)>;
+
+#[derive(Clone, Debug)]
+struct RetainedHyperlinkShell {
+    source_range: Range<usize>,
+    opening: Vec<u8>,
+    closing: Vec<u8>,
+    key: FiniteHyperlinkRootKey,
+    parent_bindings: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug)]
+struct TypedHyperlinkOwner {
+    projection: LogicalOwnerSnapshot,
+    shells: Vec<RetainedHyperlinkShell>,
+    other_markers: Vec<NamespaceMarker>,
+    ambiguous_source: bool,
+}
+
+struct NamespaceReplayTarget {
+    start: usize,
+    owner_index: usize,
+    declarations: Vec<(String, String)>,
+}
+
+struct HyperlinkShellReplay {
+    owner_index: usize,
+    opening: Range<usize>,
+    closing: Range<usize>,
+    source_shell: usize,
+    empty_interior: bool,
+}
+
+struct FiniteHyperlinkFrame {
+    local: String,
+    bindings: Vec<(String, String)>,
+    phase: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -3898,6 +3938,22 @@ fn logical_owner_snapshot(
     inherited_bindings: &[(String, String)],
     prospective_declarations: &[(String, String)],
 ) -> Result<LogicalOwnerSnapshot> {
+    logical_owner_snapshot_with_hyperlinks(
+        owner_xml,
+        inherited_bindings,
+        prospective_declarations,
+        &[],
+        0,
+    )
+}
+
+fn logical_owner_snapshot_with_hyperlinks(
+    owner_xml: &[u8],
+    inherited_bindings: &[(String, String)],
+    prospective_declarations: &[(String, String)],
+    shells: &[RetainedHyperlinkShell],
+    source_start: usize,
+) -> Result<LogicalOwnerSnapshot> {
     let mut reader = quick_xml::Reader::from_reader(owner_xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
@@ -3907,9 +3963,40 @@ fn logical_owner_snapshot(
     let mut structure = Vec::new();
     let mut semantic = Vec::new();
     loop {
+        let event_start = source_start + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid logical owner XML: {error}")))?;
+        if let Some(shell) = shells
+            .iter()
+            .find(|shell| shell.source_range.start == event_start)
+        {
+            match &event {
+                Event::Start(element) => {
+                    reader
+                        .read_to_end_into(element.name(), &mut Vec::new())
+                        .map_err(|error| {
+                            Error::Other(format!("invalid finite hyperlink end: {error}"))
+                        })?;
+                }
+                Event::Empty(_) => {}
+                _ => {
+                    return Err(Error::Other(
+                        "finite hyperlink token is not an element".into(),
+                    ));
+                }
+            }
+            if source_start + reader.buffer_position() as usize != shell.source_range.end {
+                return Err(Error::Other(
+                    "finite hyperlink token has a different physical extent".into(),
+                ));
+            }
+            let token = format!("typed-hyperlink:{:?}", shell.key);
+            structure.push(token.clone());
+            semantic.push(token);
+            buffer.clear();
+            continue;
+        }
         match event {
             event @ (Event::Start(_) | Event::Empty(_)) => {
                 let is_start = matches!(&event, Event::Start(_));
@@ -4003,6 +4090,532 @@ fn logical_owner_snapshot(
         }
         buffer.clear();
     }
+}
+
+fn hyperlink_expanded_name(
+    name: &[u8],
+    bindings: &[(String, String)],
+    attribute: bool,
+) -> Option<(String, String)> {
+    let name = std::str::from_utf8(name).ok()?;
+    let (prefix, local) = name.split_once(':').unwrap_or(("", name));
+    let uri = if prefix == "xml" {
+        XML_NAMESPACE
+    } else if prefix.is_empty() && attribute {
+        ""
+    } else {
+        inherited_namespace(bindings, prefix).unwrap_or("")
+    };
+    if !prefix.is_empty() && uri.is_empty() {
+        return None;
+    }
+    Some((uri.to_owned(), local.to_owned()))
+}
+
+fn finite_hyperlink_root_key(
+    header: &BytesStart<'_>,
+    scope: &[(String, String)],
+) -> Result<Option<FiniteHyperlinkRootKey>> {
+    let Some((uri, local)) = hyperlink_expanded_name(header.name().as_ref(), scope, false) else {
+        return Ok(None);
+    };
+    if uri != WORD_NAMESPACE || local != "hyperlink" {
+        return Ok(None);
+    }
+    let mut key = vec![("$element".into(), uri, local, String::new())];
+    let mut lexical = HashSet::new();
+    let mut expanded = HashSet::new();
+    for attribute in header.attributes() {
+        let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+        let name = std::str::from_utf8(attribute.key.as_ref()).map_err(|error| {
+            Error::Other(format!("invalid finite hyperlink attribute: {error}"))
+        })?;
+        if !lexical.insert(name.to_owned()) {
+            return Ok(None);
+        }
+        let value = attribute
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, header.decoder())
+            .map_err(rdocx_oxml::OxmlError::from)?
+            .into_owned();
+        if name == "xmlns" || name.starts_with("xmlns:") {
+            continue;
+        }
+        let Some((namespace, local)) = hyperlink_expanded_name(attribute.key.as_ref(), scope, true)
+        else {
+            return Ok(None);
+        };
+        if !expanded.insert((namespace.clone(), local.clone())) {
+            return Ok(None);
+        }
+        let known = (namespace
+            == "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            && local == "id")
+            || (namespace == WORD_NAMESPACE
+                && matches!(local.as_str(), "anchor" | "tooltip" | "docLocation"));
+        key.push((
+            if known {
+                "$modeled".into()
+            } else {
+                name.to_owned()
+            },
+            namespace,
+            local,
+            value,
+        ));
+    }
+    key.sort();
+    Ok(Some(key))
+}
+
+fn retained_hyperlink_parent_requirements(
+    shell: &RetainedHyperlinkShell,
+) -> Result<Option<Vec<(String, String)>>> {
+    let mut reader = quick_xml::Reader::from_reader(shell.opening.as_slice());
+    let header = match reader
+        .read_event()
+        .map_err(|error| Error::Other(format!("invalid retained hyperlink opening: {error}")))?
+    {
+        Event::Start(header) | Event::Empty(header) => header,
+        _ => return Ok(None),
+    };
+    let local = namespace_declarations(&header)?;
+    let mut scope = shell.parent_bindings.clone();
+    apply_namespace_declarations(&header, &mut scope)?;
+    if finite_hyperlink_root_key(&header, &scope)?.as_ref() != Some(&shell.key) {
+        return Ok(None);
+    }
+    let mut requirements = Vec::new();
+    let mut names = vec![(header.name().as_ref().to_vec(), false)];
+    for attribute in header.attributes() {
+        let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+        if attribute.key.as_ref() == b"xmlns" {
+            continue;
+        }
+        if attribute.key.as_ref().starts_with(b"xmlns:") {
+            continue;
+        }
+        names.push((attribute.key.as_ref().to_vec(), true));
+    }
+    for (name, attribute) in names {
+        let name = std::str::from_utf8(&name).map_err(|error| {
+            Error::Other(format!("invalid finite hyperlink attribute: {error}"))
+        })?;
+        let prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+        if prefix == "xml" || (prefix.is_empty() && attribute) {
+            continue;
+        }
+        let declaration = if prefix.is_empty() {
+            "xmlns".to_owned()
+        } else {
+            format!("xmlns:{prefix}")
+        };
+        if local.iter().any(|(name, _)| name == &declaration) {
+            continue;
+        }
+        let Some(uri) = inherited_namespace(&shell.parent_bindings, prefix) else {
+            return Ok(None);
+        };
+        let requirement = (declaration, uri.to_owned());
+        if !requirements.contains(&requirement) {
+            requirements.push(requirement);
+        }
+    }
+    Ok(Some(requirements))
+}
+
+/// A finite parser result is only a replay correspondence fact. It grants no
+/// Source, admission or permission to copy a current child's old contents.
+fn finite_hyperlink_shell(
+    xml: &[u8],
+    source_start: usize,
+    inherited: &[(String, String)],
+    restored_opening: Option<&[u8]>,
+) -> Result<Option<(RetainedHyperlinkShell, Vec<String>)>> {
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut frames: Vec<FiniteHyperlinkFrame> = Vec::new();
+    let mut opening = Vec::new();
+    let mut closing = Vec::new();
+    let mut key = Vec::new();
+    let mut meanings = Vec::new();
+    let mut root_done = false;
+    loop {
+        let before = reader.buffer_position() as usize;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(format!("invalid finite hyperlink XML: {error}")))?;
+        let after = reader.buffer_position() as usize;
+        match event {
+            event @ (Event::Start(_) | Event::Empty(_)) => {
+                let start = matches!(&event, Event::Start(_));
+                let element = match event {
+                    Event::Start(value) | Event::Empty(value) => value,
+                    _ => unreachable!(),
+                };
+                if root_done {
+                    return Ok(None);
+                }
+                let is_root = frames.is_empty();
+                let mut bindings = frames
+                    .last()
+                    .map_or_else(|| inherited.to_vec(), |frame| frame.bindings.clone());
+                apply_namespace_declarations(&element, &mut bindings)?;
+                let Some((uri, local)) =
+                    hyperlink_expanded_name(element.name().as_ref(), &bindings, false)
+                else {
+                    return Ok(None);
+                };
+                if uri != WORD_NAMESPACE {
+                    return Ok(None);
+                }
+                if is_root {
+                    if before != 0 || local != "hyperlink" {
+                        return Ok(None);
+                    }
+                    opening = xml[..after].to_vec();
+                    let Some(root_key) = finite_hyperlink_root_key(&element, &bindings)? else {
+                        return Ok(None);
+                    };
+                    key = root_key;
+                } else {
+                    let parent = frames.last_mut().expect("finite child has a parent");
+                    let admitted = match parent.local.as_str() {
+                        "hyperlink" => matches!(local.as_str(), "r" | "ins" | "del"),
+                        "ins" | "del" => local == "r",
+                        "r" if local == "rPr" && parent.phase == 0 => {
+                            parent.phase = 1;
+                            true
+                        }
+                        "r" if matches!(local.as_str(), "t" | "delText") => {
+                            parent.phase = 2;
+                            true
+                        }
+                        "rPr" => {
+                            let rank = match local.as_str() {
+                                "b" => 1,
+                                "bCs" => 2,
+                                "i" => 3,
+                                "iCs" => 4,
+                                _ => 0,
+                            };
+                            if rank > parent.phase {
+                                parent.phase = rank;
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        _ => false,
+                    };
+                    if !admitted {
+                        return Ok(None);
+                    }
+                }
+                let mut attributes = Vec::new();
+                if !is_root {
+                    let mut lexical = HashSet::new();
+                    let mut expanded = HashSet::new();
+                    for attribute in element.attributes() {
+                        let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+                        let name =
+                            std::str::from_utf8(attribute.key.as_ref()).map_err(|error| {
+                                Error::Other(format!("invalid finite hyperlink attribute: {error}"))
+                            })?;
+                        if !lexical.insert(name.to_owned()) {
+                            return Ok(None);
+                        }
+                        let value = attribute
+                            .decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                element.decoder(),
+                            )
+                            .map_err(rdocx_oxml::OxmlError::from)?
+                            .into_owned();
+                        if name == "xmlns" || name.starts_with("xmlns:") {
+                            continue;
+                        }
+                        let Some((namespace, attr_local)) =
+                            hyperlink_expanded_name(attribute.key.as_ref(), &bindings, true)
+                        else {
+                            return Ok(None);
+                        };
+                        if !expanded.insert((namespace.clone(), attr_local.clone())) {
+                            return Ok(None);
+                        }
+                        let admitted = match local.as_str() {
+                            "ins" | "del" => {
+                                namespace == WORD_NAMESPACE
+                                    && match attr_local.as_str() {
+                                        "id" => value.parse::<i32>().is_ok(),
+                                        "author" | "date" => true,
+                                        _ => false,
+                                    }
+                            }
+                            "b" | "bCs" | "i" | "iCs" => {
+                                namespace == WORD_NAMESPACE
+                                    && attr_local == "val"
+                                    && matches!(
+                                        value.as_str(),
+                                        "true" | "false" | "1" | "0" | "on" | "off"
+                                    )
+                            }
+                            "t" | "delText" => {
+                                namespace == XML_NAMESPACE
+                                    && attr_local == "space"
+                                    && matches!(value.as_str(), "preserve" | "default")
+                            }
+                            _ => false,
+                        };
+                        if !admitted {
+                            return Ok(None);
+                        }
+                        attributes.push((namespace, attr_local, value));
+                    }
+                }
+                if !is_root {
+                    if matches!(local.as_str(), "ins" | "del")
+                        && (!attributes.iter().any(|(namespace, name, _)| {
+                            namespace == WORD_NAMESPACE && name == "id"
+                        }) || !attributes.iter().any(|(namespace, name, _)| {
+                            namespace == WORD_NAMESPACE && name == "author"
+                        }))
+                    {
+                        return Ok(None);
+                    }
+                    attributes.sort();
+                    meanings.push(format!("start:{{{uri}}}{local}:{attributes:?}"));
+                }
+                if is_root && let Some(restored) = restored_opening {
+                    // The retained shell replaces this event, so its own declarations,
+                    // not the discarded candidate header, govern current children.
+                    bindings = inherited.to_vec();
+                    let mut original = quick_xml::Reader::from_reader(restored);
+                    match original.read_event().map_err(|error| {
+                        Error::Other(format!("invalid retained hyperlink opening: {error}"))
+                    })? {
+                        Event::Start(header) | Event::Empty(header) => {
+                            apply_namespace_declarations(&header, &mut bindings)?;
+                            if finite_hyperlink_root_key(&header, &bindings)?.as_ref() != Some(&key)
+                            {
+                                return Ok(None);
+                            }
+                        }
+                        _ => return Ok(None),
+                    }
+                }
+                if start {
+                    frames.push(FiniteHyperlinkFrame {
+                        local,
+                        bindings,
+                        phase: 0,
+                    });
+                } else if is_root {
+                    root_done = true;
+                } else {
+                    meanings.push(format!("end:{{{uri}}}{local}"));
+                }
+            }
+            Event::End(_) => {
+                let Some(frame) = frames.pop() else {
+                    return Ok(None);
+                };
+                if frames.is_empty() {
+                    closing = xml[before..after].to_vec();
+                    root_done = true;
+                } else {
+                    meanings.push(format!("end:{{{WORD_NAMESPACE}}}{}", frame.local));
+                }
+            }
+            Event::Text(text) => {
+                if !frames
+                    .last()
+                    .is_some_and(|frame| matches!(frame.local.as_str(), "t" | "delText"))
+                {
+                    return Ok(None);
+                }
+                let decoded = text.xml10_content().map_err(|error| {
+                    Error::Other(format!("invalid finite hyperlink text: {error}"))
+                })?;
+                if !decoded.chars().all(xml_1_0_character_is_valid) {
+                    return Ok(None);
+                }
+            }
+            Event::GeneralRef(reference) => {
+                if !frames
+                    .last()
+                    .is_some_and(|frame| matches!(frame.local.as_str(), "t" | "delText"))
+                {
+                    return Ok(None);
+                }
+                block_control_reference_is_whitespace(&reference)?;
+            }
+            Event::Eof if root_done && frames.is_empty() => {
+                key.sort();
+                return Ok(Some((
+                    RetainedHyperlinkShell {
+                        source_range: source_start..source_start + xml.len(),
+                        opening,
+                        closing,
+                        key,
+                        parent_bindings: inherited.to_vec(),
+                    },
+                    meanings,
+                )));
+            }
+            _ => return Ok(None),
+        }
+    }
+}
+
+fn hyperlink_owner_parent_bindings(
+    xml: &[u8],
+    target: usize,
+) -> Result<Option<Vec<(String, String)>>> {
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    let displacement = story_xml_source_displacement(xml);
+    let mut scopes: Vec<Vec<(String, String)>> = vec![Vec::new()];
+    loop {
+        let before = displacement + reader.buffer_position() as usize;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(format!("invalid hyperlink parent scope: {error}")))?;
+        if before == target {
+            return Ok(Some(scopes.last().cloned().unwrap_or_default()));
+        }
+        if before > target {
+            return Ok(None);
+        }
+        match event {
+            Event::Start(element) => {
+                let mut scope = scopes.last().cloned().unwrap_or_default();
+                apply_namespace_declarations(&element, &mut scope)?;
+                scopes.push(scope);
+            }
+            Event::End(_) => {
+                scopes.pop();
+            }
+            Event::Eof => return Ok(None),
+            _ => {}
+        }
+    }
+}
+
+fn typed_hyperlink_owner(
+    xml: &[u8],
+    span: &ModeledOwnerSpan,
+    prospective_declarations: &[(String, String)],
+) -> Result<Option<TypedHyperlinkOwner>> {
+    let Some(fragment) = xml.get(span.start..span.end) else {
+        return Ok(None);
+    };
+    let mut reader = quick_xml::Reader::from_reader(fragment);
+    reader.config_mut().trim_text(false);
+    let Some(mut parent_scope) = hyperlink_owner_parent_bindings(xml, span.start)? else {
+        return Ok(None);
+    };
+    parent_scope.extend_from_slice(prospective_declarations);
+    let mut scopes = vec![parent_scope];
+    let mut shells = Vec::new();
+    loop {
+        let start = reader.buffer_position() as usize;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(format!("invalid typed owner XML: {error}")))?;
+        match event {
+            event @ (Event::Start(_) | Event::Empty(_)) => {
+                let nonempty = matches!(&event, Event::Start(_));
+                let element = match event {
+                    Event::Start(value) | Event::Empty(value) => value,
+                    _ => unreachable!(),
+                };
+                let inherited = scopes.last().cloned().unwrap_or_default();
+                let mut scope = inherited.clone();
+                apply_namespace_declarations(&element, &mut scope)?;
+                if hyperlink_expanded_name(element.name().as_ref(), &scope, false)
+                    .is_some_and(|(uri, name)| uri == WORD_NAMESPACE && name == "hyperlink")
+                {
+                    if nonempty {
+                        reader.read_to_end(element.name()).map_err(|error| {
+                            Error::Other(format!("invalid typed hyperlink extent: {error}"))
+                        })?;
+                    }
+                    let end = reader.buffer_position() as usize;
+                    let Some((shell, _)) = finite_hyperlink_shell(
+                        &fragment[start..end],
+                        span.start + start,
+                        &inherited,
+                        None,
+                    )?
+                    else {
+                        return Ok(None);
+                    };
+                    if shells
+                        .iter()
+                        .any(|previous: &RetainedHyperlinkShell| previous.key == shell.key)
+                    {
+                        return Ok(None);
+                    }
+                    shells.push(shell);
+                } else if nonempty {
+                    scopes.push(scope);
+                }
+            }
+            Event::End(_) => {
+                scopes.pop();
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if shells.is_empty() {
+        return Ok(None);
+    }
+    let projection = logical_owner_snapshot_with_hyperlinks(
+        fragment,
+        &span.bindings,
+        prospective_declarations,
+        &shells,
+        span.start,
+    )?;
+    let declarations = if prospective_declarations.is_empty() {
+        span.declarations.as_slice()
+    } else {
+        prospective_declarations
+    };
+    let mut finite_shell_ranges = Vec::with_capacity(shells.len());
+    for shell in &shells {
+        let Some(start) = shell.source_range.start.checked_sub(span.start) else {
+            return Ok(None);
+        };
+        let Some(end) = shell.source_range.end.checked_sub(span.start) else {
+            return Ok(None);
+        };
+        if fragment.get(start..end) != xml.get(shell.source_range.clone()) {
+            return Ok(None);
+        }
+        finite_shell_ranges.push(start..end);
+    }
+    let markers = namespace_owner_markers(
+        fragment,
+        declarations,
+        &span.bindings,
+        true,
+        &finite_shell_ranges,
+    )?;
+    Ok(Some(TypedHyperlinkOwner {
+        projection,
+        shells,
+        other_markers: markers,
+        ambiguous_source: false,
+    }))
+}
+
+fn typed_hyperlink_owners_match(
+    source: &TypedHyperlinkOwner,
+    candidate: &TypedHyperlinkOwner,
+) -> bool {
+    source.projection == candidate.projection
+        && marker_multiset_matches(&source.other_markers, &candidate.other_markers, true)
 }
 
 fn namespace_marker_without_owner_declarations(
@@ -4261,7 +4874,19 @@ fn namespace_owner_markers(
     declarations: &[(String, String)],
     inherited_bindings: &[(String, String)],
     allow_redundant_local_bindings: bool,
+    finite_shell_ranges: &[Range<usize>],
 ) -> Result<Vec<NamespaceMarker>> {
+    if finite_shell_ranges
+        .iter()
+        .any(|range| range.start >= range.end || range.end > owner_xml.len())
+        || finite_shell_ranges
+            .windows(2)
+            .any(|pair| pair[0].end > pair[1].start)
+    {
+        return Err(Error::Other(
+            "finite hyperlink marker range is not a disjoint part of this owner".into(),
+        ));
+    }
     let mut reader = quick_xml::Reader::from_reader(owner_xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
@@ -4415,10 +5040,15 @@ fn namespace_owner_markers(
                         direct_drawing_child,
                     )?;
                     namespace_facts.extend(marker.namespace_facts);
-                    empty_markers.push(NamespaceMarker {
-                        raw: marker.raw,
-                        namespace_facts,
-                    });
+                    if !finite_shell_ranges
+                        .iter()
+                        .any(|range| range.start == start && range.end == end)
+                    {
+                        empty_markers.push(NamespaceMarker {
+                            raw: marker.raw,
+                            namespace_facts,
+                        });
+                    }
                 }
             }
             Event::End(_) => {
@@ -4441,10 +5071,15 @@ fn namespace_owner_markers(
                         direct_drawing_child,
                     )?;
                     namespace_facts.extend(marker.namespace_facts);
-                    expanded_markers.push(NamespaceMarker {
-                        raw: marker.raw,
-                        namespace_facts,
-                    });
+                    if !finite_shell_ranges
+                        .iter()
+                        .any(|range| range.start == marker_start && range.end == end)
+                    {
+                        expanded_markers.push(NamespaceMarker {
+                            raw: marker.raw,
+                            namespace_facts,
+                        });
+                    }
                 }
             }
             Event::Eof => break,
@@ -4462,7 +5097,8 @@ fn candidate_namespace_owner_markers(
     inherited_bindings: &[(String, String)],
     expected: &[NamespaceMarker],
 ) -> Result<Vec<NamespaceMarker>> {
-    let candidates = namespace_owner_markers(owner_xml, declarations, inherited_bindings, true)?;
+    let candidates =
+        namespace_owner_markers(owner_xml, declarations, inherited_bindings, true, &[])?;
     let mut matched = vec![false; expected.len()];
     Ok(candidates
         .into_iter()
@@ -4529,6 +5165,7 @@ fn namespace_owners_from_spans(
             &declarations,
             &span.bindings,
             false,
+            &[],
         )?;
         if markers.is_empty() {
             continue;
@@ -4622,7 +5259,29 @@ fn namespace_owners_from_spans(
             ambiguous_without_namespace,
             same_marker_structural_alternate,
             same_namespace_structural_alternate,
+            typed_hyperlinks: None,
         });
+    }
+    for owner in &mut owners {
+        let Some(span) = spans.iter().find(|span| {
+            span.start == owner.source.start
+                && span.end == owner.source.end
+                && span.local_name == owner.local_name
+        }) else {
+            continue;
+        };
+        if let Some(mut typed) = typed_hyperlink_owner(xml, span, &[])? {
+            typed.ambiguous_source = spans
+                .iter()
+                .filter(|peer| peer.start != span.start && peer.local_name == span.local_name)
+                .any(|peer| {
+                    typed_hyperlink_owner(xml, peer, &[])
+                        .ok()
+                        .flatten()
+                        .is_some_and(|candidate| typed_hyperlink_owners_match(&typed, &candidate))
+                });
+            owner.typed_hyperlinks = Some(typed);
+        }
     }
     Ok(owners)
 }
@@ -4736,8 +5395,9 @@ fn namespace_replay_copy(
 }
 
 // The actual event Writer selects copied images while they are borrowed from
-// its live input or the just-produced replacement event. Only generated writer
-// punctuation owns scratch bytes. No whole replay buffer is materialized here.
+// its live input or the just-produced replacement event. Generated writer
+// punctuation and validated retained shell metadata own scratch bytes. No whole
+// replay buffer is materialized here.
 enum NamespaceReplayPiece {
     Source(usize, Range<usize>),
     Generated(Vec<u8>),
@@ -4843,9 +5503,18 @@ fn replay_nested_namespace_declarations_in(
             &scanned
         }
     };
-    let mut targets: Vec<(usize, &NestedNamespaceOwner)> = Vec::new();
+    let mut targets: Vec<NamespaceReplayTarget> = Vec::new();
+    let mut shell_targets: Vec<HyperlinkShellReplay> = Vec::new();
+    let mut selected_typed_owners = HashSet::new();
+    let typed_input_available = template.as_ref().is_none_or(|context| {
+        context
+            .sources
+            .source
+            .as_ref()
+            .is_some_and(|source| source.as_bytes() == xml)
+    });
     let mut output_has_retained_namespace_owner = false;
-    for owner in owners {
+    for (owner_index, owner) in owners.iter().enumerate() {
         let mut candidates = Vec::new();
         for span in spans
             .iter()
@@ -4873,50 +5542,246 @@ fn replay_nested_namespace_declarations_in(
             .iter()
             .filter(|(_, _, markers)| marker_multiset_matches(&owner.markers, markers, true))
             .collect::<Vec<_>>();
-        let target = match namespace_candidates.as_slice() {
-            [candidate] if !owner.same_namespace_structural_alternate => candidate.0,
-            [candidate]
-                if !owner.ambiguous_without_namespace
-                    && candidate.1.semantic == owner.snapshot.semantic =>
-            {
-                candidate.0
-            }
-            [] if !owner.ambiguous_without_namespace => {
-                let semantic_candidates = candidates
-                    .iter()
-                    .filter(|(_, snapshot, _)| snapshot.semantic == owner.snapshot.semantic)
-                    .collect::<Vec<_>>();
-                match semantic_candidates.as_slice() {
-                    [candidate] => candidate.0,
-                    [] if candidates.len() == 1 && !owner.same_marker_structural_alternate => {
-                        candidates[0].0
+        let strict_target = (|| -> Result<&ModeledOwnerSpan> {
+            Ok(match namespace_candidates.as_slice() {
+                [candidate] if !owner.same_namespace_structural_alternate => candidate.0,
+                [candidate]
+                    if !owner.ambiguous_without_namespace
+                        && candidate.1.semantic == owner.snapshot.semantic =>
+                {
+                    candidate.0
+                }
+                [] if !owner.ambiguous_without_namespace => {
+                    let semantic_candidates = candidates
+                        .iter()
+                        .filter(|(_, snapshot, _)| snapshot.semantic == owner.snapshot.semantic)
+                        .collect::<Vec<_>>();
+                    match semantic_candidates.as_slice() {
+                        [candidate] => candidate.0,
+                        [] if candidates.len() == 1 && !owner.same_marker_structural_alternate => {
+                            candidates[0].0
+                        }
+                        _ => {
+                            return Err(Error::Other(format!(
+                                "cannot identify retained `{}` nested namespace owner after mutation",
+                                owner.local_name
+                            )));
+                        }
                     }
-                    _ => {
+                }
+                candidates => {
+                    if owner.ambiguous_without_namespace
+                        && owner.same_namespace_structural_alternate
+                    {
                         return Err(Error::Other(format!(
                             "cannot identify retained `{}` nested namespace owner after mutation",
                             owner.local_name
                         )));
                     }
+                    let semantic_candidates = candidates
+                        .iter()
+                        .filter(|candidate| candidate.1.semantic == owner.snapshot.semantic)
+                        .collect::<Vec<_>>();
+                    let [candidate] = semantic_candidates.as_slice() else {
+                        return Err(Error::Other(format!(
+                            "cannot identify retained `{}` nested namespace owner after mutation",
+                            owner.local_name
+                        )));
+                    };
+                    candidate.0
                 }
-            }
-            candidates => {
-                if owner.ambiguous_without_namespace && owner.same_namespace_structural_alternate {
-                    return Err(Error::Other(format!(
-                        "cannot identify retained `{}` nested namespace owner after mutation",
-                        owner.local_name
-                    )));
+            })
+        })();
+        let mut effective_declarations = owner.declarations.clone();
+        let target = match strict_target {
+            Ok(target) => target,
+            Err(original_error) => {
+                #[cfg(test)]
+                if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+                    eprintln!(
+                        "F397_FALLBACK_OWNER owner_index={owner_index} source_range={:?} local={:?} declarations={:?} typed_input_available={typed_input_available} typed={:?} original_error={original_error:?}",
+                        owner.source, owner.local_name, owner.declarations, owner.typed_hyperlinks
+                    );
                 }
-                let semantic_candidates = candidates
-                    .iter()
-                    .filter(|candidate| candidate.1.semantic == owner.snapshot.semantic)
-                    .collect::<Vec<_>>();
-                let [candidate] = semantic_candidates.as_slice() else {
-                    return Err(Error::Other(format!(
-                        "cannot identify retained `{}` nested namespace owner after mutation",
-                        owner.local_name
-                    )));
+                let Some(source_owner) = owner
+                    .typed_hyperlinks
+                    .as_ref()
+                    .filter(|source| !source.ambiguous_source && typed_input_available)
+                else {
+                    return Err(original_error);
                 };
-                candidate.0
+                let mut typed_candidates = Vec::new();
+                for span in spans
+                    .iter()
+                    .filter(|span| span.local_name == owner.local_name)
+                {
+                    let candidate_result = typed_hyperlink_owner(xml, span, &owner.declarations);
+                    #[cfg(test)]
+                    if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+                        eprintln!(
+                            "F397_FALLBACK_CANDIDATE owner_index={owner_index} range={:?} declarations={:?} bindings={:?} result={candidate_result:?} actual_xml={:?}",
+                            span.start..span.end,
+                            span.declarations,
+                            span.bindings,
+                            String::from_utf8_lossy(&xml[span.start..span.end])
+                        );
+                    }
+                    if let Ok(Some(candidate)) = candidate_result
+                        && typed_hyperlink_owners_match(source_owner, &candidate)
+                    {
+                        typed_candidates.push((span, candidate));
+                    }
+                }
+                let [(span, candidate)] = typed_candidates.as_slice() else {
+                    return Err(original_error);
+                };
+                if !selected_typed_owners.insert((span.start, span.end)) {
+                    return Err(original_error);
+                }
+                // Earn bindings only after the original complete owner relation is unique.
+                for current in &candidate.shells {
+                    let Some(retained) = source_owner
+                        .shells
+                        .iter()
+                        .find(|source| source.key == current.key)
+                    else {
+                        return Err(original_error);
+                    };
+                    let Ok(Some(requirements)) = retained_hyperlink_parent_requirements(retained)
+                    else {
+                        return Err(original_error);
+                    };
+                    for (name, value) in requirements {
+                        if inherited_namespace(&current.parent_bindings, &namespace_prefix(&name))
+                            == Some(value.as_str())
+                        {
+                            continue;
+                        }
+                        if span
+                            .declarations
+                            .iter()
+                            .any(|(existing, uri)| existing == &name && uri != &value)
+                        {
+                            return Err(original_error);
+                        }
+                        match effective_declarations
+                            .iter()
+                            .find(|(existing, _)| existing == &name)
+                        {
+                            Some((_, uri)) if uri != &value => return Err(original_error),
+                            Some(_) => {}
+                            None => effective_declarations.push((name, value)),
+                        }
+                    }
+                }
+                let Ok(Some(effective_candidate)) =
+                    typed_hyperlink_owner(xml, span, &effective_declarations)
+                else {
+                    return Err(original_error);
+                };
+                if !typed_hyperlink_owners_match(source_owner, &effective_candidate)
+                    || !typed_hyperlink_owners_match(candidate, &effective_candidate)
+                {
+                    return Err(original_error);
+                }
+                let mut effective_peers = Vec::new();
+                for peer in spans
+                    .iter()
+                    .filter(|peer| peer.local_name == owner.local_name)
+                {
+                    if let Ok(Some(candidate)) =
+                        typed_hyperlink_owner(xml, peer, &effective_declarations)
+                        && typed_hyperlink_owners_match(source_owner, &candidate)
+                    {
+                        effective_peers.push((peer.start, peer.end));
+                    }
+                }
+                if effective_peers.as_slice() != [(span.start, span.end)] {
+                    return Err(original_error);
+                }
+                let mut pending = Vec::new();
+                for current in &candidate.shells {
+                    let Some(effective_shell) = effective_candidate
+                        .shells
+                        .iter()
+                        .find(|shell| shell.source_range == current.source_range)
+                    else {
+                        return Err(original_error);
+                    };
+                    let Some(source_shell) = source_owner
+                        .shells
+                        .iter()
+                        .position(|source| source.key == current.key)
+                    else {
+                        return Err(original_error);
+                    };
+                    let retained = &source_owner.shells[source_shell];
+                    let opening_end = current.source_range.start + current.opening.len();
+                    let closing_start = current.source_range.end - current.closing.len();
+                    let empty_interior = opening_end == closing_start;
+                    if !empty_interior && retained.closing.is_empty() {
+                        return Err(original_error);
+                    }
+                    let current_xml = &xml[current.source_range.clone()];
+                    let original_result = finite_hyperlink_shell(
+                        current_xml,
+                        current.source_range.start,
+                        &current.parent_bindings,
+                        None,
+                    );
+                    #[cfg(test)]
+                    if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+                        eprintln!(
+                            "F397_FALLBACK_CURRENT_MEANING owner_index={owner_index} range={:?} parent_bindings={:?} result={original_result:?}",
+                            current.source_range, current.parent_bindings
+                        );
+                    }
+                    let Ok(Some((_, original_meaning))) = original_result else {
+                        return Err(original_error);
+                    };
+                    let restored_result = finite_hyperlink_shell(
+                        current_xml,
+                        current.source_range.start,
+                        &effective_shell.parent_bindings,
+                        Some(&retained.opening),
+                    );
+                    #[cfg(test)]
+                    if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+                        eprintln!(
+                            "F397_FALLBACK_RESTORED_MEANING owner_index={owner_index} range={:?} retained_opening={:?} parent_bindings={:?} result={restored_result:?}",
+                            current.source_range,
+                            String::from_utf8_lossy(&retained.opening),
+                            current.parent_bindings
+                        );
+                    }
+                    let Ok(Some((_, restored_meaning))) = restored_result else {
+                        return Err(original_error);
+                    };
+                    if original_meaning != restored_meaning {
+                        return Err(original_error);
+                    }
+                    let opening = current.source_range.start..opening_end;
+                    let closing = closing_start..current.source_range.end;
+                    if shell_targets.iter().chain(pending.iter()).any(
+                        |previous: &HyperlinkShellReplay| {
+                            previous.opening.start < current.source_range.end
+                                && current.source_range.start
+                                    < previous.closing.end.max(previous.opening.end)
+                        },
+                    ) {
+                        return Err(original_error);
+                    }
+                    pending.push(HyperlinkShellReplay {
+                        owner_index,
+                        opening,
+                        closing,
+                        source_shell,
+                        empty_interior,
+                    });
+                }
+                shell_targets.extend(pending);
+                output_has_retained_namespace_owner = true;
+                *span
             }
         };
         // This is the selected live serialized span from the candidate scan
@@ -4940,7 +5805,14 @@ fn replay_nested_namespace_declarations_in(
                     })
             })
         });
-        if owner.declarations.iter().all(|declaration| {
+        if targets.iter().any(|previous| {
+            previous.start == target.start && owners[previous.owner_index].source != owner.source
+        }) {
+            return Err(Error::Other(
+                "cannot identify duplicate retained namespace owner after mutation".into(),
+            ));
+        }
+        if effective_declarations.iter().all(|declaration| {
             target
                 .declarations
                 .iter()
@@ -4948,13 +5820,51 @@ fn replay_nested_namespace_declarations_in(
         }) {
             continue;
         }
-        targets.push((target.start, owner));
+        targets.push(NamespaceReplayTarget {
+            start: target.start,
+            owner_index,
+            declarations: effective_declarations,
+        });
     }
-    if targets.is_empty() {
+    if targets.is_empty() && shell_targets.is_empty() {
         return namespace_replay_copy(xml, template)
             .map(|bytes| (bytes, output_has_retained_namespace_owner));
     }
 
+    for replay in &shell_targets {
+        if let Some(declaration_owner) = targets
+            .iter()
+            .find(|target| target.start == replay.opening.start)
+        {
+            let retained = &owners[replay.owner_index]
+                .typed_hyperlinks
+                .as_ref()
+                .expect("selected typed owner")
+                .shells[replay.source_shell];
+            let mut reader = quick_xml::Reader::from_reader(retained.opening.as_slice());
+            let declarations = match reader
+                .read_event()
+                .map_err(|error| Error::Other(format!("invalid retained shell event: {error}")))?
+            {
+                Event::Start(header) | Event::Empty(header) => namespace_declarations(&header)?,
+                _ => return Err(Error::Other("invalid retained shell opening event".into())),
+            };
+            if !declaration_owner
+                .declarations
+                .iter()
+                .all(|declaration| declarations.contains(declaration))
+            {
+                return Err(Error::Other(
+                    "cannot merge retained shell and namespace declaration replay".into(),
+                ));
+            }
+        }
+    }
+    targets.retain(|target| {
+        !shell_targets
+            .iter()
+            .any(|shell| shell.opening.start == target.start)
+    });
     let source = template
         .as_mut()
         .and_then(|template| template.sources.source.take());
@@ -4974,15 +5884,59 @@ fn replay_nested_namespace_declarations_in(
     reader.config_mut().trim_text(false);
     let mut writer = Writer::new(output);
     let mut replayed = 0usize;
+    let mut shell_reached = 0usize;
     loop {
         let start = reader.buffer_position() as usize;
         let (_namespace, event) = reader.read_resolved_event().map_err(|error| {
             Error::Other(format!("invalid serialized namespace scope: {error}"))
         })?;
+        if let Some(shell) = shell_targets.iter().find(|shell| {
+            shell.opening.start == start
+                || (!shell.closing.is_empty() && shell.closing.start == start)
+        }) {
+            let opening = shell.opening.start == start;
+            let range = if opening {
+                &shell.opening
+            } else {
+                &shell.closing
+            };
+            if reader.buffer_position() as usize != range.end
+                || !(if opening {
+                    matches!(&event, Event::Start(_) | Event::Empty(_))
+                } else {
+                    matches!(&event, Event::End(_))
+                })
+            {
+                return Err(Error::Other(
+                    "retained hyperlink event no longer matches its physical input range".into(),
+                ));
+            }
+            shell_reached += 1;
+            let retained = &owners[shell.owner_index]
+                .typed_hyperlinks
+                .as_ref()
+                .expect("selected finite owner")
+                .shells[shell.source_shell];
+            let mut emitted_bytes = Vec::new();
+            if opening {
+                emitted_bytes.extend_from_slice(&retained.opening);
+                if shell.empty_interior {
+                    emitted_bytes.extend_from_slice(&retained.closing);
+                }
+            } else if !shell.empty_interior {
+                emitted_bytes.extend_from_slice(&retained.closing);
+            }
+            if !emitted_bytes.is_empty() {
+                // A shell event is generated metadata, not a complete Source.
+                // The final recipe admits it with the actual current children.
+                std::io::Write::write_all(writer.get_mut(), &emitted_bytes)?;
+            }
+            continue;
+        }
         let starts_scope = matches!(&event, Event::Start(_));
         match event {
             Event::Start(mut element) | Event::Empty(mut element) => {
-                if let Some((_, owner)) = targets.iter().find(|(target, _)| *target == start) {
+                if let Some(owner) = targets.iter().find(|target| target.start == start) {
                     let existing = namespace_declarations(&element)?;
                     let mut missing = Vec::new();
                     for (name, value) in &owner.declarations {
@@ -5067,6 +6021,15 @@ fn replay_nested_namespace_declarations_in(
                 }
             }
             Event::Eof => {
+                let expected_shell_events = shell_targets
+                    .iter()
+                    .map(|shell| 1 + usize::from(!shell.closing.is_empty()))
+                    .sum::<usize>();
+                if shell_reached != expected_shell_events {
+                    return Err(Error::Other(
+                        "cannot align all retained hyperlink shell events".into(),
+                    ));
+                }
                 if replayed < targets.len() {
                     return Err(Error::Other(
                         "cannot align retained nested namespace declarations after mutation"
@@ -26669,11 +27632,39 @@ fn visit_slot_paragraphs_lazy(
     }
 }
 
+// These records belong only to one actual mask of one call-local model.
+// They are not retained source facts or an authorization to publish XML.
+struct AppliedHyperlinkMask {
+    body_slot: usize,
+    path: Vec<ParagraphStep>,
+    hyperlink: usize,
+    old: String,
+    new: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MaskedRelationshipKind {
+    Hyperlink,
+    Blip,
+    Chart,
+    Section,
+}
+
+#[derive(Default)]
+struct AppliedRelationshipMasks {
+    hyperlinks: Vec<AppliedHyperlinkMask>,
+    other: Vec<(MaskedRelationshipKind, String, String)>,
+}
+
 /// Replace every masked relationship id in a call-local story copy: authored
 /// drawing references, hyperlinks and section header and footer references.
 /// Only a slot holding a drawing, or a paragraph carrying a masked id,
 /// detaches.
-fn mask_body_relationships(body: &mut CT_Body, remap: &HashMap<String, String>) {
+fn mask_body_relationships(
+    body: &mut CT_Body,
+    remap: &HashMap<String, String>,
+) -> AppliedRelationshipMasks {
+    let mut applied = AppliedRelationshipMasks::default();
     visit_authored_drawings_mut(&mut body.content, &mut |drawing| {
         if let Some(mut drawing) = drawing
             .inline
@@ -26681,51 +27672,89 @@ fn mask_body_relationships(body: &mut CT_Body, remap: &HashMap<String, String>) 
             .map(DrawingMut::Inline)
             .or_else(|| drawing.anchor.as_mut().map(DrawingMut::Anchor))
         {
+            let (embed, chart) = match &drawing {
+                DrawingMut::Inline(value) => (&value.embed_id, &value.chart_rel_id),
+                DrawingMut::Anchor(value) => (&value.embed_id, &value.chart_rel_id),
+            };
+            for (kind, old) in [
+                (MaskedRelationshipKind::Blip, Some(embed)),
+                (MaskedRelationshipKind::Chart, chart.as_ref()),
+            ] {
+                if let Some(old) = old
+                    && let Some(new) = remap.get(old)
+                {
+                    applied.other.push((kind, old.clone(), new.clone()));
+                }
+            }
             drawing.remap_relationship(remap);
         }
     });
-    visit_body_paragraphs_lazy(&mut body.content, &mut |paragraph| {
-        let read = paragraph.get();
-        let masks = read
-            .hyperlinks
-            .iter()
-            .filter_map(|hyperlink| hyperlink.rel_id.as_ref())
-            .chain(
-                read.properties
-                    .as_ref()
-                    .and_then(|properties| properties.sect_pr.as_ref())
-                    .into_iter()
-                    .flat_map(|section| section.header_refs.iter().chain(&section.footer_refs))
-                    .map(|reference| &reference.rel_id),
-            )
-            .any(|id| remap.contains_key(id));
-        if !masks {
-            return;
-        }
-        let paragraph = paragraph.get_mut();
-        for hyperlink in &mut paragraph.hyperlinks {
-            if let Some(id) = &mut hyperlink.rel_id
-                && let Some(updated) = remap.get(id)
-            {
-                id.clone_from(updated);
-            }
-        }
-        if let Some(section) = paragraph
-            .properties
-            .as_mut()
-            .and_then(|properties| properties.sect_pr.as_mut())
-        {
-            for reference in section
-                .header_refs
-                .iter_mut()
-                .chain(&mut section.footer_refs)
-            {
-                if let Some(updated) = remap.get(&reference.rel_id) {
-                    reference.rel_id.clone_from(updated);
+    for (body_slot, slot) in body.content.iter_mut().enumerate() {
+        visit_slot_paragraphs_lazy(
+            &mut LazySlot::Body(slot),
+            &mut Vec::new(),
+            &mut |paragraph| {
+                let read = paragraph.get();
+                let masks = read
+                    .hyperlinks
+                    .iter()
+                    .filter_map(|hyperlink| hyperlink.rel_id.as_ref())
+                    .chain(
+                        read.properties
+                            .as_ref()
+                            .and_then(|properties| properties.sect_pr.as_ref())
+                            .into_iter()
+                            .flat_map(|section| {
+                                section.header_refs.iter().chain(&section.footer_refs)
+                            })
+                            .map(|reference| &reference.rel_id),
+                    )
+                    .any(|id| remap.contains_key(id));
+                if !masks {
+                    return;
                 }
-            }
-        }
-    });
+                let path = match paragraph {
+                    LazyParagraph::Body { path, .. } => path.to_vec(),
+                    _ => unreachable!("body relationship mask visits body paragraphs"),
+                };
+                let paragraph = paragraph.get_mut();
+                for (hyperlink_index, hyperlink) in paragraph.hyperlinks.iter_mut().enumerate() {
+                    if let Some(id) = &mut hyperlink.rel_id
+                        && let Some(updated) = remap.get(id)
+                    {
+                        applied.hyperlinks.push(AppliedHyperlinkMask {
+                            body_slot,
+                            path: path.clone(),
+                            hyperlink: hyperlink_index,
+                            old: id.clone(),
+                            new: updated.clone(),
+                        });
+                        id.clone_from(updated);
+                    }
+                }
+                if let Some(section) = paragraph
+                    .properties
+                    .as_mut()
+                    .and_then(|properties| properties.sect_pr.as_mut())
+                {
+                    for reference in section
+                        .header_refs
+                        .iter_mut()
+                        .chain(&mut section.footer_refs)
+                    {
+                        if let Some(updated) = remap.get(&reference.rel_id) {
+                            applied.other.push((
+                                MaskedRelationshipKind::Section,
+                                reference.rel_id.clone(),
+                                updated.clone(),
+                            ));
+                            reference.rel_id.clone_from(updated);
+                        }
+                    }
+                }
+            },
+        );
+    }
     if let Some(section) = &mut body.sect_pr {
         for reference in section
             .header_refs
@@ -26733,10 +27762,480 @@ fn mask_body_relationships(body: &mut CT_Body, remap: &HashMap<String, String>) 
             .chain(&mut section.footer_refs)
         {
             if let Some(updated) = remap.get(&reference.rel_id) {
+                applied.other.push((
+                    MaskedRelationshipKind::Section,
+                    reference.rel_id.clone(),
+                    updated.clone(),
+                ));
                 reference.rel_id.clone_from(updated);
             }
         }
     }
+    applied
+}
+
+struct QueryHyperlinkChange {
+    before: RetainedHyperlinkShell,
+    after: RetainedHyperlinkShell,
+    old: String,
+    new: String,
+}
+
+struct SourceContextAssociation {
+    owner: usize,
+    current: Range<usize>,
+    declarations: Vec<(String, String)>,
+    candidate: TypedHyperlinkOwner,
+}
+
+struct PairedOwnerContext {
+    association: usize,
+    masked: Range<usize>,
+}
+
+// Earn exactly the ordinary unmasked finite-owner relation before lending
+// its prospective namespace frame to either raw writer image.
+fn relationship_query_source_contexts(
+    current: &[u8],
+    owners: &[NestedNamespaceOwner],
+) -> Result<Vec<SourceContextAssociation>> {
+    let spans = modeled_owner_spans(current)?;
+    let mut associations = Vec::new();
+    for (owner_index, owner) in owners.iter().enumerate() {
+        let Some(typed) = owner.typed_hyperlinks.as_ref() else {
+            continue;
+        };
+        if typed.ambiguous_source {
+            return Err(relationship_mask_query_error());
+        }
+        let mut candidates = Vec::new();
+        for span in spans
+            .iter()
+            .filter(|span| span.local_name == owner.local_name)
+        {
+            if let Some(candidate) = typed_hyperlink_owner(current, span, &owner.declarations)?
+                && typed_hyperlink_owners_match(typed, &candidate)
+            {
+                candidates.push((span, candidate));
+            }
+        }
+        let [(span, candidate)] = candidates.as_slice() else {
+            return Err(relationship_mask_query_error());
+        };
+        associations.push(SourceContextAssociation {
+            owner: owner_index,
+            current: span.start..span.end,
+            declarations: owner.declarations.clone(),
+            candidate: candidate.clone(),
+        });
+    }
+    associations.sort_by_key(|association| association.current.start);
+    if associations
+        .windows(2)
+        .any(|pair| pair[0].current.end > pair[1].current.start)
+    {
+        return Err(relationship_mask_query_error());
+    }
+    Ok(associations)
+}
+
+fn relationship_mask_query_error() -> Error {
+    Error::Other("cannot prove the applied relationship mask query correspondence".into())
+}
+
+fn verify_applied_hyperlink_masks(
+    original: &CT_Body,
+    masked: &CT_Body,
+    applied: &AppliedRelationshipMasks,
+) -> Result<()> {
+    for record in &applied.hyperlinks {
+        let id_at = |body: &CT_Body| -> Option<String> {
+            let slot = body.content.get(record.body_slot)?;
+            let BodyNode::Paragraph(paragraph) = body_node(slot, &record.path) else {
+                return None;
+            };
+            paragraph.hyperlinks.get(record.hyperlink)?.rel_id.clone()
+        };
+        if id_at(original).as_deref() != Some(record.old.as_str())
+            || id_at(masked).as_deref() != Some(record.new.as_str())
+        {
+            return Err(relationship_mask_query_error());
+        }
+    }
+    Ok(())
+}
+
+type PendingRelationshipQueryRoot = (usize, usize, Vec<(String, String)>, String, String);
+
+// The complete literal streams must differ only in actual applied ID value
+// operands. In particular, an unchanged opaque old-ID use is not a witness.
+fn paired_relationship_query_changes(
+    before: &[u8],
+    after: &[u8],
+    applied: &AppliedRelationshipMasks,
+    current_ids: &[String],
+    associations: &[SourceContextAssociation],
+) -> Result<(Vec<QueryHyperlinkChange>, Vec<PairedOwnerContext>)> {
+    let mut old_reader = quick_xml::Reader::from_reader(before);
+    let mut new_reader = quick_xml::Reader::from_reader(after);
+    let mut scopes = vec![Vec::new()];
+    let mut roots: Vec<Option<PendingRelationshipQueryRoot>> = Vec::new();
+    let mut pending = Vec::new();
+    let mut context_stack = Vec::new();
+    let mut paired_contexts = Vec::new();
+    loop {
+        let old_start = old_reader.buffer_position() as usize;
+        let new_start = new_reader.buffer_position() as usize;
+        let old_event = old_reader
+            .read_event()
+            .map_err(|_| relationship_mask_query_error())?;
+        let new_event = new_reader
+            .read_event()
+            .map_err(|_| relationship_mask_query_error())?;
+        let old_end = old_reader.buffer_position() as usize;
+        let new_end = new_reader.buffer_position() as usize;
+        let old_raw = &before[old_start..old_end];
+        let new_raw = &after[new_start..new_end];
+        match (old_event, new_event) {
+            (Event::Start(old), Event::Start(new)) | (Event::Empty(old), Event::Empty(new)) => {
+                let nonempty = !old_raw.ends_with(b"/>");
+                let mut parent = scopes.last().cloned().unwrap_or_default();
+                let context = associations
+                    .iter()
+                    .enumerate()
+                    .find(|(_, association)| association.current.start == old_start);
+                if let Some((_, association)) = context {
+                    // Both offsets come from this paired event, never adjusted
+                    // old coordinates. Literal local declarations are applied next.
+                    parent.extend_from_slice(&association.declarations);
+                }
+                let mut old_scope = parent.clone();
+                let mut new_scope = parent.clone();
+                apply_namespace_declarations(&old, &mut old_scope)?;
+                apply_namespace_declarations(&new, &mut new_scope)?;
+                if old.name() != new.name() || old_scope != new_scope {
+                    return Err(relationship_mask_query_error());
+                }
+                let root = hyperlink_expanded_name(old.name().as_ref(), &old_scope, false)
+                    .ok_or_else(relationship_mask_query_error)?;
+                let kind = match (root.0.as_str(), root.1.as_str()) {
+                    (WORD_NAMESPACE, "hyperlink") => Some(MaskedRelationshipKind::Hyperlink),
+                    (WORD_NAMESPACE, "headerReference" | "footerReference") => {
+                        Some(MaskedRelationshipKind::Section)
+                    }
+                    ("http://schemas.openxmlformats.org/drawingml/2006/main", "blip") => {
+                        Some(MaskedRelationshipKind::Blip)
+                    }
+                    ("http://schemas.openxmlformats.org/drawingml/2006/chart", "chart") => {
+                        Some(MaskedRelationshipKind::Chart)
+                    }
+                    _ => None,
+                };
+                let old_attrs = old
+                    .attributes()
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .map_err(|_| relationship_mask_query_error())?;
+                let new_attrs = new
+                    .attributes()
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .map_err(|_| relationship_mask_query_error())?;
+                if old_attrs.len() != new_attrs.len() {
+                    return Err(relationship_mask_query_error());
+                }
+                let mut edits = Vec::new();
+                let mut hyperlink = None;
+                for (old_attr, new_attr) in old_attrs.iter().zip(&new_attrs) {
+                    if old_attr.key != new_attr.key {
+                        return Err(relationship_mask_query_error());
+                    }
+                    if old_attr.value == new_attr.value {
+                        continue;
+                    }
+                    let old_value = old_attr
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, old.decoder())
+                        .map_err(rdocx_oxml::OxmlError::from)?
+                        .into_owned();
+                    let new_value = new_attr
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, new.decoder())
+                        .map_err(rdocx_oxml::OxmlError::from)?
+                        .into_owned();
+                    let attribute =
+                        hyperlink_expanded_name(old_attr.key.as_ref(), &old_scope, true)
+                            .ok_or_else(relationship_mask_query_error)?;
+                    let Some(kind) = kind else {
+                        return Err(relationship_mask_query_error());
+                    };
+                    let expected_local = if kind == MaskedRelationshipKind::Blip {
+                        "embed"
+                    } else {
+                        "id"
+                    };
+                    if attribute.0
+                        != "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                        || attribute.1 != expected_local
+                        || current_ids.contains(&new_value)
+                    {
+                        return Err(relationship_mask_query_error());
+                    }
+                    let applied_value = if kind == MaskedRelationshipKind::Hyperlink {
+                        applied
+                            .hyperlinks
+                            .iter()
+                            .any(|record| record.old == old_value && record.new == new_value)
+                    } else {
+                        applied.other.iter().any(|(actual_kind, old, new)| {
+                            *actual_kind == kind && *old == old_value && *new == new_value
+                        })
+                    };
+                    if !applied_value {
+                        return Err(relationship_mask_query_error());
+                    }
+                    let (old_value_start, old_value_end) =
+                        story_attribute_value_span(old_raw, old_attr.key.as_ref())
+                            .ok_or_else(relationship_mask_query_error)?;
+                    let (new_value_start, new_value_end) =
+                        story_attribute_value_span(new_raw, new_attr.key.as_ref())
+                            .ok_or_else(relationship_mask_query_error)?;
+                    edits.push((
+                        new_value_start,
+                        new_value_end,
+                        old_raw[old_value_start..old_value_end].to_vec(),
+                    ));
+                    if kind == MaskedRelationshipKind::Hyperlink {
+                        if hyperlink.is_some() {
+                            return Err(relationship_mask_query_error());
+                        }
+                        hyperlink =
+                            Some((old_start, new_start, parent.clone(), old_value, new_value));
+                    }
+                }
+                let mut normalized = new_raw.to_vec();
+                for (start, end, replacement) in edits.into_iter().rev() {
+                    normalized.splice(start..end, replacement);
+                }
+                if normalized != old_raw {
+                    return Err(relationship_mask_query_error());
+                }
+                if nonempty {
+                    scopes.push(old_scope);
+                    roots.push(hyperlink);
+                    context_stack.push(context.map(|(index, _)| (index, new_start)));
+                } else {
+                    if let Some((index, association)) = context {
+                        if association.current.end != old_end {
+                            return Err(relationship_mask_query_error());
+                        }
+                        paired_contexts.push(PairedOwnerContext {
+                            association: index,
+                            masked: new_start..new_end,
+                        });
+                    }
+                    if let Some((old_start, new_start, parent, old, new)) = hyperlink {
+                        pending.push((old_start..old_end, new_start..new_end, parent, old, new));
+                    }
+                }
+            }
+            (Event::End(_), Event::End(_)) => {
+                if old_raw != new_raw {
+                    return Err(relationship_mask_query_error());
+                }
+                scopes.pop().ok_or_else(relationship_mask_query_error)?;
+                if let Some((index, new_start)) = context_stack
+                    .pop()
+                    .ok_or_else(relationship_mask_query_error)?
+                {
+                    if associations[index].current.end != old_end {
+                        return Err(relationship_mask_query_error());
+                    }
+                    paired_contexts.push(PairedOwnerContext {
+                        association: index,
+                        masked: new_start..new_end,
+                    });
+                }
+                if let Some((old_start, new_start, parent, old, new)) =
+                    roots.pop().ok_or_else(relationship_mask_query_error)?
+                {
+                    pending.push((old_start..old_end, new_start..new_end, parent, old, new));
+                }
+            }
+            (Event::Eof, Event::Eof) => {
+                if !roots.is_empty()
+                    || !context_stack.is_empty()
+                    || scopes.len() != 1
+                    || old_raw != new_raw
+                    || paired_contexts.len() != associations.len()
+                {
+                    return Err(relationship_mask_query_error());
+                }
+                break;
+            }
+            _ if old_raw == new_raw => {}
+            _ => return Err(relationship_mask_query_error()),
+        }
+    }
+    let mut changes = Vec::new();
+    for (old_range, new_range, parent, old, new) in pending {
+        let Some((old_shell, old_meaning)) =
+            finite_hyperlink_shell(&before[old_range.clone()], old_range.start, &parent, None)?
+        else {
+            return Err(relationship_mask_query_error());
+        };
+        let Some((new_shell, new_meaning)) =
+            finite_hyperlink_shell(&after[new_range.clone()], new_range.start, &parent, None)?
+        else {
+            return Err(relationship_mask_query_error());
+        };
+        if old_meaning != new_meaning {
+            return Err(relationship_mask_query_error());
+        }
+        changes.push(QueryHyperlinkChange {
+            before: old_shell,
+            after: new_shell,
+            old,
+            new,
+        });
+    }
+    Ok((changes, paired_contexts))
+}
+
+fn query_hyperlink_id_edit(
+    shell: &RetainedHyperlinkShell,
+    old: &str,
+    new: &str,
+) -> Result<(usize, usize, Vec<u8>)> {
+    let mut reader = quick_xml::Reader::from_reader(shell.opening.as_slice());
+    let event = reader
+        .read_event()
+        .map_err(|_| relationship_mask_query_error())?;
+    let (Event::Start(header) | Event::Empty(header)) = event else {
+        return Err(relationship_mask_query_error());
+    };
+    let mut scope = shell.parent_bindings.clone();
+    apply_namespace_declarations(&header, &mut scope)?;
+    let mut found = None;
+    for attribute in header.attributes() {
+        let attribute = attribute.map_err(|_| relationship_mask_query_error())?;
+        if hyperlink_expanded_name(attribute.key.as_ref(), &scope, true)
+            == Some((
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships".into(),
+                "id".into(),
+            ))
+        {
+            if found.is_some()
+                || attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, header.decoder())
+                    .map_err(rdocx_oxml::OxmlError::from)?
+                    .as_ref()
+                    != old
+            {
+                return Err(relationship_mask_query_error());
+            }
+            let (start, end) = story_attribute_value_span(&shell.opening, attribute.key.as_ref())
+                .ok_or_else(relationship_mask_query_error)?;
+            found = Some((
+                shell.source_range.start + start,
+                shell.source_range.start + end,
+                quick_xml::escape::escape(new).as_bytes().to_vec(),
+            ));
+        }
+    }
+    found.ok_or_else(relationship_mask_query_error)
+}
+
+fn relationship_query_namespace_owners(
+    source: &[u8],
+    owners: &[NestedNamespaceOwner],
+    changes: &[QueryHyperlinkChange],
+    associations: &[SourceContextAssociation],
+    paired_contexts: &[PairedOwnerContext],
+) -> Result<Vec<NestedNamespaceOwner>> {
+    let mut edits = Vec::new();
+    let mut consumed = HashSet::new();
+    for change in changes {
+        let mut matches = Vec::new();
+        for paired in paired_contexts {
+            let association = associations
+                .get(paired.association)
+                .ok_or_else(relationship_mask_query_error)?;
+            if change.before.source_range.start < association.current.start
+                || change.before.source_range.end > association.current.end
+                || change.after.source_range.start < paired.masked.start
+                || change.after.source_range.end > paired.masked.end
+            {
+                continue;
+            }
+            let owner = owners
+                .get(association.owner)
+                .ok_or_else(relationship_mask_query_error)?;
+            let typed = owner
+                .typed_hyperlinks
+                .as_ref()
+                .ok_or_else(relationship_mask_query_error)?;
+            if let Some(current_shell) = association.candidate.shells.iter().find(|shell| {
+                shell.source_range == change.before.source_range && shell.key == change.before.key
+            }) && let Some(retained) = typed
+                .shells
+                .iter()
+                .find(|shell| shell.key == current_shell.key)
+            {
+                matches.push(retained);
+            }
+        }
+        let [retained] = matches.as_slice() else {
+            return Err(relationship_mask_query_error());
+        };
+        if !consumed.insert((retained.source_range.start, retained.source_range.end))
+            || source.get(
+                retained.source_range.start..retained.source_range.start + retained.opening.len(),
+            ) != Some(retained.opening.as_slice())
+        {
+            return Err(relationship_mask_query_error());
+        }
+        edits.push(query_hyperlink_id_edit(retained, &change.old, &change.new)?);
+    }
+    edits.sort_by_key(|(start, _, _)| *start);
+    if edits.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+        return Err(relationship_mask_query_error());
+    }
+    let mut query = source.to_vec();
+    for (start, end, replacement) in edits.into_iter().rev() {
+        query.splice(start..end, replacement);
+    }
+    let query_spans = modeled_owner_spans(&query)?;
+    let rebuilt = namespace_owners_from_spans(&query, &query_spans)?;
+    if rebuilt.len() != owners.len() {
+        return Err(relationship_mask_query_error());
+    }
+    Ok(rebuilt)
+}
+
+fn verify_replayed_query_hyperlinks(xml: &[u8], changes: &[QueryHyperlinkChange]) -> Result<()> {
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let spans = modeled_owner_spans(xml)?;
+    let mut actual = HashMap::new();
+    for span in &spans {
+        if let Some(owner) = typed_hyperlink_owner(xml, span, &[])? {
+            for shell in owner.shells {
+                actual
+                    .entry((shell.source_range.start, shell.source_range.end))
+                    .or_insert(shell.key);
+            }
+        }
+    }
+    let mut expected = Vec::new();
+    for change in changes {
+        expected.push(change.after.key.clone());
+    }
+    for key in &expected {
+        if actual.values().filter(|actual| *actual == key).count()
+            != expected.iter().filter(|expected| *expected == key).count()
+        {
+            return Err(relationship_mask_query_error());
+        }
+    }
+    Ok(())
 }
 
 /// Whether a paragraph holds a raw bookmark marker record that the authored
@@ -28585,45 +30084,41 @@ impl Document {
                 }
             }
         };
-        let serialize = |document: &CT_Document,
-                         blocked: Result<(Vec<u8>, Option<MainPartBlocks>)>,
-                         query_source: Option<&MainPartBlocks>|
-         -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
+        let raw_writer = |document: &CT_Document,
+                          blocked: Result<(Vec<u8>, Option<MainPartBlocks>)>|
+         -> Result<(Vec<u8>, Option<MainPartBlocks>, bool)> {
             match blocked {
-                Ok((xml, record)) => {
-                    let spans = record.as_ref().and_then(|record| {
-                        query_source
-                            .and_then(|source| record.masked_query_namespace_spans(&xml, source))
-                            .or_else(|| record.proved_namespace_spans(&xml))
-                    });
-                    let replayed = replay_nested_namespace_declarations_with_spans(
-                        &xml,
-                        nested_namespace_owners,
-                        spans.as_deref(),
-                    )?;
-                    Ok(relationship_xml_from_replayed(replayed, Ok((xml, record))))
-                }
+                Ok((xml, record)) => Ok((xml, record, false)),
                 Err(_) => {
-                    // A failed optional writer proof does not replace the
-                    // authoritative full writer or its original error.
+                    // Preserve the authoritative full writer and its error.
                     let xml = document.to_xml()?;
                     note_staging_work(|work| {
                         work.serialized_children += document.body.content.len()
                     });
-                    let spans = self
-                        .main_part_blocks
-                        .as_ref()
-                        .and_then(|blocks| blocks.proved_namespace_spans(&xml));
-                    Ok((
-                        replay_nested_namespace_declarations_with_spans(
-                            &xml,
-                            nested_namespace_owners,
-                            spans.as_deref(),
-                        )?,
-                        None,
-                    ))
+                    Ok((xml, None, true))
                 }
             }
+        };
+        let serialize = |xml: Vec<u8>,
+                         record: Option<MainPartBlocks>,
+                         full: bool,
+                         query_source: Option<&MainPartBlocks>,
+                         owners: &[NestedNamespaceOwner]|
+         -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
+            let spans = if full {
+                self.main_part_blocks
+                    .as_ref()
+                    .and_then(|blocks| blocks.proved_namespace_spans(&xml))
+            } else {
+                record.as_ref().and_then(|record| {
+                    query_source
+                        .and_then(|source| record.masked_query_namespace_spans(&xml, source))
+                        .or_else(|| record.proved_namespace_spans(&xml))
+                })
+            };
+            let replayed =
+                replay_nested_namespace_declarations_with_spans(&xml, owners, spans.as_deref())?;
+            Ok(relationship_xml_from_replayed(replayed, Ok((xml, record))))
         };
         let owners_empty = nested_namespace_owners.is_empty();
         if modeled_relationships.is_empty() {
@@ -28631,15 +30126,28 @@ impl Document {
                 let (current_xml, current_blocks) = self.canonical_source()?;
                 return relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[]);
             }
+            let (xml, record, full) = raw_writer(&self.document, self.canonical_source())?;
             let (current_xml, current_blocks) =
-                serialize(&self.document, self.canonical_source(), None)?;
+                serialize(xml, record, full, None, nested_namespace_owners)?;
             return relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[]);
         }
 
-        let (current_xml, current_blocks) = if owners_empty {
-            self.canonical_source()?
+        let (current_raw, current_record, current_full) = if owners_empty {
+            let (xml, record) = self.canonical_source()?;
+            (xml, record, false)
         } else {
-            serialize(&self.document, self.canonical_source(), None)?
+            raw_writer(&self.document, self.canonical_source())?
+        };
+        let (current_xml, current_blocks) = if owners_empty {
+            (current_raw.clone(), current_record)
+        } else {
+            serialize(
+                current_raw.clone(),
+                current_record,
+                current_full,
+                None,
+                nested_namespace_owners,
+            )?
         };
         let current_relationships =
             relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[])?;
@@ -28664,17 +30172,61 @@ impl Document {
             remap.insert(relationship_id.clone(), sentinel);
         }
 
-        mask_body_relationships(&mut masked.body, &remap);
-
-        let (masked_xml, masked_blocks) = if owners_empty {
-            Self::canonical_source_from(&masked, current_blocks.as_ref())?
+        let applied = mask_body_relationships(&mut masked.body, &remap);
+        verify_applied_hyperlink_masks(&self.document.body, &masked.body, &applied)?;
+        let (masked_raw, masked_record, masked_full) = if owners_empty {
+            let (xml, record) = Self::canonical_source_from(&masked, current_blocks.as_ref())?;
+            (xml, record, false)
         } else {
-            serialize(
+            raw_writer(
                 &masked,
                 Self::canonical_source_from(&masked, current_blocks.as_ref()),
-                current_blocks.as_ref(),
             )?
         };
+        let query;
+        let changes;
+        let query_owners = if nested_namespace_owners
+            .iter()
+            .any(|owner| owner.typed_hyperlinks.is_some())
+        {
+            let associations =
+                relationship_query_source_contexts(&current_raw, nested_namespace_owners)?;
+            let (actual_changes, paired_contexts) = paired_relationship_query_changes(
+                &current_raw,
+                &masked_raw,
+                &applied,
+                &current_relationships,
+                &associations,
+            )?;
+            changes = actual_changes;
+            let source = self
+                .package
+                .get_part(&self.doc_part_name)
+                .ok_or_else(relationship_mask_query_error)?;
+            query = relationship_query_namespace_owners(
+                source,
+                nested_namespace_owners,
+                &changes,
+                &associations,
+                &paired_contexts,
+            )?;
+            &query[..]
+        } else {
+            changes = Vec::new();
+            nested_namespace_owners
+        };
+        let (masked_xml, masked_blocks) = if owners_empty {
+            (masked_raw, masked_record)
+        } else {
+            serialize(
+                masked_raw,
+                masked_record,
+                masked_full,
+                current_blocks.as_ref(),
+                query_owners,
+            )?
+        };
+        verify_replayed_query_hyperlinks(&masked_xml, &changes)?;
         let masked_relationships = masked_blocks.as_ref().and_then(|masked| {
             current_blocks
                 .as_ref()
@@ -78031,7 +79583,8 @@ mod tests {
         let declarations = vec![("xmlns:wp".into(), wp.into())];
         let inherited = vec![("xmlns:w".into(), WORD_NAMESPACE.into())];
         let expected =
-            namespace_owner_markers(source.as_bytes(), &declarations, &inherited, false).unwrap();
+            namespace_owner_markers(source.as_bytes(), &declarations, &inherited, false, &[])
+                .unwrap();
 
         assert!(!expected.is_empty());
         let matched =
@@ -78070,7 +79623,7 @@ mod tests {
             let source = source.replace("<w:drawing ", &format!("<w:drawing{payload} "));
             let candidate = candidate.replace("<w:drawing>", &format!("<w:drawing{payload}>"));
             let expected =
-                namespace_owner_markers(source.as_bytes(), &declarations, &inherited, false)
+                namespace_owner_markers(source.as_bytes(), &declarations, &inherited, false, &[])
                     .unwrap();
             let matched = candidate_namespace_owner_markers(
                 candidate.as_bytes(),
@@ -78091,7 +79644,7 @@ mod tests {
             let source = source.replace("</w:drawing>", &format!("{payload}</w:drawing>"));
             let candidate = candidate.replace("</w:drawing>", &format!("{payload}</w:drawing>"));
             let expected =
-                namespace_owner_markers(source.as_bytes(), &declarations, &inherited, false)
+                namespace_owner_markers(source.as_bytes(), &declarations, &inherited, false, &[])
                     .unwrap();
             let matched = candidate_namespace_owner_markers(
                 candidate.as_bytes(),
@@ -79807,6 +81360,7 @@ mod tests {
                                 &owner.declarations,
                                 &span.bindings,
                                 true,
+                                &[],
                             );
                             diagnostic.push_str(&format!("owner={} candidate_xml={}\nlogical_snapshot={snapshot:?}\nall_markers={all_markers:?}\nmatched_markers={markers:?}\nmarker_raw_match={:?} marker_namespace_match={:?}\n", owner.local_name, std::str::from_utf8(candidate).unwrap(), markers.as_ref().map(|markers| marker_multiset_matches(&owner.markers,markers,false)), markers.as_ref().map(|markers| marker_multiset_matches(&owner.markers,markers,true))));
                         }
@@ -114994,4 +116548,1413 @@ fn fx354_retained_field_note_keeps_actual_read_and_final_source_consumers() {
     let copied = context.operation.repeat_source(&output).unwrap();
     let bytes = context.operation.finish_source(copied).unwrap();
     assert_eq!(bytes, output.as_bytes());
+}
+
+#[cfg(test)]
+fn fx397_original_alias_document(owner: &str) -> (Document, Vec<u8>) {
+    use std::io::Write;
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let paragraph = format!(
+        r#"<w:p xmlns:q="{W}" xmlns:z="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:F389"><w:pPr><w:jc w:val='right'/><w:rPr><w:i/></w:rPr></w:pPr><w:r><w:t xml:space='preserve'>Write to </w:t></w:r><q:hyperlink z:id='rIdLink' x:lex='A&amp;B'><w:r><w:t>the desk</w:t></w:r></q:hyperlink></w:p>"#
+    );
+    let body = match owner {
+        "body" => paragraph,
+        "cell" => format!(
+            "<w:p><w:r><w:t>Lead.</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='3000'/><w:gridCol w:w='3000'/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w='3000' w:type='dxa'/></w:tcPr>{paragraph}</w:tc><w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>Tail.</w:t></w:r></w:p>"
+        ),
+        "control" => format!(
+            "<w:p><w:r><w:t>Lead.</w:t></w:r></w:p><w:sdt><w:sdtContent>{paragraph}</w:sdtContent></w:sdt><w:p><w:r><w:t>Tail.</w:t></w:r></w:p>"
+        ),
+        _ => panic!("named actual physical owner"),
+    };
+    let main = format!(
+        r#"<w:document xmlns:w="{W}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+    );
+    let entries = [
+        (
+            "[Content_Types].xml",
+            r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#,
+        ),
+        (
+            "_rels/.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+        ),
+        (
+            "word/_rels/document.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>"#,
+        ),
+        ("word/document.xml", main.as_str()),
+    ];
+    let mut output = std::io::Cursor::new(Vec::new());
+    {
+        let mut archive = zip::ZipWriter::new(&mut output);
+        for (name, bytes) in entries {
+            archive
+                .start_file(
+                    name,
+                    zip::write::SimpleFileOptions::default()
+                        .compression_method(zip::CompressionMethod::Stored),
+                )
+                .unwrap();
+            archive.write_all(bytes.as_bytes()).unwrap();
+        }
+        archive.finish().unwrap();
+    }
+    let bytes = output.into_inner();
+    if let Some(directory) = std::env::var_os("F397_FIXTURE_DIR") {
+        std::fs::write(
+            std::path::Path::new(&directory).join(format!("{owner}-input.docx")),
+            &bytes,
+        )
+        .unwrap();
+    }
+    let document =
+        Document::from_bytes(&bytes).expect("actual original reporter ZIP admits before save");
+    assert_eq!(
+        document.package.get_part(&document.doc_part_name).unwrap(),
+        main.as_bytes()
+    );
+    (document, bytes)
+}
+
+#[cfg(test)]
+fn fx397_assert_current_alias(document: &Document, owner: &str, edited: bool) {
+    let expected = if edited {
+        "changed link text"
+    } else {
+        "the desk"
+    };
+    let check = |paragraph: ParagraphRef<'_>| {
+        assert_eq!(paragraph.hyperlink_spans(), vec![(1, 2, Some("rIdLink"))]);
+        assert_eq!(paragraph.run(1).unwrap().text(), expected);
+        if edited {
+            assert_eq!(paragraph.run(1).unwrap().bold_value(), Some(true));
+        }
+    };
+    if owner == "cell" {
+        assert_eq!(document.table_count(), 1);
+        let table = document.table(0).expect("actual sole body table");
+        assert_eq!(table.row_count(), 1);
+        let row = table.row(0).unwrap();
+        assert_eq!(row.cell_count(), 2);
+        let neighbor = table.cell(0, 1).unwrap();
+        assert_eq!(neighbor.text(), "x");
+        let cell = table.cell(0, 0).expect("actual first cell");
+        assert_eq!(cell.paragraph_count(), 1);
+        check(cell.paragraph(0).expect("sole actual first-cell paragraph"));
+    } else {
+        assert_eq!(document.table_count(), 0);
+        let index = usize::from(owner == "control");
+        check(
+            document
+                .paragraph(index)
+                .expect("actual body/control paragraph"),
+        );
+    }
+    if owner != "body" {
+        assert_eq!(document.paragraph(0).unwrap().text(), "Lead.");
+        assert_eq!(
+            document
+                .paragraph(document.paragraph_count() - 1)
+                .unwrap()
+                .text(),
+            "Tail."
+        );
+    }
+}
+
+#[cfg(test)]
+fn fx397_check_alias_publication(document: &mut Document, owner: &str, edited: bool) -> Result<()> {
+    fx397_assert_current_alias(document, owner, edited);
+    let bytes = document.to_bytes()?;
+    let mut reopened = Document::from_bytes(&bytes)?;
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    let xml = std::str::from_utf8(&main).unwrap();
+    assert!(
+        xml.contains("<q:hyperlink z:id='rIdLink' x:lex='A&amp;B'>"),
+        "exact opaque source opening: {xml}"
+    );
+    assert!(xml.contains("</q:hyperlink>"));
+    assert!(xml.contains(r#"xmlns:x="urn:F389""#));
+    assert!(
+        xml.contains(r#"xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#)
+    );
+    assert!(xml.contains(
+        r#"xmlns:z="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#
+    ));
+    fx397_assert_current_alias(&reopened, owner, edited);
+    let relationship = reopened
+        .package
+        .get_part_rels(&reopened.doc_part_name)
+        .unwrap()
+        .get_by_id("rIdLink")
+        .unwrap();
+    assert_eq!(relationship.id, "rIdLink");
+    assert_eq!(relationship.rel_type, rel_types::HYPERLINK);
+    assert_eq!(relationship.target, "https://example.com/");
+    assert_eq!(relationship.target_mode.as_deref(), Some("External"));
+    let repeated = reopened.to_bytes()?;
+    let twice = Document::from_bytes(&repeated)?;
+    fx397_assert_current_alias(&twice, owner, edited);
+    assert_eq!(twice.package.get_part(&twice.doc_part_name).unwrap(), main);
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_alias_noop_save_preserves_original_shell_in_body_cell_and_control() {
+    let mut failures = Vec::new();
+    for owner in ["body", "cell", "control"] {
+        let (mut document, _) = fx397_original_alias_document(owner);
+        let before_main = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let before_model = format!("{:?}", document.document);
+        let result = fx397_check_alias_publication(&mut document, owner, false);
+        println!("F397_NOOP {owner} {result:?}");
+        if let Err(error) = result {
+            assert_eq!(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                before_main
+            );
+            assert_eq!(format!("{:?}", document.document), before_model);
+            failures.push(format!("{owner}: {error}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "original alias save must publish exact shells: {failures:?}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_alias_run_edit_keeps_current_children_and_original_shell() {
+    let mut failures = Vec::new();
+    for owner in ["body", "cell", "control"] {
+        let (mut document, _) = fx397_original_alias_document(owner);
+        fx397_assert_current_alias(&document, owner, false);
+        if owner == "cell" {
+            let mut table = document.table_mut(0).expect("same sole physical table");
+            let mut cell = table.cell(0, 0).expect("same first cell");
+            let mut paragraph = cell
+                .paragraph_mut(0)
+                .expect("same sole first-cell paragraph");
+            let mut run = paragraph
+                .run_mut(1)
+                .expect("actual direct accepted link run");
+            run.set_text("changed link text");
+            run.set_bold(true);
+        } else {
+            let index = usize::from(owner == "control");
+            let mut paragraph = document.paragraph_mut(index).unwrap();
+            let mut run = paragraph
+                .run_mut(1)
+                .expect("same admitted direct accepted link run");
+            run.set_text("changed link text");
+            run.set_bold(true);
+        }
+        let before_main = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let before_model = format!("{:?}", document.document);
+        let result = fx397_check_alias_publication(&mut document, owner, true);
+        println!("F397_EDIT {owner} {result:?}");
+        if let Err(error) = result {
+            assert_eq!(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                before_main
+            );
+            assert_eq!(format!("{:?}", document.document), before_model);
+            failures.push(format!("{owner}: {error}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "real public edit must preserve current children and source shell: {failures:?}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_finite_marker_ranges_keep_identical_foreign_shadow_occurrences() {
+    let link =
+        "<q:hyperlink z:id='rIdLink' x:lex='A&amp;B'><w:r><w:t>same</w:t></w:r></q:hyperlink>";
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:z="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p xmlns:q="{WORD_NAMESPACE}" xmlns:x="urn:F397:opaque">{link}<x:opaque xmlns:q="urn:F397:foreign">{link}</x:opaque></w:p></w:body></w:document>"#
+    );
+    let spans = modeled_owner_spans(xml.as_bytes()).unwrap();
+    let span = spans.iter().find(|span| span.local_name == "p").unwrap();
+    let typed = typed_hyperlink_owner(xml.as_bytes(), span, &[])
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        typed.shells.len(),
+        1,
+        "only actual qualified Word hyperlink is finite"
+    );
+    assert_eq!(
+        &xml.as_bytes()[typed.shells[0].source_range.clone()],
+        link.as_bytes()
+    );
+    let second = xml.rfind(link).unwrap();
+    assert_ne!(typed.shells[0].source_range.start, second);
+    assert_eq!(
+        &xml.as_bytes()[second..second + link.len()],
+        link.as_bytes()
+    );
+    let fragment = &xml.as_bytes()[span.start..span.end];
+    let all =
+        namespace_owner_markers(fragment, &span.declarations, &span.bindings, true, &[]).unwrap();
+    let same_raw = all
+        .iter()
+        .filter(|marker| marker.raw == link.as_bytes())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        same_raw.len(),
+        2,
+        "identical raw bytes have distinct actual scopes"
+    );
+    let word_parent =
+        hyperlink_owner_parent_bindings(xml.as_bytes(), typed.shells[0].source_range.start)
+            .unwrap()
+            .unwrap();
+    let foreign_parent = hyperlink_owner_parent_bindings(xml.as_bytes(), second)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        hyperlink_expanded_name(b"q:hyperlink", &word_parent, false),
+        Some((WORD_NAMESPACE.to_owned(), "hyperlink".to_owned()))
+    );
+    assert_eq!(
+        hyperlink_expanded_name(b"q:hyperlink", &foreign_parent, false),
+        Some(("urn:F397:foreign".to_owned(), "hyperlink".to_owned()))
+    );
+    // The actual qualified range above supplies identity. This expected
+    // multiset removes one equal value, never every equal raw occurrence.
+    let one_token_value = all
+        .iter()
+        .position(|marker| marker.raw == link.as_bytes())
+        .unwrap();
+    let mut expected = all.clone();
+    expected.remove(one_token_value);
+    assert_eq!(
+        typed.other_markers, expected,
+        "all foreign/opaque marker bytes and facts remain exact"
+    );
+    assert_eq!(
+        typed
+            .other_markers
+            .iter()
+            .filter(|marker| marker.raw == link.as_bytes())
+            .count(),
+        1,
+        "raw-only subtraction would lose the foreign occurrence"
+    );
+    let changed = xml.replacen(">same<", ">current<", 1);
+    let candidate_spans = modeled_owner_spans(changed.as_bytes()).unwrap();
+    let candidate_span = candidate_spans
+        .iter()
+        .find(|span| span.local_name == "p")
+        .unwrap();
+    let candidate = typed_hyperlink_owner(changed.as_bytes(), candidate_span, &[])
+        .unwrap()
+        .unwrap();
+    assert!(
+        typed_hyperlink_owners_match(&typed, &candidate),
+        "current finite text differs while the foreign twin remains strict"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_query_masks_require_actual_value_flow_and_keep_opaque_ids() {
+    let relationship_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let source = format!(
+        r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{relationship_ns}"><w:body><w:p xmlns:q="{WORD_NAMESPACE}" xmlns:z="{relationship_ns}" xmlns:x="urn:F397:opaque"><w:r><w:t>lead</w:t></w:r><q:hyperlink z:id='old' x:lex='A&amp;B'><w:r><w:t>link</w:t></w:r></q:hyperlink><x:opaque z:id='old'/></w:p></w:body></w:document>"#
+    );
+    let model = CT_Document::from_xml(source.as_bytes()).unwrap();
+    let raw = model.to_xml().unwrap();
+    let mut masked = model.clone();
+    let remap = HashMap::from([("old".to_owned(), "new".to_owned())]);
+    let applied = mask_body_relationships(&mut masked.body, &remap);
+    assert_eq!(applied.hyperlinks.len(), 1);
+    assert_eq!(applied.hyperlinks[0].body_slot, 0);
+    assert_eq!(applied.hyperlinks[0].hyperlink, 0);
+    verify_applied_hyperlink_masks(&model.body, &masked.body, &applied).unwrap();
+    let masked_raw = masked.to_xml().unwrap();
+    let current_ids = xml_relationship_ids_in_order_with_bindings(&raw, &[]).unwrap();
+    assert!(current_ids.iter().all(|id| id == "old"));
+    let owners = nested_modeled_namespace_owners(source.as_bytes()).unwrap();
+    assert!(!owners.is_empty());
+    let associations = relationship_query_source_contexts(&raw, &owners).unwrap();
+    let (changes, paired_contexts) =
+        paired_relationship_query_changes(&raw, &masked_raw, &applied, &current_ids, &associations)
+            .unwrap();
+    assert_eq!(changes.len(), 1);
+    let query = relationship_query_namespace_owners(
+        source.as_bytes(),
+        &owners,
+        &changes,
+        &associations,
+        &paired_contexts,
+    )
+    .unwrap();
+    let replayed =
+        replay_nested_namespace_declarations_with_spans(&masked_raw, &query, None).unwrap();
+    verify_replayed_query_hyperlinks(&replayed, &changes).unwrap();
+    let output = std::str::from_utf8(&replayed).unwrap();
+    assert!(output.contains("<q:hyperlink z:id='new' x:lex='A&amp;B'>"));
+    assert!(
+        output.contains("z:id='old'"),
+        "opaque same-ID occurrence remains old: {output}"
+    );
+    assert_eq!(
+        xml_relationship_ids_in_order_with_bindings(&replayed, &[]).unwrap(),
+        ["new", "old"]
+    );
+    assert!(
+        replay_nested_namespace_declarations_with_spans(&masked_raw, &owners, None).is_err(),
+        "ordinary exact-ID replay must not acquire the query's temporary facts"
+    );
+    assert!(
+        paired_relationship_query_changes(
+            &raw,
+            &masked_raw,
+            &AppliedRelationshipMasks::default(),
+            &current_ids,
+            &associations,
+        )
+        .is_err()
+    );
+    assert!(
+        paired_relationship_query_changes(
+            &raw,
+            &masked_raw,
+            &applied,
+            &["new".to_owned()],
+            &associations
+        )
+        .is_err(),
+        "actual inventory collision refuses, regardless of sentinel spelling"
+    );
+    let wrong = std::str::from_utf8(&masked_raw)
+        .unwrap()
+        .replace("z:id='old'", "z:id='new'");
+    assert_ne!(wrong.as_bytes(), masked_raw);
+    assert!(
+        paired_relationship_query_changes(
+            &raw,
+            wrong.as_bytes(),
+            &applied,
+            &current_ids,
+            &associations
+        )
+        .is_err(),
+        "a fresh value on an opaque root is not a typed occurrence"
+    );
+    let restored_old = output.replace("z:id='new'", "z:id='old'");
+    assert!(verify_replayed_query_hyperlinks(restored_old.as_bytes(), &changes).is_err());
+    let wrong_text = std::str::from_utf8(&masked_raw)
+        .unwrap()
+        .replace(">link<", ">changed<");
+    assert!(
+        paired_relationship_query_changes(
+            &raw,
+            wrong_text.as_bytes(),
+            &applied,
+            &current_ids,
+            &associations
+        )
+        .is_err(),
+        "non-ID bytes are literal, not token Debug or semantic normalization"
+    );
+    let (unchanged, _) =
+        paired_relationship_query_changes(&raw, &raw, &applied, &current_ids, &associations)
+            .unwrap();
+    assert!(
+        unchanged.is_empty(),
+        "an unused applied record does not fabricate an emitted root"
+    );
+    assert!(
+        relationship_query_namespace_owners(
+            source.as_bytes(),
+            &[],
+            &changes,
+            &associations,
+            &paired_contexts
+        )
+        .is_err()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_retained_roots_require_earned_bindings_and_all_attribute_meanings() {
+    let relationship_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let source_scope = vec![
+        ("xmlns:q".into(), WORD_NAMESPACE.into()),
+        ("xmlns:z".into(), relationship_ns.into()),
+        ("xmlns:x".into(), "urn:F397:opaque".into()),
+        ("xmlns:w".into(), WORD_NAMESPACE.into()),
+    ];
+    let source = b"<q:hyperlink z:id='same' x:lex='A&amp;B' tooltip='plain'><w:r><w:t>current</w:t></w:r></q:hyperlink>";
+    let (shell, meanings) = finite_hyperlink_shell(source, 0, &source_scope, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        retained_hyperlink_parent_requirements(&shell)
+            .unwrap()
+            .unwrap(),
+        vec![
+            source_scope[0].clone(),
+            source_scope[1].clone(),
+            source_scope[2].clone()
+        ]
+    );
+    let candidate = format!(
+        "<w:hyperlink xmlns:r='{relationship_ns}' xmlns:x='urn:F397:opaque' r:id='same' x:lex='A&amp;B' tooltip='plain'><w:r><w:t>current</w:t></w:r></w:hyperlink>"
+    );
+    let narrow_scope = vec![("xmlns:w".into(), WORD_NAMESPACE.into())];
+    assert!(
+        finite_hyperlink_shell(candidate.as_bytes(), 0, &narrow_scope, Some(&shell.opening))
+            .unwrap()
+            .is_none(),
+        "retained root and attributes must resolve, not just children"
+    );
+    let (_, restored) =
+        finite_hyperlink_shell(candidate.as_bytes(), 0, &source_scope, Some(&shell.opening))
+            .unwrap()
+            .unwrap();
+    assert_eq!(restored, meanings);
+    for (prefix, wrong_uri) in [
+        ("q", "urn:F397:wrong-word"),
+        ("z", "urn:F397:wrong-relationship"),
+        ("x", "urn:F397:wrong-opaque"),
+    ] {
+        let mut wrong = source_scope.clone();
+        wrong
+            .iter_mut()
+            .find(|(name, _)| name == &format!("xmlns:{prefix}"))
+            .unwrap()
+            .1 = wrong_uri.into();
+        assert!(
+            finite_hyperlink_shell(candidate.as_bytes(), 0, &wrong, Some(&shell.opening))
+                .unwrap()
+                .is_none(),
+            "changed root or attribute expanded name: {prefix}"
+        );
+    }
+    let local = format!(
+        "<q:hyperlink xmlns:q='{WORD_NAMESPACE}' xmlns:z='{relationship_ns}' xmlns:x='urn:F397:opaque' z:id='same' x:lex='A&amp;B' tooltip='plain'><w:r><w:t>current</w:t></w:r></q:hyperlink>"
+    );
+    let (local_shell, _) = finite_hyperlink_shell(local.as_bytes(), 0, &narrow_scope, None)
+        .unwrap()
+        .unwrap();
+    assert!(
+        retained_hyperlink_parent_requirements(&local_shell)
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
+    let default_scope = vec![("xmlns".into(), WORD_NAMESPACE.into())];
+    let default = b"<hyperlink tooltip='plain'><r><t>current</t></r></hyperlink>";
+    let (default_shell, _) = finite_hyperlink_shell(default, 0, &default_scope, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        retained_hyperlink_parent_requirements(&default_shell)
+            .unwrap()
+            .unwrap(),
+        default_scope
+    );
+    for invalid in [
+        "<q:hyperlink z:id='same' z:id='same'/>",
+        "<q:hyperlink xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' z:id='same' r:id='same'/>",
+    ] {
+        assert!(!matches!(
+            finite_hyperlink_shell(invalid.as_bytes(), 0, &source_scope, None),
+            Ok(Some(_))
+        ));
+    }
+    let shadowed = format!(
+        "<w:hyperlink xmlns:r='{relationship_ns}' xmlns:x='urn:F397:opaque' r:id='same' x:lex='A&amp;B' tooltip='plain'><q:r xmlns:q='urn:F397:foreign'><q:t>current</q:t></q:r></w:hyperlink>"
+    );
+    assert!(
+        finite_hyperlink_shell(shadowed.as_bytes(), 0, &source_scope, Some(&shell.opening))
+            .unwrap()
+            .is_none(),
+        "earned root binding must not override a child-local shadow"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_query_contexts_are_owner_local_and_keep_complete_ambiguity() {
+    let relationship_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let paragraph = |id: &str, suffix: &str| {
+        format!(
+            r#"<w:p xmlns:q="{WORD_NAMESPACE}" xmlns:z="{relationship_ns}" xmlns:x="urn:F397:opaque"><q:hyperlink z:id='{id}' x:lex='kept'><w:r><w:t>{suffix}</w:t></w:r></q:hyperlink><x:opaque xmlns:z="urn:F397:shadow" z:id='opaque'/></w:p>"#
+        )
+    };
+    let wrap = |body: &str| {
+        format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{relationship_ns}"><w:body>{body}</w:body></w:document>"#
+        )
+    };
+    let one = paragraph("first", "one");
+    let source = wrap(&one);
+    let model = CT_Document::from_xml(source.as_bytes()).unwrap();
+    let raw = model.to_xml().unwrap();
+    let owners = nested_modeled_namespace_owners(source.as_bytes()).unwrap();
+    let associations = relationship_query_source_contexts(&raw, &owners).unwrap();
+    assert_eq!(associations.len(), 1);
+    assert_eq!(
+        associations[0].declarations,
+        owners[associations[0].owner].declarations
+    );
+    let ids = xml_relationship_ids_in_order_with_bindings(&raw, &[]).unwrap();
+    let (changes, paired) = paired_relationship_query_changes(
+        &raw,
+        &raw,
+        &AppliedRelationshipMasks::default(),
+        &ids,
+        &associations,
+    )
+    .unwrap();
+    assert!(changes.is_empty());
+    assert_eq!(paired.len(), 1);
+    assert_eq!(paired[0].masked, associations[0].current);
+    assert!(
+        paired_relationship_query_changes(
+            &raw,
+            &raw,
+            &AppliedRelationshipMasks::default(),
+            &ids,
+            &[],
+        )
+        .is_err(),
+        "no earned owner context means no invented x binding"
+    );
+    let opaque_start = raw
+        .windows(b"<x:opaque".len())
+        .position(|value| value == b"<x:opaque")
+        .unwrap();
+    assert!(associations[0].current.contains(&opaque_start));
+    let mut reader = quick_xml::Reader::from_reader(&raw[opaque_start..]);
+    let (Event::Start(header) | Event::Empty(header)) = reader.read_event().unwrap() else {
+        panic!("actual opaque opening");
+    };
+    let mut scope = associations[0].declarations.clone();
+    apply_namespace_declarations(&header, &mut scope).unwrap();
+    assert_eq!(
+        hyperlink_expanded_name(b"z:id", &scope, true),
+        Some(("urn:F397:shadow".into(), "id".into())),
+        "the actual child-local shadow wins over earned parent relationship scope"
+    );
+    let duplicate_source = wrap(&(one.clone() + &one));
+    let duplicate_model = CT_Document::from_xml(duplicate_source.as_bytes()).unwrap();
+    let duplicate_owners = nested_modeled_namespace_owners(duplicate_source.as_bytes()).unwrap();
+    assert!(
+        duplicate_owners
+            .iter()
+            .filter_map(|owner| owner.typed_hyperlinks.as_ref())
+            .any(|owner| owner.ambiguous_source)
+    );
+    assert!(
+        relationship_query_source_contexts(&duplicate_model.to_xml().unwrap(), &duplicate_owners)
+            .is_err(),
+        "equal source peers retain complete ambiguity refusal"
+    );
+    let mut duplicate_current = model.clone();
+    duplicate_current
+        .body
+        .content
+        .push(model.body.content[0].clone());
+    assert!(
+        relationship_query_source_contexts(&duplicate_current.to_xml().unwrap(), &owners).is_err(),
+        "two actual current candidates cannot borrow one retained owner's declarations"
+    );
+    let two_source = wrap(&(one + &paragraph("second", "two")));
+    let two = CT_Document::from_xml(two_source.as_bytes()).unwrap();
+    let two_raw = two.to_xml().unwrap();
+    let two_owners = nested_modeled_namespace_owners(two_source.as_bytes()).unwrap();
+    let two_contexts = relationship_query_source_contexts(&two_raw, &two_owners).unwrap();
+    assert_eq!(two_contexts.len(), 2);
+    assert!(two_contexts[0].current.end <= two_contexts[1].current.start);
+    let mut masked = two.clone();
+    let applied = mask_body_relationships(
+        &mut masked.body,
+        &HashMap::from([
+            ("first".into(), "longer-first-mask".into()),
+            ("second".into(), "short".into()),
+        ]),
+    );
+    verify_applied_hyperlink_masks(&two.body, &masked.body, &applied).unwrap();
+    let two_ids = xml_relationship_ids_in_order_with_bindings(&two_raw, &[]).unwrap();
+    let (changes, paired) = paired_relationship_query_changes(
+        &two_raw,
+        &masked.to_xml().unwrap(),
+        &applied,
+        &two_ids,
+        &two_contexts,
+    )
+    .unwrap();
+    assert_eq!(changes.len(), 2);
+    assert_eq!(paired.len(), 2);
+    assert_ne!(
+        paired[1].masked.start, two_contexts[1].current.start,
+        "second masked owner offset is actual, not copied from the shorter old image"
+    );
+    relationship_query_namespace_owners(
+        two_source.as_bytes(),
+        &two_owners,
+        &changes,
+        &two_contexts,
+        &paired,
+    )
+    .unwrap();
+    let plain_source = wrap("<w:p><w:r><w:t>plain</w:t></w:r></w:p>");
+    let plain = CT_Document::from_xml(plain_source.as_bytes())
+        .unwrap()
+        .to_xml()
+        .unwrap();
+    let no_owners = nested_modeled_namespace_owners(plain_source.as_bytes()).unwrap();
+    let no_contexts = relationship_query_source_contexts(&plain, &no_owners).unwrap();
+    assert!(no_contexts.is_empty());
+    let (changes, paired) = paired_relationship_query_changes(
+        &plain,
+        &plain,
+        &AppliedRelationshipMasks::default(),
+        &[],
+        &no_contexts,
+    )
+    .unwrap();
+    assert!(changes.is_empty() && paired.is_empty());
+}
+
+#[cfg(test)]
+fn fx397_document_with_alias_body(body: &str, opaque_relationships: &[&str]) -> Document {
+    let (mut fixture, _) = fx397_original_alias_document("body");
+    let main = format!(
+        r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+    );
+    fixture
+        .package
+        .set_part(&fixture.doc_part_name, main.as_bytes().to_vec());
+    let relationships = fixture
+        .package
+        .get_part_rels_mut(&fixture.doc_part_name)
+        .unwrap();
+    for id in opaque_relationships {
+        assert!(relationships.get_by_id(id).is_none());
+        relationships
+            .items
+            .push(oxml_opc::relationship::Relationship {
+                id: (*id).into(),
+                rel_type: rel_types::HYPERLINK.into(),
+                target: format!("https://example.com/{id}"),
+                target_mode: Some("External".into()),
+            });
+    }
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    fixture.package.write_to(&mut bytes).unwrap();
+    let document = Document::from_bytes(bytes.get_ref()).unwrap();
+    assert_eq!(
+        document.package.get_part(&document.doc_part_name).unwrap(),
+        main.as_bytes()
+    );
+    document
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_real_allocator_avoids_original_opaque_sentinel_ids() {
+    let (original, _) = fx397_original_alias_document("body");
+    let main =
+        std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap()).unwrap();
+    let start = main.find("<w:p ").unwrap();
+    let end = main.find("</w:p>").unwrap() + "</w:p>".len();
+    let paragraph = main[start..end].replace("</w:p>",
+        "<x:opaque z:id='rdocx-modeled-relationship-0'/><x:opaque z:id='rdocx-modeled-relationship-1'/></w:p>");
+    let expected = vec![
+        "rdocx-modeled-relationship-0".to_owned(),
+        "rdocx-modeled-relationship-1".to_owned(),
+    ];
+    let mut document = fx397_document_with_alias_body(&paragraph, &[&expected[0], &expected[1]]);
+    let source_main = document.package.get_part(&document.doc_part_name).unwrap();
+    let inventory = xml_relationship_ids_in_order_with_bindings(source_main, &[]).unwrap();
+    for id in &expected {
+        assert!(inventory.contains(id));
+    }
+    assert!(inventory.contains(&"rIdLink".to_owned()));
+    let before = format!("{:?}", document.document);
+    assert_eq!(
+        document
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .unwrap(),
+        expected
+    );
+    assert_eq!(
+        format!("{:?}", document.document),
+        before,
+        "query does not mutate the real model"
+    );
+    {
+        let mut paragraph = document.paragraph_mut(0).unwrap();
+        let mut run = paragraph.run_mut(1).unwrap();
+        run.set_text("changed link text");
+        run.set_bold(true);
+    }
+    assert_eq!(
+        document
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .unwrap(),
+        expected
+    );
+    fx397_check_alias_publication(&mut document, "body", true).unwrap();
+    for id in expected {
+        assert!(
+            document
+                .package
+                .get_part_rels(&document.doc_part_name)
+                .unwrap()
+                .get_by_id(&id)
+                .is_some()
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_collapsed_and_raw_only_links_follow_actual_publication() {
+    let body = format!(
+        r#"<w:p xmlns:q="{WORD_NAMESPACE}" xmlns:z="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:F389"><w:r><w:t>lead</w:t></w:r><q:hyperlink z:id='rIdLink' x:lex='A&amp;B'><w:del w:id='7' w:author='tester'><w:r><w:delText>gone</w:delText></w:r></w:del></q:hyperlink></w:p>"#
+    );
+    let mut raw_only = fx397_document_with_alias_body(&body, &[]);
+    let BodyContent::Paragraph(model) = &*raw_only.document.body.content[0] else {
+        panic!("actual body paragraph")
+    };
+    assert_eq!(model.hyperlinks.len(), 1);
+    assert_eq!(model.hyperlinks[0].run_start, model.hyperlinks[0].run_end);
+    assert!(model.hyperlinks[0].preserved_raw_before.is_some());
+    assert_eq!(model.revisions.len(), 1);
+    assert_eq!(raw_only.paragraph(0).unwrap().text(), "lead");
+    let before = format!("{:?}", raw_only.document);
+    assert!(
+        raw_only
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .unwrap()
+            .is_empty(),
+        "the raw-boundary typed wrapper emits its actual current modeled ID"
+    );
+    assert_eq!(format!("{:?}", raw_only.document), before);
+    let bytes = raw_only.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    let xml = std::str::from_utf8(&main).unwrap();
+    assert!(xml.contains("<q:hyperlink z:id='rIdLink' x:lex='A&amp;B'>"));
+    assert!(xml.contains("gone"));
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "lead");
+    let repeated = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    assert_eq!(
+        repeated.package.get_part(&repeated.doc_part_name).unwrap(),
+        main
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_zero_and_distinct_equal_value_owners_publish_without_ordinal_matching() {
+    let (original, _) = fx397_original_alias_document("body");
+    let main =
+        std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap()).unwrap();
+    let start = main.find("<w:p ").unwrap();
+    let end = main.find("</w:p>").unwrap() + "</w:p>".len();
+    let right = &main[start..end];
+    let left = right.replace("w:val='right'", "w:val='left'");
+    assert_ne!(right, left);
+    let mut document = fx397_document_with_alias_body(&format!("{right}{left}"), &[]);
+    assert_eq!(
+        document.paragraph(0).unwrap().text(),
+        document.paragraph(1).unwrap().text()
+    );
+    for (index, value) in [(0, "first current"), (1, "second current")] {
+        let mut paragraph = document.paragraph_mut(index).unwrap();
+        let mut run = paragraph.run_mut(1).unwrap();
+        run.set_text(value);
+        run.set_bold(true);
+    }
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    for (index, value) in [(0, "first current"), (1, "second current")] {
+        assert_eq!(
+            reopened.paragraph(index).unwrap().text(),
+            format!("Write to {value}")
+        );
+        let BodyContent::Paragraph(paragraph) = &*reopened.document.body.content[index] else {
+            panic!("actual distinct paragraph")
+        };
+        assert_eq!(paragraph.hyperlinks.len(), 1);
+        assert_eq!(paragraph.hyperlinks[0].rel_id.as_deref(), Some("rIdLink"));
+    }
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    assert_eq!(
+        std::str::from_utf8(&main)
+            .unwrap()
+            .matches("<q:hyperlink z:id='rIdLink' x:lex='A&amp;B'>")
+            .count(),
+        2
+    );
+    let repeated = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    assert_eq!(
+        repeated.package.get_part(&repeated.doc_part_name).unwrap(),
+        main
+    );
+    let mut zero =
+        fx397_document_with_alias_body("<w:p><w:r><w:t>zero links</w:t></w:r></w:p>", &[]);
+    assert!(zero.links().is_empty());
+    let bytes = zero.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert!(reopened.links().is_empty());
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "zero links");
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    let repeated = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    assert_eq!(
+        repeated.package.get_part(&repeated.doc_part_name).unwrap(),
+        main
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_ambiguous_shadowed_and_opaque_interiors_refuse_atomically() {
+    let (original, _) = fx397_original_alias_document("body");
+    let main =
+        std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap()).unwrap();
+    let start = main.find("<w:p ").unwrap();
+    let end = main.find("</w:p>").unwrap() + "</w:p>".len();
+    let paragraph = &main[start..end];
+    let variants = [
+        ("ambiguous owners", format!("{paragraph}{paragraph}")),
+        (
+            "opaque child",
+            paragraph.replace(
+                "</q:hyperlink>",
+                "<x:opaque x:keep='unchanged'/></q:hyperlink>",
+            ),
+        ),
+        (
+            "opaque run attribute",
+            paragraph.replace(
+                "<w:r><w:t>the desk",
+                "<w:r x:keep='unchanged'><w:t>the desk",
+            ),
+        ),
+    ];
+    for (name, body) in variants {
+        let mut document = fx397_document_with_alias_body(&body, &[]);
+        assert_eq!(
+            document.paragraph(0).unwrap().text(),
+            "Write to the desk",
+            "actual admitted text: {name}"
+        );
+        {
+            let mut paragraph = document.paragraph_mut(0).unwrap();
+            let mut run = paragraph.run_mut(1).unwrap();
+            run.set_text("changed link text");
+            run.set_bold(true);
+        }
+        let before_model = format!("{:?}", document.document);
+        let before_main = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let before_relationships = format!(
+            "{:?}",
+            document.package.get_part_rels(&document.doc_part_name)
+        );
+        let result = document.to_bytes();
+        assert!(
+            result.is_err(),
+            "unsafe finite fallback must decline: {name}"
+        );
+        assert_eq!(
+            format!("{:?}", document.document),
+            before_model,
+            "model: {name}"
+        );
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            before_main,
+            "main: {name}"
+        );
+        assert_eq!(
+            format!(
+                "{:?}",
+                document.package.get_part_rels(&document.doc_part_name)
+            ),
+            before_relationships,
+            "graph: {name}"
+        );
+        assert_eq!(
+            document.paragraph(0).unwrap().text(),
+            "Write to changed link text"
+        );
+        if name == "ambiguous owners" {
+            assert_eq!(document.paragraph(1).unwrap().text(), "Write to the desk");
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_public_removal_collapses_a_link_with_retained_revision() {
+    let body = format!(
+        r#"<w:p xmlns:q="{WORD_NAMESPACE}" xmlns:z="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:F389"><w:r><w:t>lead</w:t></w:r><q:hyperlink z:id='rIdLink' x:lex='A&amp;B'><w:r><w:t>visible</w:t></w:r><w:del w:id='7' w:author='tester'><w:r><w:delText>gone</w:delText></w:r></w:del></q:hyperlink></w:p>"#
+    );
+    let mut document = fx397_document_with_alias_body(&body, &[]);
+    assert_eq!(document.paragraph(0).unwrap().text(), "leadvisible");
+    let BodyContent::Paragraph(original) = &*document.document.body.content[0] else {
+        panic!("actual paragraph")
+    };
+    assert_eq!(original.hyperlinks.len(), 1);
+    assert_eq!(
+        original.hyperlinks[0].run_end - original.hyperlinks[0].run_start,
+        1
+    );
+    assert_eq!(original.revisions.len(), 1);
+    assert!(original.hyperlinks[0].preserved_raw_before.is_none());
+    document.paragraph_mut(0).unwrap().remove_run(1).unwrap();
+    assert_eq!(document.paragraph(0).unwrap().text(), "lead");
+    let BodyContent::Paragraph(collapsed) = &*document.document.body.content[0] else {
+        panic!("same actual paragraph")
+    };
+    assert_eq!(collapsed.hyperlinks.len(), 1);
+    assert_eq!(collapsed.revisions.len(), 1);
+    let hyperlink = &collapsed.hyperlinks[0];
+    assert_eq!(hyperlink.run_start, hyperlink.run_end);
+    let slot = hyperlink
+        .preserved_raw_before
+        .expect("normal removal creates a real boundary placeholder");
+    assert!(
+        collapsed
+            .extra_xml
+            .iter()
+            .filter(|(at, _)| *at == hyperlink.run_start)
+            .nth(slot)
+            .is_some()
+    );
+    assert!(
+        document
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .unwrap()
+            .is_empty()
+    );
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "lead");
+    assert_eq!(reopened.revisions().len(), 1);
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    let xml = std::str::from_utf8(&main).unwrap();
+    assert!(xml.contains("<q:hyperlink z:id='rIdLink' x:lex='A&amp;B'>"));
+    assert!(xml.contains("gone"));
+    assert!(!xml.contains("visible"));
+    let repeated = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    assert_eq!(
+        repeated.package.get_part(&repeated.doc_part_name).unwrap(),
+        main
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_canonical_empty_raw_link_keeps_its_unmodeled_occurrence() {
+    let body = "<w:p><w:r><w:t>lead</w:t></w:r><w:hyperlink r:id='rIdLink'/></w:p>";
+    let mut document = fx397_document_with_alias_body(body, &[]);
+    let BodyContent::Paragraph(paragraph) = &*document.document.body.content[0] else {
+        panic!("actual empty-link paragraph")
+    };
+    assert!(
+        paragraph.hyperlinks.is_empty(),
+        "a childless raw link is not a typed mask occurrence"
+    );
+    assert!(paragraph.extra_xml.iter().any(|(_, raw)| {
+        raw.windows(b"<w:hyperlink".len())
+            .any(|value| value == b"<w:hyperlink")
+    }));
+    assert_eq!(
+        document
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .unwrap(),
+        ["rIdLink"]
+    );
+    let bytes = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "lead");
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    assert!(
+        std::str::from_utf8(&main)
+            .unwrap()
+            .contains("<w:hyperlink r:id='rIdLink'/>")
+    );
+    let relationship = reopened
+        .package
+        .get_part_rels(&reopened.doc_part_name)
+        .unwrap()
+        .get_by_id("rIdLink")
+        .unwrap();
+    assert_eq!(relationship.rel_type, rel_types::HYPERLINK);
+    assert_eq!(relationship.target, "https://example.com/");
+    assert_eq!(relationship.target_mode.as_deref(), Some("External"));
+    let repeated = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    assert_eq!(
+        repeated.package.get_part(&repeated.doc_part_name).unwrap(),
+        main
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_compatible_foreign_word_shell_proves_actual_saved_child_meanings() {
+    let (original, _) = fx397_original_alias_document("body");
+    let original_main =
+        std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap()).unwrap();
+    let start = original_main.find("<w:p ").unwrap();
+    let end = original_main.find("</w:p>").unwrap() + "</w:p>".len();
+    let body = original_main[start..end].replace(
+        "<q:hyperlink z:id='rIdLink' x:lex='A&amp;B'><w:r><w:t>the desk</w:t></w:r></q:hyperlink>",
+        "<q:hyperlink xmlns:w='urn:F397:foreign' z:id='rIdLink' x:lex='A&amp;B'><q:r><q:t>the desk</q:t></q:r></q:hyperlink>",
+    );
+    let mut document = fx397_document_with_alias_body(&body, &[]);
+    fx397_assert_current_alias(&document, "body", false);
+    {
+        let mut paragraph = document.paragraph_mut(0).unwrap();
+        let mut run = paragraph.run_mut(1).unwrap();
+        run.set_text("changed link text");
+        run.set_bold(true);
+    }
+    let BodyContent::Paragraph(paragraph) = &*document.document.body.content[0] else {
+        panic!("actual edited paragraph")
+    };
+    let expected = paragraph.runs[1]
+        .properties
+        .as_ref()
+        .map(|properties| (properties.bold, properties.bold_cs))
+        .unwrap();
+    assert_eq!(expected.0, Some(true));
+    let bytes = document.to_bytes().unwrap();
+    if let Some(directory) = std::env::var_os("F397_FIXTURE_DIR") {
+        std::fs::write(
+            std::path::Path::new(&directory).join("q966-compatible-shadow-output.docx"),
+            &bytes,
+        )
+        .unwrap();
+    }
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    fx397_assert_current_alias(&reopened, "body", true);
+    let BodyContent::Paragraph(paragraph) = &*reopened.document.body.content[0] else {
+        panic!("actual reopened paragraph")
+    };
+    assert_eq!(
+        paragraph.runs[1]
+            .properties
+            .as_ref()
+            .map(|properties| (properties.bold, properties.bold_cs)),
+        Some(expected)
+    );
+    let main = reopened
+        .package
+        .get_part(&reopened.doc_part_name)
+        .unwrap()
+        .to_vec();
+    let xml = std::str::from_utf8(&main).unwrap();
+    assert!(
+        xml.contains("<q:hyperlink xmlns:w='urn:F397:foreign' z:id='rIdLink' x:lex='A&amp;B'>"),
+        "actual authored shell: {xml}"
+    );
+    assert!(xml.contains("</q:hyperlink>"));
+    let mut reader = NsReader::from_reader(main.as_slice());
+    reader.config_mut().trim_text(false);
+    let mut depth = 0usize;
+    let mut hyperlink_depth = None;
+    let mut roots = 0usize;
+    let mut children = HashSet::new();
+    loop {
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        match event {
+            event @ (Event::Start(_) | Event::Empty(_)) => {
+                let starts = matches!(&event, Event::Start(_));
+                let element = match event {
+                    Event::Start(element) | Event::Empty(element) => element,
+                    _ => unreachable!(),
+                };
+                let local = element.local_name();
+                if local.as_ref() == b"hyperlink" {
+                    assert!(
+                        matches!(namespace, ResolveResult::Bound(uri) if uri.as_ref() == WORD_NAMESPACE.as_bytes())
+                    );
+                    assert!(hyperlink_depth.is_none());
+                    roots += 1;
+                    hyperlink_depth = Some(depth);
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        if attribute.key.as_ref() == b"z:id" {
+                            assert!(
+                                matches!(reader.resolver().resolve_attribute(attribute.key).0, ResolveResult::Bound(uri) if uri.as_ref() == drawing_ns::R.as_bytes())
+                            );
+                        }
+                        if attribute.key.as_ref() == b"x:lex" {
+                            assert!(
+                                matches!(reader.resolver().resolve_attribute(attribute.key).0, ResolveResult::Bound(uri) if uri.as_ref() == b"urn:F389")
+                            );
+                        }
+                    }
+                } else if hyperlink_depth.is_some() {
+                    assert!(
+                        matches!(namespace, ResolveResult::Bound(uri) if uri.as_ref() == WORD_NAMESPACE.as_bytes()),
+                        "actual current child QName: {:?}",
+                        element.name()
+                    );
+                    assert!(matches!(
+                        local.as_ref(),
+                        b"r" | b"rPr" | b"t" | b"b" | b"bCs"
+                    ));
+                    children.insert(std::str::from_utf8(local.as_ref()).unwrap().to_owned());
+                }
+                if starts {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth -= 1;
+                if hyperlink_depth == Some(depth) {
+                    hyperlink_depth = None;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(roots, 1);
+    for required in ["r", "rPr", "t", "b"] {
+        assert!(children.contains(required));
+    }
+    assert_eq!(children.contains("bCs"), expected.1.is_some());
+    let relationship = reopened
+        .package
+        .get_part_rels(&reopened.doc_part_name)
+        .unwrap()
+        .get_by_id("rIdLink")
+        .unwrap();
+    assert_eq!(relationship.id, "rIdLink");
+    assert_eq!(relationship.rel_type, rel_types::HYPERLINK);
+    assert_eq!(relationship.target, "https://example.com/");
+    assert_eq!(relationship.target_mode.as_deref(), Some("External"));
+    let repeated = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+    fx397_assert_current_alias(&repeated, "body", true);
+    assert_eq!(
+        repeated.package.get_part(&repeated.doc_part_name).unwrap(),
+        main
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_scoped_typed_query_replay_keeps_actual_source_and_new_ids() {
+    let relationship_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let source = format!(
+        r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{relationship_ns}"><w:body><w:p xmlns:q="{WORD_NAMESPACE}" xmlns:z="{relationship_ns}" xmlns:x="urn:F397:opaque"><w:r><w:t>lead</w:t></w:r><q:hyperlink z:id='old' x:lex='A&amp;B'><w:r><w:t>link</w:t></w:r></q:hyperlink><x:opaque z:id='old'/></w:p></w:body></w:document>"#
+    );
+    let model = CT_Document::from_xml(source.as_bytes()).unwrap();
+    let raw = model.to_xml().unwrap();
+    let mut masked = model.clone();
+    let remap = HashMap::from([("old".to_owned(), "new".to_owned())]);
+    let applied = mask_body_relationships(&mut masked.body, &remap);
+    assert_eq!(applied.hyperlinks.len(), 1);
+    verify_applied_hyperlink_masks(&model.body, &masked.body, &applied).unwrap();
+    let masked_raw = masked.to_xml().unwrap();
+    let current_ids = xml_relationship_ids_in_order_with_bindings(&raw, &[]).unwrap();
+    assert!(current_ids.iter().all(|id| id == "old"));
+    let owners = nested_modeled_namespace_owners(source.as_bytes()).unwrap();
+    let associations = relationship_query_source_contexts(&raw, &owners).unwrap();
+    let (changes, paired_contexts) =
+        paired_relationship_query_changes(&raw, &masked_raw, &applied, &current_ids, &associations)
+            .unwrap();
+    assert_eq!(changes.len(), 1);
+    let query = relationship_query_namespace_owners(
+        source.as_bytes(),
+        &owners,
+        &changes,
+        &associations,
+        &paired_contexts,
+    )
+    .unwrap();
+    let expected =
+        replay_nested_namespace_declarations_with_spans(&masked_raw, &query, None).unwrap();
+    verify_replayed_query_hyperlinks(&expected, &changes).unwrap();
+    assert_ne!(
+        expected, masked_raw,
+        "actual typed-shell replay must publish"
+    );
+
+    let document = Document::new();
+    let (_, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&document);
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&masked_raw);
+    let current = operation
+        .compose_sources(&[(None, 0..0, masked_raw.as_slice())])
+        .unwrap();
+    assert_eq!(current.as_bytes(), masked_raw.as_slice());
+    let mut sources = TemplateMainSources {
+        source: Some(Arc::new(current)),
+        ..Default::default()
+    };
+    let mut context = TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    };
+    let (actual, retained) =
+        replay_nested_namespace_declarations_in(&masked_raw, &query, None, Some(&mut context))
+            .unwrap();
+    assert!(retained);
+    assert_eq!(actual, expected);
+    verify_replayed_query_hyperlinks(&actual, &changes).unwrap();
+    let output = std::str::from_utf8(&actual).unwrap();
+    assert!(output.contains("<q:hyperlink z:id='new' x:lex='A&amp;B'>"));
+    assert!(
+        output.contains("z:id='old'"),
+        "opaque same-ID use stays old"
+    );
+    assert_eq!(
+        xml_relationship_ids_in_order_with_bindings(&actual, &[]).unwrap(),
+        ["new", "old"]
+    );
+    assert_eq!(context.sources.source.as_ref().unwrap().as_bytes(), actual);
+    let repeated = context
+        .operation
+        .repeat_source(context.sources.source.as_ref().unwrap())
+        .unwrap();
+    assert_eq!(repeated.as_bytes(), actual);
+    println!("F397_SCOPED_TYPED actual_source_and_repeat=true typed_new_and_opaque_old=true");
+}
+
+#[cfg(test)]
+#[test]
+fn fx397_finite_revision_correspondence_requires_qualified_id_and_author() {
+    let fragment = |kind: &str, element_prefix: &str, attributes: &str, form: usize| {
+        let revision = match form {
+            0 => format!("<{element_prefix}:{kind}{attributes}/>"),
+            1 => format!("<{element_prefix}:{kind}{attributes}></{element_prefix}:{kind}>"),
+            2 => {
+                let text = if kind == "del" { "delText" } else { "t" };
+                format!(
+                    "<{element_prefix}:{kind}{attributes}><q:r><q:{text}>current</q:{text}></q:r></{element_prefix}:{kind}>"
+                )
+            }
+            _ => unreachable!("three literal event forms"),
+        };
+        format!(
+            r#"<w:hyperlink xmlns:w="{WORD_NAMESPACE}" xmlns:q="{WORD_NAMESPACE}" xmlns:x="urn:F397:foreign" w:anchor='target'>{revision}</w:hyperlink>"#
+        )
+    };
+    let mut valid = 0;
+    for (element_prefix, attribute_prefix) in [("w", "w"), ("q", "q"), ("w", "q"), ("q", "w")] {
+        for kind in ["ins", "del"] {
+            for form in 0..3 {
+                let mut attributes =
+                    format!(" {attribute_prefix}:id='7' {attribute_prefix}:author='A&amp;B'");
+                if form == 1 {
+                    attributes
+                        .push_str(&format!(" {attribute_prefix}:date='2026-11-25T00:00:00Z'"));
+                }
+                let xml = fragment(kind, element_prefix, &attributes, form);
+                assert!(
+                    finite_hyperlink_shell(xml.as_bytes(), 0, &[], None)
+                        .unwrap()
+                        .is_some(),
+                    "qualified valid {element_prefix}:{kind}/{attribute_prefix} form{form}: {xml}"
+                );
+                valid += 1;
+            }
+        }
+    }
+    assert_eq!(valid, 24);
+    println!("F397_Q971_VALID {valid}");
+    let mut foreign = 0;
+    for prefix in ["w", "q"] {
+        for kind in ["ins", "del"] {
+            for form in 0..3 {
+                for attributes in [
+                    " x:id='7' x:author='tester'".to_owned(),
+                    format!(" x:id='7' {prefix}:author='tester'"),
+                    format!(" {prefix}:id='7' x:author='tester'"),
+                ] {
+                    let xml = fragment(kind, prefix, &attributes, form);
+                    assert!(
+                        finite_hyperlink_shell(xml.as_bytes(), 0, &[], None)
+                            .unwrap()
+                            .is_none(),
+                        "foreign same-local attribute is not qualified {prefix}:{kind} form{form}: {xml}"
+                    );
+                    foreign += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(foreign, 36);
+    println!("F397_Q971_FOREIGN {foreign}");
+    let mut missing = 0;
+    for prefix in ["w", "q"] {
+        for kind in ["ins", "del"] {
+            for form in 0..3 {
+                for (label, attributes) in [
+                    ("both", String::new()),
+                    ("id", format!(" {prefix}:author='tester'")),
+                    ("author", format!(" {prefix}:id='7'")),
+                ] {
+                    let xml = fragment(kind, prefix, &attributes, form);
+                    println!("F397_Q971_MISSING {prefix}:{kind} form{form} {label}");
+                    assert!(
+                        finite_hyperlink_shell(xml.as_bytes(), 0, &[], None)
+                            .unwrap()
+                            .is_none(),
+                        "missing qualified {label} must disable finite correspondence for {prefix}:{kind} form{form}: {xml}"
+                    );
+                    missing += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(missing, 36);
+    println!("F397_Q971_MISSING_REJECTED {missing}");
 }
