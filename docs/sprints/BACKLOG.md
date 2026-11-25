@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 422 | 342 | 39 | 37 |
-| **Total** | **753** | **624** | **39** | **86** |
+| X, Cross-cutting | 422 | 343 | 38 | 37 |
+| **Total** | **753** | **625** | **38** | **86** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -928,7 +928,7 @@ HLD14 contract before adopting contributor changes.
 | F-X346 | Expand template ranges that hold legacy form fields | S96.1 | S | pending |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | in-progress |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | in-progress |
-| F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | in-progress |
+| F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | done |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S96.1 | S | pending |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | in-progress |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.1 | S | pending |
@@ -5942,3 +5942,10 @@ Freeze the existing-aggregate test delta/inverse for independent review, then qu
 Register under S96.1 F-X379 from independent mutation contract source pass1, one recipe-construction defect, zero smells and zero nitpicks. M01 replaces span's sole ordinary_context use while retaining an unconstrained None local, so the proposed variant would stop at type inference before its intended semantic test. No variant has run and no kill is credited.
 
 INT adopts a recipe-only type-preserving false conjunction around the existing context expression, keeping the original direct guard, actual span consumer, baseline and every test assertion unchanged. Do not alter production or add storage, Source state, counter or public admission. Preserve the original20-member packet, seal the corrected literal/hash/inverse separately and obtain independent affected review before compilation. Actual diagnostics and the first reached assertion remain authoritative. M12/M13 remain current-state/owner mutations, not genuine stored-cache implementations or cache kills. All other planned scope, unsupported/survivor limits, actual campaign, unchanged controls and final gates remain. NextQ879.
+
+
+## F-X349 genuine LOCAL349 provider completion, 2026-11-25
+
+The reviewed implementation is integrated at8772dec0 from source5f7f0c44 and validated refreshed handoff50bb9b95, consumed with exact custody. All six product/test files equal the independently reviewed worker. The canonical19 HLD10 comparison lines and the two approved Field paragraphs are preserved. The sole conflict was delivery checkmarks and preparation notes, with byte-exact reconstruction proving the complete current canonical contract retained. No semantic source conflict or affected product re-execution was earned.
+
+Actual LOCAL349 cache/owner/consumer/ordinary/refusal assertions, local4642 in-repo reader and seven/36/context controls, fourteen meaningful mutation families with current M07/M12, full and affected zero-finding reviews, scoped gates and validated preparation/integration satisfy the approved implementation checkpoint. Record provider implementation completed to unblock F395 only when its claimed Base descends from this source and checkpoint. Plan remains approved. AS_BUILT, SPRINT_TRACKER and final plan completion wait for the actual final union. All actual external two-reader, native/Word/schema/installed/workspace/hash49/seven-sample/F286/hostedCI/SemVer/version/fullverify/policy/review/close debt stays pending. Mandatory policy remains unpassed with the existing seven environment errors and two skips, without waiver or a false successful global gate.

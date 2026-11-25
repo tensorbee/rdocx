@@ -86,7 +86,7 @@
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | in-progress | codex |
-| F-X349 | Keep no-break and soft hyphens in field result text | M | in-progress | codex |
+| F-X349 | Keep no-break and soft hyphens in field result text | M | done | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | in-progress | codex |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
@@ -6025,3 +6025,10 @@ The first prepared source987e03c4 and handoff3341ebfd remain immutable historica
 Independent affected implementation pass4 reports zero defects, zero smells and zero nitpicks on Markdown2bf63316 and HTML tests d9072a18. The genuine old four-case collector fails only the nonempty outer-covered Markdown target. Fixed same-input Markdown/HTML and five affected context bodies pass, followed by strict three-package Clippy and final format/prose/adapter/diff checks. Root authenticated all108 ordinary members of the final packet, manifest86096814974b062895751aa12833cd0de272be6aea035c317e741b3edf04bc94. Five peer sources and all fourteen qualified mutant fault scopes remain applicable. No new actual-reader run, F395 ingress repair or final acceptance is claimed.
 
 Normal append-only correction and refreshed handoff commits may now proceed with the actual new Head and validated source identities. The earlier prepared commits remain unconsumed historical evidence. Integration, genuine LOCAL349 completion/ancestry, cleanup and all final union debt remain separate actual steps.
+
+
+## F-X349 genuine LOCAL349 provider completion, 2026-11-25
+
+The reviewed implementation is integrated at8772dec0 from source5f7f0c44 and validated refreshed handoff50bb9b95, consumed with exact custody. All six product/test files equal the independently reviewed worker. The canonical19 HLD10 comparison lines and the two approved Field paragraphs are preserved. The sole conflict was delivery checkmarks and preparation notes, with byte-exact reconstruction proving the complete current canonical contract retained. No semantic source conflict or affected product re-execution was earned.
+
+Actual LOCAL349 cache/owner/consumer/ordinary/refusal assertions, local4642 in-repo reader and seven/36/context controls, fourteen meaningful mutation families with current M07/M12, full and affected zero-finding reviews, scoped gates and validated preparation/integration satisfy the approved implementation checkpoint. Record provider implementation completed to unblock F395 only when its claimed Base descends from this source and checkpoint. Plan remains approved. AS_BUILT, SPRINT_TRACKER and final plan completion wait for the actual final union. All actual external two-reader, native/Word/schema/installed/workspace/hash49/seven-sample/F286/hostedCI/SemVer/version/fullverify/policy/review/close debt stays pending. Mandatory policy remains unpassed with the existing seven environment errors and two skips, without waiver or a false successful global gate.
