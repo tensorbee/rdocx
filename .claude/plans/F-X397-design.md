@@ -405,3 +405,52 @@ Before source changes, specify the concrete source-to-emitted declaration handof
 Register under S96.1 F-X397 from independent restored-root pass1 N1. The sealed runtime HANDOVER line5 cites BODY.stderr line3 for the borrowed final query XML. The actual input is line7, candidates are lines8 to10 and refusal is line11. Line3 is the earlier fallback-owner event. INT adopts this forward locator correction without changing any member or manifest of the immutable20-member runtime packet9031e9bd. Actual bytes, hash, outcomes and limits are unchanged.
 
 INT also adopts that review's D1 as the continuing Q952 root-custody defect. The exact planned output must qualify the restored root and every attribute as well as its current children, with earned physical declarations and effective ambiguity checks. The review reports1defect,0smells,1nitpick, without Native-six clause or successful-publication credit. The independent successor contract review is pending. NextQ955.
+
+
+## Q952 governing root-closure contract, approved 2026-11-25
+
+INT fully read and adopts independent contract pass1, report917075bf54d556bbb9b9284500c27f2bc98838ff41f41483126db1eef64df93e, zero defects, smells and nitpicks. Root authenticated both source-only proposal members, manifeste777a094fbd81b290b15b8aac3fa703d1645509673ad08d5fffbb34e721dc69d. The following concrete contract governs normal remediation. Approval is of this bounded mechanism, not a claim of successful publication or completion.
+
+Before implementation restore passive diagnostic84b1 exactly to functionalf7a1 using the sealed beforeimage. Preserve actual runtime20, both independent reviews and forward locator correction. No Native-six internal clause is inferred from the primitive. Keep original current/context/closed-mask controls and every original acceptance criterion. The actual implementing agent must acknowledge this canonical revision and sole-writer transfer in the existing worker progress record.
+
+### Proved source seam and actual operands
+
+On frozen84b1, document.rs3836-3886 deliberately excludes a recognized modeled Word element prefix from marker dependency facts. namespace_owners_from_spans5039-5058 retains only prefixes present in those marker facts. This removes q from the owning paragraph's declaration target while z/x remain. It is a source-supported concrete omission for the actual final q root, not a universal Native-six diagnosis. The source shell's parent_bindings and exact opening still retain the actual original q binding. typed_hyperlink_owner records that qualified shell at4430-4444.
+
+finite_hyperlink_shell4272-4284 applies a retained opening's local declarations for CURRENT CHILD traversal, but its root key was computed from the current generated header earlier. It does not resolve and compare the retained root element and attribute names under that proposed output parent. replay5528-5571 accepts the equal child vectors. Shell emission5727-5734 then copies the exact retained q opening and closing, while the declaration writer5759-5763/5784-5819 emits only the owner's trimmed z/x targets. Actual9031 output642bytes therefore has q:hyperlink with new ID but no q binding, and actual postcheck candidates None/mapempty/count0 versus1. The postcheck must remain strict.
+
+### Selected private helpers and declaration target
+
+Keep RetainedHyperlinkShell's existing opening, key and real source parent_bindings. No persistent new root permission or Source field. Add two substantive private helpers in this same Native file:
+
+```rust
+fn finite_hyperlink_root_key(
+    header: &BytesStart<'_>,
+    scope: &[(String, String)],
+) -> Result<Option<Vec<(String, String, String, String)>>>;
+
+fn retained_hyperlink_parent_requirements(
+    shell: &RetainedHyperlinkShell,
+) -> Result<Option<Vec<(String, String)>>>;
+```
+
+The first extracts the EXISTING root QName/duplicate-attribute/expanded-name/value/key policy into one actual shared implementation. Both current-root parsing and restored-root validation call it. It requires qualified Word hyperlink and preserves modeled attribute normalization plus unknown lexical attribute QNames and decoded expanded meanings. It must keep the existing parser/attribute error order and finite interior grammar. No new root whitelist, parser or generalized namespace normalizer.
+
+The second reads ONLY this exact already-qualified retained opening under its recorded actual source parent and its own literal declarations. Its root key must equal the stored source shell key. For the root element QName and every nonnamespace attribute QName, obtain the actual source binding. Predefined xml needs no declaration. Unprefixed attributes remain empty-namespace regardless of default. An unprefixed Word root needs the actual default Word binding. A header-local declaration already carries its own binding and needs no parent addition. Return source-earned parent binding requirements only, never guessed q/z/x meanings or a union of unrelated source namespaces. Existing marker/root opaque attribute facts and values remain authoritative, with no QName-value reinterpretation or policy expansion.
+
+Replace the old target tuple with a concrete private NamespaceReplayTarget carrying actual start, selected source owner index and effective declaration Vec. These are the same logical target operands plus the declarations this exact selected finite restoration actually needs. No new file/module/generic/flag. Strict targets use exactly owner.declarations and the unchanged strict selection. The writer uses target declarations in its EXISTING conflict check and scoped/ordinary generated-attribute producer. Keeping the selected owner and emitted declaration set in one record avoids a parallel target map or a second writer.
+
+### Selection, closure and current-meaning proof
+
+1. Keep ordinary strict selection FIRST. A strict hit is byte/policy unchanged. In typed fallback first earn the existing complete unique source/current association using trimmed original facts, including all old peer and nonoverlap checks. Do not use a new q binding to manufacture this original positive association.
+2. From each exact source/current shell pair selected by its old key, collect the source-earned root requirements. Requirements already satisfied locally by that retained header are not exported. Merge only bindings genuinely needed at THIS selected owner's output scope with its existing declaration target. Two incompatible requirements for one physical target refuse. A conflicting literal declaration on the selected actual owner refuses. Do not overwrite current local shadows or place a new declaration on the exact retained hyperlink opening.
+3. Recompute the current typed candidate under that effective owner declaration vector. The existing scanner applies it at the selected actual owner boundary, then real local descendant declarations shadow normally. Require the new candidate still matches BOTH the original selected current candidate and retained source owner with the existing full projection/other-marker relation. This prevents an added parent/default binding from changing unrelated outer/opaque meanings. Recheck the complete effective-context current peer set and require the same unique physical target, not a replacement candidate. Existing source-peer ambiguity remains mandatory. This is validation of proposed output scope, not a second relaxed matching policy.
+4. For each selected shell, preserve the original current finite proof under its original current parent. Under the recomputed actual proposed output parent, apply the exact retained opening's own declarations. Validate its root with the shared root-key helper and require equality with the current/source key, including relationship value and all known/unknown attribute expanded meanings. The retained lexical QName may differ, its meaning may not. Then compare the original current child vector with the retained-opening/current-child vector under this real output scope. No key is borrowed from the generated header to certify an unbound retained root.
+5. Record the effective declarations with that actual existing owner target, ensuring the target is emitted even when all original z/x declarations already existed but q is newly required. All target conflicts, overlap checks, physical offsets and Recipe event assertions stay. At the actual owning p in the reported fixture, the existing quick_xml attribute producer physically emits the earned xmlns:q before the exact retained shell event is copied. Source opening/closing bytes and every current child byte remain unchanged. Other owner kinds keep their exact selected qualified boundary or refuse if no safe existing target can carry the requirement, with no parent walker or guessed reparenting.
+6. The ordinary and scoped branches use the SAME effective target declarations through the existing event loop, preserving source pieces, checked generated-attribute composition and error order. The private query's postcheck must now observe the actual qualified new-ID root. No implicit frame-only q, global namespace union, postcheck exception or Source authority. Query-only old/new value changes and ordinary exact-ID policy are untouched.
+
+### Required meaningful controls and unchanged qualification
+
+Keep the existing primitive, owner-context control, original six Native cases, marker control and closed-mask consumer exact. Add focused current/retained root tests: q root absent before physical closure versus correctly source-earned q at owning p, wrong/foreign q even with unchanged w children, relationship/opaque attribute binding changes, local header binding needing no parent insertion, empty-default Word root versus unprefixed attribute empty meaning, literal nested shadows and unrelated opaque/outer meaning preservation, incompatible target requirements, and empty/nonempty shells. Inputs must be genuinely parsed/qualified by existing normal model paths, never synthetic Source or an arbitrary QName permission.
+
+Recheck actual query replay bytes and qualified new-ID inventory, then all five current selectors and new focused root controls through a finite Root-granted batch. Original Native-six exact internal clauses remain unknown until actual outcomes. Real sentinel allocator/collapsed/many public owners, original alias18 union, mutations/scoped/full microscope and named final gates remain pending. No guarantee of Native success follows this source proposal.
