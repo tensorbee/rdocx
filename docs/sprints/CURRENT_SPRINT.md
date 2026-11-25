@@ -126,7 +126,7 @@
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M | in-progress | codex |
 | F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M | done | |
-| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | pending | - |
+| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | in-progress | codex |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | pending | - |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | pending | - |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
