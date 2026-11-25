@@ -135,6 +135,7 @@
 | F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | codex |
 | F-X396 | Preserve optional hyphens during RTF import | S | pending | - |
 | F-X397 | Preserve local hyperlink aliases during Native publication | M | pending | - |
+| F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | pending | - |
 
 ## Sequencing note
 
@@ -6039,3 +6040,8 @@ Actual LOCAL349 cache/owner/consumer/ordinary/refusal assertions, local4642 in-r
 Register under S96.1 F-X389 from independent Field qualification pass1 D1. Controls3 comparison.rs:40716 assumes success for a standalone simple NUMPAGES Field mixed into the terminal hyperlink paragraph. The actual route marks it Uncarried, declines complete carriage and excludes it from the new terminal exception. The test fails before cache or public-resolution assertions. A valid load is not proof of an admitted operation. The actual diagnostic's extra xmlns:w tuple is a finite guard observation, not a new product defect or permission to weaken it.
 
 INT adopts retaining the exact mixed-body original3/edited4 input as a characterized atomic refusal, with both valid inputs saved first, exact first error and immediate bytes/held-state checks. Implement the existing T5 positive separately with a genuine section-referenced footer NUMPAGES original3/edited4 and a supported field-free main-body hyperlink gain under ignore_fields. Prove real footer discovery/relationship/owner, retained original instruction/cache3 in pending and both resolved policy outputs, literal body destinations/target, save/reopen, empty revisions, corresponding original-cache policy baselines, repeat comparisons and edited-input stability. No orphan part, cache equalization, fabricated complex markers, Source flag or new publisher mechanism. Complete-carried positives and uncarried negatives remain separate obligations. Preserve all failed epochs and the nine passing refusal cases. NextQ931.
+
+
+## Q-S961-INT-935, ordinary complete-Field publication
+
+INT adopts independent carrier qualification pass1 D1 as separate S96.1 F-X398. The qualified Whole-carrier live-presaved comparison changes hyperlink namespace metadata and refuses its acceptance postcondition. Exact two saved ZIPs, source construction and actual candidate/guard difference remain evidence. The earliest producer and reopened-current counterpart are unproved. Preserve complete Field validation, source/scope custody, current tracked children and strict postconditions. Do not widen F389 terminal Some/None policy or relabel Q930's uncarried negative. F398 is M, regression, pending design and unclaimed. F389's existing carried-positive qualification remains pending. NextF-X399 and nextQ936.

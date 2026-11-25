@@ -12361,6 +12361,19 @@ Q-S961-INT-894 identifies the existing reader silently discarding the optional-h
 Q-S961-INT-925 registers the actual ordinary save refusal for a parsed paragraph with local Word, relationship and opaque aliases around a hyperlink. Preserve genuine physical namespace-owner correspondence and exact source lexical custody through normal Native save and comparison input preparation. Keep unknown attributes, entity spelling, local shadows and existing ambiguity/refusal policy. Include no-op, edited, repeated and reopened publication plus actual alias comparisons. This is pending design and unclaimed. No new public API, namespace-cleanup pass, guard waiver or source ownership grant is selected. Native source writes must follow F349's active ownership and integrated source reconciliation.
 
 
+### F-X398, Preserve hyperlink namespace custody in complete Field carriage
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md preserved source namespace ownership, 10-bindings-spec.md checked Native publication and comparison, 12-testing-strategy.md regression lifecycle checks.
+
+Q-S961-INT-935 adopts independent F389 carrier qualification pass1 D1. An actual four-paragraph TOC carrier reaches Begin/End, Whole balance, carried-field validation and both successful input saves, then compare refuses acceptance at body item1. The candidate hyperlink adds a local xmlns:w declaration absent from the actual edited source. The accepted/wanted guard differs only by its79-byte namespace tuple. Preserve the exact live-presaved construction and two saved ZIPs, gain/loss, actual Field content and hyperlink meaning, both resolutions and second comparison. Qualify reopened counterparts separately. Keep strict guards, opaque source and existing ordinary-carriage admission. Attribute the first source/scope producer before repairing it. No terminal-witness widening, namespace-signature filtering or guessed cleanup is authorized.
+
+The observed source is active F389 ca04ce4a, product f9e0bff2, not an asserted canonical reproduction. Reconcile the current canonical producer and reproduce the same supported operation before source repair. If only an unintegrated change causes it, attribute that exact regression rather than invent a completed provider or cyclic dependency. This story is pending design and unclaimed, with no product repair or runtime granted by registration.
+
+
 ## Imported simple-field hyperlink metadata, Q-S961-INT-357
 
 Ordinary F349 diagnostics on source181e37e1 expose a distinct simple-field conversion failure. The parsed field has an ordered result with a real rId1 hyperlink, and normalization succeeds, but Markdown emits !x rather than literal ! followed by the link. The complex counterpart retains its link and independently exposes Q356 image syntax. These actual observations are retained in q356-preparation-diagnostic stdout/stderr. Neither result is a repaired-product pass.
@@ -14762,3 +14775,8 @@ INT adopts the bounded existing-reader caller adjustment. In existing append_acc
 The fresh fixture records original physical PZ, raw bytes, model and physical paths, then independently requires returned P!xZ and the actual hyperlink range/destination in both fixed projected modes. Preserve the original before/after input observations and qualify both deferred and already materialized current-value states. A named unavailable-materialization control proves the infallible fallback without fabricated Source facts. No fixture priming or source normalization is allowed. This explicitly supersedes the original revision branch table and A9 materialized-only Base assumptions for fresh deferred imports, while retaining every A1-A9 output, layout, drawing, current-authority and final qualification obligation. Actual direct/SDT Base mode observations and unvisited later rows remain distinct.
 
 This is a private projection-caller amendment within the approved scope, adopted after the ended independent source-contract review. It does not assert repaired projection GREEN or approve a product fault in the deferred reader. The running F395 owner must acknowledge this amendment before affected implementation. NextQ935.
+
+
+## Q-S961-INT-935, preserve ordinary complete-carriage source scope
+
+INT adopts the ended independent carrier qualification pass1 recommendation as S96.1 F-X398, M, regression, no formal dependency. The actual qualified live public failure is distinct from Q930's uncarried input. Current evidence identifies the added hyperlink namespace metadata and authoritative postcondition, with earliest producer and current reopened behavior still unproved. Design and qualify a bounded source/scope repair after identifying that actual producer. Keep every Field/namespace/source guard, the actual live input, both saved ZIPs and full lifecycle acceptance. Registration supplies no product fix, source claim or current canonical failure assertion. Reconcile the existing F396 and F397 Sprint Plan rows while adding this story. NextF-X399 and nextQ936.
