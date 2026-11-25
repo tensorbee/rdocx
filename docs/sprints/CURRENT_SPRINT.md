@@ -6114,3 +6114,10 @@ Before source changes, specify the concrete source-to-emitted declaration handof
 ## Q-S961-INT-953, reconcile the sprint sizing header with registration
 
 Register under S96.1 F-X398 registration metadata. The CURRENT_SPRINT sizing header still states114stories and43M after the F-X398 M row was registered. Direct parsing of the actual115 execution rows gives48S,44M,21L,2XL. INT adopts correcting only that header and preserving all existing row sizes, states, owners and delivery evidence. No design approval, implementation completion or capacity deadline follows. NextQ954.
+
+
+## Q-S961-INT-954, preserve the correct postcheck input locator
+
+Register under S96.1 F-X397 from independent restored-root pass1 N1. The sealed runtime HANDOVER line5 cites BODY.stderr line3 for the borrowed final query XML. The actual input is line7, candidates are lines8 to10 and refusal is line11. Line3 is the earlier fallback-owner event. INT adopts this forward locator correction without changing any member or manifest of the immutable20-member runtime packet9031e9bd. Actual bytes, hash, outcomes and limits are unchanged.
+
+INT also adopts that review's D1 as the continuing Q952 root-custody defect. The exact planned output must qualify the restored root and every attribute as well as its current children, with earned physical declarations and effective ambiguity checks. The review reports1defect,0smells,1nitpick, without Native-six clause or successful-publication credit. The independent successor contract review is pending. NextQ955.
