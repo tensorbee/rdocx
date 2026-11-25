@@ -16,6 +16,8 @@ The existing typed hyperlink writer retains semantic attributes but chooses safe
 
 ## Spec reference
 
+- `docs/hld/03-architecture.md`, paragraph-mark marker-first and final rPrChange owner order, for the approved Q973 context-specific writer correction.
+
 - `docs/hld/04-opc-and-packaging.md`, the paragraph beginning "The main document reader retains root, body, and modeled-owner namespace facts". Save replays retained declarations on logical owners without rewriting raw descendants, and refuses unsafe or unidentified ownership.
 - `docs/hld/04-opc-and-packaging.md`, "Producer read and writer authority". Read facts and model agreement do not grant publication authority.
 - `docs/hld/10-bindings-spec.md`, "The invalidation problem, handled loudly", specifically Native staged validation before publication and unchanged no-op/refusal behavior.
@@ -213,6 +215,8 @@ Backlog records F397 pending, M, regression, with no formal dependency. F349 is 
 All listed future tests are unperformed by this draft author. Local self-generated OOXML and internal round trips are regression evidence, not native Word or external oracle parity. No new independent oracle requirement is invented for prefix spelling. Existing promised external/native final qualification remains pending and runs once on the integrated union.
 
 ## HLD impact
+
+- `docs/hld/04-opc-and-packaging.md`, retain ordinary run order and document the approved paragraph-mark-specific typed ins/del order alongside exact opaque custody. HLD03 already specifies marker-first, with no change to that contract.
 
 - `docs/hld/04-opc-and-packaging.md`, refine the existing modeled-owner namespace paragraph with the selected exact lexical hyperlink custody and unchanged fail-closed boundary after approval.
 - `docs/hld/10-bindings-spec.md`, update the existing Native staged-publication paragraph only if the final approved implementation changes its stated preservation boundary. No new API section.
@@ -542,3 +546,55 @@ INT consumed independent cause pass1, report fc89636c2906edbcb14fe28b274089fe179
 HLD03:2162 and comparison's existing paragraph-mark producer require markers before base formatting. CT_PPr at paragraph_properties.rs:1947 calls the generic CT_RPr writer, whose run_properties.rs:2136 marker emission follows formatting. Its positioned-raw path also uses generic run slots. INT adopts the recommendation to close a context-specific paragraph-mark writer amendment at that existing boundary, preserving ordinary physical run-property order, qualified aliases, opaque raw custody and final rPrChange. Do not move comparison markers after formatting or weaken outer projection equality. A concrete mechanism still requires independent contract closure before product edits. No new result or extra finding ID is asserted.
 
 Original18 remains three body-gain rows passed, first body-loss Run refused and later15 unvisited. Five actual mutant kills and clean full microscope2 remain applicable to shipping7b only. Applied-but-unemitted local-method evidence also needs explicit bounded contract disposition. Prepare/integration and every final gate remain pending. No status or dependency transition.
+
+## Q973 approved paragraph-mark writer amendment
+
+INT approves the concrete mechanism and acceptance-method substitution below after independent contract pass1 acd75f49ec84c95892c3c13e305f76c85898575e2b49e48a763b8c794bb4e517, zero defects, zero smells and zero nitpicks. The reviewed ordinary proposal has manifest1b9306f4209a36c2de94497961a02a4b6c4206b60ef5884a1613af052ee85a8e and AMENDMENT902614257db48b7995adb448751fcceb17c1c9d0711c8c73628293e3794b8c35. This canonical section is the sole governing amendment. Its design approval is not an implementation or acceptance result.
+
+Authorized existing source additions are crates/rdocx-oxml/src/run_properties.rs and crates/rdocx-oxml/src/paragraph_properties.rs, with tests in their existing modules. No new source file, module, crate, public API or dependency is authorized. Preserve the actual worker Base. Native7b and comparison remain unchanged by this lower correction. Only parsed qualified typed ins/del are repaired. Opaque Word move markers, foreign same-local elements and unsupported marker payloads retain existing behavior, with no general move or schema qualification claim.
+
+The earlier particular naturally applied-but-unemitted runtime-witness requirement is explicitly SUPERSEDED by the approved finite no-spurious-mask method below. Its historical runtime witness remains UNEXECUTED and is never marked passed. The invariant and its real finite primitive, Q945 source proof, opaque and lifecycle obligations remain required. This is the independent recommendation adopted under the user's standing ruling, with no equality or Source permission waiver.
+
+### Ownership boundary and actual signatures
+
+The sole owner-specific call changes at CT_PPr::write_xml_role_core in paragraph_properties.rs1947. Existing ordinary CT_RPr::write_xml_role retains its full signature and behavior. Add a crate-private sibling method in the existing CT_RPr implementation:
+
+```rust
+pub(crate) fn write_paragraph_mark_xml_role<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+) -> Result<()>
+```
+
+CT_PPr calls this method with exactly its current writer, None override, role, source_context and emission. It neither reparses nor obtains new Source permission. The existing ordinary entrypoint calls the common core in ordinary mode. The new entrypoint calls it in paragraph-mark mode. Both Source and Publication roles preserve their existing namespace, Field emission and mapping operands.
+
+Replace only the existing core's final positioned boolean with a private concrete four-state enum RPrWriteMode: Run, RunModeled, ParagraphMark, ParagraphMarkModeled. This names the four actual call states and avoids adding another argument beyond the existing core's lint boundary. Its local helpers report positioned, paragraph-mark and the matching modeled state. write_modeled_record accepts the mode and retains it when recursing with positions disabled. No trait, generic beyond the existing Writer generic, public API, module, flag, dynamic dispatch or new persistent model field is added.
+
+### Generated and positioned-raw policy
+
+In paragraph-mark mode only, emit the actual typed revision_markers immediately after the real rPr opening and before style, fonts and base formatting. Preserve their vector order and their existing qualified CT_Revision writer, including Empty or paired form and all attributes/payload. Suppress their existing late emission in that mode. Ordinary mode executes the existing late marker loop exactly. In both contexts the existing actual change is last, with its payload and normal namespace scope intact.
+
+The positioned path must use the same mode in its generated modeled record. It must not generate ordinary order and then pretend that the final owner is a mark. Keep the existing opaque raw list, effective_rpr_raw_position calculation and stable raw-order sorting. The paragraph-mark positioned replay emits each already-generated actual modeled marker subtree without flushing opaque raw before it. Then it resumes the existing base-property/raw merge, with the same raw order and base/change anchors. Markers no longer trigger the old slot39 flush ahead of themselves. Every raw member remains byte-identical, occurs once and remains in the same relative order among raw members. Existing marker-slot opaque members remain opaque and are flushed by the later existing boundary, never promoted by local name. This moves the known typed marker sequence, not raw subtrees or opaque properties, to the owning context's required first position.
+
+The special bypass in positioned replay applies only to the generated modeled marker event, qualified as actual Word ins/del through the real generated element scope. Do not select an arbitrary raw ins/del by local name. Both Start and Empty branches handle the same rule. Preserve the current generated subtree boundaries, attributes, copied segments and FieldXmlEmission routing. There is no serialize-twice normalization, grammar broadening or whole rPr replacement. A constructed marker with unsupported raw payload continues through its existing CT_Revision serializer, not a newly assumed wildcard admission.
+
+This preserves opaque-to-opaque order and existing base-property anchors. The only intentional child-order movement is the actual typed marker sequence from the generic run's late slot to the paragraph mark's first slot. Any implementation that also changes opaque/base relative order, drops a shadow, or changes a source mapping exceeds this proposal and must stop for disposition. No global raw-slot reranking is selected.
+
+### Discriminating tests and source applicability
+
+Tests live in the existing lower property modules, no new shipping or tests file. The exact same ins/del with i/b must serialize marker-first through real parsed CT_PPr, and formatting-first through real CT_R ordinary run. Cover both Empty and paired markers, zero/one/multiple markers and an actual final rPrChange. Qualified q Word aliases and local namespace declarations must retain expanded meaning. Foreign same-local markers and a locally foreign-shadowed w must stay opaque, with exact raw bytes and stable order among two opaque siblings. Add a parsed positioned-raw case anchored before a real formatting property and another at the marker/change boundary, with actual extra attributes and descendant shadow. Assert source-role and ordinary/publication-role meaning, no lost or duplicated members, rPrChange final and exact retained payload. Parse and reopen the normal containing paragraph/document, without forcing Source or constructing synthetic mask records.
+
+Tests first must establish genuine old-source ordering RED for the owning CT_PPr path and unchanged ordinary-run positives. After the minimal writer correction, reuse the same tests. Run the unchanged original18 in the already-defined controlled three-overlay composition, with new lower writer sources explicitly added as approved overlays and whole pin/inverse custody. Its full 18 rows, both policy destinations and repeat comparison remain mandatory. No accepted instruction changes the fixture, expected seven revisions, alias shell, loss coverage or Native complete projection relation. Current five Native mutants retain applicability unless the actual producer relation changes, which must be assessed rather than presumed.
+
+### Approved acceptance-method reconciliation
+
+Replace the particular naturally applied-but-unemitted runtime witness requirement with the narrower actual no-spurious-mask obligation and its named finite evidence, as approved by the independent review above. paired_relationship_query_changes is driven by actual paired emitted events. Equal attribute values do not create a change. Changed values must join a real typed assignment and the inventory/namespace/literal checks. An unused record is not itself iterated into an emitted change or new Source permission. The existing primitive control passes the same real unmasked stream twice with real previously earned assignment records and observes no changes. Separate ordinary/scoped public lifecycles, real opaque same-ID, wrong opaque edit, collision and literal controls retain their duties.
+
+This is a method-contract substitution, not a claim that a naturally assigned-but-unemitted publication was executed, or that all such publications are universally impossible. The Q945 bounded eleven-route producer lemma remains part of the proof. The inspected Field-span hypothesis and empty/raw controls retain their precise limits in the existing progress appendix. The old natural-witness row must be labelled superseded by this explicitly approved method, never ticked as a passed runtime case. Original18, full microscope, scoped gates and final sprint obligations are not discharged by this substitution.
+
+
+Implementation requires actual old-source RED, fixed GREEN, unchanged original18 completion, affected independent microscope and scoped gates. All final obligations remain pending.
