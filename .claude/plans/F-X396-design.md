@@ -106,7 +106,7 @@ Expected49entries and seven samples unchanged, since writing and existing sample
 - [x] Complete compiled sensitivity, exact restoration and bounded HLD updates.
 - [x] Earn scoped checks and full independent microscope.
 - [x] Prepare the reviewed sprint-final-acceptance handoff.
-- [ ] Integrate the reviewed feature through INT and retain final sprint acceptance debt.
+- [x] Integrate the reviewed feature through INT and retain final sprint acceptance debt.
 
 ## Open questions
 
@@ -147,3 +147,10 @@ Actual baseline41-member packet aac9af334fc7dbf79dd31b367c8ff70fb1730a878ace25a7
 Scoped strict gates11-member packet a765bb3487719d07710b14f7d634bed9f220c2060a354538f79905b2ebe39d23 records strict rdocx all-targets/all-features Clippy0 and formatting0. Unchanged cheap proof aad4466784f5f264d376b9b1b18b2e05e767635bef6db24b3e8b2949a10682ee supplies prose/adapters/diff0. Independent full implementation pass1 reports0defects,0smells,0nitpicks and was adopted by INT at addd6b4c. These are local observations, not final acceptance or formal provider completion.
 
 Pending at the final integrated union: /verify --full, all49immutable hash entries and seven samples, Native Word and applicable external/application controls, complete public/installed Python/WASM/CLI and package/schema checks, strict three-host SemVer union, hosted CI, final joint integrated F349/F396 same-operation field replay, sprint review and close-sprint gates. No baseline is re-recorded, no native parity is inferred, and no release or publication is authorized by preparation.
+
+
+## Reviewed integration checkpoint, 2026-11-25
+
+INT integrated the exact reviewed source at03869874 and consumed the validated handoff. The approved contract is unchanged. The sole plan conflict was delivery checkmarks and local preparation notes, proved by exact reconstruction of the canonical contract. HLD10 matches the reviewed worker byte-for-byte. HLD14 changes only the F396 current-intent paragraph and retains newer canonical findings. No source reconciliation or new product execution was required.
+
+Run state is reviewed, with BACKLOG and CURRENT_SPRINT still in-progress. This is not final acceptance or a LOCAL provider completion. All named final union checks remain pending. Required post-status and return-phase policy runs each execute256 tests with7 environment errors and2 skips, exit1, without waiver. Preserved custody holds all11 worker scratch roots and175 files. The clean worker and its unused unique target were removed, with the branch retained for final review.
