@@ -1,0 +1,49 @@
+# F349 Q905 HTML owner frontier, pass 1
+
+**Verdict: 1 fixture-selection defect, 0 smells, 0 nitpicks.** Q905's finite lower old/fixed evidence is qualified. The next HTML failure is a direct-root run assumption before the affected row's Field premises. It does not establish a product fault or complete all120 rows.
+
+## Authentication and actual epochs
+
+Read worker `.claude/scratch/F-X349-Q905-old-fixed-run1-20261125/HANDOVER.md` first, then the ordinary request/result/build/catalogue/body records, frontiers, source/restoration joins and frozen current tests/APIs. MANIFEST SHA256 is `e36f024a72a95e5cf842d78ad8f8a351595b741dd5dfd2dc706fdf3b3ad7c795`. All85 ordinary members authenticate. The packet contains no executable. Artifact JSON descriptors were consumed as data without following their target paths.
+
+The old epoch has actual CHECK0 and fresh lower build0 without compiler diagnostics. All three exact catalogues discover one body. Case1 exits101 on the first noBreakHyphen/Empty/direct/empty-scalar stale-source assertion. Its raw output contains the retained Word special. The later23 matrix rows are unvisited. Case2 passes the complete48-case preservation body. Case3 exits101 at actual pending snapshot publication with the unchanged strict identity InvalidValue after its original/owner/child/scalar premises. These are two semantic failures, separately from the passing preservation control.
+
+After exact fixed restoration, fresh lower build and the same three catalogues succeed. Fixed Case1 passes all24 supported replacement rows, Case2 passes all48 preservation rows and Case3 passes the actual named parent-scalar publication/reopen chain. These finite results use old production plus identical tests `0eceeca3` and reviewed fixed `4a685d04`, without changing the strict guard. They do not claim all old matrix rows individually executed or failed.
+
+Fresh fixed HTML build0 and exact catalogue1 precede its actual body101. The final source restoration and all seven actual current pins match: lower `4a685d04444751a0e655fad022b4e71831618edc5dba8e55c477184b6c97a5e4`, HTML `003fe1824ef635de3dc09daeeb1f83eefeff556701d8506ffec16cf9ce8bd1bd` and unchanged peers. No further source correction or runtime occurred in this review.
+
+## Completed HTML rows and limits
+
+Independently parsed FIXED-CASE4-BODY.stderr and counted288 actual serializer Ok records for96 distinct named rows, exactly three lifecycle records per row. The last named row is Complex/control/literal/empty-child. The unchanged test's byte-equality/reopen assertions follow those records and precede its next iteration, at worker `crates/rdocx-html/src/lib.rs:673` through `:686`. Reaching the next iteration's owner selection therefore completes those assertions for all96 preceding rows, including the last row. This completion is joined from actual records and current control flow, not from printed Ok counts alone.
+
+The next actual failure is the unlabelled bounds panic at `crates/rdocx-html/src/lib.rs:533`: root paragraph.runs has length0. It occurs before that iteration's projected-owner, child-count, child-form, edit, consumer, no-mutation and serialization assertions. The current source loop identifies its intended combination as Complex/hyperlink/no-break/unchanged. That is source-derived ordering, not a printed runtime row name or an observed recursive owner path. All24 Complex/hyperlink rows remain unqualified. No120 completion or fallback/persistence acceptance follows.
+
+## D1, a root run ordinal is used as the physical Field selector
+
+Worker `crates/rdocx-html/src/lib.rs:528` through `:535`, runtime `FIXED-CASE4-BODY.stderr` final panic, and recursive-owner APIs at worker `crates/rdocx-oxml/src/text.rs:18785` and `:19119`.
+
+The test assumes every parsed outer Field resides at paragraph.runs[0].content[0]. Actual runtime disproves that storage premise for the next intended owner combination before a Field is obtained. A parsed accepted owner need not be a direct root run. The current public accepted-run APIs preserve recursive owner paths. Flattening a projection, choosing the first equal text, substituting the inner PAGE child or constructing another Field would not repair the premise honestly.
+
+The source selector must identify the existing parsed outer Field by its actual recursive path and content slot. Enumerate the original paragraph's accepted_run_paths and resolve each with accepted_run. Collect actual RunContent::Field slots at that paragraph-owner level and require exactly one candidate for this fixture, retaining its path and slot. The nested child remains inside that Field and must not become another selection candidate. Validate the selected outer form and instruction as fixture premises, not as authority to substitute an unrelated equal-valued owner. Include the real row name in any failed lookup or cardinality assertion.
+
+For mutation, the existing concrete public route is to clone that exact resolved run, modify only the selected Field slot with the same child-literal/child-special/empty-child/parent-scalar/both operations, then require successful replace_accepted_run at the same retained path. That API recursively retains the run's actual owner at worker `crates/rdocx-oxml/src/text.rs:19119`. Do not manufacture an AcceptedRunPath, flatten a model or attach a reconstructed Field. Skip unnecessary writeback for the unchanged operation. The same selection must govern all three child mutation branches, parent cache assignment, current-authority and preparation checks, with the existing selected child-count/form premises retained.
+
+This public replacement is not universally a direct pending Field assignment. Direct-run replacement simply installs the same actual run payload, while a path through an admitted revision dispatches to CT_Revision::replace_accepted_run_segments at worker `crates/rdocx-oxml/src/revision.rs:1027`. Its actual edit_accepted_paragraph_in at `:1148` restricts editable kinds to Insertion/MoveTo, checks namespace mutability, edits a candidate and refreshes accepted content before installation. The refresh at `:1276` emits and reparses the revision's actual contents. It is a real checked publication operation and can refuse. Therefore any such recursive case must be disclosed as the supported public replacement/publication route, not relabelled direct low-level pending assignment or a read-only update. Its actual Result and retained source/link context must qualify before consumer assertions. The previously completed96 rows retain the distinct direct pending-assignment evidence. Their state contract is not waived by a successful recursive publication.
+
+This is a callable source-feasible successor, not proof that the current failed row has a particular nonempty recursive path. The recorded failure reports only an empty direct run vector. If actual accepted-path enumeration finds no unique outer Field, preserve that named frontier and its actual model/source facts for a precise further disposition. Do not force a successful lookup or claim the selector has already qualified the missing24 rows.
+
+The tempting mutable alternatives do not provide the required external editing route. accepted_run_segments_mut is crate-private at worker `crates/rdocx-oxml/src/text.rs:18811`. CT_Revision::physical_content_paragraph_mut at worker `crates/rdocx-oxml/src/revision.rs:873` explicitly mutates read-projection metadata while retaining raw XML as serializer authority. Mutating such a projection alone would not prove the requested Field edit reached actual publication. Use the existing checked run replacement instead.
+
+## Preserve the whole affected test contract
+
+The current affected body has one direct paragraph.runs[0] Field selection. Its subsequent cached_field_mut calls at worker `crates/rdocx-html/src/lib.rs:553`, `:561` and `:569`, and parent assignment within the same Field borrow, must all follow the corrected actual owner. Update the entire selection/edit/writeback relation coherently rather than patching only the panic or adding an ordinal fallback.
+
+Keep the exact input XML, namespace context, hyperlink relationship mapping, accepted link/code assertions, current scalar-versus-typed preparation conditions, deleted-text exclusion, original child/source facts and no-mutation snapshot. Do not change expected Markdown/HTML or the120 denominator. Independently rediscover the unique actual outer Field and content slot for post-edit reads and reopened observations in their current model epochs. Do not reuse a stale pre-edit path, select the nested child or flatten an accepted projection to manufacture authority. The exact current snapshot/live byte comparison, original observation, checked save/reopen and accepted-text assertion must still operate on the actual edited model after correct owner-preserving writeback. Record whether that model remains pending or was already published by the required recursive operation. A successful projected read alone cannot replace those lifecycle obligations.
+
+The successor needs a frozen inverse and affected independent source assessment before targeted runtime. Its full body must establish the actual missing owner path and all120 rows, or report the next exact frontier. Preserve the existing96 completed rows and finite lower RED/GREEN evidence with their source applicability. No product/API/parser admission change is justified by this bounds failure.
+
+## End
+
+Defects: 1. Smells: 0. Nitpicks: 0. The finding concerns test owner selection. No parser/product defect, recursive owner identity, actual completion of the remaining24 rows or LOCAL349 acceptance is inferred. Remaining F349, F396 and final integrated obligations stay explicit.
+
+Only this review report was written. No source/plan/shared-state edit, Cargo, helper/controller, process, target, executable or held/retired access occurred. End of review.
