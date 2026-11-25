@@ -417,3 +417,10 @@ INT adopts actual independent wrapper-context contract pass2 with0defects,0smell
 Only raw_run_wrapper_content_in with the exact reviewed signature is the approved public addition. Existing CT_P fields, static method, Native/Python/WASM/CLI surfaces, Source authority and all A1-A9/Q934/Q937 controls remain binding. Namespace source edits may begin only after INT restores the F395 product writer lease. F396 retains rtf.rs through its clean integration. Preserve F395's recorded Base and frozen current source, then reconcile the integrated F396 file before its diagnostic call is adapted. Actual writer/copy edges lacking an original frame require a concrete stop and contract disposition, not a guessed scope or relaxed guard.
 
 Every new context/default/shadow/opaque/atomicity/member/consumer control, scope/count/source/layout/Field proof, API/rustdoc/SemVer accounting, microscope, local gate and final integrated rider remains due. This approval neither creates a third product writer nor permits a baseline change, push, main merge, tag or release.
+
+
+## Q-S961-INT-946, reach the actual shared body payload in the namespace control
+
+Register under S96.1 F-X395 from the first namespace source CHECK at text.rs:48791. The new identity-drop control matches a BodyContent variant against a mutable Arc handle. Actual E0308 prevents the test target from compiling. No LIB, catalogue, body, fixed semantic or all-criteria result is earned. Preserve sourcefb7ca145 and the failed CHECK receipt.
+
+INT adopts test-only Arc::make_mut on the exact selected document.body.content[0] handle before the existing BodyContent::Paragraph match. This reaches the owned payload using the existing concrete API. Keep every production byte, fixture, selection, assertion and other source pin unchanged. Preserve both unformatted and formatted successor receipts honestly, then compile the current formatted source and run only the previously selected focused batch after the explicit compiler lane return. No parser, namespace, ownership or refusal policy changes. NextQ947.
