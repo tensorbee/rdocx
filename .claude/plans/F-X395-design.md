@@ -447,3 +447,10 @@ Restore the named revision operand and audit parallel Source callers rather than
 Register under S96.1 F-X395 from Q949 CHECK at text.rs:38139. The added SourceSome test directly accesses CT_Revision.raw_xml, which is private to its module. Actual E0616 stops the test target from compiling. No fresh LIB, catalogue or body result is credited. Preserve failed packet0246f363184b60c293cf81a2f14ff11ed03d06ed8c45690f959e9e5d30163c15 and source11.
 
 INT adopts the one-expression test-only replacement revision.clone().into_raw_xml(), using the existing crate-private concrete interface at revision.rs:669. Keep the same exact raw-byte equality, original fixture and every production byte and other assertion. This observes bytes only and creates no Source identity or credit. No public API or visibility change. Compile the formatted successor and run the previously selected fourteen-body corpus only after the explicit lane return. NextQ951.
+
+
+## Q-S961-INT-955, apply the existing page helper through dereference coercion
+
+Register under S96.1 F-X395 from the new A9 scoped CHECK. At engine.rs:30476 the test passes compatibility_page_elements directly to flat_map. Its iterator item is an Arc<PageFrame> reference, while the existing helper at:21325 accepts a PageFrame reference. Actual E0631 and consequent E0599 prevent the test target from compiling. No LIB, catalogue, body, premise or semantic result is earned. Preserve engine057ecf5d and the failed CHECK evidence.
+
+INT adopts only the test expression .flat_map(|page| compatibility_page_elements(page)), allowing the existing dereference coercion at the actual call. Keep the same page traversal, returned elements, fixture and assertions, every production byte and other source pin. No helper signature, public API, layout policy or expected value changes. Qualify the corrected source with the same finite scoped CHECK, fresh layout LIB, exact positive catalogue and sole twelve-combination body under the compiler lease. NextQ956.

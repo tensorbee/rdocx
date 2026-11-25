@@ -6121,3 +6121,10 @@ Register under S96.1 F-X398 registration metadata. The CURRENT_SPRINT sizing hea
 Register under S96.1 F-X397 from independent restored-root pass1 N1. The sealed runtime HANDOVER line5 cites BODY.stderr line3 for the borrowed final query XML. The actual input is line7, candidates are lines8 to10 and refusal is line11. Line3 is the earlier fallback-owner event. INT adopts this forward locator correction without changing any member or manifest of the immutable20-member runtime packet9031e9bd. Actual bytes, hash, outcomes and limits are unchanged.
 
 INT also adopts that review's D1 as the continuing Q952 root-custody defect. The exact planned output must qualify the restored root and every attribute as well as its current children, with earned physical declarations and effective ambiguity checks. The review reports1defect,0smells,1nitpick, without Native-six clause or successful-publication credit. The independent successor contract review is pending. NextQ955.
+
+
+## Q-S961-INT-955, apply the existing page helper through dereference coercion
+
+Register under S96.1 F-X395 from the new A9 scoped CHECK. At engine.rs:30476 the test passes compatibility_page_elements directly to flat_map. Its iterator item is an Arc<PageFrame> reference, while the existing helper at:21325 accepts a PageFrame reference. Actual E0631 and consequent E0599 prevent the test target from compiling. No LIB, catalogue, body, premise or semantic result is earned. Preserve engine057ecf5d and the failed CHECK evidence.
+
+INT adopts only the test expression .flat_map(|page| compatibility_page_elements(page)), allowing the existing dereference coercion at the actual call. Keep the same page traversal, returned elements, fixture and assertions, every production byte and other source pin. No helper signature, public API, layout policy or expected value changes. Qualify the corrected source with the same finite scoped CHECK, fresh layout LIB, exact positive catalogue and sole twelve-combination body under the compiler lease. NextQ956.
