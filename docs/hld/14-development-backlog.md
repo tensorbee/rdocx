@@ -14737,3 +14737,10 @@ INT adopts retaining the exact mixed-body original3/edited4 input as a character
 Register under S96.1 F-X389 from the actual controls5 compiler diagnostic. Frozen comparison.rs:40981 imports super::* inside terminal_link_raw_marker_and_held_refusals_are_atomic although the surrounding test scope already resolves its names. Current CHECK and LIB return0 with the unused-import warning. This is not a strict lint pass.
 
 INT adopts deleting only that redundant local import, retaining the exact test inputs, expected refusals, immediate atomicity checks and production behavior. Preserve the original source and compiler warning. The next current compilation and scoped strict lint must establish the corrected result. No Field admission, carrier expectation, namespace or guard change is authorized by this lint repair. NextQ932.
+
+
+## Q-S961-INT-932, assert ignored-formatting paragraph-mark output
+
+Register under S96.1 F-X389 from independent controls5 qualification pass1 D1. Frozen comparison.rs:40817-40823 checks resolved right alignment but omits the italic final-owner paragraph mark and absent original bold. The subsequent comparison ignores formatting and cannot detect this missing literal assertion. The actual passed body therefore does not yet qualify that property-source obligation.
+
+INT adopts adding exact saved/reopened paragraph-mark assertions to both independent resolutions, keeping the original differing inputs, literal text, right alignment, five revisions, effective-policy repeat comparisons and edited-input stability. Require italic present and original bold absent under the existing final-owner policy. This is test-only coverage work. Do not change production formatting, Field admission, carrier expectations or guards. Preserve the ended source/runtime and nonzero review. NextQ933.
