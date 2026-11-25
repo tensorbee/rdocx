@@ -317,3 +317,9 @@ INT adopts only a diagnostic successor in the same HTML test: name the actual ro
 ## Q-S961-INT-901, repair the review citation punctuation
 
 Register the prose-check finding at F-X349-Q893-serialization-frontier-pass-1.md:29 under S96.1 F-X349. INT replaces only the citation separator semicolon with and. Reviewer findings, evidence, recommendation and source remain unchanged. Rerun the actual prose gate before committing. NextQ902.
+
+## Continued Q900, observe the exact normalizer relation
+
+INT fully read the named-frontier assessment. The actual parent-scalar snapshot and live serializer both refuse while the untouched parsed original succeeds. The exact first unequal form, instruction or display relation remains unknown, so no product repair or accepted-refusal policy is adopted.
+
+Authorize a source-only bounded reproduction in the existing lower text::tests carrier using the byte-identical named HTML fixture and the same actual parse, owner/child selection, parent assignment, clone and CT_Document::to_xml operations. Original success and pending refusal must actually qualify the same boundary. This lower case is diagnostic evidence, not a replacement HTML observation or persistence acceptance. The separately reviewed cfg(test) guard observation must evaluate each original operand once in the original short-circuit order, print only the actual first unequal pair and retain the same Err and ordinary non-test behavior. No extra getter, source forcing, feature, API, file or tracing framework. Freeze exact full inverse and input correspondence for independent affected assessment before one separately granted lower build and body.
