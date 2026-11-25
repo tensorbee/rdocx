@@ -275,3 +275,10 @@ INT adopts Document.table(0), TableRef.cell(0,0) and CellRef.paragraph(0) for im
 Register under S96.1 F-X397 from independent baseline qualification pass1 D2. Original runtime HANDOVER claims retained ZIP inputs while FIXTURES.json and the fixtures directory are empty. Preserve that seal and the forward erratum f308bc34451d05598456e97a5521ea7023ef3f75b99e18a3a08760b22bcd0c99. Actual constructed source, successful parsing/main equality and the two BODY refusal/atomicity observations remain qualified. No archive bytes, archive hash or independently inspected runtime ZIP is credited.
 
 INT adopts carrying that limitation and the erratum into progress/handoffs. Do not overwrite historical evidence, manufacture archives or rerun merely to relabel old outputs. If the next corrected test epoch exports its already constructed input ZIP buffer, identify that new output epoch and actual hash only after the file exists. A pre-read input is not a successful post-edit save. All current source/premise and original alias18 obligations remain. NextQ940.
+
+
+## Q-S961-INT-941, map the actual XML text decoder error
+
+Register under S96.1 F-X397 from the first fixed CHECK diagnostic at new document.rs:4316. The finite text qualifier attempts OxmlError::from for quick-xml EncodingError, but no such conversion exists. Both emitted E0277 diagnostics concern that same expression. No LIB or fixed semantic test result is earned by this failed compile.
+
+INT adopts the one-site explicit conversion into the existing Native Error::Other result, retaining the actual decoder error detail, decoder choice, event order, grammar and every assertion. Preserve the original source and failed CHECK receipt. This is ordinary compiler remediation within the approved private qualifier, not a parser policy, dependency or error-guard relaxation. Current CHECK and affected semantic bodies must establish the successor result. NextQ942.

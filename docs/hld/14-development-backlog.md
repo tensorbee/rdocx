@@ -14815,3 +14815,10 @@ Register under S96.1 F-X395 from independent wrapper-context contract pass1 D1. 
 INT adopts making absent bindings an explicit writer constraint for the actual verbatim descendants and their attributes. Preserve actual local declarations/shadows. Select an existing genuine Word alias when that preserves meaning, or retain the existing atomic refusal when a safe generated name/scope cannot be proved. Do not invent a foreign binding, bind an absent opaque prefix as conventional Word, move declarations or rewrite raw children. Add the missing-preferred-prefix case beside compatible alias and foreign-shadow controls, asserting original and emitted expanded meaning, exact raw bytes, saved/reopened decision and refusal atomicity.
 
 The namespace-only frame/receiver proposal remains pending. Amend the exact shared writer/root policy and all affected consumers with this absence constraint, then obtain clean affected independent contract review before namespace source edits. Retain original14 inputs, all A1-A9/Q934/Q937, public API accounting and final gates. NextQ941.
+
+
+## Q-S961-INT-941, map the actual XML text decoder error
+
+Register under S96.1 F-X397 from the first fixed CHECK diagnostic at new document.rs:4316. The finite text qualifier attempts OxmlError::from for quick-xml EncodingError, but no such conversion exists. Both emitted E0277 diagnostics concern that same expression. No LIB or fixed semantic test result is earned by this failed compile.
+
+INT adopts the one-site explicit conversion into the existing Native Error::Other result, retaining the actual decoder error detail, decoder choice, event order, grammar and every assertion. Preserve the original source and failed CHECK receipt. This is ordinary compiler remediation within the approved private qualifier, not a parser policy, dependency or error-guard relaxation. Current CHECK and affected semantic bodies must establish the successor result. NextQ942.
