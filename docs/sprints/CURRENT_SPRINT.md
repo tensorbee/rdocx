@@ -6793,3 +6793,9 @@ the actual OpenCode GLM implementer. New claims use the actual implementing
 host. Historical reviews remain preserved, but a historical Codex microscope
 is not substituted for the newly required GLM pass. This assignment changes no
 story status, dependency, acceptance gate, compiler budget or final rider.
+
+## Q-S961-INT-1032, distinguish unified hunks from literal edit regions
+
+Register under S96.1 F-X398 from independent GLM source review pass1 N1, report `e9e25ff0189a5cbfff12c8ccf5b8c2777089518aef6b8a84c3045ee23a8403d3`. The review finds zero defects, zero smells and one nitpick. In the sealed lint packet `48f0db22870bcb158800e77f35e64e3fd73333f7096d0bededb9dbafedb032fc`, PROOF.json:72 and HANDOVER.md:19 label seven literal edit regions as seven diff hunks. The actual unified diff has six hunks. The candidate bytes, guards and source semantics are unchanged.
+
+INT adopts a corrected successor packet that names six unified hunks and seven literal regions accurately. Preserve the original sealed packet and ended review unchanged. Keep the complete before and fixed source images and all literals byte-exact. No source, assertion, API or guard change is authorized by this metadata repair. GLM B performs the correction and may then qualify the same independently reviewed candidate with guarded formatting and required strict Clippy, restoring the entire old source and all thirteen pins on every exit. Independent GLM affected review of the corrected evidence and actual qualification precedes permanent adoption. Full GLM microscope, meaningful mutants, scoped completion and final union remain pending. NextQ1033.
