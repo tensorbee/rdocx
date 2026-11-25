@@ -6196,3 +6196,15 @@ INT adopts source-based closure of an actual supported typed public-model paragr
 Register under S96.1 F-X395 from the same actual runtime. The HTML body fully completes inner, outer, HTMLCode, joined, cell and block modes. Its final authored-source-none row fails at lib.rs:2255 because CT_R::text aggregation yields PZ rather than PscalarZ before either renderer executes. The row created a real Field::from_raw with no source owner. No authored renderer result or product defect follows from that text getter.
 
 INT adopts checking the lower view's actual unchanged Field carrier, source-owner absence, scalar cache/current result, no imported hyperlinks and physical handle identity through the supported API. Preserve the real HTML and Markdown PscalarZ consumer obligations after those lower premises qualify. Do not require the lower generic text getter to expand a source-none Field, drop the authored case or add imported ownership. Obtain exact producer/consumer closure before test correction. Drawing and first six HTML successes remain separately qualified. No production repair or new all-criteria result. NextQ985.
+
+## Q-S961-INT-985, name the finite hyperlink root key type
+
+Register under S96.1 F-X397 from actual scoped runtime fc55dfbbe542a215662d2ad3c4c39def23fb4b3a31095505792b8b814ac1a733. Formatting passes. Strict combined Native/lower Clippy exits101 with type_complexity at document.rs:4116 for the nested finite root-key return type. This is a failed local gate, with subsequent prose/adapters/diff unrun and no prepare permission.
+
+INT adopts a private exact type alias for the existing root-key vector, shared by its actual retained key field at:3399 and return type. Preserve the same four-string tuples, order, comparison and all values. No new wrapper, data representation, public API, generic, behavior or lint suppression. Freeze the exact type-only diff, assess existing semantic evidence by unchanged executable operations, and rerun the failed strict gate. NextQ986.
+
+## Q-S961-INT-986, name the paired query root stack entry
+
+Register under S96.1 F-X397 from the same actual Clippy result at document.rs:27878. The call-local Vec of optional five-part root tuples triggers the second type_complexity diagnostic. Both lib and lib-test report these same two sites, not four independent findings.
+
+INT adopts a private exact alias for that existing pending paired-root tuple, retaining its actual offsets, namespace pairs and old/new values. Keep every constructor, destructuring, branch, ordering and source-authority operation unchanged. No replacement framework, public surface or lint suppression. The two aliases receive affected independent review and strict scoped checks before prepare. Earlier actual lower GREEN, original18 and Native mutants retain only explicitly assessed type-only applicability. NextQ987.

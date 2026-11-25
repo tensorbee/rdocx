@@ -604,3 +604,15 @@ Implementation requires actual old-source RED, fixed GREEN, unchanged original18
 Register under S96.1 F-X397 from actual lower ordering runtime d7d24170bfe66316fb8c1de4124e75e4f3e20ed22841a59e1d5799725e3adf81. CHECK, fresh LIB and both catalogues pass. All eight ordinary-run rows pass. The paragraph body completes initial count-zero ordering controls, then its q/count-zero Publication cross-reopen retained_xml equality at paragraph_properties.rs:3853 fails because the reopened change root carries an added xmlns:q. Positive-marker rows remain unvisited, with zero ordering RED credit. Preserve both raw byte arrays and the failed epoch.
 
 INT adopts qualifying the change payload observer against the existing namespace-closure transport rather than treating every added root declaration as changed payload. A real authored locally closed rPrChange can supply the exact-byte retained-payload control. Retain a distinct inherited-q case that checks actual root expanded meaning, id/author and exact inner payload after legitimate closure. Neither case may drop opaque bytes, change product namespace policy or waive marker ordering. Freeze the corrected test-only epoch and obtain actual ordering RED before the approved writer correction. NextQ981.
+
+## Q-S961-INT-985, name the finite hyperlink root key type
+
+Register under S96.1 F-X397 from actual scoped runtime fc55dfbbe542a215662d2ad3c4c39def23fb4b3a31095505792b8b814ac1a733. Formatting passes. Strict combined Native/lower Clippy exits101 with type_complexity at document.rs:4116 for the nested finite root-key return type. This is a failed local gate, with subsequent prose/adapters/diff unrun and no prepare permission.
+
+INT adopts a private exact type alias for the existing root-key vector, shared by its actual retained key field at:3399 and return type. Preserve the same four-string tuples, order, comparison and all values. No new wrapper, data representation, public API, generic, behavior or lint suppression. Freeze the exact type-only diff, assess existing semantic evidence by unchanged executable operations, and rerun the failed strict gate. NextQ986.
+
+## Q-S961-INT-986, name the paired query root stack entry
+
+Register under S96.1 F-X397 from the same actual Clippy result at document.rs:27878. The call-local Vec of optional five-part root tuples triggers the second type_complexity diagnostic. Both lib and lib-test report these same two sites, not four independent findings.
+
+INT adopts a private exact alias for that existing pending paired-root tuple, retaining its actual offsets, namespace pairs and old/new values. Keep every constructor, destructuring, branch, ordering and source-authority operation unchanged. No replacement framework, public surface or lint suppression. The two aliases receive affected independent review and strict scoped checks before prepare. Earlier actual lower GREEN, original18 and Native mutants retain only explicitly assessed type-only applicability. NextQ987.
