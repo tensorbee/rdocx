@@ -851,3 +851,21 @@ INT adopts actual input/output opaque owner observations under their real namesp
 Register under S96.1 F-X395 from the same review D2. The new scanner checks namespaces only for present marker attributes and reopening checks only center alignment/direct bold. Changed valid insertion/deletion IDs, author or direct text can pass. Input immutability does not prove serialized output values.
 
 INT adopts exactly one qualified id/author per actual generated marker, with decoded insertion41/deletion42 and author Ada preserved, plus actual direct D text and corresponding reopened text. Keep all namespace, alignment, bold, order, raw, Result and input-handle checks. No weakened positive, source-precondition substitute, product change or runtime claim. Existing approved test contract governs the correction, and its successor source must receive a clean independent pass before compilation/execution. NextQ994.
+
+## Q-S961-INT-994, retain the actual property-owner declaration transport
+
+Register under S96.1 F-X395 from generated-name contract pass1 D1, report73543e5e8810cdf70e8a950ca4f4ef428544b2407e1cdc03a152d2fff4e8e107. The proposed paragraph-frame operand cannot recover every actual property-local binding. parse_scoped_ppr knows a local x=inner on PPr, but CT_PPr retains no root declaration and typed FramePr keeps x:flag only as lexical name/value. A paragraph x=outer can therefore make original/destination appear equal under the wrong URI. Missing-prefix refusal does not detect this available-but-wrong binding. This is source-proved, not an executed additional output.
+
+INT adopts explicit actual declaration producer, storage and consumer closure for the affected structured containers, using existing retained facts or bounded ingress closure. Prefer preserving needed context in existing attribute/raw carriers without a new public model field. Any unavoidable public representation change needs an explicit compatibility disposition before implementation. Do not derive original scope from the generated destination or guess lost owner bindings. Add the real outer/inner property-local shadow discriminator and actual expanded output meaning to the finite test contract. No production grant until a clean independent successor. NextQ995.
+
+## Q-S961-INT-995, close positioned replay context and scope lifetime
+
+Register under S96.1 F-X395 from the same review D2. The modeled property generator's emitted root scope ends before positioned replay. Existing PPr/RPr replay copies that root without registering its declarations, and raw replay/section/reference helpers do not carry the proposed original namespace and role. The contract deferred exact context fields and call equations, so an absence-versus-absence check could miss a real newly declared prefix in the copied output root.
+
+INT adopts exact private context fields, borrowed lifetimes, real constructors and all call equations before code edits. Register or explicitly transport the actual replayed root destination for its full raw/attribute-write lifetime. Preserve independent paragraph-mark modes/order, exact selected raw bytes and separate unchanged legacy closure transformations. Check the same bytes that will be emitted, including any without_publication_word_declaration path. No generic replay framework, eighth-argument helper, Source permission or partial publication. Existing actual RED remains qualified. Implementation, GREEN and all final gates remain pending. NextQ996.
+
+## Q-S961-INT-996, remove the blocked INT prose punctuation
+
+Register under S96.1 F-X395 from actual Root staged prose gate feedback df4b4f. One copied sentence in the Q995 disposition contains a prose semicolon across the plan and two shared records. The gate reports three violations and exits1 before any commit. No source or acceptance result changes.
+
+INT adopts replacing that punctuation with a full stop, preserving all Q994/Q995 scope and contract decisions. Preserve the actual feedback transcription and pre-correction hashes, then rerun the staged prose and diff gates before committing. No waiver or false earlier pass. NextQ997.
