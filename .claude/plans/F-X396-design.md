@@ -100,15 +100,17 @@ Expected49entries and seven samples unchanged, since writing and existing sample
 
 ## Implementation checklist
 
-- [ ] Re-pin current Base, read scope/provider status and preserve initial current-source RED.
-- [ ] Reuse append_unicode for only the minus control and preserve all dispatcher/destination/error policies.
-- [ ] Pass A1-A4 local controls with actual expected scalars, diagnostics and same-operation field bytes.
-- [ ] Complete compiled sensitivity, exact restoration and bounded HLD updates.
-- [ ] Earn scoped checks, full independent microscope and normal prepare/integrate.
+- [x] Re-pin current Base, read scope/provider status and preserve initial current-source RED.
+- [x] Reuse append_unicode for only the minus control and preserve all dispatcher/destination/error policies.
+- [x] Pass A1-A4 local controls with actual expected scalars, diagnostics and same-operation field bytes.
+- [x] Complete compiled sensitivity, exact restoration and bounded HLD updates.
+- [x] Earn scoped checks and full independent microscope.
+- [x] Prepare the reviewed sprint-final-acceptance handoff.
+- [ ] Integrate the reviewed feature through INT and retain final sprint acceptance debt.
 
 ## Open questions
 
-Q894 is answered by standing user authority to fix every S96.1 finding and INT's preservation recommendation. Map the known control to U+00AD through the established Unicode route. No public API or product choice remains. This draft still requires independent contract closure and source/provider recheck before approval or claim. No source, runtime or final acceptance is claimed by drafting it.
+Q894 is answered by standing user authority to fix every S96.1 finding and INT's preservation recommendation. Map the known control to U+00AD through the established Unicode route. No public API or product choice remains. The earlier draft required independent contract closure and source/provider recheck before approval or claim. Those local prerequisites and implementation checks are now satisfied as recorded below. Final sprint acceptance remains pending.
 
 
 ## Q-S961-INT-898, name the actual parser receiver
@@ -134,3 +136,14 @@ The worker must acknowledge current WORKFLOW S96.1 implementation ruling, sole a
 Register under S96.1 F-X396 from independent baseline source pass1 D1. The proposed new path test hardcodes /private/tmp at frozen rtf.rs:4547, which other supported hosts and Linux CI need not provide. A setup failure there would not qualify the optional-hyphen behavior.
 
 INT adopts std::env::temp_dir with the same uniquely owned rdocx-s961-f396 filename, retaining the actual write/open_rtf/remove_file sequence and all byte/path/save-reopen assertions. Keep explicit single-file cleanup before handling an open_rtf Err. No dependency, recursive cleanup, parser, production or expected-character change. Preserve the original source and uncompiled status, then obtain affected clean source review before the exact baseline batch. NextQ944.
+
+
+## Local implementation and sprint-final-acceptance preparation
+
+ACK the current sole approved contract through Q943, Base e900baf55c4a7f73c4ab5c5222b36420fa92e406, and exclusive rtf.rs source ownership. Normal preparation keeps this plan approved and the feature in-progress. Production is one optional-control arm calling append_unicode with U+00AD, fixed whole rtf.rs SHA256 e3e972afb307779567442714d27f752baa4cbe35dd6f432e4db5abb69d2fa185. All three existing-module local test bodies actually pass. Native path portability follows Q943. Both approved HLD intent files are implemented and independently reviewed.
+
+Actual baseline41-member packet aac9af334fc7dbf79dd31b367c8ff70fb1730a878ace25a7eec58908e77390ef retains three genuine semantic RED bodies. Fixed/M2/restoration72-member packet fc29f0ecaf5c552e633f8d6e0441298add998a95b879cfd8ac30ce87c4923ca9 records fixed CHECK/build/catalogues/three bodies passing, M2 freshly compiled final scalar failure, exact restoration and restored CHECK/Field body passing. M1 explicitly reuses the actual baseline producer because its whole source equals the drop image, not a newly executed mutation. Actual same-operation Simple Field DOCX/RTF/diagnostic exports qualify the full U+00AD expectation.
+
+Scoped strict gates11-member packet a765bb3487719d07710b14f7d634bed9f220c2060a354538f79905b2ebe39d23 records strict rdocx all-targets/all-features Clippy0 and formatting0. Unchanged cheap proof aad4466784f5f264d376b9b1b18b2e05e767635bef6db24b3e8b2949a10682ee supplies prose/adapters/diff0. Independent full implementation pass1 reports0defects,0smells,0nitpicks and was adopted by INT at addd6b4c. These are local observations, not final acceptance or formal provider completion.
+
+Pending at the final integrated union: /verify --full, all49immutable hash entries and seven samples, Native Word and applicable external/application controls, complete public/installed Python/WASM/CLI and package/schema checks, strict three-host SemVer union, hosted CI, final joint integrated F349/F396 same-operation field replay, sprint review and close-sprint gates. No baseline is re-recorded, no native parity is inferred, and no release or publication is authorized by preparation.

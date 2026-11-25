@@ -2224,7 +2224,10 @@ returns an `RtfWriteResult` with the serialized bytes and every stable
 diagnostic for content that could not be represented. The path API serializes
 before file I/O, publishes through the shared atomic replacement path, and
 returns the same diagnostics after a successful save. The reader and writer
-cover text, formatting, tables, lists, and PNG or JPEG images. Unsupported
+cover text, formatting, tables, lists, and PNG or JPEG images. The optional
+hyphen control `\-` imports as normal text U+00AD through the shared Unicode
+append policy, retaining formatting, destination handling and Unicode fallback
+consumption. Unsupported
 destinations, visible formatting drops, and lossy writer inputs are reported
 instead of hidden. Malformed RTF returns the facade `Error::Rtf` variant
 without exposing a second document model. Python, WASM, and CLI surfaces do

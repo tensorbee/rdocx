@@ -2803,7 +2803,7 @@ impl Parser {
             b'\\' | b'{' | b'}' => self.raw_text_byte(offset, symbol)?,
             b'~' => self.append_unicode(offset, '\u{00a0}')?,
             b'_' => self.append_unicode(offset, '\u{2011}')?,
-            b'-' => {}
+            b'-' => self.append_unicode(offset, '\u{00ad}')?,
             _ => self.diagnostics.push(RtfDiagnostic {
                 offset,
                 destination: None,
@@ -4489,5 +4489,236 @@ mod tests {
         assert_eq!(paragraph.space_after(), Some(crate::Length::twips(240)));
         assert_eq!(paragraph.line_spacing(), Some(crate::Length::twips(360)));
         assert!(paragraph.run(0).unwrap().inline_image().is_some());
+    }
+
+    #[test]
+    fn reader_optional_hyphen_preserves_text_and_context() {
+        let mut failures = Vec::new();
+        for (name, input, expected) in [
+            ("zero", br"{\rtf1 AB}".as_slice(), "AB"),
+            ("one", br"{\rtf1 A\-B}", "A\u{00ad}B"),
+            ("repeated", br"{\rtf1 A\-\-B}", "A\u{00ad}\u{00ad}B"),
+            (
+                "neighbors",
+                br"{\rtf1 A\~\_\-B}",
+                "A\u{00a0}\u{2011}\u{00ad}B",
+            ),
+            ("literal-backslash-minus", br"{\rtf1 A\\-B}", "A\\-B"),
+        ] {
+            let parsed = Document::from_rtf_bytes(input).unwrap();
+            let actual = parsed.document.paragraph(0).unwrap().text();
+            eprintln!(
+                "F396_TEXT {name} actual={actual:?} diagnostics={:?}",
+                parsed.diagnostics
+            );
+            if actual != expected || !parsed.diagnostics.is_empty() {
+                failures.push(format!(
+                    "{name}: wanted {expected:?}, actual {actual:?}, diagnostics={:?}",
+                    parsed.diagnostics
+                ));
+            }
+        }
+        let formatted = Document::from_rtf_bytes(br"{\rtf1 A{\b \-}B\-C}").unwrap();
+        let paragraph = formatted.document.paragraph(0).unwrap();
+        let runs = (0..paragraph.run_count())
+            .map(|i| {
+                let run = paragraph.run(i).unwrap();
+                (run.text(), run.bold_value())
+            })
+            .collect::<Vec<_>>();
+        eprintln!("F396_FORMAT actual={runs:?}");
+        if paragraph.text() != "A\u{00ad}B\u{00ad}C"
+            || !runs
+                .iter()
+                .any(|(text, bold)| text == "\u{00ad}" && *bold == Some(true))
+            || runs.iter().any(|(text, bold)| {
+                (text.contains('A') || text.contains('B') || text.contains('C'))
+                    && *bold == Some(true)
+            })
+            || !formatted.diagnostics.is_empty()
+        {
+            failures.push(format!(
+                "nested formatting: {runs:?}, diagnostics={:?}",
+                formatted.diagnostics
+            ));
+        }
+        let input = br"{\rtf1 A\-B}";
+        let path =
+            std::env::temp_dir().join(format!("rdocx-s961-f396-native-{}.rtf", std::process::id()));
+        std::fs::write(&path, input).unwrap();
+        let opened = Document::open_rtf(&path);
+        std::fs::remove_file(&path).unwrap();
+        let mut opened = opened.unwrap();
+        let actual = opened.document.paragraph(0).unwrap().text();
+        let saved = opened.document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        eprintln!(
+            "F396_PATH actual={actual:?} reopened={:?}",
+            reopened.paragraph(0).unwrap().text()
+        );
+        if actual != "A\u{00ad}B"
+            || reopened.paragraph(0).unwrap().text() != "A\u{00ad}B"
+            || !opened.diagnostics.is_empty()
+        {
+            failures.push(format!(
+                "path/save/reopen: {actual:?}, diagnostics={:?}",
+                opened.diagnostics
+            ));
+        }
+        let font_input = br"{\rtf1{\fonttbl{\f0 A\-B;}}X}";
+        let font = Document::from_rtf_bytes(font_input).unwrap();
+        let minus = font_input
+            .windows(2)
+            .position(|bytes| bytes == br"\-")
+            .unwrap();
+        let expected = super::RtfDiagnostic {
+            offset: minus,
+            destination: Some("fonttbl".to_owned()),
+            message: "Unicode text in an unsupported RTF destination was ignored".to_owned(),
+        };
+        eprintln!("F396_DEST fonttbl diagnostics={:?}", font.diagnostics);
+        if font.document.paragraph(0).unwrap().text() != "X" || font.diagnostics != [expected] {
+            failures.push(format!("font destination: {:?}", font.diagnostics));
+        }
+        let skipped = Document::from_rtf_bytes(br"{\rtf1 A{\*\producer \-}B}").unwrap();
+        if skipped.document.paragraph(0).unwrap().text() != "AB"
+            || skipped.diagnostics.len() != 1
+            || skipped.diagnostics[0].destination.as_deref() != Some("producer")
+            || skipped.diagnostics[0].message != "unsupported RTF destination skipped"
+        {
+            failures.push(format!("skip destination: {:?}", skipped.diagnostics));
+        }
+        let listed = Document::from_rtf_bytes(br"{\rtf1{\listtext \-}X}").unwrap();
+        eprintln!(
+            "F396_DEST listtext numbering={:?} diagnostics={:?}",
+            listed.document.paragraph(0).unwrap().numbering(),
+            listed.diagnostics
+        );
+        if listed.document.paragraph(0).unwrap().text() != "X"
+            || listed.document.paragraph(0).unwrap().numbering().is_none()
+            || !listed.diagnostics.is_empty()
+        {
+            failures.push(format!("list marker policy: {:?}", listed.diagnostics));
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn reader_optional_hyphen_keeps_fallback_and_error_policy() {
+        let mut failures = Vec::new();
+        for (name, input, expected) in [
+            ("uc1", br"{\rtf1\uc1\u173\-}".as_slice(), "\u{00ad}"),
+            ("uc0", br"{\rtf1\uc0\u173\-}", "\u{00ad}\u{00ad}"),
+        ] {
+            let parsed = Document::from_rtf_bytes(input).unwrap();
+            let actual = parsed.document.paragraph(0).unwrap().text();
+            eprintln!(
+                "F396_FALLBACK {name} actual={actual:?} diagnostics={:?}",
+                parsed.diagnostics
+            );
+            if actual != expected || !parsed.diagnostics.is_empty() {
+                failures.push(format!(
+                    "{name}: wanted {expected:?}, actual {actual:?}, diagnostics={:?}",
+                    parsed.diagnostics
+                ));
+            }
+        }
+        let input = br"{\rtf1\uc0\u-10179\-}";
+        let offset = input.windows(2).position(|bytes| bytes == br"\-").unwrap();
+        let error = match Document::from_rtf_bytes(input) {
+            Err(error) => error,
+            Ok(_) => panic!("pending high surrogate must refuse the control symbol"),
+        };
+        eprintln!("F396_SURROGATE actual={error:?}");
+        assert!(
+            matches!(error, crate::Error::Rtf { offset: actual, ref message } if actual == offset && message == "RTF control symbol interrupts a Unicode surrogate pair")
+        );
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn reader_optional_hyphen_simple_field_round_trip() {
+        use rdocx_oxml::text::{
+            CT_R, Field, FieldForm, RunContent, ST_PTabAlignment, ST_PTabLeader, ST_PTabRelativeTo,
+            SpecialCharacter,
+        };
+        let mut cached = CT_R::new("");
+        cached.content = vec![
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("A")),
+            RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen),
+            RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen),
+            RunContent::SpecialCharacter(SpecialCharacter::PositionalTab {
+                alignment: ST_PTabAlignment::Left,
+                relative_to: ST_PTabRelativeTo::Margin,
+                leader: ST_PTabLeader::None,
+            }),
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("B")),
+        ];
+        let field = Field::from_raw(" REF F396 ", FieldForm::Simple, vec![cached]).unwrap();
+        assert_eq!(field.form(), FieldForm::Simple);
+        assert_eq!(field.cached_result, "A\u{2011}\u{00ad}\tB");
+        let mut seed = Document::new();
+        seed.add_paragraph("")
+            .add_run("")
+            .add_field_value(field)
+            .unwrap();
+        let source_docx = seed.to_bytes().unwrap();
+        let source = Document::from_bytes(&source_docx).unwrap();
+        let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
+            source.document.body.content[0].as_ref()
+        else {
+            panic!("actual source paragraph");
+        };
+        let fields = paragraph
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|content| {
+                if let RunContent::Field(field) = content {
+                    Some(field)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].form(), FieldForm::Simple);
+        assert_eq!(fields[0].cached_result, "A\u{2011}\u{00ad}\tB");
+        let original_model = format!("{:?}", source.document);
+        let output = source.to_rtf_bytes().unwrap();
+        let encoded = std::str::from_utf8(&output.bytes).unwrap();
+        eprintln!(
+            "F396_FIELD_RTF actual={encoded:?} diagnostics={:?}",
+            output.diagnostics
+        );
+        assert_eq!(encoded.matches("\\_").count(), 1);
+        assert_eq!(encoded.matches("\\-").count(), 1);
+        assert_eq!(encoded.matches("\\tab ").count(), 1);
+        assert_eq!(format!("{:?}", source.document), original_model);
+        if let Some(directory) = std::env::var_os("F396_EVIDENCE_DIR") {
+            let directory = std::path::PathBuf::from(directory);
+            std::fs::write(directory.join("simple-field-input.docx"), &source_docx).unwrap();
+            std::fs::write(directory.join("simple-field-output.rtf"), &output.bytes).unwrap();
+            std::fs::write(
+                directory.join("simple-field-write-diagnostics.txt"),
+                format!("{:?}\n", output.diagnostics),
+            )
+            .unwrap();
+        }
+        let mut read = Document::from_rtf_bytes(&output.bytes).unwrap();
+        let actual = read.document.paragraph(0).unwrap().text();
+        eprintln!(
+            "F396_FIELD_READ actual={actual:?} diagnostics={:?}",
+            read.diagnostics
+        );
+        assert!(
+            read.diagnostics.is_empty(),
+            "actual reader diagnostics: {:?}",
+            read.diagnostics
+        );
+        let saved = read.document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(reopened.paragraph(0).unwrap().text(), actual);
+        assert_eq!(actual, "A\u{2011}\u{00ad}\tB");
     }
 }
