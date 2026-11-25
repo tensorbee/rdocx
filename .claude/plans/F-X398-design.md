@@ -530,3 +530,21 @@ Register under S96.1 F-X398 from full microscope pass1 D1, report `57b520854519e
 INT adopts measured within-owner transport for the existing ordinary insertion/deletion terminal branches in both builders. Prove the entire observed source leaf suffix remains identical, apply the measured checked displacement to the actual owner records, and retain refusal if the suffix proof fails. Preserve unrelated vectors and all receiving namespace contexts. No broader move, None, Source or public admission change is authorized.
 
 Add normally parsed residual-bearing body and terminal block-control discriminators in insertion and deletion directions, without the existing crossing moved prefix or table barriers that avoid this mutation. Keep genuine normal pairing, Source registration, actual nonempty leaves, same wrapped/original range bytes, qualified payload/scalars and mark assertions. Preserve all existing move, None, whitespace and public lifecycle controls. Freeze the complete repair/test/HLD reconciliation and obtain independent source review before actual qualification. Full microscope pass2, meaningful refreshed mutants, strict scoped gates and final union remain required. Current frozen mutant recipes are not execution authority for changed source. NextQ1029.
+
+## Q-S961-INT-1029, name the existing whole-namespace resolver result
+
+Register under S96.1 F-X398 from actual scoped strict Clippy exit101, gate manifest `022bc5eeeba683133c4b07123c358397bba3098fd68acfc97d685bc4951f5d6c`. The generated diagnostic cites comparison.rs:3620 for the existing resolver return tuple. Format passed. No product or test execution failure is inferred from this lint.
+
+INT adopts a private exact type name for that existing tuple, preserving all return operands, destructuring, namespace provenance and error order. No wrapper, new public API, trait or lint suppression. GLM implements and an independent GLM reviews the complete correction before application and affected qualification. NextQ1030.
+
+## Q-S961-INT-1030, combine the existing namespace dependency condition
+
+Register under S96.1 F-X398 from the same strict Clippy epoch at comparison.rs:20056. The existing else-if and nested required-binding insertion condition trigger collapsible_if.
+
+INT adopts the equivalent short-circuit conditional, retaining the exact insertion, previous-value comparison, error and evaluation order. No namespace admission, raw authority or guard change. GLM supplies a complete literal inverse and independent review before application. NextQ1031.
+
+## Q-S961-INT-1031, initialize the actual SourceSnapshots role directly
+
+Register under S96.1 F-X398 from the same actual Clippy epoch. The three new test sites comparison.rs:28676,29026,29531 assign input_role immediately after Default and trigger field_reassign_with_default. This is one repeated initialization finding with three cited sites.
+
+INT adopts direct struct initialization with the same input_role and all remaining Default fields, preserving every source registration, test input and assertion. No synthetic Source record, fixture weakening or allow attribute. GLM corrects all three sites, obtains independent GLM review and passes required scoped format/lint. Historical five diagnostics remain preserved. Formal story counts and statuses do not change. NextQ1032.

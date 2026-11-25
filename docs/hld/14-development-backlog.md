@@ -15319,3 +15319,21 @@ INT adopts only an explicit Vec<Vec<LeafPublication>> annotation on the existing
 Register under S96.1 F-X398 from actual Q1001 runtime b4e9ebf4052e547f4b572f14f28f25236cb81d63fcc48a9abca41d5ce088480e. Scoped CHECK, fresh LIB and positive catalogue pass. The unchanged BODY2 completes all four canonical alias=false gain/loss and Reject/Accept rows through save/reopen, edited invariance, relationship checks and empty second comparison. Its later compare at comparison.rs:28235 refuses with whole namespace prefix x is unresolved. No alias policy marker or full-body success is credited.
 
 INT adopts independent tracing of the actual prefix-use analyzer, its supplied parent/current scope and the source/current-child producer before repair. Preserve real q/z/x/MC/XSI/local-foreign-w declarations, authored shell/entity bytes, current edit and relationship ownership. Do not infer a missing declared binding from a lexical prefix alone, add a guessed global declaration, ignore namespace dependencies or substitute an expected error for this required positive. If passive observation is needed, close only the actual borrowed analyzer inputs/scope and caller labels, with no new parser/normalizer/getter. Current comparison602c and exact707 donors remain frozen. The repaired canonical terminal result remains separately qualified, with no full feature or final union claim. NextQ1003.
+
+## Q-S961-INT-1029, name the existing whole-namespace resolver result
+
+Register under S96.1 F-X398 from actual scoped strict Clippy exit101, gate manifest `022bc5eeeba683133c4b07123c358397bba3098fd68acfc97d685bc4951f5d6c`. The generated diagnostic cites comparison.rs:3620 for the existing resolver return tuple. Format passed. No product or test execution failure is inferred from this lint.
+
+INT adopts a private exact type name for that existing tuple, preserving all return operands, destructuring, namespace provenance and error order. No wrapper, new public API, trait or lint suppression. GLM implements and an independent GLM reviews the complete correction before application and affected qualification. NextQ1030.
+
+## Q-S961-INT-1030, combine the existing namespace dependency condition
+
+Register under S96.1 F-X398 from the same strict Clippy epoch at comparison.rs:20056. The existing else-if and nested required-binding insertion condition trigger collapsible_if.
+
+INT adopts the equivalent short-circuit conditional, retaining the exact insertion, previous-value comparison, error and evaluation order. No namespace admission, raw authority or guard change. GLM supplies a complete literal inverse and independent review before application. NextQ1031.
+
+## Q-S961-INT-1031, initialize the actual SourceSnapshots role directly
+
+Register under S96.1 F-X398 from the same actual Clippy epoch. The three new test sites comparison.rs:28676,29026,29531 assign input_role immediately after Default and trigger field_reassign_with_default. This is one repeated initialization finding with three cited sites.
+
+INT adopts direct struct initialization with the same input_role and all remaining Default fields, preserving every source registration, test input and assertion. No synthetic Source record, fixture weakening or allow attribute. GLM corrects all three sites, obtains independent GLM review and passes required scoped format/lint. Historical five diagnostics remain preserved. Formal story counts and statuses do not change. NextQ1032.

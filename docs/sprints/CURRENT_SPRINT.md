@@ -6758,3 +6758,38 @@ Add normally parsed residual-bearing body and terminal block-control discriminat
 INT adopts the complete eight-file Source3 correction after independent affected review `1d24d3f7b9642ae1a11da7a8e154f2ae2ce72bf36877f1955216bec6ee136676`, zero defects, smells and nitpicks. Frozen41-member manifest is `cb18784da76295702016ae5024d46a7a54916d0411ce9cb48350f90dba3000b9`. Root read all eight diffs, contract, HLD and test protocol, regenerated full before/fixed equations and verified current26/config5. The importer-earned ordinary Word-jc fact is separate from placement/carrier/duplicate metadata. Actual binding-derived scalar aliases govern both replayers. The valid unstable Source and deprecated-decoder corrections retain the actual reader/error/marker assertions. Parsed-data/equality consequences and final compatibility debt remain disclosed.
 
 Authorize exact eight-image application, lower all-target CHECK, one fresh LIB, thirteen positive exact catalogues and thirteen independent bodies once. Preserve the immutable eleven-selector BATCH and explicitly extend the actual REQUEST with fx395_property_local_scopes_survive_generated_names_and_replay and fx395_default_word_frame_uses_fresh_property_names_without_rebinding_foreign_w. They are affected namespace replay consumers, not fresh evidence borrowed from Source2. Record exact source26/config5/clear14/actual PATH, target and stack before and after each launch. Stop dependent work on compile/discovery failure, retain independent semantic results without edits or retries, and release the compiler lane before analysis/sealing. No unrelated HTML/layout/Native rerun, mutant, full gate or completion status is authorized. Source3 remains runtime-unqualified at this approval boundary.
+
+## Q-S961-INT-1029, name the existing whole-namespace resolver result
+
+Register under S96.1 F-X398 from actual scoped strict Clippy exit101, gate manifest `022bc5eeeba683133c4b07123c358397bba3098fd68acfc97d685bc4951f5d6c`. The generated diagnostic cites comparison.rs:3620 for the existing resolver return tuple. Format passed. No product or test execution failure is inferred from this lint.
+
+INT adopts a private exact type name for that existing tuple, preserving all return operands, destructuring, namespace provenance and error order. No wrapper, new public API, trait or lint suppression. GLM implements and an independent GLM reviews the complete correction before application and affected qualification. NextQ1030.
+
+## Q-S961-INT-1030, combine the existing namespace dependency condition
+
+Register under S96.1 F-X398 from the same strict Clippy epoch at comparison.rs:20056. The existing else-if and nested required-binding insertion condition trigger collapsible_if.
+
+INT adopts the equivalent short-circuit conditional, retaining the exact insertion, previous-value comparison, error and evaluation order. No namespace admission, raw authority or guard change. GLM supplies a complete literal inverse and independent review before application. NextQ1031.
+
+## Q-S961-INT-1031, initialize the actual SourceSnapshots role directly
+
+Register under S96.1 F-X398 from the same actual Clippy epoch. The three new test sites comparison.rs:28676,29026,29531 assign input_role immediately after Default and trigger field_reassign_with_default. This is one repeated initialization finding with three cited sites.
+
+INT adopts direct struct initialization with the same input_role and all remaining Default fields, preserving every source registration, test input and assertion. No synthetic Source record, fixture weakening or allow attribute. GLM corrects all three sites, obtains independent GLM review and passes required scoped format/lint. Historical five diagnostics remain preserved. Formal story counts and statuses do not change. NextQ1032.
+
+## GLM delivery assignment, 2026-11-25
+
+The user assigns all remaining story design, implementation and microscope
+passes to GLM through the installed OpenCode, with at most two GLM agents.
+Codex INT coordinates, records intake and findings, integrates reviewed work
+and performs the final pass. Findings from that pass return to GLM for repair
+and renewed independent GLM review before INT re-reviews. The implementing GLM
+worker never supplies its own independent microscope. Cross-story review uses
+the other GLM worker after the relevant writer stops.
+
+Existing dirty worker branches and recorded Bases remain intact. Their prior
+Codex branch names record original custody, while new progress records identify
+the actual OpenCode GLM implementer. New claims use the actual implementing
+host. Historical reviews remain preserved, but a historical Codex microscope
+is not substituted for the newly required GLM pass. This assignment changes no
+story status, dependency, acceptance gate, compiler budget or final rider.

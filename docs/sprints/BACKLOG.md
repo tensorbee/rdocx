@@ -6238,3 +6238,21 @@ INT approves the source-supported four-mode inheritance and receiver-documentati
 Q975 names the actual lower hidden public Rust receiver and complete borrowed-member semantics. Complete frames preserve absent w. Incomplete legacy/authored frames retain conventional Word w only when w is absent, never replacing an explicit foreign or empty binding. Current read facts do not grant Source publication authority. No namespace code, Document facade, Python or WASM method is added by this repair. Final public-surface/SemVer accounting remains due.
 
 The actual baseline still has20 qualified views,12 property losses and8 passing controls, with all7 exporter modes passed. No implementation GREEN is credited. Engine/layout production and HLD08 remain exact, with only designated HLD10 accounting required. Full local/mutation/microscope, integration and final acceptance debt remains.
+
+## Q-S961-INT-1029, name the existing whole-namespace resolver result
+
+Register under S96.1 F-X398 from actual scoped strict Clippy exit101, gate manifest `022bc5eeeba683133c4b07123c358397bba3098fd68acfc97d685bc4951f5d6c`. The generated diagnostic cites comparison.rs:3620 for the existing resolver return tuple. Format passed. No product or test execution failure is inferred from this lint.
+
+INT adopts a private exact type name for that existing tuple, preserving all return operands, destructuring, namespace provenance and error order. No wrapper, new public API, trait or lint suppression. GLM implements and an independent GLM reviews the complete correction before application and affected qualification. NextQ1030.
+
+## Q-S961-INT-1030, combine the existing namespace dependency condition
+
+Register under S96.1 F-X398 from the same strict Clippy epoch at comparison.rs:20056. The existing else-if and nested required-binding insertion condition trigger collapsible_if.
+
+INT adopts the equivalent short-circuit conditional, retaining the exact insertion, previous-value comparison, error and evaluation order. No namespace admission, raw authority or guard change. GLM supplies a complete literal inverse and independent review before application. NextQ1031.
+
+## Q-S961-INT-1031, initialize the actual SourceSnapshots role directly
+
+Register under S96.1 F-X398 from the same actual Clippy epoch. The three new test sites comparison.rs:28676,29026,29531 assign input_role immediately after Default and trigger field_reassign_with_default. This is one repeated initialization finding with three cited sites.
+
+INT adopts direct struct initialization with the same input_role and all remaining Default fields, preserving every source registration, test input and assertion. No synthetic Source record, fixture weakening or allow attribute. GLM corrects all three sites, obtains independent GLM review and passes required scoped format/lint. Historical five diagnostics remain preserved. Formal story counts and statuses do not change. NextQ1032.
