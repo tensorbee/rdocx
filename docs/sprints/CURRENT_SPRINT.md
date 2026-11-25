@@ -6592,3 +6592,11 @@ INT adopts preparing a temporary BytesStart through the existing push_attribute_
 Register under S96.1 F-X395 from the same failed CHECK. Five new test sites in text.rs:54677,54702,54797,54875 and54992 call resolve_attribute or resolve_element directly on NsReader and fail E0599. The installed locked quick-xml0.41 NsReader exposes resolver() at reader/ns_reader.rs:124, and NamespaceResolver owns those methods at name.rs:870 and:877.
 
 INT adopts only reader.resolver().resolve_attribute or resolve_element at those five sites. Preserve actual namespace assertions, fixtures, decoded values and control flow. Do not replace them with lexical checks or remove tests. Include this exact test-only correction in the same frozen three-file proposal with Q1008, preserve all other25 source guards and require affected review before another compile. Current bodies have no semantic credit. NextQ1010.
+
+## Q1008 and Q1009 compile correction approved
+
+INT fully read independent affected pass1 9fc678b2f6d686e714c86ba342bae1c4446a043be2dd48f8e1eda88c090dd4ec, zero defects, smells and nitpicks. Root authenticated all12 members under736871691c3b79c7dc503b8026daa9b5e48a1d9b2f270abc14de6fcdcd0cee80, read the complete three-file delta and reproduced both complete diffs. The inverse retains descriptive a/b path headers while exactly reversing the image contents. Approve only those fixed PPr, RPr and text images.
+
+The two scoped adapters encode actual decoded Cow pairs through existing push_attribute_value and own the resulting lexical strings. Five test receivers use the pinned current namespace resolver API. Preserve boolean selection, role and scope, first errors, attribute order, seven-operand helper and every namespace assertion. Source and no-frame branches remain exact. No new helper, generic, public API or broader policy change.
+
+After the frozen source2 full review ends, apply the exact correction, freeze its25 guards and repeat the unchanged finite common CHECK, two fresh LIBs, fourteen positive catalogues and fourteen independent bodies once. Retain setup or semantic failures without midbatch edits or retry. The first CHECK failure remains15-member ecf72d51 with no body credit. Full microscope, actual current GREEN, mutants, scoped and final acceptance remain pending.
