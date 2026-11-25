@@ -440,3 +440,9 @@ Register under S96.1 F-X388 the M01 semantic-summary coordinate mismatch. The im
 Register under S96.1 F-X388 from Q902 indexed-source pass1 D1, one source/type defect, zero smells and zero nitpicks. The temporary hash closure repeats the unsupported sha2 0.11 digest Array LowerHex spelling already exposed by Q842. This review is source evidence, not a newly executed compiler failure.
 
 INT adopts only the existing byte-iteration lowercase hex spelling for the same digest bytes. Preserve the 64-character lowercase SHA256 meaning, actual input/output assertions, source epochs and all-exit exact restoration. Freeze a successor with both identical-tail images and their full insertion/removal equations, preserving the prior seal. Require affected assessment before the finite two-epoch execution. No dependency, helper, file, product behavior or baseline changes. NextQ905 reserved for the separately assessed F349 writer finding.
+
+## Q-S961-INT-906, read the actual fallible ZIP entry name
+
+Register under S96.1 F-X388 the first Q902 Base CHECK E0599 in the temporary observation tail. The pinned ZIP entry name call returns Result<Cow<str>, ZipError>, so direct to_owned cannot compile. No LIB, catalogue, body, input export, current epoch or byte differential ran. Actual owned children ended and all eight current files plus tail removal were restored exactly. Preserve that failed compiler epoch.
+
+INT adopts only entry.name().expect with the actual captured-name label followed by into_owned. Preserve exact decoded entry names, payloads, hash meaning, comparisons, source epochs and all-exit restoration. The nine-member successor updates both identical-tail images and full equations, with no product or expected-value change. Actual independent affected assessment and a fresh finite two-epoch grant remain required. No compile failure supplies semantic or compatibility credit. NextQ907.
