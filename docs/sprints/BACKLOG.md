@@ -6314,3 +6314,23 @@ For the continuing F-X395 scalar-view naming-policy repair, INT adopts the user'
 GLM B finishes and seals the exact private two-predicate correction and same-test OLD and FIXED protocol. After INT admits the actual source and configuration bindings and finite command request, GLM B may apply and run those focused regressions before the independent GLM implementation microscope. This supersedes the extra uncompiled-proposal pre-review hold only for this continuing repair. No new clean source review or runtime observation is invented. Independent GLM microscope after implementation, remediation and repeat passes to zero defects, smells and nitpicks, scoped verification, INT final review and normal prepare and integration all remain mandatory. No completion or dependency status changes now.
 
 Keep the isolated worker, full before and fixed images, actual current26 and config5 guards, fresh compile and positive catalogue prerequisites, truthful individual RED and GREEN outcomes and entire fixed restoration on every OLD exit. No application or compiler grant follows from this routing note alone. INT grants only the concrete sealed finite request after guard admission. Other F395 changes, all mutants and final riders remain held. GLM B acknowledges this canonical revision before any affected source work.
+
+## Q-S961-INT-1040, correct the naming-policy handover file count
+
+Register under S96.1 F-X395 from INT guard admission. Sealed successor HANDOVER.md:29 says 25 source members authenticated, while CURRENT26 and both proposed guards contain exactly 26 unique paths. Root authenticated every current member against the actual worker and the prior passive runtime guard, with no missing path or mismatch.
+
+INT adopts this authoritative erratum: all 26 source members are verified, including regression_test.rs. Preserve sealed packet `56316f11062fe8c4ae1e01e9ec86829faf4e9adc4a947cf0a704de1e920023a1` without resealing. The actual guard maps and Root observations govern execution. No source change or repeated product test follows from this wording correction. NextQ1041.
+
+## Q-S961-INT-1041, retain the actual interrupted worker identity
+
+Register under S96.1 F-X395 from the same admission, HANDOVER.md:4. Its old session identifier contains an extra lowercase d. INT records the actual retired session as `ses_deba595bcffeukZnJTl5Cw8D9f`, interrupted with resume false on 2026-11-26 at 08:05:32Z. The replacement writer is `ses_de919e678ffeIBw6kZxgR5gDiq`.
+
+This explicit erratum supersedes only that descriptive identifier. The Root interruption receipt and recovery custody remain authoritative and immutable. The actual old session must never resume. No review identity, model, source, guard or claim is changed. NextQ1042.
+
+## Q1025 finite OLD and FIXED qualification admitted
+
+INT admits the exact sealed successor above under canonical754551f4's post-implementation review route. All fifteen packet members, current26, config5 and both proposed26 maps are verified. Both before images equal live source, and the exact two substitutions and same-test insertion have complete whole-image forward and inverse binding proof. This is source and command admission, not a semantic clean review or runtime pass.
+
+Grant the exclusive sequential Rust lane for the exact OLD two-body and FIXED eight-body request recorded by INT. Preserve the immutable proposed BATCH with its two FIXED bodies. The actual request explicitly extends FIXED with three affected namespace consumers and three existing justification refusal, duplicate and owner-identity controls. Remaining unrelated prior outcomes keep their finite source applicability. No HTML, layout, Native suite, mutant, hash harness, Word or final union execution is included.
+
+Every command uses pinned 1.97.1, locked and offline Cargo with jobs 2, stack 8388608 and the unique F395 target. Keep actual source26, config5, cleared flags, PATH, target and stack before and after every launch, with actual argv, exit and raw logs. Compile, setup, discovery or unqualified OLD outcomes stop dependent GREEN. Every OLD exit after application restores the entire fixed images and verifies all26 and config5. No midbatch edit or retry. Release the compiler lane after commands and restoration, before analysis and sealing. Actual individual outcomes govern later fixes and independent GLM post-implementation review. No feature completion, prepare, integration, dependency or final gate credit is granted now.
