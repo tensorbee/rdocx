@@ -727,3 +727,7 @@ Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pas
 ## Q-S961-INT-1084, F-X398 controller D2
 
 Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pass-1.md:9`, does not bind the admitted recipe manifest identity. The cited review carries the original source coordinates and consequence. INT adopts: Bind the exact admitted recipes3 manifest SHA before consuming packet maps and prove stale manifest refusal with pure fixtures. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1087, F-X398 unique raw streams for every child
+
+Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pass-3.md:7`. Frozen controller.py:313 calls all seven GOOD catalogues with step2 and no selector, while :146 to :150 reuse and overwrite the same raw stream paths. Successor2 exclusive writes expose the same collision as an actual mock FileExistsError. INT adopts one unique deterministic per-child basename, exclusive raw files and each command's actual path, bytes and hash. Prove the complete positive catalogue and variant path retains and authenticates every distinct stream. Never allow overwrite or omit a catalogue to pass. Preserve all failed mock attempts, independent GLM review and INT admission, with no product runtime, kill or completion credit.
