@@ -1062,3 +1062,33 @@ INT admits the exact sealed successor above under canonical754551f4's post-imple
 Grant the exclusive sequential Rust lane for the exact OLD two-body and FIXED eight-body request recorded by INT. Preserve the immutable proposed BATCH with its two FIXED bodies. The actual request explicitly extends FIXED with three affected namespace consumers and three existing justification refusal, duplicate and owner-identity controls. Remaining unrelated prior outcomes keep their finite source applicability. No HTML, layout, Native suite, mutant, hash harness, Word or final union execution is included.
 
 Every command uses pinned 1.97.1, locked and offline Cargo with jobs 2, stack 8388608 and the unique F395 target. Keep actual source26, config5, cleared flags, PATH, target and stack before and after every launch, with actual argv, exit and raw logs. Compile, setup, discovery or unqualified OLD outcomes stop dependent GREEN. Every OLD exit after application restores the entire fixed images and verifies all26 and config5. No midbatch edit or retry. Release the compiler lane after commands and restoration, before analysis and sealing. Actual individual outcomes govern later fixes and independent GLM post-implementation review. No feature completion, prepare, integration, dependency or final gate credit is granted now.
+
+## Q-S961-INT-1042, bind stage byte counts with stage hashes
+
+Register under S96.1 F-X395 from the stopped naming-policy qualification. OLD-CHECK-RESULT.json:20 records pre_source_exact false and the following field records post_source_exact false, although compiler exit is zero. GLM reported that the controller replaced expected stage hashes without replacing the corresponding expected byte counts. Correcting the controller during the same attempt did not qualify that original guard.
+
+INT adopts complete immutable OLD and FIXED source maps, including actual expected bytes and hashes for every member, selected together by stage. Preserve the stopped attempt and its original failed result. No semantic RED or GREEN credit follows from this controller failure. A corrected controller and newly admitted finite attempt are required. NextQ1043.
+
+## Q-S961-INT-1043, enforce the entire guarded qualification lifecycle
+
+Register under S96.1 F-X395 from the same attempt. RUNNER.py:96-110 captures a PRE snapshot but launches Cargo without asserting the guard, and records booleans only afterward. Its command-by-command entrypoint at lines137-152 has no whole-stage finally restoration. The failed CHECK guard was followed by LIB, catalogues and both OLD bodies, and live source was still OLD when INT stopped the attempt.
+
+INT adopts one owned sequential orchestrator that rejects failed source, configuration or environment guards before launch, stops dependent stages on failed prerequisites and restores both complete FIXED images in a finally path on every OLD-stage exit. Verify all26 and config5 after restoration and before releasing the lane. Exercise failed PRE guard and failed prerequisite paths with controlled scratch fixtures without Cargo or product-source writes before admitting another actual run. No midbatch repair or retry is allowed. NextQ1044.
+
+## Q-S961-INT-1044, bind environment receipts to the actual child environment
+
+Register under S96.1 F-X395 from RUNNER.py:55-86 versus lines98-106. The snapshot derives PATH from the parent environment and declares target and stack from the request, while the child receives a separately constructed environment. OLD-CHECK-RESULT.json reports a cmux shim as PATH first. This does not prove the actual Cargo child used that shim, since the child environment explicitly prepends the pinned toolchain.
+
+INT adopts one constructed child environment passed unchanged to both guard capture and subprocess launch. Record actual named cleared-variable observations, PATH first, target and stack from that same dictionary, and enforce every required value before launch. Preserve the earlier parent-derived receipts as earlier limited observations, without relabeling them as child observations. NextQ1045.
+
+## Q-S961-INT-1045, remove target traversal from qualification guards
+
+Register under S96.1 F-X395 from RUNNER.py:60-70. Its snapshot enumerates the target debug/deps directory and stats entries to choose a newest file, including before the fresh LIB. This is outside the source-only guard and the explicit prohibition on querying saved product artifacts. The helper comment claiming it never stats historical executables does not prevent those operations.
+
+INT adopts deleting all target traversal and artifact-stat logic from the corrected controller. Guards read only the named source26 and config5 files. Fresh compiler artifact identity may be parsed solely from the actual Cargo JSON stdout, with no filesystem query, copy, hash or direct execution of the named product artifact. Do not revisit any collected target path. Preserve the stopped ordinary logs and code as evidence. NextQ1046.
+
+## Q-S961-INT-1046, preserve failed receipts and start a separate corrected attempt
+
+Register under S96.1 F-X395 from the stopped attempt's chronology. OLD-CHECK-RESULT.json:29 dates the failed source guard at 09:06:32Z, while the same attempt's OLD-CHECK-PRE.json:276 is now dated 09:08:22Z. GLM announced a controller correction and re-verification during the same attempt, then continued to OLD-LIB and both bodies. Original failed PRE bytes are not reconstructed or claimed retained.
+
+INT adopts immutable attempts. Freeze the stopped attempt as observed and create a new directory, controller identity and actual request for any correction. Record the history and unavailable earlier snapshot honestly. Source and configuration guards also bind the admitted controller identity. Never overwrite prior PRE, POST, result or raw logs. The stopped attempt has factual compiler and body outputs but no qualification gate credit. Root custody `cbb421397b8a22c8a60090e6e18eb9876ab22d840325bdbd45160417b6108c07` preserves its observed ordinary files. Only safe FIXED restoration and source/config verification are currently authorized. NextQ1047.
