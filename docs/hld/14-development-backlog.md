@@ -15355,3 +15355,29 @@ INT adopts a new successor evidence packet authored by GLM. Preserve the current
 Register under S96.1 F-X398 from the same independent GLM pass2 N2 at runtime HANDOVER.md:23. The generic canonical522b24ca ruling did not itself contain the literal two-package extension. The actual authorized request is `.claude/scratch/S96.1-GLM-B-Q1032-qualification-task1-20261125.md`, section 2, admitted as input `msg_214c67e36001LPqb47jxjrrXhx` at 2026-11-25T22:14:42.506403Z.
 
 INT records that request explicitly here: pinned cargo clippy -p rdocx -p rdocx-oxml --all-targets --all-features --locked --offline --jobs 2 -- -D warnings. This extends the prospective Native-only BATCH and retains the required changed-crate scope. The actual request authorized the existing successful execution, not a retrospective new run. GLM's new successor corrects the attribution without rewriting the old packet. Independent GLM affected review checks it with Q1033. Exact candidate adoption, full GLM working microscope, meaningful compiled mutants, scoped completion and final union remain pending. NextQ1035.
+
+## Q-S961-INT-1035, distinguish recipe semantics from cosmetic description changes
+
+Register under S96.1 F-X398 from independent GLM seven-recipe review pass1 N1, report `5f3a3b33986f9749a30f00d813982825266eed76e63ef007d10e65e2a6049c1e`. Recipe packet HANDOVER.md:15 incorrectly calls all six wrong-behavior descriptions unchanged, although M01 and M04 remove stale digit artifacts. Actual literals, reconstructed variants and assertions are unchanged.
+
+INT adopts the review's recommendation to treat RECIPES.json as authoritative. This canonical correction supersedes only the unchanged-prose claim: M01 and M04 descriptions have cosmetic wording changes with identical semantics. All exact literals, hashes, diffs and guards in sealed packet `6c660c0453e42b6c868165a1673fe8fb0832e295777bff530390cdc300f53f94` remain authoritative and unchanged. Preserve the sealed packet and ended review. Independent GLM review consumes this correction with the later implementation review, without redoing unaffected equations or executing mutants for prose. NextQ1036.
+
+## Q-S961-INT-1036, retain the conservative three-string M07 kill bound
+
+Register under S96.1 F-X398 from the same review N2, citing M07 RECIPES.json discriminating_assertion, MUTANT-NOTES.md:15 and good-comparison.rs:28809,28813,28830. The recipe lists three selected semantic failure strings, while the notes describe collected failures generally and the body has three further reachable observation errors.
+
+INT confirms the narrower three-string recipe bound as intended, following the review's conservative option. For M07, kill credit requires successful compilation, exact positive catalogue, admitted real contexts and Earlier controls, plus an actual listed semantic failure. Other errors, including the additional overflow or missing-scalar-role observations, receive no kill credit and retain their first frontier for classification. This canonical correction supersedes the broader notes wording without modifying source, oracle literals or sealed evidence. No unrun failure is credited. Independent GLM review confirms this disposition before any campaign. NextQ1037.
+
+## Q-S961-INT-1037, correct the runtime successor copied-member count
+
+Register under S96.1 F-X398 from INT custody validation of runtime successor HANDOVER.md:23. It says 21 other copied members are unchanged, while the authenticated manifest has 24 members and comparison against its 23-member predecessor proves 22 unchanged ordinary members, one replacement HANDOVER and one additional provenance record. All 24 hashes match and no receipt differs.
+
+INT adopts this explicit canonical erratum: the unchanged copied-member count is 22. Preserve sealed successor `f9e19c8b5bb7e1b3865620093da323b8953d506972760b290773739bb10a8b86` and original `8a1877f3f5d490864bc10b81cbd285aa86080d3dd3aa72d9a9b48e0dac4be371` without resealing. The existing Root observation records the actual 22 comparisons. Independent GLM affected evidence review consumes this erratum, Q1033 and Q1034 together. No source change, historical reconstruction, status change or repeated qualification follows. NextQ1038.
+
+## Q-S961-INT-1038, pass the actual prose gate before recording the review
+
+Register under S96.1 F-X398 from the canonical staged prose gate. The ended seven-recipe report at line25 contains a prose semicolon, despite its completion message claiming zero prose violations. Actual scripts/prose_check.py --staged rejected it, so no commit was made. This is a review-record qualification finding, not a product defect or mutant result.
+
+INT adopts a minimal GLM-authored prose correction before the first tracked commit. Preserve the complete original ended report bytes and hash in durable custody first, then correct only the semicolon to a full stop in the canonical report and retain explicit before/after provenance. Findings, citations, counts and semantic review scope stay identical. Run the canonical prose checker on the explicit report path and record its actual exit and output. Root then repeats the staged gate. Update dependent pre-commit hash references to the corrected report, while retaining the original hash as historical identity. No code audit or product test is repeated for punctuation. NextQ1039.
+
+Q1038 qualification receipt: GLM A preserved original report `b32033c30fddbe1969b967450f4466e40b52f4977327f485c8d746e7ac085c2f` in `.claude/scratch/F-X398-recipes-pass1-prose-custody-20261126/`. The only canonical report change is the sentence punctuation and capitalization, yielding `5f3a3b33986f9749a30f00d813982825266eed76e63ef007d10e65e2a6049c1e`. Findings and assertions are unchanged. Root verified the complete byte transformation. The corrected report identity governs Q1035 and Q1036, with the original hash retained as historical evidence.
