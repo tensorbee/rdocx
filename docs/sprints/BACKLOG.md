@@ -6433,3 +6433,115 @@ INT adopts a minimal GLM-authored report correction before its first canonical w
 Register under S96.1 F-X395 from the preserved unwritten `.claude/scratch/F-X395-controller-review-proposed1-20261126.md`. F1 at line34 overlooks the fresh FIXED source guard at CONTROLLER.py:545 and overstates the consequence of the missing restoration-result gate. F5 at line66 wrongly offers optional acceptance of selector-level RED admission despite Q1043's required semantic frontier. F6 at line72 and N6 at line104 understate required staging and final-record failure handling. Line122 reports ten findings although its listed categories contain twelve. F4, N1 and N5 describe unsupported call paths or hypothetical literals without a current contract failure.
 
 INT adopts a minimal GLM-authored report correction before its first canonical write. Preserve the actual restoration-state transition finding while acknowledging the downstream source guard. Require semantic assertion and admitted-premise evidence before FIXED, atomic known-image staging for interruption handling, and a truthful final result on FIXED-stage exceptions. Remove unsupported speculative findings, correct classifications and counts, and describe executable process-query absence without claiming those words never occur in comments. No code fix occurs inside the review. Preserve the complete original draft, actual eleven passing mock fixtures, and the unrun real OLD2/FIXED8 debt. Corrected source findings will be registered from the ended report and assigned separately. No formal status change. NextQ1058.
+
+## Q-S961-INT-1058, F-X398 controller D1
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:18`, positive catalogue count is unsatisfiable under --list. The cited review carries the original source coordinates and consequence. INT adopts: Derive a positive exact catalogue from actual libtest --list output and exit zero, retaining the raw output. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1059, F-X398 controller D2
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:22`, fixture harness leaks attempts into the real worker tree. The cited review carries the original source coordinates and consequence. INT adopts: Isolate every fixture attempt under its own fixture tree, including CTRL_DIR. Never create fixture attempts in the live worker. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1060, F-X398 controller D3
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:26`, NameError on __file__ makes every exec'd fixture run crash before any receipt. The cited review carries the original source coordinates and consequence. INT adopts: Bind the module filename explicitly for fixtures and preserve a truthful controller SHA without an unguarded __file__ crash. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1061, F-X398 controller D4
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:30`, the mock cargo is unreachable from controller argv. The cited review carries the original source coordinates and consequence. INT adopts: Use a real executable mock shim or injected mock launcher preserving controller argv, with no real Cargo execution. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1062, F-X398 controller D5
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:34`, fixture 4 is broken code and its assertion is inverted relative to the design. The cited review carries the original source coordinates and consequence. INT adopts: Replace the broken directory open and inverted absence assertion with a discriminating environment absence and fail-closed test. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1063, F-X398 controller D6
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:38`, attempt reuse refusal produces no observable receipt. The cited review carries the original source coordinates and consequence. INT adopts: Prove exclusive attempt refusal without reading a nonexistent receipt or overwriting the existing attempt. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1064, F-X398 controller D7
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:42`, an interrupt restores the source but loses the entire receipt. The cited review carries the original source coordinates and consequence. INT adopts: Handle interruption explicitly, restore known GOOD bytes and seal the actual interrupted receipt before nonzero exit. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1065, F-X398 controller D8
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:46`, per-child source and config joins are incomplete. The cited review carries the original source coordinates and consequence. INT adopts: Guard full source13 and config5 before and after every child. Persist each full expected and observed SHA and byte operand, including failures. Stop dependents on failed joins. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1066, F-X398 controller S1
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:52`, unreachable variant branch in the start guard. The cited review carries the original source coordinates and consequence. INT adopts: Collapse the start guard to its actual GOOD-only contract and remove the dead variant continuation branch. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1067, F-X398 controller S2
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:56`, dead loop in parse_catalogue. The cited review carries the original source coordinates and consequence. INT adopts: Remove the dead catalogue parser loop as part of the actual catalogue correction. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1068, F-X398 controller S3
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:60`, expected map built then discarded. The cited review carries the original source coordinates and consequence. INT adopts: Remove the unused expected map or retain it as the actual immutable receipt expectation. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1069, F-X398 controller S4
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:64`, fixture coverage misses the variant-phase failure paths. The cited review carries the original source coordinates and consequence. INT adopts: Add meaningful pure fixtures for variant LIB failure, variant zero catalogue and interrupt restoration. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1070, F-X398 controller S5
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:68`, packet authentication is vacuous in fixtures. The cited review carries the original source coordinates and consequence. INT adopts: Authenticate a nonempty fixture packet and prove a changed packet member blocks launch. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1071, F-X398 controller N1
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:74`, unused import. The cited review carries the original source coordinates and consequence. INT adopts: Remove the unused shutil import. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1072, F-X398 controller N2
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:78`, tautological argv assertion. The cited review carries the original source coordinates and consequence. INT adopts: Replace the tautological stored-argv comparison with an independent mock-launcher observation where needed. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1073, F-X398 controller N3
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-1.md:82`, M7 oracle observation reads stdout only. The cited review carries the original source coordinates and consequence. INT adopts: Observe the same three M7 strings across stdout and stderr, preserving the existing oracle and prerequisites without widening or automatic kill credit. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1074, F-X395 controller F1
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:34`, A false restoration verdict does not stop the FIXED phase. The cited review carries the original source coordinates and consequence. INT adopts: Refuse FIXED after a false restoration verdict even if a later fresh guard might succeed, and preserve the stopped frontier. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1075, F-X395 controller F2
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:42`, Requested stage-map identities are never verified. The cited review carries the original source coordinates and consequence. INT adopts: Authenticate every requested stage-map file against its pinned SHA before trusting any guard operands. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1076, F-X395 controller F3
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:50`, POST guard results are recorded but never enforced. The cited review carries the original source coordinates and consequence. INT adopts: Enforce POST source and config failures as qualification failures and stop dependents while retaining raw evidence. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1077, F-X395 controller F4
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:58`, A FIXED-stage exception loses the RESULT record of an immutable attempt. The cited review carries the original source coordinates and consequence. INT adopts: Write the immutable final RESULT and truthful accounting even on a FIXED-stage exception. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1078, F-X395 controller F5
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:64`, Semantic RED admission accepts selector name plus exit 101 alone, and admits a panic inside the exact selector. The cited review carries the original source coordinates and consequence. INT adopts: Require the actual source-backed semantic assertion and admitted-premise failure frontier for each OLD selector. Refuse a generic panic within the same selector. No optional INT waiver. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1079, F-X395 controller F6
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:71`, In-place staging can leave a variable file in unknown bytes, breaking the required every-exit restoration. The cited review carries the original source coordinates and consequence. INT adopts: Stage known whole images in a verified temporary sibling and atomically replace the live path. Preserve unknown bytes and make controller interruptions restorable. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1080, F-X395 controller F7
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:80`, No test covers a post-guard mutation or a finally-path restoration failure. The cited review carries the original source coordinates and consequence. INT adopts: Add discriminating pure fixtures for exit-zero POST drift, finally restoration failure and the false restoration phase gate. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1081, F-X395 controller F8
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:85`, No test covers a panic inside the exact selector or assertion-premises admission. The cited review carries the original source coordinates and consequence. INT adopts: Add same-selector generic-panic refusal and source-premise semantic RED admission fixtures. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1082, F-X395 controller F9
+
+Register under S96.1 F-X395 from `.claude/reviews/F-X395-naming-controller-glm-pass-1.md:92`, MockResult is dead code in the controller file. The cited review carries the original source coordinates and consequence. INT adopts: Remove the unused MockResult declaration. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1083, F-X398 controller D1
+
+Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pass-1.md:5`, fixtures delete retained evidence. The cited review carries the original source coordinates and consequence. INT adopts: Exclusively create unique retained fixture sandboxes. Never delete earlier fixture evidence or clean directories outside the approved scope. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1084, F-X398 controller D2
+
+Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pass-1.md:9`, does not bind the admitted recipe manifest identity. The cited review carries the original source coordinates and consequence. INT adopts: Bind the exact admitted recipes3 manifest SHA before consuming packet maps and prove stale manifest refusal with pure fixtures. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
+
+## Q-S961-INT-1085, F-X395 controller D3
+
+Register under S96.1 F-X395 from `.claude/reviews/S96.1-INT-controller-final-pass-1.md:13`, main reports success after a stopped batch. The cited review carries the original source coordinates and consequence. INT adopts: Return zero only for qualified OLD2 and FIXED8 with verified restoration and no active owned commands. Record failures and return nonzero, with pure main-entry fixtures. Preserve the ended review and frozen predecessor artifacts. GLM implements separately, then an independent GLM reviews to zero defects, zero smells and zero nitpicks before the INT final pass. No real product execution, completion or dependency credit follows this registration.
