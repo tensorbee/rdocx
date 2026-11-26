@@ -731,3 +731,23 @@ Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pas
 ## Q-S961-INT-1087, F-X398 unique raw streams for every child
 
 Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pass-3.md:7`. Frozen controller.py:313 calls all seven GOOD catalogues with step2 and no selector, while :146 to :150 reuse and overwrite the same raw stream paths. Successor2 exclusive writes expose the same collision as an actual mock FileExistsError. INT adopts one unique deterministic per-child basename, exclusive raw files and each command's actual path, bytes and hash. Prove the complete positive catalogue and variant path retains and authenticates every distinct stream. Never allow overwrite or omit a catalogue to pass. Preserve all failed mock attempts, independent GLM review and INT admission, with no product runtime, kill or completion credit.
+
+
+## Q-S961-INT-1092, F-X398 controller pass2 N1
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-2.md:72`, An interrupt inside restoration bypasses receipt sealing. INT adopts: Catch an interruption within restoration, preserve the actual first cause, retain the partial operands and seal an explicit failed or unknown restoration state. Add a discriminating pure restoration-window interruption fixture. Never claim successful restoration from a partial attempt. Preserve the ended independent report, INT report and sealed17member predecessor. GLM repairs a new successor3 scratch packet, then independent GLM review and INT re-review repeat to zero defects, zero smells and zero nitpicks. Actual seven GOOD bodies, variants, semantic classification, scoped completion, integration and final acceptance remain pending. No product execution or kill credit follows this registration.
+
+
+## Q-S961-INT-1093, F-X398 controller pass2 N2
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-2.md:76`, A stale fixed apply temporary file blocks later attempts. INT adopts: Use a unique exclusive staging name scoped to the full exclusive attempt identity. Preserve stale files as evidence and keep atomic replacement. Prove a retained prior staging file cannot block a later independent attempt without deleting it. Preserve the ended independent report, INT report and sealed17member predecessor. GLM repairs a new successor3 scratch packet, then independent GLM review and INT re-review repeat to zero defects, zero smells and zero nitpicks. Actual seven GOOD bodies, variants, semantic classification, scoped completion, integration and final acceptance remain pending. No product execution or kill credit follows this registration.
+
+
+## Q-S961-INT-1094, F-X398 controller pass2 N3
+
+Register under S96.1 F-X398 from `.claude/reviews/F-X398-mutant-controller-glm-pass-2.md:80`, Seven fixtures configure the mock launcher twice. INT adopts: Pass the required launcher parameters into the existing success fixture helper and configure each launcher once. Preserve each deciding failure or observation and the complete positive path. Preserve the ended independent report, INT report and sealed17member predecessor. GLM repairs a new successor3 scratch packet, then independent GLM review and INT re-review repeat to zero defects, zero smells and zero nitpicks. Actual seven GOOD bodies, variants, semantic classification, scoped completion, integration and final acceptance remain pending. No product execution or kill credit follows this registration.
+
+
+## Q-S961-INT-1095, F-X398 interrupted launched child evidence
+
+Register under S96.1 F-X398 from `.claude/reviews/S96.1-INT-controller-final-pass-4.md:7`, A genuinely started interrupted child loses its command record and raw streams. INT adopts: Register the intended command and exclusive raw stream files before launch, retain its actual owned handle and waited outcome, and finalize accounting and both stream identities on normal and exceptional exits before propagating the original interruption. Distinguish launch refusal from started interruption, with a meaningful pure fixture after the mock child actually starts. Preserve per-child joins and whole source restoration. Never query unrelated processes. Preserve the ended independent report, INT report and sealed17member predecessor. GLM repairs a new successor3 scratch packet, then independent GLM review and INT re-review repeat to zero defects, zero smells and zero nitpicks. Actual seven GOOD bodies, variants, semantic classification, scoped completion, integration and final acceptance remain pending. No product execution or kill credit follows this registration.
