@@ -7210,3 +7210,28 @@ Register under S96.1 F-X398 from the Root rebound launcher preflight at S96.1-F3
 ## Q-S961-INT-1109, F-X395 collapsible constructor condition
 
 Register under S96.1 F-X395 from actual four-crate strict Clippy session37466, exit101. Lower document.rs:4567 nests the existing optional owner lookup below the empty Word-jc constructor condition, earning clippy::collapsible_if under denied warnings. All source26/config7 guards remain exact, and no mutation ran. INT adopts collapsing only that nested if-let into the same short-circuit condition, preserving exact owner lookup order, lexical body, errors and Source authority. Do not allow the lint, change the predicate, or introduce a helper. Obtain an independent bounded source review and affected formatter/strict-lint qualification. Rebind the unused ten-variant metadata maps to the exact new document hash while preserving all fault images, selectors and prior applicable semantic evidence. No runtime defect, feature completion or final acceptance is inferred from this lint finding.
+
+
+## Q-S961-INT-1110, F-X395 known child after launch bookkeeping
+
+Register under S96.1 F-X395. Independent post-lint/runner pass1 D1 cites sealed RUNNER.py:112-120, :150 and :198. Popen can return an actual child before record.update is interrupted, but the launch exception treats that known child as unknown and skips its owned waits. INT adopts distinguishing a genuinely missing handle from a returned child, retaining and settling the actual child before known-image restoration while preserving the first interruption. Add a bounded post-return/pre-update discriminator. No new framework or native mutation is authorized before a clean successor review. Preserve the immutable failed evidence and existing final gate debt. No formal feature status or completion changes.
+
+
+## Q-S961-INT-1111, F-X395 redundant field index borrows
+
+Register under S96.1 F-X395. Actual strict Clippy session74091 exits101 and reports needless_borrow at engine.rs:13334 and :13679. INT adopts passing the existing field_indices reference directly at both calls, preserving its identity, borrow and arguments. Do not change the map or scope. Qualify through the affected strict gate and bounded source review. Preserve the immutable failed evidence and existing final gate debt. No formal feature status or completion changes.
+
+
+## Q-S961-INT-1112, F-X395 redundant final joined reborrow
+
+Register under S96.1 F-X395. The same actual strict gate reports needless_option_as_deref at engine.rs:14500. INT adopts passing the existing final-use joined option directly, preserving its actual mutable receiver and layout context. Verify there is no later use or changed authority, and retain all joined-owner semantic obligations. Preserve the immutable failed evidence and existing final gate debt. No formal feature status or completion changes.
+
+
+## Q-S961-INT-1113, F-X395 test refusal result idiom
+
+Register under S96.1 F-X395. The same actual strict gate reports err_expect at lower document.rs:35010. INT adopts an equivalent direct expected-error assertion or explicit Result match if the success type lacks Debug. Preserve the exact expected refusal and following error assertions, without adding a trait, weakening a predicate or changing the fixture. Preserve the immutable failed evidence and existing final gate debt. No formal feature status or completion changes.
+
+
+## Q-S961-INT-1114, F-X395 literal-only fixture allocation
+
+Register under S96.1 F-X395. The same actual strict gate reports useless_format at lower text.rs:54703. INT adopts a direct owned String from the identical raw XML literal. Preserve every fixture byte and assertion. No production change or test reduction follows from this formatting-only allocation correction. Preserve the immutable failed evidence and existing final gate debt. No formal feature status or completion changes.
