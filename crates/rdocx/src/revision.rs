@@ -3139,6 +3139,194 @@ impl<'a> XmlTree<'a> {
         None
     }
 
+    /// A terminal whole-paragraph replacement contributes no observed leaf.
+    /// Retain preceding source observations without admitting an in-chain map.
+    fn observed_terminal_pair_without_leaves(
+        &self,
+        parent: usize,
+        child_slot: usize,
+        state: &RenderState<'_>,
+    ) -> Option<[usize; 2]> {
+        if !matches!(state.resolution, Resolution::Accept)
+            || !matches!(state.scope, RevisionScope::Ids(_))
+            || state.discarded
+        {
+            return None;
+        }
+        let container = self.elements.get(parent)?;
+        if !container.word || !container.modeled || !self.semantic_element(parent) {
+            return None;
+        }
+        match container.local.as_str() {
+            "body" => {}
+            "sdtContent" => {
+                let mut context = parent;
+                loop {
+                    let content = self.elements.get(context)?;
+                    if !content.word
+                        || content.local != "sdtContent"
+                        || !content.modeled
+                        || !self.semantic_element(context)
+                    {
+                        return None;
+                    }
+                    let control = self.elements.get(content.parent?)?;
+                    if !control.word || control.local != "sdt" || !control.modeled {
+                        return None;
+                    }
+                    let outer = control.parent?;
+                    let owner = self.elements.get(outer)?;
+                    if !owner.word || !owner.modeled || !self.semantic_element(outer) {
+                        return None;
+                    }
+                    match owner.local.as_str() {
+                        "body" | "tc" | "hdr" | "ftr" | "footnote" | "endnote" | "comment" => break,
+                        "sdtContent" => context = outer,
+                        _ => return None,
+                    }
+                }
+            }
+            _ => return None,
+        }
+        let first = *container.children.get(child_slot)?;
+        let second = *container.children.get(child_slot.checked_add(1)?)?;
+        let trailing = container.children.get(child_slot.checked_add(2)?..)?;
+        if !trailing.is_empty()
+            && !(container.local == "body"
+                && trailing.len() == 1
+                && self.elements[trailing[0]].word
+                && self.elements[trailing[0]].local == "sectPr"
+                && self.elements[trailing[0]].modeled)
+        {
+            return None;
+        }
+        for index in [first, second] {
+            let paragraph = self.elements.get(index)?;
+            if paragraph.parent != Some(parent)
+                || !paragraph.word
+                || paragraph.local != "p"
+                || !paragraph.modeled
+                || !self.semantic_element(index)
+            {
+                return None;
+            }
+            let properties = paragraph
+                .children
+                .iter()
+                .copied()
+                .filter(|child| self.elements[*child].word && self.elements[*child].local == "pPr")
+                .collect::<Vec<_>>();
+            if properties.len() > 1
+                || properties
+                    .first()
+                    .is_some_and(|property| paragraph.children.first() != Some(property))
+            {
+                return None;
+            }
+            let mut pending = vec![index];
+            while let Some(current) = pending.pop() {
+                let element = self.elements.get(current)?;
+                if !element.word {
+                    return None;
+                }
+                if element.empty {
+                    continue;
+                }
+                if matches!(element.local.as_str(), "t" | "delText")
+                    && element.children.is_empty()
+                    && element.parent.is_some_and(|parent| {
+                        self.elements[parent].word && self.elements[parent].local == "r"
+                    })
+                {
+                    continue;
+                }
+                let mut cursor = element.open_end;
+                for &child in &element.children {
+                    let next = self.elements.get(child)?;
+                    if !self
+                        .source
+                        .get(cursor..next.start)?
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                    {
+                        return None;
+                    }
+                    cursor = next.end;
+                    pending.push(child);
+                }
+                if !self
+                    .source
+                    .get(cursor..element.close_start)?
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                {
+                    return None;
+                }
+            }
+        }
+        let marks = self.paragraph_markers(first, state);
+        if !marks.iter().any(|mark| {
+            self.elements[*mark]
+                .revision
+                .as_ref()
+                .is_some_and(|r| r.kind == RevisionKind::Insertion)
+        }) || !marks.iter().any(|mark| {
+            self.elements[*mark]
+                .revision
+                .as_ref()
+                .is_some_and(|r| r.kind == RevisionKind::Deletion)
+        }) || self.paragraph_mark_removes(second, state)
+        {
+            return None;
+        }
+        let left = self.elements.get(first)?;
+        let right = self.elements.get(second)?;
+        if !self
+            .source
+            .get(left.end..right.start)?
+            .iter()
+            .all(u8::is_ascii_whitespace)
+        {
+            return None;
+        }
+        let end = trailing
+            .first()
+            .map_or(container.close_start, |index| self.elements[*index].start);
+        if !self
+            .source
+            .get(right.end..end)?
+            .iter()
+            .all(u8::is_ascii_whitespace)
+        {
+            return None;
+        }
+        if let Some(&section) = trailing.first()
+            && !self
+                .source
+                .get(self.elements[section].end..container.close_start)?
+                .iter()
+                .all(u8::is_ascii_whitespace)
+        {
+            return None;
+        }
+        for &index in &state.leaf_elements {
+            let leaf = self.elements.get(index)?;
+            let run = self.elements.get(leaf.parent?)?;
+            if !leaf.word
+                || !matches!(leaf.local.as_str(), "t" | "delText")
+                || !leaf.children.is_empty()
+                || !run.word
+                || run.local != "r"
+                || !run.modeled
+                || !self.semantic_element(index)
+                || leaf.start < right.end && leaf.end > left.start
+            {
+                return None;
+            }
+        }
+        Some([first, second])
+    }
+
     fn render_inner_with_namespaces(
         &self,
         index: usize,
@@ -3163,6 +3351,10 @@ impl<'a> XmlTree<'a> {
                 if !state.leaf_elements.is_empty() {
                     let paragraphs = self
                         .observed_cell_merge_chain(index, child_index, state)
+                        .or_else(|| {
+                            self.observed_terminal_pair_without_leaves(index, child_index, state)
+                                .map(Vec::from)
+                        })
                         .ok_or_else(|| {
                             Error::Other(
                                 "comparison leaf transport does not admit paragraph merging".into(),

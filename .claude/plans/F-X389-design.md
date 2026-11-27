@@ -6,7 +6,7 @@
 **Depends on**: F-X388
 **Test gate**: regression
 
-Approved sole design after actual independent full contract pass2 and prior INT adoption of the independently reviewed F388 LOCAL provider amendment. The formal F389-to-F388 LOCAL edge is registered. Provider implementation/completion, Source grants and runtime results remain pending. The global draft gate still blocks new claims.
+Approved sole design with the implemented F388 LOCAL provider consumed before claim. F389 implementation, scoped local checks and independent microscope pass2 are now locally ready for sprint-final-acceptance preparation. Final integrated public, native Word, schema, hash, compatibility and sprint acceptance remain pending. Historical design and failed runtime epochs below remain attributed to their original source.
 
 ## Problem
 
@@ -161,11 +161,11 @@ No public API, numeric field, unit, None/empty conversion, model collection life
 
 ## Dependency readiness
 
-F388 is approved and unclaimed, with implementation and the global draft gate still pending. It is not LOCAL completed. INT has adopted the independently reviewed genuine provider LOCAL gate and registered F389-to-F388 in the existing HLD/sprint/run records. The active provider contract SHA256 isdcd3783944f7bdab532e32d9b84982face51f0d11045cafced75dc23255706d4. The amendment adds no unused product callback/parameter for F389. Actual implemented, verified and integrated provider LOCAL completion is required before any F389 claim. F389 owns the extraction above after consuming that implemented provider.
+F388 is implemented and integrated at9d6c70db with genuine LOCAL checkpointb43cdc9695aedf701938f2e7bb0c13fdc4a1df72. Both are ancestors of recorded F389 claimBase6f72c740ac5de9fa6714120cdcdc3d75c60e660f. Its source-qualified emitter and retained leaf mappings were consumed before implementation. Provider plan approval was not used as completion. The following requirements describe the approved provider contract and remain binding, with final acceptance debt distinct from the actually passed local prefix.
 
 Required F388 LOCAL gate: implement ALL five named provider HLD impact files before local scoped verification, structured preparation and the integrated dependency-prefix checkpoint. The exact files are docs/hld/03-architecture.md, 04-opc-and-packaging.md, 10-bindings-spec.md, 12-testing-strategy.md and 14-development-backlog.md. Retain all original F388 local obligations, including actual source-qualified local A1-A9 native cases, including its D01-D07/X/R structural destinations, exact legacy/error route, correct lower root carrier classification, significant-gap/raw/anchor/field refusals with package atomicity, real nonempty L0/L01/L02 cell leaf mappings and restricted observer bounds, both pending/resolved save/reopen and actual subsequent comparison emptiness. Meaningful provider mutants, independent microscope 0 defects/0 smells/0 nitpicks and F388-bound scoped verification must pass. A structured prepared handoff must retain source/build/actual wait receipts and all final debt, and its integrated source must be an ancestor of F389's claimed Base. Root may use only an approved genuine LOCAL dependency-prefix checkpoint under WORKFLOW, not plan approval or oracle-only future promises.
 
-The actual provider HLD impact is local work and is not deferred. Final F388 publish/native/installed/schema/hash/resource/seven-sample/Word16.115 qualification and final AS_BUILT/SPRINT_TRACKER completion ledgers remain due under the unchanged sprint union. A local prefix does not discharge or prematurely write those ledgers. A provider LOCAL completion must not delete F389/F390 cross-story 13-pair debt. F293/F375 row/cell-vector rules and F348 anchor semantics are preserved without a fabricated completed dependency. No provider implementation or started consumer is claimed now.
+The actual provider HLD impact is local work and is not deferred. Final F388 publish/native/installed/schema/hash/resource/seven-sample/Word16.115 qualification and final AS_BUILT/SPRINT_TRACKER completion ledgers remain due under the unchanged sprint union. A local prefix does not discharge or prematurely write those ledgers. A provider LOCAL completion must not delete F389/F390 cross-story 13-pair debt. F293/F375 row/cell-vector rules and F348 anchor semantics are preserved without a fabricated completed dependency. This historical design boundary supplied no provider implementation or started consumer. The current implemented provider and claimed consumer are recorded above.
 
 ## Approved genuine LOCAL provider gate for F390
 
@@ -283,16 +283,19 @@ Expected unchanged for all49 existing entries. This new domain repairs formerly 
 
 ## Implementation checklist
 
-- [x] Independent F388 LOCAL-gate amendment adopted and genuine provider edge registered. Actual provider completion remains pending.
+- [x] Independent F388 LOCAL-gate amendment adopted, actual provider prefix completed and genuine edge consumed before claim.
 - [x] Actual independent full contract pass2 is clean and INT design approval is recorded.
-- [ ] Consume actually completed/integrated F388 provider with exact source applicability before implementation.
-- [ ] Freeze old-source actual results and literal pending/source/graph/property expectations.
-- [ ] Add restricted final-pair admission without broad donor/Field/marker relaxations.
-- [ ] Reuse then-implemented F388 cell emitter through F389-owned extraction, actual optional borrowed pair handoff and per-entry shell finalization before assembly/proof/root publication.
-- [ ] Prove zero-prefix mark sequence, all directions/placements/forms and exact revision membership.
-- [ ] Implement only the bounded no-in-chain-leaf body/block observer exception, retain all ordinary/Reject/raw guards.
-- [ ] Run meaningful local GREEN/mutants and independent microscope/scoped gates, update exact HLD list.
-- [ ] Preserve all13/provider/native/public/resource/harness final debts through prepare/integrate.
+- [x] Consume actually completed/integrated F388 provider with exact source applicability before implementation.
+- [x] Freeze old-source actual results and literal pending/source/graph/property expectations.
+- [x] Add restricted final-pair admission without broad donor/Field/marker relaxations.
+- [x] Reuse then-implemented F388 cell emitter through F389-owned extraction, actual optional borrowed pair handoff and per-entry shell finalization before assembly/proof/root publication.
+- [x] Prove zero-prefix mark sequence, all directions/placements/forms and exact revision membership.
+- [x] Implement only the bounded no-in-chain-leaf body/block observer exception, retain all ordinary/Reject/raw guards.
+- [x] Run meaningful local GREEN/mutants and independent microscope/scoped gates, update exact HLD list.
+- [x] Preserve all13/provider/native/public/resource/harness final debts through prepare/integrate.
+- [ ] Final integrated installed Python3.9/3.12, CLI, typing/stubs, all13 union, schema and Word16.115 acceptance.
+- [ ] Final integrated hash49/seven samples, WASM, package/rustdoc, F286 NativeAll/PythonAll/RSS/timing, three-host SemVer/F321, hosted CI, /verify --full and /sprint-review.
+- [ ] Root integration and actual integrated LOCAL dependency-prefix recording before F390 claim.
 
 ## Open questions
 
@@ -300,12 +303,12 @@ Q-S961-INT-196 is registered by Root for the source-supported body/block-control
 
 Q-S961-INT-198 adopts the explicit actual optional borrowed cell pair handoff, with existing F388 None unchanged and per-entry source restoration before assembly/proof/root shifts. Q-S961-INT-199 requires all five provider HLD updates before local scoped/prepared/integrated-prefix evidence. Root registered both at metadata commit3c83112e after independent full pass1. Actual independent full pass2 closes their contract remediation with zero defects, smells and nitpicks.
 
-No new user product question is required under standing INT adoption rulings. The selected mechanism and missing test directions are concrete engineering recommendations. The provider-contract approval blocker is closed by actual independent review, INT adoption and formal F389-to-F388 registration. Actual provider implementation and LOCAL completion remain start blockers. Approval is not provider implementation completion. Exact current provider inputs, source typing and all local/runtime/native outcomes remain unperformed. Any actual unsupported mandatory case or source contradiction returns to INT as a registered finding, not a waived test or broader implicit mechanism.
+No new user product question is required under standing INT adoption rulings. The selected mechanism and missing test directions are concrete engineering recommendations. The provider-contract approval blocker is closed by actual independent review, INT adoption and formal F389-to-F388 registration. The actually integrated F388 LOCAL provider was consumed before claim. F389 current source typing, local runtime controls and scoped checks now pass as recorded below. Approval itself never supplied provider completion. Final public/native outcomes remain unperformed. Any actual unsupported mandatory case or source contradiction returns to INT as a registered finding, not a waived test or broader implicit mechanism.
 
 
 ## INT approval
 
-Approved under the standing adopt-INT-recommendation ruling after actual independent full pass2 report17570a5dd44c1c73b2dae16acc29b979a82e1fdcaf249e1392ea84056f0268fc, assessed draftc16018e022d27ed59a576417fee4d1d8d239ecc8f99149b53902b12580e6958f. The same actual reviewer separately returned0defects,0smells,0nitpicks for private F388 LOCAL proposal610141bd against approved base2979cede. INT read the entire F389 contract, the new provider gate and completed report, then adopted the provider contract before this dependent approval. Q198/Q199 are closed as contracts. No Source application, product implementation, LOCAL completion, runtime/native result or final qualification is inferred. The story is approved and unclaimed, blocked from implementation by actual F388 completion and the global draft gate.
+Approved under the standing adopt-INT-recommendation ruling after actual independent full pass2 report17570a5dd44c1c73b2dae16acc29b979a82e1fdcaf249e1392ea84056f0268fc, assessed draftc16018e022d27ed59a576417fee4d1d8d239ecc8f99149b53902b12580e6958f. The same actual reviewer separately returned0defects,0smells,0nitpicks for private F388 LOCAL proposal610141bd against approved base2979cede. INT read the entire F389 contract, the new provider gate and completed report, then adopted the provider contract before this dependent approval. Q198/Q199 are closed as contracts. No Source application, product implementation, LOCAL completion, runtime/native result or final qualification is inferred. At that historical approval epoch the story was unclaimed and blocked by actual F388 completion and the then-applicable global draft gate. Current implementation readiness is recorded separately below.
 
 
 ## Current integrated provider readiness, 2026-11-25
@@ -596,3 +599,14 @@ Name the existing concrete test outcome type locally or use an equally small typ
 Register this S96.1 local verification finding under F-X389 from the same actual scoped Clippy attempt. single_range_in_vec_init reports the one-element Range slices at comparison.rs:49153 and :49225. Both are observer-control arguments and must remain one qualified range rather than a sequence of integer offsets.
 
 Use an explicit singleton slice of the same actual Range, such as the standard slice::from_ref form, without collecting integer indices, changing bounds, weakening assertions or suppressing the lint. Preserve source owner/scope, actual inside and preceding ranges, refusal and positive predicates. Freeze both lint corrections together for independent affected assessment, run only invalidated local checks and retain full microscope/scoped/integration and final gates. These findings supply no new product admission or runtime policy.
+
+
+## Current local delivery readiness, 2026-11-27
+
+Recorded claimBase6f72c740 is preserved. F388 integration9d6c70db and LOCALb43cdc96 are actual ancestors. F395 adoption contributes23 already-canonical exact provider carriers. The eight F389-owned paths are this sole plan, comparison.rs, revision.rs and HLD03/04/10/12/14. Provider carriers are provenance composition, not23new F389 changes. Newer canonical HLD and registry material must survive integration.
+
+Actual old-source baseline72 fails semantically at its identified run2 source. Current BASIC72, ALIAS18, complete-field, structural custody, literal owner/graph/property, held/selector, error competition, ignore and observer controls are source-bound local GREEN. Native17 sealed54-member result manifest4322d7512705b97977e0b19f52160d0985ffce9c617156b1dd107da3b2a249a8 records actual freshLIB, nested/typed structural body, observer body and strict scoped Clippy, all4waited0 at currentcomparison4bed3ced/revision57bb. Global fmt check, prose and generated-adapter drift checks pass. This is /verify --scoped F-X389 local readiness, not full sprint verification.
+
+Independent full microscopepass1 SHA81a6640a classified all14 original actual mutations as meaningful semantic differences and found only Q1135/Q1136 local lint issues. Independent microscopepass2 SHA2f3e6027 reports0defects/0smells/0nitpicks and confirms repaired source plus applicability of the14 observations. M08 proves exact first-error ordering only. M09 proves both raw Results changing from actual baseline Err to Ok under its original isolated model-extra operator after all16premises and both plain lifecycles. The immutable campaign's zero-automatic-credit records remain unchanged. Root accepted the independent classification, not exit101 alone.
+
+All local implementation checklist items are complete. Plan remains approved, feature remains in-progress and final checklist items remain unticked. The handoff is sprint-final-acceptance. The approved genuine LOCAL provider contract can support F390 only after Root integrates this actual source, records the prefix and proves source ancestry. No worker status/totals, AS_BUILT or SPRINT_TRACKER change occurs. All original final debt in the LOCAL contract and test plan remains mandatory, including installed/public parity, all13 union, Word/schema, immutable49/seven samples, F286 final quiet native/Python/resource run, SemVer/F321 and permitted final hosted CI.

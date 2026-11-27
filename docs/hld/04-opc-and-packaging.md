@@ -2127,6 +2127,34 @@ deleted-text transport. Checked envelope, namespace-closure and arm rebases
 keep that observed leaf inside its actual output arm. Direct and insertion
 publication retain their existing paths and earlier failures.
 
+Selected terminal whole-paragraph publication supplies the actual emitted
+paragraph scope to its run source writer. Qualified source hyperlink envelopes
+refine the run parent with their real local overrides. Generated revision
+wrappers contribute only their existing actual binding. Ordinary publishers
+keep their original standalone scope. Generated hyperlink children close only
+inherited bindings unavailable or different at the restored raw shell, so
+redundant synthetic declarations do not become physical drawing dependencies.
+Authored declarations and opaque QName meanings remain source-owned.
+
+Terminal hyperlink source custody uses the actual paragraph key and its
+physical source/root record in the active comparison frame. The two admitted
+source strings and parent bindings are owned before ids or tracked XML are
+emitted. Qualified direct runs and hyperlink envelopes correlate to modeled
+coverage. Significant gaps, foreign boundary children and unproved source
+correspondence decline this new domain. Source/run checks still execute.
+
+For each newly published terminal side, exact authored hyperlink opening and
+closing bytes enclose the actual generated tracked interior. Child fragments
+close their real inherited namespace requirements before composition. Qualified
+relationship id and local anchor values must still match the current side's
+owner model and graph policy. A contradiction refuses atomically. Unknown
+attributes and lexical values stay with their original shell. Paragraph
+properties, cell root/tcPr/grid and unrelated package members stay with their
+existing publishers. Unchanged nested children retain any required closure from
+their existing standalone publisher. Authored declarations, qualified namespace
+meanings and every other child byte remain separately constrained. No persistent
+source flag or public API is added.
+
 Document comparison uses the same package boundary. It clones the complete
 typed document and package state, resolves compatible story shells and
 relationships, and aligns modeled owners in each nonignored story.

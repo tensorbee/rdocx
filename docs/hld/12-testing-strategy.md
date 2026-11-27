@@ -532,6 +532,43 @@ while a word-level insertion before bookmark and comment markers checks exact
 marker order after both resolutions. Compatible comment text remains covered
 by the existing full-story Word records.
 
+Terminal destination-scope controls inspect actual DrawingML bytes and both
+saved/reopened public resolutions, with real preceding observations. Ordinary
+None publisher bytes and errors, authored local declarations and shadowed QName
+values distinguish needed closure from redundant extraction declarations. A
+model-only namespace reconciliation is not physical publication evidence.
+
+Selected-root publication controls cover generated closure after the last
+previous-mark mutation, authored equal declarations, local shadows, needed
+bindings, unknown attributes and exact current children. Real block-control
+projection separately checks the tracked old and new roots, retained physical
+leaf maps and both public destinations through subsequent comparison.
+
+Inline and anchor ID-only controls exercise default and nondefault comparison
+options while strict source signatures remain unequal. Geometry, name, namespace,
+opaque content and relationship changes remain distinct. Published duplicate
+drawing IDs still receive unique real values, and DrawingML second comparisons
+exercise the saved and reopened public destination.
+
+Terminal hyperlink regressions retain D08-D11 literally, both donor modes,
+the distinct external-link reporter package and missing loss inverses. Body,
+cell and block-control cases explicitly cover zero, one and multiple preceding
+paragraphs, both link forms and both directions. Detailed controls assert the
+old mark's insertion-before-deletion order, the real new terminator, actual
+minimal-five revision membership, separate property revisions and independently
+correct accepted/rejected destinations. Each destination saves, reopens and
+undergoes an actual second comparison to its own effective-policy baseline.
+
+Source controls use actual side-owned alias/unknown-attribute hyperlink shells,
+owner-specific relationships and Field/marker/raw/held refusals. Real VML and
+DrawingML projections separately require nonempty preceding observations and
+no in-chain leaf. Retained maps, refusal bounds and unchanged ordinary observer
+output are independent assertions. Meaningful compiled mutants target the
+terminal decision, mark order, witness side, graph owner and observer scope.
+Local implementation evidence does not replace installed Python/CLI, all
+thirteen pairs, Word16.115, schema, immutable49 hashes/seven samples, final F286
+or the final integrated verification and compatibility gates.
+
 Cell alignment regressions preserve all thirteen literal donor pairs and the
 reporter's distinct merge and one-cell split packages. D01-D07 plus isolated
 middle deletion and first/middle insertion qualify locally under both retained

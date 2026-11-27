@@ -1817,6 +1817,43 @@ differ when that owner is preserved byte for byte.
 The equality view follows typed table, row, cell and control children, retaining
 exact container shells and ordered child positions.
 
+A physically final matched paragraph may enter a bounded whole-owner
+replacement when exactly one side gains or loses supported hyperlinks. The
+operation retains both actual source strings and inherited scopes by owned
+value before mutable publication. Existing complete-field carriage remains
+first, and shared markers, unproved source, opaque boundary payloads and
+unsupported controls do not gain admission. The deleted owner is immediately
+followed by the inserted final owner. Their existing mark assembly retains the
+final terminator and orders insertion before deletion on the old mark.
+
+The source-qualified cell emitter also consumes this actual optional terminal
+witness. Ordinary structural cell alignment supplies no witness. Each admitted
+side restores its own lexical hyperlink envelope around the generated tracked
+children before concatenation and physical leaf rebasing. The separate private
+Accept/Ids terminal observer admits only a proved final body or block-control
+two-paragraph chain with selected old insertion/deletion marks, retained partner
+and no observed leaf intersecting the pair. Actual preceding observations stay
+intact. Same-cell leaf transport, ordinary empty-observer behavior and other
+scope/refusal guards retain their existing policies.
+
+Ordinary complete-field stages and terminal hyperlink parent frames are separate
+private operands over disjoint selected domains. A stage owns its actual physical
+run-group ledger. A terminal pair borrows its actual destination namespace frame.
+Neither operand supplies source authority for the other path. Both paths finalize
+after paragraph-mark mutations and before final leaf-coordinate publication.
+
+Selected old and new emitted paragraph slots retain transient custody through
+all alignment and paragraph-mark edits. Their roots are finalized against each
+actual raw side and destination scope only after the last mark mutation. The
+finalizer proves unchanged child tails, rebases retained leaves by the checked
+prefix delta and refuses missing or duplicate slots. Control offsets derive
+from final entry lengths before physical concatenation.
+
+Drawing comparison equality excludes modeled inline and anchor docPr IDs, which
+publication may renumber to keep the actual package unique. Strict source and
+projected-content correspondence retain those IDs. Geometry, names, namespace
+dependencies, opaque metadata and relationships retain their original policy.
+
 The `rdocx` facade also owns deterministic comparison of those same stories. A
 source index assigns stable public story categories and private owner paths to
 modeled paragraphs, tables, fields, and nested text boxes. A concrete

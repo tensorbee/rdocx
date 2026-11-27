@@ -3426,6 +3426,22 @@ matches. Ignore policies and early field delegation keep their existing reports.
 These serialized-output semantics require behavioral compatibility review and
 actual Word retention qualification, separately from unchanged public signatures.
 
+Terminal hyperlink gain and loss use the same existing comparison and
+resolution surfaces in body, cell and block-control owners. Zero preceding
+paragraphs mean a real one-paragraph container. A qualified replacement retains
+its legal final terminator, both literal destinations and original-side ignored
+values. Relationship-id presence continues to supersede local-anchor reference
+semantics, and identical id spellings in different story parts retain their own
+target, type and mode. Unsupported graphs, held owners and source contradictions
+retain existing errors and publication atomicity.
+
+Native, Python and CLI signatures, defaults, selector counts and snapshot/handle
+ownership do not change. Successful resolution followed by save/reopen is
+separate from a subsequent actual comparison against the appropriate policy
+baseline. Empty diagnostic output or repeated resolution is not evidence of
+zero all-story revisions after that second comparison. Native source-built
+packages do not supply independent Word provenance.
+
 Native callers generate tracked changes with `Document::compare`, supplying an
 edited document, author, and RFC 3339 timestamp. The additive
 `ComparisonDiagnostic` value reports stable locations and messages for
