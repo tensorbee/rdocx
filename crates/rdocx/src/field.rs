@@ -3719,25 +3719,20 @@ impl Document {
 
     /// The report, and whether a dynamic field was actually rebuilt and committed.
     fn rebuild_toc_reporting_rebuilt(&mut self) -> Result<(TocRebuildReport, bool)> {
-        let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package(None)?;
-        let document_xml = candidate
-            .package
-            .get_part(&candidate.doc_part_name)
-            .ok_or(Error::NoDocumentPart)?
-            .to_vec();
-        let toc_spans = scan_dynamic_table_spans(&document_xml, DynamicOwnerPolicy::Toc)?;
-        let mut diagnostics = collect_simple_toc_diagnostics(&document_xml)?;
+        let mut input = TocRebuildInput::capture(self.clone_for_staging())?;
+        let toc_spans = scan_dynamic_table_spans(&input.document_xml, DynamicOwnerPolicy::Toc)?;
+        let mut diagnostics = collect_simple_toc_diagnostics(&input.document_xml)?;
         if toc_spans.is_empty() {
-            if let Some(edit) = simple_heading_toc_edit(&document_xml, &diagnostics)? {
-                let mut converted = document_xml;
+            if let Some(edit) = simple_heading_toc_edit(&input.document_xml, &diagnostics)? {
+                let mut converted = input.document_xml;
                 converted.splice(edit.start..edit.end, edit.replacement);
                 crate::document::declare_writer_root_bindings(&mut converted, &WRITER_ROOT_WORD)?;
                 CT_Document::from_xml(&converted)?;
-                candidate
+                input
+                    .candidate
                     .package
-                    .set_part(&candidate.doc_part_name, converted);
-                let mut normalized = reopen_staged_document(candidate)?;
+                    .set_part(&input.candidate.doc_part_name, converted);
+                let mut normalized = reopen_staged_document(input.candidate)?;
                 let (report, rebuilt) = normalized.rebuild_toc_reporting_rebuilt()?;
                 if rebuilt {
                     self.commit_staged_mutation(normalized);
@@ -3757,7 +3752,7 @@ impl Document {
         }
 
         let (toc_fields, mut dynamic_diagnostics) =
-            parse_dynamic_toc_fields(&candidate, &document_xml, &toc_spans)?;
+            parse_dynamic_toc_fields(&input.candidate, &input.document_xml, &toc_spans)?;
         diagnostics.append(&mut dynamic_diagnostics);
         diagnostics.sort_by_key(|(offset, _)| *offset);
         let mut diagnostics = diagnostics
@@ -3773,34 +3768,118 @@ impl Document {
                 false,
             ));
         }
-        // Layout and dynamic-instruction parsing prepare their own clones.
-        // Source discovery below consumes this actual staged body instead.
-        crate::document::prepare_semantic_body_projection(&mut candidate.document.body.content)?;
-        let bookmark_state = inspect_toc_bookmarks(&candidate.document.body, &document_xml)?;
-        let numbering_layout = candidate.layout_deterministic()?;
+        let mut projected = input.project()?;
+        let numbering_layout = projected.candidate.layout_deterministic()?;
         let sources = discover_toc_sources(
-            &candidate,
+            &projected.candidate,
             &toc_spans,
             &toc_fields,
-            &bookmark_state,
+            &projected.bookmark_state,
             &numbering_layout,
         )?;
-        diagnostics.extend(toc_duplicate_style_diagnostics(&candidate.styles));
-        diagnostics.extend(toc_default_style_diagnostics(&candidate.styles));
+        diagnostics.extend(toc_duplicate_style_diagnostics(&projected.candidate.styles));
+        diagnostics.extend(toc_default_style_diagnostics(&projected.candidate.styles));
         let (toc_entry_styles, retained_style_defects) =
-            ensure_toc_entry_styles(&mut candidate, &sources)?;
-        let entry_style_ids = toc_entry_style_ids(&candidate.styles, &toc_entry_styles);
+            ensure_toc_entry_styles(&mut projected.candidate, &sources)?;
+        let entry_style_ids = toc_entry_style_ids(&projected.candidate.styles, &toc_entry_styles);
         diagnostics.extend(retained_style_defects);
-        candidate.flush_to_package(None)?;
+        #[cfg(test)]
+        fx359_pi_field_identity("rebuild.before_style_flush", &projected.candidate);
+        projected.candidate.flush_to_package(None)?;
+        #[cfg(test)]
+        fx359_pi_field_identity("rebuild.after_style_flush", &projected.candidate);
         let rebuilt_toc_spans = toc_spans
             .iter()
             .zip(&toc_fields)
             .filter_map(|(span, field)| field.is_some().then_some(span.clone()))
             .collect::<Vec<_>>();
         let bookmark_repairs =
-            toc_crossing_bookmark_repairs(&bookmark_state, &toc_spans, &toc_fields);
-        let authored_bookmark_names = candidate.identifiers.authored_bookmark_names().clone();
-        let mut allocator = TocBookmarkAllocator::new(bookmark_state, &authored_bookmark_names);
+            toc_crossing_bookmark_repairs(&projected.bookmark_state, &toc_spans, &toc_fields);
+        #[cfg(test)]
+        if fx359_p9_observing() {
+            let spans = rebuilt_toc_spans
+                .iter()
+                .map(|span| {
+                    (
+                        span.begin_paragraph,
+                        span.end_paragraph,
+                        span.begin_run_start,
+                        span.end_run_end,
+                    )
+                })
+                .collect::<Vec<_>>();
+            let headings = sources
+                .iter()
+                .flatten()
+                .map(|source| {
+                    (
+                        source.paragraph_index,
+                        source.title.as_str(),
+                        source.level,
+                        source.needs_bookmark,
+                    )
+                })
+                .collect::<Vec<_>>();
+            fx359_p9_observe(
+                serde_json::json!({"stage": "public-input", "spans": spans, "headings": headings}),
+            );
+        }
+        let (retained_fragments, fragment_endpoints) =
+            if sources.iter().flatten().any(|source| source.needs_bookmark) {
+                let index = projected.fragment_index(&rebuilt_toc_spans)?;
+                let mut retained = BTreeMap::new();
+                let mut visited = HashSet::new();
+                for source in sources
+                    .iter()
+                    .flatten()
+                    .filter(|source| source.needs_bookmark)
+                {
+                    let paragraph = source.paragraph_index;
+                    if !visited.insert(paragraph) || !index.endpoints.contains_key(&paragraph) {
+                        continue;
+                    }
+                    if let Some(fragment) = index.fragment(paragraph)
+                        && let Some(existing) = existing_toc_fragment_bookmark(&index, &fragment)?
+                    {
+                        retained.insert(paragraph, existing);
+                    }
+                }
+                (retained, index.endpoints)
+            } else {
+                (BTreeMap::new(), HashMap::new())
+            };
+        #[cfg(test)]
+        if fx359_pi_field_enabled() {
+            eprintln!(
+                "F359_PI6_LOCAL {}",
+                serde_json::json!({"phase":"rebuild.retained_fragments","retained":retained_fragments})
+            );
+        }
+        #[cfg(test)]
+        if fx359_p9_observing() {
+            let retained = retained_fragments
+                .iter()
+                .map(|(paragraph, (id, name))| (*paragraph, *id, name.as_str()))
+                .collect::<Vec<_>>();
+            fx359_p9_observe(serde_json::json!({"stage": "retained", "rows": retained}));
+        }
+        let authored_bookmark_names = projected
+            .candidate
+            .identifiers
+            .authored_bookmark_names()
+            .clone();
+        let mut allocator =
+            TocBookmarkAllocator::new(projected.bookmark_state, &authored_bookmark_names);
+        allocator
+            .names
+            .extend(retained_fragments.values().map(|(_, name)| {
+                #[cfg(test)]
+                {
+                    fx359_work("name.retained_reservation_clone", 1, name.len());
+                    fx359_name_trace("reserve", name);
+                }
+                name.clone()
+            }));
         let mut bookmark_by_paragraph = BTreeMap::<usize, TocBookmark>::new();
         let mut bookmark_name_remap = BTreeMap::<String, String>::new();
         for source in sources.iter().flatten() {
@@ -3810,14 +3889,27 @@ impl Document {
             if bookmark_by_paragraph.contains_key(&source.paragraph_index) {
                 continue;
             }
-            let is_partial_boundary_source = rebuilt_toc_spans.iter().any(|span| {
-                source.paragraph_index == span.begin_paragraph
-                    || source.paragraph_index == span.end_paragraph
-            });
+            if let Some((id, name)) = retained_fragments.get(&source.paragraph_index) {
+                bookmark_by_paragraph.insert(
+                    source.paragraph_index,
+                    TocBookmark {
+                        id: *id,
+                        name: name.clone(),
+                        insert: false,
+                        authored: projected.candidate.identifiers.is_authored_bookmark(*id),
+                    },
+                );
+                continue;
+            }
+            let is_partial_boundary_source =
+                fragment_endpoints.contains_key(&source.paragraph_index);
             if !is_partial_boundary_source
                 && let Some(existing) = allocator.whole_paragraph_name(source.paragraph_index)
             {
-                let authored = candidate.identifiers.is_authored_bookmark(existing.0);
+                let authored = projected
+                    .candidate
+                    .identifiers
+                    .is_authored_bookmark(existing.0);
                 let name = if authored {
                     let name = allocator.allocate_name()?;
                     if name != existing.1 {
@@ -3837,7 +3929,8 @@ impl Document {
                     },
                 );
             } else {
-                let allocated = allocator.allocate(Arc::make_mut(&mut candidate.identifiers))?;
+                let allocated =
+                    allocator.allocate(Arc::make_mut(&mut projected.candidate.identifiers))?;
                 bookmark_by_paragraph.insert(
                     source.paragraph_index,
                     TocBookmark {
@@ -3854,34 +3947,63 @@ impl Document {
                 bookmark_names: bookmark_name_remap,
                 ..Default::default()
             };
-            let renamed_xml = patch_body_identity_attributes(&document_xml, &remap)?;
+            let renamed_xml = patch_body_identity_attributes(&projected.document_xml, &remap)?;
             CT_Document::from_xml(&renamed_xml)?;
-            candidate
+            projected
+                .candidate
                 .package
-                .set_part(&candidate.doc_part_name, renamed_xml);
-            let mut renamed = reopen_staged_document(candidate)?;
+                .set_part(&projected.candidate.doc_part_name, renamed_xml);
+            let mut renamed = reopen_staged_document(projected.candidate)?;
             restore_toc_bookmark_provenance(&mut renamed, &bookmark_by_paragraph);
             let outcome = renamed.rebuild_toc_reporting_rebuilt()?;
             self.commit_staged_mutation(renamed);
             return Ok(outcome);
+        }
+        #[cfg(test)]
+        if fx359_pi_field_enabled() {
+            let rows = bookmark_by_paragraph
+                .iter()
+                .map(|(p, b)| (*p, b.id, b.name.as_str(), b.insert, b.authored))
+                .collect::<Vec<_>>();
+            eprintln!(
+                "F359_PI6_LOCAL {}",
+                serde_json::json!({"phase":"rebuild.publication_map","rows":rows})
+            );
+        }
+        #[cfg(test)]
+        if fx359_p9_observing() {
+            let rows = bookmark_by_paragraph
+                .iter()
+                .map(|(paragraph, bookmark)| {
+                    (
+                        *paragraph,
+                        bookmark.id,
+                        bookmark.name.as_str(),
+                        bookmark.insert,
+                        bookmark.authored,
+                    )
+                })
+                .collect::<Vec<_>>();
+            fx359_p9_observe(serde_json::json!({"stage": "publication", "rows": rows}));
         }
         let bookmark_count = bookmark_by_paragraph
             .values()
             .filter(|bookmark| bookmark.insert)
             .count();
         let mut provisional_xml = insert_toc_bookmarks_xml(
-            &document_xml,
+            &projected.document_xml,
             &bookmark_by_paragraph,
             &bookmark_repairs,
             &toc_spans,
-            &rebuilt_toc_spans,
+            &fragment_endpoints,
         )?;
         crate::document::declare_writer_root_bindings(&mut provisional_xml, &WRITER_ROOT_WORD)?;
         CT_Document::from_xml(&provisional_xml)?;
-        candidate
+        projected
+            .candidate
             .package
-            .set_part(&candidate.doc_part_name, provisional_xml.clone());
-        candidate = reopen_staged_document(candidate)?;
+            .set_part(&projected.candidate.doc_part_name, provisional_xml.clone());
+        projected.candidate = reopen_staged_document(projected.candidate)?;
         let provisional_spans =
             scan_dynamic_table_spans(&provisional_xml, DynamicOwnerPolicy::Toc)?;
         if provisional_spans.len() != toc_fields.len() {
@@ -3941,7 +4063,7 @@ impl Document {
                 toc,
                 toc_sources,
                 &toc_entry_styles,
-                toc_section_text_width(&candidate.document.body, span.begin_paragraph),
+                toc_section_text_width(&projected.candidate.document.body, span.begin_paragraph),
                 &bookmark_by_paragraph,
                 &provisional_xml,
                 &mut placeholders,
@@ -3985,10 +4107,11 @@ impl Document {
         }
         crate::document::declare_writer_root_bindings(&mut staged_xml, &WRITER_ROOT_WORD)?;
         CT_Document::from_xml(&staged_xml)?;
-        candidate
+        projected
+            .candidate
             .package
-            .set_part(&candidate.doc_part_name, staged_xml);
-        let mut provisional = reopen_staged_document(candidate)?;
+            .set_part(&projected.candidate.doc_part_name, staged_xml);
+        let mut provisional = reopen_staged_document(projected.candidate)?;
 
         let page_values = deterministic_toc_page_values(&provisional)?;
         let current_xml = provisional
@@ -4040,7 +4163,11 @@ impl Document {
         let mut completed = reopen_staged_document(provisional)?;
         restore_toc_bookmark_provenance(&mut completed, &bookmark_by_paragraph);
         completed.invalidate_layout();
+        #[cfg(test)]
+        fx359_pi_field_identity("rebuild.before_commit", &completed);
         self.commit_staged_mutation(completed);
+        #[cfg(test)]
+        fx359_pi_field_identity("rebuild.after_commit", self);
 
         Ok((
             TocRebuildReport {
@@ -5330,10 +5457,26 @@ fn restore_toc_bookmark_provenance(
     document: &mut Document,
     bookmarks: &BTreeMap<usize, TocBookmark>,
 ) {
+    #[cfg(test)]
+    {
+        fx359_pi_field_identity("provenance.before_restore", document);
+        if fx359_pi_field_enabled() {
+            let rows = bookmarks
+                .iter()
+                .map(|(p, b)| (*p, b.id, b.name.as_str(), b.insert, b.authored))
+                .collect::<Vec<_>>();
+            eprintln!(
+                "F359_PI6_LOCAL {}",
+                serde_json::json!({"phase":"provenance.restore_map","rows":rows})
+            );
+        }
+    }
     for bookmark in bookmarks.values().filter(|bookmark| bookmark.authored) {
         Arc::make_mut(&mut document.identifiers)
             .restore_authored_bookmark(bookmark.id, &bookmark.name);
     }
+    #[cfg(test)]
+    fx359_pi_field_identity("provenance.after_restore", document);
 }
 
 fn one_based_record_number(index: usize) -> Result<u32> {
@@ -9564,6 +9707,24 @@ fn dynamic_namespace_bindings(
     element: &BytesStart<'_>,
     elements: &[DynamicXmlElement],
 ) -> Result<(BTreeMap<String, String>, BTreeMap<String, String>)> {
+    #[cfg(test)]
+    if let Some(parent) = elements.last() {
+        let bytes = parent
+            .namespace_bindings
+            .iter()
+            .map(|(a, b)| a.len() + b.len())
+            .sum();
+        fx359_work(
+            "namespace.inherited_map_clones",
+            parent.namespace_bindings.len(),
+            bytes,
+        );
+        fx359_work(
+            "namespace.second_map_clones",
+            parent.namespace_bindings.len(),
+            bytes,
+        );
+    }
     let inherited = elements
         .last()
         .map_or_else(BTreeMap::new, |parent| parent.namespace_bindings.clone());
@@ -12131,6 +12292,9 @@ enum TocParagraphToken {
     Content,
     BookmarkStart(i32),
     BookmarkEnd(i32),
+    // These bytes were ignored by the original whole-paragraph predicate.
+    // They remain real payload for exact physical fragment coverage.
+    FragmentPayload,
 }
 
 fn toc_bookmark_marker_offsets(xml: &[u8]) -> Result<HashMap<(i32, bool), usize>> {
@@ -12282,14 +12446,16 @@ fn toc_bookmark_marker_offsets(xml: &[u8]) -> Result<HashMap<(i32, bool), usize>
     Ok(offsets)
 }
 
-fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
+type TocParagraphSourceTokens = Vec<(std::ops::Range<usize>, TocParagraphToken)>;
+
+fn toc_paragraph_source_tokens(xml: &[u8]) -> Result<Vec<TocParagraphSourceTokens>> {
     let mut reader = NsReader::from_reader(xml);
     // Physical offsets: the reader skips a leading byte order mark.
     let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut elements = Vec::<DynamicXmlElement>::new();
-    let mut paragraphs = Vec::<Vec<TocParagraphToken>>::new();
+    let mut paragraphs = Vec::<TocParagraphSourceTokens>::new();
     loop {
         let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
@@ -12324,14 +12490,16 @@ fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
                     && elements
                         .last()
                         .is_some_and(|parent| parent.is_typed_paragraph)
-                    && local != b"pPr"
+                    && (local != b"pPr" || !word)
                 {
-                    paragraphs[index].push(paragraph_token(
-                        &element,
-                        reader.resolver(),
-                        word,
-                        &local,
-                    )?);
+                    paragraphs[index].push((
+                        before..after,
+                        if local == b"pPr" {
+                            TocParagraphToken::FragmentPayload
+                        } else {
+                            paragraph_token(&element, reader.resolver(), word, &local)?
+                        },
+                    ));
                 }
                 mark_typed_sdt_content(&mut elements, &local, typed_block_owner, false);
                 elements.push(DynamicXmlElement {
@@ -12358,22 +12526,49 @@ fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
                 // Empty content is a retained raw slot, not the typed Start slot.
                 let word = word && local != b"sdtContent";
                 let typed_block_owner = classify_typed_block_owner(word, local, &elements);
+                if typed_block_owner == Some(TypedBlockOwner::Paragraph) {
+                    paragraphs.push(Vec::new());
+                }
                 mark_typed_sdt_content(&mut elements, local, typed_block_owner, false);
                 if let Some(parent) = elements.last()
                     && parent.is_typed_paragraph
-                    && local != b"pPr"
+                    && (local != b"pPr" || !word)
                     && let Some(index) = parent.paragraph
                 {
-                    paragraphs[index].push(paragraph_token(
-                        &element,
-                        reader.resolver(),
-                        word,
-                        local,
-                    )?);
+                    paragraphs[index].push((
+                        before..after,
+                        if local == b"pPr" {
+                            TocParagraphToken::FragmentPayload
+                        } else {
+                            paragraph_token(&element, reader.resolver(), word, local)?
+                        },
+                    ));
                 }
             }
             Event::End(_) => {
-                elements.pop();
+                if let Some(closed) = elements.pop()
+                    && elements
+                        .last()
+                        .is_some_and(|parent| parent.is_typed_paragraph)
+                    && let Some(index) = closed.paragraph
+                    && let Some((range, _)) = paragraphs[index].last_mut()
+                    && range.start == closed.start
+                {
+                    range.end = after;
+                }
+            }
+            Event::Text(ref text) if text.iter().all(u8::is_ascii_whitespace) => {}
+            Event::Text(_)
+            | Event::CData(_)
+            | Event::Comment(_)
+            | Event::PI(_)
+            | Event::GeneralRef(_) => {
+                if let Some(parent) = elements.last()
+                    && parent.is_typed_paragraph
+                    && let Some(index) = parent.paragraph
+                {
+                    paragraphs[index].push((before..after, TocParagraphToken::FragmentPayload));
+                }
             }
             Event::Eof => break,
             _ => {}
@@ -12381,18 +12576,23 @@ fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
         buffer.clear();
     }
 
+    Ok(paragraphs)
+}
+
+fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
+    let paragraphs = toc_paragraph_source_tokens(xml)?;
     let mut whole = HashSet::new();
     for tokens in paragraphs {
         let content = tokens
             .iter()
             .enumerate()
-            .filter_map(|(index, token)| {
+            .filter_map(|(index, (_, token))| {
                 matches!(token, TocParagraphToken::Content).then_some(index)
             })
             .collect::<Vec<_>>();
         let mut starts = HashMap::new();
         let mut ends = HashMap::new();
-        for (index, token) in tokens.iter().enumerate() {
+        for (index, (_, token)) in tokens.iter().enumerate() {
             match token {
                 TocParagraphToken::BookmarkStart(id) => {
                     starts.insert(*id, index);
@@ -12400,7 +12600,7 @@ fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
                 TocParagraphToken::BookmarkEnd(id) => {
                     ends.insert(*id, index);
                 }
-                TocParagraphToken::Content => {}
+                TocParagraphToken::Content | TocParagraphToken::FragmentPayload => {}
             }
         }
         for (id, start) in starts {
@@ -12438,6 +12638,61 @@ fn paragraph_token(
     Ok(TocParagraphToken::Content)
 }
 
+// FX359_WORK4_OBSERVER_BEGIN
+#[cfg(test)]
+#[derive(Default, Debug)]
+struct Fx359ObservedWork {
+    phase: &'static str,
+    counts: BTreeMap<(&'static str, &'static str), (usize, usize)>,
+    names: Vec<(&'static str, String)>,
+    live: BTreeMap<(&'static str, &'static str), (isize, isize)>,
+    peaks: BTreeMap<(&'static str, &'static str), (usize, usize)>,
+}
+#[cfg(test)]
+thread_local! { static FX359_OBSERVED_WORK: std::cell::RefCell<Option<Fx359ObservedWork>> = const { std::cell::RefCell::new(None) }; }
+#[cfg(test)]
+fn fx359_work(event: &'static str, count: usize, bytes: usize) {
+    FX359_OBSERVED_WORK.with(|slot| {
+        if let Some(work) = slot.borrow_mut().as_mut() {
+            let entry = work.counts.entry((work.phase, event)).or_default();
+            entry.0 += count;
+            entry.1 += bytes;
+        }
+    });
+}
+#[cfg(test)]
+fn fx359_phase(phase: &'static str) -> &'static str {
+    FX359_OBSERVED_WORK.with(|slot| {
+        slot.borrow_mut()
+            .as_mut()
+            .map_or("inactive", |work| std::mem::replace(&mut work.phase, phase))
+    })
+}
+#[cfg(test)]
+fn fx359_name_trace(event: &'static str, name: &str) {
+    FX359_OBSERVED_WORK.with(|slot| {
+        if let Some(work) = slot.borrow_mut().as_mut() {
+            work.names.push((event, name.to_owned()));
+        }
+    });
+}
+#[cfg(test)]
+fn fx359_live(metric: &'static str, count: isize, bytes: isize) {
+    FX359_OBSERVED_WORK.with(|slot| {
+        if let Some(work) = slot.borrow_mut().as_mut() {
+            let key = (work.phase, metric);
+            let live = work.live.entry(key).or_default();
+            live.0 += count;
+            live.1 += bytes;
+            let now = (live.0.max(0) as usize, live.1.max(0) as usize);
+            let peak = work.peaks.entry(key).or_default();
+            peak.0 = peak.0.max(now.0);
+            peak.1 = peak.1.max(now.1);
+        }
+    });
+}
+// FX359_WORK4_OBSERVER_END
+
 struct TocBookmarkAllocator {
     next_id: Option<i32>,
     next_name: Option<u32>,
@@ -12465,8 +12720,17 @@ impl TocBookmarkAllocator {
         let preferred = self.next_id.ok_or_else(|| {
             Error::Other("table of contents exhausted the bookmark ID range".to_owned())
         })?;
+        #[cfg(test)]
+        fx359_work("allocation.preferred_id_request", 1, 0);
         let id = identifiers.reserve_preferred_bookmark_id(preferred)?;
         let name = self.allocate_name()?;
+        #[cfg(test)]
+        if fx359_pi_field_enabled() {
+            eprintln!(
+                "F359_PI6_LOCAL {}",
+                serde_json::json!({"phase":"allocator.actual_result","preferred":preferred,"id":id,"name":name})
+            );
+        }
         self.next_id = id.checked_add(1);
         Ok((id, name))
     }
@@ -12476,8 +12740,15 @@ impl TocBookmarkAllocator {
             let suffix = self.next_name.ok_or_else(|| {
                 Error::Other("table of contents exhausted the bookmark name range".to_owned())
             })?;
+            #[cfg(test)]
+            fx359_work("name.suffix_attempt", 1, 0);
             let name = format!("_Toc{suffix}");
             self.next_name = suffix.checked_add(1);
+            #[cfg(test)]
+            {
+                fx359_work("name.occupancy_clone", 1, name.len());
+                fx359_name_trace("attempt", &name);
+            }
             if self.names.insert(name.clone()) {
                 return Ok(name);
             }
@@ -12930,25 +13201,49 @@ fn accepted_toc_runs(paragraph: &CT_P) -> Vec<AcceptedTocRun<'_>> {
     append_accepted_paragraph_runs(paragraph, None, &mut runs);
     let mut nested_run_orders = HashMap::<(usize, TocRawOrder), usize>::new();
     for run in &mut runs {
+        #[cfg(test)]
+        fx359_work(
+            "accepted.nested_order_entry_lookup",
+            1,
+            std::mem::size_of::<(usize, TocRawOrder)>(),
+        );
         let next = nested_run_orders
             .entry((run.run_boundary, run.raw_order))
             .or_default();
         run.nested_order = *next;
         *next += 1;
     }
+    #[cfg(test)]
+    {
+        let payload = std::mem::size_of::<((usize, TocRawOrder), usize)>();
+        fx359_work(
+            "accepted.nested_order_entries",
+            nested_run_orders.len(),
+            nested_run_orders.len() * payload,
+        );
+        fx359_work(
+            "accepted.nested_order_usable_capacity",
+            nested_run_orders.capacity(),
+            nested_run_orders.capacity() * payload,
+        );
+    }
     runs
 }
 
 fn accepted_paragraph_owners(
     paragraph: &CT_P,
-    boundary: usize,
-) -> Vec<(TocRawOrder, AcceptedParagraphOwner<'_>)> {
+) -> Vec<(usize, TocRawOrder, AcceptedParagraphOwner<'_>)> {
     let mut owners = paragraph
         .content_controls
         .iter()
-        .filter(|(at, _, _, _)| *at == boundary)
-        .map(|(_, raw_before, _, control)| {
+        .filter(|(at, _, _, _)| {
+            #[cfg(test)]
+            fx359_work("accepted.paragraph_control_candidates", 1, 0);
+            *at <= paragraph.runs.len()
+        })
+        .map(|(at, raw_before, _, control)| {
             (
+                *at,
                 TocRawOrder::Raw(*raw_before),
                 0u8,
                 AcceptedParagraphOwner::Control(control),
@@ -12958,20 +13253,69 @@ fn accepted_paragraph_owners(
             paragraph
                 .revisions
                 .iter()
-                .filter(|(at, _, _)| *at == boundary)
-                .map(|(_, slot, revision)| {
+                .filter(|(at, _, _)| {
+                    #[cfg(test)]
+                    fx359_work("accepted.paragraph_revision_candidates", 1, 0);
+                    *at <= paragraph.runs.len()
+                })
+                .map(|(at, slot, revision)| {
                     (
-                        accepted_revision_raw_order(paragraph, boundary, *slot),
+                        *at,
+                        accepted_revision_raw_order(paragraph, *at, *slot),
                         1u8,
                         AcceptedParagraphOwner::Revision(revision),
                     )
                 }),
         )
         .collect::<Vec<_>>();
-    owners.sort_by_key(|(raw_order, kind, _)| (*raw_order, *kind));
+    #[cfg(test)]
+    {
+        fx359_work(
+            "accepted.owner_sort_input",
+            owners.len(),
+            owners.len()
+                * std::mem::size_of::<(usize, TocRawOrder, u8, AcceptedParagraphOwner<'_>)>(),
+        );
+        fx359_work(
+            "accepted.owner_sort_vector_capacity",
+            owners.capacity(),
+            owners.capacity()
+                * std::mem::size_of::<(usize, TocRawOrder, u8, AcceptedParagraphOwner<'_>)>(),
+        );
+    }
+    owners.sort_by_key(|(boundary, raw_order, kind, _)| {
+        #[cfg(test)]
+        fx359_work(
+            "accepted.owner_sort_key",
+            1,
+            std::mem::size_of::<(usize, TocRawOrder, u8)>(),
+        );
+        (*boundary, *raw_order, *kind)
+    });
+    #[cfg(test)]
+    {
+        let projected = owners
+            .into_iter()
+            .map(|(boundary, order, _, owner)| (boundary, order, owner))
+            .collect::<Vec<_>>();
+        fx359_work(
+            "accepted.owner_ref_vector_len",
+            projected.len(),
+            projected.len()
+                * std::mem::size_of::<(usize, TocRawOrder, AcceptedParagraphOwner<'_>)>(),
+        );
+        fx359_work(
+            "accepted.owner_ref_vector_capacity",
+            projected.capacity(),
+            projected.capacity()
+                * std::mem::size_of::<(usize, TocRawOrder, AcceptedParagraphOwner<'_>)>(),
+        );
+        projected
+    }
+    #[cfg(not(test))]
     owners
         .into_iter()
-        .map(|(order, _, owner)| (order, owner))
+        .map(|(boundary, order, _, owner)| (boundary, order, owner))
         .collect()
 }
 
@@ -12980,8 +13324,10 @@ fn append_accepted_paragraph_runs<'a>(
     inherited_position: Option<(usize, TocRawOrder)>,
     runs: &mut Vec<AcceptedTocRun<'a>>,
 ) {
+    let mut owners = accepted_paragraph_owners(paragraph).into_iter().peekable();
     for boundary in 0..=paragraph.runs.len() {
-        for (raw_order, owner) in accepted_paragraph_owners(paragraph, boundary) {
+        while owners.peek().is_some_and(|(at, _, _)| *at == boundary) {
+            let (_, raw_order, owner) = owners.next().expect("peeked paragraph owner");
             let position = inherited_position.unwrap_or((boundary, raw_order));
             match owner {
                 AcceptedParagraphOwner::Control(control) => {
@@ -13037,7 +13383,11 @@ fn append_accepted_control_runs<'a>(
     runs: &mut Vec<AcceptedTocRun<'a>>,
 ) {
     for boundary in 0..=control.content.len() {
-        for (_, revision) in control.revisions().iter().filter(|(at, _)| *at == boundary) {
+        for (_, revision) in control.revisions().iter().filter(|(at, _)| {
+            #[cfg(test)]
+            fx359_work("accepted.control_revision_candidates", 1, 0);
+            *at == boundary
+        }) {
             append_accepted_revision_runs(revision, position, runs);
         }
         if let Some(content) = control.content.get(boundary) {
@@ -13078,11 +13428,11 @@ fn append_accepted_revision_runs<'a>(
                 return;
             };
             for boundary in 0..=direct.len() {
-                for (_, nested) in revision
-                    .nested_revisions()
-                    .iter()
-                    .filter(|(at, _)| *at == boundary)
-                {
+                for (_, nested) in revision.nested_revisions().iter().filter(|(at, _)| {
+                    #[cfg(test)]
+                    fx359_work("accepted.revision_nested_candidates", 1, 0);
+                    *at == boundary
+                }) {
                     append_accepted_revision_runs(nested, position, runs);
                 }
                 if let Some(run) = direct.get(boundary) {
@@ -13265,12 +13615,1310 @@ struct TocParagraphInsertion {
     content_end: usize,
 }
 
+// All fragment facts are created together from this captured source and the
+// prepared model. A fragment cannot supply its own tokens or model owner.
+// FX359_PI6_FIELD_BEGIN
+#[cfg(test)]
+fn fx359_pi_field_enabled() -> bool {
+    std::thread::current()
+        .name()
+        .is_some_and(|name| name.contains("fx359_pi_identity_"))
+}
+#[cfg(test)]
+fn fx359_pi_field_identity(phase: &'static str, document: &Document) {
+    if !fx359_pi_field_enabled() {
+        return;
+    }
+    let mut model = Vec::new();
+    let mut nonparagraph = 0usize;
+    for (owner, item) in document.document.body.content.iter().enumerate() {
+        if let BodyContent::Paragraph(p) = item.as_ref() {
+            for marker in &p.bookmark_markers {
+                model.push((
+                    owner,
+                    marker.id(),
+                    marker.is_start(),
+                    marker.name(),
+                    marker
+                        .id()
+                        .is_some_and(|id| document.identifiers.is_authored_bookmark(id)),
+                ));
+            }
+        } else {
+            nonparagraph += 1;
+        }
+    }
+    eprintln!(
+        "F359_PI6_FIELD {}",
+        serde_json::json!({"phase":phase,"document_address":document as *const Document as usize,"identifier_owner_address":Arc::as_ptr(&document.identifiers)as usize,"direct_model_markers":model,"nonparagraph_owners":nonparagraph,"package_bytes":document.package.get_part(&document.doc_part_name)})
+    );
+}
+// FX359_PI6_FIELD_END
+
+// F359 P9 observers are dormant unless a dedicated lib test arms this thread.
+// They copy facts at existing stages and never call the projection or selector.
+#[cfg(test)]
+std::thread_local! {
+    static FX359_P9_OBSERVATIONS: std::cell::RefCell<Option<Vec<serde_json::Value>>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn fx359_p9_observing() -> bool {
+    FX359_P9_OBSERVATIONS.with(|events| events.borrow().is_some())
+}
+
+#[cfg(test)]
+fn fx359_p9_observe(event: serde_json::Value) {
+    FX359_P9_OBSERVATIONS.with(|events| {
+        if let Some(events) = events.borrow_mut().as_mut() {
+            events.push(event);
+        }
+    });
+}
+
+struct TocRebuildInput {
+    candidate: Document,
+    document_xml: Vec<u8>,
+}
+
+impl TocRebuildInput {
+    fn capture(mut candidate: Document) -> Result<Self> {
+        #[cfg(test)]
+        fx359_pi_field_identity("capture.before_prepare", &candidate);
+        candidate.prepare_staged_package(None)?;
+        #[cfg(test)]
+        fx359_pi_field_identity("capture.after_prepare", &candidate);
+        let document_xml = candidate
+            .package
+            .get_part(&candidate.doc_part_name)
+            .ok_or(Error::NoDocumentPart)?
+            .to_vec();
+        #[cfg(test)]
+        if fx359_pi_field_enabled() {
+            eprintln!(
+                "F359_PI6_LOCAL {}",
+                serde_json::json!({"phase":"capture.actual_vec","captured_bytes":document_xml})
+            );
+        }
+        #[cfg(test)]
+        if fx359_p9_observing() {
+            fx359_p9_observe(
+                serde_json::json!({"stage": "capture", "xml": String::from_utf8_lossy(&document_xml)}),
+            );
+        }
+        Ok(Self {
+            candidate,
+            document_xml,
+        })
+    }
+
+    fn project(mut self) -> Result<TocProjectedRebuild> {
+        crate::document::prepare_semantic_body_projection(
+            &mut self.candidate.document.body.content,
+        )?;
+        let bookmark_state =
+            inspect_toc_bookmarks(&self.candidate.document.body, &self.document_xml)?;
+        #[cfg(test)]
+        fx359_pi_field_identity("project.after_inspect", &self.candidate);
+        #[cfg(test)]
+        if fx359_p9_observing() {
+            let ranges = bookmark_state
+                .ranges
+                .iter()
+                .map(|range| {
+                    (
+                        range.id,
+                        range.name.as_str(),
+                        range.start_offset,
+                        range.end_offset,
+                    )
+                })
+                .collect::<Vec<_>>();
+            let whole = bookmark_state
+                .whole_paragraphs
+                .iter()
+                .map(|(paragraph, (id, name))| (*paragraph, *id, name.as_str()))
+                .collect::<Vec<_>>();
+            fx359_p9_observe(
+                serde_json::json!({"stage": "project", "ranges": ranges, "whole": whole}),
+            );
+        }
+        Ok(TocProjectedRebuild {
+            candidate: self.candidate,
+            document_xml: self.document_xml,
+            bookmark_state,
+        })
+    }
+}
+
+struct TocProjectedRebuild {
+    candidate: Document,
+    document_xml: Vec<u8>,
+    bookmark_state: TocBookmarkState,
+}
+
+struct TocFragmentIndex<'a> {
+    xml: &'a [u8],
+    entries: Vec<TocFragmentEntry<'a>>,
+    endpoints: HashMap<usize, TocHeadingFragmentEndpoints>,
+    #[cfg(test)]
+    visits: [usize; 3],
+}
+
+struct TocFragmentEntry<'a> {
+    model: &'a CT_P,
+    selected: Option<(i32, String)>,
+}
+
+struct TocHeadingFragment<'a> {
+    origin: &'a TocFragmentIndex<'a>,
+    paragraph: usize,
+    model: &'a CT_P,
+}
+
+impl<'a> TocFragmentIndex<'a> {
+    fn fragment(&'a self, paragraph: usize) -> Option<TocHeadingFragment<'a>> {
+        Some(TocHeadingFragment {
+            origin: self,
+            paragraph,
+            model: self.entries.get(paragraph)?.model,
+        })
+    }
+}
+
+struct TocFragmentPhysicalParagraph {
+    path: Vec<(&'static str, usize)>,
+    runs: Vec<(TocRunPosition, usize)>,
+    payload: Vec<std::ops::Range<usize>>,
+}
+
+struct TocFragmentMarker {
+    paragraph: usize,
+    boundary: usize,
+    span: std::ops::Range<usize>,
+    name: Option<String>,
+    payload: bool,
+}
+
+// FX359_PROPERTY_GRAMMAR_PROPOSAL_BEGIN
+// Source-only prototype repair. No schema/order/attribute validator.
+#[derive(Clone, Copy)]
+enum TocPropertyNamespace {
+    Word,
+    Word14,
+    Word15,
+    Unknown,
+}
+
+#[derive(Clone, Copy)]
+enum TocPropertyState {
+    Checkbox,
+    ColorChoice,
+    Date,
+    DocPart,
+    Fill,
+    Gradient,
+    Leaf,
+    Light,
+    List,
+    OriginalRPr,
+    Outline,
+    Placeholder,
+    Props,
+    RPr,
+    RPrChange,
+    Repeated,
+    Root,
+    Scene,
+    ShadePath,
+    Stops,
+    StyleSets,
+    Transforms,
+}
+
+fn toc_property_child_state(
+    parent: TocPropertyState,
+    namespace: TocPropertyNamespace,
+    local: &[u8],
+) -> Option<TocPropertyState> {
+    use TocPropertyNamespace::{Word as W, Word14 as W14, Word15 as W15};
+    use TocPropertyState::*;
+    match (parent, namespace, local) {
+        (
+            Root,
+            W,
+            b"alias"
+            | b"tag"
+            | b"id"
+            | b"lock"
+            | b"showingPlcHdr"
+            | b"temporary"
+            | b"dataBinding"
+            | b"label"
+            | b"tabIndex"
+            | b"equation"
+            | b"picture"
+            | b"richText"
+            | b"text"
+            | b"citation"
+            | b"group"
+            | b"bibliography"
+            | b"repeatingSectionItem",
+        ) => Some(Leaf),
+        (
+            Root,
+            W15,
+            b"dataBinding"
+            | b"color"
+            | b"appearance"
+            | b"webExtensionLinked"
+            | b"webExtensionCreated"
+            | b"repeatingSectionItem"
+            | b"richText"
+            | b"text"
+            | b"picture"
+            | b"group"
+            | b"citation"
+            | b"equation"
+            | b"bibliography",
+        ) => Some(Leaf),
+        (Root, W, b"placeholder") => Some(Placeholder),
+        (Root, W, b"comboBox" | b"dropDownList") => Some(List),
+        (Root, W, b"date") => Some(Date),
+        (Root, W, b"docPartObj" | b"docPartList") => Some(DocPart),
+        (Root, W, b"rPr") => Some(RPr),
+        (
+            Root,
+            W14,
+            b"entityPicker"
+            | b"richText"
+            | b"text"
+            | b"picture"
+            | b"group"
+            | b"repeatingSectionItem"
+            | b"citation"
+            | b"equation"
+            | b"bibliography",
+        ) => Some(Leaf),
+        (Root, W14, b"checkbox") => Some(Checkbox),
+        (Root, W15, b"repeatingSection") => Some(Repeated),
+        (Placeholder, W, b"docPart") => Some(Leaf),
+        (List, W, b"listItem") => Some(Leaf),
+        (Date, W, b"dateFormat" | b"lid" | b"storeMappedDataAs" | b"calendar") => Some(Leaf),
+        (DocPart, W, b"docPartGallery" | b"docPartCategory" | b"docPartUnique") => Some(Leaf),
+        (Checkbox, W14, b"checked" | b"checkedState" | b"uncheckedState") => Some(Leaf),
+        (Repeated, W15, b"sectionTitle" | b"doNotAllowInsertDeleteSection") => Some(Leaf),
+        (
+            RPr,
+            W,
+            b"rStyle" | b"rFonts" | b"b" | b"bCs" | b"i" | b"iCs" | b"caps" | b"smallCaps"
+            | b"strike" | b"dstrike" | b"outline" | b"shadow" | b"emboss" | b"imprint" | b"noProof"
+            | b"snapToGrid" | b"vanish" | b"webHidden" | b"color" | b"spacing" | b"w" | b"kern"
+            | b"position" | b"sz" | b"szCs" | b"highlight" | b"u" | b"effect" | b"bdr" | b"shd"
+            | b"fitText" | b"vertAlign" | b"rtl" | b"cs" | b"em" | b"lang" | b"eastAsianLayout"
+            | b"specVanish",
+        ) => Some(Leaf),
+        (RPr, W14, b"glow" | b"shadow") => Some(ColorChoice),
+        (RPr, W14, b"reflection" | b"ligatures" | b"numForm" | b"numSpacing" | b"cntxtAlts") => {
+            Some(Leaf)
+        }
+        (RPr, W14, b"textFill") => Some(Fill),
+        (RPr, W14, b"textOutline") => Some(Outline),
+        (RPr, W14, b"scene3d") => Some(Scene),
+        (RPr, W14, b"props3d") => Some(Props),
+        (RPr, W14, b"stylisticSets") => Some(StyleSets),
+        (
+            OriginalRPr,
+            W,
+            b"rStyle" | b"rFonts" | b"b" | b"bCs" | b"i" | b"iCs" | b"caps" | b"smallCaps"
+            | b"strike" | b"dstrike" | b"outline" | b"shadow" | b"emboss" | b"imprint" | b"noProof"
+            | b"snapToGrid" | b"vanish" | b"webHidden" | b"color" | b"spacing" | b"w" | b"kern"
+            | b"position" | b"sz" | b"szCs" | b"highlight" | b"u" | b"effect" | b"bdr" | b"shd"
+            | b"fitText" | b"vertAlign" | b"rtl" | b"cs" | b"em" | b"lang" | b"eastAsianLayout"
+            | b"specVanish",
+        ) => Some(Leaf),
+        (OriginalRPr, W14, b"glow" | b"shadow") => Some(ColorChoice),
+        (
+            OriginalRPr,
+            W14,
+            b"reflection" | b"ligatures" | b"numForm" | b"numSpacing" | b"cntxtAlts",
+        ) => Some(Leaf),
+        (OriginalRPr, W14, b"textFill") => Some(Fill),
+        (OriginalRPr, W14, b"textOutline") => Some(Outline),
+        (OriginalRPr, W14, b"scene3d") => Some(Scene),
+        (OriginalRPr, W14, b"props3d") => Some(Props),
+        (OriginalRPr, W14, b"stylisticSets") => Some(StyleSets),
+        (RPr, W, b"rPrChange") => Some(RPrChange),
+        (RPrChange, W, b"rPr") => Some(OriginalRPr),
+        (ColorChoice, W14, b"srgbClr" | b"schemeClr") => Some(Transforms),
+        (
+            Transforms,
+            W14,
+            b"tint" | b"shade" | b"alpha" | b"hueMod" | b"sat" | b"satOff" | b"satMod" | b"lum"
+            | b"lumOff" | b"lumMod",
+        ) => Some(Leaf),
+        (Fill, W14, b"noFill") => Some(Leaf),
+        (Fill, W14, b"solidFill") => Some(ColorChoice),
+        (Fill, W14, b"gradFill") => Some(Gradient),
+        (Outline, W14, b"noFill" | b"prstDash" | b"round" | b"bevel" | b"miter") => Some(Leaf),
+        (Outline, W14, b"solidFill") => Some(ColorChoice),
+        (Outline, W14, b"gradFill") => Some(Gradient),
+        (Gradient, W14, b"gsLst") => Some(Stops),
+        (Gradient, W14, b"lin") => Some(Leaf),
+        (Gradient, W14, b"path") => Some(ShadePath),
+        (Stops, W14, b"gs") => Some(ColorChoice),
+        (ShadePath, W14, b"fillToRect") => Some(Leaf),
+        (Scene, W14, b"camera") => Some(Leaf),
+        (Scene, W14, b"lightRig") => Some(Light),
+        (Light, W14, b"rot") => Some(Leaf),
+        (Props, W14, b"bevelT" | b"bevelB") => Some(Leaf),
+        (Props, W14, b"extrusionClr" | b"contourClr") => Some(ColorChoice),
+        (StyleSets, W14, b"styleSet") => Some(Leaf),
+        (Root, W, b"repeatingSection") => Some(Repeated),
+        (Root, W14, b"comboBox" | b"dropDownList") => Some(List),
+        (Root, W14, b"date") => Some(Date),
+        (Root, W14, b"docPartList" | b"docPartObj") => Some(DocPart),
+        (Root, W14, b"repeatingSection") => Some(Repeated),
+        (Root, W15, b"comboBox" | b"dropDownList") => Some(List),
+        (Root, W15, b"date") => Some(Date),
+        (Root, W15, b"docPartList" | b"docPartObj") => Some(DocPart),
+        _ => None,
+    }
+}
+// FX359_PROPERTY_GRAMMAR_PROPOSAL_END
+
+struct TocFragmentFrame {
+    path: Option<Vec<(&'static str, usize)>>,
+    next_child: usize,
+    atom: Option<(usize, usize)>,
+    marker: Option<(i32, bool)>,
+    blocked: bool,
+    property_seen: bool,
+    property_state: Option<TocPropertyState>,
+    property_substantive: bool,
+}
+
+struct TocPhysicalFragmentFacts {
+    paragraphs: Vec<TocFragmentPhysicalParagraph>,
+    markers: HashMap<(i32, bool), TocFragmentMarker>,
+    #[cfg(test)]
+    events: usize,
+}
+
+#[derive(Default)]
+struct TocHeadingFragmentEndpoints {
+    start: Option<usize>,
+    end: Option<usize>,
+}
+
+// Geometry is computed once for the captured XML operation. It carries no
+// model/source identity and is discarded before any rewritten XML is rebuilt.
+fn toc_heading_fragment_endpoints(
+    spans: &[DynamicTocSpan],
+) -> HashMap<usize, TocHeadingFragmentEndpoints> {
+    let mut endpoints = HashMap::<usize, TocHeadingFragmentEndpoints>::new();
+    for span in spans {
+        #[cfg(test)]
+        fx359_work("geometry.endpoint_visit", 1, 0);
+        let end = endpoints.entry(span.end_paragraph).or_default();
+        end.start = Some(
+            end.start
+                .map_or(span.end_run_end, |start| start.max(span.end_run_end)),
+        );
+        #[cfg(test)]
+        fx359_work("geometry.endpoint_visit", 1, 0);
+        let begin = endpoints.entry(span.begin_paragraph).or_default();
+        begin.end = Some(
+            begin
+                .end
+                .map_or(span.begin_run_start, |end| end.min(span.begin_run_start)),
+        );
+    }
+    endpoints
+}
+
+fn toc_heading_fragment_bounds(
+    paragraph_index: usize,
+    paragraph: &TocParagraphInsertion,
+    endpoints: &HashMap<usize, TocHeadingFragmentEndpoints>,
+) -> Result<std::ops::Range<usize>> {
+    let selected = endpoints.get(&paragraph_index);
+    let start = selected
+        .and_then(|endpoints| endpoints.start)
+        .unwrap_or(paragraph.content_start);
+    let end = selected
+        .and_then(|endpoints| endpoints.end)
+        .unwrap_or(paragraph.content_end);
+    if start > end {
+        return Err(Error::Other(
+            "table of contents source bookmark has no unowned paragraph range".to_owned(),
+        ));
+    }
+    Ok(start..end)
+}
+
+fn toc_fragment_block_path(
+    owner: Option<TypedBlockOwner>,
+    frames: &mut [TocFragmentFrame],
+) -> Option<Vec<(&'static str, usize)>> {
+    let kind = match owner? {
+        TypedBlockOwner::Document => return None,
+        TypedBlockOwner::Body => return Some(Vec::new()),
+        TypedBlockOwner::Content(_) => {
+            #[cfg(test)]
+            if let Some(path) = frames.last().and_then(|frame| frame.path.as_ref()) {
+                fx359_work(
+                    "physical.path_clone_elements",
+                    path.len(),
+                    path.len() * std::mem::size_of::<(&str, usize)>(),
+                );
+            }
+            return frames.last()?.path.clone();
+        }
+        TypedBlockOwner::Paragraph => "p",
+        TypedBlockOwner::Table => "tbl",
+        TypedBlockOwner::Row => "tr",
+        TypedBlockOwner::Cell => "tc",
+        TypedBlockOwner::ContentControl(_) => "sdt",
+    };
+    let parent = frames.last_mut()?;
+    #[cfg(test)]
+    if let Some(path) = &parent.path {
+        fx359_work(
+            "physical.path_clone_elements",
+            path.len(),
+            path.len() * std::mem::size_of::<(&str, usize)>(),
+        );
+    }
+    let mut path = parent.path.clone()?;
+    path.push((kind, parent.next_child));
+    parent.next_child += 1;
+    Some(path)
+}
+
+fn toc_fragment_physical_scan(xml: &[u8]) -> Result<TocPhysicalFragmentFacts> {
+    #[cfg(test)]
+    fx359_work("physical.input_xml_bytes", 1, xml.len());
+    let mut reader = NsReader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let displacement = crate::document::story_xml_source_displacement(xml);
+    let mut buffer = Vec::new();
+    let mut elements = Vec::<DynamicXmlElement>::new();
+    let mut frames = Vec::<TocFragmentFrame>::new();
+    // One current property root; descendants use the existing parallel stack.
+    let mut property_root = None::<usize>;
+    let mut paragraphs = Vec::<TocFragmentPhysicalParagraph>::new();
+    let mut markers = HashMap::<(i32, bool), TocFragmentMarker>::new();
+    let mut marker_order = Vec::<(i32, bool)>::new();
+    let mut next_runs = Vec::<usize>::new();
+    let mut nested_orders = Vec::<HashMap<(usize, TocRawOrder), usize>>::new();
+    let mut raw_before = Vec::<usize>::new();
+    #[cfg(test)]
+    let mut events = 0;
+    loop {
+        let before = displacement + reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event_into(&mut buffer)
+            .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
+        let word = namespace_is_word(&namespace);
+        // Resolve every borrowed namespace fact before reborrowing reader.
+        // The late classifier retains only this finite Copy discriminant.
+        let property_namespace = match &namespace {
+            ResolveResult::Bound(Namespace(uri))
+                if *uri == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main" =>
+            {
+                TocPropertyNamespace::Word
+            }
+            ResolveResult::Bound(Namespace(uri))
+                if *uri == b"http://schemas.microsoft.com/office/word/2010/wordml" =>
+            {
+                TocPropertyNamespace::Word14
+            }
+            ResolveResult::Bound(Namespace(uri))
+                if *uri == b"http://schemas.microsoft.com/office/word/2012/wordml" =>
+            {
+                TocPropertyNamespace::Word15
+            }
+            _ => TocPropertyNamespace::Unknown,
+        };
+        let raw_slot = matches!(&event, Event::Comment(_) | Event::PI(_));
+        let after = displacement + reader.buffer_position() as usize;
+        #[cfg(test)]
+        {
+            events += 1;
+        }
+        #[cfg(test)]
+        fx359_work("physical.xml_event_bytes", 1, after.saturating_sub(before));
+        // Before the blocked payload branch, retain substantive property events.
+        // XML-S indentation alone is metadata. CDATA is never indentation Text.
+        if let Some(root) = property_root {
+            let substantive = match &event {
+                Event::Text(text) => text
+                    .iter()
+                    .any(|byte| !matches!(*byte, b' ' | b'\t' | b'\r' | b'\n')),
+                Event::CData(_) | Event::GeneralRef(_) | Event::Comment(_) | Event::PI(_) => true,
+                _ => false,
+            };
+            if substantive {
+                frames[root].property_substantive = true;
+            }
+        }
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                // Empty is known from the exact source terminator, without
+                // collapsing the Start/Empty owner admission distinction.
+                let empty = xml
+                    .get(before..after)
+                    .is_some_and(|raw| raw.ends_with(b"/>"));
+                let local = local_name(element.name().as_ref()).to_vec();
+                if let Some(key) = frames.last().and_then(|frame| frame.marker)
+                    && let Some(marker) = markers.get_mut(&key)
+                {
+                    marker.payload = true;
+                }
+                let word = word && !(empty && local == b"sdtContent");
+                if let Some(start) = invalidate_overdeep_revision_owner(word, &local, &mut elements)
+                    && let Some(root) = elements.iter().position(|owner| owner.start == start)
+                    && let Some(paragraph) = elements[root].paragraph
+                {
+                    while paragraphs[paragraph]
+                        .runs
+                        .last()
+                        .is_some_and(|(_, offset)| *offset >= start)
+                    {
+                        paragraphs[paragraph].runs.pop();
+                    }
+                    while paragraphs[paragraph]
+                        .payload
+                        .last()
+                        .is_some_and(|range| range.start >= start)
+                    {
+                        paragraphs[paragraph].payload.pop();
+                    }
+                    while marker_order.last().is_some_and(|key| {
+                        markers
+                            .get(key)
+                            .is_some_and(|marker| marker.span.start >= start)
+                    }) {
+                        if let Some(key) = marker_order.pop() {
+                            markers.remove(&key);
+                        }
+                    }
+                    for frame in &mut frames[root..] {
+                        frame.atom = None;
+                        frame.blocked = true;
+                        frame.marker = None;
+                    }
+                    let slot = paragraphs[paragraph].payload.len();
+                    paragraphs[paragraph].payload.push(start..after);
+                    frames[root].atom = Some((paragraph, slot));
+                }
+                let (namespace_bindings, inherited_namespaces) =
+                    dynamic_namespace_bindings(&element, &elements)?;
+                let mut block_owner = classify_typed_block_owner(word, &local, &elements);
+                let mut paragraph = elements.last().and_then(|owner| owner.paragraph);
+                let mut inline = typed_inline_owner(
+                    &element,
+                    reader.resolver(),
+                    word,
+                    &local,
+                    &elements,
+                    paragraph,
+                )?;
+                validate_dynamic_content_control(
+                    xml,
+                    before,
+                    word,
+                    &local,
+                    &namespace_bindings,
+                    &mut block_owner,
+                    &mut inline,
+                )?;
+                let path = toc_fragment_block_path(block_owner, &mut frames);
+                let is_paragraph = block_owner == Some(TypedBlockOwner::Paragraph);
+                if is_paragraph {
+                    paragraph = Some(paragraphs.len());
+                    #[cfg(test)]
+                    if let Some(path) = &path {
+                        fx359_work(
+                            "physical.paragraph_path_clone",
+                            path.len(),
+                            path.len() * std::mem::size_of::<(&str, usize)>(),
+                        );
+                    }
+                    paragraphs.push(TocFragmentPhysicalParagraph {
+                        path: path.clone().unwrap_or_default(),
+                        runs: Vec::new(),
+                        payload: Vec::new(),
+                    });
+                    next_runs.push(0);
+                    nested_orders.push(HashMap::new());
+                    raw_before.push(0);
+                }
+                let modeled_simple = word
+                    && local == b"fldSimple"
+                    && resolved_element_attribute(
+                        &element,
+                        reader.resolver(),
+                        b"instr",
+                        AttributeNamespace::Word,
+                    )?
+                    .is_some_and(|(_, instruction)| {
+                        !Field::new(&instruction, "").instruction.name.is_empty()
+                    });
+                let position = dynamic_toc_run_position(
+                    word,
+                    &local,
+                    inline,
+                    modeled_simple,
+                    &mut elements,
+                    paragraph,
+                    &mut next_runs,
+                    &mut nested_orders,
+                    &mut raw_before,
+                );
+                let direct = direct_typed_paragraph_parent(&elements, paragraph);
+                let hyperlink_plan = if word && local == b"hyperlink" && direct && !empty {
+                    Some(dynamic_hyperlink_plan(
+                        xml,
+                        before,
+                        &namespace_bindings,
+                        paragraph
+                            .and_then(|p| raw_before.get(p).copied())
+                            .ok_or_else(|| {
+                                Error::Other(
+                                    "table of contents hyperlink has no paragraph position"
+                                        .to_owned(),
+                                )
+                            })?,
+                    )?)
+                } else {
+                    None
+                };
+                advance_direct_paragraph_raw_child(
+                    word,
+                    &local,
+                    inline,
+                    modeled_simple,
+                    direct,
+                    paragraph,
+                    hyperlink_plan.as_ref(),
+                    &mut raw_before,
+                );
+                let blocked = frames.last().is_some_and(|frame| frame.blocked);
+                let leaf = !blocked
+                    && ((word && local == b"r" && inline)
+                        || (modeled_simple
+                            && paragraph
+                                .is_some_and(|p| accepted_simple_field_parent(&elements, p))));
+                if leaf && let (Some(p), Some(position)) = (paragraph, position) {
+                    paragraphs[p].runs.push((position, before));
+                }
+                let mut marker = None;
+                if !blocked
+                    && word
+                    && matches!(local.as_slice(), b"bookmarkStart" | b"bookmarkEnd")
+                    && accepted_bookmark_parent(&elements, paragraph)
+                    && let (Some(p), Some((_, id))) = (
+                        paragraph,
+                        resolved_element_attribute(
+                            &element,
+                            reader.resolver(),
+                            b"id",
+                            AttributeNamespace::Word,
+                        )?,
+                    )
+                    && let Ok(id) = id.parse::<i32>()
+                {
+                    let key = (id, local == b"bookmarkStart");
+                    let name = resolved_element_attribute(
+                        &element,
+                        reader.resolver(),
+                        b"name",
+                        AttributeNamespace::Word,
+                    )?
+                    .map(|(_, name)| name);
+                    markers.insert(
+                        key,
+                        TocFragmentMarker {
+                            paragraph: p,
+                            boundary: paragraphs[p].runs.len(),
+                            span: before..after,
+                            name,
+                            payload: false,
+                        },
+                    );
+                    marker_order.push(key);
+                    marker = Some(key);
+                }
+                let envelope = inline
+                    && matches!(
+                        local.as_slice(),
+                        b"hyperlink" | b"sdt" | b"sdtContent" | b"ins" | b"moveTo"
+                    );
+                let property = !blocked
+                    && word
+                    && local == b"sdtPr"
+                    && elements.last().is_some_and(|parent| {
+                        parent.is_typed_inline_owner
+                            && parent.local_name == b"sdt"
+                            && !parent.sdt_content_seen
+                    })
+                    && frames.last().is_some_and(|frame| !frame.property_seen);
+                if property && let Some(parent) = frames.last_mut() {
+                    parent.property_seen = true;
+                }
+                // Reuse the event's actual resolved QName. Unknown edges cannot
+                // recover purity or create another accepted owner/run/marker.
+                let property_state = if property {
+                    Some(TocPropertyState::Root)
+                } else if let Some(root) = property_root {
+                    let next = frames
+                        .last()
+                        .and_then(|frame| frame.property_state)
+                        .and_then(|parent| {
+                            toc_property_child_state(parent, property_namespace, &local)
+                        });
+                    if next.is_none() {
+                        frames[root].property_substantive = true;
+                    }
+                    next
+                } else {
+                    None
+                };
+                let paragraph_properties = word && local == b"pPr" && direct;
+                let mut atom = None;
+                if property
+                    && !empty
+                    && let Some(p) = paragraph
+                {
+                    let slot = paragraphs[p].payload.len();
+                    paragraphs[p].payload.push(before..after);
+                    atom = Some((p, slot));
+                }
+                if !blocked
+                    && !envelope
+                    && !property
+                    && !paragraph_properties
+                    && !is_paragraph
+                    && marker.is_none()
+                    && let Some(p) = paragraph
+                {
+                    let slot = paragraphs[p].payload.len();
+                    paragraphs[p].payload.push(before..after);
+                    atom = Some((p, slot));
+                }
+                let revision_depth = if inline {
+                    elements.last().map_or(0, |parent| parent.revision_depth)
+                        + usize::from(matches!(local.as_slice(), b"ins" | b"moveTo"))
+                } else {
+                    0
+                };
+                mark_typed_sdt_content(&mut elements, &local, block_owner, inline);
+                if !empty {
+                    if property {
+                        property_root = Some(frames.len());
+                    }
+                    frames.push(TocFragmentFrame {
+                        path,
+                        next_child: 0,
+                        atom,
+                        marker,
+                        blocked: blocked
+                            || atom.is_some()
+                            || property
+                            || paragraph_properties
+                            || marker.is_some(),
+                        property_seen: false,
+                        property_state,
+                        property_substantive: false,
+                    });
+                    elements.push(DynamicXmlElement {
+                        local_name: local,
+                        qualified_name: String::from_utf8_lossy(element.name().as_ref())
+                            .into_owned(),
+                        typed_block_owner: block_owner,
+                        is_word: word,
+                        is_typed_paragraph: is_paragraph,
+                        is_typed_inline_owner: inline,
+                        revision_depth,
+                        sdt_content_seen: false,
+                        namespace_bindings,
+                        inherited_namespaces,
+                        run_position: position,
+                        hyperlink_plan,
+                        start: before,
+                        start_tag_end: after,
+                        paragraph,
+                    });
+                    #[cfg(test)]
+                    {
+                        let path = frames.last().and_then(|f| f.path.as_ref());
+                        fx359_live(
+                            "physical.frame_path_live",
+                            path.map_or(0, Vec::len) as isize,
+                            (path.map_or(0, Vec::capacity) * std::mem::size_of::<(&str, usize)>())
+                                as isize,
+                        );
+                        let owner = elements.last().unwrap();
+                        let entries =
+                            owner.namespace_bindings.len() + owner.inherited_namespaces.len();
+                        let bytes = owner
+                            .namespace_bindings
+                            .iter()
+                            .chain(&owner.inherited_namespaces)
+                            .map(|(a, b)| a.len() + b.len())
+                            .sum::<usize>();
+                        fx359_live(
+                            "physical.namespace_utf8_live",
+                            entries as isize,
+                            bytes as isize,
+                        );
+                    }
+                }
+            }
+            Event::End(_) => {
+                let closed = elements.pop().ok_or_else(|| {
+                    Error::Other("table of contents XML has an unmatched end element".to_owned())
+                })?;
+                let frame = frames
+                    .pop()
+                    .expect("physical fragment frames follow element stack");
+                #[cfg(test)]
+                {
+                    fx359_live(
+                        "physical.frame_path_live",
+                        -(frame.path.as_ref().map_or(0, Vec::len) as isize),
+                        -((frame.path.as_ref().map_or(0, Vec::capacity)
+                            * std::mem::size_of::<(&str, usize)>())
+                            as isize),
+                    );
+                    let entries =
+                        closed.namespace_bindings.len() + closed.inherited_namespaces.len();
+                    let bytes = closed
+                        .namespace_bindings
+                        .iter()
+                        .chain(&closed.inherited_namespaces)
+                        .map(|(a, b)| a.len() + b.len())
+                        .sum::<usize>();
+                    fx359_live(
+                        "physical.namespace_utf8_live",
+                        -(entries as isize),
+                        -(bytes as isize),
+                    );
+                }
+                if let Some((p, atom)) = frame.atom {
+                    paragraphs[p].payload[atom].end = after;
+                    if property_root == Some(frames.len())
+                        && !frame.property_substantive
+                        && paragraphs[p].payload.len() == atom + 1
+                        && paragraphs[p]
+                            .payload
+                            .last()
+                            .is_some_and(|range| range.start == closed.start && range.end == after)
+                    {
+                        // Remove only this proved-pure whole property's exact
+                        // expected final slot. A mismatch retains the atom.
+                        paragraphs[p].payload.pop();
+                    }
+                }
+                #[cfg(test)]
+                if fx359_p9_observing() && property_root == Some(frames.len()) {
+                    fx359_p9_observe(
+                        serde_json::json!({"stage": "property", "paragraph": closed.paragraph, "start": closed.start, "end": after, "substantive": frame.property_substantive}),
+                    );
+                }
+                if property_root == Some(frames.len()) {
+                    property_root = None;
+                }
+                if let Some(key) = frame.marker
+                    && let Some(marker) = markers.get_mut(&key)
+                {
+                    marker.span.end = after;
+                    if marker.payload {
+                        paragraphs[marker.paragraph]
+                            .payload
+                            .push(marker.span.clone());
+                    }
+                }
+                if closed
+                    .hyperlink_plan
+                    .as_ref()
+                    .is_some_and(|plan| plan.preserved_raw)
+                    && let Some(p) = closed.paragraph
+                {
+                    raw_before[p] += 1;
+                }
+            }
+            Event::Text(ref text) if text.iter().all(u8::is_ascii_whitespace) => {}
+            Event::Text(_)
+            | Event::CData(_)
+            | Event::GeneralRef(_)
+            | Event::Comment(_)
+            | Event::PI(_) => {
+                if let Some(key) = frames.last().and_then(|frame| frame.marker)
+                    && let Some(marker) = markers.get_mut(&key)
+                {
+                    marker.payload = true;
+                }
+                if let Some(parent) = elements.last()
+                    && let Some(p) = parent.paragraph
+                    && !frames.last().is_some_and(|frame| frame.blocked)
+                {
+                    paragraphs[p].payload.push(before..after);
+                }
+                if raw_slot
+                    && let Some(parent) = elements.last()
+                    && parent.is_typed_paragraph
+                    && let Some(p) = parent.paragraph
+                {
+                    raw_before[p] += 1;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    Ok(TocPhysicalFragmentFacts {
+        paragraphs,
+        markers,
+        #[cfg(test)]
+        events,
+    })
+}
+
+impl TocProjectedRebuild {
+    fn fragment_index<'a>(&'a self, spans: &[DynamicTocSpan]) -> Result<TocFragmentIndex<'a>> {
+        let xml = self.document_xml.as_slice();
+        let body = &self.candidate.document.body;
+        let state = &self.bookmark_state;
+        #[cfg(test)]
+        let fx359_previous_phase = fx359_phase("index.physical");
+        let scan = toc_fragment_physical_scan(xml)?;
+        #[cfg(test)]
+        {
+            fx359_work(
+                "physical.paragraph_storage_capacity",
+                scan.paragraphs.capacity(),
+                scan.paragraphs.capacity() * std::mem::size_of::<TocFragmentPhysicalParagraph>(),
+            );
+            for p in &scan.paragraphs {
+                fx359_work(
+                    "physical.stored_path_elements",
+                    p.path.len(),
+                    p.path.capacity() * std::mem::size_of::<(&str, usize)>(),
+                );
+                fx359_work(
+                    "physical.run_storage_capacity",
+                    p.runs.capacity(),
+                    p.runs.capacity() * std::mem::size_of::<(TocRunPosition, usize)>(),
+                );
+                fx359_work(
+                    "physical.payload_storage_capacity",
+                    p.payload.capacity(),
+                    p.payload.capacity() * std::mem::size_of::<std::ops::Range<usize>>(),
+                );
+            }
+            fx359_phase("index.paragraphs");
+        }
+        let physical_paragraphs = toc_paragraph_insertions(xml)?;
+        let endpoints = toc_heading_fragment_endpoints(spans);
+        #[cfg(test)]
+        {
+            fx359_work(
+                "paragraph.metadata_capacity",
+                physical_paragraphs.capacity(),
+                physical_paragraphs.capacity() * std::mem::size_of::<TocParagraphInsertion>(),
+            );
+            fx359_phase("index.model");
+        }
+        let mut model = Vec::new();
+        let mut model_paths = Vec::new();
+        collect_body_paragraphs(body, &mut model, Some(&mut model_paths));
+        #[cfg(test)]
+        {
+            fx359_work(
+                "model.paragraph_ref_capacity",
+                model.capacity(),
+                model.capacity() * std::mem::size_of::<&CT_P>(),
+            );
+            fx359_work(
+                "model.path_vector_capacity",
+                model_paths.capacity(),
+                model_paths.capacity() * std::mem::size_of::<Vec<(&str, usize)>>(),
+            );
+            for path in &model_paths {
+                fx359_work(
+                    "model.stored_path_capacity",
+                    path.capacity(),
+                    path.capacity() * std::mem::size_of::<(&str, usize)>(),
+                );
+            }
+        }
+        let mut entries = model
+            .iter()
+            .map(|model| TocFragmentEntry {
+                model,
+                selected: None,
+            })
+            .collect::<Vec<_>>();
+        let mut qualified = Vec::with_capacity(model.len());
+        let mut edges = Vec::with_capacity(model.len());
+        #[cfg(test)]
+        let mut candidate_visits = 0;
+        #[cfg(test)]
+        let mut payload_probes = 0;
+        for (index, current) in model.iter().enumerate() {
+            let mut agrees = model.len() == scan.paragraphs.len();
+            let mut edge = None;
+            if let (Some(physical), Some(paragraph)) =
+                (scan.paragraphs.get(index), physical_paragraphs.get(index))
+            {
+                let accepted = accepted_toc_runs(current);
+                #[cfg(test)]
+                {
+                    fx359_work("accepted.projection_calls", 1, 0);
+                    fx359_work(
+                        "accepted.emitted_runs",
+                        accepted.len(),
+                        accepted.capacity() * std::mem::size_of::<AcceptedTocRun<'_>>(),
+                    );
+                }
+                agrees &= physical.path == model_paths[index]
+                    && accepted.len() == physical.runs.len()
+                    && accepted
+                        .iter()
+                        .zip(&physical.runs)
+                        .all(|(run, (position, _))| {
+                            (run.run_boundary, run.raw_order, run.nested_order)
+                                == (
+                                    position.run_boundary,
+                                    position.raw_order,
+                                    position.nested_order,
+                                )
+                        });
+                #[cfg(test)]
+                fx359_work("bookmark.projection_calls", 1, 0);
+                for marker in current.current_bookmark_projection() {
+                    #[cfg(test)]
+                    {
+                        fx359_work(
+                            "bookmark.emitted_markers",
+                            1,
+                            std::mem::size_of::<rdocx_oxml::text::BookmarkMarker>(),
+                        );
+                        fx359_work(
+                            "bookmark.emitted_name_bytes",
+                            usize::from(marker.name().is_some()),
+                            marker.name().map_or(0, str::len),
+                        );
+                    }
+                    let physical = marker.id().and_then(|id| {
+                        #[cfg(test)]
+                        fx359_work("selection.model_marker_lookup", 1, 0);
+                        scan.markers.get(&(id, marker.is_start()))
+                    });
+                    agrees &= physical.is_some_and(|physical| {
+                        physical.paragraph == index
+                            && physical.boundary == marker.projected_run_index()
+                            && (!marker.is_start() || marker.name() == physical.name.as_deref())
+                    });
+                }
+                #[cfg(test)]
+                if fx359_p9_observing() {
+                    let controls = current
+                        .content_controls
+                        .iter()
+                        .map(|(_, _, _, control)| {
+                            let docpart = control.properties.as_ref().is_some_and(|properties| {
+                                properties.control_type
+                                    == Some(
+                                        rdocx_oxml::content_control::SdtType::DocumentPartObject,
+                                    )
+                            });
+                            let runs = control
+                                .content
+                                .iter()
+                                .filter_map(|content| {
+                                    if let SdtContent::Run(run) = content {
+                                        Some(run.text())
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect::<Vec<_>>();
+                            (docpart, runs)
+                        })
+                        .collect::<Vec<_>>();
+                    let accepted_text = accepted
+                        .iter()
+                        .map(|run| run.run.text())
+                        .collect::<Vec<_>>();
+                    fx359_p9_observe(
+                        serde_json::json!({"stage": "model-join", "paragraph": index, "agrees": agrees, "model_path": model_paths[index], "physical_path": physical.path, "accepted_text": accepted_text, "controls": controls}),
+                    );
+                }
+                // Only a selected insertion may report the existing no-unowned-
+                // range error. An unrelated owned paragraph has no reuse entry.
+                let Ok(bounds) = toc_heading_fragment_bounds(index, paragraph, &endpoints) else {
+                    qualified.push(false);
+                    edges.push(None);
+                    continue;
+                };
+                #[cfg(test)]
+                if fx359_p9_observing() {
+                    let payload = physical
+                        .payload
+                        .iter()
+                        .map(|range| (range.start, range.end))
+                        .collect::<Vec<_>>();
+                    fx359_p9_observe(
+                        serde_json::json!({"stage": "bounds", "paragraph": index, "start": bounds.start, "end": bounds.end, "payload": payload}),
+                    );
+                }
+                let first = physical.payload.partition_point(|range| {
+                    #[cfg(test)]
+                    {
+                        payload_probes += 1;
+                        fx359_work("payload.binary_probe", 1, 0);
+                    }
+                    range.end <= bounds.start
+                });
+                if let Some(payload) = physical.payload.get(first)
+                    && payload.start < bounds.end
+                {
+                    let end = physical.payload.partition_point(|range| {
+                        #[cfg(test)]
+                        {
+                            payload_probes += 1;
+                            fx359_work("payload.binary_probe", 1, 0);
+                        }
+                        range.start < bounds.end
+                    });
+                    let last = &physical.payload[end - 1];
+                    if payload.start >= bounds.start && last.end <= bounds.end {
+                        edge = Some((bounds, payload.start, last.end));
+                    }
+                }
+            } else {
+                agrees = false;
+            }
+            qualified.push(agrees);
+            edges.push(edge);
+        }
+        for pair in &state.ranges {
+            #[cfg(test)]
+            fx359_work("selection.pair_visits", 1, 0);
+            #[cfg(test)]
+            {
+                candidate_visits += 1;
+            }
+            #[cfg(test)]
+            fx359_work("selection.name_lookup", 1, pair.name.len());
+            let Some((model_start, model_end)) = state.named_ranges.get(&pair.name) else {
+                continue;
+            };
+            let index = model_start.paragraph;
+            if model_end.paragraph != index
+                || !qualified.get(index).copied().unwrap_or(false)
+                || entries[index].selected.is_some()
+            {
+                continue;
+            }
+            #[cfg(test)]
+            fx359_work("selection.physical_pair_lookups", 2, 0);
+            let (Some(start), Some(end), Some((bounds, first, last))) = (
+                scan.markers.get(&(pair.id, true)),
+                scan.markers.get(&(pair.id, false)),
+                edges[index].as_ref(),
+            ) else {
+                continue;
+            };
+            if start.paragraph == index
+                && end.paragraph == index
+                && start.span.start == pair.start_offset
+                && end.span.start == pair.end_offset
+                && start.boundary == model_start.accepted_run_index
+                && end.boundary == model_end.accepted_run_index
+                && start.name.as_deref() == Some(pair.name.as_str())
+                && start.span.start >= bounds.start
+                && end.span.end <= bounds.end
+                && start.span.end <= *first
+                && end.span.start >= *last
+            {
+                #[cfg(test)]
+                fx359_work("selection.elected_name_clone", 1, pair.name.len());
+                entries[index].selected = Some((pair.id, pair.name.clone()));
+            }
+        }
+        #[cfg(test)]
+        if fx359_p9_observing() {
+            let rows = entries
+                .iter()
+                .enumerate()
+                .map(|(paragraph, entry)| (paragraph, entry.selected.as_ref()))
+                .collect::<Vec<_>>();
+            fx359_p9_observe(serde_json::json!({"stage": "index-selected", "rows": rows}));
+        }
+        #[cfg(test)]
+        {
+            fx359_work(
+                "index.entry_capacity",
+                entries.capacity(),
+                entries.capacity() * std::mem::size_of::<TocFragmentEntry<'_>>(),
+            );
+            fx359_work(
+                "index.qualified_capacity",
+                qualified.capacity(),
+                qualified.capacity() * std::mem::size_of::<bool>(),
+            );
+            fx359_work(
+                "index.edge_capacity",
+                edges.capacity(),
+                edges.capacity()
+                    * std::mem::size_of::<Option<(std::ops::Range<usize>, usize, usize)>>(),
+            );
+            fx359_phase(fx359_previous_phase);
+        }
+        Ok(TocFragmentIndex {
+            xml,
+            entries,
+            endpoints,
+            #[cfg(test)]
+            visits: [scan.events, candidate_visits, payload_probes],
+        })
+    }
+}
+
+fn existing_toc_fragment_bookmark(
+    index: &TocFragmentIndex<'_>,
+    fragment: &TocHeadingFragment<'_>,
+) -> Result<Option<(i32, String)>> {
+    if !std::ptr::eq(index, fragment.origin) || !std::ptr::eq(index.xml, fragment.origin.xml) {
+        return Ok(None);
+    }
+    let Some(entry) = index.entries.get(fragment.paragraph) else {
+        return Ok(None);
+    };
+    if !std::ptr::eq(entry.model, fragment.model) {
+        return Ok(None);
+    }
+    #[cfg(test)]
+    if fx359_p9_observing() {
+        fx359_p9_observe(
+            serde_json::json!({"stage": "index-visits", "paragraph": fragment.paragraph, "visits": index.visits}),
+        );
+    }
+    Ok(entry.selected.clone())
+}
+
 fn insert_toc_bookmarks_xml(
     xml: &[u8],
     bookmarks: &BTreeMap<usize, TocBookmark>,
     repairs: &[TocBookmarkRepair],
     all_toc_spans: &[DynamicTocSpan],
-    toc_spans: &[DynamicTocSpan],
+    endpoints: &HashMap<usize, TocHeadingFragmentEndpoints>,
 ) -> Result<Vec<u8>> {
     let paragraphs = toc_paragraph_insertions(xml)?;
     if bookmarks.keys().any(|index| *index >= paragraphs.len()) {
@@ -13286,26 +14934,12 @@ fn insert_toc_bookmarks_xml(
         if bookmark.is_none() {
             continue;
         }
-        let end_boundary = toc_spans
-            .iter()
-            .any(|span| span.end_paragraph == paragraph_index);
-        let fragment_start = toc_spans
-            .iter()
-            .filter(|span| span.end_paragraph == paragraph_index)
-            .map(|span| span.end_run_end)
-            .max()
-            .unwrap_or(paragraph.content_start);
-        let content_end = toc_spans
-            .iter()
-            .filter(|span| span.begin_paragraph == paragraph_index)
-            .map(|span| span.begin_run_start)
-            .min()
-            .unwrap_or(paragraph.content_end);
-        if fragment_start > content_end {
-            return Err(Error::Other(
-                "table of contents source bookmark has no unowned paragraph range".to_owned(),
-            ));
-        }
+        let end_boundary = endpoints
+            .get(&paragraph_index)
+            .is_some_and(|endpoints| endpoints.start.is_some());
+        let bounds = toc_heading_fragment_bounds(paragraph_index, paragraph, endpoints)?;
+        let fragment_start = bounds.start;
+        let content_end = bounds.end;
         if !end_boundary && let Some(bookmark) = bookmark {
             let start_insertion = insertions.entry(fragment_start).or_default();
             start_insertion.extend_from_slice(
@@ -13357,6 +14991,8 @@ fn insert_toc_bookmarks_xml(
 }
 
 fn toc_paragraph_insertions(xml: &[u8]) -> Result<Vec<TocParagraphInsertion>> {
+    #[cfg(test)]
+    fx359_work("paragraph.input_xml_bytes", 1, xml.len());
     let mut reader = NsReader::from_reader(xml);
     // Physical offsets: the reader skips a leading byte order mark.
     let source_displacement = crate::document::story_xml_source_displacement(xml);
@@ -13371,6 +15007,8 @@ fn toc_paragraph_insertions(xml: &[u8]) -> Result<Vec<TocParagraphInsertion>> {
             .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
         let word = namespace_is_word(&namespace);
         let after = source_displacement + reader.buffer_position() as usize;
+        #[cfg(test)]
+        fx359_work("paragraph.xml_event_bytes", 1, after.saturating_sub(before));
         match event {
             Event::Start(element) => {
                 let local = local_name(element.name().as_ref()).to_vec();
@@ -13390,6 +15028,15 @@ fn toc_paragraph_insertions(xml: &[u8]) -> Result<Vec<TocParagraphInsertion>> {
                 let is_typed_paragraph = typed_block_owner == Some(TypedBlockOwner::Paragraph);
                 let paragraph = if is_typed_paragraph {
                     let index = paragraphs.len();
+                    #[cfg(test)]
+                    fx359_work(
+                        "paragraph.namespace_map_clone",
+                        namespace_bindings.len(),
+                        namespace_bindings
+                            .iter()
+                            .map(|(a, b)| a.len() + b.len())
+                            .sum(),
+                    );
                     paragraphs.push(TocParagraphInsertion {
                         start: before,
                         end: after,
@@ -20673,8 +22320,10 @@ fn paragraph_field_source_replacements(
 fn staged_paragraph_field_source_replacements(paragraph: &CT_P) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
     let mut replacements = Vec::new();
     let mut next_run = 0;
+    let mut owners = accepted_paragraph_owners(paragraph).into_iter().peekable();
     for boundary in 0..=paragraph.runs.len() {
-        for (_, owner) in accepted_paragraph_owners(paragraph, boundary) {
+        while owners.peek().is_some_and(|(at, _, _)| *at == boundary) {
+            let (_, _, owner) = owners.next().expect("peeked paragraph owner");
             match owner {
                 AcceptedParagraphOwner::Control(control) => {
                     append_control_field_source_replacements(control, &mut replacements)?;
@@ -21209,6 +22858,12 @@ fn record_field_paragraph<'a>(
 ) {
     output.push(paragraph);
     if let Some(paths) = paths {
+        #[cfg(test)]
+        fx359_work(
+            "model.path_clone_elements",
+            path.len(),
+            std::mem::size_of_val(path),
+        );
         paths.push(path.to_vec());
     }
 }
@@ -25336,6 +26991,4574 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+
+    // F359 current consumer seams, exact approved historical test donors.
+    struct Fx359RemainingImport {
+        literal: Fx359CompletePropertyCase,
+        type_namespace: &'static str,
+        type_local: &'static str,
+        type_children: &'static str,
+        value: &'static str,
+        value_refusal: bool,
+    }
+
+    struct Fx359CompletePropertyCase {
+        id: &'static str,
+        xml: &'static str,
+        events: &'static [(usize, usize, &'static str, &'static str, &'static str)],
+        expected_type: Option<rdocx_oxml::content_control::SdtType>,
+        reuse: bool,
+        blocked_original: bool,
+        properties_present: bool,
+        check_alias: bool,
+        alias: Option<&'static str>,
+        markers: (usize, usize, usize),
+        scalar: Option<(&'static str, &'static str)>,
+    }
+
+    fn fx359_target_free_rebuild_keeps_output_and_skips_candidates(
+        document: &mut Document,
+        label: &str,
+        title: &str,
+        marker_name: &str,
+        marker_id: i32,
+    ) {
+        fx359_b3_work_begin();
+        let report = document.rebuild_toc().unwrap();
+        let work = fx359_b3_work_take(label);
+        assert_eq!(
+            (report.entry_count, report.bookmark_count),
+            (1, 0),
+            "{label}"
+        );
+        assert!(
+            report.diagnostics.is_empty(),
+            "{label}: {:?}",
+            report.diagnostics
+        );
+        let xml = String::from_utf8(
+            document
+                .package
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert_eq!(
+            fx359_p9_signatures(&xml),
+            [(title.to_owned(), "TOC1".to_owned(), None, None)],
+            "{label}: {xml}"
+        );
+        assert!(!xml.contains("old cache"), "{label}: {xml}");
+        assert_eq!(
+            xml.matches("<w:bookmarkStart ").count(),
+            1,
+            "{label}: {xml}"
+        );
+        assert_eq!(xml.matches("<w:bookmarkEnd ").count(), 1, "{label}: {xml}");
+        assert!(
+            xml.contains(&format!(
+                "<w:bookmarkStart w:id=\"{marker_id}\" w:name=\"{marker_name}\"/>"
+            )),
+            "{label}: {xml}"
+        );
+        assert!(
+            xml.contains(&format!("<w:bookmarkEnd w:id=\"{marker_id}\"/>")),
+            "{label}: {xml}"
+        );
+        let bookmarks = document.bookmarks();
+        assert_eq!(bookmarks.len(), 1, "{label}");
+        assert_eq!(bookmarks[0].name(), Some(marker_name), "{label}");
+        assert_eq!(bookmarks[0].text(), title, "{label}");
+        assert!(
+            bookmarks[0].issue().is_none(),
+            "{label}: {:?}",
+            bookmarks[0]
+        );
+        println!(
+            "F359_TARGET_FREE_OUTPUT {}",
+            serde_json::json!({"label": label, "xml": xml.as_str(), "entry_count": report.entry_count, "bookmark_count": report.bookmark_count})
+        );
+        println!(
+            "F359_TARGET_FREE {label} pairs={} endpoints={} preferred_ids={}",
+            fx359_b3_metric(&work, "selection.pair_visits"),
+            fx359_b3_metric(&work, "geometry.endpoint_visit"),
+            fx359_b3_metric(&work, "allocation.preferred_id_request")
+        );
+        assert_eq!(
+            fx359_b3_metric(&work, "allocation.preferred_id_request"),
+            0,
+            "{label}"
+        );
+        assert_eq!(
+            fx359_b3_metric(&work, "selection.pair_visits"),
+            0,
+            "{label}: target-free entries must not trigger candidate selection"
+        );
+        assert_eq!(
+            fx359_b3_metric(&work, "geometry.endpoint_visit"),
+            0,
+            "{label}: target-free entries must not build candidate geometry"
+        );
+    }
+
+    fn fx359_complete_property_case(
+        case: &Fx359CompletePropertyCase,
+        stage: &std::cell::Cell<&'static str>,
+    ) -> bool {
+        println!(
+            "F359_COMPLETE_PROPERTY_INPUT {}",
+            serde_json::json!({
+                "row": case.id, "literal_document_bytes": case.xml.as_bytes(),
+                "original_required_premise_blocked": case.blocked_original,
+            })
+        );
+        stage.set("seed-package-write");
+        let mut seed = Document::new();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        package.set_part("/word/document.xml", case.xml.as_bytes().to_vec());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        stage.set("open-result");
+        let opened = match Document::from_bytes(bytes.get_ref()) {
+            Ok(document) => document,
+            Err(error) if case.blocked_original => {
+                println!(
+                    "F359_COMPLETE_PROPERTY_ORIGINAL_STAGE {}",
+                    serde_json::json!({
+                        "row": case.id, "actual_stage": stage.get(), "actual_error": format!("{error:?}"),
+                        "selector_invoked": false, "selector_qualified": false,
+                    })
+                );
+                return false;
+            }
+            Err(error) => panic!("required fixture open refused: {}: {error:?}", case.id),
+        };
+        stage.set("imported-owner-observation");
+        let imported_counts = opened
+            .document
+            .body
+            .content
+            .iter()
+            .map(|item| match item.as_ref() {
+                BodyContent::Paragraph(paragraph) => Some((
+                    paragraph.runs.len(),
+                    paragraph.content_controls.len(),
+                    paragraph.text(),
+                )),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        println!(
+            "F359_COMPLETE_PROPERTY_IMPORT {}",
+            serde_json::json!({
+                "row": case.id, "actual_imported_owners": imported_counts,
+            })
+        );
+        stage.set("capture-result");
+        let input = match TocRebuildInput::capture(opened) {
+            Ok(input) => input,
+            Err(error) if case.blocked_original => {
+                println!(
+                    "F359_COMPLETE_PROPERTY_ORIGINAL_STAGE {}",
+                    serde_json::json!({
+                        "row": case.id, "actual_stage": stage.get(), "actual_error": format!("{error:?}"),
+                        "selector_invoked": false, "selector_qualified": false,
+                    })
+                );
+                return false;
+            }
+            Err(error) => panic!("required fixture capture refused: {}: {error:?}", case.id),
+        };
+        stage.set("captured-byte-equality");
+        let exact = input.document_xml == case.xml.as_bytes();
+        println!(
+            "F359_COMPLETE_PROPERTY_CAPTURE {}",
+            serde_json::json!({
+                "row": case.id, "actual_captured_bytes": input.document_xml,
+                "literal_equal": exact,
+            })
+        );
+        if !case.blocked_original {
+            assert!(
+                exact,
+                "required whole captured literal must remain exact: {}",
+                case.id
+            );
+        }
+        stage.set("project-result");
+        let operation = match input.project() {
+            Ok(operation) => operation,
+            Err(error) if case.blocked_original => {
+                println!(
+                    "F359_COMPLETE_PROPERTY_ORIGINAL_STAGE {}",
+                    serde_json::json!({
+                        "row": case.id, "actual_stage": stage.get(), "actual_error": format!("{error:?}"),
+                        "capture_literal_equal": exact, "selector_invoked": false, "selector_qualified": false,
+                    })
+                );
+                return false;
+            }
+            Err(error) => panic!("required fixture project refused: {}: {error:?}", case.id),
+        };
+        if case.blocked_original {
+            stage.set("original-typed-owner-or-raw-observation");
+            let controls = operation
+                .candidate
+                .document
+                .body
+                .content
+                .iter()
+                .filter_map(|item| match item.as_ref() {
+                    BodyContent::Paragraph(paragraph) => Some(paragraph.content_controls.len()),
+                    _ => None,
+                })
+                .sum::<usize>();
+            println!(
+                "F359_COMPLETE_PROPERTY_ORIGINAL_STAGE {}",
+                serde_json::json!({
+                    "row": case.id, "actual_stage": stage.get(), "actual_typed_control_count": controls,
+                    "capture_literal_equal": exact, "actual_bookmark_range_count": operation.bookmark_state.ranges.len(),
+                    "selector_invoked": false, "selector_qualified": false,
+                })
+            );
+            assert_eq!(
+                controls, 0,
+                "missing-val original unexpectedly acquired a typed owner: {}",
+                case.id
+            );
+            return false;
+        }
+        stage.set("actual-QName-and-event-premises");
+        fx359_complete_property_event_premises(case, &operation.document_xml);
+        stage.set("actual-typed-owner-run-marker-premises");
+        assert_eq!(operation.candidate.document.body.content.len(), 1);
+        let BodyContent::Paragraph(paragraph) =
+            operation.candidate.document.body.content[0].as_ref()
+        else {
+            panic!("required actual paragraph: {}", case.id);
+        };
+        assert!(
+            paragraph.runs.is_empty(),
+            "property runs must not become direct heading runs"
+        );
+        assert_eq!(paragraph.content_controls.len(), 1);
+        let owner = &paragraph.content_controls[0].3;
+        assert_eq!(owner.properties.is_some(), case.properties_present);
+        assert_eq!(
+            owner
+                .properties
+                .as_ref()
+                .and_then(|properties| properties.control_type.as_ref()),
+            case.expected_type.as_ref()
+        );
+        if case.check_alias {
+            assert_eq!(
+                owner
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.alias.as_deref()),
+                case.alias
+            );
+        }
+        if let Some((kind, expected)) = case.scalar {
+            let properties = owner
+                .properties
+                .as_ref()
+                .expect("actual enriched scalar properties");
+            let actual = match kind {
+                "alias" => properties.alias.clone(),
+                "tag" => properties.tag.clone(),
+                "id" => properties.id.map(|id| id.to_string()),
+                _ => panic!("unknown fixed scalar oracle"),
+            };
+            assert_eq!(
+                actual.as_deref(),
+                Some(expected),
+                "actual enriched lower scalar value"
+            );
+            println!(
+                "F359_COMPLETE_PROPERTY_SCALAR {}",
+                serde_json::json!({
+                    "row": case.id, "kind": kind, "actual_value": actual,
+                    "expected_value": expected, "original_recipe_replaced": false,
+                })
+            );
+        }
+        let runs = owner
+            .content
+            .iter()
+            .filter_map(|item| match item {
+                SdtContent::Run(run) => Some(run),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].text(), "Heading");
+        assert_eq!(paragraph.text(), "Heading");
+        assert_eq!(operation.bookmark_state.ranges.len(), 1);
+        let range = &operation.bookmark_state.ranges[0];
+        assert_eq!((range.id, range.name.as_str()), (7, "Chosen"));
+        assert_eq!(
+            (range.start_offset, range.end_offset),
+            (case.markers.0, case.markers.1)
+        );
+        let pair = operation.bookmark_state.named_ranges.get("Chosen").unwrap();
+        assert_eq!(
+            (
+                pair.0.paragraph,
+                pair.1.paragraph,
+                pair.0.accepted_run_index,
+                pair.1.accepted_run_index
+            ),
+            (0, 0, 0, 1)
+        );
+        assert_eq!(
+            &operation.document_xml[case.markers.0..case.markers.0 + 43],
+            b"<w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/>"
+        );
+        assert_eq!(
+            &operation.document_xml[case.markers.1..case.markers.2],
+            b"<w:bookmarkEnd w:id=\"7\"/>"
+        );
+        println!(
+            "F359_COMPLETE_PROPERTY_PREMISES {}",
+            serde_json::json!({
+                "row": case.id, "actual_control_count": paragraph.content_controls.len(),
+                "actual_type": format!("{:?}", owner.properties.as_ref().and_then(|properties| properties.control_type.as_ref())),
+                "actual_heading_run_count": runs.len(), "actual_text": paragraph.text(),
+                "actual_marker_offsets": [range.start_offset, range.end_offset],
+                "actual_marker_id": range.id, "actual_marker_name": range.name,
+                "actual_accepted_positions": [pair.0.accepted_run_index, pair.1.accepted_run_index],
+                "premises_pass": true,
+            })
+        );
+        stage.set("same-operation-selector-result");
+        let index = operation.fragment_index(&[]).unwrap();
+        let fragment = index.fragment(0).unwrap();
+        let actual = existing_toc_fragment_bookmark(&index, &fragment).unwrap();
+        let expected = if case.reuse {
+            Some((7, "Chosen".to_owned()))
+        } else {
+            None
+        };
+        println!(
+            "F359_COMPLETE_PROPERTY_SELECTION {}",
+            serde_json::json!({
+                "row": case.id, "actual": actual, "expected": expected,
+                "actual_selector_reached": true, "pass": actual == expected,
+            })
+        );
+        assert_eq!(
+            actual, expected,
+            "independent literal selector oracle: {}",
+            case.id
+        );
+        true
+    }
+
+    fn fx359_remaining_check(
+        document: &Document,
+        tag: &str,
+        kind: rdocx_oxml::content_control::SdtType,
+        text: &str,
+        id: i32,
+    ) {
+        let controls = document.content_controls_by_tag(tag);
+        assert_eq!(controls.len(), 1);
+        let control = controls[0];
+        assert_eq!(control.control_type(), Some(kind));
+        assert_eq!(control.text(), text);
+        assert_eq!(control.id(), Some(id));
+        assert_eq!(control.alias(), Some("Keep"));
+    }
+
+    fn fx359_remaining_l7_saved_xml_diagnostic(
+        before_zip: &[u8],
+        after_xml: &[u8],
+        reopened: &mut Document,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let before_package = OpcPackage::from_reader(std::io::Cursor::new(before_zip)).unwrap();
+        let before_xml = before_package.get_part("/word/document.xml").unwrap();
+        let mut reopened_xml = None;
+        {
+            let controls = reopened.content_controls_by_tag("remaining");
+            for (ordinal, control) in controls.iter().enumerate() {
+                println!(
+                    "F359_L7_DIAGNOSTIC_MODEL {}",
+                    serde_json::json!({"row":"L7-w15-combo-word-child","stage":"actual-reopened-model-before-diagnostic-save","ordinal":ordinal,"type":format!("{:?}",control.control_type()),"id":control.id(),"alias":control.alias(),"text":control.text()})
+                );
+            }
+        }
+        for stage in ["before-saved", "after-saved", "reopened-saved"] {
+            // Emit before and after stages before requesting the separate save
+            // of the already reopened document. Retain its actual bytes without
+            // mutating the edited original or its post-edit XML operand.
+            if stage == "reopened-saved" {
+                reopened_xml = Some(fx359_remaining_part(reopened));
+            }
+            let xml = match stage {
+                "before-saved" => before_xml,
+                "after-saved" => after_xml,
+                _ => reopened_xml.as_deref().unwrap(),
+            };
+            println!(
+                "F359_L7_DIAGNOSTIC_XML {}",
+                serde_json::json!({"row":"L7-w15-combo-word-child","stage":stage,"xml_bytes":xml,"byte_len":xml.len()})
+            );
+            let mut reader = NsReader::from_reader(xml);
+            reader.config_mut().trim_text(false);
+            let mut buffer = Vec::new();
+            type PropertyDiagnosticFrame = (
+                Option<Vec<u8>>,
+                Vec<u8>,
+                Vec<u8>,
+                usize,
+                usize,
+                Option<serde_json::Value>,
+            );
+            let mut stack = Vec::<PropertyDiagnosticFrame>::new();
+            loop {
+                let before = reader.buffer_position() as usize;
+                let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        println!(
+                            "F359_L7_DIAGNOSTIC_PARSE_ERROR {}",
+                            serde_json::json!({"row":"L7-w15-combo-word-child","stage":stage,"before":before,"error":format!("{error:?}")})
+                        );
+                        break;
+                    }
+                };
+                // ResolveResult borrows the reader. Own its actual facts before
+                // buffer_position or any subsequent reader access.
+                let (namespace, resolution, unknown_prefix) = match namespace {
+                    ResolveResult::Bound(uri) => (Some(uri.as_ref().to_vec()), "Bound", None),
+                    ResolveResult::Unbound => (Some(Vec::new()), "Unbound", None),
+                    ResolveResult::Unknown(prefix) => (None, "Unknown", Some(prefix.to_vec())),
+                };
+                let (local, lexical) = match &event {
+                    Event::Start(element) | Event::Empty(element) => (
+                        element.local_name().as_ref().to_vec(),
+                        element.name().as_ref().to_vec(),
+                    ),
+                    Event::End(element) => (
+                        element.local_name().as_ref().to_vec(),
+                        element.name().as_ref().to_vec(),
+                    ),
+                    _ => (Vec::new(), Vec::new()),
+                };
+                let after = reader.buffer_position() as usize;
+                let property_owner = stack.last().is_some_and(|frame| {
+                    frame.0.as_deref() == Some(W_NS.as_bytes()) && frame.1 == b"sdtPr"
+                }) && stack.get(stack.len().saturating_sub(2)).is_some_and(
+                    |frame| frame.0.as_deref() == Some(W_NS.as_bytes()) && frame.1 == b"sdt",
+                );
+                // Observe every actual direct property child. Do not filter by
+                // the original type URI, which is precisely the unknown here.
+                let facts = if property_owner && matches!(event, Event::Start(_) | Event::Empty(_))
+                {
+                    Some(
+                        serde_json::json!({"namespace_bytes":namespace.as_deref(),"resolution":resolution,"unknown_prefix_bytes":unknown_prefix,"local_bytes":local,"lexical_qname_bytes":lexical,
+                        "parent":stack.last().map(|frame|serde_json::json!({"namespace_bytes":frame.0.as_deref(),"local_bytes":frame.1,"lexical_qname_bytes":frame.2,"start":frame.3,"opening_end":frame.4})),
+                        "grandparent":stack.get(stack.len()-2).map(|frame|serde_json::json!({"namespace_bytes":frame.0.as_deref(),"local_bytes":frame.1,"lexical_qname_bytes":frame.2,"start":frame.3,"opening_end":frame.4}))}),
+                    )
+                } else {
+                    None
+                };
+                match event {
+                    Event::Start(_) => {
+                        stack.push((namespace, local, lexical, before, after, facts))
+                    }
+                    Event::Empty(_) => {
+                        if let Some(facts) = facts {
+                            println!(
+                                "F359_L7_DIAGNOSTIC_PROPERTY {}",
+                                serde_json::json!({"row":"L7-w15-combo-word-child","stage":stage,"element":facts,"outer_range":[before,after],"outer_bytes":xml.get(before..after),"inner_range":[after,after],"inner_bytes":Vec::<u8>::new(),"empty":true})
+                            );
+                        }
+                    }
+                    Event::End(_) => {
+                        let Some(frame) = stack.pop() else {
+                            println!(
+                                "F359_L7_DIAGNOSTIC_STACK_ERROR {}",
+                                serde_json::json!({"row":"L7-w15-combo-word-child","stage":stage,"before":before,"after":after})
+                            );
+                            break;
+                        };
+                        if let Some(facts) = frame.5 {
+                            println!(
+                                "F359_L7_DIAGNOSTIC_PROPERTY {}",
+                                serde_json::json!({"row":"L7-w15-combo-word-child","stage":stage,"element":facts,"outer_range":[frame.3,after],"outer_bytes":xml.get(frame.3..after),"inner_range":[frame.4,before],"inner_bytes":xml.get(frame.4..before),"empty":false,"end_matches":frame.0==namespace && frame.1==local && frame.2==lexical})
+                            );
+                        }
+                    }
+                    Event::Eof => {
+                        println!(
+                            "F359_L7_DIAGNOSTIC_EOF {}",
+                            serde_json::json!({"row":"L7-w15-combo-word-child","stage":stage,"position":after,"source_len":xml.len(),"stack_depth":stack.len()})
+                        );
+                        break;
+                    }
+                    _ => {}
+                }
+                buffer.clear();
+            }
+        }
+        (
+            before_xml.to_vec(),
+            reopened_xml.expect("actual L7 reopened saved XML"),
+        )
+    }
+
+    fn fx359_remaining_open(xml: &str) -> Document {
+        let mut seed = Document::new();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        Document::from_bytes(bytes.get_ref()).unwrap()
+    }
+
+    fn fx359_remaining_part(document: &mut Document) -> Vec<u8> {
+        let bytes = document.to_bytes().unwrap();
+        let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        package.get_part("/word/document.xml").unwrap().to_vec()
+    }
+
+    fn fx359_remaining_refusal(
+        document: &mut Document,
+        before: &[u8],
+        error: crate::Error,
+        expected: &str,
+    ) {
+        assert!(
+            error.to_string().contains(expected),
+            "required original public refusal: {error:?}"
+        );
+        assert_eq!(
+            document.to_bytes().unwrap(),
+            before,
+            "complete failed public call publishes nothing"
+        );
+    }
+
+    fn fx359_remaining_reopen(document: &mut Document) -> Document {
+        Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+    }
+
+    fn fx359_remaining_type_children(
+        xml: &[u8],
+        wanted_namespace: &[u8],
+        wanted_local: &[u8],
+    ) -> Vec<u8> {
+        let mut reader = NsReader::from_reader(xml);
+        reader.config_mut().trim_text(false);
+        let mut buffer = Vec::new();
+        let mut stack: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
+        let mut active: Option<(usize, usize)> = None;
+        let mut result = None;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+            // Own both QName operands before any subsequent reader access.
+            let namespace = match namespace {
+                ResolveResult::Bound(uri) => uri.as_ref().to_vec(),
+                ResolveResult::Unbound => Vec::new(),
+                ResolveResult::Unknown(_) => panic!("required resolved public type QName"),
+            };
+            let local = match &event {
+                Event::Start(e) | Event::Empty(e) => e.local_name().as_ref().to_vec(),
+                Event::End(e) => e.local_name().as_ref().to_vec(),
+                _ => Vec::new(),
+            };
+            let owned_property = stack
+                .last()
+                .is_some_and(|(ns, local)| ns == W_NS.as_bytes() && local == b"sdtPr")
+                && stack
+                    .get(stack.len().saturating_sub(2))
+                    .is_some_and(|(ns, local)| ns == W_NS.as_bytes() && local == b"sdt");
+            let wanted = owned_property && namespace == wanted_namespace && local == wanted_local;
+            let after = reader.buffer_position() as usize;
+            match event {
+                Event::Start(_) => {
+                    if wanted {
+                        assert!(result.is_none() && active.is_none());
+                        active = Some((stack.len() + 1, after));
+                    }
+                    stack.push((namespace, local));
+                }
+                Event::Empty(_) => {
+                    if wanted {
+                        assert!(result.is_none() && active.is_none());
+                        result = Some(Vec::new());
+                    }
+                }
+                Event::End(_) => {
+                    let actual = stack.pop().expect("public serialized stack");
+                    assert_eq!(actual, (namespace, local));
+                    if let Some((depth, start)) = active
+                        && depth == stack.len() + 1
+                    {
+                        assert!(result.is_none());
+                        result = Some(xml[start..before].to_vec());
+                        active = None;
+                    }
+                }
+                Event::Eof => {
+                    assert!(stack.is_empty() && active.is_none());
+                    assert_eq!(after, xml.len());
+                    return result.expect("one actual typed property root");
+                }
+                _ => {}
+            }
+            buffer.clear();
+        }
+    }
+
+    fn fx359_remaining_location(document: &Document, tag: &str) -> crate::ContentLocation {
+        let needle = format!("w:val=\"{tag}\"");
+        document
+            .story_items(&fx359_remaining_body(document))
+            .unwrap()
+            .into_iter()
+            .find(|item| {
+                item.kind() == crate::StoryItemKind::ContentControl && {
+                    let xml = String::from_utf8(item.xml().unwrap().into_owned()).unwrap();
+                    xml.find(&needle)
+                        .is_some_and(|at| at < xml.find("<w:sdtContent").unwrap_or(xml.len()))
+                }
+            })
+            .expect("actual public control location")
+            .location()
+            .clone()
+    }
+
+    fn fx359_remaining_shell(kind: rdocx_oxml::content_control::SdtType) -> Document {
+        let mut document = Document::new();
+        let destination = crate::ContentLocation::end(fx359_remaining_body(&document));
+        document
+            .insert_content_control(
+                &destination,
+                crate::ContentControlSpec {
+                    placement: crate::ContentControlPlacement::Block,
+                    kind,
+                    tag: Some("remaining".to_owned()),
+                    alias: Some("Keep".to_owned()),
+                    lock: None,
+                    appearance: None,
+                    placeholder: Some(true),
+                },
+            )
+            .unwrap();
+        fx359_remaining_check(&document, "remaining", kind, "", 1);
+        assert!(
+            document.bookmarks().is_empty(),
+            "empty public shells supply no Heading or chosen pair"
+        );
+        document
+    }
+
+    fn fx359_remaining_type(document: &mut Document, payload: crate::ContentControlTypePayload) {
+        let location = fx359_remaining_location(document, "remaining");
+        document
+            .set_content_control_type(&location, payload)
+            .unwrap();
+    }
+
+    fn fx359_remaining_xml(body: &str) -> String {
+        format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:x="urn:opaque"><w:body>{body}</w:body></w:document>"#
+        )
+    }
+
+    fn fx359_p9_signatures(xml: &str) -> Vec<(String, String, Option<String>, Option<String>)> {
+        let document = rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let mut paragraphs: Vec<&rdocx_oxml::CT_P> = Vec::new();
+        for item in &document.body.content {
+            match item.as_ref() {
+                rdocx_oxml::document::BodyContent::Paragraph(paragraph) => {
+                    paragraphs.push(paragraph)
+                }
+                rdocx_oxml::document::BodyContent::ContentControl(control) => {
+                    for item in &control.content {
+                        if let rdocx_oxml::content_control::SdtContent::Paragraph(paragraph) = item
+                        {
+                            paragraphs.push(paragraph);
+                        }
+                    }
+                }
+                _ => panic!("unexpected nonparagraph owner in a fixed P9 fixture"),
+            }
+        }
+        paragraphs
+            .into_iter()
+            .filter_map(|paragraph| {
+                let style = paragraph.properties.as_ref()?.style_id.as_deref()?;
+                if style != "TOC1" {
+                    return None;
+                }
+                let mut display = paragraph.text();
+                let mut page_target = None;
+                for run in paragraph.runs() {
+                    for content in &run.content {
+                        if let rdocx_oxml::text::RunContent::Field(field) = content
+                            && field.instruction.name == "PAGEREF"
+                        {
+                            let displayed_page = format!("\t{}", field.cached_result);
+                            if !display.ends_with(&displayed_page) {
+                                display.push_str(&field.cached_result);
+                            }
+                            page_target =
+                                field.instruction.arguments.first().and_then(|argument| {
+                                    if let rdocx_oxml::text::FieldArgument::Text(value) = argument {
+                                        Some(value.clone())
+                                    } else {
+                                        None
+                                    }
+                                });
+                        }
+                    }
+                }
+                Some((
+                    display,
+                    style.to_owned(),
+                    paragraph
+                        .hyperlinks
+                        .first()
+                        .and_then(|hyperlink| hyperlink.anchor.clone()),
+                    page_target,
+                ))
+            })
+            .collect()
+    }
+
+    fn fx359_complete_property_event_premises(case: &Fx359CompletePropertyCase, xml: &[u8]) {
+        let mut reader = NsReader::from_reader(xml);
+        reader.config_mut().trim_text(false);
+        let mut buffer = Vec::new();
+        let mut count = 0;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+            let expected = case.events.get(count);
+            // ResolveResult borrows the reader. Finish all its uses before reading
+            // buffer_position or accessing the resolver again, without cloning a URI.
+            let namespace_matches = expected.is_some_and(|expected| {
+                if expected.3.is_empty() {
+                    return true;
+                }
+                matches!(namespace, ResolveResult::Bound(namespace)
+                    if namespace.as_ref() == expected.3.as_bytes())
+            });
+            let local_matches = expected.is_some_and(|expected| match &event {
+                Event::Start(element) | Event::Empty(element) => {
+                    element.local_name().as_ref() == expected.4.as_bytes()
+                }
+                Event::End(element) => element.local_name().as_ref() == expected.4.as_bytes(),
+                _ => expected.4.is_empty(),
+            });
+            let kind = match &event {
+                Event::Start(_) => "Start",
+                Event::Empty(_) => "Empty",
+                Event::End(_) => "End",
+                Event::Text(_) => "Text",
+                Event::CData(_) => "CDATA",
+                Event::GeneralRef(_) => "GeneralRef",
+                Event::Comment(_) => "Comment",
+                Event::PI(_) => "PI",
+                Event::Eof => "EOF",
+                _ => "Other",
+            };
+            let after = reader.buffer_position() as usize;
+            if matches!(&event, Event::Eof) {
+                assert_eq!(
+                    count,
+                    case.events.len(),
+                    "all literal events reached: {}",
+                    case.id
+                );
+                assert_eq!(after, xml.len());
+                break;
+            }
+            let expected = expected.expect("no unlisted actual event");
+            assert_eq!(
+                (before, after, kind),
+                (expected.0, expected.1, expected.2),
+                "actual complete event extent and form: {} event={count}",
+                case.id
+            );
+            assert!(
+                namespace_matches && local_matches,
+                "actual qualified QName: {} event={count}",
+                case.id
+            );
+            println!(
+                "F359_COMPLETE_PROPERTY_EVENT {}",
+                serde_json::json!({
+                    "row": case.id, "ordinal": count, "actual_start": before,
+                    "actual_end": after, "actual_kind": kind,
+                    "expected_URI": expected.3, "expected_local": expected.4,
+                    "actual_URI_equal": namespace_matches, "actual_local_equal": local_matches,
+                    "actual_syntax": &xml[before..after],
+                })
+            );
+            count += 1;
+            buffer.clear();
+        }
+    }
+
+    fn fx359_remaining_body(document: &Document) -> crate::StoryId {
+        document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == crate::StoryKind::Body)
+            .unwrap()
+    }
+
+    fn document_with_field_parts(
+        document_xml: &str,
+        settings_xml: Option<&str>,
+        custom_properties_xml: Option<&str>,
+    ) -> Document {
+        let mut seed = Document::new();
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        package.set_part("/word/document.xml", document_xml.as_bytes().to_vec());
+        if let Some(settings_xml) = settings_xml {
+            package.set_part("/word/settings.xml", settings_xml.as_bytes().to_vec());
+            package.content_types.add_override(
+                "/word/settings.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+            );
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .add(oxml_opc::relationship::rel_types::SETTINGS, "settings.xml");
+        }
+        if let Some(custom_properties_xml) = custom_properties_xml {
+            package.set_part(
+                "/metadata/producer-properties.xml",
+                custom_properties_xml.as_bytes().to_vec(),
+            );
+            package.content_types.add_override(
+                "/metadata/producer-properties.xml",
+                oxml_opc::content_types::CUSTOM_PROPERTIES,
+            );
+            package.package_rels.add(
+                oxml_opc::relationship::rel_types::CUSTOM_PROPERTIES,
+                "metadata/producer-properties.xml",
+            );
+        }
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        Document::from_bytes(output.get_ref()).unwrap()
+    }
+
+    fn document_xml(document: &mut Document) -> String {
+        let package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                .unwrap();
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+    }
+
+    fn toc_entry_signatures(xml: &str) -> Vec<(String, String, Option<String>, Option<String>)> {
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        document
+            .body
+            .content
+            .iter()
+            .filter_map(|content| {
+                let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+                    return None;
+                };
+                let style = paragraph
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.style_id.as_deref())?;
+                style.starts_with("TOC").then(|| {
+                    let mut display = paragraph.text();
+                    let mut page_target = None;
+                    for run in paragraph.runs() {
+                        for content in &run.content {
+                            if let rdocx_oxml::text::RunContent::Field(field) = content
+                                && field.instruction.name == "PAGEREF"
+                            {
+                                let displayed_page = format!("\t{}", field.cached_result);
+                                if !display.ends_with(&displayed_page) {
+                                    display.push_str(&field.cached_result);
+                                }
+                                page_target =
+                                    field.instruction.arguments.first().and_then(|argument| {
+                                        let rdocx_oxml::text::FieldArgument::Text(value) = argument
+                                        else {
+                                            return None;
+                                        };
+                                        Some(value.clone())
+                                    });
+                            }
+                        }
+                    }
+                    (
+                        display,
+                        style.to_owned(),
+                        paragraph
+                            .hyperlinks
+                            .first()
+                            .and_then(|hyperlink| hyperlink.anchor.clone()),
+                        page_target,
+                    )
+                })
+            })
+            .collect()
+    }
+
+    fn fx359_b3_field_part(switches: &str, end: &str) -> String {
+        format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "1-1" {switches}</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>old cache</w:t></w:r></w:p><w:p>{end}</w:p>"#
+        )
+    }
+
+    fn fx359_b3_wrap(body: &str, prefix: &str, marked: bool) -> String {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:opaque"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+        );
+        let xml = if prefix == "w" {
+            xml
+        } else {
+            xml.replace("xmlns:w=", "xmlns:ns0=")
+                .replace("<w:", "<ns0:")
+                .replace("</w:", "</ns0:")
+                .replace(" w:", " ns0:")
+        };
+        if marked {
+            format!("\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>{xml}")
+        } else {
+            xml
+        }
+    }
+
+    type Fx359MarkerEvent = (String, Vec<(String, String, String)>);
+
+    fn fx359_b3_markers(xml: &str) -> Vec<Fx359MarkerEvent> {
+        use quick_xml::events::Event;
+        use quick_xml::name::ResolveResult;
+        let mut reader = quick_xml::NsReader::from_str(xml);
+        let mut result = Vec::<Fx359MarkerEvent>::new();
+        loop {
+            let (ns, event) = reader.read_resolved_event().unwrap();
+            match event {
+                Event::Start(e) | Event::Empty(e)
+                    if matches!(ns,ResolveResult::Bound(n) if n.as_ref()==b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                        && matches!(e.local_name().as_ref(), b"bookmarkStart" | b"bookmarkEnd") =>
+                {
+                    let mut attrs = Vec::new();
+                    for a in e.attributes() {
+                        let a = a.unwrap();
+                        let (ns, local) = reader.resolver().resolve_attribute(a.key);
+                        let ns = match ns {
+                            ResolveResult::Bound(n) => {
+                                String::from_utf8_lossy(n.as_ref()).into_owned()
+                            }
+                            ResolveResult::Unbound => String::new(),
+                            ResolveResult::Unknown(n) => format!("unbound:{n:?}"),
+                        };
+                        attrs.push((
+                            ns,
+                            String::from_utf8_lossy(local.as_ref()).into_owned(),
+                            a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                .unwrap()
+                                .into_owned(),
+                        ));
+                    }
+                    attrs.sort();
+                    result.push((
+                        String::from_utf8_lossy(e.local_name().as_ref()).into_owned(),
+                        attrs,
+                    ));
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        result
+    }
+
+    fn fx359_b3_stable(document: &mut Document, row: &str, reopen: bool, entries: usize) {
+        let baseline = document_xml(document);
+        let markers = fx359_b3_markers(&baseline);
+        let signatures = toc_entry_signatures(&baseline);
+        for round in 1..=4 {
+            if reopen {
+                *document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            }
+            let report = document.rebuild_toc().unwrap();
+            assert_eq!(report.entry_count, entries, "{row}");
+            assert_eq!(report.bookmark_count, 0, "{row}");
+            let actual = document_xml(document);
+            assert_eq!(actual, baseline, "{row} round={round}");
+            assert_eq!(fx359_b3_markers(&actual), markers);
+            assert_eq!(toc_entry_signatures(&actual), signatures);
+            println!(
+                "F359_MATRIX4_PUBLIC REPEAT row={row} round={round} stable=true allocations=0 xml_delta=0"
+            );
+        }
+    }
+
+    #[test]
+    fn fx359_b3_private_history_source_order_and_real_exhaustion_boundaries() {
+        let mut failures = Vec::new();
+        for (label, ids, first_name, expected) in [
+            ("descending-history", vec![8, 7, 6, 5, 1], "_Toc8", 8),
+            ("reordered-history", vec![5, 8, 6, 7, 1], "_Toc5", 5),
+            (
+                "producer-name-first",
+                vec![91, 8, 7, 6, 5],
+                "ProducerAnchor",
+                91,
+            ),
+            (
+                "maximum-retained-id",
+                vec![i32::MAX],
+                "ProducerMax",
+                i32::MAX,
+            ),
+        ] {
+            let result = std::panic::catch_unwind(|| {
+                let mut starts = String::new();
+                let mut ends = String::new();
+                for (n, id) in ids.iter().enumerate() {
+                    let name = if n == 0 {
+                        first_name.to_owned()
+                    } else {
+                        format!("_Toc{id}")
+                    };
+                    starts.push_str(&format!(
+                        r#"<w:bookmarkStart w:id="{id}" w:name="{name}"/>"#
+                    ));
+                }
+                for id in ids.iter().rev() {
+                    ends.push_str(&format!(r#"<w:bookmarkEnd w:id="{id}"/>"#));
+                }
+                let xml = fx359_b3_document(&format!(
+                    r#"<w:p>{starts}<w:r><w:t>Heading</w:t></w:r>{ends}</w:p>"#
+                ));
+                let operation = fx359_captured_operation(&xml);
+                assert_eq!(operation.bookmark_state.ranges.len(), ids.len());
+                assert_eq!(operation.bookmark_state.ranges[0].id, expected);
+                println!(
+                    "F359_MATRIX4 ADMITTED row={label} pairs={} first={expected}",
+                    ids.len()
+                );
+                let index = operation.fragment_index(&[]).unwrap();
+                assert_eq!(
+                    existing_toc_fragment_bookmark(&index, &index.fragment(0).unwrap()).unwrap(),
+                    Some((expected, first_name.to_owned()))
+                );
+                let mut allocator = TocBookmarkAllocator::new(
+                    inspect_toc_bookmarks(
+                        &operation.candidate.document.body,
+                        &operation.document_xml,
+                    )
+                    .unwrap(),
+                    &HashSet::new(),
+                );
+                if expected == i32::MAX {
+                    let mut candidate = operation.candidate.clone_for_staging();
+                    assert_eq!(
+                        allocator
+                            .allocate(Arc::make_mut(&mut candidate.identifiers))
+                            .unwrap_err()
+                            .to_string(),
+                        "table of contents exhausted the bookmark ID range"
+                    );
+                }
+            });
+            println!("F359_MATRIX4 RESULT row={label} pass={}", result.is_ok());
+            if result.is_err() {
+                failures.push(label);
+            }
+        }
+        for occupied in [false, true] {
+            let result = std::panic::catch_unwind(|| {
+                let name = if occupied {
+                    "_Toc4294967295"
+                } else {
+                    "Producer"
+                };
+                let xml = fx359_b3_document(&format!(
+                    r#"<w:p><w:bookmarkStart w:id="7" w:name="{name}"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p>"#
+                ));
+                let operation = fx359_captured_operation(&xml);
+                let mut allocator = TocBookmarkAllocator::new(
+                    inspect_toc_bookmarks(
+                        &operation.candidate.document.body,
+                        &operation.document_xml,
+                    )
+                    .unwrap(),
+                    &HashSet::new(),
+                );
+                allocator.next_name = Some(u32::MAX);
+                if !occupied {
+                    assert_eq!(allocator.allocate_name().unwrap(), "_Toc4294967295");
+                }
+                assert_eq!(
+                    allocator.allocate_name().unwrap_err().to_string(),
+                    "table of contents exhausted the bookmark name range"
+                );
+                println!("F359_MATRIX4 NAME_CURSOR occupied={occupied} private_boundary_only=true");
+            });
+            if result.is_err() {
+                failures.push(if occupied {
+                    "name-max-occupied"
+                } else {
+                    "name-max-free"
+                });
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "history/exhaustion failed: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx359_b3_real_authored_retention_precedes_competing_allocation() {
+        let mut failures = Vec::new();
+        for competing_first in [false, true] {
+            let result = std::panic::catch_unwind(|| {
+                let first =
+                    fx359_b3_field().replace("1-1", if competing_first { "2-2" } else { "1-1" });
+                let second =
+                    fx359_b3_field().replace("1-1", if competing_first { "1-1" } else { "2-2" });
+                let second=second.replacen("<w:p><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>","<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:t>Retained heading</w:t></w:r></w:p>",1);
+                let mut document = issue289_document(&format!(
+                    "{first}<w:p><w:r><w:t>COMPETITOR_SLOT</w:t></w:r></w:p>{second}"
+                ));
+                assert_eq!(document.rebuild_toc().unwrap().entry_count, 1);
+                let retained = document
+                    .bookmarks()
+                    .into_iter()
+                    .find(|b| b.name() == Some("_Toc1"))
+                    .unwrap();
+                let id = retained.id().unwrap();
+                assert!(
+                    document.identifiers.is_authored_bookmark(id),
+                    "genuine rebuild provenance"
+                );
+                let slot = document
+                    .paragraphs()
+                    .iter()
+                    .position(|p| p.text() == "COMPETITOR_SLOT")
+                    .unwrap();
+                document
+                    .insert_paragraph(slot, "Earlier competing heading")
+                    .style("Heading2");
+                println!(
+                    "F359_MATRIX4 ADMITTED row=real-authored competing_first={competing_first} retained_id={id} authored=true"
+                );
+                fx359_b3_work_begin();
+                let report = document.rebuild_toc().unwrap();
+                let work = fx359_b3_work_take(&format!("real-authored-{competing_first}"));
+                assert_eq!(report.entry_count, 2);
+                assert_eq!(report.bookmark_count, 1);
+                let reserve = work
+                    .names
+                    .iter()
+                    .position(|(kind, name)| *kind == "reserve" && name == "_Toc1")
+                    .expect("retained reservation observed");
+                let attempt = work
+                    .names
+                    .iter()
+                    .position(|(kind, _)| *kind == "attempt")
+                    .expect("real allocation attempted");
+                assert!(reserve < attempt);
+                let bookmarks = document.bookmarks();
+                let old = bookmarks
+                    .iter()
+                    .find(|b| b.name() == Some("_Toc1"))
+                    .unwrap();
+                assert_eq!(old.text(), "Retained heading");
+                assert_eq!(old.id(), Some(id));
+                assert!(
+                    bookmarks
+                        .iter()
+                        .any(|b| b.name() == Some("_Toc2")
+                            && b.text() == "Earlier competing heading")
+                );
+            });
+            println!(
+                "F359_MATRIX4 RESULT row=real-authored-{competing_first} pass={}",
+                result.is_ok()
+            );
+            if result.is_err() {
+                failures.push(competing_first);
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "real authored allocation: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx359_b3_target_free_keeps_crossing_bookmark_repairs_in_accepted_wrapper() {
+        // Existing wrapper-local repair fixture's target-free leg. The start
+        // is consumed with the cache, while the end survives in an insertion.
+        let body = r#"
+            <w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o &quot;1-1&quot; \n &quot;1-1&quot;</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p>
+            <w:p><w:bookmarkStart w:id="91" w:name="originalTarget"/><w:r><w:t>old cache</w:t></w:r></w:p>
+            <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:ins w:id="92" w:author="Ada"><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>Repaired heading</w:t></w:r><w:bookmarkEnd w:id="91"/></w:ins></w:p>
+            <w:p><w:hyperlink w:anchor="originalTarget"><w:r><w:t>existing reference</w:t></w:r></w:hyperlink></w:p>
+        "#;
+        let mut document = issue289_document(body);
+        fx359_target_free_rebuild_keeps_output_and_skips_candidates(
+            &mut document,
+            "repair-first",
+            "Repaired heading",
+            "originalTarget",
+            91,
+        );
+        let first = document.to_bytes().unwrap();
+        let baseline = fx359_p9_saved_xml(&first);
+        assert!(
+            baseline.contains(r#"w:anchor="originalTarget""#),
+            "{baseline}"
+        );
+        assert!(
+            baseline.contains("Repaired heading") && baseline.contains("existing reference"),
+            "{baseline}"
+        );
+        assert!(
+            baseline.contains(r#"w:author="Ada""#),
+            "accepted wrapper retained: {baseline}"
+        );
+        fx359_target_free_rebuild_keeps_output_and_skips_candidates(
+            &mut document,
+            "repair-live",
+            "Repaired heading",
+            "originalTarget",
+            91,
+        );
+        assert_eq!(fx359_p9_saved_xml(&document.to_bytes().unwrap()), baseline);
+        let mut reopened = Document::from_bytes(&first).unwrap();
+        fx359_target_free_rebuild_keeps_output_and_skips_candidates(
+            &mut reopened,
+            "repair-reopened",
+            "Repaired heading",
+            "originalTarget",
+            91,
+        );
+        assert_eq!(fx359_p9_saved_xml(&reopened.to_bytes().unwrap()), baseline);
+    }
+
+    #[test]
+    fn fx359_direct_fragment_requires_qualified_complete_current_owner() {
+        for mark in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            for (label, before, after, wrong_owner, expected) in [
+                ("complete", "", "", false, Some((7, "Chosen".to_owned()))),
+                (
+                    "literal-before",
+                    "<w:r><w:t>Prefix</w:t></w:r>",
+                    "",
+                    false,
+                    None,
+                ),
+                (
+                    "literal-after",
+                    "",
+                    "<w:r><w:t>Suffix</w:t></w:r>",
+                    false,
+                    None,
+                ),
+                ("comment", "<!--retained-->", "", false, None),
+                ("instruction", "<?producer keep?>", "", false, None),
+                (
+                    "foreign-marker",
+                    "<x:bookmarkStart x:id=\"22\" x:name=\"Opaque\"/>",
+                    "",
+                    false,
+                    None,
+                ),
+                ("foreign-properties", "<x:pPr/>", "", false, None),
+                ("wrong-model-owner", "", "", true, None),
+            ] {
+                let xml = format!(
+                    r#"{mark}<w:document xmlns:w="{W_NS}" xmlns:x="urn:opaque"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "1-1" \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>cache</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:fldChar w:fldCharType="end"/></w:r>{before}<w:bookmarkStart w:id="7" w:name="Chosen"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/>{after}</w:p><w:p><w:r><w:t>Heading</w:t></w:r></w:p></w:body></w:document>"#
+                );
+                let operation = fx359_captured_operation(&xml);
+                println!(
+                    "F359_CAPTURE direct={label} original_bytes={} captured_bytes={}",
+                    xml.len(),
+                    operation.document_xml.len()
+                );
+                let xml = std::str::from_utf8(&operation.document_xml).unwrap();
+                let document = &operation.candidate.document;
+                let spans =
+                    scan_dynamic_table_spans(xml.as_bytes(), DynamicOwnerPolicy::Toc).unwrap();
+                assert_eq!(spans.len(), 1);
+                let paragraphs = toc_paragraph_insertions(xml.as_bytes()).unwrap();
+                let index = operation.fragment_index(&spans).unwrap();
+                println!(
+                    "F359_B2_INDEX_WORK direct={label} mark={mark:?} visits={:?}",
+                    index.visits
+                );
+                let mut model = Vec::new();
+                collect_body_paragraphs(&document.body, &mut model, None);
+                let bounds =
+                    toc_heading_fragment_bounds(2, &paragraphs[2], &index.endpoints).unwrap();
+                let end_field = xml.find(r#"w:fldCharType="end""#).unwrap();
+                let actual_start =
+                    end_field + xml[end_field..].find("</w:r>").unwrap() + "</w:r>".len();
+                let actual_end = xml[actual_start..].find("</w:p>").unwrap() + actual_start;
+                assert_eq!(bounds, actual_start..actual_end, "{label}");
+                let mut fragment = index.fragment(2).unwrap();
+                if wrong_owner {
+                    fragment.model = model[3];
+                }
+                assert_eq!(
+                    existing_toc_fragment_bookmark(&index, &fragment).unwrap(),
+                    expected,
+                    "{label} mark={mark:?}"
+                );
+                let copied_operation = fx359_captured_operation(xml);
+                let copied_index = copied_operation.fragment_index(&spans).unwrap();
+                assert_eq!(
+                    existing_toc_fragment_bookmark(&copied_index, &fragment).unwrap(),
+                    None,
+                    "another source allocation cannot borrow fragment bytes"
+                );
+                assert!(
+                    !whole_paragraph_bookmark_ids(xml.as_bytes())
+                        .unwrap()
+                        .contains(&7),
+                    "field-end Content still prevents whole-paragraph reuse"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx359_current_same_shaped_source_a_model_b_is_not_a_lineage_proof() {
+        let a = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:bookmarkStart w:id="7" w:name="Chosen"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p></w:body></w:document>"#
+        );
+        let b = a.replace("Heading", "Changed");
+        assert_eq!(a.len(), b.len());
+        let model_a = CT_Document::from_xml(a.as_bytes()).unwrap();
+        let model_b = CT_Document::from_xml(b.as_bytes()).unwrap();
+        let state_a = inspect_toc_bookmarks(&model_a.body, a.as_bytes()).unwrap();
+        let state_b = inspect_toc_bookmarks(&model_b.body, b.as_bytes()).unwrap();
+        assert_eq!(state_a.ranges.len(), 1);
+        assert_eq!(state_b.ranges.len(), 1);
+        assert_eq!(
+            (state_a.ranges[0].id, state_a.ranges[0].name.as_str()),
+            (7, "Chosen")
+        );
+        assert_eq!(
+            (state_b.ranges[0].id, state_b.ranges[0].name.as_str()),
+            (7, "Chosen")
+        );
+        let mut pa = Vec::new();
+        let mut pb = Vec::new();
+        let mut paths_a = Vec::new();
+        let mut paths_b = Vec::new();
+        collect_body_paragraphs(&model_a.body, &mut pa, Some(&mut paths_a));
+        collect_body_paragraphs(&model_b.body, &mut pb, Some(&mut paths_b));
+        assert_eq!(pa.len(), 1);
+        assert_eq!(pb.len(), 1);
+        assert_eq!(paths_a, paths_b);
+        assert!(!std::ptr::eq(pa[0], pb[0]));
+        assert_ne!(pa[0].text(), pb[0].text());
+        let ma = pa[0].current_bookmark_projection();
+        let mb = pb[0].current_bookmark_projection();
+        assert_eq!(ma.len(), mb.len());
+        assert_eq!(
+            ma.iter()
+                .map(|m| (m.id(), m.is_start(), m.projected_run_index()))
+                .collect::<Vec<_>>(),
+            mb.iter()
+                .map(|m| (m.id(), m.is_start(), m.projected_run_index()))
+                .collect::<Vec<_>>()
+        );
+        let operation_a = fx359_captured_operation(&a);
+        let operation_b = fx359_captured_operation(&b);
+        let ia = operation_a.fragment_index(&[]).unwrap();
+        let ib = operation_b.fragment_index(&[]).unwrap();
+        assert_eq!(
+            existing_toc_fragment_bookmark(&ia, &ia.fragment(0).unwrap()).unwrap(),
+            Some((7, "Chosen".to_owned()))
+        );
+        assert_eq!(
+            existing_toc_fragment_bookmark(&ib, &ib.fragment(0).unwrap()).unwrap(),
+            Some((7, "Chosen".to_owned()))
+        );
+        assert_eq!(
+            existing_toc_fragment_bookmark(&ia, &ib.fragment(0).unwrap()).unwrap(),
+            None
+        );
+        assert_eq!(
+            existing_toc_fragment_bookmark(&ib, &ia.fragment(0).unwrap()).unwrap(),
+            None
+        );
+        assert!(String::from_utf8_lossy(&operation_a.document_xml).contains("Heading"));
+        assert!(String::from_utf8_lossy(&operation_b.document_xml).contains("Changed"));
+        println!(
+            "F359_CURRENT_LINEAGE coherent_a=PASS coherent_b=PASS crossed_ab=REFUSED crossed_ba=REFUSED"
+        );
+    }
+
+    #[test]
+    fn fx359_current_model_edit_is_published_before_capture() {
+        let a = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:bookmarkStart w:id="7" w:name="Chosen"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p></w:body></w:document>"#
+        );
+        let operation_a = fx359_captured_operation(&a);
+        let mut current = operation_a.candidate;
+        let before = current
+            .package
+            .get_part(&current.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let BodyContent::Paragraph(p) = Arc::make_mut(&mut current.document.body.content[0]) else {
+            panic!("paragraph");
+        };
+        p.runs[0].content = vec![RunContent::Text(CT_Text::new("Changed"))];
+        assert_eq!(
+            current.package.get_part(&current.doc_part_name).unwrap(),
+            before.as_slice()
+        );
+        let mut projected = TocRebuildInput::capture(current)
+            .unwrap()
+            .project()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&projected.document_xml).contains("Changed"));
+        assert!(!String::from_utf8_lossy(&projected.document_xml).contains("Heading"));
+        let BodyContent::Paragraph(p) = projected.candidate.document.body.content[0].as_ref()
+        else {
+            panic!("paragraph");
+        };
+        assert_eq!(p.text(), "Changed");
+        projected.candidate.flush_to_package(None).unwrap();
+        let index = projected.fragment_index(&[]).unwrap();
+        assert_eq!(
+            existing_toc_fragment_bookmark(&index, &index.fragment(0).unwrap()).unwrap(),
+            Some((7, "Chosen".to_owned()))
+        );
+        println!(
+            "F359_CAPTURE_CURRENT typed_B_before_capture=PASS captured_B=PASS after_flush=PASS"
+        );
+    }
+
+    #[test]
+    fn fx359_remaining_imported_complex_and_legacy_values() {
+        let cases: &[Fx359RemainingImport] = &[
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L1-docPartList",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w:docPartList><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartList></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            345,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartList",
+                        ),
+                        (
+                            345,
+                            390,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartGallery",
+                        ),
+                        (
+                            390,
+                            408,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartUnique",
+                        ),
+                        (
+                            408,
+                            424,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartList",
+                        ),
+                        (
+                            424,
+                            434,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            434,
+                            448,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            448,
+                            491,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            491,
+                            496,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            496,
+                            501,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (501, 508, "Text", "", ""),
+                        (
+                            508,
+                            514,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            514,
+                            520,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            520,
+                            545,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            545,
+                            560,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            560,
+                            568,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            568,
+                            574,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            574,
+                            583,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            583,
+                            596,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::DocumentPartList),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (448, 520, 545),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                type_local: "docPartList",
+                type_children: "<w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/>",
+                value: "Filled",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L2-docPartObj",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            344,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartObj",
+                        ),
+                        (
+                            344,
+                            389,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartGallery",
+                        ),
+                        (
+                            389,
+                            407,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartUnique",
+                        ),
+                        (
+                            407,
+                            422,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "docPartObj",
+                        ),
+                        (
+                            422,
+                            432,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            432,
+                            446,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            446,
+                            489,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            489,
+                            494,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            494,
+                            499,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (499, 506, "Text", "", ""),
+                        (
+                            506,
+                            512,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            512,
+                            518,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            518,
+                            543,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            543,
+                            558,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            558,
+                            566,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            566,
+                            572,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            572,
+                            581,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            581,
+                            594,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::DocumentPartObject),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (446, 518, 543),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                type_local: "docPartObj",
+                type_children: "<w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/>",
+                value: "Filled",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L3-citation",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w:citation/></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            343,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "citation",
+                        ),
+                        (
+                            343,
+                            353,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            353,
+                            367,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            367,
+                            410,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            410,
+                            415,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            415,
+                            420,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (420, 427, "Text", "", ""),
+                        (
+                            427,
+                            433,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            433,
+                            439,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            439,
+                            464,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            464,
+                            479,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            479,
+                            487,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            487,
+                            493,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            493,
+                            502,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            502,
+                            515,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::Citation),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (367, 439, 464),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                type_local: "citation",
+                type_children: "",
+                value: "Filled",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L4-equation",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w:equation/></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            343,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "equation",
+                        ),
+                        (
+                            343,
+                            353,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            353,
+                            367,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            367,
+                            410,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            410,
+                            415,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            415,
+                            420,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (420, 427, "Text", "", ""),
+                        (
+                            427,
+                            433,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            433,
+                            439,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            439,
+                            464,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            464,
+                            479,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            479,
+                            487,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            487,
+                            493,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            493,
+                            502,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            502,
+                            515,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::Equation),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (367, 439, 464),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                type_local: "equation",
+                type_children: "",
+                value: "Filled",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L5-bibliography",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w:bibliography/></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            347,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bibliography",
+                        ),
+                        (
+                            347,
+                            357,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            357,
+                            371,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            371,
+                            414,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            414,
+                            419,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            419,
+                            424,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (424, 431, "Text", "", ""),
+                        (
+                            431,
+                            437,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            437,
+                            443,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            443,
+                            468,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            468,
+                            483,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            483,
+                            491,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            491,
+                            497,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            497,
+                            506,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            506,
+                            519,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::Bibliography),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (371, 443, 468),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                type_local: "bibliography",
+                type_children: "",
+                value: "Filled",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L6-w14-repeating",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w14:repeatingSection><w15:sectionTitle w15:val=\"Rows\"/><w15:doNotAllowInsertDeleteSection w15:val=\"1\"/></w14:repeatingSection></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            352,
+                            "Start",
+                            "http://schemas.microsoft.com/office/word/2010/wordml",
+                            "repeatingSection",
+                        ),
+                        (
+                            352,
+                            386,
+                            "Empty",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "sectionTitle",
+                        ),
+                        (
+                            386,
+                            434,
+                            "Empty",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "doNotAllowInsertDeleteSection",
+                        ),
+                        (
+                            434,
+                            457,
+                            "End",
+                            "http://schemas.microsoft.com/office/word/2010/wordml",
+                            "repeatingSection",
+                        ),
+                        (
+                            457,
+                            467,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            467,
+                            481,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            481,
+                            524,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            524,
+                            529,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            529,
+                            534,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (534, 541, "Text", "", ""),
+                        (
+                            541,
+                            547,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            547,
+                            553,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            553,
+                            578,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            578,
+                            593,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            593,
+                            601,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            601,
+                            607,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            607,
+                            616,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            616,
+                            629,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::RepeatingSection),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (481, 553, 578),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.microsoft.com/office/word/2010/wordml",
+                type_local: "repeatingSection",
+                type_children: "<w15:sectionTitle w15:val=\"Rows\"/><w15:doNotAllowInsertDeleteSection w15:val=\"1\"/>",
+                value: "Filled",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L7-w15-combo-word-child",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w15:comboBox><w:listItem w:displayText=\"One\" w:value=\"one\"/></w15:comboBox></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            344,
+                            "Start",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "comboBox",
+                        ),
+                        (
+                            344,
+                            391,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "listItem",
+                        ),
+                        (
+                            391,
+                            406,
+                            "End",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "comboBox",
+                        ),
+                        (
+                            406,
+                            416,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            416,
+                            430,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            430,
+                            473,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            473,
+                            478,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            478,
+                            483,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (483, 490, "Text", "", ""),
+                        (
+                            490,
+                            496,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            496,
+                            502,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            502,
+                            527,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            527,
+                            542,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            542,
+                            550,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            550,
+                            556,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            556,
+                            565,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            565,
+                            578,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::ComboBox),
+                    reuse: true,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (430, 502, 527),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.microsoft.com/office/word/2012/wordml",
+                type_local: "comboBox",
+                type_children: "<w:listItem w:displayText=\"One\" w:value=\"one\"/>",
+                value: "One",
+                value_refusal: false,
+            },
+            Fx359RemainingImport {
+                literal: Fx359CompletePropertyCase {
+                    id: "L8-w15-combo-w15-child",
+                    xml: "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\" xmlns:x=\"urn:opaque\"><w:body><w:p><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><w15:comboBox><w15:listItem w15:displayText=\"One\" w15:value=\"one\"/></w15:comboBox></w:sdtPr><w:sdtContent><w:bookmarkStart w:id=\"7\" w:name=\"Chosen\"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:sdtContent></w:sdt></w:p></w:body></w:document>",
+                    events: &[
+                        (
+                            0,
+                            234,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                        (
+                            234,
+                            242,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            242,
+                            247,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            247,
+                            254,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            254,
+                            263,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            263,
+                            286,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "alias",
+                        ),
+                        (
+                            286,
+                            312,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "tag",
+                        ),
+                        (
+                            312,
+                            330,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "id",
+                        ),
+                        (
+                            330,
+                            344,
+                            "Start",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "comboBox",
+                        ),
+                        (
+                            344,
+                            397,
+                            "Empty",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "listItem",
+                        ),
+                        (
+                            397,
+                            412,
+                            "End",
+                            "http://schemas.microsoft.com/office/word/2012/wordml",
+                            "comboBox",
+                        ),
+                        (
+                            412,
+                            422,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtPr",
+                        ),
+                        (
+                            422,
+                            436,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            436,
+                            479,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkStart",
+                        ),
+                        (
+                            479,
+                            484,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            484,
+                            489,
+                            "Start",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (489, 496, "Text", "", ""),
+                        (
+                            496,
+                            502,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "t",
+                        ),
+                        (
+                            502,
+                            508,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "r",
+                        ),
+                        (
+                            508,
+                            533,
+                            "Empty",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "bookmarkEnd",
+                        ),
+                        (
+                            533,
+                            548,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdtContent",
+                        ),
+                        (
+                            548,
+                            556,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "sdt",
+                        ),
+                        (
+                            556,
+                            562,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "p",
+                        ),
+                        (
+                            562,
+                            571,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "body",
+                        ),
+                        (
+                            571,
+                            584,
+                            "End",
+                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                            "document",
+                        ),
+                    ],
+                    expected_type: Some(rdocx_oxml::content_control::SdtType::ComboBox),
+                    reuse: false,
+                    blocked_original: false,
+                    properties_present: true,
+                    check_alias: true,
+                    alias: Some("Keep"),
+                    markers: (436, 508, 533),
+                    scalar: None,
+                },
+                type_namespace: "http://schemas.microsoft.com/office/word/2012/wordml",
+                type_local: "comboBox",
+                type_children: "<w15:listItem w15:displayText=\"One\" w15:value=\"one\"/>",
+                value: "One",
+                value_refusal: true,
+            },
+        ];
+        assert_eq!(cases.len(), 8);
+        let mut failures = Vec::new();
+        let mut selections = 0;
+        let mut value_calls = 0;
+        for row in cases {
+            let case = &row.literal;
+            let stage = std::cell::Cell::new("independent-imported-heading-leg");
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                assert!(fx359_complete_property_case(case, &stage));
+                selections += 1;
+                // A separate real public operation. Never transport its old index or marker facts.
+                stage.set("separate-public-value-open");
+                let mut document = fx359_remaining_open(case.xml);
+                let kind = case.expected_type.unwrap();
+                fx359_remaining_check(&document, "remaining", kind, "Heading", 31);
+                let before = document.to_bytes().unwrap();
+                stage.set("public-value-call");
+                let actual = document.set_content_control_value_by_tag("remaining", row.value);
+                value_calls += 1;
+                if row.value_refusal {
+                    let error = actual.unwrap_err();
+                    assert!(matches!(
+                        &error,
+                        crate::Error::Oxml(rdocx_oxml::OxmlError::InvalidValue(_))
+                    ));
+                    fx359_remaining_refusal(
+                        &mut document,
+                        &before,
+                        error,
+                        "unknown combo box value",
+                    );
+                    fx359_remaining_check(&document, "remaining", kind, "Heading", 31);
+                    let xml = fx359_remaining_part(&mut document);
+                    assert_eq!(
+                        fx359_remaining_type_children(
+                            &xml,
+                            row.type_namespace.as_bytes(),
+                            row.type_local.as_bytes()
+                        ),
+                        row.type_children.as_bytes()
+                    );
+                } else {
+                    assert_eq!(actual.unwrap(), 1);
+                    fx359_remaining_check(&document, "remaining", kind, row.value, 31);
+                    stage.set("public-reopen");
+                    let mut reopened = fx359_remaining_reopen(&mut document);
+                    fx359_remaining_check(&reopened, "remaining", kind, row.value, 31);
+                    // Whole input was captured above. Keep each fixture's selected
+                    // imported and published expanded-name expectations distinct.
+                    let xml = fx359_remaining_part(&mut document);
+                    if case.id == "L7-w15-combo-word-child" {
+                        const INPUT_TYPE_NAMESPACE: &[u8] =
+                            b"http://schemas.microsoft.com/office/word/2012/wordml";
+                        const PUBLISHED_TYPE_NAMESPACE: &[u8] =
+                            b"http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+                        const TYPE_CHILDREN: &[u8] =
+                            b"<w:listItem w:displayText=\"One\" w:value=\"one\"/>";
+                        assert_eq!(row.type_namespace.as_bytes(), INPUT_TYPE_NAMESPACE);
+                        assert_eq!(row.type_local, "comboBox");
+                        assert_eq!(row.type_children.as_bytes(), TYPE_CHILDREN);
+                        assert_eq!(TYPE_CHILDREN.len(), 47);
+                        let (before_xml, reopened_xml) =
+                            fx359_remaining_l7_saved_xml_diagnostic(&before, &xml, &mut reopened);
+                        assert_eq!(
+                            fx359_remaining_type_children(
+                                &before_xml,
+                                INPUT_TYPE_NAMESPACE,
+                                b"comboBox"
+                            ),
+                            TYPE_CHILDREN
+                        );
+                        assert_eq!(
+                            fx359_remaining_type_children(
+                                &xml,
+                                PUBLISHED_TYPE_NAMESPACE,
+                                b"comboBox"
+                            ),
+                            TYPE_CHILDREN
+                        );
+                        assert_eq!(
+                            fx359_remaining_type_children(
+                                &reopened_xml,
+                                PUBLISHED_TYPE_NAMESPACE,
+                                b"comboBox"
+                            ),
+                            TYPE_CHILDREN
+                        );
+                        assert_eq!(xml, reopened_xml, "L7 post-edit and reopened saved XML");
+                    } else {
+                        assert_eq!(
+                            fx359_remaining_type_children(
+                                &xml,
+                                row.type_namespace.as_bytes(),
+                                row.type_local.as_bytes()
+                            ),
+                            row.type_children.as_bytes()
+                        );
+                    }
+                }
+                println!(
+                    "F359_REMAINING_IMPORT_VALUE {}",
+                    serde_json::json!({"row":case.id,"refused":row.value_refusal,"value":row.value,"no_preedit_marker_facts_reused":true})
+                );
+            }));
+            println!(
+                "F359_REMAINING_IMPORT_CASE {}",
+                serde_json::json!({"row":case.id,"stage":stage.get(),"failed":result.is_err()})
+            );
+            if result.is_err() {
+                failures.push(case.id);
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "required imported heading or public value premises failed: {failures:?}"
+        );
+        assert_eq!((selections, value_calls), (8, 8));
+    }
+
+    #[test]
+    fn fx359_remaining_public_property_producers_and_values() {
+        use crate::ContentControlTypePayload as Payload;
+        use rdocx_oxml::content_control::SdtType as Kind;
+        let ids = [
+            "E1-rich-empty",
+            "E2-plain-empty",
+            "V1-date-valid",
+            "V2-date-refusal",
+            "V3-combo-valid",
+            "V4-combo-refusal",
+            "V5-dropdown-valid",
+            "V6-dropdown-refusal",
+            "V7-checkbox-valid",
+            "V8-checkbox-refusal",
+            "V9-group-refusal",
+            "V10-picture-owned",
+            "V11-repeating-section",
+            "V12-repeating-item",
+            "V13-repeating-item-refusal",
+        ];
+        let mut failures = Vec::new();
+        let mut completed = 0;
+        for id in ids {
+            let stage = std::cell::Cell::new("real-public-producer");
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if id == "V10-picture-owned" {
+                    // Exact PNG bytes and actual public owned-image/drawing producer from the existing fixture.
+                    const PNG: &[u8] = &[
+                        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+                        0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x03,
+                        0x08, 0x02, 0x00, 0x00, 0x00, 0x36, 0x88, 0x49, 0xd6, 0x00, 0x00, 0x00,
+                        0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
+                        0x44, 0x0c, 0x28, 0x14, 0x00, 0x44, 0xd0, 0x05, 0xfb, 0xa4, 0xcf, 0xde,
+                        0x80, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60,
+                        0x82,
+                    ];
+                    let mut host = Document::new();
+                    let relationship = host.embed_image(PNG, "owned.png");
+                    let mut package =
+                        OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap()))
+                            .unwrap();
+                    let drawing = format!(
+                        "<w:p><w:r><w:drawing xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><wp:inline><wp:extent cx=\"152400\" cy=\"152400\"/><wp:docPr id=\"1\" name=\"owned.png\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"1\" name=\"owned.png\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{relationship}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"152400\" cy=\"152400\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+                    );
+                    let xml = format!(
+                        "<w:document xmlns:w=\"{W_NS}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:x=\"urn:opaque\"><w:body><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"31\"/><x:keep x:v=\"K\"/><w:richText/></w:sdtPr><w:sdtContent>{drawing}</w:sdtContent></w:sdt></w:body></w:document>"
+                    );
+                    package.set_part("/word/document.xml", xml.into_bytes());
+                    let mut bytes = std::io::Cursor::new(Vec::new());
+                    package.write_to(&mut bytes).unwrap();
+                    let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+                    let location = fx359_remaining_location(&document, "remaining");
+                    stage.set("missing-relationship-refusal");
+                    let before = document.to_bytes().unwrap();
+                    let error = document
+                        .set_content_control_type(
+                            &location,
+                            Payload::Picture {
+                                relationship_id: "rIdMissing".to_owned(),
+                            },
+                        )
+                        .unwrap_err();
+                    fx359_remaining_refusal(&mut document, &before, error, "relationship");
+                    stage.set("actual-owned-picture-type");
+                    document
+                        .set_content_control_type(
+                            &location,
+                            Payload::Picture {
+                                relationship_id: relationship.clone(),
+                            },
+                        )
+                        .unwrap();
+                    let mut document = fx359_remaining_reopen(&mut document);
+                    assert_eq!(
+                        document.content_controls_by_tag("remaining")[0].control_type(),
+                        Some(Kind::Picture)
+                    );
+                    let xml = fx359_remaining_part(&mut document);
+                    assert!(
+                        xml.windows(relationship.len())
+                            .any(|part| part == relationship.as_bytes())
+                    );
+                    assert!(
+                        xml.windows(b"<x:keep x:v=\"K\"/>".len())
+                            .any(|part| part == b"<x:keep x:v=\"K\"/>")
+                    );
+                    assert!(
+                        fx359_remaining_type_children(&xml, W_NS.as_bytes(), b"picture").is_empty()
+                    );
+                    stage.set("picture-text-refusal");
+                    let before = document.to_bytes().unwrap();
+                    let error = document
+                        .set_content_control_value_by_tag("remaining", "caption")
+                        .unwrap_err();
+                    fx359_remaining_refusal(&mut document, &before, error, "text value");
+                } else if id == "V12-repeating-item" {
+                    let body = "<w:sdt><w:sdtPr><w:tag w:val=\"section\"/><w:id w:val=\"1\"/><w15:repeatingSection/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w:alias w:val=\"Keep\"/><w:tag w:val=\"remaining\"/><w:id w:val=\"2\"/><w:richText/></w:sdtPr><w:sdtContent><w:p/></w:sdtContent></w:sdt></w:sdtContent></w:sdt>";
+                    let mut document = fx359_remaining_open(&fx359_remaining_xml(body));
+                    stage.set("actual-repeating-item-parent");
+                    fx359_remaining_type(&mut document, Payload::RepeatingSectionItem);
+                    let mut document = fx359_remaining_reopen(&mut document);
+                    fx359_remaining_check(
+                        &document,
+                        "remaining",
+                        Kind::RepeatingSectionItem,
+                        "",
+                        2,
+                    );
+                    let xml = fx359_remaining_part(&mut document);
+                    assert!(
+                        fx359_remaining_type_children(
+                            &xml,
+                            b"http://schemas.microsoft.com/office/word/2012/wordml",
+                            b"repeatingSectionItem"
+                        )
+                        .is_empty()
+                    );
+                } else {
+                    let initial = if id == "E2-plain-empty" {
+                        Kind::PlainText
+                    } else {
+                        Kind::RichText
+                    };
+                    let mut document = fx359_remaining_shell(initial);
+                    match id {
+                        "E1-rich-empty" => {
+                            stage.set("empty-rich-fill");
+                            assert_eq!(
+                                document
+                                    .fill_content_control_tags(&[("remaining", "hello")])
+                                    .unwrap(),
+                                vec![1]
+                            );
+                            let document = fx359_remaining_reopen(&mut document);
+                            fx359_remaining_check(
+                                &document,
+                                "remaining",
+                                Kind::RichText,
+                                "hello",
+                                1,
+                            );
+                            assert!(document.bookmarks().is_empty());
+                        }
+                        "E2-plain-empty" => {
+                            stage.set("empty-plain-value");
+                            assert_eq!(
+                                document
+                                    .set_content_control_value_by_tag("remaining", "hello")
+                                    .unwrap(),
+                                1
+                            );
+                            let document = fx359_remaining_reopen(&mut document);
+                            fx359_remaining_check(
+                                &document,
+                                "remaining",
+                                Kind::PlainText,
+                                "hello",
+                                1,
+                            );
+                            assert!(document.bookmarks().is_empty());
+                        }
+                        "V1-date-valid" | "V2-date-refusal" => {
+                            stage.set("date-type-producer");
+                            fx359_remaining_type(
+                                &mut document,
+                                Payload::Date {
+                                    format: "yyyy-MM-dd".to_owned(),
+                                },
+                            );
+                            if id == "V1-date-valid" {
+                                stage.set("date-valid-value");
+                                assert_eq!(
+                                    document
+                                        .set_content_control_value_by_tag("remaining", "2024-02-29")
+                                        .unwrap(),
+                                    1
+                                );
+                                let mut reopened = fx359_remaining_reopen(&mut document);
+                                fx359_remaining_check(
+                                    &reopened,
+                                    "remaining",
+                                    Kind::Date,
+                                    "2024-02-29",
+                                    1,
+                                );
+                                let xml = fx359_remaining_part(&mut reopened);
+                                assert!(
+                                    xml.windows(b"2024-02-29T00:00:00Z".len())
+                                        .any(|p| p == b"2024-02-29T00:00:00Z")
+                                );
+                                assert_eq!(fx359_remaining_type_children(&xml,W_NS.as_bytes(),b"date"),b"<w:dateFormat w:val=\"yyyy-MM-dd\"/><w:storeMappedDataAs w:val=\"text\"/><w:calendar w:val=\"gregorian\"/>");
+                            } else {
+                                stage.set("date-invalid-value-refusal");
+                                let before = document.to_bytes().unwrap();
+                                let error = document
+                                    .set_content_control_value_by_tag("remaining", "2024-02-30")
+                                    .unwrap_err();
+                                assert!(matches!(
+                                    &error,
+                                    crate::Error::Oxml(rdocx_oxml::OxmlError::InvalidValue(_))
+                                ));
+                                fx359_remaining_refusal(
+                                    &mut document,
+                                    &before,
+                                    error,
+                                    "Gregorian YYYY-MM-DD",
+                                );
+                            }
+                        }
+                        "V3-combo-valid" | "V4-combo-refusal" | "V5-dropdown-valid" => {
+                            let items = vec![
+                                ("Shown".to_owned(), "stored".to_owned()),
+                                ("Other".to_owned(), "other".to_owned()),
+                            ];
+                            let dropdown = id == "V5-dropdown-valid";
+                            stage.set("list-type-producer");
+                            let payload = if dropdown {
+                                Payload::DropDownList { items }
+                            } else {
+                                Payload::ComboBox { items }
+                            };
+                            fx359_remaining_type(&mut document, payload);
+                            if id == "V4-combo-refusal" {
+                                stage.set("combo-unknown-value-refusal");
+                                let before = document.to_bytes().unwrap();
+                                let error = document
+                                    .set_content_control_value_by_tag("remaining", "missing")
+                                    .unwrap_err();
+                                assert!(matches!(
+                                    &error,
+                                    crate::Error::Oxml(rdocx_oxml::OxmlError::InvalidValue(_))
+                                ));
+                                fx359_remaining_refusal(
+                                    &mut document,
+                                    &before,
+                                    error,
+                                    "unknown combo box value",
+                                );
+                            } else {
+                                stage.set("list-supported-value");
+                                assert_eq!(
+                                    document
+                                        .set_content_control_value_by_tag("remaining", "stored")
+                                        .unwrap(),
+                                    1
+                                );
+                                let mut reopened = fx359_remaining_reopen(&mut document);
+                                fx359_remaining_check(
+                                    &reopened,
+                                    "remaining",
+                                    if dropdown {
+                                        Kind::DropDownList
+                                    } else {
+                                        Kind::ComboBox
+                                    },
+                                    "Shown",
+                                    1,
+                                );
+                                let xml = fx359_remaining_part(&mut reopened);
+                                let local = if dropdown {
+                                    b"dropDownList".as_slice()
+                                } else {
+                                    b"comboBox".as_slice()
+                                };
+                                let children =
+                                    fx359_remaining_type_children(&xml, W_NS.as_bytes(), local);
+                                assert_eq!(children,b"<w:listItem w:displayText=\"Shown\" w:value=\"stored\"/><w:listItem w:displayText=\"Other\" w:value=\"other\"/>");
+                            }
+                        }
+                        "V6-dropdown-refusal" => {
+                            stage.set("duplicate-list-payload-refusal");
+                            let before = document.to_bytes().unwrap();
+                            let location = fx359_remaining_location(&document, "remaining");
+                            let error = document
+                                .set_content_control_type(
+                                    &location,
+                                    Payload::DropDownList {
+                                        items: vec![
+                                            ("A".to_owned(), "same".to_owned()),
+                                            ("B".to_owned(), "same".to_owned()),
+                                        ],
+                                    },
+                                )
+                                .unwrap_err();
+                            fx359_remaining_refusal(
+                                &mut document,
+                                &before,
+                                error,
+                                "list value is repeated",
+                            );
+                            fx359_remaining_check(&document, "remaining", Kind::RichText, "", 1);
+                        }
+                        "V7-checkbox-valid" | "V8-checkbox-refusal" => {
+                            stage.set("checkbox-type-producer");
+                            fx359_remaining_type(&mut document, Payload::CheckBox);
+                            if id == "V8-checkbox-refusal" {
+                                stage.set("checkbox-invalid-value-refusal");
+                                let before = document.to_bytes().unwrap();
+                                let error = document
+                                    .set_content_control_value_by_tag("remaining", "maybe")
+                                    .unwrap_err();
+                                fx359_remaining_refusal(
+                                    &mut document,
+                                    &before,
+                                    error,
+                                    "checkbox value must be true or false",
+                                );
+                            } else {
+                                for (value, glyph, checked) in
+                                    [("true", "\u{2612}", "1"), ("false", "\u{2610}", "0")]
+                                {
+                                    stage.set("checkbox-supported-value");
+                                    assert_eq!(
+                                        document
+                                            .set_content_control_value_by_tag("remaining", value)
+                                            .unwrap(),
+                                        1
+                                    );
+                                    let mut reopened = fx359_remaining_reopen(&mut document);
+                                    fx359_remaining_check(
+                                        &reopened,
+                                        "remaining",
+                                        Kind::CheckBox,
+                                        glyph,
+                                        1,
+                                    );
+                                    let xml = fx359_remaining_part(&mut reopened);
+                                    let children = fx359_remaining_type_children(
+                                        &xml,
+                                        b"http://schemas.microsoft.com/office/word/2010/wordml",
+                                        b"checkbox",
+                                    );
+                                    let expected = format!(
+                                        "<w14:checked w14:val=\"{checked}\"/><w14:checkedState w14:val=\"2612\" w14:font=\"MS Gothic\"/><w14:uncheckedState w14:val=\"2610\" w14:font=\"MS Gothic\"/>"
+                                    );
+                                    assert_eq!(children, expected.as_bytes());
+                                    document = reopened;
+                                }
+                            }
+                        }
+                        "V9-group-refusal" => {
+                            stage.set("group-type-producer");
+                            fx359_remaining_type(&mut document, Payload::Group);
+                            stage.set("group-text-refusal");
+                            let before = document.to_bytes().unwrap();
+                            let error = document
+                                .set_content_control_value_by_tag("remaining", "nope")
+                                .unwrap_err();
+                            fx359_remaining_refusal(&mut document, &before, error, "text value");
+                            let document = fx359_remaining_reopen(&mut document);
+                            fx359_remaining_check(&document, "remaining", Kind::Group, "", 1);
+                        }
+                        "V11-repeating-section" => {
+                            stage.set("repeating-real-block-text");
+                            assert_eq!(
+                                document
+                                    .set_content_control_value_by_tag("remaining", "Heading")
+                                    .unwrap(),
+                                1
+                            );
+                            stage.set("repeating-section-type");
+                            fx359_remaining_type(&mut document, Payload::RepeatingSection);
+                            let section = fx359_remaining_location(&document, "remaining");
+                            assert_eq!(document.content_controls().len(), 2);
+                            let old_ids = document
+                                .content_controls()
+                                .iter()
+                                .map(|c| c.id().unwrap())
+                                .collect::<Vec<_>>();
+                            assert_eq!(old_ids, vec![1, 2]);
+                            stage.set("repeat-real-item");
+                            document.repeat_content_control(&section).unwrap();
+                            let document = fx359_remaining_reopen(&mut document);
+                            assert_eq!(document.content_controls().len(), 3);
+                            let ids = document
+                                .content_controls()
+                                .iter()
+                                .map(|c| c.id().unwrap())
+                                .collect::<Vec<_>>();
+                            assert_eq!(ids, vec![1, 2, 3]);
+                            assert_eq!(
+                                document.content_controls()[0].control_type(),
+                                Some(Kind::RepeatingSection)
+                            );
+                            assert!(
+                                document.content_controls()[1..]
+                                    .iter()
+                                    .all(|c| c.control_type() == Some(Kind::RepeatingSectionItem)
+                                        && c.text() == "Heading")
+                            );
+                        }
+                        "V13-repeating-item-refusal" => {
+                            stage.set("repeating-item-body-parent-refusal");
+                            let location = fx359_remaining_location(&document, "remaining");
+                            let before = document.to_bytes().unwrap();
+                            let error = document
+                                .set_content_control_type(&location, Payload::RepeatingSectionItem)
+                                .unwrap_err();
+                            fx359_remaining_refusal(&mut document, &before, error, "parent");
+                            stage.set("repeat-nonsection-refusal");
+                            let error = document.repeat_content_control(&location).unwrap_err();
+                            fx359_remaining_refusal(
+                                &mut document,
+                                &before,
+                                error,
+                                "repeating section",
+                            );
+                        }
+                        _ => panic!("unknown frozen public family"),
+                    }
+                }
+                completed += 1;
+                println!(
+                    "F359_REMAINING_PUBLIC_RESULT {}",
+                    serde_json::json!({"row":id,"stage":stage.get(),"passed":true,"no_fake_Heading_or_selector_for_empty_shell":true})
+                );
+            }));
+            println!(
+                "F359_REMAINING_PUBLIC_CASE {}",
+                serde_json::json!({"row":id,"stage":stage.get(),"failed":result.is_err()})
+            );
+            if result.is_err() {
+                failures.push(id);
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "required public producers or values failed: {failures:?}"
+        );
+        assert_eq!(completed, 15);
+    }
+
+    #[test]
+    fn fx359_pi_missing_author_original_refusal_and_admitted_partner() {
+        for author in [false, true] {
+            let attrs = if author { r#" w:author="Author""# } else { "" };
+            let xml = fx359_b3_document(&format!(
+                r#"<w:p><w:ins w:id="91"{attrs}><w:bookmarkStart w:id="7" w:name="Chosen"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:ins></w:p>"#
+            ));
+            let mut seed = Document::new();
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let document = Document::from_bytes(bytes.get_ref()).unwrap();
+            println!("F359_PI6_REVISION author={author} stage=open PASS");
+            let input = TocRebuildInput::capture(document).unwrap();
+            println!("F359_PI6_REVISION author={author} stage=capture PASS");
+            if author {
+                let operation = input.project().unwrap();
+                assert_eq!(operation.bookmark_state.ranges.len(), 1);
+                let index = operation.fragment_index(&[]).unwrap();
+                assert_eq!(
+                    existing_toc_fragment_bookmark(&index, &index.fragment(0).unwrap()).unwrap(),
+                    Some((7, "Chosen".to_owned()))
+                );
+                println!("F359_PI6_REVISION author=true stage=project PASS selection=PASS");
+            } else {
+                let error = match input.project() {
+                    Err(error) => error,
+                    Ok(_) => panic!("original missing-author refusal must remain"),
+                };
+                assert_eq!(
+                    error.to_string(),
+                    "table of contents bookmark start offset was not retained"
+                );
+                println!(
+                    "F359_PI6_REVISION author=false stage=project ORIGINAL_REFUSAL error={error}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx359_b3_public_history_order_and_external_targets() {
+        let mut failures = Vec::new();
+        for prefix in ["w", "ns0"] {
+            for marked in [false, true] {
+                for reopen in [false, true] {
+                    for (label, ids, first) in [
+                        ("descending", vec![8, 7, 6, 5, 1], "_Toc8"),
+                        ("reordered", vec![5, 8, 6, 7, 1], "_Toc5"),
+                        ("producer", vec![91, 8, 7, 6, 5], "ProducerAnchor"),
+                    ] {
+                        let row = format!("history-{label}-{prefix}-{marked}-{reopen}");
+                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            let mut starts = String::new();
+                            let mut ends = String::new();
+                            let mut external = String::new();
+                            let mut names = Vec::new();
+                            for (n, id) in ids.iter().enumerate() {
+                                let name = if n == 0 {
+                                    first.to_owned()
+                                } else {
+                                    format!("_Toc{id}")
+                                };
+                                starts.push_str(&format!(
+                                    r#"<w:bookmarkStart w:id="{id}" w:name="{name}"/>"#
+                                ));
+                                external.push_str(&format!(r#"<w:p><w:hyperlink w:anchor="{name}"><w:r><w:t>external {name}</w:t></w:r></w:hyperlink></w:p>"#));
+                                names.push((*id, name));
+                            }
+                            for id in ids.iter().rev() {
+                                ends.push_str(&format!(r#"<w:bookmarkEnd w:id="{id}"/>"#));
+                            }
+                            let body = fx359_b3_field_part(
+                                r#"\h"#,
+                                &format!(
+                                    r#"<w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:fldChar w:fldCharType="end"/></w:r>{starts}<w:r><w:t>Omega</w:t></w:r>{ends}"#
+                                ),
+                            ) + &external;
+                            let source = fx359_b3_wrap(&body, prefix, marked);
+                            let original = fx359_b3_markers(&source);
+                            assert_eq!(original.len(), 2 * ids.len());
+                            let mut document = document_with_field_parts(&source, None, None);
+                            let report = document.rebuild_toc().unwrap();
+                            assert_eq!((report.entry_count, report.bookmark_count), (1, 0));
+                            println!(
+                                "F359_MATRIX4_PUBLIC ADMITTED row={row} pairs={} selected={first}",
+                                ids.len()
+                            );
+                            let saved = document_xml(&mut document);
+                            assert_eq!(fx359_b3_markers(&saved), original);
+                            assert_eq!(
+                                toc_entry_signatures(&saved),
+                                [(
+                                    "Omega\t1".to_owned(),
+                                    "TOC1".to_owned(),
+                                    Some(first.to_owned()),
+                                    Some(first.to_owned())
+                                )]
+                            );
+                            for (id, name) in names {
+                                let matches = document.bookmarks();
+                                let bookmark = matches
+                                    .iter()
+                                    .find(|b| b.name() == Some(name.as_str()))
+                                    .unwrap();
+                                assert_eq!(bookmark.id(), Some(id));
+                                assert_eq!(bookmark.text(), "Omega");
+                                assert!(saved.contains(&format!("anchor=\"{name}\"")));
+                            }
+                            fx359_b3_stable(&mut document, &row, reopen, 1);
+                        }));
+                        println!(
+                            "F359_MATRIX4_PUBLIC RESULT row={row} pass={}",
+                            result.is_ok()
+                        );
+                        if result.is_err() {
+                            failures.push(row);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "history public: {failures:?}");
+    }
+
+    // F359 finite current-owned-hunk qualification proposal.
+    fn fx359_p9_seed(xml: &str) -> Document {
+        let mut seed = Document::new();
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        Document::from_bytes(output.get_ref()).unwrap()
+    }
+
+    fn fx359_p9_saved_xml(bytes: &[u8]) -> String {
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+    }
+
+    fn fx359_b3_document(inner: &str) -> String {
+        format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:opaque"><w:body>{inner}</w:body></w:document>"#
+        )
+    }
+
+    fn fx359_b3_field() -> &'static str {
+        r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "1-1" \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>cache</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+    }
+
+    fn fx359_b3_work_begin() {
+        FX359_OBSERVED_WORK.with(|slot| {
+            *slot.borrow_mut() = Some(Fx359ObservedWork {
+                phase: "inherited",
+                ..Default::default()
+            })
+        });
+    }
+
+    fn fx359_b3_work_take(label: &str) -> Fx359ObservedWork {
+        let work = FX359_OBSERVED_WORK.with(|slot| slot.borrow_mut().take().unwrap());
+        let peaks = work
+            .peaks
+            .iter()
+            .map(|((phase, metric), (count, bytes))| (*phase, *metric, *count, *bytes))
+            .collect::<Vec<_>>();
+        let rows = work
+            .counts
+            .iter()
+            .map(|((phase, metric), (count, bytes))| (*phase, *metric, *count, *bytes))
+            .collect::<Vec<_>>();
+        println!(
+            "F359_WORK4 {}",
+            serde_json::json!({"row":label,"observations":rows,"names":work.names,"logical_live_peaks":peaks})
+        );
+        work
+    }
+
+    fn fx359_b3_metric(work: &Fx359ObservedWork, metric: &str) -> usize {
+        work.counts
+            .iter()
+            .filter(|((_, name), _)| *name == metric)
+            .map(|(_, value)| value.0)
+            .sum()
+    }
+
+    fn fx359_captured_operation(xml: &str) -> TocProjectedRebuild {
+        TocRebuildInput::capture(fx359_p9_seed(xml))
+            .unwrap()
+            .project()
+            .unwrap()
+    }
+
+    fn fx359_nested_path_main_document(document_xml: &str) -> Document {
+        let mut seed = Document::new();
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        package.set_part("/word/document.xml", document_xml.as_bytes().to_vec());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        Document::from_bytes(output.get_ref()).unwrap()
+    }
+
+    fn fx359_nested_path_entry_signatures(
+        xml: &str,
+    ) -> Vec<(String, String, Option<String>, Option<String>)> {
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        document
+            .body
+            .content
+            .iter()
+            .filter_map(|content| {
+                let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+                    return None;
+                };
+                let style = paragraph
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.style_id.as_deref())?;
+                style.starts_with("TOC").then(|| {
+                    let mut display = paragraph.text();
+                    let mut page_target = None;
+                    for run in paragraph.runs() {
+                        for content in &run.content {
+                            if let rdocx_oxml::text::RunContent::Field(field) = content
+                                && field.instruction.name == "PAGEREF"
+                            {
+                                let displayed_page = format!("\t{}", field.cached_result);
+                                if !display.ends_with(&displayed_page) {
+                                    display.push_str(&field.cached_result);
+                                }
+                                page_target =
+                                    field.instruction.arguments.first().and_then(|argument| {
+                                        let rdocx_oxml::text::FieldArgument::Text(value) = argument
+                                        else {
+                                            return None;
+                                        };
+                                        Some(value.clone())
+                                    });
+                            }
+                        }
+                    }
+                    (
+                        display,
+                        style.to_owned(),
+                        paragraph
+                            .hyperlinks
+                            .first()
+                            .and_then(|hyperlink| hyperlink.anchor.clone()),
+                        page_target,
+                    )
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fx359_b3_private_validation_and_lazy_geometry_priority() {
+        let mut failures = Vec::new();
+        for (label, markers) in [
+            (
+                "duplicate-id",
+                r#"<w:bookmarkStart w:id="7" w:name="A"/><w:bookmarkStart w:id="7" w:name="B"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/>"#,
+            ),
+            (
+                "duplicate-name",
+                r#"<w:bookmarkStart w:id="7" w:name="A"/><w:bookmarkStart w:id="8" w:name="A"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="8"/><w:bookmarkEnd w:id="7"/>"#,
+            ),
+            (
+                "unmatched",
+                r#"<w:bookmarkStart w:id="7" w:name="A"/><w:r><w:t>Heading</w:t></w:r>"#,
+            ),
+            (
+                "reversed",
+                r#"<w:bookmarkEnd w:id="7"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkStart w:id="7" w:name="A"/>"#,
+            ),
+        ] {
+            let xml = fx359_b3_document(&format!("<w:p>{markers}</w:p>"));
+            let mut seed = Document::new();
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let mut stage = "Document::from_bytes";
+            let actual = Document::from_bytes(bytes.get_ref())
+                .and_then(|doc| {
+                    stage = "TocRebuildInput::capture";
+                    TocRebuildInput::capture(doc)
+                })
+                .and_then(|input| {
+                    stage = "TocRebuildInput::project";
+                    input.project()
+                });
+            println!(
+                "F359_MATRIX4 VALIDATION row={label} refused={} stage={stage} error={:?}",
+                actual.is_err(),
+                actual.as_ref().err()
+            );
+            if actual.is_ok() {
+                failures.push(label);
+            }
+        }
+        for (label, inner, expected) in [
+            (
+                "empty-before-text",
+                r#"<w:bookmarkStart w:id="7" w:name="A"/><w:bookmarkEnd w:id="7"/><w:r><w:t>Heading</w:t></w:r>"#,
+                None,
+            ),
+            (
+                "crossing-accepted",
+                r#"<w:bookmarkStart w:id="7" w:name="A"/><w:bookmarkStart w:id="8" w:name="B"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/><w:bookmarkEnd w:id="8"/>"#,
+                Some((7, "A".to_owned())),
+            ),
+            (
+                "foreign-lookalike",
+                r#"<x:bookmarkStart x:id="7" x:name="A"/><w:r><w:t>Heading</w:t></w:r><x:bookmarkEnd x:id="7"/>"#,
+                None,
+            ),
+        ] {
+            let result = std::panic::catch_unwind(|| {
+                let operation =
+                    fx359_captured_operation(&fx359_b3_document(&format!("<w:p>{inner}</w:p>")));
+                let index = operation.fragment_index(&[]).unwrap();
+                assert_eq!(
+                    existing_toc_fragment_bookmark(&index, &index.fragment(0).unwrap()).unwrap(),
+                    expected
+                );
+            });
+            println!("F359_MATRIX4 RESULT row={label} pass={}", result.is_ok());
+            if result.is_err() {
+                failures.push(label);
+            }
+        }
+        let operation = fx359_captured_operation(&fx359_b3_document(fx359_b3_field()));
+        let mut spans =
+            scan_dynamic_table_spans(&operation.document_xml, DynamicOwnerPolicy::Toc).unwrap();
+        assert_eq!(spans.len(), 1);
+        let paragraphs = toc_paragraph_insertions(&operation.document_xml).unwrap();
+        spans[0].end_paragraph = 0;
+        spans[0].end_run_end = paragraphs[0].content_end;
+        let index = operation.fragment_index(&spans).unwrap();
+        assert!(index.entries.iter().all(|entry| entry.selected.is_none()));
+        let mut selected = BTreeMap::new();
+        selected.insert(
+            0,
+            TocBookmark {
+                id: 7,
+                name: "SelectedInvalidRange".to_owned(),
+                insert: true,
+                authored: false,
+            },
+        );
+        assert_eq!(
+            insert_toc_bookmarks_xml(
+                &operation.document_xml,
+                &selected,
+                &[],
+                &spans,
+                &index.endpoints
+            )
+            .unwrap_err()
+            .to_string(),
+            "table of contents source bookmark has no unowned paragraph range"
+        );
+        let mut wrong_key = BTreeMap::new();
+        wrong_key.insert(
+            paragraphs.len(),
+            TocBookmark {
+                id: 7,
+                name: "SourceDerivedMissingOwner".to_owned(),
+                insert: true,
+                authored: false,
+            },
+        );
+        assert_eq!(
+            insert_toc_bookmarks_xml(
+                &operation.document_xml,
+                &wrong_key,
+                &[],
+                &spans,
+                &index.endpoints
+            )
+            .unwrap_err()
+            .to_string(),
+            "table of contents source paragraph was not found in package XML"
+        );
+        assert!(failures.is_empty(), "validation rows: {failures:?}");
+    }
+
+    #[test]
+    fn fx359_b3_actual_index_growth_observation_and_geometry_contract() {
+        let mut work_failures = Vec::new();
+        for p in [1usize, 8, 24] {
+            for toc in [1usize, 4, 12] {
+                for history in [0usize, 1, 8] {
+                    let mut body = fx359_b3_field().repeat(toc);
+                    for owner in 0..p {
+                        body.push_str("<w:p>");
+                        for n in 0..history {
+                            let id = 1000 + (owner * history + n) as i32;
+                            body.push_str(&format!(
+                                r#"<w:bookmarkStart w:id="{id}" w:name="H{id}"/>"#
+                            ));
+                        }
+                        body.push_str("<w:r><w:t>Heading</w:t></w:r>");
+                        for n in (0..history).rev() {
+                            let id = 1000 + (owner * history + n) as i32;
+                            body.push_str(&format!(r#"<w:bookmarkEnd w:id="{id}"/>"#));
+                        }
+                        body.push_str("</w:p>");
+                    }
+                    let operation = fx359_captured_operation(&fx359_b3_document(&body));
+                    let spans =
+                        scan_dynamic_table_spans(&operation.document_xml, DynamicOwnerPolicy::Toc)
+                            .unwrap();
+                    assert_eq!(spans.len(), toc);
+                    assert_eq!(operation.bookmark_state.ranges.len(), p * history);
+                    let physical = toc_paragraph_insertions(&operation.document_xml).unwrap();
+                    assert_eq!(physical.len(), p + 3 * toc);
+                    let row = format!("P{p}-T{toc}-H{history}");
+                    fx359_b3_work_begin();
+                    let index = operation.fragment_index(&spans).unwrap();
+                    assert_eq!(index.entries.len(), physical.len());
+                    let work = fx359_b3_work_take(&row);
+                    let visits = fx359_b3_metric(&work, "geometry.span_end_predicate")
+                        + fx359_b3_metric(&work, "geometry.span_begin_predicate")
+                        + fx359_b3_metric(&work, "geometry.endpoint_visit");
+                    assert_eq!(fx359_b3_metric(&work, "selection.pair_visits"), p * history);
+                    assert_eq!(
+                        fx359_b3_metric(&work, "accepted.projection_calls"),
+                        physical.len()
+                    );
+                    if visits != 2 * toc {
+                        work_failures.push((row, visits, 2 * toc));
+                    }
+                }
+            }
+        }
+        for depth in [1usize, 8, 31, 32] {
+            for namespaces in [0usize, 4, 16] {
+                let mut declarations = String::new();
+                for n in 0..namespaces {
+                    declarations.push_str(&format!(r#" xmlns:n{n}="urn:namespace:{n}""#));
+                }
+                let mut nested=r#"<w:bookmarkStart w:id="7" w:name="Chosen"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/>"#.to_owned();
+                for n in 0..depth {
+                    nested = format!(
+                        r#"<w:ins w:id="{}" w:author="Author">{nested}</w:ins>"#,
+                        100 + n
+                    );
+                }
+                let xml = format!(
+                    r#"<w:document xmlns:w="{W_NS}"{declarations}><w:body><w:p>{nested}</w:p></w:body></w:document>"#
+                );
+                let operation = fx359_captured_operation(&xml);
+                assert_eq!(operation.bookmark_state.ranges.len(), 1);
+                fx359_b3_work_begin();
+                let index = operation.fragment_index(&[]).unwrap();
+                assert_eq!(
+                    existing_toc_fragment_bookmark(&index, &index.fragment(0).unwrap()).unwrap(),
+                    Some((7, "Chosen".to_owned()))
+                );
+                let work = fx359_b3_work_take(&format!("depth{depth}-namespaces{namespaces}"));
+                assert_eq!(
+                    fx359_b3_metric(&work, "geometry.span_end_predicate")
+                        + fx359_b3_metric(&work, "geometry.span_begin_predicate")
+                        + fx359_b3_metric(&work, "geometry.endpoint_visit"),
+                    0
+                );
+            }
+        }
+        println!("F359_GEOMETRY_ROWS paragraphs_history_toc=27 depth_namespace=12 total=39");
+        assert!(
+            work_failures.is_empty(),
+            "desired one shared endpoint fold is not implemented: {work_failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx359_b3_shared_endpoint_extrema_preserve_unclamped_bounds() {
+        let operation = fx359_captured_operation(&fx359_b3_document(&fx359_b3_field().repeat(3)));
+        let mut spans =
+            scan_dynamic_table_spans(&operation.document_xml, DynamicOwnerPolicy::Toc).unwrap();
+        let mut paragraphs = toc_paragraph_insertions(&operation.document_xml).unwrap();
+        // Private geometry control: supplied extrema deliberately exceed the
+        // fallback interval, which must only apply to absent endpoints.
+        paragraphs[0].content_start = 20;
+        paragraphs[0].content_end = 30;
+        for (span, (start, end)) in spans.iter_mut().zip([(7, 40), (11, 35), (9, 37)]) {
+            span.end_paragraph = 0;
+            span.end_run_end = start;
+            span.begin_paragraph = 0;
+            span.begin_run_start = end;
+        }
+        for _ in 0..2 {
+            fx359_b3_work_begin();
+            let endpoints = toc_heading_fragment_endpoints(&spans);
+            let work = fx359_b3_work_take("shared-extrema");
+            assert_eq!(fx359_b3_metric(&work, "geometry.endpoint_visit"), 6);
+            assert_eq!(endpoints[&0].start, Some(11));
+            assert_eq!(endpoints[&0].end, Some(35));
+            assert_eq!(
+                toc_heading_fragment_bounds(0, &paragraphs[0], &endpoints).unwrap(),
+                11..35
+            );
+            assert_eq!(
+                toc_heading_fragment_bounds(1, &paragraphs[0], &endpoints).unwrap(),
+                20..30
+            );
+            spans.reverse();
+        }
+        spans.truncate(1);
+        spans[0].end_run_end = 0;
+        let endpoints = toc_heading_fragment_endpoints(&spans);
+        assert_eq!(
+            toc_heading_fragment_bounds(0, &paragraphs[0], &endpoints)
+                .unwrap()
+                .start,
+            0
+        );
+        assert!(
+            endpoints[&0].start.is_some(),
+            "an end boundary at zero still exists"
+        );
+    }
+
+    #[test]
+    fn fx359_q391_accepted_projection_gathers_each_owner_once() {
+        let mut failures = Vec::new();
+        for direct in [1usize, 8, 24] {
+            for controls in [0usize, 1, 8, 24] {
+                let row = format!("R{direct}-C{controls}");
+                let mut stage = "fixture";
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let mut payload = "<w:r><w:t>Direct</w:t></w:r>".repeat(direct);
+                    payload.push_str(&r#"<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>Control</w:t></w:r></w:sdtContent></w:sdt>"#.repeat(controls));
+                    let xml = fx359_b3_document(&format!(
+                        r#"<w:p><w:bookmarkStart w:id="7" w:name="Chosen"/>{payload}<w:bookmarkEnd w:id="7"/></w:p>"#,
+                    ));
+                    stage = "capture-project";
+                    let operation = fx359_captured_operation(&xml);
+                    assert_eq!(
+                        operation.document_xml.as_slice(),
+                        xml.as_bytes(),
+                        "{row}: exact capture"
+                    );
+                    assert_eq!(operation.candidate.document.body.content.len(), 1);
+                    let BodyContent::Paragraph(current) =
+                        operation.candidate.document.body.content[0].as_ref()
+                    else {
+                        panic!("{row}: actual current paragraph");
+                    };
+                    stage = "typed-owner-premises";
+                    assert_eq!(current.runs.len(), direct, "{row}: direct run count");
+                    assert_eq!(
+                        current.content_controls.len(),
+                        controls,
+                        "{row}: control record count"
+                    );
+                    assert!(current.revisions.is_empty());
+                    assert_eq!(
+                        current.text(),
+                        format!("{}{}", "Direct".repeat(direct), "Control".repeat(controls))
+                    );
+                    for (_, _, _, control) in &current.content_controls {
+                        assert_eq!(
+                            control.properties.as_ref().unwrap().control_type,
+                            Some(rdocx_oxml::content_control::SdtType::PlainText)
+                        );
+                        assert_eq!(control.content.len(), 1);
+                        let SdtContent::Run(run) = &control.content[0] else {
+                            panic!("{row}: actual inline Text run");
+                        };
+                        assert_eq!(run.text(), "Control");
+                        assert!(control.revisions().is_empty());
+                    }
+                    assert_eq!(operation.bookmark_state.ranges.len(), 1);
+                    let pair = &operation.bookmark_state.ranges[0];
+                    assert_eq!((pair.id, pair.name.as_str()), (7, "Chosen"));
+                    let named = &operation.bookmark_state.named_ranges["Chosen"];
+                    assert_eq!((named.0.paragraph, named.1.paragraph), (0, 0));
+                    assert_eq!(
+                        (named.0.accepted_run_index, named.1.accepted_run_index),
+                        (0, direct + controls)
+                    );
+                    let physical = toc_fragment_physical_scan(&operation.document_xml).unwrap();
+                    assert_eq!(physical.paragraphs.len(), 1);
+                    assert_eq!(physical.paragraphs[0].runs.len(), direct + controls);
+                    assert_eq!(physical.markers[&(7, true)].boundary, 0);
+                    assert_eq!(physical.markers[&(7, false)].boundary, direct + controls);
+                    stage = "actual-index-selection";
+                    fx359_b3_work_begin();
+                    let index = operation.fragment_index(&[]).unwrap();
+                    assert_eq!(index.entries.len(), 1);
+                    assert!(std::ptr::eq(index.entries[0].model, current.as_ref()));
+                    let fragment = index.fragment(0).unwrap();
+                    assert!(std::ptr::eq(fragment.model, current.as_ref()));
+                    let selected = existing_toc_fragment_bookmark(&index, &fragment).unwrap();
+                    let work = fx359_b3_work_take(&row);
+                    assert_eq!(
+                        selected,
+                        Some((7, "Chosen".to_owned())),
+                        "{row}: complete current pair"
+                    );
+                    assert_eq!(fx359_b3_metric(&work, "accepted.projection_calls"), 1);
+                    assert_eq!(
+                        fx359_b3_metric(&work, "accepted.emitted_runs"),
+                        direct + controls
+                    );
+                    let visits = fx359_b3_metric(&work, "accepted.paragraph_control_candidates");
+                    let revisions =
+                        fx359_b3_metric(&work, "accepted.paragraph_revision_candidates");
+                    println!(
+                        "F359_Q391 row={row} typed=true captured=true current_owner=true selected=Some7 control_candidates={visits} revision_candidates={revisions} expected_control_candidates={controls}"
+                    );
+                    stage = "owner-record-work";
+                    assert_eq!(
+                        visits, controls,
+                        "{row}: gather each actual paragraph control once"
+                    );
+                    assert_eq!(revisions, 0, "{row}: no paragraph revision records exist");
+                }));
+                if FX359_OBSERVED_WORK.with(|slot| slot.borrow().is_some()) {
+                    let _ = fx359_b3_work_take(&format!("{row}-incomplete-{stage}"));
+                }
+                println!(
+                    "F359_Q391_RESULT row={row} stage={stage} pass={}",
+                    outcome.is_ok()
+                );
+                if outcome.is_err() {
+                    failures.push((row, stage));
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "accepted owner work rows: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx359_existing_sdt_ins_reports_actual_control_revision_work() {
+        let mut admissions = Vec::new();
+        let mut failures = Vec::new();
+        let mut work_frames = Vec::new();
+        for label in ["sdt-ins"] {
+            for prefix in ["w", "ns0"] {
+                for marked in [false, true] {
+                    let p = prefix;
+                    let end = format!(
+                        r#"<{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r><{p}:r><{p}:t>Nested heading</{p}:t></{p}:r>"#
+                    );
+                    let ins = |inner: &str| {
+                        format!(r#"<{p}:ins {p}:id="81" {p}:author="Fixture">{inner}</{p}:ins>"#)
+                    };
+                    let sdt = |inner: &str| {
+                        format!(
+                            r#"<{p}:sdt><{p}:sdtPr><{p}:tag {p}:val="nested"/></{p}:sdtPr><{p}:sdtContent>{inner}</{p}:sdtContent></{p}:sdt>"#
+                        )
+                    };
+                    let wrapped = sdt(&ins(&end));
+                    let mark = if marked {
+                        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    } else {
+                        ""
+                    };
+                    let input = format!(
+                        r#"{mark}<{p}:document xmlns:{p}="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><{p}:body><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText>TOC \o &quot;1-1&quot; \h</{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r></{p}:p><{p}:p><{p}:r><{p}:t>cache</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="Heading1"/></{p}:pPr>{wrapped}</{p}:p></{p}:body></{p}:document>"#
+                    );
+                    let row = format!("{label}-{prefix}-marked{marked}");
+                    println!("F359_B2_RISK INPUT row={row} xml={input}");
+                    let admission = std::panic::catch_unwind(|| {
+                        let mut document = fx359_nested_path_main_document(&input);
+                        // Observe this actual parsed input, not another capture/index.
+                        {
+                            let headings = document
+                                .document
+                                .body
+                                .content
+                                .iter()
+                                .filter_map(|item| {
+                                    let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
+                                        item.as_ref()
+                                    else {
+                                        return None;
+                                    };
+                                    paragraph
+                                        .properties
+                                        .as_ref()
+                                        .and_then(|properties| properties.style_id.as_deref())
+                                        .filter(|style| *style == "Heading1")
+                                        .map(|_| paragraph)
+                                })
+                                .collect::<Vec<_>>();
+                            assert_eq!(headings.len(), 1, "actual original heading owner {row}");
+                            assert_eq!(headings[0].content_controls.len(), 1);
+                            let control = &headings[0].content_controls[0].3;
+                            assert_eq!(control.content.len(), 1);
+                            assert!(matches!(
+                                &control.content[0],
+                                rdocx_oxml::content_control::SdtContent::RawXml(_)
+                            ));
+                            assert_eq!(control.revisions().len(), 1);
+                            assert_eq!(control.revisions()[0].0, 0);
+                            let revision = &control.revisions()[0].1;
+                            assert_eq!(
+                                revision.kind(),
+                                rdocx_oxml::revision::RevisionKind::Insertion
+                            );
+                            assert_eq!(revision.id(), 81);
+                            assert_eq!(revision.author(), "Fixture");
+                            let paragraph = revision
+                                .content_paragraph()
+                                .expect("real insertion paragraph shortcut");
+                            assert_eq!(paragraph.runs.len(), 2);
+                            assert!(paragraph.content_controls.is_empty());
+                            assert!(paragraph.revisions.is_empty());
+                            let rdocx_oxml::revision::RevisionContent::Runs(runs) =
+                                revision.content()
+                            else {
+                                panic!("actual insertion source run facts {row}");
+                            };
+                            assert_eq!(runs.len(), 2);
+                            println!(
+                                "F359_NESTED_PATH INPUT_MODEL row={row} control_content={} control_revisions={} insertion_paragraph_runs={} source_runs={} paragraph_shortcut=true",
+                                control.content.len(),
+                                control.revisions().len(),
+                                paragraph.runs.len(),
+                                runs.len()
+                            );
+                        }
+                        fx359_b3_work_begin();
+                        let report = document.rebuild_toc().unwrap();
+                        let work =
+                            fx359_b3_work_take(&format!("sdt-ins-first-{prefix}-marked{marked}"));
+                        assert_eq!((report.entry_count, report.bookmark_count), (1, 1));
+                        let baseline = fx359_p9_saved_xml(&document.to_bytes().unwrap());
+                        let entries = fx359_nested_path_entry_signatures(&baseline);
+                        assert_eq!(entries[0].0, "Nested heading\t1");
+                        assert_eq!(entries[0].2.as_deref(), Some("_Toc1"));
+                        assert_eq!(entries[0].3.as_deref(), Some("_Toc1"));
+                        (document, baseline, work)
+                    });
+                    match admission {
+                        Ok((document, baseline, work)) => {
+                            println!("F359_B2_RISK ADMISSION row={row} result=PASS");
+                            admissions.push((row, document, baseline, work));
+                        }
+                        Err(_) => {
+                            println!("F359_B2_RISK ADMISSION row={row} result=FAILED");
+                            failures.push(format!("admission:{row}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            failures.is_empty() && admissions.len() == 4,
+            "nested actual admission failed: {failures:?}"
+        );
+        for (row, mut document, baseline, work) in admissions {
+            for round in 1..=4 {
+                if round % 2 == 0 {
+                    document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                }
+                let before = fx359_p9_saved_xml(&document.to_bytes().unwrap());
+                match document.rebuild_toc() {
+                    Ok(report) => {
+                        let xml = fx359_p9_saved_xml(&document.to_bytes().unwrap());
+                        let stable = report.bookmark_count == 0 && xml == baseline;
+                        println!(
+                            "F359_B2_RISK REPEAT row={row} round={round} stable={stable} allocations={} xml_delta={}",
+                            report.bookmark_count,
+                            xml.len() as isize - baseline.len() as isize
+                        );
+                        if !stable {
+                            failures.push(format!("repeat:{row}:{round}"));
+                        }
+                    }
+                    Err(error) => {
+                        assert_eq!(
+                            fx359_p9_saved_xml(&document.to_bytes().unwrap()),
+                            before,
+                            "nested atomic refusal {row}:{round}"
+                        );
+                        failures.push(format!("repeat:{row}:{round}:{error:?}"));
+                        break;
+                    }
+                }
+            }
+            work_frames.push((row, work));
+        }
+        assert!(
+            failures.is_empty(),
+            "nested admitted reuse failures: {failures:?}"
+        );
+        // Only after the original admission and all four-repeat checks.
+        for (row, work) in work_frames {
+            let count = work
+                .counts
+                .get(&("index.model", "accepted.control_revision_candidates"))
+                .map_or(0, |value| value.0);
+            println!(
+                "F359_NESTED_PATH RESULT row={row} phase=index.model control_revision_candidates={count}"
+            );
+            assert!(
+                count > 0,
+                "actual selected nested control revision work {row}"
+            );
+        }
+    }
+
+    #[test]
+    fn fx359_public_t5_unchanged_rebuild_is_stable() {
+        use super::*;
+
+        #[derive(Debug, PartialEq, Eq)]
+        struct Snapshot {
+            xml: Vec<u8>,
+            markers: Vec<(bool, Option<String>, Option<String>)>,
+            bookmarks: Vec<(Option<i32>, Option<String>, String)>,
+            entries: Vec<(String, String, Option<String>, Option<String>)>,
+        }
+
+        fn snapshot(document: &mut Document) -> Snapshot {
+            let bytes = document.to_bytes().unwrap();
+            let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+            let xml = package.get_part("/word/document.xml").unwrap().to_vec();
+            let mut markers = Vec::new();
+            let mut reader = NsReader::from_reader(xml.as_slice());
+            let mut buffer = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let (namespace, local) = reader.resolver().resolve_element(element.name());
+                        if namespace_is_word(&namespace)
+                            && matches!(local.as_ref(), b"bookmarkStart" | b"bookmarkEnd")
+                        {
+                            let id = resolved_element_attribute(
+                                &element,
+                                reader.resolver(),
+                                b"id",
+                                AttributeNamespace::Word,
+                            )
+                            .unwrap()
+                            .map(|(_, value)| value);
+                            let name = resolved_element_attribute(
+                                &element,
+                                reader.resolver(),
+                                b"name",
+                                AttributeNamespace::Word,
+                            )
+                            .unwrap()
+                            .map(|(_, value)| value);
+                            markers.push((local.as_ref() == b"bookmarkStart", id, name));
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            let bookmarks = document
+                .bookmarks()
+                .into_iter()
+                .map(|bookmark| {
+                    (
+                        bookmark.id(),
+                        bookmark.name().map(str::to_owned),
+                        bookmark.text().to_owned(),
+                    )
+                })
+                .collect();
+            let parsed = CT_Document::from_xml(&xml).unwrap();
+            let entries = parsed
+                .body
+                .content
+                .iter()
+                .filter_map(|content| {
+                    let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+                        return None;
+                    };
+                    let style = paragraph.properties.as_ref()?.style_id.as_deref()?;
+                    style.starts_with("TOC").then(|| {
+                        let mut display = paragraph.text();
+                        let mut page_target = None;
+                        for run in paragraph.runs() {
+                            for content in &run.content {
+                                if let RunContent::Field(field) = content
+                                    && field.instruction.name == "PAGEREF"
+                                {
+                                    let displayed_page = format!("\t{}", field.cached_result);
+                                    if !display.ends_with(&displayed_page) {
+                                        display.push_str(&field.cached_result);
+                                    }
+                                    page_target =
+                                        field.instruction.arguments.first().and_then(|argument| {
+                                            let FieldArgument::Text(value) = argument else {
+                                                return None;
+                                            };
+                                            Some(value.clone())
+                                        });
+                                }
+                            }
+                        }
+                        (
+                            display,
+                            style.to_owned(),
+                            paragraph
+                                .hyperlinks
+                                .first()
+                                .and_then(|link| link.anchor.clone()),
+                            page_target,
+                        )
+                    })
+                })
+                .collect();
+            Snapshot {
+                xml,
+                markers,
+                bookmarks,
+                entries,
+            }
+        }
+
+        let mut attempted = 0usize;
+        let mut completed = 0usize;
+        let mut premises = 0usize;
+        let mut failures = Vec::new();
+        for prefix in ["w", "ns0"] {
+            for reopen in [false, true] {
+                attempted += 1;
+                let mut phase = "normal public input construction";
+                let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    // Exact current public-regression T5 body. Only the qualified
+                    // namespace prefix changes in the independent alias case.
+                    let body = r#"
+        <w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o &quot;1-1&quot; \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p>
+        <w:p><w:r><w:t>old middle</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>old boundary</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>Real heading</w:t></w:r></w:p>
+    "#;
+                    let source = format!(
+                        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><{prefix}:document xmlns:{prefix}="{W_NS}"><{prefix}:body>{}</{prefix}:body></{prefix}:document>"#,
+                        body.replace("w:", &format!("{prefix}:")),
+                    );
+                    let mut seed = Document::new();
+                    let mut package =
+                        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                            .unwrap();
+                    package.set_part("/word/document.xml", source.into_bytes());
+                    let mut input = std::io::Cursor::new(Vec::new());
+                    package.write_to(&mut input).unwrap();
+                    let mut document = Document::from_bytes(input.get_ref()).unwrap();
+                    assert!(document.bookmarks().is_empty(), "no preinstalled target");
+                    phase = "first public rebuild and complete target premises";
+                    let first_report = document.rebuild_toc().unwrap();
+                    assert_eq!(first_report.entry_count, 1);
+                    assert_eq!(
+                        first_report.bookmark_count, 1,
+                        "first repair has one new target"
+                    );
+                    let first = snapshot(&mut document);
+                    assert_eq!(first.bookmarks.len(), 1);
+                    let (id, name, text) = &first.bookmarks[0];
+                    let id = id.expect("actual generated public target id");
+                    let name = name.as_ref().expect("actual generated public target name");
+                    assert_eq!(text, "Real heading");
+                    assert_eq!(
+                        first.markers,
+                        [
+                            (true, Some(id.to_string()), Some(name.clone())),
+                            (false, Some(id.to_string()), None),
+                        ]
+                    );
+                    assert_eq!(
+                        first.entries,
+                        [(
+                            "Real heading\t1".to_owned(),
+                            "TOC1".to_owned(),
+                            Some(name.clone()),
+                            Some(name.clone()),
+                        )]
+                    );
+                    let xml = std::str::from_utf8(&first.xml).unwrap();
+                    assert!(!xml.contains("old middle") && !xml.contains("old boundary"));
+                    premises += 1;
+                    println!(
+                        "F359_BASELINE_PREMISES prefix={prefix} reopen={reopen} entries={} inserted={} diagnostics={:?} target_id={id} target_name={name:?} markers={:?}",
+                        first_report.entry_count,
+                        first_report.bookmark_count,
+                        first_report.diagnostics,
+                        first.markers
+                    );
+                    if reopen {
+                        phase = "normal save/reopen unchanged-target premises";
+                        document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                        assert_eq!(
+                            snapshot(&mut document),
+                            first,
+                            "reopen retains actual full main XML/target/reference state"
+                        );
+                    }
+                    for round in 1..=3 {
+                        phase = "unchanged public repeat result and zero new allocation";
+                        let report = document.rebuild_toc().unwrap();
+                        println!(
+                            "F359_BASELINE_REPEAT prefix={prefix} reopen={reopen} round={round} actual_entries={} actual_inserted={} diagnostics={:?}",
+                            report.entry_count, report.bookmark_count, report.diagnostics
+                        );
+                        assert_eq!(report.entry_count, 1);
+                        assert_eq!(
+                            report.bookmark_count, 0,
+                            "unchanged surviving-fragment rebuild must allocate no new target"
+                        );
+                        phase = "unchanged repeat exact public/physical snapshot";
+                        assert_eq!(
+                            snapshot(&mut document),
+                            first,
+                            "same actual id/name/full marker vector/TOC hyperlink/PAGEREF/main XML"
+                        );
+                    }
+                    completed += 1;
+                }));
+                if let Err(payload) = observed {
+                    let message = payload
+                        .downcast_ref::<String>()
+                        .map(String::as_str)
+                        .or_else(|| payload.downcast_ref::<&str>().copied())
+                        .unwrap_or("non-string panic");
+                    let failure =
+                        format!("prefix={prefix} reopen={reopen} stage={phase}: {message}");
+                    eprintln!("F359_BASELINE_CASE_FAIL {failure}");
+                    failures.push(failure);
+                }
+            }
+        }
+        eprintln!(
+            "F359_BASELINE_LEDGER attempted={attempted} premises={premises} completed={completed} failures={failures:?}"
+        );
+        assert_eq!(attempted, 4);
+        assert_eq!(
+            premises, 4,
+            "all first-public-rebuild controls must reach their deciding predicates"
+        );
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        assert_eq!(completed, 4);
+    }
+
     #[test]
     fn relationship_hyperlink_reference_inventory_uses_qualified_id_presence() {
         let cases = [
@@ -26948,7 +33171,12 @@ mod tests {
             let mut bytes = std::io::Cursor::new(Vec::new());
             package.write_to(&mut bytes).unwrap();
             let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+            fx359_b3_work_begin();
             let report = document.rebuild_toc().unwrap();
+            let first_work = fx359_b3_work_take(&format!(
+                "block-heading-first-prefix{}",
+                usize::from(!prefix.is_empty())
+            ));
             assert_eq!(report.entry_count, 1, "{prefix:?}");
             let saved = document.to_bytes().unwrap();
             let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
@@ -26956,7 +33184,27 @@ mod tests {
             assert!(xml.starts_with(prefix.as_bytes()));
             assert!(String::from_utf8_lossy(xml).contains("w:anchor=\"Whole\""));
             let mut reopened = Document::from_bytes(&saved).unwrap();
-            assert_eq!(reopened.rebuild_toc().unwrap().entry_count, 1);
+            fx359_b3_work_begin();
+            let reopened_report = reopened.rebuild_toc().unwrap();
+            let reopened_work = fx359_b3_work_take(&format!(
+                "block-heading-reopened-prefix{}",
+                usize::from(!prefix.is_empty())
+            ));
+            assert_eq!(reopened_report.entry_count, 1);
+            // All original semantic/save/reopen assertions have completed.
+            for (stage, work) in [("first", first_work), ("reopened", reopened_work)] {
+                let count = work
+                    .counts
+                    .get(&("index.physical", "physical.path_clone_elements"))
+                    .map_or(0, |value| value.0);
+                println!(
+                    "F359_NESTED_PATH block stage={stage} prefix={prefix:?} phase=index.physical prefix_elements={count}"
+                );
+                assert!(
+                    count > 0,
+                    "actual nonempty physical prefix copying: {stage} {prefix:?}"
+                );
+            }
         }
     }
 

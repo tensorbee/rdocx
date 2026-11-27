@@ -2178,6 +2178,19 @@ explicit output and reports the counts through a schema-1 main-story record.
 Python exposes the same operation and returns diagnostics as an immutable tuple
 with a derived `diagnostic_count` property. WASM does not expose this operation.
 
+A heading on a rebuilt TOC boundary may reuse a validated bookmark that
+completely encloses its actual surviving fragment. This is separate from the
+strict whole-paragraph rule. When several pairs qualify, the first physical
+bookmark start selects the retained ID and name. Every original marker remains,
+including authored and older generated targets, and retained identities are
+reserved before any new allocation. The first required repair may insert one
+pair. An unchanged live or save/reopen repeat then reports zero new bookmark
+allocations and retains its selected target, marker inventory and main XML.
+Hyperlink and optional PAGEREF entries refer to that same selected target.
+Changed current payload requires a fresh eligibility decision, and target-free
+entries retain zero target allocation. Counts, diagnostics, delegated CLI and
+Python behavior, and existing changed/no-change publication rules are unchanged.
+
 TOC bookmark ID canonicalization preserves occupied, preserved and authored-TOC
 membership as simultaneous images of each original role set. Unmapped members
 survive, and absent membership is not promoted. The existing writer and reparse

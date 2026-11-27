@@ -2626,6 +2626,19 @@ span and cannot search or replace elsewhere in the part. Overlapping TOC field
 ranges fail before edits are built. Unsupported valid TOCs remain byte-identical with a reported
 diagnostic. Malformed ownership, ambiguous bookmark identity, or any package,
 layout, or reopen failure leaves the original package untouched.
+Surviving heading-fragment targets are selected from one operation-local
+capture of the prepared candidate and its current main-part XML. Eligibility
+and insertion share the existing maximum end-boundary and minimum begin-boundary
+range. Only a validated bookmark pair in that actual accepted owner enclosing
+all current nonmarker payload can be reused. Validated marker syntax, nontext
+indentation and the admitted owner envelope do not count as heading payload.
+Opaque siblings, comments, processing instructions and real run or field
+payload remain significant. The first eligible physical bookmark start wins.
+All elected identities are reserved before new allocation, and every producer
+marker is preserved. No stored extent, title equality or generated-name prefix
+supplies source authority. An unchanged repeat reuses the selected target with
+no new pair or main-part edit, while the existing staged publication and
+no-target modes retain their error, repair and commit rules.
 Malformed or unprojected Word wrapper chains remain outside the ownership
 scan even when their element names use the WordprocessingML namespace.
 Each modeled content control owns only its first `w:sdtContent` child. A later

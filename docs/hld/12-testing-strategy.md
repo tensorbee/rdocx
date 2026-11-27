@@ -1176,7 +1176,19 @@ the same wrapper. Each wrapper case asserts the exact generated entry,
 hyperlink and PAGEREF target, bookmark text range, and structurally valid XML.
 After save and reopen, each generated wrapper-local target remains a matched
 public bookmark, resolves through deterministic PAGEREF layout, and permits a
-second rebuild. Repaired original wrapper-local markers exercise the same
+second rebuild. Unchanged fragment-target tests require zero new allocations
+and exact selected ID, name, full marker vector and main XML on every later
+live and save/reopen call. Both qualified Word prefix forms exercise the same
+public lifecycle. Nested accumulated and authored targets prove first physical
+start selection while retaining all external targets. Shared begin/end
+boundaries, current accepted owners, aliases and physical prefix displacement
+must agree with insertion geometry. Added payload outside an old pair, real
+run or field syntax, opaque siblings, comments and processing instructions
+falsify incomplete targets. Validated markers and admitted envelope syntax have
+positive controls. Reused identities are reserved before competing allocations,
+and current-source changes invalidate prior fragment facts. Exact public
+hyperlink/PAGEREF identity and deterministic page resolution accompany counts.
+Repaired original wrapper-local markers exercise the same
 reopen and repeat-rebuild contract under hyperlink plus PAGEREF, hyperlink-only,
 and target-free entry policies. Parser coverage proves accepted owner order,
 single projection of direct markers, and exclusion of foreign and malformed
