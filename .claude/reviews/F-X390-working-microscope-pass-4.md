@@ -1,0 +1,51 @@
+# F-X390 working microscope pass 4
+
+Verdict: 0 defects, 0 smells and 0 nitpicks. The frozen Q1173 implementation satisfies the adopted bounded contract at source level. Actual repaired body outcomes, meaningful compiled mutations, current integrated-provider qualification and final gates remain pending. This is not LOCAL completion.
+
+## Scope and source identity
+
+Reviewed the whole claimed feature through the prior full review chain, with a complete affected review of the six changed paths since the preceding frozen source. The full tracked diff against claimed Base7d6cb34db7c57b05d27054522dd84d75b5204593 is nine files,4895 added and332 removed lines. It comprises comparison, document, revision, the sole plan and five HLD files. Existing feature-local review records are evidence, not additional product changes.
+
+Read the Source72 HANDOVER before its members and independently authenticated all72 payloads against manifest531fdb1213d795ecc9a6477ba37cc384ebee92a2edd1c88478dc9e615b2ecd56. Comparison is c77ecc6c7b667881e1c56ff068dc5547dcca6038bbd967a5fcbdc2f5c57a4443 and document is bd87c5f235897cec3eb42eca7be3553a5015d83ee85f031bc7d8aeadb0e54118. Revision092 and worker field9535 remain unchanged. Independently reconstructed all six forward and inverse full-file counterparts in memory. The bad-scanner to fixed-scanner patch and its inverse also reproduce their complete recorded images. No image was installed.
+
+Actual JSON role membership is221 source/build,8 contract and5 HLD entries, disjoint and totaling234. Every current role was independently matched. The sealed HANDOVER's13-contract overlapping-count description is erroneous historical metadata. Canonical Q1175 correction521d8cd4 supplies the actual8+5 interpretation without changing the source packet. No239-role claim is made.
+
+Full pass1 bb79567f, pass2 cdeeebab and pass3 8feea22f, followed by their exact affected type, lint and diagnostic correction chain, remain applicable to unchanged implementation. This pass revisits the actual changed comparator, both scanners, their shared consumers, new controls and current HLD intent. Earlier inventory/pair records, body/control/cell emission, Field priority, move/refusal, original-key observers, namespace/raw preservation, partial selector and lifecycle conclusions are not replaced by aggregate test counts. Prior Q1152 survivor assertions remain present. No public API, module, trait, framework, Source authority or admission domain is added.
+
+## Projected DrawingML publication identity
+
+At `crates/rdocx/src/comparison.rs:28090`, the new alternative is reachable only in the existing projected branch with exactly one actual typed Drawing in each run. Existing exact byte equality remains the fast path. Success retains the original publication and existing projected-noop metadata. It does not weaken the final edited-story postcondition or duplicate-marker guard.
+
+The private proof at `crates/rdocx/src/comparison.rs:27855` closes each actual publication using the existing namespace helper on an analysis copy. It verifies the closed tail against the original publication, resolves structural namespaces and qualifies one complete Word run root. A unique real drawing-properties element must occur directly under Word run, Word drawing and the actual anchor or inline carrier. A second matching element or an incorrect path declines the proof. The selected attribute must be the unique unqualified numeric id. Its actual lexical span comes from the existing source-span helper.
+
+Checked arithmetic maps the closed value range back into the actual original publication, beyond its original root opening and within its real byte length. Identity comparison masks only those two qualified value ranges. Every other byte must match, including quote delimiters, namespace declarations, opaque attributes, geometry, payload, relationships and element order. Unknown namespaces, unsupported events, incomplete roots and absent or ambiguous ranges decline this optional proof. Neither original XML, parsed drawings, emitted model, package nor Source is rewritten. The documented temporary closure, parser frames, decoded attributes, source-range work and byte comparisons are genuine additional analysis work, not an invented budget or resource result.
+
+The normal-reader control at `comparison.rs:35503` starts from an actual anchored producer and publication. It checks the id-only partner in both directions and independently rejects changed geometry, text, opaque attributes, quotes, invalid numeric values, qualified id attributes, foreign namespaces, foreign drawing-properties and duplicate drawing-properties. These assertions preserve the narrow proof rather than treating all regenerated DrawingML as equal. The new control is still unrun at this boundary.
+
+The preceding actual diagnostic remains the causal RED. It showed an original versus inserted publication differing only by docPr10 versus9, followed by a replacement carrying duplicate77. The actual ACCEPT repeat failed after a completed first destination, while REJECT repeat succeeded. Both in-memory and reopened candidate XML contained two physical markers. This correction targets that staging decision and preserves the genuine duplicate guard. It does not relabel the diagnostic wrapper's success as product GREEN.
+
+## Complete marker event parsing and consumers
+
+At `crates/rdocx/src/document.rs:23710` and `document.rs:23824`, the two existing scanners now give their strict inner reader the complete actual marker slice, read its opening Start and require its immediate matching End. The old closing-suffix-only reader was the independently demonstrated cause of the valid paired Alias refusal. Namespace resolution, modeled parent eligibility, attribute decoding, physical span coordinates, pairing, uniqueness and the distinction between accepted-view spans and full held inventory remain unchanged.
+
+There is no unmatched-end reader setting, fallback from failed inventory to empty sets or expanded marker child grammar. Text, child elements, comments, PI, CDATA and malformed closing tags remain refusals. This shared repair applies to comparison inventory and to accepted-view marker edit validation and cut-table reconciliation, including `document.rs:44715`,44765 and44923. No consumer silently retains the old closing-suffix policy.
+
+The direct test at `document.rs:61072` invokes both real scanners and independently checks self-closing and explicit paired forms, actual namespace aliases, entity-decoded ids and opaque attributes. Exact physical marker spans are asserted. Child-content negatives, malformed closes, unmatched/crossed/repeated markers, modeled held DrawingML ownership and an unsupported opaque outer deletion distinguish the two existing views without broadening either.
+
+The public test at `document.rs:61183` uses an ordinary loaded two-cell table. Its paired alias marker77 crosses the removed and retained cells, while unrelated paired88 must survive literally. The real column-removal consumer checks full error atomicity before result qualification, actual cell count, saved and reopened text, retained start/end bytes and both resulting inventories. The bad-scanner image keeps all these assertions and fixed comparison bytes, reverting only the two production scanners. Its expected discrimination is a source-bound proposal until actual old-product execution.
+
+## Checks, HLD and acceptance boundaries
+
+Independently inspected actual CHECK1, CHECK2 and CLIPPY1 direct receipts, compiler output and PRE/POST guards. CHECK1 failed with the preserved E0502. Q1174 subsequently moved the buffer-position observation after ownership of the resolved namespace, ending that borrow without changing the proof. CHECK2 child20335 and strict Clippy child21179 actually started, were waited and returned0 with unchanged234 roles, configuration and membership. Their final compiler output has no warnings. The initial failed attempt remains preserved. Formatter and prose checks are recorded separately. Compiler success does not establish a body outcome.
+
+HLD03 describes the private source-qualified projected identity proof. HLD04 preserves output and raw contracts while accounting for actual analysis work and complete marker slices. HLD12 names the new normal-reader, scanner and public consumer controls. HLD10 and14 remain applicable and exact in this repair epoch. The sole plan retains the adopted Q1173 causal disposition and existing A-ID obligations. No historical failure, native requirement or excluded scope disappears.
+
+Earlier runtime epochs retain only their demonstrated scope. The72 cardinality combinations, strict twelve partial-selector operations, six related-story graphs, Field and cell controls, and previous body successes are not fresh runs of this source. Actual native13 qualified the corrected namespace fixture and captured the two remaining causal failures. New ordinary qualification must cover all affected projection combinations, both destinations and repeat comparisons, full inventory collisions, Alias and raw partners, the comparator control and both scanner consumers. The proposed bad-scanner RED must be independently classified from its actual frontier, not automatically credited for exit101.
+
+All eight meaningful compiled mutation faults, guarded restoration, current-source scoped applicability and ordinary repaired outcomes remain pending. Worker field9535 must be reconciled with integrated F359field18db without replacing newer canonical provider bytes. Focused union qualification remains required. Installed/public bindings, Word, schema, hash, timing/resources, hosted CI, SemVer and full sprint acceptance remain governed by their existing final gates.
+
+## Categories
+
+Defects:0. Smells:0. Nitpicks:0. Correctness, contract, panic/range safety, OOXML identity and preservation, tests and structure produced no additional supported finding in this frozen source review. Known pending execution and integration obligations above remain acceptance debt.
+
+END. Only this assigned canonical review was written and prose-checked. No worker, product, test, plan, progress or scratch edits, Git mutation, target query, controller import, Cargo/native/helper/Source execution, replay or remediation occurred. Report-only lease released to INT.
