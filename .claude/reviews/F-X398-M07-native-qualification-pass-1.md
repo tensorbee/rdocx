@@ -4,7 +4,7 @@ Codex INT, 2026-11-27. Exact controller821898cb536dfec6efdddb310b1a6c84050346056
 
 ## Qualification finding
 
-The actual stdout `.claude/scratch/F-X398-M07-native-20261127/step06-child011.stdout:3` through its following rows contains all four actual ADMITTED and all four Earlier range observations. The stderr `.claude/scratch/F-X398-M07-native-20261127/step06-child011.stderr` records comparison.rs:28859 and four prior-owner failures, each publication boundary is absent from its actual shell. None of the three binding M07 failure strings occurs in either channel. The current test at worker comparison.rs:28820 calls publication_parent_at before the admitted payload/range proof, so this earlier failure prevents the selected zero-transport mutant from reaching that proof.
+The actual stdout `.claude/scratch/F-X398-M07-native-20261127/step06-child011.stdout:3` through its following rows contains all four actual ADMITTED and all four Earlier range observations. The stderr `.claude/scratch/F-X398-M07-native-20261127/step06-child011.stderr` records comparison.rs:28859 and four prior-owner failures, each publication boundary is absent from its actual shell. None of the three binding M07 failure strings occurs in either channel. The current test at worker comparison.rs:28821 calls publication_parent_at before the admitted payload/range proof, so this earlier failure prevents the selected zero-transport mutant from reaching that proof.
 
 INT classification is UNQUALIFIED_ORACLE_FRONTIER, kill credit0. Six other variants have qualified semantic kills. No compilation failure, missing catalogue or Source restoration issue is claimed. The original M07 run and all earlier frontiers remain immutable evidence.
 
