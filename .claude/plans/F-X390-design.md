@@ -6,7 +6,7 @@
 **Depends on**: F-X389
 **Test gate**: regression
 
-Approved sole design after actual independent full contract pass1 d05f2ce1, 0 defects, 0 smells and 0 nitpicks, and prior INT adoption of the independently reviewed F389 LOCAL provider gate f8598475. The formal F390-to-F389 LOCAL edge is registered. Both providers remain approved and unimplemented. The global draft gate and actual integrated provider completion still block claims. No source or runtime grant follows approval.
+Approved sole design with actual integrated F389 LOCAL provider consumed at0d0832db and checkpoint75ed7392, including transitive F388 completion. The S96.1 approved-story ruling permits this dependency-ready claim while unrelated drafts remain. Final public, native Word, schema, resource and sprint acceptance remain pending. Historical approval and source observations below retain their original epochs.
 
 ## Problem
 
@@ -185,13 +185,13 @@ Current F390 has no worker to acknowledge a revision. All mechanism statements a
 
 ## Dependency readiness
 
-Actual shared F390 is approved/unclaimed with F-X389 as its formal LOCAL provider. F388 dcd37839 and F389 a4751174 are approved/unclaimed and IMPLEMENTATION NOT DONE. F389 already requires actual F388 LOCAL completion. F390's concrete cell emitter consumer genuinely requires F389, so propose a F390-to-F389 LOCAL dependency after an independently reviewed provider amendment, not from the donor PR stack.
+F390 remains approved and unclaimed at this reconciliation. Its formal provider F389 is implemented at0d0832db with approved genuine LOCAL checkpoint75ed7392. Transitive F388 integration9d6c70db and LOCALb43cdc96 precede the F389 claimBase. These source commits are actual canonical ancestors. The following paragraphs retain the approved provider gate requirements and final debt, rather than treating plan approval as implementation.
 
 Proposed F389 LOCAL gate must preserve ALL its local A1-A11 and original source/test obligations. Execute actual source-qualified Native donor/reporter gain/loss, zero/one/many prefix, explicit cell witness/lexical graph, properties, source/Field/marker/held/error and public-native lifecycle cases. Its real nonempty VML/DrawingML preceding-leaf terminal observer and refused in-chain/scope/raw/grammar cases must pass, with actual F388 provider applicability. Perform pending-save/reopen and both independent resolved-save/reopen destinations, then actual Native subsequent comparison and story_revisions emptiness against independently asserted policy baselines.
 
 Require actual identified old/fixed artifacts/configuration and safe process waits, meaningful compiled provider mutants, independent microscope passes to0defects/0smells/0nitpicks, ALL five HLD impact files BEFORE local scoped verification/preparation/prefix, original /verify --scoped F-X389, validated structured handoff and Root integration. The integrated implemented provider source must be an ancestor of F390's claimed Base. No F390-specific unused callback/field/parameter is added in F389 to qualify this gate. F390 owns its later real emitter signature and new observer source changes.
 
-Final installed3.9/3.12, CLI, all13union, independent native/schema/Word16.115, resources/F286, hash49/seven samples, applicable WASM/publish/rustdoc/size, SemVer/F321, CI/full verification/review and final completion ledgers remain due. A LOCAL checkpoint does not close them. Root must independently review/adopt the F389 gate amendment and register the edge before F390 approval. Actual provider implementation/LOCAL completion and the global draft gate still block any F390 claim.
+Final installed3.9/3.12, CLI, all13union, independent native/schema/Word16.115, resources/F286, hash49/seven samples, applicable WASM/publish/rustdoc/size, SemVer/F321, CI/full verification/review and final completion ledgers remain due. A LOCAL checkpoint does not close them. The independently reviewed F389 gate and formal edge were adopted before approval, and actual integrated LOCAL completion is now recorded. Claims use the S96.1 approved-story exception in WORKFLOW, without waiving any named provider or final gate.
 
 F359/F371 and F348 semantics are preservation contracts, not fabricated provider edges or new comparison authority. F293/F375 row/cell-vector behavior is unchanged. A concrete source/mandatory-case conflict needs registration and contract review, not an implicit extra dependency or narrowed acceptance.
 
@@ -328,9 +328,18 @@ No new user product question is required under standing adopt-INT-engineering-re
 | Q-S961-INT-204 | F390 A9/T10-T11 | Narrow nonterminal body/block Accept/Ids two-p exception, actual nonempty preceding/later leaves and no in-chain proof | Answered/adopted by Root in all four shared records, source-shaped design still requires independent review |
 | No new Q allocated | F390 A7, F389 LOCAL | Proposed real F390-to-F389 dependency and bounded provider LOCAL amendment as specified above | Independently reviewed provider gate adopted and genuine edge registered by INT, no claim authority |
 
-Approval follows actual clean full F390 review and prior adoption of the independently reviewed F389 genuine LOCAL gate with formal F390-to-F389 registration. Actual provider implementation/LOCAL completion and the global draft gate remain separate claim blockers. Every old/fixed/installed/native/schema/resource outcome is unperformed. If a mandatory case fails source characterization, retain it and revise through INT/independent review, not a silent scope reduction or invented provider completion.
+Approval follows actual clean full F390 review and prior adoption of the independently reviewed F389 genuine LOCAL gate with formal F390-to-F389 registration. At that approval epoch actual provider implementation and the then-applicable global gate remained blockers. Current F389 LOCAL completion is recorded above. F390 old/fixed/installed/native/schema/resource outcomes remain unperformed. If a mandatory case fails source characterization, retain it and revise through INT/independent review, not a silent scope reduction or invented provider completion.
 
 
 ## Approval provenance
 
-INT approved the exact source-shaped mechanism assessed in full report d05f2ce1 after adopting the separately reviewed provider LOCAL gate f8598475. Draft SHA45a88cd8 and provider beforeimage a4751174 remain in custody. Approval changes status, dependency readiness and provenance only. The A1-A13/T1-T13 mechanisms, exclusions, public signatures, five HLD impacts and every final debt remain intact. Provider LOCAL capability is not completed.
+INT approved the exact source-shaped mechanism assessed in full report d05f2ce1 after adopting the separately reviewed provider LOCAL gate f8598475. Draft SHA45a88cd8 and provider beforeimage a4751174 remain in custody. Approval changes status, dependency readiness and provenance only. The A1-A13/T1-T13 mechanisms, exclusions, public signatures, five HLD impacts and every final debt remain intact. Provider LOCAL capability was not completed at that approval epoch. The current actual checkpoint is recorded above.
+
+
+## Current provider and source correspondence, 2026-11-27
+
+F389 integration0d0832db and LOCAL metadata checkpoint75ed7392 are actual canonical ancestors. Current comparison4bed3ced, revision57bb and documentb128 retain that qualified provider. This reconciliation changes availability and private caller coordinates only, not the approved mechanism, A1-A13, test matrix, HLD list or final debt.
+
+The actual provider replace_changed_paragraph_runs at25981 returns three outputs. F390 adds its planned fourth heading record and reconciles all three production callers and four existing F398 test callers. The current compare_cell_aligned_from_xml seam takes original, edited, aligned, carried, terminal_pair, location, metadata, diagnostics and original_xml in that order. Preserve those operands while adding the approved borrowed heading records. SourceSnapshots has five actual production constructors. Its new optional inventory stays unavailable outside the approved actual body source frame. Existing source scanner consumers and the bounded F389 terminal observer remain unchanged except their declared F390 composition.
+
+Initial writer scope is comparison.rs and its existing libtests only. F378's current document.rs test image remains frozen. Root must explicitly release the document.rs production-query lease before F390 writes that file, and revision.rs changes follow the approved separate nonterminal observer contract. No new API, generic, module, file, copied donor stack, source role or budget is selected by this factual update. The fresh claim uses a dedicated worktree and target, with one sequential Rust lane shared with other workers.

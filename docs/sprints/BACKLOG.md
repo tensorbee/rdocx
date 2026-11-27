@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 423 | 344 | 42 | 33 |
-| **Total** | **754** | **626** | **42** | **82** |
+| X, Cross-cutting | 423 | 344 | 43 | 32 |
+| **Total** | **754** | **626** | **43** | **81** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -987,7 +987,7 @@ HLD14 contract before adopting contributor changes.
 | F-X387 | Track supported run formatting changes within protected owners | S96.1 | L | pending |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | done |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | done |
-| F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | pending |
+| F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | in-progress |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | pending |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | pending |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | in-progress |
