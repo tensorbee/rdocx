@@ -16175,6 +16175,13 @@ Preserve both opaque recipes as exclusions where appropriate. Prepare a real exi
 
 ### Q-S961-INT-1160, F390 previous-owner mutation needs a reached terminal discriminator
 
-Register this S96.1 mutation qualification finding under F-X390. The same independent review cites OPERATORS.json:81 choosing the nonterminal properties/held body for the previous_mark_position rposition-to-position fault. That body's unchanged Tail avoids terminal marking; comparison.rs:12811,12843,12972,13007 and15293 own the actual final-owner calls and selection. No variant has run, and no kill or product defect is claimed.
+Register this S96.1 mutation qualification finding under F-X390. The same independent review cites OPERATORS.json:81 choosing the nonterminal properties/held body for the previous_mark_position rposition-to-position fault. That body's unchanged Tail avoids terminal marking. Comparison.rs:12811,12843,12972,13007 and15293 own the actual final-owner calls and selection. No variant has run, and no kill or product defect is claimed.
 
 Keep the same single product operator and bind an existing terminal multiple-owner case, with exact ordinary source/behavior applicability and its intended owner/mark/destination assertion. Existing cardinality controls are a concrete candidate. If actual mutation survives or is masked, preserve that result. Do not add another fault or fabricate a failure in an unvisited branch. Reconcile the finite unique-control set and controller count before independent final review and execution.
+
+
+### Q-S961-INT-1161, Root must gate metadata commits on successful prose checks
+
+Register this S96.1 orchestration finding under F-X390. Root's new Q1160 text copied a prose semicolon into the four canonical records. The actual prose check returned1, but the separately scheduled dependent commit still ran as574d3f75. This is a Root metadata execution defect, not a product change.
+
+Replace the prohibited punctuation in all four copies and require an actual successful prose result before the follow-up commit. Preserve the failed check and original commit without history rewrite. Gate dependent tool calls explicitly on the returned child exit status. A successful outer orchestration script does not make a failed child check pass.
