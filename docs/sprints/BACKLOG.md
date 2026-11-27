@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 423 | 343 | 42 | 34 |
-| **Total** | **754** | **625** | **42** | **83** |
+| X, Cross-cutting | 423 | 343 | 43 | 33 |
+| **Total** | **754** | **625** | **43** | **82** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -971,7 +971,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.1 | S | pending |
 
-| F-X378 | Remap note and comment references in copied fragment stories | S96.1 | M | pending |
+| F-X378 | Remap note and comment references in copied fragment stories | S96.1 | M | in-progress |
 
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | S96.1 | M | in-progress |
 
