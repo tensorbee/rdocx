@@ -1,0 +1,29 @@
+# F-X390 native10 BODY6 bounded causal review
+
+Verdict: the failed repeated-comparison lifecycle is confirmed. Its exact registry refusal is established, but the retained data does not identify the deciding destination iteration or offending staged XML/count provenance. No supported fixture repair or precise product rewrite can be prescribed from these observations alone. Do not weaken the identity guard or remove the second comparison. Zero additional smells and zero nitpicks.
+
+## Actual frontier
+
+Read the frozen Q1165 source HANDOVER first. Authenticated all115 ordinary runtime payloads against manifest `6de575e679d7d2819748d86b4f6ac258d18b06b9a083ca41cde4a6eb8eb27b50`. BODY6 has one directly started/waited101 receipt and exact PRE/POST source/config/member/artifact maps. No executable or target was accessed. Source remains comparisona1e2/document328/revision092.
+
+Raw BODY6.stderr:6221 records first DrawingML/body/gain initial comparison Ok with event count1, following four VML combinations. It subsequently reaches worker `crates/rdocx/src/comparison.rs:52600`, whose unwrap belongs to the real repeated compare_with_options call. At52581 the loop independently opens pending bytes and resolves one destination. It requires zero revisions, saves/reopens and checks the nested literal destination before that call. The preceding occurrence-map, empty-observer and invalid observer/scope assertions have also completed. Therefore the previous Q1162 initial acceptance-signature failure is repaired for this reached case. The new error is a later identity/lifecycle frontier, not the same signature delta.
+
+The actual error at raw stderr6726 is duplicate bookmark id77 in authored XML. The precise destination is not encoded by this panic. The source loop is `for accept in [false, true]` at52580, both iterations share line52600 and neither prints a direction frontier. F390_BOX reports the initial heading gain/loss, not the later destination direction. Accordingly, first Reject failure versus later Accept failure is not established by this record alone. Do not claim both destination lifecycles passed or assign a direction from the shared unwrap location. Other three DrawingML combinations remain unvisited.
+
+## Concrete invariant and static caller
+
+The error string has one production emitter: worker `crates/rdocx/src/document.rs:7295`, reject_new_repeated_bookmark_ids. Its predicate compares the reopened repeated count against the source repeated count, defaulting the source allowance to1, and reports the smallest newly increased ID at7304. At33357 reopen_staged invokes it on reopened identifiers versus the saved provenance. This is a staged reopen invariant, not a direct rejection merely because two authored inputs use the same marker number across separate documents.
+
+The comparison path stages its input through comparison_input at worker comparison.rs:3462, then stages the published candidate through reopen_staged at1589. The comparison wrapper at7751 delegates to document.prepare_and_reopen_staged at33224 and ultimately the identity check. Other internal mutation/resolution stages can also use that document primitive. The current preparation traces have no stage owner/source/count dump to distinguish those callers within the repeated comparison.
+
+Identifier definitions are either taken from exact-source-qualified cached/hinted records or scanned at document.rs:7025 and accumulated at7040. Bookmark definition accounting at7123 increments repeated counts. Thus the actual Err proves a repeated-ID count increase in the reopened registry relative to provenance. Without the specific staged XML and matching definition/provenance records, it does not by itself distinguish a newly duplicated physical source owner from incorrect retained/count correspondence. Naming a particular clone, scan or observer as the cause would exceed the evidence.
+
+## Fixture and oracle disposition
+
+The fixture at comparison.rs:52385 constructs one marker pair only in the heading operand. issue425_anchored_policy_fixture at37956 uses one actual anchored DrawingML owner with alternate=false, so no additional fallback marker copy is introduced by the fixture definition. The nested literal oracle at51925 records every physical bookmarkStart/bookmarkEnd and qualified text/owner facts. It can establish the reached saved destination agrees with its independently reopened baseline for those facts, but does not compare all namespace/model/registry provenance or the failed repeated candidate. Its successful assertion is meaningful and should be retained, not relabelled a full byte identity proof.
+
+No duplicate-input fixture defect is established here. No alias/ID remap, changed membership expectation, forced marker removal, changed global duplicate policy or weaker literal oracle follows. Preserve the unchanged actual error and immediately qualified inputs. If existing other evidence can bind the failed stage and direction, join that evidence explicitly. Otherwise the minimal missing facts are the actual destination direction and exact staged source/identifier definitions versus its recorded provenance at the emitting check. A separate authorized diagnostic phase may obtain them. This review does not execute or add instrumentation.
+
+This failure must receive its own Root disposition after the parallel actual runtime assessment. Reuse Q1162 only for the already repaired initial signature scope, not as an asserted cause of this different refusal. No ordinary all-eight projection GREEN, mutation kill or completed final gate follows. Integrated field18db reconciliation and remaining sprint riders stay pending.
+
+END. Only this canonical review report was written and prose-checked. No source, worker, target, Cargo, native, helper or Source operation occurred. Review lease released.

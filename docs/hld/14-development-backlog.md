@@ -16224,3 +16224,24 @@ Use the actual byte iterator directly through the existing BytesText slice deref
 Register this S96.1 lint finding under F-X390. Actual scoped Clippy5 exits101 with one collapsible_match warning promoted to error at comparison.rs:3544 to3547. The Q1164 byte iterator now compiles, but its nested whitespace condition belongs in the existing match guard. The actual receipt records234 exact source guards and retains the failed epoch in .claude/scratch/F-X390-scoped-clippy5-20261127.
 
 Combine depth==0 and the unchanged negative ASCII-whitespace predicate in the Text-event guard, returning None in the same branch. Preserve all remaining source, conservative proof behavior and actual stored models. Freeze an exact inverse, obtain independent affected review and rerun strict Clippy before the seven affected native selectors. Do not suppress the lint or claim repaired runtime outcomes from this source-only correction.
+
+
+### Q-S961-INT-1166, F390 namespace dependency fixture must bind prefixes before reading
+
+Register this S96.1 fixture finding under F-X390. Actual native10 BODY1 exits101 at comparison.rs:37974 because the used-name partner contains scopeOnly:proof before that prefix is bound. The new test closure calls issue425_anchored_policy_fixture at35300, which immediately reads its package, before the closure replaces the root namespace declaration at35305. The four existing drawing controls pass. This setup failure does not establish a signature-policy defect or qualify the seven new dependency partners.
+
+Construct the normal fixture package with its tested payload and actual inherited namespace binding before the first read of that payload. Preserve the strict ordinary reader, meaningful differing bindings, all seven dependency partners, defaults, uncertainty, duplicate ordering and model immutability. Do not weaken namespace validation or change an inherited-dependency case into a locally shadowed constant. Independently review the correction and rerun the affected ordinary test.
+
+
+### Q-S961-INT-1167, F390 repeated DrawingML comparison must preserve bookmark identity
+
+Register this S96.1 runtime finding under F-X390. Native10 BODY6 reaches the first DrawingML/body/gain comparison with Ok and one projection event, after all four VML combinations pass. The current destination then passes resolution, save/reopen, zero-revision and literal-destination assertions before the second comparison fails at comparison.rs:52600 with duplicate bookmark id77 in authored XML. That shared loop has no direction ledger, so its failing Accept or Reject direction is not established. The remaining DrawingML combinations are unvisited. The unique error originates at document.rs:7295 during a staged reopen at33357, not the initial duplicate-input check.
+
+Diagnose the actual failing direction and staged candidate before prescribing a rewrite. Retain source, candidate XML and identifier counts at the existing refusal using bounded test-only diagnostics when existing evidence cannot distinguish the cause. Preserve the actual Result, ordinary publication and duplicate guard. Repair only the demonstrated source, staging or provenance invariant, with a different discriminating partner where applicable. Keep both resolved destinations, exact projection maps, second comparisons and all eight combinations mandatory. No duplicate exemption, identity renumbering, dropped marker, hidden retry or reduced lifecycle assertion is authorized.
+
+
+### Q-S961-INT-1168, F390 source alias positive must reach its supported lifecycle
+
+Register this S96.1 runtime finding under F-X390. Native10 BODY7 passes the real modeled deleted DrawingML inventory premises and eight atomic collision refusals, then the source-alias positive comparison fails at comparison.rs:52020 with a paragraph-boundary refusal. Its source at52315 uses a WordprocessingML namespace alias, entity-spelled id77, explicit empty marker envelopes and preserved opaque marker attributes. The six raw refusal partners are unvisited. This is a distinct supported positive frontier, not proof that the collision guard caused all eight refusals.
+
+Trace the first actual alias admission or publication mismatch against the approved QName, decoded identity and physical-source contract. Preserve original authored marker bytes and opaque attributes, actual owner/source correlation and every negative guard. Correct the demonstrated narrow cause without replacing the alias fixture with canonical prefixes, stripping its opaque metadata or treating an unsupported recipe as successful. Independently review and rerun the alias lifecycle, actual inventory cases and six raw refusal partners. Preserve the native10 failures and their exact source epoch.
