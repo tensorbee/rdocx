@@ -295,7 +295,7 @@ Expected unchanged for all49 existing entries. This new domain repairs formerly 
 - [x] Preserve all13/provider/native/public/resource/harness final debts through prepare/integrate.
 - [ ] Final integrated installed Python3.9/3.12, CLI, typing/stubs, all13 union, schema and Word16.115 acceptance.
 - [ ] Final integrated hash49/seven samples, WASM, package/rustdoc, F286 NativeAll/PythonAll/RSS/timing, three-host SemVer/F321, hosted CI, /verify --full and /sprint-review.
-- [ ] Root integration and actual integrated LOCAL dependency-prefix recording before F390 claim.
+- [x] Root integration and actual integrated LOCAL dependency-prefix recording before F390 claim.
 
 ## Open questions
 
@@ -610,3 +610,10 @@ Actual old-source baseline72 fails semantically at its identified run2 source. C
 Independent full microscopepass1 SHA81a6640a classified all14 original actual mutations as meaningful semantic differences and found only Q1135/Q1136 local lint issues. Independent microscopepass2 SHA2f3e6027 reports0defects/0smells/0nitpicks and confirms repaired source plus applicability of the14 observations. M08 proves exact first-error ordering only. M09 proves both raw Results changing from actual baseline Err to Ok under its original isolated model-extra operator after all16premises and both plain lifecycles. The immutable campaign's zero-automatic-credit records remain unchanged. Root accepted the independent classification, not exit101 alone.
 
 All local implementation checklist items are complete. Plan remains approved, feature remains in-progress and final checklist items remain unticked. The handoff is sprint-final-acceptance. The approved genuine LOCAL provider contract can support F390 only after Root integrates this actual source, records the prefix and proves source ancestry. No worker status/totals, AS_BUILT or SPRINT_TRACKER change occurs. All original final debt in the LOCAL contract and test plan remains mandatory, including installed/public parity, all13 union, Word/schema, immutable49/seven samples, F286 final quiet native/Python/resource run, SemVer/F321 and permitted final hosted CI.
+
+
+## Integrated LOCAL provider checkpoint, 2026-11-27
+
+INT integrated the independently reviewed source at0d0832db. Comparison4bed3ced and revision57bb remain exact to the qualified worker, while canonical regression coverage and newer F398 plan and registry material survive. Actual canonical all-targets/all-features scoped Clippy97203 passes with unchanged221 build/configuration roles. Independent integration microscope e326febe reports0defects,0smells,0nitpicks. The actual post-integration policy suite passes256tests with2skips. All named original local controls,14 meaningful mutations and clean microscopepass2 retain their explicit source applicability and M08/M09 limits.
+
+Under the already approved genuine LOCAL exception, INT records provider implementation completion and clears its delivery owner. The integrated source must be an ancestor of the later F390 claimBase. This is neither final acceptance nor permission to omit a consumer or final rider. The plan stays approved, final checklist items stay unticked, and AS_BUILT/SPRINT_TRACKER entries wait for actual final union acceptance. Installed/public all13, typing/stubs, Word16.115/schema/native, hash49/seven samples, F286 final quiet NativeAll/PythonAll/RSS/timing and original budgets, WASM/package/rustdoc, three-host SemVer/F321, final hosted CI, verify full and sprint-review remain mandatory and pending.
