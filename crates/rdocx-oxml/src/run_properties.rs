@@ -78,18 +78,51 @@ const RPR_MARKER_SLOT: u8 = 39;
 const RPR_CHANGE_SLOT: u8 = 40;
 const RPR_END_SLOT: u8 = 41;
 
-/// The schema slot and typed field for a `w:rPr` toggle that carries no
-/// attribute beyond `w:val`.
-///
-/// `w:b`, `w:i` and the other long-standing toggles keep their own arms. This
-/// covers the ten `EG_RPrBase` toggles F-265 modeled, so one table decides both
-/// the slot and the field rather than ten near-identical arms.
+const RPR_TOGGLE_SLOTS: &[u8] = &[
+    RPR_BOLD_SLOT,
+    RPR_BOLD_CS_SLOT,
+    RPR_ITALIC_SLOT,
+    RPR_ITALIC_CS_SLOT,
+    RPR_CAPS_SLOT,
+    RPR_SMALL_CAPS_SLOT,
+    RPR_STRIKE_SLOT,
+    RPR_DSTRIKE_SLOT,
+    RPR_OUTLINE_SLOT,
+    RPR_SHADOW_SLOT,
+    RPR_EMBOSS_SLOT,
+    RPR_IMPRINT_SLOT,
+    RPR_NO_PROOF_SLOT,
+    RPR_SNAP_TO_GRID_SLOT,
+    RPR_VANISH_SLOT,
+    RPR_WEB_HIDDEN_SLOT,
+    RPR_RTL_SLOT,
+    RPR_COMPLEX_SCRIPT_SLOT,
+    RPR_SPEC_VANISH_SLOT,
+    RPR_OFFICE_MATH_SLOT,
+];
+
 fn rpr_toggle_slot<'a>(
     rpr: &'a mut CT_RPr,
     name: &[u8],
     prefixes: &[String],
 ) -> Option<(u8, &'a mut Option<bool>)> {
-    if is_word_element(name, b"outline", prefixes) {
+    if is_word_element(name, b"b", prefixes) {
+        Some((RPR_BOLD_SLOT, &mut rpr.bold))
+    } else if is_word_element(name, b"bCs", prefixes) {
+        Some((RPR_BOLD_CS_SLOT, &mut rpr.bold_cs))
+    } else if is_word_element(name, b"i", prefixes) {
+        Some((RPR_ITALIC_SLOT, &mut rpr.italic))
+    } else if is_word_element(name, b"iCs", prefixes) {
+        Some((RPR_ITALIC_CS_SLOT, &mut rpr.italic_cs))
+    } else if is_word_element(name, b"caps", prefixes) {
+        Some((RPR_CAPS_SLOT, &mut rpr.caps))
+    } else if is_word_element(name, b"smallCaps", prefixes) {
+        Some((RPR_SMALL_CAPS_SLOT, &mut rpr.small_caps))
+    } else if is_word_element(name, b"strike", prefixes) {
+        Some((RPR_STRIKE_SLOT, &mut rpr.strike))
+    } else if is_word_element(name, b"dstrike", prefixes) {
+        Some((RPR_DSTRIKE_SLOT, &mut rpr.dstrike))
+    } else if is_word_element(name, b"outline", prefixes) {
         Some((RPR_OUTLINE_SLOT, &mut rpr.outline))
     } else if is_word_element(name, b"shadow", prefixes) {
         Some((RPR_SHADOW_SLOT, &mut rpr.shadow))
@@ -101,8 +134,12 @@ fn rpr_toggle_slot<'a>(
         Some((RPR_NO_PROOF_SLOT, &mut rpr.no_proof))
     } else if is_word_element(name, b"snapToGrid", prefixes) {
         Some((RPR_SNAP_TO_GRID_SLOT, &mut rpr.snap_to_grid))
+    } else if is_word_element(name, b"vanish", prefixes) {
+        Some((RPR_VANISH_SLOT, &mut rpr.vanish))
     } else if is_word_element(name, b"webHidden", prefixes) {
         Some((RPR_WEB_HIDDEN_SLOT, &mut rpr.web_hidden))
+    } else if is_word_element(name, b"rtl", prefixes) {
+        Some((RPR_RTL_SLOT, &mut rpr.rtl))
     } else if is_word_element(name, b"cs", prefixes) {
         Some((RPR_COMPLEX_SCRIPT_SLOT, &mut rpr.complex_script))
     } else if is_word_element(name, b"specVanish", prefixes) {
@@ -112,6 +149,82 @@ fn rpr_toggle_slot<'a>(
     } else {
         None
     }
+}
+fn rpr_toggle_value(rpr: &CT_RPr, slot: u8) -> Option<bool> {
+    match slot {
+        RPR_BOLD_SLOT => rpr.bold,
+        RPR_BOLD_CS_SLOT => rpr.bold_cs,
+        RPR_ITALIC_SLOT => rpr.italic,
+        RPR_ITALIC_CS_SLOT => rpr.italic_cs,
+        RPR_CAPS_SLOT => rpr.caps,
+        RPR_SMALL_CAPS_SLOT => rpr.small_caps,
+        RPR_STRIKE_SLOT => rpr.strike,
+        RPR_DSTRIKE_SLOT => rpr.dstrike,
+        RPR_OUTLINE_SLOT => rpr.outline,
+        RPR_SHADOW_SLOT => rpr.shadow,
+        RPR_EMBOSS_SLOT => rpr.emboss,
+        RPR_IMPRINT_SLOT => rpr.imprint,
+        RPR_NO_PROOF_SLOT => rpr.no_proof,
+        RPR_SNAP_TO_GRID_SLOT => rpr.snap_to_grid,
+        RPR_VANISH_SLOT => rpr.vanish,
+        RPR_WEB_HIDDEN_SLOT => rpr.web_hidden,
+        RPR_RTL_SLOT => rpr.rtl,
+        RPR_COMPLEX_SCRIPT_SLOT => rpr.complex_script,
+        RPR_SPEC_VANISH_SLOT => rpr.spec_vanish,
+        RPR_OFFICE_MATH_SLOT => rpr.office_math,
+        _ => None,
+    }
+}
+
+fn rpr_toggle_present(rpr: &CT_RPr, slot: u8) -> bool {
+    !RPR_TOGGLE_SLOTS.contains(&slot) || rpr_toggle_value(rpr, slot).is_some()
+}
+
+pub(crate) struct EmptyToggleRetention {
+    pub(crate) value: bool,
+    carrier_required: bool,
+    closure: crate::text::EmptyPropertyRetentionPlan,
+}
+fn retained_toggle_preflight(
+    element: &BytesStart<'_>,
+    value: bool,
+    prefixes: &[String],
+    owner: &[(&str, &str)],
+) -> Result<EmptyToggleRetention> {
+    let carrier_required = toggle_has_unsupported_attributes(element, prefixes)?;
+    let closure = crate::text::plan_empty_property_retention(element, owner)?;
+    Ok(EmptyToggleRetention {
+        value,
+        carrier_required,
+        closure,
+    })
+}
+pub(crate) fn empty_bold_retention_preflight(
+    element: &BytesStart<'_>,
+    prefixes: &[String],
+    owner: &[(&str, &str)],
+) -> Result<Option<EmptyToggleRetention>> {
+    let Some(value) = empty_bold_value(element, prefixes)? else {
+        return Ok(None);
+    };
+    retained_toggle_preflight(element, value, prefixes, owner).map(Some)
+}
+
+pub(crate) fn empty_toggle_retention_preflight(
+    element: &BytesStart<'_>,
+    prefixes: &[String],
+    owner: &[(&str, &str)],
+) -> Result<Option<EmptyToggleRetention>> {
+    let Some(slot) = rpr_schema_slot(element.name().as_ref(), prefixes)
+        .filter(|slot| RPR_TOGGLE_SLOTS.contains(slot))
+    else {
+        return Ok(None);
+    };
+    if slot == RPR_BOLD_SLOT {
+        return empty_bold_retention_preflight(element, prefixes, owner);
+    }
+    let value = parse_word_toggle(element, prefixes)?;
+    retained_toggle_preflight(element, value, prefixes, owner).map(Some)
 }
 
 fn record_rpr_modeled(
@@ -337,7 +450,9 @@ impl CT_FitText {
         for (name, value) in &self.extra_attributes {
             e.push_raw(name, value)?;
         }
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let word_prefix = if role == crate::text::XmlWriteRole::Source
+            || crate::text::scoped_property_names(role)
+        {
             Cow::Owned(e.qualify(&[], role, source_context)?)
         } else {
             Cow::Borrowed("w")
@@ -349,6 +464,15 @@ impl CT_FitText {
         #[cfg(test)]
         crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS
             .set(crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS.get() + 1);
+        if crate::text::scoped_property_names(role) {
+            let destination = crate::text::emitted_bindings();
+            crate::text::check_retained_property_attributes(
+                e.element(),
+                &self.extra_attributes,
+                source_context.unwrap_or(&[]),
+                &destination.genuine_bindings_for(&[]),
+            )?;
+        }
         e.write(writer, true)?;
         Ok(())
     }
@@ -402,7 +526,9 @@ impl CT_EastAsianLayout {
         for (name, value) in &self.extra_attributes {
             e.push_raw(name, value)?;
         }
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let word_prefix = if role == crate::text::XmlWriteRole::Source
+            || crate::text::scoped_property_names(role)
+        {
             Cow::Owned(e.qualify(&[], role, source_context)?)
         } else {
             Cow::Borrowed("w")
@@ -429,6 +555,15 @@ impl CT_EastAsianLayout {
         #[cfg(test)]
         crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS
             .set(crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS.get() + 1);
+        if crate::text::scoped_property_names(role) {
+            let destination = crate::text::emitted_bindings();
+            crate::text::check_retained_property_attributes(
+                e.element(),
+                &self.extra_attributes,
+                source_context.unwrap_or(&[]),
+                &destination.genuine_bindings_for(&[]),
+            )?;
+        }
         e.write(writer, true)?;
         Ok(())
     }
@@ -1053,13 +1188,14 @@ impl CT_RPr {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
     ) -> Result<Self> {
-        Self::from_xml_with_property_observation(reader, word_prefixes, owner_bindings, None)
+        Self::from_xml_with_property_observation(reader, word_prefixes, owner_bindings, None, None)
     }
 
     pub(crate) fn from_xml_with_property_observation(
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
+        consumer_bindings: Option<&[(String, String)]>,
         mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
     ) -> Result<Self> {
         if let Some(output) = &mut ordinary {
@@ -1070,7 +1206,11 @@ impl CT_RPr {
         let mut change_raw_index = 0usize;
         let mut pending_raw = Vec::new();
         let mut occurrences = [0usize; RPR_END_SLOT as usize + 1];
-        let mut rtl_carrier_required = false;
+        let mut toggle_carrier_required = [false; RPR_END_SLOT as usize + 1];
+        let retained_owner = owner_bindings
+            .iter()
+            .map(|(p, u)| (p.as_str(), u.as_str()))
+            .collect::<Vec<_>>();
         let mut buf = Vec::new();
 
         loop {
@@ -1146,38 +1286,35 @@ impl CT_RPr {
                                 ));
                             }
                         }
-                    } else if let Some(bold) = empty_bold_value(e, &prefixes)? {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_BOLD_SLOT,
+                        if let Some(consumer) = consumer_bindings {
+                            crate::properties::close_property_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr.font_extra_attributes,
+                            )?;
+                        }
+                    } else if let Some((slot, field)) =
+                        rpr_toggle_slot(&mut rpr, name.as_ref(), &prefixes)
+                    {
+                        let retained =
+                            empty_toggle_retention_preflight(e, &prefixes, &retained_owner)?
+                                .expect("actual selected Empty toggle");
+                        *field = Some(retained.value);
+                        record_rpr_modeled(&mut rpr, &mut pending_raw, &mut occurrences, slot);
+                        toggle_carrier_required[slot as usize] = retained.carrier_required;
+                        let raw = crate::text::materialize_empty_property_retention(
+                            e,
+                            &retained_owner,
+                            &retained.closure,
                         );
-                        rpr.bold = Some(bold);
-                    } else if is_word_element(name.as_ref(), b"bCs", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_BOLD_CS_SLOT,
+                        record_modeled_toggle_candidate(
+                            &mut rpr.revision_xml,
+                            &mut rpr.revision_xml_positions,
+                            raw,
+                            slot,
+                            occurrences[slot as usize] - 1,
                         );
-                        rpr.bold_cs = Some(parse_word_toggle(e, &prefixes)?);
-                    } else if is_word_element(name.as_ref(), b"i", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_ITALIC_SLOT,
-                        );
-                        rpr.italic = Some(parse_word_toggle(e, &prefixes)?);
-                    } else if is_word_element(name.as_ref(), b"iCs", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_ITALIC_CS_SLOT,
-                        );
-                        rpr.italic_cs = Some(parse_word_toggle(e, &prefixes)?);
                     } else if is_word_element(name.as_ref(), b"u", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1190,22 +1327,6 @@ impl CT_RPr {
                         } else {
                             rpr.underline = Some(ST_Underline::Single);
                         }
-                    } else if is_word_element(name.as_ref(), b"strike", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_STRIKE_SLOT,
-                        );
-                        rpr.strike = Some(parse_word_toggle(e, &prefixes)?);
-                    } else if is_word_element(name.as_ref(), b"dstrike", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_DSTRIKE_SLOT,
-                        );
-                        rpr.dstrike = Some(parse_word_toggle(e, &prefixes)?);
                     } else if is_word_element(name.as_ref(), b"color", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1240,6 +1361,14 @@ impl CT_RPr {
                                     .push((std::str::from_utf8(key)?.to_owned(), v));
                             }
                         }
+                        if let Some(consumer) = consumer_bindings {
+                            crate::properties::close_property_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr.color_extra_attributes,
+                            )?;
+                        }
                     } else if is_word_element(name.as_ref(), b"highlight", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1250,22 +1379,6 @@ impl CT_RPr {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             rpr.highlight = ST_HighlightColor::from_str(&val).ok();
                         }
-                    } else if is_word_element(name.as_ref(), b"caps", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_CAPS_SLOT,
-                        );
-                        rpr.caps = Some(parse_word_toggle(e, &prefixes)?);
-                    } else if is_word_element(name.as_ref(), b"smallCaps", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_SMALL_CAPS_SLOT,
-                        );
-                        rpr.small_caps = Some(parse_word_toggle(e, &prefixes)?);
                     } else if is_word_element(name.as_ref(), b"vertAlign", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1284,20 +1397,18 @@ impl CT_RPr {
                         rpr.shading = Some(Box::new(CT_Shd::from_xml_attrs_with_prefixes(
                             e, &prefixes,
                         )?));
-                    } else if is_word_element(name.as_ref(), b"vanish", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_VANISH_SLOT,
-                        );
-                        rpr.vanish = Some(parse_word_toggle(e, &prefixes)?);
-                    } else if let Some((slot, toggle)) =
-                        rpr_toggle_slot(&mut rpr, name.as_ref(), &prefixes)
-                    {
-                        let value = parse_word_toggle(e, &prefixes)?;
-                        *toggle = Some(value);
-                        record_rpr_modeled(&mut rpr, &mut pending_raw, &mut occurrences, slot);
+                        if let Some(consumer) = consumer_bindings {
+                            crate::properties::close_property_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr
+                                    .shading
+                                    .as_mut()
+                                    .expect("selected typed owner")
+                                    .extra_attributes,
+                            )?;
+                        }
                     } else if is_word_element(name.as_ref(), b"effect", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1319,6 +1430,18 @@ impl CT_RPr {
                         rpr.border = Some(Box::new(CT_BorderEdge::from_xml_attrs_with_prefixes(
                             e, &prefixes,
                         )?));
+                        if let Some(consumer) = consumer_bindings {
+                            crate::properties::close_property_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr
+                                    .border
+                                    .as_mut()
+                                    .expect("selected typed owner")
+                                    .extra_attributes,
+                            )?;
+                        }
                     } else if is_word_element(name.as_ref(), b"fitText", &prefixes)
                         && let Some(fit_text) = CT_FitText::from_xml_attrs(e, &prefixes)?
                     {
@@ -1331,6 +1454,18 @@ impl CT_RPr {
                             RPR_FIT_TEXT_SLOT,
                         );
                         rpr.fit_text = Some(Box::new(fit_text));
+                        if let Some(consumer) = consumer_bindings {
+                            crate::properties::close_property_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr
+                                    .fit_text
+                                    .as_mut()
+                                    .expect("selected typed owner")
+                                    .extra_attributes,
+                            )?;
+                        }
                     } else if is_word_element(name.as_ref(), b"em", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1351,26 +1486,18 @@ impl CT_RPr {
                         );
                         rpr.east_asian_layout =
                             Some(Box::new(CT_EastAsianLayout::from_xml_attrs(e, &prefixes)?));
-                    } else if is_word_element(name.as_ref(), b"rtl", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_RTL_SLOT,
-                        );
-                        rpr.rtl = Some(parse_word_toggle(e, &prefixes)?);
-                        rtl_carrier_required = toggle_has_unsupported_attributes(e, &prefixes)?;
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_empty_element(e)?,
-                            owner_bindings,
-                        )?;
-                        record_modeled_toggle_candidate(
-                            &mut rpr.revision_xml,
-                            &mut rpr.revision_xml_positions,
-                            raw,
-                            RPR_RTL_SLOT,
-                            occurrences[RPR_RTL_SLOT as usize] - 1,
-                        );
+                        if let Some(consumer) = consumer_bindings {
+                            crate::properties::close_property_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr
+                                    .east_asian_layout
+                                    .as_mut()
+                                    .expect("selected typed owner")
+                                    .extra_attributes,
+                            )?;
+                        }
                     } else if is_word_element(name.as_ref(), b"lang", &prefixes) {
                         record_rpr_modeled(
                             &mut rpr,
@@ -1379,6 +1506,14 @@ impl CT_RPr {
                             RPR_LANG_SLOT,
                         );
                         parse_language_attributes(&mut rpr, e, &prefixes)?;
+                        if let Some(consumer) = consumer_bindings {
+                            close_language_attribute_scope(
+                                e,
+                                owner_bindings,
+                                consumer,
+                                &mut rpr.language_extra_attributes,
+                            )?;
+                        }
                     } else if is_word_element(name.as_ref(), b"ins", &prefixes)
                         || is_word_element(name.as_ref(), b"del", &prefixes)
                     {
@@ -1447,7 +1582,8 @@ impl CT_RPr {
                                 RPR_RTL_SLOT,
                             );
                             rpr.rtl = Some(parse_word_toggle(e, &prefixes)?);
-                            rtl_carrier_required = toggle_has_unsupported_attributes(e, &prefixes)?;
+                            toggle_carrier_required[RPR_RTL_SLOT as usize] =
+                                toggle_has_unsupported_attributes(e, &prefixes)?;
                             record_modeled_toggle_candidate(
                                 &mut rpr.revision_xml,
                                 &mut rpr.revision_xml_positions,
@@ -1472,6 +1608,14 @@ impl CT_RPr {
                                 RPR_LANG_SLOT,
                             );
                             parse_language_attributes(&mut rpr, e, &prefixes)?;
+                            if let Some(consumer) = consumer_bindings {
+                                close_language_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr.language_extra_attributes,
+                                )?;
+                            }
                         } else {
                             record_rpr_raw_at(
                                 &mut rpr,
@@ -1550,12 +1694,14 @@ impl CT_RPr {
             RPR_END_SLOT
         };
         flush_rpr_raw(&mut rpr, &mut pending_raw, final_slot, 0);
-        remove_redundant_modeled_toggle_candidate(
-            &mut rpr.revision_xml,
-            &mut rpr.revision_xml_positions,
-            RPR_RTL_SLOT,
-            rtl_carrier_required,
-        );
+        for &slot in RPR_TOGGLE_SLOTS {
+            remove_redundant_modeled_toggle_candidate(
+                &mut rpr.revision_xml,
+                &mut rpr.revision_xml_positions,
+                slot,
+                toggle_carrier_required[slot as usize],
+            );
+        }
 
         if let Some(output) = ordinary {
             *output = selected_style;
@@ -1665,75 +1811,39 @@ impl CT_RPr {
             // Publication uses the existing modeled writer's binding guarantee.
             // This is not a physical-parent proof or permission for opaque raw.
             // Source starts only from the actual supplied source frame.
-            let word_prefixes = if mode.paragraph_mark() {
-                let destination = crate::text::emitted_bindings();
-                let publication = destination.bindings();
-                let context = if role == crate::text::XmlWriteRole::Source {
-                    source_context.unwrap_or(&[])
-                } else {
-                    &publication
-                };
-                context
-                    .iter()
-                    .filter(|(_, uri)| *uri == crate::namespace::W_NS)
-                    .map(|(name, _)| {
-                        name.strip_prefix("xmlns:")
-                            .unwrap_or(if *name == "xmlns" { "" } else { name })
-                            .to_owned()
-                    })
-                    .collect::<Vec<_>>()
-            } else {
-                Vec::new()
-            };
             return write_rpr_with_positioned_raw(
                 writer,
                 &generated,
                 self,
-                foreign_word_namespace,
-                emission,
                 mode,
-                &word_prefixes,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace,
+                    emission,
+                },
             );
         }
 
         let mut buf = itoa::Buffer::new();
+        let scoped = crate::text::scoped_property_names(role);
         let shadowed_word = role == crate::text::XmlWriteRole::Publication
+            && !scoped
             && crate::text::emitted_bindings().has_foreign_word_binding();
-        let mut restored_start = if shadowed_word {
-            let mut start = crate::text::FieldXmlStart::new("w:rPr", emission)?;
-            start.restore_word_binding()?;
-            Some(start)
+        let mut root = crate::text::FieldXmlStart::new("w:rPr", emission)?;
+        if shadowed_word {
+            root.restore_word_binding()?;
+        }
+        let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
+            root.qualify(&[], role, source_context)?
         } else {
-            None
-        };
-        let _property_scope = restored_start
-            .as_ref()
-            .map(|start| crate::text::emitted_binding_scope(start.element(), false, false))
-            .transpose()?;
-        let word_prefix = if let Some(start) = restored_start.take() {
-            start.write(writer, false)?;
             "w".to_owned()
-        } else if let Some(emission) = emission {
-            let plan = if role == crate::text::XmlWriteRole::Source {
-                crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-            } else {
-                crate::text::GeneratedWordName::fixed("w")
-            };
-            emission.write_word_attributes(writer, plan, "rPr", &[], false)?
-        } else {
-            let (start, prefix) = if role == crate::text::XmlWriteRole::Source {
-                crate::text::generated_word_start(
-                    BytesStart::new("w:rPr"),
-                    &[],
-                    role,
-                    source_context,
-                )?
-            } else {
-                (BytesStart::new("w:rPr"), "w".to_owned())
-            };
-            writer.write_event(Event::Start(start))?;
-            prefix
         };
+        let _property_scope = (shadowed_word || scoped)
+            .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
+            .transpose()?;
+        root.write(writer, false)?;
+        let naming = crate::text::emitted_bindings();
 
         if mode.paragraph_mark() {
             for revision in self.revision_markers.iter().filter(|revision| {
@@ -1784,7 +1894,7 @@ impl CT_RPr {
                 for (name, value) in &self.font_extra_attributes {
                     e.push_raw(name, value)?;
                 }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source {
+                let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
                     e.qualify(&[], role, source_context)?
                 } else {
                     word_prefix.clone()
@@ -1819,24 +1929,41 @@ impl CT_RPr {
                 #[cfg(test)]
                 crate::text::WORD_FONT_EVENT_MATERIALIZATIONS
                     .set(crate::text::WORD_FONT_EVENT_MATERIALIZATIONS.get() + 1);
+                if crate::text::scoped_property_names(role) {
+                    let destination = crate::text::emitted_bindings();
+                    crate::text::check_retained_property_attributes(
+                        e.element(),
+                        &self.font_extra_attributes,
+                        source_context.unwrap_or(&[]),
+                        &destination.genuine_bindings_for(&[]),
+                    )?;
+                }
                 e.write(writer, true)?;
             }
         }
 
         if let Some(bold) = self.bold {
-            write_word_toggle(writer, "b", bold, role, source_context, emission)?;
+            write_word_toggle(writer, "b", bold, role, source_context, emission, &[])?;
         }
         if let Some(bold_cs) = self.bold_cs {
-            write_word_toggle(writer, "bCs", bold_cs, role, source_context, emission)?;
+            write_word_toggle(writer, "bCs", bold_cs, role, source_context, emission, &[])?;
         }
         if let Some(italic) = self.italic {
-            write_word_toggle(writer, "i", italic, role, source_context, emission)?;
+            write_word_toggle(writer, "i", italic, role, source_context, emission, &[])?;
         }
         if let Some(italic_cs) = self.italic_cs {
-            write_word_toggle(writer, "iCs", italic_cs, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "iCs",
+                italic_cs,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(caps) = self.caps {
-            write_word_toggle(writer, "caps", caps, role, source_context, emission)?;
+            write_word_toggle(writer, "caps", caps, role, source_context, emission, &[])?;
         }
         if let Some(small_caps) = self.small_caps {
             write_word_toggle(
@@ -1846,28 +1973,85 @@ impl CT_RPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
         if let Some(strike) = self.strike {
-            write_word_toggle(writer, "strike", strike, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "strike",
+                strike,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(dstrike) = self.dstrike {
-            write_word_toggle(writer, "dstrike", dstrike, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "dstrike",
+                dstrike,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(outline) = self.outline {
-            write_word_toggle(writer, "outline", outline, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "outline",
+                outline,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(shadow) = self.shadow {
-            write_word_toggle(writer, "shadow", shadow, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "shadow",
+                shadow,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(emboss) = self.emboss {
-            write_word_toggle(writer, "emboss", emboss, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "emboss",
+                emboss,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(imprint) = self.imprint {
-            write_word_toggle(writer, "imprint", imprint, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "imprint",
+                imprint,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(no_proof) = self.no_proof {
-            write_word_toggle(writer, "noProof", no_proof, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "noProof",
+                no_proof,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(snap_to_grid) = self.snap_to_grid {
             write_word_toggle(
@@ -1877,10 +2061,19 @@ impl CT_RPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
         if let Some(vanish) = self.vanish {
-            write_word_toggle(writer, "vanish", vanish, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "vanish",
+                vanish,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(web_hidden) = self.web_hidden {
             write_word_toggle(
@@ -1890,6 +2083,7 @@ impl CT_RPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
@@ -1928,7 +2122,7 @@ impl CT_RPr {
                 for (name, value) in &self.color_extra_attributes {
                     e.push_raw(name, value)?;
                 }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source {
+                let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
                     e.qualify(&[], role, source_context)?
                 } else {
                     word_prefix.clone()
@@ -1960,6 +2154,15 @@ impl CT_RPr {
                 #[cfg(test)]
                 crate::text::WORD_COLOR_EVENT_MATERIALIZATIONS
                     .set(crate::text::WORD_COLOR_EVENT_MATERIALIZATIONS.get() + 1);
+                if crate::text::scoped_property_names(role) {
+                    let destination = crate::text::emitted_bindings();
+                    crate::text::check_retained_property_attributes(
+                        e.element(),
+                        &self.color_extra_attributes,
+                        source_context.unwrap_or(&[]),
+                        &destination.genuine_bindings_for(&[]),
+                    )?;
+                }
                 e.write(writer, true)?;
             }
         }
@@ -2024,7 +2227,7 @@ impl CT_RPr {
                 let plan = if role == crate::text::XmlWriteRole::Source {
                     crate::text::generated_word_name(source_context.unwrap_or(&[]))?
                 } else {
-                    crate::text::GeneratedWordName::fixed("w")
+                    naming.publication_word_name()?
                 };
                 emission.write_word_attributes(writer, plan, "bdr", &attributes, true)?;
             } else {
@@ -2074,7 +2277,7 @@ impl CT_RPr {
                 let plan = if role == crate::text::XmlWriteRole::Source {
                     crate::text::generated_word_name(source_context.unwrap_or(&[]))?
                 } else {
-                    crate::text::GeneratedWordName::fixed("w")
+                    naming.publication_word_name()?
                 };
                 emission.write_word_attributes(writer, plan, "shd", &attributes, true)?;
             } else {
@@ -2098,7 +2301,7 @@ impl CT_RPr {
                 let plan = if role == crate::text::XmlWriteRole::Source {
                     crate::text::generated_word_name(source_context.unwrap_or(&[]))?
                 } else {
-                    crate::text::GeneratedWordName::fixed("w")
+                    naming.publication_word_name()?
                 };
                 emission.write_word_attributes(writer, plan, "fitText", &attributes, true)?;
             } else {
@@ -2117,10 +2320,18 @@ impl CT_RPr {
         }
 
         if let Some(rtl) = self.rtl {
-            write_word_toggle(writer, "rtl", rtl, role, source_context, emission)?;
+            write_word_toggle(writer, "rtl", rtl, role, source_context, emission, &[])?;
         }
         if let Some(complex_script) = self.complex_script {
-            write_word_toggle(writer, "cs", complex_script, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "cs",
+                complex_script,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
         if let Some(ref emphasis_mark) = self.emphasis_mark {
             write_word_value(writer, &word_prefix, "em", emphasis_mark.as_str(), emission)?;
@@ -2145,12 +2356,12 @@ impl CT_RPr {
                 emission.write_word_attributes(writer, plan, "lang", &attributes, true)?;
             } else {
                 let mut e = crate::text::FieldXmlStart::word(&word_prefix, "lang", emission)?;
-                if role == crate::text::XmlWriteRole::Source {
+                if role == crate::text::XmlWriteRole::Source || scoped {
                     for (name, value) in &self.language_extra_attributes {
-                        e.push_raw(name, value)?;
+                        e.push(name, value)?;
                     }
                 }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source {
+                let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
                     e.qualify(&[], role, source_context)?
                 } else {
                     word_prefix.clone()
@@ -2164,10 +2375,21 @@ impl CT_RPr {
                 if let Some(language) = &self.language_bidi {
                     e.push_word(&word_prefix, "bidi", language.as_str())?;
                 }
-                if role != crate::text::XmlWriteRole::Source {
+                if role != crate::text::XmlWriteRole::Source && !scoped {
                     for (name, value) in &self.language_extra_attributes {
                         e.push(name, value)?;
                     }
+                }
+                if crate::text::scoped_property_names(role) {
+                    let destination = crate::text::emitted_bindings();
+                    let lexical_attributes =
+                        lexical_language_attributes(&self.language_extra_attributes)?;
+                    crate::text::check_retained_property_attributes(
+                        e.element(),
+                        &lexical_attributes,
+                        source_context.unwrap_or(&[]),
+                        &destination.genuine_bindings_for(&[]),
+                    )?;
                 }
                 e.write(writer, true)?;
             }
@@ -2196,7 +2418,7 @@ impl CT_RPr {
                 let plan = if role == crate::text::XmlWriteRole::Source {
                     crate::text::generated_word_name(source_context.unwrap_or(&[]))?
                 } else {
-                    crate::text::GeneratedWordName::fixed("w")
+                    naming.publication_word_name()?
                 };
                 emission.write_word_attributes(
                     writer,
@@ -2217,10 +2439,19 @@ impl CT_RPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
         if let Some(office_math) = self.office_math {
-            write_word_toggle(writer, "oMath", office_math, role, source_context, emission)?;
+            write_word_toggle(
+                writer,
+                "oMath",
+                office_math,
+                role,
+                source_context,
+                emission,
+                &[],
+            )?;
         }
 
         for revision in self.revision_markers.iter().filter(|revision| {
@@ -2240,13 +2471,14 @@ impl CT_RPr {
             )?;
         }
         if mode.positioned() {
+            let context = crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace,
+                emission,
+            };
             for raw in &self.revision_xml {
-                crate::text::write_raw_with_word_override_in(
-                    writer,
-                    raw,
-                    foreign_word_namespace,
-                    emission,
-                )?;
+                context.write_raw(writer, raw)?;
             }
         }
         if let Some(change) = &self.change {
@@ -2283,11 +2515,16 @@ impl CT_RPr {
             {
                 start.restore_word_binding()?;
             }
+            if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role)
+            {
+                start.qualify(&[], role, source_context)?;
+            }
+            let name = std::str::from_utf8(start.element().name().as_ref())?.to_owned();
             start.write(writer, false)?;
             if let Some(emission) = emission {
-                emission.write_end_name(writer, "w:rPr")?;
+                emission.write_end_name(writer, &name)?;
             } else {
-                writer.write_event(Event::End(BytesEnd::new("w:rPr")))?;
+                writer.write_event(Event::End(BytesEnd::new(&name)))?;
             }
             Ok(())
         } else {
@@ -2589,6 +2826,69 @@ impl CT_RPr {
     }
 }
 
+// Use the same encoding as the real language emitter, including character
+// references for decoded attribute whitespace.
+fn lexical_language_attributes(attributes: &[(String, String)]) -> Result<Vec<(String, String)>> {
+    let mut encoded = BytesStart::new("lang");
+    for (name, value) in attributes {
+        push_attribute_value(&mut encoded, name, value);
+    }
+    encoded
+        .attributes()
+        .map(|attribute| {
+            let attribute = attribute?;
+            Ok((
+                std::str::from_utf8(attribute.key.as_ref())?.to_owned(),
+                std::str::from_utf8(&attribute.value)?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
+// Language attributes have an established decoded-value bag. The shared
+// scope utility consumes lexical pairs, so only this temporary operand is
+// escaped. Newly required declarations come from the actual decoded scope.
+fn close_language_attribute_scope(
+    start: &BytesStart<'_>,
+    read_bindings: &[(String, String)],
+    consumer_bindings: &[(String, String)],
+    attributes: &mut Vec<(String, String)>,
+) -> Result<()> {
+    let existing = attributes.len();
+    let mut lexical = lexical_language_attributes(attributes)?;
+    crate::properties::close_property_attribute_scope(
+        start,
+        read_bindings,
+        consumer_bindings,
+        &mut lexical,
+    )?;
+    let local = crate::text::raw_namespace_declarations(start)?;
+    let actual = crate::numbering::merged_owner_bindings(read_bindings, &local);
+    let mut additions = Vec::new();
+    for (name, _) in lexical.into_iter().skip(existing) {
+        let prefix = if name == "xmlns" {
+            ""
+        } else {
+            name.strip_prefix("xmlns:").ok_or_else(|| {
+                OxmlError::InvalidValue(
+                    "language namespace closure did not produce a declaration".into(),
+                )
+            })?
+        };
+        let (_, uri) = actual
+            .iter()
+            .find(|(known, _)| known == prefix)
+            .ok_or_else(|| {
+                OxmlError::InvalidValue(
+                    "language namespace closure lost its actual input binding".into(),
+                )
+            })?;
+        additions.push((name, uri.clone()));
+    }
+    attributes.extend(additions);
+    Ok(())
+}
+
 fn parse_language_attributes(
     rpr: &mut CT_RPr,
     element: &BytesStart<'_>,
@@ -2634,7 +2934,32 @@ pub(crate) fn write_word_toggle<W: std::io::Write>(
     role: crate::text::XmlWriteRole,
     source_context: Option<&[(&str, &str)]>,
     emission: Option<&crate::text::FieldXmlEmission>,
+    retained: &[(String, String)],
 ) -> Result<()> {
+    if crate::text::scoped_property_names(role) || !retained.is_empty() {
+        let name = format!("w:{local}");
+        let mut start = crate::text::FieldXmlStart::new(&name, emission)?;
+        for (name, value) in retained {
+            start.push_raw(name, value)?;
+        }
+        let prefix = start.qualify(&[], role, source_context)?;
+        if !value {
+            start.push_word(&prefix, "val", "false")?;
+        }
+        let destination = crate::text::emitted_bindings();
+        let actual = if role == crate::text::XmlWriteRole::Source {
+            source_context.unwrap_or(&[]).to_vec()
+        } else {
+            destination.genuine_bindings_for(&[])
+        };
+        crate::text::check_retained_property_attributes(
+            start.element(),
+            retained,
+            source_context.unwrap_or(&[]),
+            &actual,
+        )?;
+        return start.write(writer, true);
+    }
     if let Some(emission) = emission {
         let plan = if role == crate::text::XmlWriteRole::Source {
             crate::text::generated_word_name(source_context.unwrap_or(&[]))?
@@ -2679,16 +3004,15 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
     writer: &mut Writer<W>,
     generated: &[u8],
     rpr: &CT_RPr,
-    foreign_word_namespace: Option<&str>,
-    emission: Option<&crate::text::FieldXmlEmission>,
     mode: RPrWriteMode,
-    inherited_word_prefixes: &[String],
+    context: &crate::text::PropertyReplayContext<'_>,
 ) -> Result<()> {
+    let emission = context.emission;
     let mut raw_order = (0..rpr.revision_xml.len())
         .filter(|index| {
             replay_modeled_toggle_raw(
                 rpr.revision_xml_positions[*index],
-                rpr.revision_xml_positions[*index].0 != RPR_RTL_SLOT || rpr.rtl.is_some(),
+                rpr_toggle_present(rpr, rpr.revision_xml_positions[*index].0),
             )
         })
         .collect::<Vec<_>>();
@@ -2701,16 +3025,27 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
     let mut reader = Reader::from_reader(generated);
     reader.config_mut().trim_text(false);
     let mut inside = false;
+    let mut root_scope = None;
     let mut root_word_prefixes = Vec::new();
     loop {
         let event_start = reader.buffer_position() as usize;
         match reader.read_event()? {
             Event::Start(element) if !inside => {
                 inside = true;
-                if mode.paragraph_mark() {
-                    root_word_prefixes =
-                        word_prefixes_at(&element, inherited_word_prefixes)?.into_owned();
+                if context.scoped_publication() {
+                    root_scope = Some(crate::text::emitted_binding_scope(&element, false, false)?);
                 }
+                let snapshot = crate::text::emitted_bindings();
+                let bindings = if context.role == crate::text::XmlWriteRole::Source {
+                    context.original.unwrap_or(&[]).to_vec()
+                } else if crate::text::scoped_property_names(context.role) {
+                    snapshot.genuine_bindings_for(&[])
+                } else {
+                    // Preserve the existing ordinary Publication binding view.
+                    snapshot.bindings()
+                };
+                root_word_prefixes =
+                    crate::numbering::property_scalar_prefixes(&element, &bindings)?;
                 if let Some(emission) = emission {
                     emission.write_copy(
                         writer,
@@ -2723,7 +3058,8 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
             Event::Start(element) => {
                 let slot = rpr_slot_for_name(element.local_name().as_ref());
                 let paragraph_marker = if mode.paragraph_mark() {
-                    let prefixes = word_prefixes_at(&element, &root_word_prefixes)?;
+                    let prefixes =
+                        crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
                     is_word_element(element.name().as_ref(), b"ins", &prefixes)
                         || is_word_element(element.name().as_ref(), b"del", &prefixes)
                 } else {
@@ -2737,8 +3073,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                         &raw_order,
                         &mut raw_index,
                         (slot, occurrences[slot as usize]),
-                        foreign_word_namespace,
-                        emission,
+                        context,
                     )?;
                 }
                 let end = crate::text::generated_subtree_end(&mut reader, element.name().as_ref())?;
@@ -2752,7 +3087,8 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
             Event::Empty(element) => {
                 let slot = rpr_slot_for_name(element.local_name().as_ref());
                 let paragraph_marker = if mode.paragraph_mark() {
-                    let prefixes = word_prefixes_at(&element, &root_word_prefixes)?;
+                    let prefixes =
+                        crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
                     is_word_element(element.name().as_ref(), b"ins", &prefixes)
                         || is_word_element(element.name().as_ref(), b"del", &prefixes)
                 } else {
@@ -2766,8 +3102,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                         &raw_order,
                         &mut raw_index,
                         (slot, occurrences[slot as usize]),
-                        foreign_word_namespace,
-                        emission,
+                        context,
                     )?;
                 }
                 let attributes = crate::properties::modeled_toggle_attributes(
@@ -2775,11 +3110,43 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                     &rpr.revision_xml_positions,
                     slot,
                 )?;
-                let mut element = crate::text::FieldXmlStart::from_start(element, emission)?;
-                for (name, value) in attributes {
-                    element.push(&name, &value)?;
+                if !attributes.is_empty() {
+                    let value = rpr_toggle_value(rpr, slot).expect("generated selected toggle");
+                    let local = element.local_name();
+                    let mut lexical = BytesStart::new("toggle");
+                    for (name, value) in &attributes {
+                        crate::text::push_attribute_value(
+                            &mut lexical,
+                            name.as_ref(),
+                            value.as_ref(),
+                        );
+                    }
+                    let retained = lexical
+                        .attributes()
+                        .map(|attribute| {
+                            let attribute = attribute?;
+                            Ok((
+                                std::str::from_utf8(attribute.key.as_ref())?.to_owned(),
+                                std::str::from_utf8(&attribute.value)?.to_owned(),
+                            ))
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    write_word_toggle(
+                        writer,
+                        std::str::from_utf8(local.as_ref())?,
+                        value,
+                        context.role,
+                        context.original,
+                        emission,
+                        &retained,
+                    )?;
+                } else {
+                    let mut element = crate::text::FieldXmlStart::from_start(element, emission)?;
+                    for (name, value) in attributes {
+                        element.push(&name, &value)?;
+                    }
+                    element.write(writer, true)?;
                 }
-                element.write(writer, true)?;
                 occurrences[slot as usize] += 1;
             }
             Event::End(element) if inside => {
@@ -2789,16 +3156,10 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                     &raw_order,
                     &mut raw_index,
                     (RPR_END_SLOT, 0),
-                    foreign_word_namespace,
-                    emission,
+                    context,
                 )?;
                 while let Some(index) = raw_order.get(raw_index).copied() {
-                    crate::text::write_raw_with_word_override_in(
-                        writer,
-                        &rpr.revision_xml[index],
-                        foreign_word_namespace,
-                        emission,
-                    )?;
+                    context.write_raw(writer, &rpr.revision_xml[index])?;
                     raw_index += 1;
                 }
                 if let Some(emission) = emission {
@@ -2809,6 +3170,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                 } else {
                     writer.write_event(Event::End(element))?;
                 }
+                drop(root_scope);
                 return Ok(());
             }
             Event::Eof => return Ok(()),
@@ -2832,20 +3194,14 @@ fn write_rpr_raw_before<W: std::io::Write>(
     raw_order: &[usize],
     raw_index: &mut usize,
     before: (u8, usize),
-    foreign_word_namespace: Option<&str>,
-    emission: Option<&crate::text::FieldXmlEmission>,
+    context: &crate::text::PropertyReplayContext<'_>,
 ) -> Result<()> {
     while let Some(index) = raw_order.get(*raw_index).copied() {
         let position = effective_rpr_raw_position(rpr, index);
         if position > before {
             break;
         }
-        crate::text::write_raw_with_word_override_in(
-            writer,
-            &rpr.revision_xml[index],
-            foreign_word_namespace,
-            emission,
-        )?;
+        context.write_raw(writer, &rpr.revision_xml[index])?;
         *raw_index += 1;
     }
     Ok(())
@@ -2854,13 +3210,13 @@ fn write_rpr_raw_before<W: std::io::Write>(
 fn effective_rpr_raw_position(rpr: &CT_RPr, index: usize) -> (u8, usize) {
     let mut position = rpr.revision_xml_positions[index];
     position.1 = raw_occurrence(position);
-    if position.0 == RPR_RTL_SLOT
+    if RPR_TOGGLE_SLOTS.contains(&position.0)
         && let Some((carrier_index, carrier_occurrence)) = rpr
             .revision_xml_positions
             .iter()
             .enumerate()
             .find(|candidate| {
-                candidate.1.0 == RPR_RTL_SLOT && raw_is_modeled_attribute_carrier(*candidate.1)
+                candidate.1.0 == position.0 && raw_is_modeled_attribute_carrier(*candidate.1)
             })
             .map(|(carrier_index, candidate)| (carrier_index, raw_occurrence(*candidate)))
     {
@@ -3808,5 +4164,526 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn fx395_language_closure_keeps_one_decoded_bag_in_both_property_roles() {
+        for (local, paired, scoped) in [
+            (false, false, false),
+            (false, true, false),
+            (true, false, false),
+            (true, true, false),
+            (false, false, true),
+            (false, true, true),
+            (true, false, true),
+            (true, true, true),
+        ] {
+            let local_declaration = if local {
+                r#" xmlns:x="urn:inner?one=1&amp;two=2""#
+            } else {
+                ""
+            };
+            let end = if paired { "></q:lang>" } else { "/>" };
+            let plain_input = format!(
+                r#"<q:p xmlns:q="{W_NS}" xmlns:x="urn:outer"><q:r><q:rPr xmlns:x="urn:inner?one=1&amp;two=2"><q:lang q:val="en-US"{local_declaration} xmlns:z="urn:local?left=1&amp;right=2" x:flag="A &amp; B &amp;amp; C &quot;D&quot;" z:kept="E &amp; F"{end}</q:rPr><q:t>D</q:t></q:r></q:p>"#
+            );
+            let input = if scoped {
+                format!(
+                    "{}<q:smartTag><q:r><q:t>frame</q:t></q:r></q:smartTag></q:p>",
+                    plain_input.strip_suffix("</q:p>").unwrap()
+                )
+            } else {
+                plain_input
+            };
+            let paragraph = crate::text::CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+            assert_eq!(
+                paragraph.runs.len(),
+                1,
+                "language target remains the sole direct run"
+            );
+            assert_eq!(paragraph.runs[0].text(), "D");
+            let mut complete_frames = Vec::new();
+            for (position, raw) in &paragraph.extra_xml {
+                if !crate::text::CT_P::raw_is_root_attributes(*position, raw) {
+                    continue;
+                }
+                let mut reader = Reader::from_reader(raw.as_slice());
+                let Event::Empty(record) = reader.read_event().unwrap() else {
+                    panic!("actual retained namespace record is not Empty");
+                };
+                let attributes = record
+                    .attributes()
+                    .collect::<std::result::Result<Vec<_>, _>>()
+                    .unwrap();
+                if !attributes.is_empty()
+                    && attributes.iter().all(|attribute| {
+                        attribute.key.as_ref() == b"xmlns"
+                            || attribute.key.as_ref().starts_with(b"xmlns:")
+                    })
+                {
+                    let declarations = crate::text::raw_namespace_declarations(&record).unwrap();
+                    assert!(!declarations.is_empty());
+                    complete_frames.push(declarations);
+                }
+            }
+            assert_eq!(
+                complete_frames.len(),
+                usize::from(scoped),
+                "actual namespace-only complete records"
+            );
+            if scoped {
+                assert!(
+                    complete_frames[0]
+                        .iter()
+                        .any(|(prefix, uri)| prefix == "q" && uri == W_NS)
+                );
+                assert!(
+                    complete_frames[0]
+                        .iter()
+                        .any(|(prefix, uri)| prefix == "x" && uri == "urn:outer")
+                );
+                assert!(!complete_frames[0].iter().any(|(prefix, _)| prefix == "w"));
+                let wrapper = paragraph
+                    .extra_xml
+                    .iter()
+                    .filter(|(position, raw)| {
+                        !crate::text::CT_P::raw_is_root_attributes(*position, raw)
+                    })
+                    .find_map(|(_, raw)| paragraph.raw_run_wrapper_content_in(raw))
+                    .expect("actual borrowed current smartTag is admitted");
+                assert_eq!(wrapper.runs.len(), 1);
+                assert_eq!(wrapper.runs[0].text(), "frame");
+            }
+            eprintln!(
+                "F395_LANGUAGE_FRAME local={local} paired={paired} scoped={scoped} reader_complete={} direct_run=0",
+                !complete_frames.is_empty()
+            );
+            let rpr = paragraph.runs[0].properties.as_ref().unwrap();
+            assert_eq!(rpr.language.as_deref(), Some("en-US"));
+            for (name, expected) in [
+                ("x:flag", "A & B &amp; C \"D\""),
+                ("z:kept", "E & F"),
+                ("xmlns:x", "urn:inner?one=1&two=2"),
+                ("xmlns:z", "urn:local?left=1&right=2"),
+            ] {
+                let values = rpr
+                    .language_extra_attributes
+                    .iter()
+                    .filter(|(key, _)| key == name)
+                    .map(|(_, value)| value.as_str())
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    values,
+                    [expected],
+                    "actual decoded bag {name}/{local}/{paired}"
+                );
+            }
+            let before = paragraph.clone();
+            let mut published = Writer::new(Vec::new());
+            paragraph.to_xml(&mut published).unwrap();
+            let mut source = Writer::new(Vec::new());
+            // These are the actual literal current receiver-root bindings.
+            let context = [("q", W_NS), ("x", "urn:outer")];
+            rpr.write_xml_role(
+                &mut source,
+                None,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+                None,
+            )
+            .unwrap();
+            for (role, output) in [
+                ("Publication", published.into_inner()),
+                ("Source", source.into_inner()),
+            ] {
+                let mut reader = Reader::from_reader(output.as_slice());
+                let mut scopes = vec![Vec::<String>::new()];
+                let mut flags = 0;
+                loop {
+                    match reader.read_event().unwrap() {
+                        Event::Start(element) | Event::Empty(element) => {
+                            let scope = crate::numbering::word_prefixes_at(
+                                &element,
+                                scopes.last().unwrap(),
+                            )
+                            .unwrap()
+                            .into_owned();
+                            let bindings = crate::numbering::namespace_bindings(&scope);
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                let value = attribute
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        element.decoder(),
+                                    )
+                                    .unwrap();
+                                if attribute.key.as_ref() == b"x:flag" {
+                                    assert_eq!(value, "A & B &amp; C \"D\"");
+                                    assert!(bindings.iter().any(|(prefix, uri)| prefix == "x"
+                                        && uri == "urn:inner?one=1&two=2"));
+                                    flags += 1;
+                                }
+                                if attribute.key.as_ref() == b"z:kept" {
+                                    assert_eq!(value, "E & F");
+                                    assert!(bindings.iter().any(|(prefix, uri)| prefix == "z"
+                                        && uri == "urn:local?left=1&right=2"));
+                                }
+                            }
+                            // An Empty event is identified by the exact consumed token.
+                            let consumed = reader.buffer_position() as usize;
+                            if !output[..consumed].ends_with(b"/>") {
+                                scopes.push(scope);
+                            }
+                        }
+                        Event::End(_) => {
+                            scopes.pop().unwrap();
+                        }
+                        Event::Eof => break,
+                        _ => {}
+                    }
+                }
+                assert_eq!(
+                    flags, 1,
+                    "actual emitted attribute count {role}/{local}/{paired}"
+                );
+            }
+            assert_eq!(paragraph, before);
+        }
+    }
+
+    #[test]
+    fn fx395_source_language_escapes_preexisting_decoded_entities_once() {
+        let input = format!(
+            r#"<w:r xmlns:w="{W_NS}"><w:rPr><w:lang w:val="en-US" xmlns:x="urn:existing?one=1&amp;two=2" x:flag="A &amp; B &amp;amp; C &quot;D&quot;"/></w:rPr><w:t>D</w:t></w:r>"#
+        );
+        let run = crate::text::CT_R::from_xml_fragment_checked(input.as_bytes()).unwrap();
+        let rpr = run.properties.as_ref().unwrap();
+        assert_eq!(
+            rpr.language_extra_attributes
+                .iter()
+                .find(|(name, _)| name == "xmlns:x")
+                .unwrap()
+                .1,
+            "urn:existing?one=1&two=2"
+        );
+        assert_eq!(
+            rpr.language_extra_attributes
+                .iter()
+                .find(|(name, _)| name == "x:flag")
+                .unwrap()
+                .1,
+            "A & B &amp; C \"D\""
+        );
+        let before = rpr.clone();
+        let opening_end = input.find('>').unwrap() + 1;
+        let opening = &input.as_bytes()[..opening_end];
+        for role in [
+            crate::text::XmlWriteRole::Publication,
+            crate::text::XmlWriteRole::Source,
+        ] {
+            let mut writer = Writer::new(Vec::new());
+            let context = [("w", W_NS)];
+            rpr.write_xml_role(&mut writer, None, role, Some(&context), None)
+                .unwrap();
+            let fragment = writer.into_inner();
+            // The exact original receiver opening supplies its real w binding.
+            let mut output = opening.to_vec();
+            output.extend_from_slice(&fragment);
+            output.extend_from_slice(b"</w:r>");
+            let mut reader = Reader::from_reader(output.as_slice());
+            let mut flags = 0;
+            let mut declarations = 0;
+            loop {
+                match reader.read_event().unwrap() {
+                    Event::Start(element) | Event::Empty(element) => {
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let value = attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    element.decoder(),
+                                )
+                                .unwrap();
+                            if attribute.key.as_ref() == b"x:flag" {
+                                assert_eq!(value, "A & B &amp; C \"D\"");
+                                flags += 1;
+                            }
+                            if attribute.key.as_ref() == b"xmlns:x" {
+                                assert_eq!(value, "urn:existing?one=1&two=2");
+                                declarations += 1;
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert_eq!((flags, declarations), (1, 1));
+            assert_eq!(rpr, &before);
+        }
+    }
+
+    #[test]
+    fn fx395_empty_toggle_family_keeps_owned_attributes_and_clear() {
+        let locals = [
+            "b",
+            "bCs",
+            "i",
+            "iCs",
+            "caps",
+            "smallCaps",
+            "strike",
+            "dstrike",
+            "outline",
+            "shadow",
+            "emboss",
+            "imprint",
+            "noProof",
+            "snapToGrid",
+            "vanish",
+            "webHidden",
+            "rtl",
+            "cs",
+            "specVanish",
+            "oMath",
+        ];
+        for local in locals {
+            let mut value = parse_rpr(&format!(
+                r#"<w:{local} xmlns:w="{W_NS}" xmlns:x="urn:kept" x:flag="kept" w:val="0"/>"#
+            ));
+            let field = match local {
+                "b" => &mut value.bold,
+                "bCs" => &mut value.bold_cs,
+                "i" => &mut value.italic,
+                "iCs" => &mut value.italic_cs,
+                "caps" => &mut value.caps,
+                "smallCaps" => &mut value.small_caps,
+                "strike" => &mut value.strike,
+                "dstrike" => &mut value.dstrike,
+                "outline" => &mut value.outline,
+                "shadow" => &mut value.shadow,
+                "emboss" => &mut value.emboss,
+                "imprint" => &mut value.imprint,
+                "noProof" => &mut value.no_proof,
+                "snapToGrid" => &mut value.snap_to_grid,
+                "vanish" => &mut value.vanish,
+                "webHidden" => &mut value.web_hidden,
+                "rtl" => &mut value.rtl,
+                "cs" => &mut value.complex_script,
+                "specVanish" => &mut value.spec_vanish,
+                "oMath" => &mut value.office_math,
+                _ => unreachable!(),
+            };
+            assert_eq!(*field, Some(false), "actual decoder {local}");
+            *field = Some(true);
+            assert!(
+                value
+                    .revision_xml_positions
+                    .iter()
+                    .any(|position| crate::properties::raw_is_modeled_attribute_carrier(*position)),
+                "actual carrier {local}"
+            );
+            let mut bytes = Vec::new();
+            value.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+            let output = String::from_utf8(bytes).unwrap();
+            assert_eq!(
+                output.matches("x:flag=\"kept\"").count(),
+                1,
+                "{local}: {output}"
+            );
+            let field = match local {
+                "b" => &mut value.bold,
+                "bCs" => &mut value.bold_cs,
+                "i" => &mut value.italic,
+                "iCs" => &mut value.italic_cs,
+                "caps" => &mut value.caps,
+                "smallCaps" => &mut value.small_caps,
+                "strike" => &mut value.strike,
+                "dstrike" => &mut value.dstrike,
+                "outline" => &mut value.outline,
+                "shadow" => &mut value.shadow,
+                "emboss" => &mut value.emboss,
+                "imprint" => &mut value.imprint,
+                "noProof" => &mut value.no_proof,
+                "snapToGrid" => &mut value.snap_to_grid,
+                "vanish" => &mut value.vanish,
+                "webHidden" => &mut value.web_hidden,
+                "rtl" => &mut value.rtl,
+                "cs" => &mut value.complex_script,
+                "specVanish" => &mut value.spec_vanish,
+                "oMath" => &mut value.office_math,
+                _ => unreachable!(),
+            };
+            *field = None;
+            let mut cleared = Vec::new();
+            value.to_xml(&mut Writer::new(&mut cleared)).unwrap();
+            assert!(
+                !String::from_utf8(cleared).unwrap().contains("x:flag"),
+                "owned clear {local}"
+            );
+        }
+    }
+
+    #[test]
+    fn fx395_retained_toggle_roles_duplicates_and_raw_children_keep_current_values() {
+        let inner = format!(
+            r#"<w:ins w:id="41" w:author="Ada"/><u:b xmlns:u="{W_NS}" xmlns:x="urn:foreign" u:val="0" x:val="foreign" x:flag="selected"/><w:b xmlns:w="{W_NS}"><x:child xmlns:x="urn:child"/></w:b><w:del w:id="42" w:author="Ada"/>"#
+        );
+        let mut properties = parse_rpr(&inner);
+        assert_eq!(properties.bold, Some(false));
+        assert_eq!(properties.revision_markers.len(), 2);
+        let before = properties.clone();
+        for role in [
+            crate::text::XmlWriteRole::Source,
+            crate::text::XmlWriteRole::Publication,
+        ] {
+            for paragraph_mark in [false, true] {
+                let mut bytes = Vec::new();
+                let mut writer = Writer::new(&mut bytes);
+                if paragraph_mark {
+                    properties
+                        .write_paragraph_mark_xml_role(
+                            &mut writer,
+                            None,
+                            role,
+                            Some(&[("w", W_NS)]),
+                            None,
+                        )
+                        .unwrap();
+                } else {
+                    properties
+                        .write_xml_role(&mut writer, None, role, Some(&[("w", W_NS)]), None)
+                        .unwrap();
+                }
+                let output = String::from_utf8(bytes).unwrap();
+                let wrapped = format!(r#"<w:p xmlns:w="{W_NS}">{output}</w:p>"#);
+                let mut reader = quick_xml::NsReader::from_str(&wrapped);
+                let mut names = Vec::new();
+                let mut selected = 0;
+                let mut markers = Vec::new();
+                loop {
+                    let (namespace, event) = reader.read_resolved_event().unwrap();
+                    match event {
+                        Event::Start(element) | Event::Empty(element) => {
+                            if matches!(namespace, quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==W_NS.as_bytes())
+                            {
+                                names.push(element.local_name().as_ref().to_vec());
+                                if matches!(element.local_name().as_ref(), b"ins" | b"del") {
+                                    let mut id = None;
+                                    let mut author = None;
+                                    for attribute in element.attributes() {
+                                        let attribute = attribute.unwrap();
+                                        let (uri, local) =
+                                            reader.resolver().resolve_attribute(attribute.key);
+                                        if matches!(uri, quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==W_NS.as_bytes())
+                                        {
+                                            if local.as_ref() == b"id" {
+                                                id = Some(
+                                                    attribute
+                                                        .decoded_and_normalized_value(
+                                                            XmlVersion::Implicit1_0,
+                                                            element.decoder(),
+                                                        )
+                                                        .unwrap()
+                                                        .into_owned(),
+                                                );
+                                            }
+                                            if local.as_ref() == b"author" {
+                                                author = Some(
+                                                    attribute
+                                                        .decoded_and_normalized_value(
+                                                            XmlVersion::Implicit1_0,
+                                                            element.decoder(),
+                                                        )
+                                                        .unwrap()
+                                                        .into_owned(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                    assert_eq!(author.as_deref(), Some("Ada"));
+                                    markers.push(id.unwrap());
+                                }
+                            }
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                let (uri, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                if matches!(uri, quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==b"urn:foreign")
+                                {
+                                    if local.as_ref() == b"flag" {
+                                        assert_eq!(attribute.value.as_ref(), b"selected");
+                                        selected += 1;
+                                    }
+                                    if local.as_ref() == b"val" {
+                                        assert_eq!(attribute.value.as_ref(), b"foreign");
+                                    }
+                                }
+                            }
+                        }
+                        Event::Eof => break,
+                        _ => {}
+                    }
+                }
+                assert_eq!(selected, 1);
+                assert_eq!(markers, ["41", "42"]);
+                let bold = names.iter().position(|name| name == b"b").unwrap();
+                let inserted = names.iter().position(|name| name == b"ins").unwrap();
+                eprintln!(
+                    "F395_RETAINED_ORDER role={} paragraph_mark={} names={:?} inserted={} bold={} output_bytes={:?}",
+                    match role {
+                        crate::text::XmlWriteRole::Source => "Source",
+                        crate::text::XmlWriteRole::Publication => "Publication",
+                    },
+                    paragraph_mark,
+                    names,
+                    inserted,
+                    bold,
+                    output.as_bytes(),
+                );
+                assert_eq!(inserted < bold, paragraph_mark);
+                let reopened = crate::numbering::parse_scoped_rpr_with_owner_bindings(
+                    output.as_bytes(),
+                    &["w".to_owned()],
+                    &[],
+                    None,
+                )
+                .unwrap();
+                assert_eq!(reopened.bold, Some(false));
+                assert_eq!(properties, before);
+            }
+        }
+        properties.bold = None;
+        let mut cleared = Vec::new();
+        properties.to_xml(&mut Writer::new(&mut cleared)).unwrap();
+        let cleared = String::from_utf8(cleared).unwrap();
+        assert!(!cleared.contains("selected"));
+        assert!(cleared.contains("x:child"));
+        let duplicate = parse_rpr(
+            r#"<w:b xmlns:x="urn:kept" x:flag="first"/><w:b xmlns:x="urn:kept" x:flag="last" w:val="0"/>"#,
+        );
+        assert_eq!(duplicate.bold, Some(false));
+        let mut replaced = duplicate.clone();
+        replaced.bold = Some(true);
+        let mut bytes = Vec::new();
+        replaced.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+        let output = String::from_utf8(bytes).unwrap();
+        assert!(output.find("first").unwrap() < output.find("last").unwrap());
+        assert_eq!(output.matches(":b ").count(), 2);
+        assert_eq!(
+            crate::numbering::parse_scoped_rpr_with_owner_bindings(
+                output.as_bytes(),
+                &["w".to_owned()],
+                &[],
+                None
+            )
+            .unwrap()
+            .bold,
+            Some(true)
+        );
+        replaced.bold = None;
+        let mut bytes = Vec::new();
+        replaced.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+        assert!(bytes.is_empty() || !String::from_utf8(bytes).unwrap().contains("flag"));
     }
 }

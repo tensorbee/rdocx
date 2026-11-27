@@ -566,7 +566,7 @@ impl<'a> RtfWriter<'a> {
             if marker_raw_positions.contains(index) || raw_is_typed_revision(paragraph, raw_index) {
                 continue;
             }
-            if CT_P::raw_run_wrapper_content(raw).is_some() {
+            if paragraph.raw_run_wrapper_content_in(raw).is_some() {
                 self.diagnose(
                     &format!("{location}/raw[{index}]"),
                     "smart tag or custom XML wrapper was flattened during RTF export",

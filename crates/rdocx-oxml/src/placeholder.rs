@@ -1957,7 +1957,7 @@ fn paragraph_text_runs(
     extra_maps: Option<&WordExtraSourceMaps>,
     mut work: Option<&mut WordOperationWork>,
 ) -> crate::Result<()> {
-    let word = ["w".to_owned()];
+    let word = crate::text::paragraph_wrapper_prefixes(para);
     for index in 0..=para.runs.len() {
         for owner in boundary_owners(para, index) {
             match owner {
@@ -1985,7 +1985,7 @@ fn paragraph_text_runs(
                 // revision.
                 BoundaryOwner::Wrapper(raw) if prefix.is_empty() => wrapper_text_runs(
                     &para.extra_xml[raw].1,
-                    &word,
+                    word.as_deref().unwrap_or(&[]),
                     WrapperSource::Raw(raw),
                     walk,
                     extra_maps.and_then(|maps| maps[raw].as_deref()).cloned(),

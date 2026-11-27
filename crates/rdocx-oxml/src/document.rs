@@ -2689,6 +2689,42 @@ fn constructor_attribute_prefixes(
     Ok(prefixes)
 }
 
+// The actual property decoder uses scalar aliases, not owner bindings.
+// This view grants no Source success. Physical local declarations override
+// incoming aliases exactly as word_prefixes_at does in the real reader.
+fn property_constructor_aliases(
+    start: &BytesStart<'_>,
+    state: &CaptureNamespaceState,
+    pool: &CaptureDeclarations,
+) -> Result<Vec<String>> {
+    let mut aliases = Vec::new();
+    let mut used = |name: &[u8], attribute: bool| {
+        let prefix = match name.iter().position(|byte| *byte == b':') {
+            Some(at) => std::str::from_utf8(&name[..at]).ok(),
+            None if !attribute => Some(""),
+            None => None,
+        };
+        if let Some(prefix) = prefix {
+            let physical = state
+                .histories
+                .get(prefix)
+                .and_then(|history| history.iter().rev().find(|binding| binding.declared));
+            let word = physical.map_or_else(
+                || state.word_aliases.contains(prefix),
+                |binding| pool.namespace(binding.index) == W_NS,
+            );
+            if word && !aliases.iter().any(|known| known == prefix) {
+                aliases.push(prefix.to_owned());
+            }
+        }
+    };
+    used(start.name().as_ref(), false);
+    for attribute in start.attributes() {
+        used(attribute?.key.as_ref(), true);
+    }
+    Ok(aliases)
+}
+
 /// Only lexical attribute prefixes can make this decoder fail resolution.
 /// Namespace-valued payload dependencies are charged independently by capture.
 fn root_attribute_plan_failed(
@@ -2983,6 +3019,8 @@ struct ConstructorFrame<'a> {
     root_attribute_failed: bool,
     /// Success is proved only for shared primitive actions and exact cursor modes.
     known: bool,
+    // Actual reader-owner pairs only. Scalar aliases are deliberately separate.
+    property_owner_bindings: Option<Vec<u32>>,
     /// First actual Option::None boundary, distinct from a propagated Err.
     ruby_none_at: Option<usize>,
     /// Reached header only. Decode its scalar after this Started child closes.
@@ -4115,6 +4153,7 @@ fn qualify_constructor_failures(
             control_occurrence: None,
             root_attribute_failed: false,
             known: false,
+            property_owner_bindings: None,
             ruby_none_at: None,
             ruby_property_opening: None,
             revision_mode: None,
@@ -4489,20 +4528,66 @@ fn qualify_constructor_failures(
                     .last()
                     .is_some_and(|frame| matches!(frame.kind, ConstructorKind::RunProperties))
                 {
-                    let aliases = constructor_attribute_prefixes(start, namespace_state, pool)?;
-                    let bold = if empty {
-                        crate::run_properties::empty_bold_value(start, &aliases)
+                    let aliases = property_constructor_aliases(start, namespace_state, pool)?;
+                    let bold_name =
+                        crate::properties::is_word_element(start.name().as_ref(), b"b", &aliases);
+                    let retained = if empty {
+                        if let Some(owner) = frames
+                            .last()
+                            .and_then(|frame| frame.property_owner_bindings.as_ref())
+                        {
+                            let borrowed = owner
+                                .iter()
+                                .map(|index| (pool.prefix(*index), pool.namespace(*index)))
+                                .collect::<Vec<_>>();
+                            crate::run_properties::empty_toggle_retention_preflight(
+                                start, &aliases, &borrowed,
+                            )
+                            .map(|plan| plan.map(|_| ()))
+                        } else {
+                            // No actual new retention is reached after an existing
+                            // ancestor failure. Keep the old scalar-only observation.
+                            crate::run_properties::empty_bold_value(start, &aliases)
+                                .map(|value| value.map(|_| ()))
+                        }
                     } else {
                         Ok(None)
                     };
                     let parent = frames.last_mut().expect("property owner");
-                    match bold {
-                        Ok(Some(_)) => {}
+                    match retained {
+                        Ok(Some(_)) if bold_name => {}
+                        Ok(Some(_)) => parent.known = false,
                         Ok(None) => parent.known = false,
                         Err(_) => {
                             parent.failed = true;
                             parent.known = false;
                         }
+                    }
+                }
+                if empty
+                    && local.as_ref() == b"jc"
+                    && frames.last().is_some_and(|frame| {
+                        matches!(frame.kind, ConstructorKind::ParagraphProperties)
+                    })
+                    && let Some(owner) = frames
+                        .last()
+                        .and_then(|frame| frame.property_owner_bindings.as_ref())
+                {
+                    let aliases = property_constructor_aliases(start, namespace_state, pool)?;
+                    let borrowed = owner
+                        .iter()
+                        .map(|index| (pool.prefix(*index), pool.namespace(*index)))
+                        .collect::<Vec<_>>();
+                    if crate::properties::is_word_element(start.name().as_ref(), b"jc", &aliases)
+                        && crate::paragraph_properties::empty_justification_retention_preflight(
+                            start, &aliases, &borrowed,
+                        )
+                        .is_err()
+                    {
+                        frames
+                            .last_mut()
+                            .expect("actual paragraph properties")
+                            .failed = true;
                     }
                 }
                 if empty
@@ -4946,6 +5031,70 @@ fn qualify_constructor_failures(
                                     | ConstructorKind::RubyContent
                                     | ConstructorKind::RubyProperties
                             ),
+                        property_owner_bindings: if matches!(
+                            kind,
+                            ConstructorKind::RunProperties | ConstructorKind::ParagraphProperties
+                        ) && !failed
+                            && !frames.iter().any(|frame| frame.failed)
+                        {
+                            // This state is needed by a reached property reader, even
+                            // when its independent known-success proof is unavailable.
+                            let mut owner = Vec::new();
+                            for (prefix, namespace) in word_aliases.iter().filter_map(|value| {
+                                crate::numbering::split_namespace_binding(value)
+                            }) {
+                                owner.push(
+                                    pool.intern(prefix, namespace)
+                                        .map_err(WordSourceFailure::Resource)?,
+                                );
+                            }
+                            // Before this property root, real declarations form the
+                            // reader's scalar encoded context. Preserve initial duplicate
+                            // operands until an actual physical declaration overrides them.
+                            for history in namespace_state.histories.values() {
+                                if let Some(actual) = history.iter().rev().find(|binding| {
+                                    binding.declared && !declarations.contains(&binding.index)
+                                }) {
+                                    owner.retain(|index| {
+                                        pool.prefix(*index) != pool.prefix(actual.index)
+                                    });
+                                    owner.push(actual.index);
+                                }
+                            }
+                            if matches!(kind, ConstructorKind::RunProperties)
+                                && let Some(parent) = frames.last().filter(|frame| {
+                                    matches!(frame.kind, ConstructorKind::ParagraphProperties)
+                                })
+                                && let Some(inherited) = &parent.property_owner_bindings
+                            {
+                                // The real mark reader overlays its actual PPr owner.
+                                // In particular, duplicate inherited pairs collapse in
+                                // that producer's order, rather than becoming a Run shortcut.
+                                for &index in inherited {
+                                    owner.retain(|old| pool.prefix(*old) != pool.prefix(index));
+                                    owner.push(index);
+                                }
+                            }
+                            // Q1016: only genuinely equal owner pairs suppress a root
+                            // declaration. A physical root overrides all conflicts.
+                            for &index in &declarations {
+                                let mut found = false;
+                                let mut differs = false;
+                                for &old in &owner {
+                                    if pool.prefix(old) == pool.prefix(index) {
+                                        found = true;
+                                        differs |= pool.namespace(old) != pool.namespace(index);
+                                    }
+                                }
+                                if !found || differs {
+                                    owner.retain(|old| pool.prefix(*old) != pool.prefix(index));
+                                    owner.push(index);
+                                }
+                            }
+                            Some(owner)
+                        } else {
+                            None
+                        },
                         ruby_property_opening,
                         ruby_none_at: if matches!(
                             kind,
@@ -8510,6 +8659,12 @@ impl<'a> ScopedWordOperation<'a> {
                 aliases.push(prefix.clone());
             }
         }
+        for &index in &closure.bindings {
+            aliases.push(crate::numbering::namespace_binding(
+                self.declarations.prefix(index),
+                self.declarations.namespace(index),
+            ));
+        }
         let (constructors, capture) = plan_capture_with_context(
             WordXmlInput::Contiguous(raw),
             &inherited,
@@ -11069,6 +11224,7 @@ impl CT_SectPr {
             word_prefixes,
             owner_bindings,
             None,
+            None,
         )
     }
 
@@ -11089,6 +11245,7 @@ impl CT_SectPr {
                         &prefixes,
                         &bindings,
                         Some(&root),
+                        None,
                     );
                 }
                 Event::Empty(root) => {
@@ -11106,7 +11263,14 @@ impl CT_SectPr {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         root: Option<&BytesStart<'_>>,
+        consumer_bindings: Option<&[(String, String)]>,
     ) -> Result<Self> {
+        let consumer_local = root
+            .map(crate::text::raw_namespace_declarations)
+            .transpose()?
+            .unwrap_or_default();
+        let consumer =
+            consumer_bindings.map(|bindings| merged_owner_bindings(bindings, &consumer_local));
         let raw_owner_bindings =
             crate::text::bindings_outside_retained_root(owner_bindings, root, word_prefixes)?;
         // A page-number raw owner is also read independently by layout. Preserve
@@ -11181,6 +11345,18 @@ impl CT_SectPr {
                         if sect.paper_source.is_none() {
                             sect.paper_source =
                                 Some(Box::new(Self::parse_paper_source(e, &prefixes)?));
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .paper_source
+                                        .as_mut()
+                                        .expect("selected section owner")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -11193,6 +11369,18 @@ impl CT_SectPr {
                         if sect.page_borders.is_none() {
                             sect.page_borders =
                                 Some(Box::new(Self::parse_page_border_attrs(e, &prefixes)?));
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .page_borders
+                                        .as_mut()
+                                        .expect("selected page borders")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -11205,6 +11393,18 @@ impl CT_SectPr {
                         if sect.line_numbers.is_none() {
                             sect.line_numbers =
                                 Some(Box::new(Self::parse_line_number(e, &prefixes)?));
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .line_numbers
+                                        .as_mut()
+                                        .expect("selected section owner")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -11247,6 +11447,18 @@ impl CT_SectPr {
                     } else if is_word_element(name.as_ref(), b"docGrid", &prefixes) {
                         if sect.doc_grid.is_none() {
                             sect.doc_grid = Some(Box::new(Self::parse_doc_grid(e, &prefixes)?));
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .doc_grid
+                                        .as_mut()
+                                        .expect("selected grid owner")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             // The schema allows one. A second is retained
                             // after the typed one rather than before it, the
@@ -11449,6 +11661,7 @@ impl CT_SectPr {
                                 e,
                                 &prefixes,
                                 owner_bindings,
+                                consumer.as_deref(),
                             )?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
@@ -11914,8 +12127,21 @@ impl CT_SectPr {
         e: &BytesStart,
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
+        consumer_bindings: Option<&[(String, String)]>,
     ) -> Result<CT_PageBorders> {
         let mut borders = Self::parse_page_border_attrs(e, word_prefixes)?;
+        if let Some(consumer) = consumer_bindings {
+            crate::properties::close_property_attribute_scope(
+                e,
+                owner_bindings,
+                consumer,
+                &mut borders.extra_attributes,
+            )?;
+        }
+        let read_local = crate::text::raw_namespace_declarations(e)?;
+        let read = merged_owner_bindings(owner_bindings, &read_local);
+        let consumer =
+            consumer_bindings.map(|bindings| merged_owner_bindings(bindings, &read_local));
         let mut buf = Vec::new();
         loop {
             match reader.read_event_into(&mut buf) {
@@ -11942,7 +12168,16 @@ impl CT_SectPr {
                                 "duplicate recognized page border edge".into(),
                             ));
                         }
-                        *slot = Some(edge(child)?);
+                        let mut parsed = edge(child)?;
+                        if let Some(consumer) = &consumer {
+                            crate::properties::close_property_attribute_scope(
+                                child,
+                                &read,
+                                consumer,
+                                &mut parsed.extra_attributes,
+                            )?;
+                        }
+                        *slot = Some(parsed);
                     } else {
                         borders
                             .extra_xml
@@ -11973,6 +12208,14 @@ impl CT_SectPr {
                     } else {
                         None
                     };
+                    if let (Some(edge), Some(consumer)) = (edge.as_mut(), &consumer) {
+                        crate::properties::close_property_attribute_scope(
+                            child,
+                            &read,
+                            consumer,
+                            &mut edge.extra_attributes,
+                        )?;
+                    }
                     let mut bindings = owner_bindings.to_vec();
                     for (prefix, uri) in namespace_bindings(&prefixes) {
                         bindings.retain(|(name, _)| name != &prefix);
@@ -12209,15 +12452,29 @@ impl CT_SectPr {
 
         // Source composition resolves generated qualifiers from the explicit
         // original consumer frame plus this section's own retained root
-        // declarations. Publication keeps canonical names and ambient facts.
+        // declarations. Scoped Publication selects from its actual frame.
         // Retained records are already staged on the root, so the existing
         // qualifier helper overlays them without copying inherited URIs.
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let scoped = crate::text::scoped_property_names(role);
+        let original_declarations = crate::text::raw_namespace_declarations(root.element())?;
+        let original =
+            borrowed_source_overlay(source_context.unwrap_or(&[]), &original_declarations);
+        let context = crate::text::PropertyReplayContext {
+            role,
+            original: if scoped {
+                Some(original.as_slice())
+            } else {
+                source_context
+            },
+            foreign_word_namespace: None,
+            emission,
+        };
+        let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
             std::borrow::Cow::Owned(root.qualify(&[], role, source_context)?)
         } else {
             std::borrow::Cow::Borrowed("w")
         };
-        let source_declarations = if role == crate::text::XmlWriteRole::Source {
+        let source_declarations = if role == crate::text::XmlWriteRole::Source || scoped {
             Some(crate::text::raw_namespace_declarations(root.element())?)
         } else {
             None
@@ -12227,7 +12484,7 @@ impl CT_SectPr {
         });
         let mut relationship_scratch = [0u8; 6 + std::mem::size_of::<usize>() * 3];
         let (relationship_prefix, declare_relationship) =
-            if role == crate::text::XmlWriteRole::Source {
+            if role == crate::text::XmlWriteRole::Source || scoped {
                 source_relationship_prefix(
                     child_context.as_deref().unwrap_or(&[]),
                     &mut relationship_scratch,
@@ -12235,10 +12492,13 @@ impl CT_SectPr {
             } else {
                 ("r", false)
             };
+        let _section_scope = scoped
+            .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
+            .transpose()?;
         root.write(writer, false)?;
         let ordered_raw = self.extra_xml_positions.len() == self.extra_xml.len();
         if ordered_raw {
-            self.write_story_reference_boundary(writer, &self.header_refs, true, 0)?;
+            self.write_story_reference_boundary(writer, &self.header_refs, true, 0, &context)?;
         }
 
         // headerReference elements
@@ -12252,11 +12512,17 @@ impl CT_SectPr {
             e.push_word(relationship_prefix, "id", hdr.rel_id.as_str())?;
             e.write(writer, true)?;
             if ordered_raw {
-                self.write_story_reference_boundary(writer, &self.header_refs, true, index + 1)?;
+                self.write_story_reference_boundary(
+                    writer,
+                    &self.header_refs,
+                    true,
+                    index + 1,
+                    &context,
+                )?;
             }
         }
         if ordered_raw {
-            self.write_story_reference_boundary(writer, &self.footer_refs, false, 0)?;
+            self.write_story_reference_boundary(writer, &self.footer_refs, false, 0, &context)?;
         }
 
         // footerReference elements
@@ -12270,12 +12536,19 @@ impl CT_SectPr {
             e.push_word(relationship_prefix, "id", ftr.rel_id.as_str())?;
             e.write(writer, true)?;
             if ordered_raw {
-                self.write_story_reference_boundary(writer, &self.footer_refs, false, index + 1)?;
+                self.write_story_reference_boundary(
+                    writer,
+                    &self.footer_refs,
+                    false,
+                    index + 1,
+                    &context,
+                )?;
             }
         }
         // footnotePr and endnotePr. F-274 owns what the values do to notes.
         if let Some(footnote_pr) = &self.footnote_pr {
-            if role == crate::text::XmlWriteRole::Source {
+            if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role)
+            {
                 footnote_pr.write_xml_role_in(
                     writer,
                     "footnotePr",
@@ -12294,10 +12567,11 @@ impl CT_SectPr {
             }
         }
         if ordered_raw {
-            self.write_raw_position(writer, 2, 0)?;
+            self.write_raw_position(writer, 2, 0, &context)?;
         }
         if let Some(endnote_pr) = &self.endnote_pr {
-            if role == crate::text::XmlWriteRole::Source {
+            if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role)
+            {
                 endnote_pr.write_xml_role_in(
                     writer,
                     "endnotePr",
@@ -12316,7 +12590,7 @@ impl CT_SectPr {
             }
         }
         if ordered_raw {
-            self.write_raw_position(writer, 2, 1)?;
+            self.write_raw_position(writer, 2, 1, &context)?;
         }
 
         // type (section break type)
@@ -12326,7 +12600,7 @@ impl CT_SectPr {
             e.write(writer, true)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 3, 0)?;
+            self.write_raw_position(writer, 3, 0, &context)?;
         }
 
         // pgSz
@@ -12346,7 +12620,7 @@ impl CT_SectPr {
             e.write(writer, true)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 4, 0)?;
+            self.write_raw_position(writer, 4, 0, &context)?;
         }
 
         // pgMar
@@ -12383,7 +12657,7 @@ impl CT_SectPr {
             e.write(writer, true)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 5, 0)?;
+            self.write_raw_position(writer, 5, 0, &context)?;
         }
 
         // paperSrc. A printer tray, so pagination is identical with and without it.
@@ -12392,7 +12666,7 @@ impl CT_SectPr {
             for (name, value) in &paper_source.extra_attributes {
                 e.push_raw(name, value)?;
             }
-            let word_prefix = if role == crate::text::XmlWriteRole::Source {
+            let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
                 std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
             } else {
                 word_prefix.clone()
@@ -12403,10 +12677,19 @@ impl CT_SectPr {
             if let Some(other) = paper_source.other {
                 e.push_word(&word_prefix, "other", buf.format(other))?;
             }
+            if scoped {
+                let destination = crate::text::emitted_bindings();
+                crate::text::check_retained_property_attributes(
+                    e.element(),
+                    &paper_source.extra_attributes,
+                    context.original.unwrap_or(&[]),
+                    &destination.genuine_bindings_for(&[]),
+                )?;
+            }
             e.write(writer, true)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 5, 1)?;
+            self.write_raw_position(writer, 5, 1, &context)?;
         }
 
         // pgBorders
@@ -12414,7 +12697,7 @@ impl CT_SectPr {
             page_borders.write_xml_role_in(writer, role, child_context.as_deref(), emission)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 5, 2)?;
+            self.write_raw_position(writer, 5, 2, &context)?;
         }
 
         // lnNumType
@@ -12423,7 +12706,7 @@ impl CT_SectPr {
             for (name, value) in &line_numbers.extra_attributes {
                 e.push_raw(name, value)?;
             }
-            let word_prefix = if role == crate::text::XmlWriteRole::Source {
+            let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
                 std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
             } else {
                 word_prefix.clone()
@@ -12440,10 +12723,19 @@ impl CT_SectPr {
             if let Some(restart) = line_numbers.restart {
                 e.push_word(&word_prefix, "restart", restart.to_str())?;
             }
+            if scoped {
+                let destination = crate::text::emitted_bindings();
+                crate::text::check_retained_property_attributes(
+                    e.element(),
+                    &line_numbers.extra_attributes,
+                    context.original.unwrap_or(&[]),
+                    &destination.genuine_bindings_for(&[]),
+                )?;
+            }
             e.write(writer, true)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 5, 3)?;
+            self.write_raw_position(writer, 5, 3, &context)?;
         }
 
         // pgNumType. M24 format and chapter attributes stay byte-exact unless start changes.
@@ -12451,7 +12743,7 @@ impl CT_SectPr {
             page_number.write_xml_role_in(writer, role, child_context.as_deref(), emission)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 6, 1)?;
+            self.write_raw_position(writer, 6, 1, &context)?;
         }
 
         // cols
@@ -12511,7 +12803,7 @@ impl CT_SectPr {
             }
         }
         if ordered_raw {
-            self.write_raw_position(writer, 7, 0)?;
+            self.write_raw_position(writer, 7, 0, &context)?;
         }
 
         // vAlign
@@ -12521,7 +12813,7 @@ impl CT_SectPr {
             e.write(writer, true)?;
         }
         if ordered_raw {
-            self.write_raw_position(writer, 7, 1)?;
+            self.write_raw_position(writer, 7, 1, &context)?;
         }
 
         // titlePg
@@ -12534,7 +12826,7 @@ impl CT_SectPr {
         }
 
         if ordered_raw {
-            self.write_raw_position(writer, 8, 0)?;
+            self.write_raw_position(writer, 8, 0, &context)?;
         }
 
         // textDirection. Authored and preserved here, projected by F-266c.
@@ -12555,7 +12847,9 @@ impl CT_SectPr {
                 for (name, value) in &doc_grid.extra_attributes {
                     e.push_raw(name, value)?;
                 }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source {
+                let word_prefix = if role == crate::text::XmlWriteRole::Source
+                    || crate::text::scoped_property_names(role)
+                {
                     std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
                 } else {
                     word_prefix.clone()
@@ -12569,15 +12863,24 @@ impl CT_SectPr {
                 if let Some(char_space) = doc_grid.char_space {
                     e.push_word(&word_prefix, "charSpace", buf.format(char_space))?;
                 }
+                if scoped {
+                    let destination = crate::text::emitted_bindings();
+                    crate::text::check_retained_property_attributes(
+                        e.element(),
+                        &doc_grid.extra_attributes,
+                        context.original.unwrap_or(&[]),
+                        &destination.genuine_bindings_for(&[]),
+                    )?;
+                }
                 e.write(writer, true)?;
             }
             Ok(())
         };
         if ordered_raw {
-            self.write_raw_position(writer, 8, 1)?;
+            self.write_raw_position(writer, 8, 1, &context)?;
             write_doc_grid(writer)?;
-            self.write_raw_position(writer, 8, 2)?;
-            self.write_raw_position(writer, 9, 0)?;
+            self.write_raw_position(writer, 8, 2, &context)?;
+            self.write_raw_position(writer, 9, 0, &context)?;
         } else {
             write_doc_grid(writer)?;
             // Legacy callers that populate only `extra_xml` retain the previous position.
@@ -12585,7 +12888,7 @@ impl CT_SectPr {
                 if is_root_attribute_record(raw) {
                     continue;
                 }
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
             }
         }
         if let Some(change) = &self.change {
@@ -12611,6 +12914,7 @@ impl CT_SectPr {
         writer: &mut Writer<W>,
         slot: usize,
         occurrence: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
     ) -> Result<()> {
         for (position, raw) in self.extra_xml_positions.iter().zip(&self.extra_xml) {
             if matches!(
@@ -12620,7 +12924,7 @@ impl CT_SectPr {
                     occurrence: candidate_occurrence,
                 } if (*candidate_slot, *candidate_occurrence) == (slot, occurrence)
             ) {
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
             }
         }
         Ok(())
@@ -12632,6 +12936,7 @@ impl CT_SectPr {
         references: &[HdrFtrRef],
         header: bool,
         boundary: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
     ) -> Result<()> {
         for (position, raw) in self.extra_xml_positions.iter().zip(&self.extra_xml) {
             let anchored = match position {
@@ -12647,7 +12952,7 @@ impl CT_SectPr {
                     if (*slot == 0 && header) || (*slot == 1 && !header) =>
                 {
                     if (*occurrence).min(references.len()) == boundary {
-                        writer.get_mut().write_all(raw)?;
+                        context.write_raw(writer, raw)?;
                     }
                     None
                 }
@@ -12666,7 +12971,7 @@ impl CT_SectPr {
                 })
                 .unwrap_or(references.len());
             if resolved == boundary {
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
             }
         }
         Ok(())
@@ -12685,16 +12990,17 @@ impl CT_PageBorders {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let scoped = crate::text::scoped_property_names(role);
         let mut e = crate::text::FieldXmlStart::new("w:pgBorders", emission)?;
         for (name, value) in &self.extra_attributes {
             e.push_raw(name, value)?;
         }
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
             std::borrow::Cow::Owned(e.qualify(&[], role, source_context)?)
         } else {
             std::borrow::Cow::Borrowed("w")
         };
-        let page_declarations = if role == crate::text::XmlWriteRole::Source {
+        let page_declarations = if role == crate::text::XmlWriteRole::Source || scoped {
             Some(crate::text::raw_namespace_declarations(e.element())?)
         } else {
             None
@@ -12711,6 +13017,25 @@ impl CT_PageBorders {
         if let Some(offset_from) = self.offset_from {
             e.push_word(&word_prefix, "offsetFrom", offset_from.to_str())?;
         }
+        let context = crate::text::PropertyReplayContext {
+            role,
+            original: source_context,
+            foreign_word_namespace: None,
+            emission,
+        };
+        if context.scoped_publication() {
+            let destination = crate::text::emitted_bindings();
+            crate::text::check_retained_property_attributes(
+                e.element(),
+                &self.extra_attributes,
+                source_context.unwrap_or(&[]),
+                &destination.genuine_bindings_for(&[]),
+            )?;
+        }
+        let _page_scope = context
+            .scoped_publication()
+            .then(|| crate::text::emitted_binding_scope(e.element(), false, false))
+            .transpose()?;
         if self.top.is_none()
             && self.left.is_none()
             && self.bottom.is_none()
@@ -12728,7 +13053,7 @@ impl CT_PageBorders {
             (&self.right, "right", "w:right"),
         ] {
             if let Some(edge) = edge {
-                if role == crate::text::XmlWriteRole::Source {
+                if role == crate::text::XmlWriteRole::Source || scoped {
                     edge.write_xml_in(writer, local, role, edge_context.as_deref(), emission)?;
                 } else {
                     edge.write_xml_in(writer, qualified, role, edge_context.as_deref(), emission)?;
@@ -12736,7 +13061,7 @@ impl CT_PageBorders {
             }
         }
         for raw in &self.extra_xml {
-            writer.get_mut().write_all(raw)?;
+            context.write_raw(writer, raw)?;
         }
         if let Some(emission) = emission {
             emission.write_word_end(writer, &word_prefix, "pgBorders")?;
@@ -12773,14 +13098,11 @@ impl CT_NoteProperties {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        let source = role == crate::text::XmlWriteRole::Source;
-        let local = if source {
-            name
-        } else {
-            name.rsplit(':').next().unwrap_or(name)
-        };
+        let scoped = crate::text::scoped_property_names(role);
+        let source = role == crate::text::XmlWriteRole::Source || scoped;
+        let local = name.rsplit(':').next().unwrap_or(name);
         let mut start = if source {
-            crate::text::FieldXmlStart::word("w", name, emission)?
+            crate::text::FieldXmlStart::word("w", local, emission)?
         } else {
             crate::text::FieldXmlStart::new(name, emission)?
         };
@@ -12795,7 +13117,12 @@ impl CT_NoteProperties {
             &word_prefix,
             local,
             (!source).then_some(name),
-            emission,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission,
+            },
         )
     }
 
@@ -12806,8 +13133,13 @@ impl CT_NoteProperties {
         word_prefix: &str,
         local: &str,
         publication_end: Option<&str>,
-        emission: Option<&crate::text::FieldXmlEmission>,
+        context: &crate::text::PropertyReplayContext<'_>,
     ) -> Result<()> {
+        let emission = context.emission;
+        let _note_scope = context
+            .scoped_publication()
+            .then(|| crate::text::emitted_binding_scope(start.element(), false, false))
+            .transpose()?;
         if self.pos.is_none()
             && self.num_fmt.is_none()
             && self.num_start.is_none()
@@ -12819,32 +13151,32 @@ impl CT_NoteProperties {
             return Ok(());
         }
         start.write(writer, false)?;
-        self.write_retained_children(writer, 0)?;
+        self.write_retained_children(writer, 0, context)?;
         if let Some(pos) = &self.pos {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "pos", emission)?;
             e.push_word(word_prefix, "val", pos.as_str())?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 1)?;
+        self.write_retained_children(writer, 1, context)?;
         if let Some(num_fmt) = &self.num_fmt {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numFmt", emission)?;
             e.push_word(word_prefix, "val", num_fmt.as_str())?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 2)?;
+        self.write_retained_children(writer, 2, context)?;
         if let Some(num_start) = self.num_start {
             let mut buf = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numStart", emission)?;
             e.push_word(word_prefix, "val", buf.format(num_start))?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 3)?;
+        self.write_retained_children(writer, 3, context)?;
         if let Some(num_restart) = &self.num_restart {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numRestart", emission)?;
             e.push_word(word_prefix, "val", num_restart.as_str())?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 4)?;
+        self.write_retained_children(writer, 4, context)?;
         let child_local = if local.ends_with("footnotePr") {
             "footnote"
         } else {
@@ -12856,7 +13188,7 @@ impl CT_NoteProperties {
             child.push_word(word_prefix, "id", buf.format(*id))?;
             child.write(writer, true)?;
         }
-        self.write_retained_children(writer, 5)?;
+        self.write_retained_children(writer, 5, context)?;
         if let Some(name) = publication_end {
             if let Some(emission) = emission {
                 emission.write_end_name(writer, name)?;
@@ -12875,10 +13207,11 @@ impl CT_NoteProperties {
         &self,
         writer: &mut Writer<W>,
         slot: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
     ) -> Result<()> {
         for (candidate, raw) in &self.extra_xml {
             if *candidate == slot {
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
             }
         }
         Ok(())
@@ -12893,9 +13226,15 @@ impl CT_PageNumberType {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let context = crate::text::PropertyReplayContext {
+            role,
+            original: source_context,
+            foreign_word_namespace: None,
+            emission,
+        };
         if let Some(raw) = &self.raw_xml {
             if self.start == self.parsed_start {
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
                 return Ok(());
             }
             let produced = replace_page_number_start_in(
@@ -12906,6 +13245,7 @@ impl CT_PageNumberType {
                 &self.reserved_insertion_prefixes,
                 emission,
             )?;
+            context.check_raw(&produced)?;
             let _transport = emission
                 .map(|emission| emission.prepaid_xml_transport(&produced))
                 .transpose()?;
@@ -12914,7 +13254,9 @@ impl CT_PageNumberType {
         }
 
         let mut element = crate::text::FieldXmlStart::new("w:pgNumType", emission)?;
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let word_prefix = if role == crate::text::XmlWriteRole::Source
+            || crate::text::scoped_property_names(role)
+        {
             std::borrow::Cow::Owned(element.qualify(&[], role, source_context)?)
         } else {
             std::borrow::Cow::Borrowed("w")
@@ -14002,6 +14344,7 @@ impl CT_Body {
                                     &prefixes,
                                     &section_bindings,
                                     Some(e),
+                                    None,
                                 )?);
                         } else {
                             content.push(BodyContent::RawXml(Box::new(
@@ -34518,5 +34861,267 @@ mod tests {
         })
         .join()
         .unwrap();
+    }
+
+    #[test]
+    fn fx395_retained_bold_keeps_actual_late_ruby_none_boundary() {
+        let word = crate::namespace::W_NS;
+        for bold in [
+            r#"<w:b xmlns:x="urn:kept" x:flag="kept" w:val="0"/>"#,
+            r#"<w:b/><w:b xmlns:x="urn:kept" x:flag="kept"/>"#,
+        ] {
+            let ruby = format!(
+                r#"<w:ruby xmlns:w="{word}"><w:rt><w:r><w:rPr>{bold}</w:rPr><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r><w:rPr><w:sz w:val="bad"/></w:rPr></w:r></w:rubyBase></w:ruby>"#
+            );
+            assert!(
+                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])
+                    .unwrap()
+                    .is_none()
+            );
+            let document = format!(
+                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+            );
+            assert!(
+                super::CT_Document::from_xml(document.as_bytes()).is_ok(),
+                "same actual late None boundary for {bold}"
+            );
+            let header = format!(r#"<w:hdr xmlns:w="{word}"><w:p>{ruby}</w:p></w:hdr>"#);
+            assert!(crate::header_footer::CT_HdrFtr::from_xml(header.as_bytes()).is_ok());
+            let notes = format!(
+                r#"<w:footnotes xmlns:w="{word}"><w:footnote w:id="1"><w:p>{ruby}</w:p></w:footnote></w:footnotes>"#
+            );
+            assert!(crate::footnotes::CT_Footnotes::from_xml(notes.as_bytes()).is_ok());
+            let comments = format!(
+                r#"<w:comments xmlns:w="{word}"><w:comment w:id="1" w:author="Ada"><w:p>{ruby}</w:p></w:comment></w:comments>"#
+            );
+            assert!(crate::comments::CT_Comments::from_xml(comments.as_bytes()).is_ok());
+        }
+    }
+
+    #[test]
+    fn fx395_borrowed_property_preflight_keeps_actual_errors_and_local_shadows() {
+        let word = crate::namespace::W_NS;
+        let mc = crate::namespace::MC_NS;
+        for local in ["b", "i", "jc"] {
+            let properties = if local != "jc" {
+                format!(
+                    r#"<w:rPr xmlns:mc="{mc}"><w:{local} w:val="0" mc:Ignorable="&oops;"/></w:rPr>"#
+                )
+            } else {
+                format!(
+                    r#"<w:pPr xmlns:mc="{mc}"><w:jc w:val="left" mc:Ignorable="&oops;"/></w:pPr>"#
+                )
+            };
+            let actual = if local != "jc" {
+                crate::numbering::parse_scoped_rpr(properties.as_bytes(), &["w".to_owned()])
+                    .map(|_| ())
+            } else {
+                crate::numbering::parse_scoped_ppr(properties.as_bytes(), &["w".to_owned()])
+                    .map(|_| ())
+            };
+            let error = actual.unwrap_err();
+            assert!(
+                matches!(
+                    &error,
+                    crate::error::OxmlError::Xml(quick_xml::Error::Escape(_))
+                ),
+                "actual namespace-value decoder class: {error:?}"
+            );
+            assert!(error.to_string().contains("oops"));
+            let body = if local != "jc" {
+                format!("<w:r>{properties}<w:t>D</w:t></w:r>")
+            } else {
+                properties
+            };
+            let input = format!(
+                r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>{body}</w:p></w:sdtContent></w:sdt>"#
+            );
+            let admitted = super::admit_word_source(
+                input.as_bytes(),
+                &[],
+                None,
+                Some(crate::content_control::SdtOwner::Body),
+            )
+            .unwrap();
+            assert!(
+                admitted.constructors.root_raw,
+                "actual {local} preflight failure must make the real control raw"
+            );
+        }
+        let shadow = format!(
+            r#"<w:ruby xmlns:w="{word}"><w:rt><w:r><w:rPr xmlns:mc="{mc}"><w:b xmlns:mc="urn:foreign" mc:Ignorable="&oops;"/></w:rPr><w:t>D</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r><w:rPr><w:sz w:val="bad"/></w:rPr></w:r></w:rubyBase></w:ruby>"#
+        );
+        assert!(
+            crate::ruby::CT_Ruby::from_raw(shadow.as_bytes(), &[])
+                .unwrap()
+                .is_none()
+        );
+        let document = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p>{shadow}</w:p></w:body></w:document>"#
+        );
+        assert!(super::CT_Document::from_xml(document.as_bytes()).is_ok());
+        let input = br#"<w:b w:val="\xff" mc:Ignorable="&oops;"/>"#;
+        let mut bytes = input.to_vec();
+        let at = bytes.windows(4).position(|part| part == b"\\xff").unwrap();
+        bytes.splice(at..at + 4, [0xff]);
+        let mut reader = Reader::from_reader(bytes.as_slice());
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("actual Empty bold")
+        };
+        let owner = [("w", word), ("mc", mc)];
+        let prefixes = vec!["w".to_owned()];
+        let error =
+            crate::run_properties::empty_bold_retention_preflight(&element, &prefixes, &owner)
+                .err()
+                .unwrap();
+        assert!(
+            matches!(error, crate::error::OxmlError::Utf8(_)),
+            "actual scalar decoder must precede namespace payload"
+        );
+    }
+
+    #[test]
+    fn fx395_unstable_property_owners_keep_nonbold_failures_and_mark_inheritance() {
+        let word = crate::namespace::W_NS;
+        let mc = crate::namespace::MC_NS;
+        let conflicting = vec![
+            "w".to_owned(),
+            crate::numbering::namespace_binding("mc", mc),
+            crate::numbering::namespace_binding("mc", "urn:foreign"),
+        ];
+        let ordinary =
+            format!(r#"<w:rPr xmlns:w="{word}"><w:i w:val="0" mc:Ignorable="&oops;"/></w:rPr>"#);
+        let error =
+            crate::numbering::parse_scoped_rpr(ordinary.as_bytes(), &conflicting).unwrap_err();
+        assert!(matches!(
+            &error,
+            crate::error::OxmlError::Xml(quick_xml::Error::Escape(_))
+        ));
+        assert!(error.to_string().contains("oops"));
+        let conflict_body = format!(
+            r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p><w:r>{ordinary}<w:t>D</w:t></w:r></w:p></w:sdtContent></w:sdt>"#
+        );
+        let refusal = super::admit_word_source(
+            conflict_body.as_bytes(),
+            &conflicting,
+            None,
+            Some(crate::content_control::SdtOwner::Body),
+        )
+        .expect_err("actual conflicting frame must refuse admission");
+        assert!(matches!(
+            refusal,
+            crate::error::OxmlError::XmlAttr(quick_xml::events::attributes::AttrError::Duplicated(
+                _,
+                _
+            ))
+        ));
+        let direct_mark = format!(
+            r#"<w:pPr xmlns:w="{word}"><w:rPr><w:i w:val="0" mc:Ignorable="&oops;"/></w:rPr></w:pPr>"#
+        );
+        assert_eq!(
+            crate::numbering::parse_scoped_ppr(direct_mark.as_bytes(), &conflicting)
+                .unwrap()
+                .rpr
+                .as_ref()
+                .unwrap()
+                .italic,
+            Some(false)
+        );
+        // A unique genuine owner pair without the separate bare alias is an
+        // unstable success context, but not a duplicate XML namespace frame.
+        let prefixes = vec![
+            "w".to_owned(),
+            crate::numbering::namespace_binding("unused", word),
+            crate::numbering::namespace_binding("mc", mc),
+        ];
+        assert!(!prefixes.iter().any(|value| value == "unused"));
+        let encoded = crate::numbering::namespace_bindings(&prefixes);
+        assert!(
+            encoded
+                .iter()
+                .any(|(prefix, uri)| prefix == "unused" && uri == word)
+        );
+        assert_eq!(
+            encoded
+                .iter()
+                .map(|(prefix, _)| prefix)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            encoded.len()
+        );
+        let (mut envelope, _) = super::admission_envelope(&prefixes).unwrap();
+        envelope.extend_from_slice(b"</rdocxAdmission>");
+        let mut reader = Reader::from_reader(envelope.as_slice());
+        loop {
+            match reader.read_event().unwrap() {
+                Event::Start(element) => {
+                    for attribute in element.attributes() {
+                        attribute.unwrap();
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        let error = crate::numbering::parse_scoped_rpr(ordinary.as_bytes(), &prefixes).unwrap_err();
+        assert!(matches!(
+            &error,
+            crate::error::OxmlError::Xml(quick_xml::Error::Escape(_))
+        ));
+        assert!(error.to_string().contains("oops"));
+        let actual = super::admit_word_source(
+            conflict_body.as_bytes(),
+            &prefixes,
+            None,
+            Some(crate::content_control::SdtOwner::Body),
+        )
+        .unwrap();
+        assert!(
+            actual.constructors.root_raw,
+            "unique unstable frame must observe the actual non-bold failure"
+        );
+        assert!(
+            crate::content_control::CT_Sdt::from_raw_with_context(
+                conflict_body.as_bytes(),
+                &prefixes,
+                crate::content_control::SdtOwner::Body,
+                None
+            )
+            .is_none()
+        );
+        eprintln!(
+            "F395_UNSTABLE unique_frame/admission_valid/direct_i_escape/control_raw qualified"
+        );
+        let mark = format!(
+            r#"<w:pPr xmlns:w="{word}" xmlns:mc="urn:foreign"><w:rPr><w:i w:val="0" mc:Ignorable="&oops;"/></w:rPr></w:pPr>"#
+        );
+        let parsed = crate::numbering::parse_scoped_ppr(mark.as_bytes(), &prefixes).unwrap();
+        assert_eq!(parsed.rpr.as_ref().unwrap().italic, Some(false));
+        let body = format!(
+            r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>{mark}<w:r><w:t>D</w:t></w:r></w:p></w:sdtContent></w:sdt>"#
+        );
+        let actual = super::admit_word_source(
+            body.as_bytes(),
+            &prefixes,
+            None,
+            Some(crate::content_control::SdtOwner::Body),
+        )
+        .unwrap();
+        assert!(
+            !actual.constructors.root_raw,
+            "actual PPr-local foreign shadow is inherited by the mark reader"
+        );
+        assert!(
+            crate::content_control::CT_Sdt::from_raw_with_context(
+                body.as_bytes(),
+                &prefixes,
+                crate::content_control::SdtOwner::Body,
+                None
+            )
+            .is_some()
+        );
+        eprintln!(
+            "F395_UNSTABLE unique_frame/physical_ppr_foreign_mc/direct_mark/control_model qualified"
+        );
     }
 }

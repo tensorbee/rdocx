@@ -6,7 +6,7 @@
 **Depends on**: F-X337, F-X349
 **Test gate**: regression
 
-Revision2 addresses independent contract pass1 D1 under Q-S961-INT-358. Draft1 is preserved at `.claude/scratch/F-X395-design-20261120/F-X395-design-draft1.md`, SHA-256 `1a62b7881d3b1a5083c68f31ff1a0b0b2028e7b8ce7f8e836ddb97cc1de8be68`. The nonzero review remains unchanged. This revision was authored as normal design. INT approves the resulting contract after independent pass2 reports0defects,0smells,0nitpicks. Implementation and qualification remain pending.
+Revision2 addresses independent contract pass1 D1 under Q-S961-INT-358. Draft1 is preserved at `.claude/scratch/F-X395-design-20261120/F-X395-design-draft1.md`, SHA-256 `1a62b7881d3b1a5083c68f31ff1a0b0b2028e7b8ce7f8e836ddb97cc1de8be68`. The nonzero review remains unchanged. This revision was authored as normal design. INT approves the resulting contract after independent pass2 reports0defects,0smells,0nitpicks. Implementation and scoped local qualification have reached sprint-final-acceptance preparation. Named final integrated checks remain pending.
 
 ## Problem
 
@@ -218,14 +218,14 @@ Expected unchanged across all seven existing samples and49entries. Do not re-rec
 
 ## Implementation checklist
 
-- [ ] Reconcile the two-provider dependency metadata, authenticate actual F337 and F349 completion or approved passed LOCAL provider checkpoint plus integrated Base ancestry, and retain the final F349 contract/source revision acknowledgment.
-- [ ] Reproduce the simple-link loss with real owner and relationship preconditions, preserving actual RED logs.
-- [ ] Implement one child-run/link/boundary append policy across direct fields, wrappers, controls and accepted revisions in existing text.rs.
-- [ ] Record exact Base/fixed false/true branch shapes and qualify expanded SDT/revision fields, effective formatting, current-cache/field decisions, drawings and joined coordinate effects under A9.
-- [ ] Preserve enclosing-link precedence, invalid-owner fallback, physical source paths and bytes, and ordinary/field character policy. Name intentionally recovered accepted wrapper text instead of calling every output unchanged.
-- [ ] Align EPUB accepted-link ID inventory with its actual accepted render projection.
-- [ ] Execute A1-A9 local discriminators, actual mutants and original exact Markdown tests without expectation edits. Retain mode-specific Base observations and investigate any layout integration failure without changing ordinary special-item counters.
-- [ ] Update the bounded HLD10 paragraphs, pass scoped verification and independent microscope, retain final union debt.
+- [x] Reconcile the two-provider dependency metadata, authenticate actual F337 and F349 completion or approved passed LOCAL provider checkpoint plus integrated Base ancestry, and retain the final F349 contract/source revision acknowledgment.
+- [x] Reproduce the simple-link loss with real owner and relationship preconditions, preserving actual RED logs.
+- [x] Implement one child-run/link/boundary append policy across direct fields, wrappers, controls and accepted revisions in existing text.rs.
+- [x] Record exact Base/fixed false/true branch shapes and qualify expanded SDT/revision fields, effective formatting, current-cache/field decisions, drawings and joined coordinate effects under A9.
+- [x] Preserve enclosing-link precedence, invalid-owner fallback, physical source paths and bytes, and ordinary/field character policy. Name intentionally recovered accepted wrapper text instead of calling every output unchanged.
+- [x] Align EPUB accepted-link ID inventory with its actual accepted render projection.
+- [x] Execute A1-A9 local discriminators, actual mutants and original exact Markdown tests without expectation edits. Retain mode-specific Base observations and investigate any layout integration failure without changing ordinary special-item counters.
+- [x] Update the bounded HLD10 paragraphs, pass scoped verification and independent microscope, retain final union debt.
 
 ## Contract closure
 
@@ -1282,3 +1282,20 @@ The lower/layout/HTML mutation production and test inputs do not depend on these
 Actual session60389 completed the exact20-command Native-context request with exit0: affected strict Native Clippy, fresh lib build, nine exact positive catalogues and all nine sole bodies passed. This includes all seven F398 GOOD comparisons, F395 Native/EPUB and the F396 optional-hyphen/simple-field round-trip. Root authenticated40raw streams and40full Source29/config7 guard joins with36roles and20cleared variables. The frozen candidate still matches Source29 hash144aedbb8ecb5675d5490d7cb449d724e068db85fd5358a77ca38cb1a2003fa5.
 
 The three adopted Native donor files are current canonical exact images, while all26owned/core operands remain unchanged. The ten lower/layout/HTML mutation facts retain their qualified scope without replay. Persistent Root proof is F-X395-native-context9-root-proof1-20261127.json under canonical scratch. This closes the identified current Native caller-context qualification and permits scoped completion and structured preparation. Integration must preserve exact candidate source equality and the documented PPr/RPr/RTF/HLD unions. Every final sprint gate remains pending.
+
+
+## Scoped preparation checkpoint, 2026-11-27
+
+Implementation and named local qualification are ready for sprint-final-acceptance preparation. Status remains approved and the story remains in-progress. The eight local implementation items above are satisfied by the retained actual Base/fixed RED/GREEN, all ten semantic mutation kills, accepted independent full4/affected3/binding/INT11 composition and actual current Native20 qualification. No final delivery completion is claimed.
+
+The current Source29 includes exactly the three committed Native donor contexts approved above. Full owned Source26 and config7 remain unchanged. The actual Native20 session60389 passed strict rdocx all-target/all-feature Clippy, one fresh lib build, nine exact catalogues and nine named bodies with full36-role PRE/POST and clear20 observations. Retained earlier lower/layout/HTML local observations remain finite through the reviewed source-equivalence and dependency applicability, not relabeled as fresh executions.
+
+Final integrated obligations remain explicit:
+
+- [ ] Full Native suites, Word16.115 F322 session with F320 step10 and F329 W1/W2, applicable external-reader, schema and deterministic render/layout oracles.
+- [ ] Installed Python, WASM, CLI, typing/stub and package/export compatibility checks, documentation and packaging/supply-chain riders.
+- [ ] Immutable49-entry hash harness and all seven samples, with no baseline rerecording.
+- [ ] F286 NativeAll, PythonAll and RSS/timing once on final source in its quiet window.
+- [ ] Final hosted CI and three-host SemVer union, followed by F321 version work and the full integrated verification/review/close sequence.
+
+The structured handoff and existing progress retain exact source/config pins, actual commands/results and review composition. Integration must preserve current canonical HLD neighbors and verify source equality with this qualified candidate.

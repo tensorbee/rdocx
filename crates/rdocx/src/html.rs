@@ -1433,24 +1433,26 @@ fn paragraph_mhtml_losses(
             ParagraphItemRef::CommentRangeEnd { .. } => "dropped Word comment range end",
             ParagraphItemRef::BookmarkStart { .. } => "dropped Word bookmark start",
             ParagraphItemRef::BookmarkEnd { .. } => "dropped Word bookmark end",
-            ParagraphItemRef::UnsupportedXml(raw) => match CT_P::raw_run_wrapper_content(raw) {
-                Some(content) => {
-                    let location = format!("{location}/item[{index}]");
-                    push_mhtml_loss(
-                        diagnostics,
-                        location.clone(),
-                        "flattened Word smart tag or custom XML element",
-                    )?;
-                    paragraph_mhtml_losses(
-                        document,
-                        ParagraphRef { inner: &content },
-                        &format!("{location}/paragraph"),
-                        diagnostics,
-                    )?;
-                    continue;
+            ParagraphItemRef::UnsupportedXml(raw) => {
+                match paragraph.inner.raw_run_wrapper_content_in(raw) {
+                    Some(content) => {
+                        let location = format!("{location}/item[{index}]");
+                        push_mhtml_loss(
+                            diagnostics,
+                            location.clone(),
+                            "flattened Word smart tag or custom XML element",
+                        )?;
+                        paragraph_mhtml_losses(
+                            document,
+                            ParagraphRef { inner: &content },
+                            &format!("{location}/paragraph"),
+                            diagnostics,
+                        )?;
+                        continue;
+                    }
+                    None => "dropped unsupported Word paragraph XML",
                 }
-                None => "dropped unsupported Word paragraph XML",
-            },
+            }
         };
         push_mhtml_loss(diagnostics, format!("{location}/item[{index}]"), message)?;
     }

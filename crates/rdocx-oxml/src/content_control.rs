@@ -934,7 +934,7 @@ impl CT_SdtPr {
             crate::text::retained_binding_plan(
                 &bytes,
                 &bindings,
-                &destination.bindings_for(&bytes),
+                &destination.retained_raw_bindings_for(&bytes),
                 type_budget,
             )?;
         }
@@ -1105,7 +1105,7 @@ impl CT_SdtPr {
             let plan = crate::text::retained_binding_plan(
                 &raw,
                 &bindings,
-                &destination.bindings_for(&raw),
+                &destination.retained_raw_bindings_for(&raw),
                 budget,
             )?;
             let (produced, prepaid) = crate::text::emit_retained_roots_in(&raw, plan, emission)?;
@@ -1173,7 +1173,7 @@ impl CT_SdtPr {
                 let bindings = if role == XmlWriteRole::Source {
                     crate::text::field_scope_bindings(&self.source_prefixes)
                 } else {
-                    destination.bindings_for(if binding.0 == "w14" {
+                    destination.retained_raw_bindings_for(if binding.0 == "w14" {
                         b"<w14:checkbox/>"
                     } else {
                         b"<w15:repeatingSection/>"
@@ -1839,7 +1839,7 @@ impl CT_Sdt {
                 let plan = crate::text::retained_root_plan(
                     &source.raw_xml,
                     &self.content_word_prefixes,
-                    &destination.bindings_for(&source.raw_xml),
+                    &destination.retained_raw_bindings_for(&source.raw_xml),
                     budget,
                 )?;
                 let map = work
@@ -2865,8 +2865,23 @@ impl CT_Sdt {
         work: &mut crate::text::WordOperationWork,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let emitted_parent = crate::text::emitted_bindings();
+        let parent_bindings = emitted_parent
+            .source_destination_bindings_for(&[], source_context)
+            .into_iter()
+            .map(|(prefix, uri)| (prefix.to_owned(), uri.to_owned()))
+            .collect::<Vec<_>>();
         let _source_scope =
             (role == XmlWriteRole::Source).then(|| crate::text::root_binding_scope(0));
+        let _source_parent_scope = if role == XmlWriteRole::Source {
+            let mut scope = crate::text::emitted_ancestor_scope(&parent_bindings)?;
+            if let Some(frame) = emitted_parent.paragraph_frame() {
+                scope.retain_paragraph_frame(frame.clone());
+            }
+            Some(scope)
+        } else {
+            None
+        };
         crate::document::admit_word_model(crate::document::WordOwner::Control(self))?;
         let budget = if role == XmlWriteRole::Publication {
             self.publication_budget(work)?
@@ -3909,7 +3924,7 @@ fn preflight_owned_raw(
 ) -> Result<usize> {
     let destination = crate::text::emitted_bindings();
     for raw in raw {
-        let bindings = destination.bindings_for(raw);
+        let bindings = destination.retained_raw_bindings_for(raw);
         let plan = crate::text::retained_root_plan(raw, original, &bindings, budget)?;
         projected = projected
             .checked_add(plan.added_bytes(raw))
@@ -3932,6 +3947,12 @@ fn write_owned_raw_in<W: Write>(
     emission: Option<&crate::text::FieldXmlEmission>,
 ) -> Result<()> {
     if role == XmlWriteRole::Source {
+        let destination = crate::text::emitted_bindings();
+        crate::text::check_raw_namespace_meaning(
+            raw,
+            &crate::text::field_scope_bindings(original),
+            &destination.source_destination_bindings_for(raw, None),
+        )?;
         if let Some(emission) = emission {
             emission.write_copy(writer, raw)?;
         } else {
@@ -3939,8 +3960,12 @@ fn write_owned_raw_in<W: Write>(
         }
     } else {
         let destination = crate::text::emitted_bindings();
-        let plan =
-            crate::text::retained_root_plan(raw, original, &destination.bindings_for(raw), budget)?;
+        let plan = crate::text::retained_root_plan(
+            raw,
+            original,
+            &destination.retained_raw_bindings_for(raw),
+            budget,
+        )?;
         let (produced, prepaid) = crate::text::emit_retained_roots_in(raw, plan, emission)?;
         if let Some(emission) = emission {
             if prepaid {

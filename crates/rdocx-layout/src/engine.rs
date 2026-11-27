@@ -156,17 +156,15 @@ pub fn document_sections(document: &rdocx_oxml::document::CT_Document) -> Vec<&C
         .collect()
 }
 
-fn join_accepted_layout_paragraphs(prefix: CT_P, paragraph: &CT_P) -> Result<CT_P> {
-    let mut result = paragraph.clone();
-    for (index, run) in prefix.runs.into_iter().enumerate() {
-        if !result.insert_unwrapped_run(index, run) {
-            return Err(LayoutError::Layout(
-                "could not align a joined paragraph's run boundaries".to_owned(),
-            ));
-        }
-    }
-    result.hyperlinks.extend(prefix.hyperlinks);
-    Ok(result)
+#[derive(Clone, Copy)]
+struct JoinedParagraphPart<'a> {
+    paragraph: &'a CT_P,
+    source_node: Option<SourceNodeId>,
+}
+
+struct JoinedParagraphLayout<'a> {
+    parts: Vec<JoinedParagraphPart<'a>>,
+    anchor_ranges: Vec<(Option<SourceNodeId>, std::ops::Range<usize>)>,
 }
 
 /// The section properties that govern each main-story item, index for index.
@@ -811,12 +809,58 @@ impl SourceRegistry {
                 "text box paint owner count mismatch".into(),
             ));
         }
-        for ((drawing, binding), anchor_paint) in block
-            .anchored
-            .iter_mut()
-            .zip(children)
-            .zip(&mut paint.anchors)
-        {
+        self.bind_text_box_anchors(&mut block.anchored, &mut paint.anchors, children)
+    }
+
+    fn bind_joined_text_boxes(
+        &self,
+        block: &mut ParagraphBlock,
+        paint: &mut WordParagraphPaint,
+        joined: &JoinedParagraphLayout<'_>,
+    ) -> Result<()> {
+        if paint.anchors.len() != block.anchored.len() {
+            return Err(LayoutError::Layout(
+                "text box paint owner count mismatch".into(),
+            ));
+        }
+        let mut cursor = 0;
+        for (owner, range) in &joined.anchor_ranges {
+            if range.start != cursor || range.end < range.start || range.end > block.anchored.len()
+            {
+                return Err(LayoutError::Layout(
+                    "joined text box source range mismatch".into(),
+                ));
+            }
+            cursor = range.end;
+            let Some(children) = owner.and_then(|owner| self.text_box_sources.get(&owner)) else {
+                continue;
+            };
+            if children.len() != range.len() {
+                return Err(LayoutError::Layout(
+                    "joined text box source count mismatch".into(),
+                ));
+            }
+            self.bind_text_box_anchors(
+                &mut block.anchored[range.clone()],
+                &mut paint.anchors[range.clone()],
+                children,
+            )?;
+        }
+        if cursor != block.anchored.len() {
+            return Err(LayoutError::Layout(
+                "joined text box source coverage mismatch".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn bind_text_box_anchors(
+        &self,
+        drawings: &mut [block::AnchoredDrawing],
+        paints: &mut [WordAnchorPaint],
+        children: &[TextBoxSourceBinding],
+    ) -> Result<()> {
+        for ((drawing, binding), anchor_paint) in drawings.iter_mut().zip(children).zip(paints) {
             if let block::AnchoredContent::Shape { text, .. } = &mut drawing.content {
                 let WordAnchorPaint::Shape { paragraphs } = anchor_paint else {
                     return Err(LayoutError::Layout(
@@ -5270,7 +5314,7 @@ impl Engine {
         let items = body_layout_items(&input.document.body);
         let item_sections = main_story_item_sections(&items, &final_sect_pr);
 
-        let mut carried: Option<CT_P> = None;
+        let mut carried = Vec::new();
         for (content, sect_pr_for_layout) in items.into_iter().zip(item_sections) {
             match content {
                 // Accepting a deleted or moved-away paragraph mark joins the
@@ -5284,18 +5328,13 @@ impl Engine {
                         && para.bookmark_markers.is_empty() =>
                 {
                     if !accepted_paragraph_is_blank(para) {
-                        carried = Some(match carried.take() {
-                            Some(prefix) => join_accepted_layout_paragraphs(prefix, para)?,
-                            None => para.accepted_view().into_owned(),
+                        carried.push(JoinedParagraphPart {
+                            paragraph: para,
+                            source_node: sources.and_then(|sources| sources.body_id(path[0])),
                         });
                     }
                 }
                 MainStoryLayoutItem::Paragraph(para, path) => {
-                    let joined = carried
-                        .take()
-                        .map(|prefix| join_accepted_layout_paragraphs(prefix, para))
-                        .transpose()?;
-                    let para = joined.as_ref().unwrap_or(para);
                     // Check if this paragraph ends a section (has sect_pr)
                     let para_sect_pr = para.properties.as_ref().and_then(|p| p.sect_pr.as_ref());
                     let geometry = sect_pr_to_geometry(sect_pr_for_layout);
@@ -5309,7 +5348,20 @@ impl Engine {
                     });
                     let allow_singleton_script = singleton_script_body_paragraph(input)
                         .is_some_and(|owner| std::ptr::eq(owner, para));
+                    let mut joined = if carried.is_empty() {
+                        None
+                    } else {
+                        carried.push(JoinedParagraphPart {
+                            paragraph: para,
+                            source_node: source,
+                        });
+                        Some(JoinedParagraphLayout {
+                            parts: std::mem::take(&mut carried),
+                            anchor_ranges: Vec::new(),
+                        })
+                    };
                     let mut block = self.layout_body_paragraph(
+                        joined.as_mut(),
                         para,
                         geometry.body_measure(),
                         styles,
@@ -5322,7 +5374,7 @@ impl Engine {
                         allow_singleton_script,
                     )?;
 
-                    if let (Some(registry), Some(source)) = (sources, source)
+                    if let Some(registry) = sources
                         && let SharedLayoutBlock::Owned {
                             block,
                             semantics: Some(semantics),
@@ -5330,11 +5382,19 @@ impl Engine {
                         } = &mut block
                         && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
                     {
-                        registry.bind_text_boxes(
-                            paragraph,
-                            Arc::make_mut(&mut semantics.paint),
-                            Some(source),
-                        )?;
+                        if let Some(joined) = &joined {
+                            registry.bind_joined_text_boxes(
+                                paragraph,
+                                Arc::make_mut(&mut semantics.paint),
+                                joined,
+                            )?;
+                        } else {
+                            registry.bind_text_boxes(
+                                paragraph,
+                                Arc::make_mut(&mut semantics.paint),
+                                source,
+                            )?;
+                        }
                     }
 
                     if sect_pr_for_layout.text_direction.as_deref() == Some("tbRl") {
@@ -6969,6 +7029,7 @@ impl Engine {
     #[allow(clippy::too_many_arguments)]
     fn layout_body_paragraph(
         &mut self,
+        mut joined: Option<&mut JoinedParagraphLayout<'_>>,
         paragraph: &CT_P,
         content_width: f64,
         styles: &CT_Styles,
@@ -6988,13 +7049,14 @@ impl Engine {
                     .as_ref()
                     .is_some_and(|s| s.navigation_exclusions.contains_key(path))
             });
-        if !paragraph_is_cache_safe(paragraph, styles) || excluded_owner {
+        if joined.is_some() || !paragraph_is_cache_safe(paragraph, styles) || excluded_owner {
             // Traversal-sensitive content can change generated state consumed
             // by later blocks. The conservative boundary is the first such
             // block, after which no retained block is read in this layout.
             self.paragraph_cache_reads_enabled = false;
             let mut reflow_direction = TextDirection::Auto;
             let (block, paint) = layout_paragraph_with_source_and_table(
+                joined.as_deref_mut(),
                 paragraph,
                 content_width,
                 styles,
@@ -7017,7 +7079,7 @@ impl Engine {
                 semantics: Some(ParagraphSemantics {
                     tb_rl_exact_baseline: None,
                     border_group_before: false,
-                    source_node,
+                    source_node: joined.is_none().then_some(source_node),
                     structure_id: block.structure_id,
                     reflow_direction,
                     paint: Arc::new(paint),
@@ -7116,7 +7178,7 @@ impl Engine {
                 semantics: ParagraphSemantics {
                     tb_rl_exact_baseline: None,
                     border_group_before: false,
-                    source_node,
+                    source_node: Some(source_node),
                     structure_id: None,
                     reflow_direction: entry.reflow_direction,
                     paint: Arc::clone(&entry.paint),
@@ -7129,6 +7191,7 @@ impl Engine {
         self.font_manager.begin_paragraph_font_trace();
         let mut reflow_direction = TextDirection::Auto;
         let block_result = layout_paragraph_with_source_and_table(
+            None,
             paragraph,
             content_width,
             styles,
@@ -7184,7 +7247,7 @@ impl Engine {
                 semantics: ParagraphSemantics {
                     tb_rl_exact_baseline: None,
                     border_group_before: false,
-                    source_node,
+                    source_node: Some(source_node),
                     structure_id: None,
                     reflow_direction,
                     paint: Arc::clone(&paint),
@@ -7198,7 +7261,7 @@ impl Engine {
             semantics: Some(ParagraphSemantics {
                 tb_rl_exact_baseline: None,
                 border_group_before: false,
-                source_node,
+                source_node: Some(source_node),
                 structure_id: block.structure_id,
                 reflow_direction,
                 paint,
@@ -8259,8 +8322,9 @@ fn table_semantics(
                                     paint: Arc::clone(&retained.paint),
                                     tb_rl_exact_baseline: None,
                                     border_group_before: retained.border_group_before,
-                                    source_node: sources
-                                        .and_then(|sources| sources.id(story, &source_path)),
+                                    source_node: Some(
+                                        sources.and_then(|sources| sources.id(story, &source_path)),
+                                    ),
                                     structure_id: None,
                                     reflow_direction: retained.reflow_direction,
                                 }),
@@ -11925,12 +11989,14 @@ fn record_table_navigation(
                         crate::table::CellBlock::Paragraph(paragraph),
                         CellBlockSemantics::Paragraph(semantics),
                     ) => {
-                        if let Some((source, original)) = semantics.source_node.and_then(|node| {
-                            sources
-                                .navigation_sources
-                                .get(&node)
-                                .map(|facts| (node, facts))
-                        }) {
+                        if let Some((source, original)) =
+                            semantics.source_node.flatten().and_then(|node| {
+                                sources
+                                    .navigation_sources
+                                    .get(&node)
+                                    .map(|facts| (node, facts))
+                            })
+                        {
                             let mut facts = state
                                 .remove_navigation(source)
                                 .unwrap_or_else(|| original.clone());
@@ -12377,6 +12443,7 @@ pub(crate) fn layout_paragraph_with_grid(
     allow_singleton_script: bool,
 ) -> Result<ParagraphBlock> {
     layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -12410,6 +12477,7 @@ pub(crate) fn layout_paragraph_with_source(
     source_node: Option<SourceNodeId>,
 ) -> Result<ParagraphBlock> {
     layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -12447,6 +12515,7 @@ pub(crate) fn layout_paragraph_with_source_and_direction(
 ) -> Result<(ParagraphBlock, TextDirection, WordParagraphPaint)> {
     let mut direction = TextDirection::Auto;
     let (block, paint) = layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -12486,6 +12555,7 @@ pub(crate) fn layout_paragraph_with_source_in_table(
 ) -> Result<(ParagraphBlock, TextDirection, WordParagraphPaint)> {
     let mut direction = TextDirection::Auto;
     let (block, paint) = layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -12509,6 +12579,7 @@ pub(crate) fn layout_paragraph_with_source_in_table(
 
 #[allow(clippy::too_many_arguments)]
 fn layout_paragraph_with_source_and_table(
+    joined: Option<&mut JoinedParagraphLayout<'_>>,
     para: &CT_P,
     available_width: f64,
     styles: &CT_Styles,
@@ -12842,60 +12913,85 @@ fn layout_paragraph_with_source_and_table(
         }
     }
 
-    // Build hyperlink URL map: run index → URL
-    let mut run_hyperlink_url: std::collections::HashMap<usize, String> =
-        std::collections::HashMap::new();
-    for hl in &para.hyperlinks {
-        if let Some(ref rel_id) = hl.rel_id
-            && let Some(url) = input.hyperlink_urls.get(rel_id)
-        {
-            for run_idx in hl.run_start..hl.run_end {
-                run_hyperlink_url.insert(run_idx, url.clone());
-            }
-        }
-    }
-
-    // Physical typed runs reserve stable field identity before accepted
-    // selection, including deleted and inserted revision owners.
-    let field_indices = source_node
-        .map(|_| {
-            fn collect<'a>(
-                field: &'a rdocx_oxml::text::Field,
-                fields: &mut Vec<&'a rdocx_oxml::text::Field>,
-            ) {
-                fields.push(field);
-                for nested in field.all_nested_fields_in_source_order() {
-                    collect(nested, fields);
+    let singleton = [JoinedParagraphPart {
+        paragraph: para,
+        source_node,
+    }];
+    let parts = joined
+        .as_deref()
+        .map_or(singleton.as_slice(), |joined| joined.parts.as_slice());
+    let receiver_part = parts.len() - 1;
+    let mut part_field_indices = Vec::with_capacity(parts.len());
+    let mut part_hyperlinks = Vec::with_capacity(parts.len());
+    for part in parts {
+        let mut run_hyperlink_url = HashMap::new();
+        for hl in &part.paragraph.hyperlinks {
+            if let Some(rel_id) = &hl.rel_id
+                && let Some(url) = input.hyperlink_urls.get(rel_id)
+            {
+                for run_index in hl.run_start..hl.run_end {
+                    run_hyperlink_url.insert(run_index, url.clone());
                 }
             }
-            let mut fields = Vec::new();
-            for field in para
-                .source_runs()
-                .into_iter()
-                .flat_map(|run| &run.content)
-                .filter_map(|content| match content {
-                    RunContent::Field(field) => Some(field),
-                    _ => None,
-                })
-            {
-                collect(field, &mut fields);
-            }
-            fields
-                .into_iter()
-                .map(std::ptr::from_ref)
-                .zip(0u32..)
-                .collect::<HashMap<_, _>>()
-        })
-        .unwrap_or_default();
+        }
+        let field_indices = part
+            .source_node
+            .map(|_| {
+                fn collect<'a>(
+                    field: &'a rdocx_oxml::text::Field,
+                    fields: &mut Vec<&'a rdocx_oxml::text::Field>,
+                ) {
+                    fields.push(field);
+                    for nested in field.all_nested_fields_in_source_order() {
+                        collect(nested, fields);
+                    }
+                }
+                let mut fields = Vec::new();
+                for field in part
+                    .paragraph
+                    .source_runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|content| match content {
+                        RunContent::Field(field) => Some(field),
+                        _ => None,
+                    })
+                {
+                    collect(field, &mut fields);
+                }
+                fields
+                    .into_iter()
+                    .map(std::ptr::from_ref)
+                    .zip(0u32..)
+                    .collect::<HashMap<_, _>>()
+            })
+            .unwrap_or_default();
+
+        part_field_indices.push(field_indices);
+        part_hyperlinks.push(run_hyperlink_url);
+    }
 
     // Process ordinary and revision-wrapped runs in their preserved order.
-    let mut projection_char_offset = 0usize;
+    let mut projection_char_offsets = vec![0usize; parts.len()];
     let mut equation_cursor = 0usize;
-    let original_runs = project_paragraph_runs(para, input.revision_view);
-    let projected_run_count = original_runs.len();
+    let original_runs = parts
+        .iter()
+        .enumerate()
+        .flat_map(|(part_index, part)| {
+            project_paragraph_runs(part.paragraph, input.revision_view)
+                .into_iter()
+                .enumerate()
+                .map(move |(local_index, run)| (part_index, local_index, run))
+        })
+        .collect::<Vec<_>>();
+    let projected_run_count = original_runs
+        .iter()
+        .filter(|(part, _, _)| *part == receiver_part)
+        .count();
     let mut prepared_runs = Vec::with_capacity(original_runs.len());
     let mut original_indices = Vec::with_capacity(original_runs.len());
-    for projected in &original_runs {
+    for (part_index, _, projected) in &original_runs {
+        let field_indices = &part_field_indices[*part_index];
         let mut indices = Vec::new();
         for (slot, content) in projected.run.content.iter().enumerate() {
             if let RunContent::Field(field) = content {
@@ -12922,11 +13018,11 @@ fn layout_paragraph_with_source_and_table(
         prepared_runs.push(prepared);
         original_indices.push(indices);
     }
-    let mut field_indices = field_indices;
     let projected_runs = original_runs
         .iter()
         .enumerate()
-        .map(|(index, projected)| {
+        .map(|(index, (part_index, _, projected))| {
+            let field_indices = &mut part_field_indices[*part_index];
             let run = prepared_runs[index].as_ref().unwrap_or(projected.run);
             for (slot, source_index) in &original_indices[index] {
                 if let (RunContent::Field(field), Some(source_index)) =
@@ -12941,11 +13037,13 @@ fn layout_paragraph_with_source_and_table(
                     }
                 }
             }
-            ProjectedRun { run, ..*projected }
+            (*part_index, ProjectedRun { run, ..*projected })
         })
         .collect::<Vec<_>>();
     let mut computed_fields = HashMap::new();
-    for projected in &projected_runs {
+    for (part_index, projected) in &projected_runs {
+        let source_node = parts[*part_index].source_node;
+        let field_indices = &part_field_indices[*part_index];
         for content in &projected.run.content {
             if let RunContent::Field(field) = content {
                 let source = source_node
@@ -12965,7 +13063,9 @@ fn layout_paragraph_with_source_and_table(
     }
     let mut stored_caches = Vec::with_capacity(projected_runs.len());
     let mut stored_char_lengths = Vec::with_capacity(projected_runs.len());
-    for projected in &projected_runs {
+    for (part_index, projected) in &projected_runs {
+        let source_node = parts[*part_index].source_node;
+        let field_indices = &part_field_indices[*part_index];
         let cache = if let [RunContent::Field(field)] = projected.run.content.as_slice() {
             let source = source_node
                 .zip(field_indices.get(&std::ptr::from_ref(field)).copied())
@@ -13007,9 +13107,11 @@ fn layout_paragraph_with_source_and_table(
         stored_caches.push(cache);
     }
     let mut expanded = Vec::new();
-    for (index, (projected, cache)) in projected_runs.into_iter().zip(&stored_caches).enumerate() {
-        let start = projection_char_offset;
-        projection_char_offset += stored_char_lengths[index];
+    for (index, ((part_index, projected), cache)) in
+        projected_runs.into_iter().zip(&stored_caches).enumerate()
+    {
+        let start = projection_char_offsets[part_index];
+        projection_char_offsets[part_index] += stored_char_lengths[index];
         if let Some(cache) = cache {
             let mut stored_start = start;
             for (cache_index, stored) in cache.iter().enumerate() {
@@ -13046,13 +13148,18 @@ fn layout_paragraph_with_source_and_table(
         stored_occurrence,
     ) in expanded
     {
+        let (part_index, local_index, _) = original_runs[projected_index];
+        let origin = parts[part_index];
+        let source_node = origin.source_node;
+        let field_indices = &part_field_indices[part_index];
+        let run_hyperlink_url = &part_hyperlinks[part_index];
         let run = projected.run;
-        if first {
+        if first && part_index == receiver_part {
             push_targeted_bookmark_markers(
                 &mut inline_items,
                 &mut multilingual_styles,
                 &current_bookmarks,
-                projected_index,
+                local_index,
                 input,
                 fm,
                 source_node,
@@ -13065,7 +13172,7 @@ fn layout_paragraph_with_source_and_table(
             .or_else(|| {
                 projected
                     .hyperlink_index
-                    .and_then(|index| para.hyperlinks.get(index))
+                    .and_then(|index| origin.paragraph.hyperlinks.get(index))
                     .and_then(|hyperlink| hyperlink.rel_id.as_deref())
                     .and_then(|rel_id| input.hyperlink_urls.get(rel_id).cloned())
             });
@@ -13077,10 +13184,10 @@ fn layout_paragraph_with_source_and_table(
         let toc_entry = toc_paragraph
             && projected
                 .hyperlink_index
-                .and_then(|index| para.hyperlinks.get(index))
+                .and_then(|index| origin.paragraph.hyperlinks.get(index))
                 .or_else(|| {
                     let run_index = projected.ordinary_run_index?;
-                    para.hyperlinks.iter().find(|hyperlink| {
+                    origin.paragraph.hyperlinks.iter().find(|hyperlink| {
                         (hyperlink.run_start..hyperlink.run_end).contains(&run_index)
                     })
                 })
@@ -13110,31 +13217,34 @@ fn layout_paragraph_with_source_and_table(
             singleton_nominal_halfpoints = effective_rpr.sz.map(|size| size.0);
         }
 
-        push_equations_before_order(
-            para,
-            projected.boundary,
-            projected.raw_order,
-            &mut equation_cursor,
-            &mut inline_items,
-            fm,
-            effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0),
-            resolve_run_color(&effective_rpr, input.theme.as_ref(), automatic_color),
-            available_width,
-            input.math_properties.as_ref(),
-            diagnostics,
-        )?;
+        if part_index == receiver_part {
+            push_equations_before_order(
+                para,
+                projected.boundary,
+                projected.raw_order,
+                &mut equation_cursor,
+                &mut inline_items,
+                fm,
+                effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0),
+                resolve_run_color(&effective_rpr, input.theme.as_ref(), automatic_color),
+                available_width,
+                input.math_properties.as_ref(),
+                diagnostics,
+            )?;
+        }
 
         // A ruby annotation owns its base runs, so the span is laid out once
         // at its first run and the rest of the span is skipped rather than
         // painted a second time on the ordinary run path.
         if let Some(run_index) = projected.ordinary_run_index
-            && let Some(ruby) = para
+            && let Some(ruby) = origin
+                .paragraph
                 .rubies
                 .iter()
                 .find(|ruby| ruby.base_range().contains(&run_index))
         {
             if ruby.base_start == run_index
-                && let Some(base_runs) = para.runs.get(ruby.base_range())
+                && let Some(base_runs) = origin.paragraph.runs.get(ruby.base_range())
                 && let Some(item) = ruby_inline_item(
                     ruby,
                     base_runs,
@@ -13216,12 +13326,12 @@ fn layout_paragraph_with_source_and_table(
         if stored_cache && first {
             let owner_run = prepared_runs[projected_index]
                 .as_ref()
-                .unwrap_or(original_runs[projected_index].run);
+                .unwrap_or(original_runs[projected_index].2.run);
             if let [RunContent::Field(field)] = owner_run.content.as_slice() {
                 push_sequence_context_markers(
                     field,
                     input.sequence_snapshot.as_deref().zip(source_node),
-                    &field_indices,
+                    field_indices,
                     font_id,
                     &mut inline_items,
                     &mut multilingual_styles,
@@ -13566,7 +13676,7 @@ fn layout_paragraph_with_source_and_table(
                     push_sequence_context_markers(
                         field,
                         input.sequence_snapshot.as_deref().zip(source_node),
-                        &field_indices,
+                        field_indices,
                         font_id,
                         &mut inline_items,
                         &mut multilingual_styles,
@@ -14367,16 +14477,42 @@ fn layout_paragraph_with_source_and_table(
     result.heading_text = heading_level.map(|_| heading_text);
     result.change_bar = change_bar_color(para, input);
     result.list = list_num_id.map(|num_id| (num_id, list_ilvl.min(8) as u8));
-    let (anchored, anchors) = collect_anchored_drawings(
-        para,
-        styles,
-        input,
-        media,
-        fm,
-        num_state,
-        diagnostics,
-        source_node,
-    )?;
+    let mut ranges = Vec::new();
+    let (anchored, anchors) = if joined.is_some() {
+        let mut anchored = Vec::new();
+        let mut anchors = Vec::new();
+        for part in parts {
+            let start = anchored.len();
+            let (part_drawings, part_paints) = collect_anchored_drawings(
+                part.paragraph,
+                styles,
+                input,
+                media,
+                fm,
+                num_state,
+                diagnostics,
+                part.source_node,
+            )?;
+            anchored.extend(part_drawings);
+            anchors.extend(part_paints);
+            ranges.push((part.source_node, start..anchored.len()));
+        }
+        (anchored, anchors)
+    } else {
+        collect_anchored_drawings(
+            para,
+            styles,
+            input,
+            media,
+            fm,
+            num_state,
+            diagnostics,
+            source_node,
+        )?
+    };
+    if let Some(receiver) = joined {
+        receiver.anchor_ranges = ranges;
+    }
     result.anchored = anchored;
     paint.anchors = anchors;
     // `inline_items` is finished with here and would otherwise be dropped, so
@@ -30359,6 +30495,312 @@ mod tests {
     }
 
     #[test]
+    fn fx395_ordinary_accepted_join_keeps_each_glyphs_original_paragraph_source() {
+        let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>P</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:rPr><w:strike/></w:rPr><w:t>Q</w:t></w:r></w:p></w:body></w:document>"#;
+        let document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();
+        assert!(document.body.accepted_paragraph_joins_next(0));
+        let paragraphs = document.body.paragraphs().collect::<Vec<_>>();
+        assert_eq!(
+            paragraphs
+                .iter()
+                .map(|p| p.accepted_text())
+                .collect::<Vec<_>>(),
+            ["PZ", "Q"]
+        );
+        assert!(
+            paragraphs
+                .iter()
+                .flat_map(|p| p.source_runs())
+                .flat_map(|run| &run.content)
+                .all(|item| !matches!(item, RunContent::Field(_)))
+        );
+        let before = document.clone();
+        let bytes = document.to_xml().unwrap();
+        let mut input = make_input_with_text("");
+        input.document = document;
+        let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let glyphs = output
+            .layout
+            .pages
+            .iter()
+            .flat_map(|page| compatibility_page_elements(page))
+            .filter_map(|element| match element {
+                PositionedElement::Text(run) => Some(run),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            glyphs
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<String>(),
+            "PZQ"
+        );
+        for (label, body, start, end) in [("P", 0, 0, 1), ("Z", 0, 1, 2), ("Q", 1, 0, 1)] {
+            let run = glyphs
+                .iter()
+                .find(|run| run.text == label)
+                .expect("separate ordinary glyph formatting");
+            let source = run.source.expect("ordinary glyph is sourced");
+            let path = output.source_node(source.node);
+            assert!(
+                matches!(path, Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body]),
+                "ordinary {label}: node={:?} path={path:?} chars={}..{} expected_body={body}",
+                source.node,
+                source.char_start,
+                source.char_end
+            );
+            assert_eq!(
+                (source.char_start, source.char_end),
+                (start, end),
+                "ordinary {label}: path={path:?}"
+            );
+        }
+        assert_eq!(input.document, before);
+        assert_eq!(input.document.to_xml().unwrap(), bytes);
+        eprintln!("F395_ORDINARY_JOIN real noField PZ/Q source/body/scalar/noMutation qualified");
+    }
+
+    #[test]
+    fn fx395_nested_fields_keep_computation_marks_drawing_and_join_source_axes() {
+        use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+        let png = vec![
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 8, 29, 99, 96, 96, 96,
+            248, 15, 0, 1, 4, 1, 0, 30, 115, 156, 64, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let mut image = CT_R::new("");
+        image.content = vec![RunContent::Drawing(CT_Drawing {
+            inline: Some(CT_Inline::new("rIdF395Image", 127_000, 127_000)),
+            anchor: None,
+        })];
+        let mut image_xml = Vec::new();
+        image
+            .to_xml(&mut quick_xml::Writer::new(&mut image_xml))
+            .unwrap();
+        let image_xml = String::from_utf8(image_xml).unwrap();
+        for owner in ["sdt", "ins", "moveTo"] {
+            for joined in [false, true] {
+                for computed in [false, true] {
+                    let instruction = if computed { "PAGE" } else { "DATE" };
+                    let field = format!(
+                        r#"<w:fldSimple w:instr="{instruction}"><w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>!</w:t></w:r><w:hyperlink r:id="rIdF395Link"><w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>x</w:t></w:r></w:hyperlink></w:fldSimple>"#
+                    );
+                    let nested = if owner == "sdt" {
+                        format!("<w:sdt><w:sdtContent>{field}</w:sdtContent></w:sdt>")
+                    } else {
+                        format!(r#"<w:{owner} w:id="8" w:author="Ada">{field}</w:{owner}>"#)
+                    };
+                    let deleted_mark = if joined {
+                        r#"<w:del w:id="9" w:author="Ada"/>"#
+                    } else {
+                        ""
+                    };
+                    let xml = format!(
+                        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body><w:p><w:pPr><w:rPr><w:b/><w:i/>{deleted_mark}</w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>P</w:t></w:r>{nested}{image_xml}<w:r><w:rPr><w:i/></w:rPr><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:rPr><w:strike/></w:rPr><w:t>Q</w:t></w:r></w:p></w:body></w:document>"#
+                    );
+                    let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+                    assert_eq!(document.body.accepted_paragraph_joins_next(0), joined);
+                    let paragraph = document.body.paragraphs().next().unwrap();
+                    let paths = paragraph.accepted_run_paths();
+                    let physical = paths
+                        .iter()
+                        .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                        .collect::<Vec<_>>();
+                    let before = document.clone();
+                    let bytes = document.to_xml().unwrap();
+                    for preserve in [false, true] {
+                        let (view, boundaries) = if preserve {
+                            paragraph.accepted_view_with_field_owners()
+                        } else {
+                            (paragraph.accepted_view(), Vec::new())
+                        };
+                        let shape = view
+                            .runs
+                            .iter()
+                            .map(|run| {
+                                if run
+                                    .content
+                                    .iter()
+                                    .any(|item| matches!(item, RunContent::Field(_)))
+                                {
+                                    format!("Field({})", run.text())
+                                } else if run
+                                    .content
+                                    .iter()
+                                    .any(|item| matches!(item, RunContent::Drawing(_)))
+                                {
+                                    "Drawing".to_owned()
+                                } else {
+                                    run.text()
+                                }
+                            })
+                            .collect::<Vec<_>>();
+                        eprintln!(
+                            "F395_LAYOUT_SHAPE owner={owner} joined={joined} computed={computed} preserve={preserve} shape={shape:?} links={:?} boundaries={boundaries:?}",
+                            view.hyperlinks
+                        );
+                        assert_eq!(shape, ["P", "!", "x", "Drawing", "Z"]);
+                        assert_eq!(view.runs.iter().map(CT_R::text).collect::<String>(), "P!xZ");
+                        assert_eq!(view.hyperlinks.len(), 1);
+                        assert_eq!(view.hyperlinks[0].rel_id.as_deref(), Some("rIdF395Link"));
+                        assert_eq!(
+                            (view.hyperlinks[0].run_start, view.hyperlinks[0].run_end),
+                            (2, 3)
+                        );
+                    }
+                    let mut input = make_input_with_text("");
+                    input.document = document;
+                    let defaults = input
+                        .styles
+                        .doc_defaults
+                        .get_or_insert_with(Default::default)
+                        .rpr
+                        .get_or_insert_with(Default::default);
+                    defaults.bold = Some(true);
+                    defaults.italic = Some(true);
+                    input.images.insert(
+                        "rIdF395Image".to_owned(),
+                        ImageData {
+                            data: png.clone().into(),
+                            content_type: "image/png".into(),
+                        },
+                    );
+                    input.hyperlink_urls.insert(
+                        "rIdF395Link".to_owned(),
+                        "https://example.invalid/layout".into(),
+                    );
+                    let output =
+                        crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                    let elements = output
+                        .layout
+                        .pages
+                        .iter()
+                        .flat_map(|page| compatibility_page_elements(page))
+                        .collect::<Vec<_>>();
+                    let visible = elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run) => Some(run.text.as_str()),
+                            PositionedElement::MultilingualText(run) => {
+                                Some(run.logical_text.as_str())
+                            }
+                            _ => None,
+                        })
+                        .collect::<String>();
+                    let expected = if computed { "P1ZQ" } else { "P!xZQ" };
+                    assert_eq!(
+                        visible, expected,
+                        "owner={owner} joined={joined} computed={computed}"
+                    );
+                    let images = elements
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(at, element)| match element {
+                            PositionedElement::Image {
+                                data, content_type, ..
+                            } => Some((at, data, content_type)),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    assert_eq!(images.len(), 1);
+                    assert_eq!(images[0].1.as_ref(), png.as_slice());
+                    assert_eq!(images[0].2, "image/png");
+                    let image_at = images[0].0;
+                    let before_image = elements[..image_at]
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run) => Some(run.text.as_str()),
+                            _ => None,
+                        })
+                        .collect::<String>();
+                    let after_image = elements[image_at + 1..]
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run) => Some(run.text.as_str()),
+                            _ => None,
+                        })
+                        .collect::<String>();
+                    assert_eq!(before_image, if computed { "P1" } else { "P!x" });
+                    assert_eq!(after_image, "ZQ");
+                    let prefix = elements
+                        .iter()
+                        .find_map(|element| match element {
+                            PositionedElement::Text(run) if run.text == "P" => Some(run),
+                            _ => None,
+                        })
+                        .expect("actual inherited bold/italic prefix");
+                    assert!(
+                        prefix.bold && prefix.italic,
+                        "real defaults must reach ordinary text"
+                    );
+                    let child_runs = elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run)
+                                if (computed && run.text == "1")
+                                    || (!computed
+                                        && (run.text.contains('!') || run.text == "x")) =>
+                            {
+                                Some(run)
+                            }
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    assert!(!child_runs.is_empty(), "actual selected field glyphs");
+                    for run in child_runs {
+                        assert!(
+                            !run.bold && !run.italic,
+                            "explicit child false must clear real inherited marks: {run:?}"
+                        );
+                    }
+                    for (label, body, start, end) in [("Z", 0, 3, 4), ("Q", 1, 0, 1)] {
+                        let run = elements
+                            .iter()
+                            .find_map(|element| match element {
+                                PositionedElement::Text(run) if run.text == label => Some(run),
+                                _ => None,
+                            })
+                            .expect("distinct ordinary suffix glyph");
+                        let source = run.source.expect("ordinary suffix retains source");
+                        assert_eq!(
+                            (source.char_start, source.char_end),
+                            (start, end),
+                            "{owner}/{joined}/{computed}/{label}"
+                        );
+                        let source_path = output.source_node(source.node);
+                        if !matches!(source_path, Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body])
+                        {
+                            eprintln!(
+                                "F395_SOURCE_NODE owner={owner} joined={joined} computed={computed} label={label} node={:?} path={source_path:?} chars={}..{} expected_body={body}",
+                                source.node, source.char_start, source.char_end
+                            );
+                        }
+                        assert!(
+                            matches!(source_path, Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body]),
+                            "{owner}/{joined}/{computed}/{label}"
+                        );
+                    }
+                    assert_eq!(input.document, before);
+                    assert_eq!(input.document.to_xml().unwrap(), bytes);
+                    let current = input.document.body.paragraphs().next().unwrap();
+                    assert_eq!(current.accepted_run_paths(), paths);
+                    assert_eq!(
+                        paths
+                            .iter()
+                            .map(|path| current.accepted_run(path).unwrap().clone())
+                            .collect::<Vec<_>>(),
+                        physical
+                    );
+                    eprintln!(
+                        "F395_LAYOUT owner={owner} joined={joined} computed={computed} selected-value/marks/drawing/source/physical/noMutation qualified"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn field_projection_ownership_disambiguates_repeated_literal_ranges() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>DATE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>a</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("complex field parses");
@@ -40554,5 +40996,405 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn fx395_joined_fields_keep_locked_and_current_child_parent_authority() {
+        use rdocx_oxml::content_control::SdtContent;
+        let cases = [
+            ("sdt", "computed", "PAGE", false, "old", "1"),
+            ("ins", "locked", "PAGE", true, "old", "old"),
+            ("ins", "child-scalar", "DATE", false, "new", "new"),
+            ("sdt", "child-typed", "DATE", false, "typed", "typed"),
+            (
+                "sdt",
+                "child-typed-unrefreshed",
+                "DATE",
+                false,
+                "typed",
+                "typed",
+            ),
+            ("sdt", "parent-scalar", "DATE", false, "parent", "parent"),
+            ("ins", "parent-clear", "DATE", false, "", ""),
+        ];
+        let mut completed = 0;
+        for (owner, state, child_instruction, locked, stored, displayed) in cases {
+            for joined in [false, true] {
+                let lock = if locked { r#" w:fldLock="true""# } else { "" };
+                let field = format!(
+                    r#"<w:fldSimple w:instr="DATE"{lock}><w:fldSimple w:instr="{child_instruction}"><w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>old</w:t></w:r></w:fldSimple></w:fldSimple>"#
+                );
+                let content = if owner == "sdt" {
+                    format!("<w:sdt><w:sdtContent>{field}</w:sdtContent></w:sdt>")
+                } else {
+                    format!(r#"<w:ins w:id="7" w:author="Ada">{field}</w:ins>"#)
+                };
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="9" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>P</w:t></w:r>{content}<w:r><w:rPr><w:i/></w:rPr><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:rPr><w:strike/></w:rPr><w:t>Q</w:t></w:r></w:p></w:body></w:document>"#
+                );
+                let xml = if joined {
+                    xml
+                } else {
+                    xml.replace(
+                        r#"<w:pPr><w:rPr><w:del w:id="9" w:author="Ada"/></w:rPr></w:pPr>"#,
+                        "",
+                    )
+                };
+                let mut input = make_input_with_text("");
+                input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+                assert_eq!(input.document.body.accepted_paragraph_joins_next(0), joined);
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
+                    panic!("actual original paragraph");
+                };
+                let run = if owner == "sdt" {
+                    let SdtContent::Run(run) = &mut paragraph.content_controls[0].3.content[0]
+                    else {
+                        panic!("actual inline SDT Field carrier");
+                    };
+                    run
+                } else {
+                    &mut paragraph.revisions[0]
+                        .2
+                        .physical_content_paragraph_mut()
+                        .unwrap()
+                        .unwrap()
+                        .runs[0]
+                };
+                let RunContent::Field(parent) = &mut run.content[0] else {
+                    panic!("actual original outer Field");
+                };
+                assert_eq!(parent.cached_fields_in_source_order().len(), 1);
+                assert_eq!(parent.cached_result, "old");
+                assert_eq!(parent.effective_display(), "old");
+                let ordered_before = parent.stored_ordered_result().is_some();
+                let cache_before = parent.cached_result_runs().is_some();
+                match state {
+                    "child-scalar" => {
+                        parent.cached_field_mut(0).unwrap().cached_result = "new".into()
+                    }
+                    "child-typed" | "child-typed-unrefreshed" => {
+                        let mut current = CT_R::new("typed");
+                        current.properties = Some(CT_RPr {
+                            bold: Some(false),
+                            italic: Some(true),
+                            ..Default::default()
+                        });
+                        parent
+                            .cached_field_mut(0)
+                            .unwrap()
+                            .set_cached_runs(vec![current])
+                            .unwrap();
+                    }
+                    "parent-scalar" => parent.cached_result = "parent".into(),
+                    "parent-clear" => parent.cached_result.clear(),
+                    _ => {}
+                }
+                if matches!(state, "child-typed" | "child-typed-unrefreshed") {
+                    assert_eq!(
+                        parent.cached_result, "old",
+                        "child edit does not refresh parent scalar"
+                    );
+                    assert_eq!(
+                        parent.cached_fields_in_source_order()[0].effective_display(),
+                        "typed"
+                    );
+                    assert!(
+                        parent.cached_result_runs().is_none(),
+                        "stale parent scalar cannot expose current typed cache"
+                    );
+                    eprintln!(
+                        "F395_CACHE_PROJECTION state={state} ownerProjection={}",
+                        parent.cached_result_owner_projection().unwrap().is_some()
+                    );
+                    if state == "child-typed" {
+                        parent.refresh_cached_field_projection();
+                        assert_eq!(parent.cached_result, "typed");
+                        assert!(
+                            parent.cached_result_runs().is_some(),
+                            "refreshed parent scalar admits actual current typed child graph"
+                        );
+                    }
+                }
+                eprintln!(
+                    "F395_CACHE joined={joined} state={state} orderedBefore={ordered_before} cacheBefore={cache_before} scalar={:?} display={:?} orderedNow={} cacheNow={} children={}",
+                    parent.cached_result,
+                    parent.effective_display(),
+                    parent.stored_ordered_result().is_some(),
+                    parent.cached_result_runs().is_some(),
+                    parent.cached_fields_in_source_order().len()
+                );
+                assert_eq!(
+                    parent.effective_display(),
+                    stored,
+                    "current source premise {state}"
+                );
+                let before = input.document.clone();
+                let bytes = input.document.to_xml().unwrap();
+                let paragraph = input.document.body.paragraphs().next().unwrap();
+                let paths = paragraph.accepted_run_paths();
+                let physical = paths
+                    .iter()
+                    .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                    .collect::<Vec<_>>();
+                let context_snapshot = evaluate_sequence_fields(&input).unwrap();
+                let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                let elements = output
+                    .layout
+                    .pages
+                    .iter()
+                    .flat_map(|page| compatibility_page_elements(page))
+                    .collect::<Vec<_>>();
+                let glyphs = elements
+                    .iter()
+                    .filter_map(|item| match item {
+                        PositionedElement::Text(run) => Some(run),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    glyphs
+                        .iter()
+                        .map(|run| run.text.as_str())
+                        .collect::<String>(),
+                    format!("P{displayed}ZQ"),
+                    "{state}"
+                );
+                for (label, body, start, end) in [
+                    ("P", 0, 0, 1),
+                    (
+                        "Z",
+                        0,
+                        1 + stored.chars().count(),
+                        2 + stored.chars().count(),
+                    ),
+                    ("Q", 1, 0, 1),
+                ] {
+                    let glyph = glyphs.iter().find(|glyph| glyph.text == label).unwrap();
+                    let source = glyph.source.expect("ordinary original source");
+                    assert_eq!(
+                        (source.char_start as usize, source.char_end as usize),
+                        (start, end),
+                        "{state}/{label}"
+                    );
+                    assert!(
+                        matches!(output.source_node(source.node), Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body])
+                    );
+                }
+                if !displayed.is_empty() {
+                    let field_glyph = glyphs
+                        .iter()
+                        .find(|glyph| glyph.text == displayed)
+                        .expect("actual current Field display");
+                    assert!(
+                        field_glyph.source.is_none(),
+                        "generated/stored Field text is not ordinary source text"
+                    );
+                    let source = field_glyph.field_source.expect("actual Field source");
+                    assert!(
+                        matches!(output.source_node(source.node), Some(WordSourcePath { story: WordStory::Document, children }) if children == &[0])
+                    );
+                    if matches!(state, "computed" | "locked" | "child-typed") {
+                        assert_eq!(source.index, 1, "actual nested cached child preorder");
+                        let context_path = output.source_node(source.node).unwrap();
+                        let context_source = FieldSource {
+                            node: context_snapshot.source_id(context_path).unwrap(),
+                            index: source.index,
+                        };
+                        let context = context_snapshot
+                            .source_field_context(context_source)
+                            .unwrap();
+                        assert_eq!((context.1, context.2), (locked, true));
+                    }
+                    if state == "child-typed-unrefreshed" {
+                        assert_eq!(
+                            source.index, 0,
+                            "actual outer scalar fallback, independently qualified by rejected cache projection"
+                        );
+                        assert!(
+                            !field_glyph.italic,
+                            "scalar fallback does not borrow rejected child properties"
+                        );
+                    }
+                    if state == "computed" {
+                        assert_eq!(field_glyph.field_kind, Some(FieldKind::Page));
+                    }
+                    if state == "locked" {
+                        assert!(field_glyph.field_kind.is_none());
+                    }
+                    if state == "child-typed" {
+                        assert!(!field_glyph.bold && field_glyph.italic);
+                    }
+                }
+                assert_eq!(input.document, before);
+                assert_eq!(input.document.to_xml().unwrap(), bytes);
+                let paragraph = input.document.body.paragraphs().next().unwrap();
+                assert_eq!(paragraph.accepted_run_paths(), paths);
+                assert_eq!(
+                    paths
+                        .iter()
+                        .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                        .collect::<Vec<_>>(),
+                    physical
+                );
+                completed += 1;
+                eprintln!(
+                    "F395_CURRENT joined={joined} owner={owner} state={state} displayed={displayed:?} source/Field/lock/current/physical/noMutation qualified"
+                );
+            }
+        }
+        assert_eq!(completed, 14);
+    }
+
+    #[test]
+    fn fx395_joined_drawing_textbox_origins_keep_receiver_navigation_and_fragments() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:rPr><w:del w:id="2" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:i/></w:rPr><w:t>B</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="7" w:name="here"/><w:r><w:rPr><w:strike/></w:rPr><w:t>C</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p><w:p><w:fldSimple w:instr="PAGEREF here"><w:r><w:t>9</w:t></w:r></w:fldSimple><w:r><w:t>N</w:t></w:r></w:p></w:body></w:document>"#.to_owned();
+        // Same normally parsed WPS shape route as issue424_drawing_furniture_input.
+        let mut xml = xml.replace("<w:document ", "<w:document xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" ");
+        for (id, host, label) in [(1, "A", "box-a"), (3, "C", "box-c")] {
+            let anchor = format!(
+                r#"<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2540000" cy="508000"/><wp:wrapSquare wrapText="bothSides"/><wp:docPr id="{id}" name="joined textbox"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>{label}</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
+            );
+            let opening = format!("<w:t>{host}</w:t></w:r>");
+            assert_eq!(xml.matches(&opening).count(), 1);
+            xml = xml.replacen(&opening, &format!("{opening}{anchor}"), 1);
+        }
+        let mut input = make_input_with_text("");
+        input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input
+            .story_part_names
+            .insert(WordStory::Document, "/word/document.xml".into());
+        for (body, label) in [(0, "box-a"), (2, "box-c")] {
+            let BodyContent::Paragraph(paragraph) = input.document.body.content[body].as_ref()
+            else {
+                panic!("actual original paragraph")
+            };
+            assert_eq!(paragraph.runs.len(), 2);
+            let [RunContent::Drawing(drawing)] = paragraph.runs[1].content.as_slice() else {
+                panic!("normally parsed drawing")
+            };
+            let anchor = drawing.anchor.as_ref().expect("real parsed anchor");
+            assert!(anchor.raw_xml.is_some());
+            assert!(!anchor.behind_doc);
+            let shape = anchor.shape.as_ref().expect("actual parsed WPS shape");
+            assert!(shape.text.is_empty(), "parsed block body is authoritative");
+            let body = shape
+                .text_body
+                .as_ref()
+                .expect("actual parsed textbox body");
+            assert_eq!(body.paragraphs().map(CT_P::text).collect::<String>(), label);
+        }
+        assert!(input.document.body.accepted_paragraph_joins_next(0));
+        assert!(input.document.body.accepted_paragraph_joins_next(1));
+        assert!(!input.document.body.accepted_paragraph_joins_next(2));
+        assert!(document_has_wrapping_drawing(&input));
+        let before = input.document.clone();
+        let bytes = input.document.to_xml().unwrap();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let (cold, sources) = engine.layout_with_provenance(&input).unwrap();
+        assert!(engine.last_body_fragments[0].is_empty());
+        assert!(engine.last_body_fragments[1].is_empty());
+        assert!(!engine.last_body_fragments[2].is_empty());
+        assert!(!engine.last_body_fragments[3].is_empty());
+        let receiver = SourceNodeId::new(
+            (sources
+                .iter()
+                .position(|path| path.story == WordStory::Document && path.children == [2])
+                .unwrap()
+                + 1) as u32,
+        )
+        .unwrap();
+        let following = SourceNodeId::new(
+            (sources
+                .iter()
+                .position(|path| path.story == WordStory::Document && path.children == [3])
+                .unwrap()
+                + 1) as u32,
+        )
+        .unwrap();
+        assert_eq!(
+            engine.navigation_by_source.get(&receiver).unwrap().text,
+            "C"
+        );
+        assert_eq!(
+            engine.navigation_by_source.get(&following).unwrap().text,
+            "9N"
+        );
+        let mut observations = Vec::new();
+        for page in &cold.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let PositionedElement::Text(run) = element {
+                    observations.push(run.clone());
+                }
+            });
+        }
+        for (label, body) in [("A", 0), ("B", 1), ("C", 2)] {
+            let run = observations.iter().find(|run| run.text == label).unwrap();
+            let source = run.source.unwrap();
+            assert_eq!((source.char_start, source.char_end), (0, 1));
+            assert_eq!(
+                sources[source.node.get() as usize - 1],
+                WordSourcePath {
+                    story: WordStory::Document,
+                    children: vec![body]
+                }
+            );
+        }
+        for run in &observations {
+            eprintln!(
+                "F395_TEXTBOX_OBSERVATION text={:?} source={:?} path={:?}",
+                run.text,
+                run.source,
+                run.source
+                    .and_then(|source| sources.get(source.node.get() as usize - 1))
+            );
+        }
+        for (label, body) in [("box-a", 0), ("box-c", 2)] {
+            let owned = observations.iter().filter_map(|run| {
+                let source = run.source?;
+                let path = &sources[source.node.get() as usize - 1];
+                matches!(&path.story, WordStory::TextBox { owner_children, .. } if owner_children == &[body, 1, 0]).then_some((run, source, path))
+            }).collect::<Vec<_>>();
+            assert!(
+                !owned.is_empty(),
+                "actual original textbox owner {body} must paint"
+            );
+            let mut next = 0;
+            let mut text = String::new();
+            for (run, source, path) in owned {
+                assert_eq!(path.children, [0], "actual sole textbox paragraph");
+                assert_eq!(
+                    source.char_start, next,
+                    "contiguous original textbox scalar coverage"
+                );
+                assert_eq!(
+                    source.char_end - source.char_start,
+                    run.text.chars().count() as u32
+                );
+                next = source.char_end;
+                text.push_str(&run.text);
+            }
+            assert_eq!(text, label, "complete source-owned textbox glyph aggregate");
+            assert_eq!(
+                next as usize,
+                label.chars().count(),
+                "complete original scalar extent"
+            );
+        }
+        let (warm, warm_sources) = engine.layout_with_provenance(&input).unwrap();
+        let (fresh, fresh_sources) = Engine::new_deterministic()
+            .unwrap()
+            .layout_with_provenance(&input)
+            .unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        assert_layout_results_equal(&warm, &fresh);
+        assert_eq!(sources, warm_sources);
+        assert_eq!(warm_sources, fresh_sources);
+        assert_eq!(input.document, before);
+        assert_eq!(input.document.to_xml().unwrap(), bytes);
+        eprintln!(
+            "F395_JOINED_DRAWING actualA/B/C/textboxorigins/receiverNavigation/fragments/wrap/warmFresh/noMutation qualified"
+        );
     }
 }

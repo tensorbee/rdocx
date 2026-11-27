@@ -1443,11 +1443,19 @@ impl CT_Revision {
         &self,
         writer: &mut quick_xml::Writer<W>,
         role: crate::text::XmlWriteRole,
-        _source_context: Option<&[(&str, &str)]>,
+        source_context: Option<&[(&str, &str)]>,
         work: &mut crate::text::WordOperationWork,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> crate::Result<()> {
         if role == crate::text::XmlWriteRole::Source {
+            let emitted = crate::text::emitted_bindings();
+            let destination =
+                emitted.source_destination_bindings_for(&self.raw_xml, source_context);
+            crate::text::check_raw_namespace_meaning(
+                &self.raw_xml,
+                &crate::text::field_scope_bindings(&self.parse_word_prefixes),
+                &destination,
+            )?;
             let _transport = work.retained_revision_transport(&self.raw_xml)?;
             let map = if work.template_word_capture().is_some() {
                 self.read_context_for(work)
@@ -1462,7 +1470,7 @@ impl CT_Revision {
             Ok(())
         } else {
             let destination = crate::text::emitted_bindings();
-            let bindings = destination.bindings_for(&self.raw_xml);
+            let bindings = destination.retained_raw_bindings_for(&self.raw_xml);
             let budget =
                 crate::text::retained_owner_work(self.raw_xml.len(), &self.parse_word_prefixes, 0)?;
             let plan = crate::text::retained_root_plan(
@@ -1516,7 +1524,7 @@ impl CT_Revision {
         }
 
         let destination = crate::text::emitted_bindings();
-        let mut bindings = destination.bindings_for(&self.raw_xml);
+        let mut bindings = destination.retained_raw_bindings_for(&self.raw_xml);
         if let Some(namespace) = foreign_word_namespace {
             bindings.retain(|(prefix, _)| *prefix != "w");
             bindings.push(("w", namespace));
@@ -2325,6 +2333,7 @@ fn parse_content(
                                 &prefixes,
                                 &owner_bindings,
                                 Some(&start),
+                                None,
                             )?,
                         )),
                         nested_revisions,

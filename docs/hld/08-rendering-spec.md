@@ -2149,6 +2149,20 @@ Revision-free inputs stay borrowed. Revision source registration, snapshot
 derivation and layout share the prepared owner. The caller's raw XML remains
 authoritative and unchanged.
 
+Accepted paragraph-mark joins carry the original paragraphs' selected typed
+runs into one shaping flow. Each part retains its real paragraph node,
+node-local Field indices and Unicode-scalar source counter. Field computation,
+current cache authority, locks and ordinary normalization follow the same path
+as unjoined paragraphs, before stored results expand for shaping. The receiving
+paragraph supplies paragraph properties, geometry, numbering and navigation.
+Its equations and bookmarks use its own local run boundaries. Hyperlink lookup
+and drawing ownership use each original part, including the actual child textbox
+bindings. The receiving body-fragment placement does not relabel prefix glyphs.
+Joined multi-owner blocks bypass the one-source paragraph cache and preserve
+per-item text, Field, note and reflow sources through painting. Ordinary cache
+keys and source rebinding remain unchanged. Exporter-flattened run indices are
+not physical source or Field identities.
+
 `LayoutInput::revision_view` selects the accepted or tracked projection before
 Word text shaping. One ordered projection combines ordinary runs and typed
 revision wrappers at their preserved boundaries, including nested wrappers and

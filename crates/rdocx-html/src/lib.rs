@@ -447,6 +447,79 @@ mod tests {
     }
 
     #[test]
+    fn fx395_simple_field_inner_link_reaches_real_html_and_markdown_consumers() {
+        use rdocx_oxml::text::{FieldForm, RunContent};
+        let mut failures = Vec::new();
+        let mut reached = 0;
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for (mapping, url) in [
+                ("safe", Some("https://example.invalid/")),
+                ("missing", None),
+                ("unsafe", Some("javascript:alert(1)")),
+            ] {
+                let result = r#"<w:del w:id="40" w:author="Prior"><w:r><w:delText>gone</w:delText></w:r></w:del><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rId1" w:tooltip="tip"><w:r><w:t>x</w:t></w:r></w:hyperlink>"#;
+                let field = if form == FieldForm::Simple {
+                    format!(r#"<w:fldSimple w:instr=" PAGE ">{result}</w:fldSimple>"#)
+                } else {
+                    format!(
+                        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                    )
+                };
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p>{field}</w:p></w:body></w:document>"#
+                );
+                let mut input = simple_input("");
+                input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                if let Some(url) = url {
+                    input
+                        .hyperlink_urls
+                        .insert("rId1".to_owned(), url.to_owned());
+                }
+                let paragraph = input.document.body.paragraphs().next().unwrap();
+                let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
+                    panic!("{form:?}/{mapping}: actual parsed Field")
+                };
+                assert_eq!(field.form(), form);
+                assert!(field.source_replacement().unwrap().is_some());
+                assert_eq!(field.effective_display(), "!x");
+                let owner = field
+                    .cached_result_owner_projection()
+                    .unwrap()
+                    .expect("actual admitted source owner");
+                let selected = owner.accepted_view();
+                assert_eq!(selected.hyperlinks.len(), 1);
+                assert_eq!(selected.hyperlinks[0].rel_id.as_deref(), Some("rId1"));
+                assert!(crate::emitter::prepare_field_display(field).is_some());
+                let before = input.document.clone();
+                let html = to_html_fragment(&input, &HtmlOptions::default());
+                let markdown = to_markdown(&input);
+                let expected_html = if mapping == "safe" {
+                    "<p>!<a href=\"https://example.invalid/\">x</a></p>\n"
+                } else {
+                    "<p>!x</p>\n"
+                };
+                let expected_markdown = if mapping == "safe" {
+                    "\\![x](https://example.invalid/)\n\n"
+                } else {
+                    "!x\n\n"
+                };
+                if html != expected_html {
+                    failures.push(format!(
+                        "{form:?}/{mapping} HTML: expected {expected_html:?}, got {html:?}"
+                    ));
+                }
+                if markdown != expected_markdown {
+                    failures.push(format!("{form:?}/{mapping} Markdown: expected {expected_markdown:?}, got {markdown:?}"));
+                }
+                assert_eq!(input.document, before);
+                reached += 1;
+            }
+        }
+        assert_eq!(reached, 6);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
     fn fx349_field_html_overlays_inherited_properties_before_markup() {
         use rdocx_oxml::properties::CT_RPr;
         use rdocx_oxml::text::{CT_R, FieldForm, RunContent};
@@ -1987,5 +2060,346 @@ mod tests {
             assert_eq!(to_markdown(&input), expected, "{body}");
             assert_eq!(input.document.to_xml().unwrap(), before);
         }
+    }
+
+    #[test]
+    fn fx395_two_inner_destinations_outer_precedence_and_sdt_code_properties() {
+        use rdocx_oxml::content_control::SdtContent;
+        use rdocx_oxml::properties::CT_RPr;
+        let ordinary = simple_input("ordinary");
+        assert!(matches!(
+            ordinary
+                .document
+                .body
+                .paragraphs()
+                .next()
+                .unwrap()
+                .accepted_view(),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        let mut completed = 0;
+        for mode in [
+            "inner", "outer", "sdt-code", "joined", "cell", "block", "authored",
+        ] {
+            let result = r#"<w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>U</w:t></w:r><w:hyperlink r:id="one"><w:r><w:t>x</w:t></w:r></w:hyperlink><w:r><w:t>V</w:t></w:r><w:hyperlink r:id="two"><w:r><w:t>x</w:t></w:r></w:hyperlink><w:hyperlink r:id="empty"/>"#;
+            let field = format!(r#"<w:fldSimple w:instr="DATE">{result}</w:fldSimple>"#);
+            let content = match mode {
+                "outer" => format!(
+                    r#"<w:hyperlink r:id="outer"><w:ins w:id="8" w:author="Ada">{field}</w:ins></w:hyperlink>"#
+                ),
+                "sdt-code" => format!("<w:sdt><w:sdtContent>{field}</w:sdtContent></w:sdt>"),
+                _ => field,
+            };
+            let ppr = if mode == "joined" {
+                r#"<w:pPr><w:rPr><w:del w:id="9" w:author="Ada"/></w:rPr></w:pPr>"#
+            } else {
+                ""
+            };
+            let paragraph_xml =
+                format!("<w:p>{ppr}<w:r><w:t>P</w:t></w:r>{content}<w:r><w:t>Z</w:t></w:r></w:p>");
+            let body = if mode == "block" {
+                format!("<w:sdt><w:sdtContent>{paragraph_xml}</w:sdtContent></w:sdt>")
+            } else {
+                paragraph_xml
+            };
+            let following = if mode == "joined" {
+                "<w:p><w:r><w:t>Q</w:t></w:r></w:p>"
+            } else {
+                ""
+            };
+            let xml = format!(
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body}{following}</w:body></w:document>"#
+            );
+            let mut input = simple_input("");
+            input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            if mode == "outer" {
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
+                    panic!("actual parsed paragraph")
+                };
+                assert_eq!(paragraph.hyperlinks.len(), 1);
+                let descriptor = &paragraph.hyperlinks[0];
+                assert_eq!(descriptor.rel_id.as_deref(), Some("outer"));
+                assert_eq!(
+                    descriptor.run_start, descriptor.run_end,
+                    "revision-backed collapsed physical run span"
+                );
+                assert!(
+                    descriptor.preserved_raw_before.is_some(),
+                    "actual revision-backed source descriptor"
+                );
+                assert_eq!(paragraph.revisions.len(), 1);
+                assert_eq!(
+                    paragraph.revisions[0].0, descriptor.run_start,
+                    "same real paragraph boundary"
+                );
+                assert_eq!(
+                    rdocx_oxml::text::hyperlink_revision_index(paragraph.revisions[0].1),
+                    Some(0),
+                    "actual enclosing-link association"
+                );
+                let materialized = paragraph.revisions[0]
+                    .2
+                    .physical_content_paragraph_mut()
+                    .unwrap()
+                    .expect("real parsed revision materialization");
+                assert_eq!(materialized.runs.len(), 1);
+                let [rdocx_oxml::text::RunContent::Field(field)] =
+                    materialized.runs[0].content.as_slice()
+                else {
+                    panic!("actual semantic Field")
+                };
+                assert!(field.source_owner_id().is_some());
+                assert_eq!(field.cached_result, "UxVx");
+                let result = field
+                    .stored_ordered_result()
+                    .expect("real ordered Field result");
+                assert_eq!(
+                    result
+                        .hyperlinks
+                        .iter()
+                        .filter(|link| link.run_start < link.run_end)
+                        .filter_map(|link| link.rel_id.as_deref())
+                        .collect::<Vec<_>>(),
+                    ["one", "two"]
+                );
+                assert_eq!(result.accepted_text(), "UxVx");
+            }
+            for (id, target) in [
+                ("one", "one"),
+                ("two", "two"),
+                ("outer", "outer"),
+                ("empty", "empty"),
+            ] {
+                input
+                    .hyperlink_urls
+                    .insert(id.into(), format!("https://example.invalid/{target}"));
+            }
+            if mode == "authored" {
+                use rdocx_oxml::text::{CT_R, Field, FieldForm, RunContent};
+                let field =
+                    Field::from_raw("DATE", FieldForm::Simple, vec![CT_R::new("scalar")]).unwrap();
+                assert!(field.source_owner_id().is_none());
+                let mut carrier = CT_R::new("");
+                carrier.content = vec![RunContent::Field(field)];
+                let mut paragraph = CT_P::new();
+                paragraph.runs = vec![CT_R::new("P"), carrier, CT_R::new("Z")];
+                input.document = CT_Document::new();
+                input.document.body.add_paragraph(paragraph);
+            }
+            if mode == "cell" {
+                use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_Tc, CellContent};
+                let paragraph = input.document.body.paragraphs().next().unwrap().clone();
+                let mut table = CT_Tbl::new();
+                let mut row = CT_Row::new();
+                let mut cell = CT_Tc::new();
+                cell.content = vec![CellContent::Paragraph(paragraph)];
+                row.cells.push(cell);
+                table.rows.push(row);
+                input.document.body.content =
+                    vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))];
+            }
+            if mode == "joined" {
+                assert!(input.document.body.accepted_paragraph_joins_next(0));
+            }
+            if mode == "sdt-code" {
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
+                    panic!("actual paragraph");
+                };
+                let SdtContent::Run(carrier) = &mut paragraph.content_controls[0].3.content[0]
+                else {
+                    panic!("actual SDT Field carrier");
+                };
+                carrier.properties = Some(CT_RPr {
+                    style_id: Some("HTMLCode".into()),
+                    bold: Some(true),
+                    ..Default::default()
+                });
+            }
+            let before = input.document.clone();
+            let bytes = input.document.to_xml().unwrap();
+            let paragraph: &CT_P = match input.document.body.content[0].as_ref() {
+                BodyContent::Paragraph(paragraph) => paragraph,
+                BodyContent::Table(table) => {
+                    assert_eq!((table.rows.len(), table.rows[0].cells.len()), (1, 1));
+                    let rdocx_oxml::table::CellContent::Paragraph(paragraph) =
+                        &table.rows[0].cells[0].content[0]
+                    else {
+                        panic!("actual cell paragraph");
+                    };
+                    paragraph
+                }
+                BodyContent::ContentControl(control) => {
+                    let SdtContent::Paragraph(paragraph) = &control.content[0] else {
+                        panic!("actual block-control paragraph");
+                    };
+                    paragraph
+                }
+                _ => panic!("actual supported physical paragraph owner"),
+            };
+            let paths = paragraph.accepted_run_paths();
+            let physical = paths
+                .iter()
+                .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                .collect::<Vec<_>>();
+            for preserve in [false, true] {
+                let view = if preserve {
+                    paragraph.accepted_view_with_field_owners().0
+                } else {
+                    paragraph.accepted_view()
+                };
+                if mode == "authored" {
+                    assert_eq!(
+                        view.runs
+                            .iter()
+                            .map(rdocx_oxml::text::CT_R::text)
+                            .collect::<String>(),
+                        "PZ",
+                        "generic lower text intentionally excludes source-none Simple Field display"
+                    );
+                    assert_eq!(view.runs.len(), 3);
+                    assert_eq!(view.runs[0].text(), "P");
+                    assert_eq!(view.runs[2].text(), "Z");
+                    let [rdocx_oxml::text::RunContent::Field(field)] =
+                        view.runs[1].content.as_slice()
+                    else {
+                        panic!("actual retained authored Field carrier")
+                    };
+                    assert_eq!(field.form(), rdocx_oxml::text::FieldForm::Simple);
+                    assert!(field.source_owner_id().is_none());
+                    assert!(field.source_replacement().unwrap().is_none());
+                    assert_eq!(field.cached_result, "scalar");
+                    assert_eq!(field.effective_display(), "scalar");
+                    assert_eq!(
+                        field
+                            .cached_result_runs()
+                            .expect("real authored typed cache")
+                            .iter()
+                            .map(rdocx_oxml::text::CT_R::text)
+                            .collect::<String>(),
+                        "scalar"
+                    );
+                    assert_eq!(
+                        view.runs[1], paragraph.runs[1],
+                        "view retains exact current authored Field and run"
+                    );
+                    assert_eq!(
+                        paragraph.runs,
+                        before.body.paragraphs().next().unwrap().runs,
+                        "actual original physical authored run graph"
+                    );
+                    assert!(view.hyperlinks.is_empty());
+                    continue;
+                }
+                assert_eq!(
+                    view.runs
+                        .iter()
+                        .map(rdocx_oxml::text::CT_R::text)
+                        .collect::<String>(),
+                    "PUxVxZ"
+                );
+                let links = view
+                    .hyperlinks
+                    .iter()
+                    .map(|link| {
+                        (
+                            link.rel_id.as_deref().unwrap(),
+                            link.run_start,
+                            link.run_end,
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                if mode == "outer" {
+                    assert_eq!(links, [("outer", 1, 5)]);
+                } else {
+                    assert_eq!(links, [("one", 2, 3), ("two", 4, 5)]);
+                }
+                if mode == "sdt-code" {
+                    for run in &view.runs[1..5] {
+                        assert_eq!(
+                            run.properties.as_ref().unwrap().style_id.as_deref(),
+                            Some("HTMLCode")
+                        );
+                    }
+                    assert_eq!(view.runs[1].properties.as_ref().unwrap().bold, Some(false));
+                    assert_eq!(view.runs[2].properties.as_ref().unwrap().bold, Some(true));
+                }
+            }
+            let html = to_html_fragment(&input, &HtmlOptions::default());
+            let markdown = to_markdown(&input);
+            if mode == "authored" {
+                assert_eq!(html, "<p>PscalarZ</p>\n");
+                assert_eq!(markdown, "PscalarZ\n\n");
+            } else if mode == "outer" {
+                assert_eq!(
+                    html,
+                    "<p>P<a href=\"https://example.invalid/outer\">UxVx</a>Z</p>\n"
+                );
+                assert_eq!(markdown, "P[UxVx](https://example.invalid/outer)Z\n\n");
+            } else if mode == "inner" || mode == "joined" {
+                let suffix = if mode == "joined" { "Q" } else { "" };
+                assert_eq!(
+                    html,
+                    format!(
+                        "<p>PU<a href=\"https://example.invalid/one\">x</a>V<a href=\"https://example.invalid/two\">x</a>Z{suffix}</p>\n"
+                    )
+                );
+                assert_eq!(
+                    markdown,
+                    format!(
+                        "PU[x](https://example.invalid/one)V[x](https://example.invalid/two)Z{suffix}\n\n"
+                    )
+                );
+            } else {
+                if mode == "sdt-code" {
+                    assert_eq!(
+                        html,
+                        "<p>PU<a href=\"https://example.invalid/one\"><strong>x</strong></a><strong>V</strong><a href=\"https://example.invalid/two\"><strong>x</strong></a>Z</p>\n",
+                        "HTML uses existing direct formatting, with explicit false on U"
+                    );
+                    assert_eq!(
+                        markdown,
+                        "P`U`[**`x`**](https://example.invalid/one)**`V`**[**`x`**](https://example.invalid/two)Z\n\n",
+                        "recognized HTMLCode preserves code inside each actual link and effective bold outside it"
+                    );
+                }
+                if mode == "cell" {
+                    assert!(html.contains("<table"));
+                }
+                for target in ["one", "two"] {
+                    assert!(html.contains(&format!("href=\"https://example.invalid/{target}\"")));
+                    assert!(markdown.contains(&format!("https://example.invalid/{target}")));
+                }
+            }
+            assert_eq!(
+                html.matches("<a ").count(),
+                if mode == "authored" {
+                    0
+                } else if mode == "outer" {
+                    1
+                } else {
+                    2
+                }
+            );
+            assert!(!html.contains("https://example.invalid/empty"));
+            assert_eq!(input.document, before);
+            assert_eq!(input.document.to_xml().unwrap(), bytes);
+            assert_eq!(paragraph.accepted_run_paths(), paths);
+            assert_eq!(
+                paths
+                    .iter()
+                    .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                    .collect::<Vec<_>>(),
+                physical
+            );
+            completed += 1;
+            eprintln!(
+                "F395_LINKS mode={mode} exactdestinations/precedence/empty/code/physical/noMutation qualified"
+            );
+        }
+        assert_eq!(completed, 7);
     }
 }

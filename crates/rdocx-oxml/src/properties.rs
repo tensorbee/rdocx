@@ -82,6 +82,93 @@ pub(crate) fn uchar_hex_bytes(value: u8) -> [u8; 2] {
     ]
 }
 
+// Keep only namespace dependencies a structured retained-attribute owner would
+// otherwise lose when its enclosing property root is discarded by the model.
+pub(crate) fn close_property_attribute_scope(
+    start: &BytesStart<'_>,
+    read_bindings: &[(String, String)],
+    consumer_bindings: &[(String, String)],
+    extra_attributes: &mut Vec<(String, String)>,
+) -> Result<()> {
+    let local = crate::text::raw_namespace_declarations(start)?;
+    let read = crate::numbering::merged_owner_bindings(read_bindings, &local);
+    let retained_local = local
+        .into_iter()
+        .filter(|(prefix, _)| {
+            let name = if prefix.is_empty() {
+                "xmlns".to_owned()
+            } else {
+                format!("xmlns:{prefix}")
+            };
+            extra_attributes.iter().any(|(known, _)| *known == name)
+        })
+        .collect::<Vec<_>>();
+    let consumer = crate::numbering::merged_owner_bindings(consumer_bindings, &retained_local);
+    let mut needed = Vec::<String>::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let name = std::str::from_utf8(attribute.key.as_ref())?;
+        if name == "xmlns"
+            || name.starts_with("xmlns:")
+            || !extra_attributes.iter().any(|(known, _)| known == name)
+        {
+            continue;
+        }
+        let namespace = if let Some((prefix, _)) = name.split_once(':') {
+            if prefix != "xml" && !needed.iter().any(|known| known == prefix) {
+                needed.push(prefix.to_owned());
+            }
+            if prefix == "xml" {
+                Some("http://www.w3.org/XML/1998/namespace")
+            } else {
+                read.iter()
+                    .find(|(known, _)| known == prefix)
+                    .map(|(_, uri)| uri.as_str())
+            }
+        } else {
+            None
+        };
+        let value = attribute
+            .decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, start.decoder())?;
+        for prefix in crate::text::root_attribute_value_prefixes(
+            namespace,
+            attribute.key.local_name().as_ref(),
+            &value,
+        ) {
+            if prefix != "xml" && !needed.iter().any(|known| known == prefix) {
+                needed.push(prefix.to_owned());
+            }
+        }
+    }
+    for prefix in needed {
+        let expected = read
+            .iter()
+            .find(|(known, _)| *known == prefix)
+            .map(|(_, uri)| uri);
+        let actual = consumer
+            .iter()
+            .find(|(known, _)| *known == prefix)
+            .map(|(_, uri)| uri);
+        if expected == actual {
+            continue;
+        }
+        let Some(uri) = expected else {
+            return Err(crate::error::OxmlError::InvalidValue(
+                "retained raw XML namespace meaning would change".into(),
+            ));
+        };
+        let name = if prefix.is_empty() {
+            "xmlns".to_owned()
+        } else {
+            format!("xmlns:{prefix}")
+        };
+        if !extra_attributes.iter().any(|(known, _)| *known == name) {
+            extra_attributes.push((name, quick_xml::escape::escape(uri).into_owned()));
+        }
+    }
+    Ok(())
+}
+
 impl CT_Shd {
     pub fn from_xml_attrs(e: &BytesStart) -> Result<Self> {
         let mut shd = CT_Shd::default();
@@ -204,12 +291,25 @@ impl CT_Shd {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        if role == crate::text::XmlWriteRole::Source {
-            let mut root = crate::text::FieldXmlStart::word("w", name, emission)?;
+        if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role) {
+            let mut root = crate::text::FieldXmlStart::word(
+                "w",
+                name.rsplit(':').next().unwrap_or(name),
+                emission,
+            )?;
             for (name, value) in &self.extra_attributes {
                 root.push_raw(name, value)?;
             }
             let prefix = root.qualify(&[], role, source_context)?;
+            if crate::text::scoped_property_names(role) {
+                let destination = crate::text::emitted_bindings();
+                crate::text::check_retained_property_attributes(
+                    root.element(),
+                    &self.extra_attributes,
+                    source_context.unwrap_or(&[]),
+                    &destination.genuine_bindings_for(&[]),
+                )?;
+            }
             self.write_xml_core(writer, root, &prefix, false)
         } else {
             let root = crate::text::FieldXmlStart::new(name, emission)?;
@@ -272,10 +372,14 @@ impl CT_Shd {
 
 const RAW_MODELED_ATTRIBUTES_FLAG: usize = 1 << (usize::BITS - 1);
 const RAW_MODELED_DUPLICATE_FLAG: usize = 1 << (usize::BITS - 2);
-const RAW_MODELED_FLAGS: usize = RAW_MODELED_ATTRIBUTES_FLAG | RAW_MODELED_DUPLICATE_FLAG;
+// Reader-selected ordinary Word jc, distinct from a schema placement fence.
+// This is model metadata, never an original-source or namespace permission.
+const RAW_ORDINARY_WORD_JC_FLAG: usize = 1 << (usize::BITS - 3);
+const RAW_POSITION_FLAGS: usize =
+    RAW_MODELED_ATTRIBUTES_FLAG | RAW_MODELED_DUPLICATE_FLAG | RAW_ORDINARY_WORD_JC_FLAG;
 
 pub(crate) fn raw_occurrence(position: (u8, usize)) -> usize {
-    position.1 & !RAW_MODELED_FLAGS
+    position.1 & !RAW_POSITION_FLAGS
 }
 
 pub(crate) fn raw_is_modeled_attribute_carrier(position: (u8, usize)) -> bool {
@@ -292,6 +396,14 @@ fn raw_is_modeled_duplicate(position: (u8, usize)) -> bool {
 
 fn modeled_duplicate_occurrence(occurrence: usize) -> usize {
     occurrence | RAW_MODELED_DUPLICATE_FLAG
+}
+
+pub(crate) fn ordinary_word_jc_occurrence(occurrence: usize) -> usize {
+    occurrence | RAW_ORDINARY_WORD_JC_FLAG
+}
+
+pub(crate) fn raw_is_ordinary_word_jc(position: (u8, usize)) -> bool {
+    position.1 & RAW_ORDINARY_WORD_JC_FLAG != 0
 }
 
 pub(crate) fn replay_modeled_toggle_raw(
@@ -342,7 +454,7 @@ pub(crate) fn remove_redundant_modeled_toggle_candidate(
             if candidate_index == index || position.0 != slot {
                 continue;
             }
-            let flags = position.1 & RAW_MODELED_FLAGS;
+            let flags = position.1 & RAW_POSITION_FLAGS;
             let occurrence = raw_occurrence(*position);
             position.1 = flags
                 | usize::from(
@@ -1832,5 +1944,42 @@ mod tests {
             super::word_prefixes_at(&start, &scope).unwrap()
         };
         assert_eq!(result.as_ref(), ["\0w\0urn:old", "tail"]);
+    }
+
+    #[test]
+    fn fx395_ordinary_jc_fact_keeps_occurrence_and_existing_carrier_policies() {
+        for occurrence in [0, 1, 19] {
+            let position = (7, ordinary_word_jc_occurrence(occurrence));
+            assert_eq!(raw_occurrence(position), occurrence);
+            assert!(raw_is_ordinary_word_jc(position));
+            assert!(!raw_is_modeled_attribute_carrier(position));
+            assert!(replay_modeled_toggle_raw(position, false));
+            assert!(replay_modeled_toggle_raw(position, true));
+        }
+        let mut raw = vec![b"<w:jc/>".to_vec()];
+        let mut positions = vec![(7, ordinary_word_jc_occurrence(0))];
+        record_modeled_toggle_candidate(
+            &mut raw,
+            &mut positions,
+            b"<w:jc w:val='left'/>".to_vec(),
+            7,
+            1,
+        );
+        record_modeled_toggle_candidate(
+            &mut raw,
+            &mut positions,
+            b"<w:jc w:val='right'/>".to_vec(),
+            7,
+            2,
+        );
+        assert!(raw_is_ordinary_word_jc(positions[0]));
+        assert!(!replay_modeled_toggle_raw(positions[1], false));
+        assert!(replay_modeled_toggle_raw(positions[1], true));
+        assert!(raw_is_modeled_attribute_carrier(positions[2]));
+        remove_redundant_modeled_toggle_candidate(&mut raw, &mut positions, 7, false);
+        assert_eq!(raw.len(), 2);
+        assert!(raw_is_ordinary_word_jc(positions[0]));
+        assert!(!replay_modeled_toggle_raw(positions[1], false));
+        assert!(replay_modeled_toggle_raw(positions[0], false));
     }
 }

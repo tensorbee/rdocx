@@ -647,6 +647,23 @@ pub(crate) fn split_namespace_binding(value: &str) -> Option<(&str, &str)> {
     value.strip_prefix('\0')?.split_once('\0')
 }
 
+// The scalar decoders consume bare aliases, while callers retain encoded
+// namespace facts. Derive aliases only from the actual supplied URI pairs,
+// then apply the real event's local declarations in reader order.
+pub(crate) fn property_scalar_prefixes(
+    element: &BytesStart<'_>,
+    bindings: &[(&str, &str)],
+) -> Result<Vec<String>> {
+    let mut prefixes = Vec::new();
+    for (prefix, namespace) in bindings {
+        prefixes.push(namespace_binding(prefix, namespace));
+        if *namespace == W_NS {
+            prefixes.push((*prefix).to_owned());
+        }
+    }
+    Ok(word_prefixes_at(element, &prefixes)?.into_owned())
+}
+
 pub(crate) fn namespace_bindings(scope: &[String]) -> Vec<(String, String)> {
     scope
         .iter()
@@ -1441,6 +1458,31 @@ fn parse_raw_ppr(raw: &[u8], word_prefixes: &[String]) -> Result<CT_PPr> {
     parse_scoped_ppr_with_observation(raw, word_prefixes, None)
 }
 
+// Scalar aliases are not owner declarations. Only a real equal owner pair
+// makes a root declaration redundant. A physical root overrides conflicts.
+fn current_property_root_owner(
+    start: &BytesStart<'_>,
+    encoded: &[(String, String)],
+    inherited: &[(String, String)],
+) -> Result<Vec<(String, String)>> {
+    let mut owner = merged_owner_bindings(encoded, inherited);
+    for (prefix, namespace) in crate::text::raw_namespace_declarations(start)? {
+        let mut found = false;
+        let mut differs = false;
+        for (known, value) in &owner {
+            if *known == prefix {
+                found = true;
+                differs |= *value != namespace;
+            }
+        }
+        if !found || differs {
+            owner.retain(|(known, _)| *known != prefix);
+            owner.push((prefix, namespace));
+        }
+    }
+    Ok(owner)
+}
+
 pub(crate) fn parse_scoped_ppr_with_observation(
     raw: &[u8],
     word_prefixes: &[String],
@@ -1454,23 +1496,16 @@ pub(crate) fn parse_scoped_ppr_with_observation(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref start)) => {
-                let local_bindings = local_namespace_overrides(start, word_prefixes)?;
-                // Publication restores canonical w on typed property roots.
-                // Close retained foreign-w records at their actual reader.
-                let inherited_word_binding = word_prefixes
-                    .iter()
-                    .find_map(|binding| binding.strip_prefix("\0w\0"))
-                    .filter(|namespace| *namespace != W_NS)
-                    .map(|namespace| vec![("w".to_owned(), namespace.to_owned())])
-                    .unwrap_or_default();
+                let inherited_word_binding = namespace_bindings(word_prefixes);
                 let owner_bindings =
-                    merged_owner_bindings(&inherited_word_binding, &local_bindings);
+                    current_property_root_owner(start, &inherited_word_binding, &[])?;
                 let prefixes = word_prefixes_at(start, word_prefixes)?;
                 let mut selected = None;
                 let model = CT_PPr::from_xml_with_property_observation(
                     &mut reader,
                     &prefixes,
                     &owner_bindings,
+                    Some(&inherited_word_binding),
                     ordinary.as_ref().map(|_| &mut selected),
                 )?;
                 if let Some(output) = ordinary {
@@ -1509,13 +1544,14 @@ fn parse_raw_rpr_with_owner_bindings(
     word_prefixes: &[String],
     inherited_owner_bindings: &[(String, String)],
 ) -> Result<CT_RPr> {
-    parse_scoped_rpr_with_observation(raw, word_prefixes, inherited_owner_bindings, None)
+    parse_scoped_rpr_with_observation(raw, word_prefixes, inherited_owner_bindings, None, None)
 }
 
 pub(crate) fn parse_scoped_rpr_with_observation(
     raw: &[u8],
     word_prefixes: &[String],
     inherited_owner_bindings: &[(String, String)],
+    consumer_bindings: Option<&[(String, String)]>,
     mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
 ) -> Result<CT_RPr> {
     if let Some(output) = &mut ordinary {
@@ -1526,22 +1562,19 @@ pub(crate) fn parse_scoped_rpr_with_observation(
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref start)) => {
-                let local_bindings = local_namespace_overrides(start, word_prefixes)?;
-                let inherited_word_binding = word_prefixes
-                    .iter()
-                    .find_map(|binding| binding.strip_prefix("\0w\0"))
-                    .filter(|namespace| *namespace != W_NS)
-                    .map(|namespace| vec![("w".to_owned(), namespace.to_owned())])
-                    .unwrap_or_default();
-                let inherited_bindings =
-                    merged_owner_bindings(&inherited_word_binding, inherited_owner_bindings);
-                let owner_bindings = merged_owner_bindings(&inherited_bindings, &local_bindings);
+                let inherited_word_binding = namespace_bindings(word_prefixes);
+                let owner_bindings = current_property_root_owner(
+                    start,
+                    &inherited_word_binding,
+                    inherited_owner_bindings,
+                )?;
                 let prefixes = word_prefixes_at(start, word_prefixes)?;
                 let mut selected = None;
                 let model = CT_RPr::from_xml_with_property_observation(
                     &mut reader,
                     &prefixes,
                     &owner_bindings,
+                    consumer_bindings,
                     ordinary.as_ref().map(|_| &mut selected),
                 )?;
                 if let Some(output) = ordinary {
@@ -1599,8 +1632,9 @@ pub(crate) fn parse_scoped_rpr_with_owner_bindings(
     raw: &[u8],
     word_prefixes: &[String],
     owner_bindings: &[(String, String)],
+    consumer_bindings: Option<&[(String, String)]>,
 ) -> Result<CT_RPr> {
-    parse_raw_rpr_with_owner_bindings(raw, word_prefixes, owner_bindings)
+    parse_scoped_rpr_with_observation(raw, word_prefixes, owner_bindings, consumer_bindings, None)
 }
 
 pub(crate) fn merged_owner_bindings(
@@ -5088,6 +5122,7 @@ mod tests {
                             raw.as_bytes(),
                             &prefixes,
                             &[],
+                            None,
                             Some(&mut observed),
                         )
                         .map(|model| model.style_id)
@@ -5141,6 +5176,7 @@ mod tests {
                         raw.as_bytes(),
                         &prefixes,
                         &[],
+                        None,
                         Some(&mut observed),
                     )
                     .map(|_| ())
@@ -7419,5 +7455,91 @@ mod tests {
             super::word_prefixes_at(&start, &scope).unwrap()
         };
         assert_eq!(result.as_ref(), ["tail", "\0w\0urn:new"]);
+    }
+
+    #[test]
+    fn fx395_property_owner_uses_real_root_declarations_without_reordering_genuine_pairs() {
+        let word = crate::namespace::W_NS;
+        for root in ["rPr", "pPr"] {
+            let raw = format!(r#"<w:{root} xmlns:w="{word}"/>"#);
+            let mut reader = Reader::from_str(&raw);
+            let Event::Empty(start) = reader.read_event().unwrap() else {
+                panic!("actual property root")
+            };
+            let bare = vec!["w".to_owned()];
+            assert!(namespace_bindings(&bare).is_empty());
+            assert_eq!(
+                current_property_root_owner(&start, &namespace_bindings(&bare), &[]).unwrap(),
+                vec![("w".to_owned(), word.to_owned())]
+            );
+            let genuine = vec![
+                ("w".to_owned(), word.to_owned()),
+                ("q".to_owned(), word.to_owned()),
+            ];
+            assert_eq!(
+                current_property_root_owner(&start, &genuine, &[]).unwrap(),
+                genuine
+            );
+            let conflict = vec![
+                ("w".to_owned(), "urn:foreign".to_owned()),
+                ("q".to_owned(), word.to_owned()),
+                ("w".to_owned(), word.to_owned()),
+            ];
+            let owner = current_property_root_owner(&start, &conflict, &[]).unwrap();
+            assert_eq!(
+                owner,
+                vec![
+                    ("q".to_owned(), word.to_owned()),
+                    ("w".to_owned(), word.to_owned())
+                ]
+            );
+        }
+        let raw =
+            format!(r#"<w:rPr xmlns:w="{word}"><w:rtl xmlns:x="urn:kept" x:flag="kept"/></w:rPr>"#);
+        let actual =
+            parse_scoped_rpr_with_owner_bindings(raw.as_bytes(), &["w".to_owned()], &[], None)
+                .unwrap();
+        let retained = actual
+            .revision_xml
+            .iter()
+            .find(|raw| raw.windows(4).any(|bytes| bytes == b"flag"))
+            .unwrap();
+        let mut reader = quick_xml::NsReader::from_reader(retained.as_slice());
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(matches!(event, Event::Empty(_)));
+        assert!(
+            matches!(namespace,quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==word.as_bytes())
+        );
+        let absent = br#"<w:rPr><w:rtl xmlns:x="urn:kept" x:flag="kept"/></w:rPr>"#;
+        let actual =
+            parse_scoped_rpr_with_owner_bindings(absent, &["w".to_owned()], &[], None).unwrap();
+        let retained = actual
+            .revision_xml
+            .iter()
+            .find(|raw| raw.windows(4).any(|bytes| bytes == b"flag"))
+            .unwrap();
+        let mut reader = quick_xml::NsReader::from_reader(retained.as_slice());
+        let (namespace, _) = reader.read_resolved_event().unwrap();
+        assert!(matches!(
+            namespace,
+            quick_xml::name::ResolveResult::Unknown(_)
+        ));
+        let raw = format!(
+            r#"<w:pPr xmlns:w="{word}"><w:rPr><w:rtl xmlns:x="urn:kept" x:flag="kept"/></w:rPr></w:pPr>"#
+        );
+        let actual = parse_scoped_ppr(raw.as_bytes(), &["w".to_owned()]).unwrap();
+        let retained = actual
+            .rpr
+            .as_ref()
+            .unwrap()
+            .revision_xml
+            .iter()
+            .find(|raw| raw.windows(4).any(|bytes| bytes == b"flag"))
+            .unwrap();
+        let mut reader = quick_xml::NsReader::from_reader(retained.as_slice());
+        let (namespace, _) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace,quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==word.as_bytes())
+        );
     }
 }

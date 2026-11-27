@@ -1578,7 +1578,7 @@ pub(crate) struct ParagraphSemantics {
     pub tb_rl_exact_baseline: Option<(f64, bool)>,
     // Facing group edges are removed only on transient layout clones.
     pub border_group_before: bool,
-    pub source_node: Option<SourceNodeId>,
+    pub source_node: Option<Option<SourceNodeId>>,
     pub structure_id: Option<StructureId>,
     pub reflow_direction: TextDirection,
 }
@@ -1682,7 +1682,7 @@ impl ParagraphView<'_> {
     }
 
     pub fn source_node(self) -> Option<Option<SourceNodeId>> {
-        self.semantics.map(|semantics| semantics.source_node)
+        self.semantics.and_then(|semantics| semantics.source_node)
     }
 
     pub fn structure_id(self) -> Option<StructureId> {

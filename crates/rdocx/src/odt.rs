@@ -707,7 +707,7 @@ impl<'a> OdtWriter<'a> {
             }
             self.diagnose(
                 &format!("{path}/raw[{index}]"),
-                if CT_P::raw_run_wrapper_content(raw).is_some() {
+                if paragraph.raw_run_wrapper_content_in(raw).is_some() {
                     "smart tag or custom XML wrapper was flattened during ODT export"
                 } else {
                     "unmodelled paragraph XML was dropped during ODT export"

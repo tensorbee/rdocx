@@ -163,6 +163,33 @@ existing `_xHHHH_` text encoding. A legitimate literal `_x0001_` is preserved.
 Word part, custom property and relationship writers write a tab, line feed or
 carriage return in an attribute value as `&#9;`, `&#10;` or `&#13;`, because
 attribute value normalization on read turns a literal one into a space.
+Known Empty property leaves keep their modeled value separately from retained
+unknown attributes. Their positioned carrier owns the original declarations
+and attribute meanings. Editing a known value does not turn a foreign same-local
+attribute into a modeled one. Omitting the known owner also omits its owned
+carrier, but does not omit an unrelated raw child. A decoded justification uses
+its current scalar enum, never a boolean reinterpretation. An imported raw
+justification without a decoded owner is preserved as imported data. An edit
+that would require inventing an additional Word justification refuses before
+property output. This also conservatively refuses mixed imported histories
+with an ordinary Word justification and a current known enum.
+The importer records ordinary Word justification identity separately from raw
+placement anchors. Foreign same-local children and unrelated raw anchors never
+earn that identity. This internal parsed fact survives occurrence adjustment
+without changing the selected carrier and duplicate clearing policies.
+
+Property scalar replay derives Word aliases from actual encoded owner bindings
+and physical root and event declarations. Source and complete-frame publication
+use the same conversion. Foreign and empty local shadows remove Word aliases,
+while the existing incomplete legacy publication fallback remains separate.
+
+A real property-root declaration remains an owner fact even when it repeats a
+conventional scalar alias. Genuine equal encoded owner pairs retain their
+existing order. Physical declarations override conflicting pairs. These rules
+can retain more parsed property data and correct serialization that formerly
+dropped it. They do not create original-source ranges or permit namespace
+meaning changes in opaque XML.
+
 Namespace declaration values keep their literal form in the `rdocx-oxml`
 writers. The `rdocx` comparison and document facades that replay namespace
 bindings write them through the Word attribute escaper instead. Word attribute

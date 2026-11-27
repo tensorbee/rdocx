@@ -1247,6 +1247,7 @@ impl CT_TblPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
@@ -1819,6 +1820,7 @@ impl CT_TrPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
@@ -1842,6 +1844,7 @@ impl CT_TrPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
@@ -1866,6 +1869,7 @@ impl CT_TrPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
@@ -2274,6 +2278,7 @@ impl CT_TcPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 

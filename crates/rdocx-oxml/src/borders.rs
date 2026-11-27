@@ -253,7 +253,11 @@ impl CT_BorderEdge {
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
         let mut root = if local {
-            crate::text::FieldXmlStart::word("w", name, emission)?
+            crate::text::FieldXmlStart::word(
+                "w",
+                name.rsplit(':').next().unwrap_or(name),
+                emission,
+            )?
         } else {
             crate::text::FieldXmlStart::new(name, emission)?
         };
@@ -299,7 +303,8 @@ impl CT_BorderEdge {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        let source = role == crate::text::XmlWriteRole::Source;
+        let source =
+            role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role);
         if let Some(raw) = &self.source_xml {
             let mut reader = Reader::from_reader(raw.as_slice());
             let Event::Start(start) = reader.read_event()? else {
@@ -321,6 +326,13 @@ impl CT_BorderEdge {
                 true,
                 emission,
             )?;
+            crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission,
+            }
+            .check_raw(&result)?;
             let _transport = emission
                 .map(|emission| emission.prepaid_xml_transport(&result))
                 .transpose()?;
@@ -328,7 +340,11 @@ impl CT_BorderEdge {
             return Ok(());
         }
         let mut root = if source {
-            crate::text::FieldXmlStart::word("w", name, emission)?
+            crate::text::FieldXmlStart::word(
+                "w",
+                name.rsplit(':').next().unwrap_or(name),
+                emission,
+            )?
         } else {
             crate::text::FieldXmlStart::new(name, emission)?
         };
@@ -344,6 +360,15 @@ impl CT_BorderEdge {
         #[cfg(test)]
         crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS
             .set(crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS.get() + 1);
+        if crate::text::scoped_property_names(role) {
+            let destination = crate::text::emitted_bindings();
+            crate::text::check_retained_property_attributes(
+                root.element(),
+                &self.extra_attributes,
+                source_context.unwrap_or(&[]),
+                &destination.genuine_bindings_for(&[]),
+            )?;
+        }
         root.write(writer, true)
     }
 }
@@ -558,13 +583,17 @@ impl CT_PBdr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        let source = role == crate::text::XmlWriteRole::Source;
+        let source =
+            role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role);
         let mut root = crate::text::FieldXmlStart::new("w:pBdr", emission)?;
         let prefix = if source {
             Cow::Owned(root.qualify(&[], role, source_context)?)
         } else {
             Cow::Borrowed("w")
         };
+        let _property_scope = crate::text::scoped_property_names(role)
+            .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
+            .transpose()?;
         root.write(writer, false)?;
         for (local, tag, edge) in [
             ("top", "w:top", &self.top),
@@ -817,13 +846,17 @@ impl CT_Tabs {
         if self.tabs.is_empty() {
             return Ok(());
         }
-        let source = role == crate::text::XmlWriteRole::Source;
+        let source =
+            role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role);
         let mut root = crate::text::FieldXmlStart::new("w:tabs", emission)?;
         let prefix = if source {
             Cow::Owned(root.qualify(&[], role, source_context)?)
         } else {
             Cow::Borrowed("w")
         };
+        let _property_scope = crate::text::scoped_property_names(role)
+            .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
+            .transpose()?;
         root.write(writer, false)?;
         let mut buf = itoa::Buffer::new();
         for tab in &self.tabs {

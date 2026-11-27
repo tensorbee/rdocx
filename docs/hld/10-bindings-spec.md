@@ -162,6 +162,84 @@ which the run handles do not address. A successful structural
 edit invalidates earlier path-backed run handles through the same document
 revision check as direct handles.
 
+Modeled Empty run on/off properties and a decoded paragraph justification
+retain unknown attributes and the declarations needed by their actual property
+owner. A current known value replaces the selected known attribute. Clearing
+that owner omits its selected carrier and earlier known duplicates, while
+ordinary opaque children and foreign same-local owners stay retained. Imported
+justification with no decoded owner stays raw. A current justification value
+combined with an ordinary imported Word justification refuses before property
+output rather than inventing another owner. This includes mixed imported
+histories, even when their current enum came from a different valid occurrence.
+Existing imported duplicates are not normalized into schema-valid input.
+Raw placement is not justification ownership. A private importer-earned Word-jc
+fact identifies only actual ordinary Word justification imports and demoted
+known occurrences. Its occurrence mask preserves independent carrier and
+duplicate policy. This parsed hidden metadata can affect model equality and
+corrected serialization, and remains part of final compatibility accounting.
+
+Source and scoped publication property replay derive scalar aliases only from
+actual Word-URI owner pairs, then overlay physical root and event declarations.
+Encoded owner facts remain available for namespace-sensitive predicates. No
+conventional alias is invented on those paths. The ordinary incomplete legacy
+publication binding view retains its existing behavior.
+
+Property-owner bindings come from encoded inherited facts and actual root
+declarations. A bare conventional scalar alias is not an owner declaration.
+An equal root declaration is omitted from that map only when a genuine owner
+pair already supplies the same value. A physical root overrides conflicting
+pairs. Empty-property namespace preflight borrows the actual event and owner
+facts. Only the reader materializes retained XML. Source qualification consumes
+negative failure facts and does not gain source authority from those bindings.
+Retained property data can change structural equality and corrected output.
+The Rust, Python and WASM compatibility and SemVer review remains a final gate.
+No new Document facade, Python or WASM method is exposed by this mechanism.
+
+Accepted wrapper reads retain the paragraph's namespace frame and intentional
+lexical root declarations. Complete frames preserve absent bindings, including
+an absent `w`, with no invented conventional Word binding. In incomplete legacy
+or authored frames, the existing conventional Word `w` fallback applies only
+when no explicit `w` binding exists. Explicit foreign or empty `w` bindings are
+not overridden. Local shadows, default namespaces and absence constraints keep
+their actual meaning, and unsupported or unqualified raw wrappers stay opaque.
+The lower hidden public Rust receiver
+`CT_P::raw_run_wrapper_content_in(&self, raw: &[u8]) -> Option<CT_P>` reads only
+the complete nonempty slice borrowed from a current non-metadata `extra_xml`
+member of that same paragraph. Equal copied bytes, subslices, another
+paragraph's member, malformed scope and unsupported wrappers return `None`.
+This read-only membership and namespace qualification does not establish Field
+Source identity or publication authority. It adds no Document facade, Python
+or WASM method. The lower Rust surface remains subject to final three-host
+public-surface and SemVer accounting.
+
+Complete current paragraph frames also govern modeled property publication.
+Property roots and modeled descendants select an existing actual Word alias or
+an explicitly generated nonconflicting qualifier. This does not bind an absent
+prefix for retained XML or reinterpret an explicit foreign or empty binding.
+Positioned property replay keeps the actual generated root scope alive through
+its closing event. It checks the final selected raw bytes against the original
+current frame before emitting those same bytes. Retained local declarations,
+qualified attributes, MC and XSI values retain their actual meanings, including
+absence and local shadows. An unrepresentable namespace change refuses the
+private publication atomically.
+
+When a typed property discards an enclosing reader-only root, its existing
+`extra_attributes` vector stores only the declarations needed to retain that
+property's actual attribute meaning under its future current owner. The read
+scope and future retained consumer scope remain separate. Those required
+namespace entries are observable parsed data and can affect model equality and
+serialization. No new public field or method accompanies this closure. The
+intentional data effect and the existing lower Rust surface remain part of
+final three-host public-surface and SemVer accounting. Source-role writers and
+ordinary legacy publication retain their separate established namespace and
+ordering policies. Language extra attributes keep their existing decoded-value
+storage. Their Source writer escapes those values exactly once, correcting
+previous malformed or changed entity-bearing output without changing Source
+scope authority or generated-name selection. Necessary inherited namespace
+entries in that decoded bag also store actual decoded URIs. This bounded
+serialization correction is included in final public-surface and SemVer
+accounting.
+
 The Rust facade also exposes the minimum automatic-hyphenation authoring
 surface. `Document::set_auto_hyphenation` writes the Word document setting,
 while `Run::language` and `Run::set_language` assign the direct `w:lang` value.
@@ -5461,7 +5539,16 @@ complex field displays retain actual no-break hyphen, soft hyphen and positional
 tab kinds. A code span maps only an actual no-break hyphen to ASCII hyphen,
 retaining literal U+2011, soft hyphen and tab characters. Field preparation keeps
 current child and parent cache authority, accepted order, formatting and link
-context through paragraph rendering. Scalar-authority and refused-owner fallback
+context through paragraph rendering. Newly expanded accepted revision and typed
+control-paragraph Field carriers retain actual inherited run properties through
+nested Field results. Child explicit properties, including false values and
+style identifiers, override their parent. Field-owner formatting boundaries are
+independent of that inheritance. Direct paragraph expansion retains its existing
+policy, and a direct control run retains its single carrier-property overlay.
+Exporter carrier expansion does not change physical run-handle addresses. Accepted layout joins consume original typed
+paragraph parts so that Field computation and source coordinates remain tied
+to their actual owners, separately from flattened export ranges.
+Scalar-authority and refused-owner fallback
 use current semantic text without guessing source kinds. HTML field-result links
 wrap actual emitted content, including whitespace and non-text payload. An empty
 current child does not create an empty link. Outside code spans, headings, body

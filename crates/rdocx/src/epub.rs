@@ -1139,7 +1139,7 @@ impl<'a> EpubWriter<'a> {
             }
             let raw_path = format!("{path}/xml[{extra_index}]");
             if let Some(content) =
-                CT_P::raw_run_wrapper_content(&paragraph.extra_xml[extra_index].1)
+                paragraph.raw_run_wrapper_content_in(&paragraph.extra_xml[extra_index].1)
             {
                 self.diagnose(
                     raw_path.clone(),
@@ -1903,6 +1903,7 @@ fn referenced_hyperlink_ids(content: &[Arc<BodyContent>]) -> Vec<String> {
     visit_body_paragraphs(content, false, &mut |paragraph| {
         ids.extend(
             paragraph
+                .accepted_view()
                 .hyperlinks
                 .iter()
                 .filter_map(|hyperlink| hyperlink.rel_id.clone()),
@@ -6045,6 +6046,121 @@ mod tests {
         relationship.add_hyperlink_relationship("https://example.com/bad\0target");
         let error = relationship.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("relationship value"));
+    }
+
+    #[test]
+    fn fx395_epub_resolves_accepted_field_ids_and_native_outputs_preserve_package() {
+        for nested in [false, true] {
+            let mut seed = Document::new();
+            let first = seed.add_hyperlink_relationship("https://example.invalid/one");
+            let second = seed.add_hyperlink_relationship("https://example.invalid/two");
+            let unsafe_id = seed.add_hyperlink_relationship("javascript:alert(1)");
+            seed.add_paragraph("placeholder");
+            let mut package =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                    .unwrap();
+            let original =
+                String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                    .unwrap();
+            assert!(original.contains(
+                r#"xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#
+            ));
+            let fields = format!(
+                r#"<w:fldSimple w:instr="AUTHOR"><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="{first}"><w:r><w:t>same</w:t></w:r></w:hyperlink></w:fldSimple><w:fldSimple w:instr="AUTHOR"><w:hyperlink r:id="{second}"><w:r><w:t>same</w:t></w:r></w:hyperlink></w:fldSimple><w:fldSimple w:instr="AUTHOR"><w:hyperlink r:id="{unsafe_id}"><w:r><w:t>unsafe</w:t></w:r></w:hyperlink><w:hyperlink r:id="missing-f395"><w:r><w:t>missing</w:t></w:r></w:hyperlink></w:fldSimple>"#
+            );
+            let contents = if nested {
+                format!("<w:sdt><w:sdtContent>{fields}</w:sdtContent></w:sdt>")
+            } else {
+                fields
+            };
+            let paragraph =
+                format!("<w:p><w:r><w:t>P</w:t></w:r>{contents}<w:r><w:t>Z</w:t></w:r></w:p>");
+            let start = original.find("<w:body>").unwrap() + "<w:body>".len();
+            let end = original.find("<w:sectPr").unwrap();
+            package.set_part(
+                "/word/document.xml",
+                format!("{}{paragraph}{}", &original[..start], &original[end..]).into_bytes(),
+            );
+            let mut fixture = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut fixture).unwrap();
+            let mut document = Document::from_bytes(fixture.get_ref()).unwrap();
+            let (paths, held_text) = {
+                let held = document.paragraph(0).unwrap();
+                (
+                    (0..held.run_count())
+                        .map(|i| held.run_path(i).unwrap())
+                        .collect::<Vec<_>>(),
+                    held.text(),
+                )
+            };
+            assert_eq!(held_text, "P!samesameunsafemissingZ");
+            let before = document.to_bytes().unwrap();
+            let html = document.to_html_fragment();
+            let markdown = document.to_markdown();
+            for target in ["https://example.invalid/one", "https://example.invalid/two"] {
+                assert!(
+                    html.contains(&format!("href=\"{target}\"")),
+                    "{nested}: {html}"
+                );
+                assert!(
+                    markdown.contains(&format!("[same]({target})")),
+                    "{nested}: {markdown}"
+                );
+            }
+            assert!(!html.contains("href=\"javascript:"));
+            assert!(!markdown.contains("](javascript:"));
+            assert!(markdown.contains(r"\![same]("), "{nested}: {markdown}");
+            let rtf = document.to_rtf_bytes().unwrap();
+            assert_eq!(
+                Document::from_rtf_bytes(&rtf.bytes)
+                    .unwrap()
+                    .document
+                    .paragraph(0)
+                    .unwrap()
+                    .text(),
+                held_text
+            );
+            let odt = document.to_odt_bytes().unwrap();
+            assert_eq!(
+                Document::from_odt_bytes(&odt.bytes)
+                    .unwrap()
+                    .document
+                    .paragraph(0)
+                    .unwrap()
+                    .text(),
+                held_text
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            let current = document.paragraph(0).unwrap();
+            assert_eq!(
+                (0..current.run_count())
+                    .map(|i| current.run_path(i).unwrap())
+                    .collect::<Vec<_>>(),
+                paths
+            );
+            assert_eq!(current.text(), held_text);
+            let mut reopened = Document::from_bytes(&before).unwrap();
+            assert_eq!(reopened.text(), document.text());
+            assert_eq!(reopened.to_html_fragment(), html);
+            assert_eq!(reopened.to_markdown(), markdown);
+            assert_eq!(reopened.to_bytes().unwrap(), before);
+            eprintln!(
+                "F395_NATIVE nested={nested} text/html/markdown/rtf/odt/source/physical/reopen qualified"
+            );
+            let epub = document.to_epub_bytes().unwrap();
+            let xhtml = entry_text(&archive_entries(&epub.bytes), "EPUB/document.xhtml");
+            for target in ["https://example.invalid/one", "https://example.invalid/two"] {
+                assert!(
+                    xhtml.contains(&format!("href=\"{target}\"")),
+                    "{nested}: {xhtml}"
+                );
+            }
+            assert_eq!(xhtml.matches("<a ").count(), 2, "{nested}: {xhtml}");
+            assert!(!xhtml.contains("javascript:"));
+            assert!(xhtml.contains("unsafe") && xhtml.contains("missing"));
+            assert_eq!(document.to_bytes().unwrap(), before);
+            eprintln!("F395_EPUB nested={nested} actual two accepted destinations qualified");
+        }
     }
 
     #[test]
