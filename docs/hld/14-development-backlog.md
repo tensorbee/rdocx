@@ -16095,6 +16095,13 @@ Preserve all actual results and the controller fatal. First run only the unvisit
 
 ### Q-S961-INT-1149, F359 final artifact errors must retain result sealing
 
-Register this S96.1 controller finding under F-X359. INT adopts independent .claude/reviews/F-X359-current-seams-native5-protocol-pass-1.md, SHA6c5a0c87f0caff322aaa6af2ac4005aca4aa5c15822ff8499038811c7683420b. The unrun prepared runner reads its final artifact outside the exception handler. A read failure can escape before UNVISITED, RESULTS and MANIFEST are sealed. No actual execution or product outcome is claimed for this source-supported failure path.
+Register this S96.1 controller finding under F-X359. INT adopts independent .claude/reviews/F-X359-current-seams-native5-protocol-pass-1.md, SHAb91f581f5056615e93249f1e2fa7fea8f27c6c30ef56636759ceee84d9b150b9. The unrun prepared runner reads its final artifact outside the exception handler. A read failure can escape before UNVISITED, RESULTS and MANIFEST are sealed. No actual execution or product outcome is claimed for this source-supported failure path.
 
 Catch final artifact identity/write errors separately, retain the actual error without overwriting an earlier fatal cause, and continue sealing reached/unvisited/results/manifest. Keep successful identity, source and artifact qualification, every selector and all semantic predicates unchanged. Freeze a new preparation epoch and obtain independent affected review before the actual21-command batch. No test replay or replacement executable is authorized by this correction.
+
+
+### Q-S961-INT-1150, F359 reconstructed source must pass pinned formatting
+
+Register this S96.1 formatting gate finding under F-X359. Actual Root41163 runs cargo fmt --all --check on frozen fieldcd6e3e47 and exits1. Receipt SHA7476fe2e14cbe1128365144c7e3f72d47bc9f19ce3a433bd0805f1e3fd3659bb and raw output are retained in .claude/scratch/F-X359-scoped-fmt1-20261127. The first required changes occur at field.rs:3728 and3782, with further reconstructed production, observer and donor formatting differences. No semantic failure is inferred from formatting output.
+
+Run the pinned formatter only on the owned field.rs. Preserve the original bytes, exact transformation and unchanged tests, strings, attributes and semantic behavior. Obtain independent affected formatting/source applicability review. Rebind only the changed source role in a new immutable controller epoch before the still-unrun21-command seam batch. Keep old19 actual outcomes and historical mutation epochs with their exact applicability limits. Formatting does not grant a current compiled artifact or replay unaffected tests. Then rerun the failed formatting gate and complete the missing strict lint and scoped acceptance checks.

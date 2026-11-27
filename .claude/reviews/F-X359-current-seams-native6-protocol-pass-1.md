@@ -1,0 +1,15 @@
+# F-X359 current seams native6 protocol, affected pass 1
+
+Verdict: 0 defects, 0 smells and 0 nitpicks in the bounded Q1149 correction. The previously reported final-artifact failure-sealing defect is resolved. No actual native execution or product completion is claimed.
+
+Read the completed new HANDOVER first. Independently authenticated all17 payloads under manifestb468e3ea21942d22c125f84e78a5a2b9e63124a320ab1e87d957c677c6e5b9b3. New RUNNER.py SHA is22ff292181237b83c3b38cbb22626966a05f7196ffdef2ab4742778ec6744b2a. The exact narrow inverse of its single handler change recovers original runner40897bf5e9e8a1fa4d0a85d2a335bba1d5918dc5f38b33e9c8ab28785c75eb7d. The original prep5 packet remains immutable.
+
+`.claude/scratch/F-X359-current-seams-native6-prep-20261127/RUNNER.py:380` through line388 now catches the final identity acquisition or ARTIFACT-POST write exception. Without a prior fatal it records the actual artifact failure as fatal. With a prior fatal it preserves that original cause and appends the artifact failure to additional_errors. Both paths continue to actual reached/unvisited sealing at lines389-391, RESULTS at lines392-396 and MANIFEST at lines397-399. Successful artifact identity and body qualification rules are unchanged. This directly repairs the cited control-flow gap without retry or fallback.
+
+Q1149-CORRECTION.json separately records two isolated ordinary error-fragment cases, the corrected initial fragment extraction indentation error and the absence of full driver import or execution. The actual runner syntax remained parsed. Those retained ordinary-data checks are not native body observations or a target query. This affected review independently checked the concrete handler and exact inverse without running the driver or repeating those fragments.
+
+The request differs only in its unique native6 runtime and Q1149 note. Source packet, all234 current source/build/contract roles, product/HLD lineage, ten selectors, LIB argv, catalogue/body templates and strict24/96/24 history operands remain exact. PROTOCOL, qualifier data checks and false Root grant are byte-exact to the previously reviewed packet. The body-pass predicate, case evidence parser and direct waited/raw/guarded execution flow have no source delta. The remaining bounded assessment in final reportb91f581f5056615e93249f1e2fa7fea8f27c6c30ef56636759ceee84d9b150b9 therefore remains applicable.
+
+Root's separate exact packet/environment/configuration/warm-target/single-lane grant and actual fresh=false new LIB artifact remain necessary. Source review, current actual21command outcomes, scoped/LOCAL completion and all public/Word/schema/hash/resource/CI/version/full debt remain independent. The earlier report's pre-END6c snapshot is not the completed report hash, and no second finding or changed issue meaning follows from that bookkeeping correction.
+
+END. Only this assigned canonical affected review report was written and prose-checked. No source, worker, plan, scratch or progress edit, target/executable query, runner import, Cargo/native/helper/Source operation or remediation occurred. Report-only lease released to INT.
