@@ -492,3 +492,10 @@ Use the actual failed DrawingML case as RED. Add normal-reader declaration-only 
 Register this S96.1 metadata finding under F-X390. Independent mutation review pass2 identified a prose semicolon in the already committed diagnostic protocol review at .claude/reviews/F-X390-Q1162-diagnostic1-protocol-pass-1.md:13. Root had checked prose before staging that new file, so the tracked-file scanner did not include it. Its original c809b0ad content and source-independent verdict remain preserved in history.
 
 Correct only the punctuation, stage every completed new review record before the prose gate, and commit only after the gate passes on the actual included files. Preserve the original diagnostic provenance and do not relabel semantic findings, code or execution. This extends Q1161's actual-exit gating discipline to the gate's complete changed-file membership. No product check is repeated for this punctuation-only correction.
+
+
+### Q-S961-INT-1164, F390 optional analysis byte iterator must compile unambiguously
+
+Register this S96.1 compilation finding under F-X390. Actual Root80611 strict scoped Clippy exits101 for one E0282 at comparison.rs:3545, reported in both lib and lib-test builds. The new depth-zero Text-event whitespace check uses text.as_ref().iter(), leaving the slice AsRef target ambiguous. Checked logs and234 exact guards are retained in .claude/scratch/F-X390-scoped-clippy4-20261127. No repaired native result or complete lint pass is claimed.
+
+Use the actual byte iterator directly through the existing BytesText slice dereference, or an equally narrow explicit byte type. Preserve the whitespace predicate, proof conservatism and every other normalizer/source/test byte. Freeze the one-expression correction with exact inverse and independent affected review, then rerun strict Clippy before final affected-native preparation. Retain the failed compilation as its original epoch. Reconcile later canonical metadata-only Q1163 alongside this appendix without changing the approved analysis contract.
