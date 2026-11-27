@@ -7038,3 +7038,22 @@ Fix these six diagnostics minimally with unchanged semantics and no warning supp
 Register this S96.1 test-contract finding under F-X390. INT adopts independent .claude/reviews/F-X390-working-microscope-pass-1.md, SHAbb79567fced46c5f1cc0e4b5c305cd877d76d4787bc11fa147d07cacdec48211. At comparison.rs:52462-52473 the successful partial-ID branch checks count, length decrement, retained id900 and selected-id absence, but not the promised complete surviving revision snapshot or literal held owner state. Separate full-author destination copies do not certify these partial copies. This is a source-supported missing discriminator, not observed product corruption or universal partial-resolution support.
 
 Strengthen successful partial copies with exact surviving revision membership and unchanged unselected kind/text/owner facts, plus literal held-owner content and mark predicates appropriate to the selected actual revision. Keep existing refusal full atomicity and all supported/refused branch distinctions. Do not weaken the contract to a count-only assertion. Independently review the affected test and run its actual deciding body after the frozen current epoch and classification end. Preserve current BODY9 pass as its original weaker epoch, not closure of this finding. All other scoped, mutation and final gates remain pending.
+
+
+### Q-S961-INT-1153, F390 held inventory fixture needs existing modeled placement
+
+Register this S96.1 fixture finding under F-X390. INT adopts independent .claude/reviews/F-X390-fixed-native7-runtime-pass-1.md, SHAf603eb73840f0107821699b0ab2b4a325b4c10dfca97c09e13a725ecbd470571. Actual BODY6 completes six collision refusals, then comparison.rs:51878-51885 assumes a top-level body del containing p is modeled. The existing story grammar makes that ancestor opaque, so the actual inventory is empty and the held public cases remain unvisited.
+
+Use an actual existing modeled held owner and prove placement/source before public collision assertions. Keep the opaque placement as an exclusion control. Do not widen product grammar or claim unvisited held/alias/raw cases passed. Requalify only the affected body and preserve all actual completed observations and failed premises.
+
+### Q-S961-INT-1154, F390 projection oracle must allow valid text segmentation
+
+Register this S96.1 oracle finding under F-X390. The same independent actual review records BODY7 first VML/body/gain publication, projection maps, negative controls and Reject lifecycle before Accept's assertion at comparison.rs:52198 rejects Look plus space against Look-with-space. The helper at51654 records physical text leaves although Word comparison legitimately splits them. The remaining seven combinations are unvisited.
+
+Keep per-owner literal text, paragraph/envelope boundaries, properties, marker/source facts and exact retained leaf maps. Allow legitimate text/run segmentation only within its corresponding qualified owner. Never flatten different owners together or substitute observed output for expected input. Requalify both destinations, actual second comparisons and all eight original combinations.
+
+### Q-S961-INT-1155, F390 related graphs need disjoint authored bookmark fixtures
+
+Register this S96.1 fixture finding under F-X390. The same independent review cites comparison.rs:52536-52572 copying bookmark id77 and name Related into body, header and footer. BODY11's first gain/Run comparison reaches the existing duplicate-authored-id guard at document.rs:7295-7307 and fails before graph or destination assertions. All six positive comparisons remain unqualified.
+
+Keep the original duplicate guard and failed observation. Construct independently asserted disjoint authored bookmark ids and names per story while retaining the same-spelled relationship id with distinct actual owning targets. Preserve both directions, all three granularities and both independent destinations. Do not waive identity validation or infer graph preservation from the current refusal. Requalify only this affected body.
