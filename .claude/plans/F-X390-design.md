@@ -433,3 +433,10 @@ Add only the existing crate RevisionKind import inside that actual test. Keep pr
 Register this S96.1 test compilation finding under F-X390. The same Root3111 compile reports E0308 at comparison.rs:52848. The existing comparison_bookmark_keys signature at document.rs:23809 requires a byte slice, while the new per-story fixture assertion passes a UTF-8 string slice. This is a test call type mismatch, not product identity refusal or a runtime observation.
 
 Pass xml.as_bytes() from that same actual package-derived UTF-8 string. Do not clone, serialize, alter XML, relax the existing query or weaken independent per-story identity assertions. Keep every other source and predicate exact. Include this narrow correction in the same independently reviewed source freeze and renewed strict compile/lint before rebinding the still-unrun15-command batch.
+
+
+### Q-S961-INT-1158, F390 refusal assertions must pass strict lint
+
+Register this S96.1 test lint finding under F-X390. Actual Root46786 renewed strict scoped Clippy reaches linting after the type corrections and exits101 for two err_expect diagnostics at comparison.rs:53216 and53239. Raw logs, checked receipt and234 exact source guards are retained in .claude/scratch/F-X390-scoped-clippy2-20261127. These are test assertion style failures, not semantic test execution.
+
+Replace only those two Result<String> err().expect chains with expect_err, keeping existing refusal messages, error equality, fixtures and all other assertions unchanged. No warning suppression or product change. Freeze the minimal source/plan correction for independent affected review, rerun strict Clippy and only then rebind the unchanged15-command protocol to its final actual source. Preserve both failed strict epochs and the unrun native8 preparation.
