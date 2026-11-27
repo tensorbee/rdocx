@@ -1248,3 +1248,8 @@ Register under S96.1 F-X395. Actual strict Clippy session70134 reports unused_mu
 ## Q-S961-INT-1116, F-X395 checked joined receiver binding
 
 Register under S96.1 F-X395. The same strict gate reports unnecessary_unwrap at engine.rs:14500 after the explicit joined.is_some condition at:14480. INT adopts binding the actual receiver with if let Some(joined) for that same final-use branch and assigning its anchor_ranges directly. Preserve the complete drawing collection order, error propagation, actual owner and unchanged None branch. Do not add a fallback, helper or lint allowance. Retain the actual exit101, all exact source/config guards and prior applicable semantic evidence. Obtain bounded independent review and repeat the affected strict gate before binding mutation execution. No formal status or final acceptance changes.
+
+
+## Q-S961-INT-1117, F-X395 joined receiver move before last borrow
+
+Register under S96.1 F-X395 from actual strict gate44125, exit101. E0505 at engine.rs:14480 moves joined.0 while the parts borrow acquired at:12920 remains needed by the collection loop at:14484. The Q1116 binding was moved earlier than the old final receiver access. No test or semantic qualification follows. INT adopts preserving the actual parts borrow through collection and binding the actual optional mutable receiver only after its last use. The existing ranges vector may span that local branch so assignment can follow collection without an expect, clone, helper, alternate owner or lint allowance. Preserve collection/error order and the complete None path. Keep the failed Source2 proof and compiler output immutable, then obtain a compilable strict successor and independent review. No formal status or final acceptance changes.
