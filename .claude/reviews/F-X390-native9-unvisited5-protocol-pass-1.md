@@ -1,0 +1,19 @@
+# F-X390 native9 unvisited five, protocol pass 1
+
+Verdict: 0 defects, 0 smells and 0 nitpicks in this retained-artifact continuation. It remains unrun and needs Root's separate exact grant. This is five new children, not a corrected claim that the original fifteen-child epoch passed.
+
+Read the completed HANDOVER first. The referenced current Q1158 source HANDOVER was already independently assessed. Authenticated all14 preparation payloads against manifest9f408a4f5197c4d013afbff6f6cbe2d1ef551a94148cb338194e095f11a536b4, actual failed native9's73 payloads against5b98dcd242812265e2986fdba0db4389964999cb7c60e1b7d186266d00ea19b7 and source18 against4195233c8e040fd5a2d64f699154a309bf76f5f68d7fbc43329c4bb046f7c3ef. RUNNER.py SHA is92cd12f9822b39952a97dcc16d4041b039c04543ba553b74912f0e01fcf89e5b.
+
+The actual origin retains nine directly waited exit0 children, its tuple-index fatal and six unvisited bodies. The unavailable final SOURCE-POST is not invented. The controller instead binds the authenticated last successful BODY1.POST. All234 current source/build/contract/HLD roles independently match that exact saved guard. Actual CAT3 through CAT7 PRE/POST maps independently equal the same guard, and their saved positive one-test catalogues bind the recorded artifact.
+
+`RUNNER.py:103` names source_rows as a dedicated tuple. Independent ordinary AST inspection finds exactly one Store for that name. The guard consumes it directly, including tracked membership at line162. Case-local expected arrays no longer alias or overwrite the source roster. This addresses the actual Q1159 cause without changing any test predicate. The complete case-evidence/qualification block is text-exact to the prior controller.
+
+Only native9 BODY3/4/5/6/7 are selected. Their exact saved selectors map correctly to the existing positive CAT3/4/5/6/7. There is no LIB, catalogue, BODY1 or known-bad BODY2 replay. The original held-fixture issue remains excluded and pending. Current5c source and own plan through1158 remain frozen during this continuation.
+
+Current source/configuration/environment/membership must equal BODY1.POST before the first live executable identity query. The actual saved compiler artifact is joined back to original LIB JSON, worker/package/lib/test profile and fresh=false. Root must grant the exact retained identity and sole Rust lane. Live canonical executable bytes/hash/device/inode/mtime then must match, with no search, fallback or recompilation. Fresh result and fixture directories prevent writes into the original failed epoch.
+
+Each child retains exact guards, intent, actual start/PID/direct wait/exit and full raw streams. Q1143 exact test completion and all original cohort qualifiers remain unchanged: eight actual projections, twelve styles/twelve partial operations, both complete-Field directions, six related graphs and the strict three-cell ledger. Successful survivor/held/current-StoryId checks and both-destination/second-compare assertions are bound only by complete actual body success. No printed count or101 grants credit. Semantic101 remains failed pending independent classification, while protocol/abnormal/guard failures stop. Final source, artifact and fixture errors are caught before actual reached/unvisited/results/manifest sealing.
+
+The known held BODY2 must be repaired and independently qualified in a later source epoch. Worker field9535 and canonical integrated18db still require separate union reconciliation. Ordinary coverage, mutations/scoped completion and final installed/all13/Word/schema/hash/resource/SemVer/CI/full acceptance remain pending in their named records.
+
+END. Only this assigned canonical protocol report was written and prose-checked. No worker/source/plan/scratch/progress change, driver import, target/executable query, Cargo/native/helper/Source execution, replay, commit or remediation occurred. Report-only lease released to INT.
