@@ -16138,3 +16138,16 @@ Keep per-owner literal text, paragraph/envelope boundaries, properties, marker/s
 Register this S96.1 fixture finding under F-X390. The same independent review cites comparison.rs:52536-52572 copying bookmark id77 and name Related into body, header and footer. BODY11's first gain/Run comparison reaches the existing duplicate-authored-id guard at document.rs:7295-7307 and fails before graph or destination assertions. All six positive comparisons remain unqualified.
 
 Keep the original duplicate guard and failed observation. Construct independently asserted disjoint authored bookmark ids and names per story while retaining the same-spelled relationship id with distinct actual owning targets. Preserve both directions, all three granularities and both independent destinations. Do not waive identity validation or infer graph preservation from the current refusal. Requalify only this affected body.
+
+
+### Q-S961-INT-1156, F390 strengthened partial test needs its existing enum scope
+
+Register this S96.1 test compilation finding under F-X390. Actual Root3111 strict scoped Clippy exits101 before complete lint qualification. Four E0433 diagnostics at comparison.rs:52618 and52623 name RevisionKind in the new Q1152 partial-selector test without a local import. Actual diagnostics, checked child receipt and234 exact source guards are retained in .claude/scratch/F-X390-scoped-clippy1-20261127. No new native artifact or semantic result follows.
+
+Add only the existing crate RevisionKind import inside that actual test. Keep production, fixtures, survivor/held-owner predicates, scope and visibility unchanged. Preserve the failed epoch and unrun native8 preparation. Freeze a new source/plan epoch for independent affected review, then rerun strict Clippy before final controller rebind or actual affected bodies. Further actual diagnostics remain required work, not waived lint.
+
+### Q-S961-INT-1157, F390 related fixture query must borrow actual XML bytes
+
+Register this S96.1 test compilation finding under F-X390. The same Root3111 compile reports E0308 at comparison.rs:52848. The existing comparison_bookmark_keys signature at document.rs:23809 requires a byte slice, while the new per-story fixture assertion passes a UTF-8 string slice. This is a test call type mismatch, not product identity refusal or a runtime observation.
+
+Pass xml.as_bytes() from that same actual package-derived UTF-8 string. Do not clone, serialize, alter XML, relax the existing query or weaken independent per-story identity assertions. Keep every other source and predicate exact. Include this narrow correction in the same independently reviewed source freeze and renewed strict compile/lint before rebinding the still-unrun15-command batch.

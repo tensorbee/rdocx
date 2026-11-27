@@ -1,0 +1,33 @@
+# F-X390 working microscope pass 2
+
+Verdict: 0 defects, 0 smells and 0 nitpicks on the frozen working implementation with the reviewed remediation chain. Q1152 is closed at source level. Q1153 through Q1155 have coherent bounded test corrections. Current repaired runtime outcomes, meaningful mutations and scoped completion remain pending. This is not a LOCAL or sprint acceptance claim.
+
+## Source and review scope
+
+Read the combined source HANDOVER before its members. Independently authenticated all54 payloads of manifest39b0b881563a91627d5fb10b3aa8799f0b0a9d433b158d6cf6ef9e73ac70f45c, and all current221 source/build,8 contract and5 HLD pins. Current comparison is3de281b1d461c621bd200c3aafb9caf150a46742d155dec1df2a0e06dd2a13e1. Document328eb91f and revision092d4baa remain byte-identical. Compared full before/unformatted/after source, actual narrow diff, recorded forward/inverse qualified outputs, formatter receipts and applicability records.
+
+This pass carries forward the whole implementation examination in pass1 bb79567f, including actual body/control/cell emitters, whole-story inventory and pair operands, opposite-story identity checks, existing complete-Field priority, nonterminal observer and first-error/atomicity compatibility. The product prefix of1156359 bytes remains exact before formatting. The semantic remediation changes tests only. There is no additional product behavior to certify through a newly invented execution claim. I authored none of this feature's product implementation, test corrections or formatter transformation.
+
+## Remediation assessment
+
+Q1152: `crates/rdocx/src/comparison.rs:52520` independently records stable public payload, metadata and owner facts. The physical oracle at52530 records literal surviving revision bytes, kind, direct paragraph owner and content/mark role, and preserves the complete unrelated held paragraph. At52592 the successful branch binds actual selected membership to the physical order, removes only that selected element and derives the one existing selected-mark following-owner merge. The expected physical ordering preserves marks before content without globally relaxing survivor order. At52660 the actual surviving records are compared against the independently retained expectation, then every fresh public revision is bound to its unique current story identity. The Err branch at52701 retains full input-byte and revision-snapshot atomicity. This closes the earlier count-only gap without requiring an unsupported partial selection to succeed.
+
+Q1153: `comparison.rs:51916` preserves top-level deletion/paragraph placement as an explicit opaque inventory exclusion. The fourth collision owner at51931 is a real paragraph-local deletion. At51938 its ordinary loaded source, one public held revision, id90, author, Deletion kind and literal text qualify the intended owner before the public collision cases. Existing id/name collision and alias controls remain. Product grammar has not expanded to accommodate the former invalid premise.
+
+Q1154: `comparison.rs:51654` records the real paragraph/table/row/cell/control/content/hyperlink/drawing/textbox ownership topology. Each text record at51697 binds its nearest qualified owner. Coalescing is limited to consecutive text records of that same owner. Owner, bookmark and property records interrupt coalescing and retain their associated owner. This permits legitimate Word text segmentation while preserving literal text and the existing physical ownership, marker, property and independent retained-leaf assertions. It does not normalize XML or flatten different paragraphs/envelopes. The shared helper also affects bodies5/10/12, so the changed-source runtime set is5/6/7/9/10/11/12.
+
+Q1155: `comparison.rs:52780` constructs disjoint authored bookmark identities for body77/RelatedBody, header78/RelatedHeader and footer79/RelatedFooter. At52839 normal loaded input assertions independently qualify those exact part-local identities. Same-spelled relationship id rIdLink still has distinct actual owning targets. Both directions and three granularities retain public pending membership, both independent saved/reopened destinations, literal per-part bookmark presence, relationship graph checks and real empty second comparisons. The old repeated-authored-bookmark guard remains intact.
+
+The own-plan additions are the existing adopted Q1152-55 contract entries, not a new mechanism or a second plan. All five HLD files remain current and exact because these changes repair verification predicates and fixture admission, not product intent.
+
+## Formatting and applicability
+
+The actual pinned edition2024 formatter and owned-file check both started, waited and exited0. Document and revision are unchanged. Comparison's literal/comment sequences and declaration order are retained in the recorded applicability proof. Inspection of the finite noncomma changes shows closure blocks and the loop break statement layout introduced by that formatter, with no new product branch or assertion waiver. Full before/after and inverse outputs are preserved. This establishes the actual formatter transformation and source applicability, not compiler, AST, runtime or mutant execution identity.
+
+The independent native7 classification f603eb73 remains authoritative for its own4dc epoch:27 waited commands, ten passing bodies and three failed bodies with precise reached/unvisited frontiers. Its Q1145/Q1146 cell/raw repair outcomes and already accepted compatibility cases remain observations at that source. None of the three former failing bodies is retroactively passed by these edits. The Q1152 successful partial predicates and shared-helper consumers also need current execution.
+
+Canonical F359 has since integrated field18db while this worker retains field9535. This pass does not repin that provider, copy canonical files into the worker or claim current-union qualification. Integration must retain the canonical F359 changes and perform the focused union checks earned by the reconciled result.
+
+Current affected native results, strict scoped lint and formatting applicability, meaningful compiled mutants, installed/public matrices, Word/schema/hash/resource/CI/SemVer and final sprint verification remain pending as required by the approved contract. No missing execution is relabeled a product defect, and no current completion is inferred from historical passing kernels.
+
+END. Only this assigned canonical report was written and prose-checked. No worker/source/test/plan/progress/scratch edit, Git mutation, target query, Cargo/native/helper/Source execution or remediation occurred. Report-only lease released to INT.
