@@ -1651,6 +1651,20 @@ exact accept and reject reconstruction when the original ends in a
 self-closing empty paragraph and when retained content includes a field,
 drawing, media relationship, and unrelated opaque package part.
 
+Complete-carriage namespace regressions retain distinct live-presaved and
+same-buffer-reopened input cohorts and their actual baseline refusal. Current
+output must pass the unchanged literal guard in both revision destinations.
+Direct producer receipts distinguish equal hyperlink roots at different physical
+positions and remain unpublished after a later callback error. Physical group
+coverage, source shell metadata, current tracked children, scoped MC/XSI tokens,
+default absence and local shadows are separate obligations. Body, cell and
+control finalization retain actual leaf slots through property-prefix changes.
+Residual-bearing private body and terminal block-control cases cover insertion
+and deletion without a moved prefix or table barrier. Exact wrapped leaf bytes,
+qualified values and scalar extents distinguish the selected prior owner from
+an earlier unrelated record set. Local XML and constructed controls do not replace final native/schema/oracle
+qualification.
+
 Comparison reconstruction regressions cover whole-paragraph external hyperlinks,
 namespace aliases and foreign lookalikes, table-adjacent insertions and deletions,
 empty body and header properties, typed text in an empty paragraph and multiple

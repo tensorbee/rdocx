@@ -2103,6 +2103,22 @@ publication retain their existing paths and earlier failures.
 Document comparison uses the same package boundary. It clones the complete
 typed document and package state, resolves compatible story shells and
 relationships, and aligns modeled owners in each nonignored story.
+Ordinary complete-Field carriage retains each selected input paragraph and its
+actual source-root frame through a call-local physical run-group ledger. The
+tracked publisher records direct hyperlink input/output intervals at its real
+header and closing events, publishing observations only on successful return.
+Final body, cell and block-control assembly checks the unchanged current child
+tail after property mutations, restores only the qualified source hyperlink
+shell, and keeps current revision children. Namespace closure discovers actual
+element, attribute and recognized MC/XSI token uses, including empty-default
+absence. Necessary declarations belong on the surviving paragraph or current
+child root and are an intentional lexical output delta. Authored shell bytes,
+opaque attributes, source ownership and the literal acceptance guard remain
+unchanged. Control leaf offsets use final content-slot lengths. Ordinary terminal mark
+growth in each builder preserves the complete observed within-owner tail before
+translating only that owner's records by its checked displacement. Attribution
+and the actual receiving namespace context remain unchanged.
+
 Normal-footnote additions and removals use checked discovery of exactly one
 internal footnotes relationship, its existing target and matching content type.
 Duplicate identities, missing targets and ambiguous relationship multiplicity

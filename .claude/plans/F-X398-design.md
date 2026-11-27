@@ -273,13 +273,14 @@ Expected unchanged across49entries and seven samples. Repairing the identified s
 ## Implementation checklist
 
 - [x] Qualify canonical Base45ee213b and both actual L/R RED cohorts, preserving source/runtime custody.
-- [ ] Re-pin the actual future claimed integrated Base and source applicability before repair.
+- [x] Re-pin claimed Base b83aab4b and preserve the reviewed actual source applicability and forward composition.
 - [x] Attribute the first observed staging interval and draft exact private Native signature/operands/three builder hooks.
 - [x] Obtain independent clean contract review and INT approval before claim or implementation.
-- [ ] Claim through normal workflow with product-file ownership available.
-- [ ] Preserve actual source-qualified RED and repair only the attributed ordinary-carriage invariant.
-- [ ] Complete A1-A8, bounded semantic mutants and all HLD impact.
-- [ ] Pass independent microscope/scoped completion and normal prepare/integrate, retaining final debt.
+- [x] Claim through the recorded workflow and retain the authorized actual Codex worker ownership.
+- [x] Preserve source-qualified canonical L/R and Q1028 RED, and repair the reviewed ordinary-carriage invariant.
+- [x] Complete A1-A7 and A8 local implementation evidence, seven distinct qualified semantic faults and reviewed HLD04/HLD12 intent. A8 final sprint acceptance remains pending.
+- [x] Pass applicable independent implementation and affected reviews and /verify --scoped F-X398 local checks.
+- [ ] Integrate the structured sprint-final-acceptance checkpoint and pass all named final sprint checks before delivery completion.
 
 ## Contract closure and open questions
 
@@ -290,7 +291,7 @@ Expected unchanged across49entries and seven samples. Repairing the identified s
 | Q935, proposed Native closure | A2/A5/A6/A7/A8 | Concrete helper plus Q957 actual tracking receipts/run groups and Q958 Native namespace-use analyzer, same-side slot proof, equal-inheritance stability, three finalization hooks and actual control-slot leaf offsets | Closed by independent pass2 and INT approval. Literal unchanged-guard success remains required actual acceptance, not inferred from valid XML |
 | Q935, concurrent product ownership | A2/A6 | Native/lower source currently owned by F397/F395, actual future Base must be re-pinned and writes serialized | Operational readiness pending, no invented formal dependency |
 
-All public operations above already exist. The private Native stage/receipt/analyzer callables and three builder hooks are approved implementation contracts, not implemented APIs. This sole plan is approved and unclaimed. Actual canonical RED is retained, while corrected output, full acceptance and final gates remain unperformed. Normal claim requires an available exclusive source writer, the actual integrated Base and the existing scoped lifecycle.
+All public operations above already exist. The private Native stage/receipt/analyzer callables and three builder hooks are approved implementation contracts, not implemented APIs. At original design approval this sole plan was unclaimed and corrected-output qualification was pending. The later actual source/runtime checkpoints and final local preparation below govern current readiness. Actual canonical RED and all original failed epochs remain retained, while final sprint acceptance remains pending. Normal claim requires an available exclusive source writer, the actual integrated Base and the existing scoped lifecycle.
 
 
 ## Actual finite staging attribution, 2026-11-25
@@ -826,3 +827,16 @@ Actual rebound M07 session12479 completed its exact eleven-command protocol with
 This new M07 earns one qualified semantic kill, completing seven distinct planned fault qualifications with the six original accepted epoch-bound kills. Preserve the original M07 as unqualified with zero credit. Persistent Root proof is F-X398-M07-rebound-native1-20261127/ROOT-AUTHENTICATION-AND-SEMANTIC.json. The affected strict rdocx all-target/all-feature Clippy check passed on51e8 in actual session97769, with its two raw streams and source/config guards authenticated. Prior unaffected scoped evidence retains its explicit source correspondence.
 
 Independent binding pass7 and INT final10 both report zero defects, zero smells and zero nitpicks. Root accepts the bounded local qualification and proceeds to scoped completion and structured prepare. Feature integration and every named final sprint gate remain pending. No formal status, final acceptance, push, main merge, tag or publication follows from this local record.
+
+
+## Scoped local verification and preparation, 2026-11-27
+
+The Codex worker adopts the current sole canonical plan from sprint HEAD2e217f18, SHAe91546d66f2dee9f3b12ae9d6eaadbd767f423d8277cbaee3f882392b4d63baf, before this completion reconciliation. The stale worker plan467694be is preserved byte-exactly in home custody. Worker Base remains b83aab4b3b83277147d55fbf47c0a7b3e4cd7f2b and branch work/f-x398-codex, with actual owner codex. No rebase, product source change, fixture change or baseline update occurs during preparation.
+
+/verify --scoped F-X398 local checks pass by consuming applicable actual observations once. The adopted-source scoped rustfmt, strict rdocx/rdocx-oxml Clippy and workspace fmt results are bound by F-X398-INT-adopted-scoped-gates-joins-20261126.json. After Q1106's test-only change, actual strengthened GOOD9422 passes fresh LIB, exact catalogue and the sole body with four ADMITTED and eight Earlier/Prior rows. Q1107 changes only its two reviewed expression-formatting groups. Its actual FORMAT/check0 and the independent binding pass7 establish exact language-equivalence applicability to51e8. Actual affected strict rdocx all-target/all-feature Clippy session97769 exits0 on51e8. No unaffected Cargo check or suite is rerun for this preparation.
+
+The seven unchanged functional GOOD bodies are authenticated by F-X398-seven-good-readonly1-20261126/ROOT-AUTHENTICATION.json. Earlier genuine L/R, lifecycle8, alias/helper and Q1028 controlled RED4/FIXED3 evidence retains its reviewed finite source correspondence. Actual M01-M06 semantic kills remain attached to their original fbc4 epochs. Actual rebound M07 session12479 earns its own seventh distinct fault qualification on51e8, with11commands,22raw streams,26full guard records and complete GOOD restoration. Each merged guard has14distinct physical paths covering18 source/configuration roles because four inputs overlap. The original M07 remains unqualified0 and is never relabeled. Independent full3, affected4, INT1, Q1106 discriminator pass1, binding pass7 and INT final10 cover the unchanged product plus the exact later test/format/binding composition.
+
+Both exact HLD impact files are already implemented and reviewed. Their worker diff contains only the F398 ordinary-complete-carriage insertion in HLD04 and complete-carriage regression insertion in HLD12. Integration must preserve newer unrelated canonical HLD04 paragraphs and consume these additive reviewed hunks, never replace the complete current canonical file with the older worker version. No new HLD policy or public API is added during preparation.
+
+This is a sprint-final-acceptance preparation checkpoint, not feature completion. Keep Status approved and F-X398 in-progress/codex. Pending final checks are /verify --full, immutable49-entry harness and seven samples, the user's Word session F322 with F320 step10 and F329 W1/W2, schema/native/public/binding/CLI union, F286 NativeAll/PythonAll and RSS/timing, the single permitted hosted CI push/dispatch, three-host SemVer, F321 version, sprint review and close. No final oracle, hosted result, resource threshold or delivery ledger is claimed passed. No AS_BUILT, SPRINT_TRACKER, BACKLOG, CURRENT_SPRINT or canonical run state is edited by the worker. Integration and any focused checks earned by reconciliation belong to the INT.

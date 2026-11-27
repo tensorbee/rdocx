@@ -1233,6 +1233,7 @@ pub(crate) fn tracked_paragraph_children(
     deleted: bool,
     inside_hyperlink: bool,
     wrap: &mut impl FnMut(&str) -> Result<String>,
+    direct_hyperlink_ranges: Option<&mut Vec<(Range<usize>, Range<usize>)>>,
 ) -> Result<String> {
     struct Frame {
         owner: usize,
@@ -1241,6 +1242,7 @@ pub(crate) fn tracked_paragraph_children(
         groups: Vec<(String, bool)>,
         hyperlink: bool,
         output_start: usize,
+        direct_hyperlink_start: Option<usize>,
     }
     fn flush(
         groups: &mut Vec<(String, bool)>,
@@ -1304,8 +1306,10 @@ pub(crate) fn tracked_paragraph_children(
         groups: Vec::new(),
         hyperlink: inside_hyperlink,
         output_start: 0,
+        direct_hyperlink_start: None,
     }];
     let mut output = String::new();
+    let mut emitted_hyperlinks = Vec::new();
     while let Some(frame) = frames.last_mut() {
         let owner = &tree.elements[frame.owner];
         let Some(child_index) = owner.children.get(frame.next).copied() else {
@@ -1322,6 +1326,15 @@ pub(crate) fn tracked_paragraph_children(
                     ));
                 }
                 output.push_str(&input[owner.close_start..owner.end]);
+                if let Some(output_start) = frame.direct_hyperlink_start {
+                    let start = owner.start.checked_sub(opening.len()).ok_or_else(|| {
+                        Error::Other("tracked hyperlink precedes its source paragraph".into())
+                    })?;
+                    let end = owner.end.checked_sub(opening.len()).ok_or_else(|| {
+                        Error::Other("tracked hyperlink ends before its source paragraph".into())
+                    })?;
+                    emitted_hyperlinks.push((start..end, output_start..output.len()));
+                }
             }
             frames.pop();
             continue;
@@ -1350,6 +1363,11 @@ pub(crate) fn tracked_paragraph_children(
                 output.push_str(&input[child.start..child.end]);
                 continue;
             }
+            let direct_hyperlink_start = (direct_hyperlink_ranges.is_some()
+                && child.word
+                && child.local == "hyperlink"
+                && child.parent == Some(*paragraph))
+            .then_some(output.len());
             output.push_str(&input[child.start..child.open_end]);
             let mut next = 0;
             let mut cursor = child.open_end;
@@ -1386,6 +1404,7 @@ pub(crate) fn tracked_paragraph_children(
                 groups: Vec::new(),
                 hyperlink,
                 output_start,
+                direct_hyperlink_start,
             });
             continue;
         }
@@ -1473,6 +1492,9 @@ pub(crate) fn tracked_paragraph_children(
         } else {
             frame.groups.push((raw, !marker));
         }
+    }
+    if let Some(ranges) = direct_hyperlink_ranges {
+        ranges.extend(emitted_hyperlinks);
     }
     Ok(output)
 }
@@ -4685,12 +4707,18 @@ fn carried_simple_fields_preserve_schema_and_selected_source_custody() {
         r#"<w:p><w:r><w:t>before</w:t></w:r><q:fldSimple xmlns:q="{WORD_NS}" xmlns:w="urn:foreign" q:instr="PAGE" q:dirty="off" w:note="root"><q:fldData>QUJD</q:fldData><q:r><q:t w:note="leaf">1</q:t></q:r><q:fldSimple q:instr="DATE"><q:r><q:t>nested</q:t></q:r></q:fldSimple></q:fldSimple></w:p>"#
     );
     let mut id = 0;
-    let tracked = tracked_paragraph_children(&source, true, false, &mut |content| {
-        id += 1;
-        Ok(format!(
-            "<w:del xmlns:w=\"{WORD_NS}\" w:id=\"{id}\" w:author=\"New\">{content}</w:del>"
-        ))
-    })
+    let tracked = tracked_paragraph_children(
+        &source,
+        true,
+        false,
+        &mut |content| {
+            id += 1;
+            Ok(format!(
+                "<w:del xmlns:w=\"{WORD_NS}\" w:id=\"{id}\" w:author=\"New\">{content}</w:del>"
+            ))
+        },
+        None,
+    )
     .unwrap();
     let tracked = document(&format!("<w:p>{tracked}</w:p>"));
     let tree = XmlTree::parse(tracked.as_bytes()).unwrap();
@@ -4725,11 +4753,17 @@ fn carried_simple_fields_preserve_schema_and_selected_source_custody() {
         let source = format!(
             r#"<w:p><q:fldSimple xmlns:q="{WORD_NS}" xmlns:w="urn:producer" q:instr="PAGE">{atomic}</q:fldSimple></w:p>"#
         );
-        let tracked = tracked_paragraph_children(&source, true, false, &mut |content| {
-            Ok(format!(
-                "<w:del xmlns:w=\"{WORD_NS}\" w:id=\"1\" w:author=\"New\">{content}</w:del>"
-            ))
-        })
+        let tracked = tracked_paragraph_children(
+            &source,
+            true,
+            false,
+            &mut |content| {
+                Ok(format!(
+                    "<w:del xmlns:w=\"{WORD_NS}\" w:id=\"1\" w:author=\"New\">{content}</w:del>"
+                ))
+            },
+            None,
+        )
         .unwrap();
         let tracked = document(&format!("<w:p>{tracked}</w:p>"));
         let tree = XmlTree::parse(tracked.as_bytes()).unwrap();
@@ -4764,6 +4798,7 @@ fn carried_simple_fields_preserve_schema_and_selected_source_custody() {
         true,
         false,
         &mut |content| Ok(format!("<w:del>{content}</w:del>")),
+        None,
     )
     .unwrap();
     assert_eq!(
@@ -4774,9 +4809,13 @@ fn carried_simple_fields_preserve_schema_and_selected_source_custody() {
     // to the enclosing paragraph publisher's local inline ownership.
     let pict = r#"<w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape><v:textbox><w:txbxContent><w:p><w:r><w:t>opaque-text</w:t><w:instrText>opaque-code</w:instrText></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict>"#;
     let source = format!("<w:p><w:r>{pict}<w:t>outer</w:t></w:r></w:p>");
-    let tracked = tracked_paragraph_children(&source, true, false, &mut |content| {
-        Ok(format!("<w:del>{content}</w:del>"))
-    })
+    let tracked = tracked_paragraph_children(
+        &source,
+        true,
+        false,
+        &mut |content| Ok(format!("<w:del>{content}</w:del>")),
+        None,
+    )
     .unwrap();
     assert!(tracked.contains(pict), "opaque host changed: {tracked}");
     assert!(
@@ -4860,6 +4899,7 @@ fn carried_simple_fields_preserve_schema_and_selected_source_custody() {
             false,
             false,
             &mut |content| Ok(format!("<w:ins>{content}</w:ins>")),
+            None,
         )
         .unwrap();
         assert_eq!(tracked.matches("<w:fldSimple ").count(), depth + 1);
@@ -4873,10 +4913,111 @@ fn carried_simple_fields_preserve_schema_and_selected_source_custody() {
     assert!(CT_Document::from_xml(too_deep.as_bytes()).is_err());
     let nested_link = "<w:p><w:hyperlink w:anchor=\"a\"><w:fldSimple w:instr=\"PAGE\"><w:hyperlink w:anchor=\"b\"><w:r><w:t>x</w:t></w:r></w:hyperlink></w:fldSimple></w:hyperlink></w:p>";
     assert!(
-        tracked_paragraph_children(nested_link, false, false, &mut |content| Ok(
-            content.to_owned()
-        ))
+        tracked_paragraph_children(
+            nested_link,
+            false,
+            false,
+            &mut |content| Ok(content.to_owned()),
+            None
+        )
         .is_err()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn tracked_hyperlink_ranges_bind_equal_roots_to_actual_output_and_do_not_leak_on_error() {
+    let source = format!(
+        r#"<w:p xmlns:q="{WORD_NS}"><w:r><w:t>lead</w:t></w:r><q:hyperlink q:anchor='same'><q:r><q:t>same</q:t></q:r></q:hyperlink><w:fldSimple w:instr='DATE'><w:hyperlink w:anchor='nested'><w:r><w:t>nested</w:t></w:r></w:hyperlink></w:fldSimple><q:hyperlink q:anchor='same'><q:r><q:t>same</q:t></q:r></q:hyperlink></w:p>"#
+    );
+    let mut ranges = Vec::new();
+    let mut id = 0;
+    let output = tracked_paragraph_children(
+        &source,
+        false,
+        false,
+        &mut |content| {
+            id += 1;
+            Ok(format!(
+                "<w:ins w:id='{id}' w:author='test'>{content}</w:ins>"
+            ))
+        },
+        Some(&mut ranges),
+    )
+    .unwrap();
+    assert_eq!(ranges.len(), 2, "nested Field result is not a direct root");
+    assert!(ranges[0].0.start > 0 && ranges[0].1.start > 0);
+    assert!(ranges[0].0.end < ranges[1].0.start);
+    assert!(ranges[0].1.end < ranges[1].1.start);
+    assert_eq!(&source[ranges[0].0.clone()], &source[ranges[1].0.clone()]);
+    let mut prior_id = None;
+    for (input, emitted) in &ranges {
+        let original = &source[input.clone()];
+        let actual = &output[emitted.clone()];
+        assert!(original.starts_with("<q:hyperlink q:anchor='same'>"));
+        assert!(original.ends_with("</q:hyperlink>"));
+        assert!(actual.starts_with("<q:hyperlink q:anchor='same'>"));
+        assert!(actual.ends_with("</q:hyperlink>"));
+        assert!(actual.contains("<q:r><q:t>same</q:t></q:r>"));
+        let actual_document = format!(
+            "<w:document xmlns:w=\"{WORD_NS}\" xmlns:q=\"{WORD_NS}\"><w:body><w:p>{actual}</w:p></w:body></w:document>"
+        );
+        let tree = XmlTree::parse(actual_document.as_bytes()).unwrap();
+        let revision = tree
+            .elements
+            .iter()
+            .find_map(|element| element.revision.as_ref())
+            .expect("current wrapped group");
+        assert_eq!(revision.kind, RevisionKind::Insertion);
+        let current_id = revision.id;
+        assert_ne!(prior_id.as_ref(), Some(&current_id));
+        prior_id = Some(current_id);
+    }
+    let without_receipt = tracked_paragraph_children(
+        &source,
+        false,
+        false,
+        &mut {
+            let mut id = 0;
+            move |content: &str| {
+                id += 1;
+                Ok(format!(
+                    "<w:ins w:id='{id}' w:author='test'>{content}</w:ins>"
+                ))
+            }
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        output, without_receipt,
+        "observation does not change publication"
+    );
+
+    let source = "<w:p><w:hyperlink w:anchor='one'><w:r><w:t>one</w:t></w:r></w:hyperlink><w:hyperlink w:anchor='two'><w:r><w:t>two</w:t></w:r></w:hyperlink></w:p>";
+    let mut ranges = vec![(0..0, 0..0)];
+    let before = ranges.clone();
+    let mut groups = 0;
+    let result = tracked_paragraph_children(
+        source,
+        false,
+        false,
+        &mut |content| {
+            groups += 1;
+            if groups == 2 {
+                return Err(Error::Other("actual later wrapped group failed".into()));
+            }
+            Ok(format!("<w:ins w:id='1' w:author='test'>{content}</w:ins>"))
+        },
+        Some(&mut ranges),
+    );
+    assert!(
+        matches!(result, Err(Error::Other(message)) if message == "actual later wrapped group failed")
+    );
+    assert_eq!(groups, 2);
+    assert_eq!(
+        ranges, before,
+        "a completed first root cannot escape a later error"
     );
 }
 
