@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 423 | 344 | 44 | 31 |
-| **Total** | **754** | **626** | **44** | **80** |
+| X, Cross-cutting | 423 | 344 | 45 | 30 |
+| **Total** | **754** | **626** | **45** | **79** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -936,7 +936,7 @@ HLD14 contract before adopting contributor changes.
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | in-progress |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.1 | M | pending |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | in-progress |
-| F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | pending |
+| F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | in-progress |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.1 | L | pending |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | S96.1 | M | in-progress |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | done |
