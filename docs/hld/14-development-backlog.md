@@ -16217,3 +16217,10 @@ Correct only the punctuation, stage every completed new review record before the
 Register this S96.1 compilation finding under F-X390. Actual Root80611 strict scoped Clippy exits101 for one E0282 at comparison.rs:3545, reported in both lib and lib-test builds. The new depth-zero Text-event whitespace check uses text.as_ref().iter(), leaving the slice AsRef target ambiguous. Checked logs and234 exact guards are retained in .claude/scratch/F-X390-scoped-clippy4-20261127. No repaired native result or complete lint pass is claimed.
 
 Use the actual byte iterator directly through the existing BytesText slice dereference, or an equally narrow explicit byte type. Preserve the whitespace predicate, proof conservatism and every other normalizer/source/test byte. Freeze the one-expression correction with exact inverse and independent affected review, then rerun strict Clippy before final affected-native preparation. Retain the failed compilation as its original epoch. Reconcile later canonical metadata-only Q1163 alongside this appendix without changing the approved analysis contract.
+
+
+### Q-S961-INT-1165, F390 analysis text guard must pass strict match lint
+
+Register this S96.1 lint finding under F-X390. Actual scoped Clippy5 exits101 with one collapsible_match warning promoted to error at comparison.rs:3544 to3547. The Q1164 byte iterator now compiles, but its nested whitespace condition belongs in the existing match guard. The actual receipt records234 exact source guards and retains the failed epoch in .claude/scratch/F-X390-scoped-clippy5-20261127.
+
+Combine depth==0 and the unchanged negative ASCII-whitespace predicate in the Text-event guard, returning None in the same branch. Preserve all remaining source, conservative proof behavior and actual stored models. Freeze an exact inverse, obtain independent affected review and rerun strict Clippy before the seven affected native selectors. Do not suppress the lint or claim repaired runtime outcomes from this source-only correction.
