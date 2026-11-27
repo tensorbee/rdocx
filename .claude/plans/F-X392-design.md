@@ -8,7 +8,7 @@
 
 ## Problem
 
-Q-S961-INT-144 registers MOVED-REFERENCE separately from the existing F-X287 Word-save repair. The intake describes an attributed donor Word failure and a proposed pending-reference-count refusal. Neither establishes a current integrated-source failure, proves that every repeated reference is unsafe, or authorizes narrowing the existing comparison APIs. The four required current shapes still need authenticated pending XML and version/action/package-bound native discrimination before selecting a safe exact-identity producer or a specifically approved atomic refusal.
+Q-S961-INT-144 registers MOVED-REFERENCE separately from the existing F-X287 Word-save repair. The intake describes an attributed donor Word failure and a proposed pending-reference-count refusal. Neither establishes a current integrated-source failure, proves that every repeated reference is unsafe, or authorizes narrowing the existing comparison APIs. Four constructed pairs now have authenticated current public CLI pending XML and resolved graphs, as recorded below. Version/action/package-bound Word discrimination, authentic donor coverage and the remaining consumer and selector cases are still required before selecting a safe exact-identity producer or a specifically approved atomic refusal.
 
 Current `comparison.rs:6450` reconciles actual custody units. `compare_footnote_parts` at6711 compares actual signed normal-owner ids and reference inventories. `verify_footnote_destination` at7262 checks actual resolved destinations. These are existing safeguards, not native opening evidence. A new note after an existing note is a mandatory successful positive beside any proposed refusal. The draft does not select a producer change or a refusal predicate.
 
@@ -122,7 +122,7 @@ Use existing test carriers. Exact test names and literal current inputs must be 
 
 ## Test plan
 
-The backlog test gate is **regression**. No command in this draft has been executed for F392.
+The backlog test gate is **regression**. The bounded current public CLI characterization below has executed. Other required consumer, selector and native gates remain pending.
 
 | Stage | Planned check | Evidence required |
 |---|---|---|
@@ -188,3 +188,12 @@ This is a draft, not implementation-ready or approved. Current callable and cons
 Register this S96.1 controller-verification finding under F-X392. INT adopts independent `.claude/reviews/F-X392-cli-controller-pass-1.md`, SHAf503e546f2bc9c89887faa0c240d56624a1a1362f4e1348fa5e49c78065fe1d7, one controller defect and zero product defects, smells or nitpicks. Frozen runner9f3b0115 records actual reference routes but its deciding destination projection omits their position within a paragraph. Moving a reference across text or runs can therefore preserve whole-paragraph text and falsely satisfy physical destination equality. No product, CLI or target execution has occurred.
 
 Strengthen the deciding projection with stable text-relative placement and qualified containing-grammar predicates. Distinguish the misplaced reference while accepting benign run segmentation and namespace spelling. Retain signed identities, actual part, definition/special identity and text, sentence/sentinel order, relationships and real reopened second-comparison membership. Do not replace this with raw ordinal-path equality or change fixtures, product APIs, Source authority or comparison policy. Demonstrate the positive and misplaced-reference distinction as ordinary data preparation before execution, then obtain independent affected review of the corrected frozen controller. Preserve prior protocol/controller packets, Q144 OPEN, draft status, constructed-input limits and every actual/runtime/Native/Word/final gate. This repair selects no F392 producer or refusal mechanism.
+
+
+## Current public CLI characterization, 2026-11-27
+
+INT adopts independent .claude/reviews/F-X392-public-cli-runtime-pass-1.md, SHA2cfcda837f84e9b9c683863ac6f21be6ef61d8030dc27bf2c2a5ce40101bf585, zero defects, smells and nitpicks. Root actual session5225 ended0. The frozen runner3/source epoch7d6cb34d with comparison4bed3ced, revision57bb and governing plan426045bb produced sixty directly waited successful children: two version observations, two builds and56 public CLI operations. Root authenticated all524 runtime payloads, SHA6a7f5c3478edd362f58f7a5ddf554e232c451b0368c7759462cf92f832ee0fff, in .claude/scratch/F-X392-cli-runtime1-20261127. Later review and claim commits changed no pinned source role during that execution.
+
+All four constructed pairs pass normal reading, pending comparison and reopened element listing. New-before and new-after each retain7 actual insertion revisions. Swap and moved-sentence each retain8 actual body move revisions. Both independent resolution branches return the actual7 or8 physical count, match their corresponding destination's text-relative reference placement, qualified run/container ownership, sentence/sentinel sequence, signed normal/special identities, definition text and footnote relationship, and leave no revisions. All eight actual second comparisons also return zero revisions and reopen with empty lists. Ordinary outputs add the normal styles bundle, so this is selected destination/note-graph equality rather than whole-package byte identity.
+
+These successful current-source observations are CLI characterization, not semantic RED, product repair, a selected Q144 mechanism or approval. The input ids2/3 are constructed rather than authentic Word identities, and the swap exchanges complete sentence paragraphs rather than a recovered reference-only donor. No in-memory held-object atomicity, actual Word opening/save/action, Source authority, schema validation, nondefault granularity, ignore options or selector matrix is qualified. F392 stays draft and unclaimed, Q144 remains OPEN, and all original F287/native/final acceptance remains due. Do not rerun this unchanged default CLI batch solely for this results annotation. A changed producer or input requires the affected actual qualification.
