@@ -6698,3 +6698,13 @@ Register under S96.1 F-X395. The same actual strict gate reports err_expect at l
 ## Q-S961-INT-1114, F-X395 literal-only fixture allocation
 
 Register under S96.1 F-X395. The same actual strict gate reports useless_format at lower text.rs:54703. INT adopts a direct owned String from the identical raw XML literal. Preserve every fixture byte and assertion. No production change or test reduction follows from this formatting-only allocation correction. Preserve the immutable failed evidence and existing final gate debt. No formal feature status or completion changes.
+
+
+## Q-S961-INT-1115, F-X395 final joined parameter mutability
+
+Register under S96.1 F-X395. Actual strict Clippy session70134 reports unused_mut at engine.rs:12582 after Q1112 removed its final unnecessary reborrow. INT adopts removing only the unused mut parameter binding. Preserve the parameter type and actual receiver throughout the function. Retain the actual exit101, all exact source/config guards and prior applicable semantic evidence. Obtain bounded independent review and repeat the affected strict gate before binding mutation execution. No formal status or final acceptance changes.
+
+
+## Q-S961-INT-1116, F-X395 checked joined receiver binding
+
+Register under S96.1 F-X395. The same strict gate reports unnecessary_unwrap at engine.rs:14500 after the explicit joined.is_some condition at:14480. INT adopts binding the actual receiver with if let Some(joined) for that same final-use branch and assigning its anchor_ranges directly. Preserve the complete drawing collection order, error propagation, actual owner and unchanged None branch. Do not add a fallback, helper or lint allowance. Retain the actual exit101, all exact source/config guards and prior applicable semantic evidence. Obtain bounded independent review and repeat the affected strict gate before binding mutation execution. No formal status or final acceptance changes.
