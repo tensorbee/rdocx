@@ -25,9 +25,9 @@ Current Markdown has no ruby dispatch. Its complete RunContent match in referenc
 
 ## Dependency readiness
 
-Actual BACKLOG/CURRENT rows at this read are F337 done, F349 pending and F358 pending. F349's design is approved, while F358's design remains draft. The F337 genuine LOCAL checkpoint2b941326 is provider evidence, not F345 annotation evidence. No dependency status is changed here.
+At this 2026-11-27 reconciliation, BACKLOG/CURRENT retain F337 done, F349 done and F358 pending. F349's shared Field-display implementation is integrated and callable, while F358's design remains draft. These completed provider facts are not F345 annotation evidence. No dependency status is changed here.
 
-Q446 selects ALL three providers in the header and HLD14. Before F345 approval, require the actual approved F358 typed-owner/getter/factory contract, composition with F349's approved current-selection contract, the mandatory representative callability and valid-typed preparation/projection discriminators below, and different-agent assessment. Before claim, ALL three must be genuinely complete with required integrated ancestry. F349 approval does not mean its helper exists. The current canonical RunContent has no Ruby variant, CT_Ruby still has old public range fields, and emitter.rs has no prepare_field_display implementation. These are explicit provider-availability limits, not F345 semantic RED or permission to create a local substitute.
+Q446 selects ALL three providers in the header and HLD14. Before F345 approval, require the actual approved F358 typed-owner/getter/factory contract, composition with F349's approved current-selection contract, the mandatory representative callability and valid-typed preparation/projection discriminators below, and different-agent assessment. Before claim, ALL three must be genuinely complete with required integrated ancestry. F349's actual prepare_field_display implementation and existing Markdown selection path are available. The current canonical RunContent still has no Ruby variant and CT_Ruby still has old public range fields. These remaining F358 provider-availability limits are not F345 semantic RED or permission to create a local substitute.
 
 Do not apply a private full lower source image, restore flat paragraph ranges, add a public Field getter, clone/reparse a replacement owner or invent a Source operation. F349 owns shared emitter.rs preparation and HTML wiring. F345 consumes it in Markdown and retains every valid typed Ruby and exact scalar/failure fallback criterion. Any demonstrated interface or scope change returns to Root before implementation rather than silently narrowing A1/A4/A6.
 
@@ -39,16 +39,16 @@ Adopt a literal reading form: BASE followed by one ASCII space and parenthesized
 
 Use the current concrete formatted-piece pipeline. Emit actual accepted base runs once, in their owned order, then the separator/opening parenthesis, actual accepted annotation runs once, then closing parenthesis. Preserve actual inner run marks over inherited outer marks under the existing overlay rules. Delimiters inherit the outer ruby run's ordinary marks. Do not flatten base/annotation into one Markdown string that loses differing formatting, and do not reuse paragraph flat base_start/base_end indices removed by F358.
 
-Change the existing substantive collector to this concrete private signature, with its one current ordinary caller passing Marks::default() and recursive Ruby children receiving effective containing marks:
+Reuse the existing substantive collector and its actual private argument order below. Its current segmented ordinary and prepared-Field callers already pass inherited marks. Recursive Ruby children receive effective containing marks through that same existing parameter, without adding a forwarding layer or reordering current callers:
 
 ```rust
 fn collect_run_pieces(
     run: &CT_R,
-    inherited: Marks,
     styles: &CT_Styles,
     images: &mut crate::emitter::InlineImageEncoding<'_>,
     pieces: &mut Vec<(String, Marks)>,
     following: &str,
+    inherited: Marks,
 );
 ```
 
@@ -276,7 +276,7 @@ F345 product edits remain existing crates/rdocx-html/src/markdown.rs, with exist
 
 ### Readiness and acceptance
 
-F349 is already the genuine formal dependency selected by RootQ446 because F345 needs its shared current structural Field route and exact scalar/failure fallback. F337/F358 dependencies remain. F349 approved design does not mean actual helper availability or completion. Reconcile actual approved F358 typing/getters, F349 shared algorithm and F345 consumer callability/representative data before F345 approval. Claim still waits for actual genuine provider completion/integrated ancestry for ALL three. F349 depends on F337 and has no F345 completion prerequisite, so this addition creates no formal cycle.
+F349 is already the genuine formal dependency selected by RootQ446 because F345 needs its shared current structural Field route and exact scalar/failure fallback. F337/F358 dependencies remain. F349 now has actual integrated helper availability and completed provider status. Reconcile actual approved F358 typing/getters with that existing shared algorithm and F345 consumer callability/representative data before F345 approval. Claim still waits for actual genuine provider completion/integrated ancestry for ALL three. F349 depends on F337 and has no F345 completion prerequisite, so this addition creates no formal cycle.
 
 Keep all A1-A8 and both pinned readers, exact ordinary/code/reference/marks/literals/containers, scalar parent overrides, nested current child changes, valid typed Simple/Complex and noncontiguous ordered Ruby, current edit/clear/reset/read-only/held/reopen and invalid preparation fallback witnesses. Actual F349 special-versus-literal controls remain its policy, not a second F345 repair. Missing helper/variant/getter, construction/projection failure or invalid fixture stays its actual provider/setup stage, not semantic annotation RED. A valid typed fallback is explicitly a failed qualification. Provider Base must already preserve corrected base and shared current Field behavior before omission of only F345 annotation counts as its RED.
 
@@ -330,8 +330,21 @@ For the mandatory valid typed Field rows, provider Base must already admit corre
 
 ### Readiness and remaining decisions
 
-The old Field route choice is answered by Q446 and the ended shared-field-display review. There is no new public getter or competing selection algorithm to decide in F345. The remaining preapproval gates are the F358 approved callable contract and actual representative source/current-owner composition under the already adopted rules, followed by different-agent assessment of this revised draft. They are not discharged by its headings, source hashes or prior bounded zero findings. The current provider code lacks the required variant/getters/helper, so this task cannot establish that representative composition without a separately authorized, source-bound representative of the approved provider interfaces. This is distinct from requiring formal provider completion before drafting or from the genuine completion barrier before claim.
+The old Field route choice is answered by Q446 and the ended shared-field-display review. There is no new public getter or competing selection algorithm to decide in F345. The remaining preapproval gates are the F358 approved callable contract and actual representative source/current-owner composition under the already adopted rules, followed by different-agent assessment of this revised draft. They are not discharged by its headings, source hashes or prior bounded zero findings. The current F358 provider code lacks the required Ruby variant/getters, while F349's helper and Field consumer path already exist. This task cannot establish representative Ruby composition without a separately authorized, source-bound representative of the approved F358 provider interfaces. This is distinct from requiring formal provider completion before drafting or from the genuine completion barrier before claim.
 
 Keep status draft and every implementation/local/final checklist item unticked. Claim waits for genuine completion of F337/F349/F358 and required integrated ancestry. Product scope remains exactly markdown.rs and existing Native regression_test.rs, with tests inside those existing carriers. Shared emitter.rs changes remain F349-owned, all core Ruby/editing/schema/layout changes remain F358-owned, and F354's running Document/Field ownership is untouched.
 
 Risk routing retains shared-semantic, cached/current read projection, grammar/empty-state, formatted serialization/reader and public-behavior concerns under the canonical risk-routing and differential-testing skills. Required local discriminators remain exact old/fixed annotation behavior, both pinned readers, F335 neighbor/marks and F337 source-kind controls, meaningful restored mutants and scoped/independent checks. Final package/read-preservation, installed binding/WASM/CLI, immutable49/seven samples, actual sample-delta inventory and three-host SemVer/F321 remain pending in the existing final union. No oracle, native Word, geometry, timing or runtime threshold result follows this design-only continuation.
+
+
+## F349 completed-provider factual reconciliation, 2026-11-27
+
+This bounded continuation updates current availability and the existing collector call structure only. Prior read-time source tables, Root dispositions and ended reviews retain their original provenance. In particular, earlier statements that F349 lacked an implementation describe their original read time and are superseded as present availability claims by this section. Q446/Q447, reading notation, every A1-A8, all representative composition gates, product/test scope and HLD impact remain unchanged. F345 stays draft. No approval, claim, new public interface or provider-policy change follows.
+
+Current BACKLOG and CURRENT_SPRINT name F337 and F349 done, with F358 pending. The actual emitter.rs:19 implements pub(crate) prepare_field_display(&Field) -> Option<Field> in the same crate. Existing Markdown collect_run_segments at1089 calls that helper at1136 and sends the actual selected candidate to collect_field_segments at1166. Its current ordered owner projection at1176, nonordered current semantic guard at1187 and original effective fallback remain the actual F349 policy. F345 adds Ruby dispatch within this existing current-content selection. It does not restore the earlier stored-segment route or duplicate preparation.
+
+The current collect_run_pieces signature at markdown.rs:1293 already has inherited Marks as its last operand. Its actual callers at1118,1120 and1159 retain that argument order. collect_paragraph_segments at769 carries the selected owned paragraph and prepared context, while collect_run_segments at1089 preserves actual Field and hyperlink segmentation. Reuse those substantive paths for Ruby recursion, current marks, outer-code and reference policy. No otherwise unnecessary signature reorder, extra wrapper or second selection algorithm is selected.
+
+Read-time current SHA256 values are markdown.rs2bf6331679feb229257edb612603acc2620ba8180137522c638593b3fc59042c and emitter.rs192a41f85e63e3b6d40a906706db9209983dfc3710cfe5a5a03eadd04e89cc84. Lower text.rs8c359ae9e9cdf317c265ad8bad86024d97444217825cc7606f56d85c44f38344 still has RunContent at9394 without Ruby. ruby.rs5b8e46db8906c8a40b99fbb4c4a759a56867ae43ffb5ba534ef820d4ad6a2e21 retains old CT_Ruby range fields at386. These are ordinary read-time identities, not runtime qualification.
+
+The remaining preapproval boundary is the actual approved F358 owner/accessor/factory/editing contract and the mandatory valid typed Ruby preparation/projection composition, including Simple/Complex and noncontiguous ordered owners, nested current changes, scalar overrides and invalid optional preparation. F349 completion does not prove annotation survives a provider not yet implemented. Do not use base-only equality or scalar fallback as valid typed Ruby coverage. Claim still waits for genuine completed F358 and all required integrated provider ancestry. No stopped resource-witness work is resumed by this factual reconciliation.
