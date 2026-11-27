@@ -372,12 +372,14 @@ fn paragraph_children_xml(
 
 fn deleted_paragraph(
     paragraph: &CT_P, metadata: &mut Metadata<'_>,
+    whole_stage: Option<&mut Option<WholeEnvelopeStage>>,
     terminal_parent: Option<&NamespaceBindings>,
 ) -> Result<String>;
 
 fn final_paragraph<'a>(
     paragraph: &'a CT_P, kind: &str, move_id: Option<i32>,
     merged: PropertySide<'a>, metadata: &mut Metadata<'_>,
+    whole_stage: Option<&mut Option<WholeEnvelopeStage>>,
     terminal_parent: Option<&NamespaceBindings>,
 ) -> Result<(EmittedOwner<'a>, String)>;
 ```
@@ -468,3 +470,16 @@ INT adopts deleting only that redundant local import, retaining the exact test i
 Register under S96.1 F-X389 from independent controls5 qualification pass1 D1. Frozen comparison.rs:40817-40823 checks resolved right alignment but omits the italic final-owner paragraph mark and absent original bold. The subsequent comparison ignores formatting and cannot detect this missing literal assertion. The actual passed body therefore does not yet qualify that property-source obligation.
 
 INT adopts adding exact saved/reopened paragraph-mark assertions to both independent resolutions, keeping the original differing inputs, literal text, right alignment, five revisions, effective-policy repeat comparisons and edited-input stability. Require italic present and original bold absent under the existing final-owner policy. This is test-only coverage work. Do not change production formatting, Field admission, carrier expectations or guards. Preserve the ended source/runtime and nonzero review. NextQ933.
+
+
+## Integrated F398 private callable composition, 2026-11-27
+
+INT adopts the implementer's concrete private union under the standing ruling. F398 is integrated at498e0af9 with comparison51e8a7fd and revisione38a9f33. The current concrete signatures above retain its existing whole_stage operand while adding F389's separate terminal_parent. paragraph_children_xml retains its four-argument Q924 signature. No public API, new mode, helper, trait, generic, module or allowance is introduced by this reconciliation.
+
+The whole_stage operand receives Some only at the existing source-qualified ordinary Whole body/cell/control carriage sites, which pass terminal_parent None. A positively selected F389 terminal deletion/final insertion passes whole_stage None and its actual checked publication destination frame as terminal_parent. Every ordinary/move/unselected terminal operand remains None, without removing any existing F398 carriage operand. Other existing F398 publisher signatures and staging behavior remain unchanged. References above to a publisher not being an actual Some consumer concern the terminal operand, not F398's independent stage operand.
+
+This disjointness follows actual selection. In frozen F389 comparisonca04, replace_changed_paragraph_runs at24347-24516 calls terminal_hyperlink_pair only when ranges.next_if does not select an accepted carried range. Its helper23943-23975 additionally requires a final matched gain/loss, marker disjointness and absence of modeled Field, Begin/End and simple Field shells. Integrated F398 body12583-12596 selects its stage only for carried original/edited owners with no move and ordinary_whole_owner. Cell21399 and control21992 use the same carried selection. Source and destination bindings remain distinct actual facts. Neither operand supplies Source authority, a guessed frame or a replacement for missing owner correspondence.
+
+Retain both operation-local ledgers and their finalization. Complete applicable terminal shell restoration and Whole-source custody after the relevant mark/property mutations and before canonical final prefix-sum offsets and proof publication. Do not drop a stage to simplify the union, invent a shared authority or relabel the field-free terminal domain as carried Field coverage. Actual Some/None and ordinary controls must qualify this composition. The earlier no-new-in-chain-leaves premise applies only to the selected field-free F389 terminal outputs and still requires its nonempty preceding-leaf discriminators.
+
+The resumed writer may change only comparison.rs, revision.rs and their existing libtests, plus its own progress and allowlisted analysis scratch. Preserve Base6f72c740 and all eight dirty stopped paths. Native Document7e1abb0b predates currentb128429f and the F397 alias prerequisite, so this two-file forward phase grants no current-union compile or runtime acceptance. Native Document/lower/regression/HLD carriers remain outside this writer lease while F395 owns its files. After concrete provider and writer reconciliation, Root grants unique-target native qualification. All A1-A12, T1-T12, fourteen mutants, independent implementation review, HLD impact and final union debt remain unchanged.
