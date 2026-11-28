@@ -8451,3 +8451,21 @@ INT accepts this bounded fixed component. Continue the complete approved local g
 ### F-X357 corrected component rerun grant
 
 Root authenticates Q1245/Q1246 successor15 manifestcdc9090b and preparation9 manifest2413d39f. Only two assertion messages and the unused import/name layout change, retaining all predicates and actual production-function behavior. INT grants the same seven sequential commands now that F391 actual END has released the lane. Preserve actual failed Native16 and successful Native15 warm lineage, exact current229/configuration and new compiler artifact joins. This is component execution, not full provider qualification. F391 source/data work continues without Rust until its next explicit batch.
+
+### Q1247 factual withdrawal from immutable evidence
+
+Root's direct AST/JSON inspection and independent erratum ea66a8bb refute the reporting defect previously adopted atd8868727. The original runtime117 already contains a real newline separator, the correct escaped-dot pattern and true exact_body_pass fields for all six bodies. The separate data helper has the same expressions and its report itself records those original true fields. The earlier displayed-escape diagnosis and repeated false-field claim were mistaken. Preserve original runtime, review56de61ad, data packetacbea159 and historical adoption unchanged, with this explicit withdrawal.
+
+Q1247 is refuted, not a code repair. No correction or product rerun was needed or earned. Actual all13 zero exits, six passing bodies, source-component verdict and the remaining full-feature obligations are unchanged. Future acceptance may consume the actual original qualifier values as well as independently verified raw evidence.
+
+### Q-S961-INT-1248, Match the main merge completion token without case-prefix collisions
+
+Register this S96.1 controller finding under F-X357. Root authenticates Native17 runtime39 manifest9d274efe. LIB, all three catalogues and BODY1 actually pass with exact229/configuration/artifact guards. RUNNER.py:202 rejects that zero result because its marker substring count includes six F357_MAIN_MERGE_CASE records and the one final F357_MAIN_MERGE record. The actual exact single-test footer and six cases pass. BODY2 andBODY3 are unvisited at that epoch, not failed or passed by implication.
+
+INT adopts exact final-token/line matching and independent qualification from saved actual streams, preserving the old wrapper/fatal record. Continue only the two remaining already-catalogued bodies on the same actual current artifact, with full source/config/artifact checks and direct raw/waits. No LIB, catalogue or BODY1 replay, source change or new preparation framework is needed.
+
+### Q-S961-INT-1249, Restore the qualified selected-copy ownership discriminator
+
+Register this S96.1 affected regression under F-X357. Actual retained2 runtime22 manifest1a8173b0 waits BODY2=0 andBODY3=101 with exact229/configuration/current artifact guards. All seven changed-default cases pass. The unchanged existing selected-copy body reaches pendingNone, one unit and ordinary-byte equality, then fails the owned-range membership loop at styles.rs:9307. The source loop expects the spacing-after20 and bottom-border literal ranges but the saved first failure does not identify which member is absent. Later exclusions/parent proof and RunCopies checks are unvisited.
+
+INT retains the old positive and adopts bounded source/reader-copy causality assessment. The new reader_geometry_row only updates existing generated rows and enter_layer suppresses absent generated parents, which is a source lead rather than a proven missing member. Any repair must restore actual qualified required-reader rows and actual selected-copy transport in the same row vector, with model correspondence and real copy commit, never equality alone as authority. Preserve changed-branch retirement, selected last-group rules, old errors and one required reader. Obtain a concrete cause from source proof or a minimal passive test diagnostic before product repair. Do not weaken the assertion, invent ownership, enable B1 or rerun unaffected bodies. Next unused finding is Q-S961-INT-1250. No formal status change.
