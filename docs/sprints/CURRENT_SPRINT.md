@@ -7938,3 +7938,10 @@ INT adopts supplying the actual selected=true value only at these genuine direct
 Register this S96.1 implementation warning under F-X357. The same actual child2300 reports unused_parens at preserved styles.rs:601 around the complete tab-vector length and pairwise borrowed typed predicate. This is an observed warning, not strict lint success.
 
 INT adopts removing only the redundant outer parentheses while preserving the length check, paired traversal, typed comparator and evaluation order. Do not suppress the warning or alter the predicate. Keep the original source and diagnostic and qualify the actual successor with the affected type check. Final strict lint and feature acceptance remain pending. No formal status change.
+
+
+### Q-S961-INT-1194, Format the baseline guard results for diagnostic JSON
+
+Register this S96.1 tests-only compile finding under F-X385. The actual first baseline LIB child53925 exits101 with all239 source/configuration guards exact. The compiler JSON reports one E0277 at comparison.rs:37317 because the diagnostic guard_results value is Vec<Result<usize,String>>, whose Result lacks Serialize under the current dependency configuration. Catalogue and body are unvisited. No input admission, first snapshot, guard, public comparison or semantic RED is earned.
+
+INT adopts formatting the actual guard Results as diagnostic strings only at that JSON output boundary. Keep the original typed guards vector and every later Result predicate, case, setup ledger, expected success, atomicity and custody assertion unchanged. Do not add serialization traits, dependency features, macros or product changes. Preserve the complete source17 packet and failed actual runtime, then freeze the exact tests-only successor and run the same fresh LIB, exact catalogue and affected body once. No automatic101 credit, skipped read or fixture weakening is permitted. Production implementation still requires a genuine qualified RED. All later local and final gates remain pending.
