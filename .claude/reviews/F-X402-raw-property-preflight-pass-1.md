@@ -1,0 +1,7 @@
+# F402 raw-property snapshot preflight, pass 1
+
+Root is separate from author /root/f399_implementation. Defects: 0. Smells: 0. Nitpicks: 0. Read HANDOVER and the complete RAW-PROPERTY-ONLY.diff, and authenticate carrier SHA5aff8407a01baceab8ea3f2cf469c3cd7acc68c7767819f6d7bb0e1fedeed2df.
+
+At `.claude/scratch/F-X402-raw-property-characterization1-20261128/comparison-raw-property.rs:37570`, the same independently constructed destination is bound once and supplied to the existing repeated comparison. The actual opaque Word/Accept row alone reads existing package main bytes and actual already-modeled controlled Run properties on both sides. Existing inspect has already established one paragraph/control/run, so the observation introduces no new supported input or owner inference. No serialization, normalization, parser, Source constructor or product mutation occurs before comparison.
+
+The actual full property Debug retains precisely the raw children, placements and revision fields omitted by the earlier modeled projection. The original comparison options, call count, unwrap, diagnostics assertion and both zero-revision guards remain. This supplies missing ordinary input facts, not product-versus-oracle classification or permission to clear raw fields. Prior source and failed logs remain immutable. One fresh build/catalogue/original body is suitable for authorization. No compiler/runtime or successful provider gate is inferred. Only this review was written. END.
