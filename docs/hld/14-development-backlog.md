@@ -16947,3 +16947,21 @@ INT registers this S96.1 implementation-test finding under F400 and adopts indep
 Strengthen only the existing Native test at both replacement and saved-reopened epochs. Resolve actual published section element and attribute namespaces under its real ordinary canonical parent. Require exact foreign header/footer URI, local names, independent default/even types and qualified relationship decoy IDs, one of each in the original physical order. Require the genuine Word default package-owned header and no Word footer, with exact expected physical reference ordering. Preserve foreign payload/inner presence and protected entity bytes, original owner/text/unrelated paragraph and atomic refusal checks. Do not use a URI substring, lexical prefix alone, general XML equivalence or expected facts derived from that same output. No new helper, API, module or shipping change.
 
 Run the affected Native body on a newly identified supported-feature artifact, then affected strict Native lint and formatting/prose checks. Unchanged lower, product and restored sensitivity evidence retain exact applicability. Independent changed-source microscope must follow. F399 composition and every final installed/Word/schema/hash/full gate remain pending. Next Q is1300 and next F-ID remains F-X401.
+
+
+### F-X401, Preserve inherited namespace scope in ordinary section readers
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md actual namespace context and unmodeled XML, 10-bindings-spec.md section owners and prior properties, 12-testing-strategy.md caller discrimination and lifecycle qualification.
+
+At ordinary body-section and PriorSectionProperties boundaries, preserve the actual complete inherited namespace map alongside explicit owner and local bindings. Typed references and retained opaque children must use the same actual effective scope. Distinguish root/body/section declarations, local shadow restoration, zero/one/many references, admitted prior-section payload, Empty/rootless/error controls and ordinary write/reopen. Use existing concrete helpers at section boundaries without changing global namespace policy, public APIs or unrelated body consumers. Native imported package ownership and exact foreign element/attribute custody require focused evidence. Final installed, Word/schema, immutable hash and full sprint gates remain pending.
+
+
+### Q-S961-INT-1300, complete inherited owner scope at ordinary section boundaries
+
+INT adopts independent composed-body report186b5b32934602a9ec25b65d109101a602f1a938934d17541f2192a824335787 as one existing namespace-owner invariant finding and registers separate S96.1 F-X401. Actual combined F399 matrix build/catalogue pass, repaired direct counterpart passes, then body ordinary-reopen gains default/decoy before default/h1. Rich inherited prefixes survive, but the body section owner map contains only local differences. The ordinary PriorSectionProperties reader has the same source-visible incomplete owner-map boundary, with no revision runtime failure claimed yet.
+
+Adopt one bounded contract covering both section boundaries using existing decoded namespace/merge helpers. Preserve actual explicit owner and local precedence, strict admission/errors, observation frames, Empty/rootless contracts, page-number behavior, opaque bytes and schema order. Avoid broad document-to-body parser policy changes and another example-only repair. Inventory admitted body, prior-section, PPr and checked callers, then qualify actual imported/reference/raw-name/order and write/reopen behavior. F399/F400 repairs and all prior actual evidence remain intact. F401 is M, regression, no formal dependency, pending design and unclaimed. No implementation, final acceptance or complete F399 census is claimed. Next F-ID is F-X402 and next Q is1301.

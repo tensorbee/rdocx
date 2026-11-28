@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 117 registered stories comprise 48 S, 46 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 118 registered stories comprise 48 S, 47 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -138,6 +138,7 @@
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | codex |
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | M | in-progress | codex |
 | F-X400 | Preserve foreign element namespaces in checked section fragments | M | in-progress | codex |
+| F-X401 | Preserve inherited namespace scope in ordinary section readers | M | pending | - |
 
 ## Sequencing note
 
@@ -8548,3 +8549,10 @@ Run the affected Native body on a newly identified supported-feature artifact, t
 ### F-X400 local integration and resource checkpoint
 
 F400 is locally integrated at30618fd839d1e6c26a405ed6070eb61ac7805740 after genuine lower/Native RED and GREEN, complete exact Native foreign-child custody, meaningful sensitivity/restoration, strict scoped checks and independent full microscope pass2 with zero defects, smells and nitpicks. Post-status policy passes256 tests with2 skipped. It is reviewed in run state, with in-progress delivery status and final acceptance pending. Permanent custody archive211de57a verifies223 payloads, and the clean worker and exact target are removed with branch retained. The removed du-accounted bytes total9433489408. No exact physical free-space claim is made. F399 composition, installed Python, Word/schema, immutable49 hash and full acceptance remain pending. Totals are46 completed and45 reviewed,91 of117 locally integrated. No ledger completion, push or tag is performed.
+
+
+### Q-S961-INT-1300, complete inherited owner scope at ordinary section boundaries
+
+INT adopts independent composed-body report186b5b32934602a9ec25b65d109101a602f1a938934d17541f2192a824335787 as one existing namespace-owner invariant finding and registers separate S96.1 F-X401. Actual combined F399 matrix build/catalogue pass, repaired direct counterpart passes, then body ordinary-reopen gains default/decoy before default/h1. Rich inherited prefixes survive, but the body section owner map contains only local differences. The ordinary PriorSectionProperties reader has the same source-visible incomplete owner-map boundary, with no revision runtime failure claimed yet.
+
+Adopt one bounded contract covering both section boundaries using existing decoded namespace/merge helpers. Preserve actual explicit owner and local precedence, strict admission/errors, observation frames, Empty/rootless contracts, page-number behavior, opaque bytes and schema order. Avoid broad document-to-body parser policy changes and another example-only repair. Inventory admitted body, prior-section, PPr and checked callers, then qualify actual imported/reference/raw-name/order and write/reopen behavior. F399/F400 repairs and all prior actual evidence remain intact. F401 is M, regression, no formal dependency, pending design and unclaimed. No implementation, final acceptance or complete F399 census is claimed. Next F-ID is F-X402 and next Q is1301.
