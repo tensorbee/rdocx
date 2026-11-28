@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::{
     local_namespace_overrides, merged_owner_bindings, namespace_binding, namespace_bindings,
-    typed_leaf_value,
+    split_namespace_binding, typed_leaf_value,
 };
 use crate::properties::{
     CT_Shd, get_word_val_attr, is_word_attribute, is_word_element,
@@ -1284,6 +1284,18 @@ impl CT_PPr {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let sect_pr_bindings =
                             merged_owner_bindings(owner_bindings, &local_bindings);
+                        let mut sect_pr_prefixes = prefixes.to_vec();
+                        for (prefix, namespace) in &sect_pr_bindings {
+                            sect_pr_prefixes.retain(|candidate| {
+                                candidate != prefix
+                                    && split_namespace_binding(candidate)
+                                        .is_none_or(|(candidate, _)| candidate != prefix)
+                            });
+                            sect_pr_prefixes.push(namespace_binding(prefix, namespace));
+                            if namespace == W_NS {
+                                sect_pr_prefixes.push(prefix.clone());
+                            }
+                        }
                         let frame = styles.as_deref_mut().map(|observation| {
                             let start = event_start.unwrap_or(usize::MAX);
                             observation.begin_property(
@@ -1296,7 +1308,7 @@ impl CT_PPr {
                         });
                         let parsed = CT_SectPr::from_xml_with_styles_observation(
                             reader,
-                            &prefixes,
+                            &sect_pr_prefixes,
                             &sect_pr_bindings,
                             Some(e),
                             consumer_bindings,
@@ -4305,6 +4317,450 @@ mod tests {
 
     fn parse_ppr(xml: &str) -> CT_PPr {
         try_parse_ppr(xml).unwrap()
+    }
+
+    #[test]
+    fn section_relationship_scope_from_paragraph_properties() {
+        use crate::styles::CT_Styles;
+
+        const REL: &str =
+            "xmlns:rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'";
+        let cases = [
+            (
+                "section_local",
+                "",
+                "",
+                REL,
+                "<q:headerReference q:type='default' rel:id='h1'/><q:footerReference q:type='first' rel:id='f1'/>",
+                vec![("default", "h1")],
+                vec![("first", "f1")],
+            ),
+            (
+                "ancestor_many",
+                REL,
+                "",
+                "",
+                "<q:headerReference q:type='even' rel:id='h2'/><q:headerReference q:type='default' rel:id='h1'/><q:headerReference q:type='first' rel:id='h3'/><q:footerReference q:type='first' rel:id='f3'/><q:footerReference q:type='even' rel:id='f2'/><q:footerReference q:type='default' rel:id='f1'/>",
+                vec![("even", "h2"), ("default", "h1"), ("first", "h3")],
+                vec![("first", "f3"), ("even", "f2"), ("default", "f1")],
+            ),
+            (
+                "ppr_inherited",
+                "",
+                REL,
+                "",
+                "<q:headerReference q:type='first' rel:id='h1'/>",
+                vec![("first", "h1")],
+                vec![],
+            ),
+            (
+                "child_override",
+                "xmlns:rel='urn:foreign'",
+                "",
+                "",
+                "<q:headerReference xmlns:rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships' q:type='even' rel:id='h1'/><q:footerReference q:type='default' rel:id='decoy'/>",
+                vec![("even", "h1")],
+                vec![],
+            ),
+            (
+                "child_shadow_restores",
+                REL,
+                "",
+                "",
+                "<q:headerReference xmlns:rel='urn:foreign' q:type='default' rel:id='decoy'/><q:headerReference q:type='first' rel:id='h1'/><q:footerReference q:type='even' rel:id='f1'/>",
+                vec![("first", "h1")],
+                vec![("even", "f1")],
+            ),
+            (
+                "missing_binding",
+                "",
+                "",
+                "",
+                "<q:headerReference q:type='default' r:id='decoy'/>",
+                vec![],
+                vec![],
+            ),
+            (
+                "foreign_binding",
+                "xmlns:r='urn:foreign'",
+                "",
+                "",
+                "<q:headerReference q:type='default' r:id='decoy'/><q:footerReference q:type='first' r:id='decoy'/>",
+                vec![],
+                vec![],
+            ),
+            (
+                "unqualified_and_default",
+                "",
+                "",
+                "xmlns='http://schemas.openxmlformats.org/officeDocument/2006/relationships'",
+                "<q:headerReference q:type='default' id='decoy'/><q:footerReference q:type='even' id='decoy'/>",
+                vec![],
+                vec![],
+            ),
+            (
+                "foreign_word_elements",
+                REL,
+                "",
+                "",
+                "<w:headerReference w:type='default' rel:id='decoy'/><q:headerReference q:type='default' rel:id='h1'/><w:footerReference w:type='even' rel:id='decoy'/>",
+                vec![("default", "h1")],
+                vec![],
+            ),
+            ("absent", "", "", "", "", vec![], vec![]),
+        ];
+        let mut visited = Vec::new();
+        let mut epoch_observations = 0;
+        let mut strict_refusals = 0;
+        for (label, ancestor, ppr_scope, section_scope, children, headers, footers) in cases {
+            let root_scope = format!("xmlns:q='{W_NS}' xmlns:w='urn:foreign' {ancestor}");
+            let section_xml = format!("<q:sectPr {section_scope}>{children}</q:sectPr>");
+            for placement in ["defaults", "style", "document", "direct", "body"] {
+                let mut section = match placement {
+                    "defaults" | "style" => {
+                        // Named Style admits canonical w/r at its boundary.
+                        // Restore the original effective section scope below it.
+                        let style_scope = root_scope
+                            .replace("xmlns:w='urn:foreign'", &format!("xmlns:w='{W_NS}'"))
+                            .replace("xmlns:r='urn:foreign'", "");
+                        let foreign_r = if ancestor == "xmlns:r='urn:foreign'" {
+                            ancestor
+                        } else {
+                            ""
+                        };
+                        let ppr = if placement == "defaults" {
+                            format!("<q:pPr {ppr_scope}>{section_xml}</q:pPr>")
+                        } else {
+                            format!(
+                                "<q:pPr xmlns:w='urn:foreign' {foreign_r} {ppr_scope}>{section_xml}</q:pPr>"
+                            )
+                        };
+                        let (container_scope, content) = if placement == "defaults" {
+                            (
+                                &root_scope,
+                                format!(
+                                    "<q:docDefaults><q:pPrDefault>{ppr}</q:pPrDefault></q:docDefaults>"
+                                ),
+                            )
+                        } else {
+                            (
+                                &style_scope,
+                                format!(
+                                    "<q:style q:type='paragraph' q:styleId='Scope'>{ppr}</q:style>"
+                                ),
+                            )
+                        };
+                        let styles = CT_Styles::from_xml(
+                            format!("<q:styles {container_scope}>{content}</q:styles>").as_bytes(),
+                        )
+                        .unwrap();
+                        if placement == "defaults" {
+                            styles.doc_defaults.unwrap().ppr.unwrap().sect_pr.unwrap()
+                        } else {
+                            styles
+                                .styles
+                                .into_iter()
+                                .find(|style| style.style_id == "Scope")
+                                .unwrap()
+                                .ppr
+                                .unwrap()
+                                .sect_pr
+                                .unwrap()
+                        }
+                    }
+                    "document" | "body" => {
+                        let content = if placement == "document" {
+                            format!("<q:p><q:pPr {ppr_scope}>{section_xml}</q:pPr></q:p>")
+                        } else {
+                            format!("<q:sectPr {ppr_scope} {section_scope}>{children}</q:sectPr>")
+                        };
+                        let document = crate::document::CT_Document::from_xml(
+                            format!(
+                                "<q:document {root_scope}><q:body>{content}</q:body></q:document>"
+                            )
+                            .as_bytes(),
+                        )
+                        .unwrap();
+                        if placement == "document" {
+                            document
+                                .body
+                                .content
+                                .iter()
+                                .find_map(|item| match item.as_ref() {
+                                    crate::document::BodyContent::Paragraph(paragraph) => paragraph
+                                        .properties
+                                        .as_ref()
+                                        .and_then(|ppr| ppr.sect_pr.clone()),
+                                    _ => None,
+                                })
+                                .unwrap()
+                        } else {
+                            document.body.sect_pr.unwrap()
+                        }
+                    }
+                    _ => {
+                        let fragment = format!(
+                            "<q:sectPr {root_scope} {ppr_scope} {section_scope}>{children}</q:sectPr>"
+                        );
+                        let parsed = CT_SectPr::from_xml_fragment_checked(fragment.as_bytes());
+                        let expected_error = match label {
+                            "missing_binding" => Some(
+                                r#"element XML: InvalidNamespace("unbound namespace prefix r")"#,
+                            ),
+                            "child_override"
+                            | "child_shadow_restores"
+                            | "foreign_binding"
+                            | "unqualified_and_default" => Some(
+                                "element XML section reference has unsupported or invalid owner attributes",
+                            ),
+                            _ => None,
+                        };
+                        if let Some(expected_error) = expected_error {
+                            let error = parsed.expect_err(&format!(
+                                "{label}/{placement}: strict refusal required, fragment={fragment}"
+                            ));
+                            assert!(
+                                matches!(error, crate::OxmlError::InvalidValue(ref message) if message == expected_error),
+                                "{label}/{placement}: {error}, fragment={fragment}"
+                            );
+                            strict_refusals += 1;
+                            epoch_observations += 1;
+                            visited.push(format!("{label}/{placement}"));
+                            continue;
+                        }
+                        parsed.unwrap_or_else(|error| {
+                            panic!("{label}/{placement}: {error}, fragment={fragment}")
+                        })
+                    }
+                };
+                for epoch in ["imported", "ordinary_reopen"] {
+                    assert_eq!(
+                        section
+                            .header_refs
+                            .iter()
+                            .map(|reference| (
+                                reference.hdr_ftr_type.to_str(),
+                                reference.rel_id.as_str()
+                            ))
+                            .collect::<Vec<_>>(),
+                        headers,
+                        "{label}/{placement}/{epoch} headers"
+                    );
+                    assert_eq!(
+                        section
+                            .footer_refs
+                            .iter()
+                            .map(|reference| (
+                                reference.hdr_ftr_type.to_str(),
+                                reference.rel_id.as_str()
+                            ))
+                            .collect::<Vec<_>>(),
+                        footers,
+                        "{label}/{placement}/{epoch} footers"
+                    );
+                    epoch_observations += 1;
+                    if epoch == "imported" {
+                        let mut writer = Writer::new(Vec::new());
+                        section.to_xml(&mut writer).unwrap();
+                        let output_scope = root_scope
+                            .replace("xmlns:w='urn:foreign'", &format!("xmlns:w='{W_NS}'"))
+                            .replace("xmlns:r='urn:foreign'", "");
+                        let output = format!(
+                            "<q:document {output_scope} xmlns:r='{}'><q:body>{}</q:body></q:document>",
+                            crate::namespace::R_NS,
+                            String::from_utf8(writer.into_inner()).unwrap()
+                        );
+                        section = crate::document::CT_Document::from_xml(output.as_bytes())
+                            .unwrap()
+                            .body
+                            .sect_pr
+                            .unwrap();
+                    }
+                }
+                visited.push(format!("{label}/{placement}"));
+            }
+        }
+        assert_eq!(visited.len(), 50);
+        assert_eq!(epoch_observations, 95);
+        assert_eq!(strict_refusals, 5);
+        let mut admission_controls = 0;
+        for (prefix, root_scope) in [
+            ("w", format!("xmlns:q='{W_NS}' xmlns:w='urn:foreign'")),
+            (
+                "r",
+                format!("xmlns:q='{W_NS}' xmlns:w='{W_NS}' xmlns:r='urn:foreign'"),
+            ),
+        ] {
+            let source = format!(
+                "<q:styles {root_scope}><q:style q:type='paragraph' q:styleId='Scope'><q:pPr><q:sectPr xmlns:rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><q:headerReference q:type='default' rel:id='h1'/><q:footerReference q:type='first' rel:id='f1'/></q:sectPr></q:pPr></q:style></q:styles>"
+            );
+            let error = CT_Styles::from_xml(source.as_bytes()).unwrap_err();
+            assert!(
+                matches!(error, crate::OxmlError::InvalidValue(ref message) if message == &format!("xmlns:{prefix} conflicts with the fixed style writer namespace")),
+                "{prefix}: {error}"
+            );
+            admission_controls += 1;
+        }
+        assert_eq!(admission_controls, 2);
+        println!(
+            "F399_SCOPE cases=10 consumers=5 logical_cells=50 typed_cells=45 strict_refusals=5 reference_observations=95 admission_controls=2 import_inputs=52 extracted_section_reopens=45"
+        );
+    }
+
+    #[test]
+    fn section_relationship_scope_preserves_opaque_bytes_and_reader_errors() {
+        let opaque = "<x:opaque x:flag='raw&#x20;value'><x:child/></x:opaque>";
+        let change = "<q:sectPrChange q:id='5' q:author='A'><q:sectPr><q:pgSz q:w='12000'/></q:sectPr></q:sectPrChange>";
+        let closed_change = format!(
+            "<q:sectPrChange q:id='5' q:author='A' xmlns:q=\"{W_NS}\"><q:sectPr><q:pgSz q:w='12000'/></q:sectPr></q:sectPrChange>"
+        );
+        let section = format!(
+            "<q:sectPr xmlns:rel='http://schemas.openxmlformats.org/officeDocument/2006/relation&#115;hips' xmlns:x='urn:opaque' x:flag='a&amp;b'><q:headerReference q:type='first' rel:id='h1'/><q:footerReference q:type='even' rel:id='f1'/>{opaque}{change}</q:sectPr>"
+        );
+        let source = format!(
+            "<q:document xmlns:q='{W_NS}'><q:body><q:p><q:pPr>{section}</q:pPr></q:p><q:sectPr/></q:body></q:document>"
+        );
+        let mut document = crate::document::CT_Document::from_xml(source.as_bytes()).unwrap();
+        for epoch in ["imported", "ordinary_reopen"] {
+            let section = document
+                .body
+                .content
+                .iter()
+                .find_map(|item| match item.as_ref() {
+                    crate::document::BodyContent::Paragraph(paragraph) => paragraph
+                        .properties
+                        .as_ref()
+                        .and_then(|ppr| ppr.sect_pr.as_ref()),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(section.header_refs.len(), 1, "{epoch}");
+            assert_eq!(section.header_refs[0].rel_id, "h1", "{epoch}");
+            assert_eq!(section.footer_refs.len(), 1, "{epoch}");
+            assert_eq!(section.footer_refs[0].rel_id, "f1", "{epoch}");
+            let output = document.to_xml().unwrap();
+            let text = std::str::from_utf8(&output).unwrap();
+            assert!(text.contains(opaque), "{epoch}: {text}");
+            assert!(text.contains(&closed_change), "{epoch}: {text}");
+            assert!(text.contains("a&amp;b"), "{epoch}: {text}");
+            const RELATIONSHIPS: &[u8] =
+                b"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+            let mut published = quick_xml::NsReader::from_reader(output.as_slice());
+            let mut references = Vec::new();
+            loop {
+                let (namespace, event) = published.read_resolved_event().unwrap();
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        if !matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+                        {
+                            continue;
+                        }
+                        let name = match element.local_name().as_ref() {
+                            b"headerReference" => "headerReference",
+                            b"footerReference" => "footerReference",
+                            _ => continue,
+                        };
+                        let mut reference_type = None;
+                        let mut id = None;
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let (namespace, local) =
+                                published.resolver().resolve_attribute(attribute.key);
+                            if matches!(&namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+                                && local.as_ref() == b"type"
+                            {
+                                reference_type = Some(
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                            if matches!(&namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == RELATIONSHIPS)
+                                && local.as_ref() == b"id"
+                            {
+                                id = Some(
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                        }
+                        references.push((name, reference_type, id));
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert_eq!(
+                references,
+                [
+                    (
+                        "headerReference",
+                        Some("first".to_owned()),
+                        Some("h1".to_owned())
+                    ),
+                    (
+                        "footerReference",
+                        Some("even".to_owned()),
+                        Some("f1".to_owned())
+                    ),
+                ],
+                "{epoch}: actual published relationship authority"
+            );
+            document = crate::document::CT_Document::from_xml(&output).unwrap();
+        }
+        for (label, declarations, children) in [
+            (
+                "declaration_before_numeric",
+                "xmlns:rel='&missing;'",
+                "<q:pgSz q:w='not-a-number'/>",
+            ),
+            (
+                "duplicate_declaration",
+                "xmlns:rel='urn:a' xmlns:rel='urn:b'",
+                "",
+            ),
+            (
+                "numeric",
+                "xmlns:rel='urn:foreign'",
+                "<q:pgSz q:w='not-a-number'/>",
+            ),
+        ] {
+            let fragment =
+                format!("<q:sectPr xmlns:q='{W_NS}' {declarations}>{children}</q:sectPr>");
+            let direct = CT_SectPr::from_xml_fragment_checked(fragment.as_bytes()).unwrap_err();
+            let source = format!(
+                "<q:document xmlns:q='{W_NS}'><q:body><q:p><q:pPr>{fragment}</q:pPr></q:p></q:body></q:document>"
+            );
+            let paragraph = crate::document::CT_Document::from_xml(source.as_bytes()).unwrap_err();
+            if label == "numeric" {
+                assert!(
+                    matches!(direct, crate::OxmlError::InvalidValue(ref message) if message == "element XML section property has an invalid modeled value"),
+                    "{label}: checked {direct}"
+                );
+                assert!(
+                    matches!(paragraph, crate::OxmlError::InvalidValue(ref message) if message == r#"q:pgSz/@q:w "not-a-number" is not an integer measurement"#),
+                    "{label}: ordinary {paragraph}"
+                );
+            } else {
+                assert_eq!(
+                    paragraph.to_string(),
+                    direct.to_string(),
+                    "{label}: first reader error"
+                );
+            }
+        }
+        println!(
+            "F399_PRESERVATION epochs=2 opaque=true change=true raw_attributes=true error_controls=3"
+        );
     }
 
     #[test]

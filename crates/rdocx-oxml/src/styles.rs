@@ -11038,10 +11038,21 @@ mod tests {
         let defaults = styles.doc_defaults.as_mut().unwrap();
         defaults.source_xml = None;
         let section = defaults.ppr.as_mut().unwrap().sect_pr.as_mut().unwrap();
-        // Q1218 remains an imported-reader defect. This control preserves its
-        // valid input and actual old result, then authors the real producer.
-        assert!(section.header_refs.is_empty());
-        assert!(section.footer_refs.is_empty());
+        // Imported reader facts are asserted before the separate authored producer.
+        assert_eq!(section.header_refs.len(), 1);
+        assert_eq!(section.header_refs[0].rel_id, "rId1");
+        assert_eq!(
+            section.header_refs[0].hdr_ftr_type,
+            crate::header_footer::HdrFtrType::Default
+        );
+        assert_eq!(section.footer_refs.len(), 1);
+        assert_eq!(section.footer_refs[0].rel_id, "rId2");
+        assert_eq!(
+            section.footer_refs[0].hdr_ftr_type,
+            crate::header_footer::HdrFtrType::Default
+        );
+        section.header_refs.clear();
+        section.footer_refs.clear();
         section.header_refs.push(crate::header_footer::HdrFtrRef {
             hdr_ftr_type: crate::header_footer::HdrFtrType::Default,
             rel_id: "rId1".into(),
@@ -11130,9 +11141,9 @@ mod tests {
             &plan.xml[plan.units[0].span.clone()],
             ordinary.get_ref().as_slice()
         );
-        for (family, slot) in [
-            (StylesLayerFamily::Paragraph, 1),
-            (StylesLayerFamily::Run, 2),
+        for (family, slot, outer_slot, parent_name, child_name) in [
+            (StylesLayerFamily::Paragraph, 1, 20, "w:pPr", "w:keepNext"),
+            (StylesLayerFamily::Run, 2, 21, "w:rPr", "w:b"),
         ] {
             let leaves = plan
                 .roots
@@ -11141,10 +11152,36 @@ mod tests {
                 .collect::<Vec<_>>();
             assert_eq!(leaves.len(), 1);
             let parent = &plan.roots[leaves[0].parent.expect("generated main property")];
-            assert!(parent.family == family && parent.slot == u8::MAX);
+            assert!(parent.family == StylesLayerFamily::StyleProperty);
+            assert_eq!(parent.slot, outer_slot);
+            assert_eq!(parent.unit, 0);
+            assert_eq!(leaves[0].unit, parent.unit);
+            assert!(
+                plan.units[0].span.start <= parent.span.start
+                    && parent.span.end <= plan.units[0].span.end
+            );
             assert!(
                 parent.span.start < leaves[0].span.start && leaves[0].span.end < parent.span.end
             );
+            for (span, expected_name) in
+                [(&parent.span, parent_name), (&leaves[0].span, child_name)]
+            {
+                let wrapped = format!(
+                    "<root xmlns:w='{W_NS}'>{}</root>",
+                    std::str::from_utf8(&plan.xml[span.clone()]).unwrap()
+                );
+                let mut reader = quick_xml::NsReader::from_reader(wrapped.as_bytes());
+                reader.read_resolved_event().unwrap();
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                assert!(
+                    matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == W_NS.as_bytes()),
+                    "{expected_name}: Word QName"
+                );
+                let (Event::Start(root) | Event::Empty(root)) = event else {
+                    panic!("{expected_name}: actual property root required")
+                };
+                assert_eq!(root.name().as_ref(), expected_name.as_bytes());
+            }
         }
         println!(
             "F357_GENERATED_SECTION references=2 columns=2 borders=2 notes=2 main_properties=2 old_fragment=true"

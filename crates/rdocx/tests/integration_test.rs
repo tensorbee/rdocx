@@ -1201,6 +1201,177 @@ end timeout"#,
 }
 
 #[test]
+fn imported_paragraph_sections_preserve_relationship_owners_through_reopen() {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let mut seed = Document::new();
+    seed.set_header("original default header");
+    seed.set_first_page_header("original first header");
+    seed.set_footer("original default footer");
+    let section = seed.section(0).unwrap();
+    let headers = section.properties().header_refs.clone();
+    let footers = section.properties().footer_refs.clone();
+    assert_eq!(headers.len(), 2);
+    assert_eq!(footers.len(), 1);
+    let original_parts = seed.part_names().unwrap();
+    let seed_bytes = seed.to_bytes().unwrap();
+    let seed_package = OpcPackage::from_reader(std::io::Cursor::new(seed_bytes)).unwrap();
+    let expected_owners = headers
+        .iter()
+        .map(|reference| {
+            (
+                true,
+                reference,
+                if reference.hdr_ftr_type == HdrFtrType::First {
+                    "original first header"
+                } else {
+                    "original default header"
+                },
+            )
+        })
+        .chain(
+            footers
+                .iter()
+                .map(|reference| (false, reference, "original default footer")),
+        )
+        .map(|(header, reference, text)| {
+            let relationship = seed_package
+                .get_part_rels("/word/document.xml")
+                .unwrap()
+                .get_by_id(&reference.rel_id)
+                .unwrap();
+            (
+                header,
+                reference.clone(),
+                OpcPackage::resolve_rel_target("/word/document.xml", &relationship.target),
+                text,
+            )
+        })
+        .collect::<Vec<_>>();
+    let mut completed = Vec::new();
+    for placement in ["section_local", "ancestor", "child_local"] {
+        let mut package = seed_package.clone();
+        let ancestor = if placement == "ancestor" {
+            format!("xmlns:rel='{R}'")
+        } else {
+            String::new()
+        };
+        let section_scope = if placement == "section_local" {
+            format!("xmlns:rel='{R}'")
+        } else {
+            String::new()
+        };
+        let child_scope = if placement == "child_local" {
+            format!("xmlns:rel='{R}'")
+        } else {
+            String::new()
+        };
+        let references = expected_owners
+            .iter()
+            .map(|(header, reference, _, _)| {
+                let name = if *header {
+                    "headerReference"
+                } else {
+                    "footerReference"
+                };
+                format!(
+                    "<w:{name} {child_scope} w:type='{}' rel:id='{}'/>",
+                    reference.hdr_ftr_type.to_str(),
+                    reference.rel_id
+                )
+            })
+            .collect::<String>();
+        package.set_part("/word/document.xml", format!("<w:document xmlns:w='{W}' {ancestor}><w:body><w:p><w:pPr><w:sectPr {section_scope}>{references}<w:type w:val='nextPage'/><w:titlePg/></w:sectPr></w:pPr><w:r><w:t>first section</w:t></w:r></w:p><w:p><w:r><w:t>second section</w:t></w:r></w:p><w:sectPr/></w:body></w:document>").into_bytes());
+        let mut archive = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut archive).unwrap();
+        let mut imported = Document::from_bytes(archive.get_ref()).unwrap();
+        for epoch in ["imported", "saved_reopened"] {
+            assert_eq!(imported.section_count(), 2, "{placement}/{epoch}");
+            let section = imported.section(0).unwrap();
+            assert_eq!(
+                section.properties().header_refs,
+                headers,
+                "{placement}/{epoch}"
+            );
+            assert_eq!(
+                section.properties().footer_refs,
+                footers,
+                "{placement}/{epoch}"
+            );
+            let final_section = imported.section(1).unwrap();
+            assert!(
+                final_section.properties().header_refs.is_empty(),
+                "{placement}/{epoch}"
+            );
+            assert!(
+                final_section.properties().footer_refs.is_empty(),
+                "{placement}/{epoch}"
+            );
+            for (header, reference, target, text) in &expected_owners {
+                let kind = if *header {
+                    rdocx::HeaderFooterKind::Header
+                } else {
+                    rdocx::HeaderFooterKind::Footer
+                };
+                for index in [0, 1] {
+                    let owner = imported
+                        .section_story(index, kind, reference.hdr_ftr_type)
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(
+                        owner.story().part_name(),
+                        target,
+                        "{placement}/{epoch}/{index}"
+                    );
+                    assert_eq!(owner.source_section(), 0, "{placement}/{epoch}/{index}");
+                    assert_eq!(
+                        owner.is_inherited(),
+                        index == 1,
+                        "{placement}/{epoch}/{index}"
+                    );
+                }
+                let relationship = package
+                    .get_part_rels("/word/document.xml")
+                    .unwrap()
+                    .get_by_id(&reference.rel_id)
+                    .unwrap();
+                assert_eq!(
+                    relationship.rel_type,
+                    if *header {
+                        rel_types::HEADER
+                    } else {
+                        rel_types::FOOTER
+                    }
+                );
+                assert_eq!(
+                    OpcPackage::resolve_rel_target("/word/document.xml", &relationship.target),
+                    *target
+                );
+                assert_eq!(
+                    CT_HdrFtr::from_xml(package.get_part(target).unwrap())
+                        .unwrap()
+                        .text(),
+                    *text
+                );
+            }
+            assert_eq!(
+                imported.part_names().unwrap(),
+                original_parts,
+                "{placement}/{epoch}: no new owner"
+            );
+            let bytes = imported.to_bytes().unwrap();
+            package = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+            imported = Document::from_bytes(&bytes).unwrap();
+        }
+        completed.push(placement);
+    }
+    assert_eq!(completed, ["section_local", "ancestor", "child_local"]);
+    println!(
+        "F399_NATIVE placements=3 owners=3 sections=2 epochs=2 original_ids=true inherited_targets=true no_new_parts=true"
+    );
+}
+
+#[test]
 fn ordered_section_mutations_preserve_independent_story_references() {
     let mut document = Document::new();
     document.add_paragraph("alpha");

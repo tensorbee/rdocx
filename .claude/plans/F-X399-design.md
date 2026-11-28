@@ -119,12 +119,12 @@ This intentionally recognizes previously omitted imported references. Outputs co
 ## Implementation checklist
 
 - [x] Independent contract closure and approval, with actual current source facts.
-- [ ] Reconcile F357 integration and obtain exclusive overlapping source lease.
-- [ ] Add actual imported-reader RED, keeping Native8 evidence separately attributed.
-- [ ] Forward effective section-only bindings with existing helpers.
-- [ ] Run all discriminators and actual Native owner lifecycle.
-- [ ] Update listed HLD current intent and hash applicability inventory.
-- [ ] Independent full microscope, meaningful sensitivity and scoped gate.
+- [x] Reconcile F357 integration and obtain exclusive overlapping source lease.
+- [x] Add actual imported-reader RED, keeping Native8 evidence separately attributed.
+- [x] Forward effective section-only bindings with existing helpers.
+- [x] Run all discriminators and actual Native owner lifecycle.
+- [x] Update listed HLD current intent and hash applicability inventory.
+- [x] Independent full microscope, meaningful sensitivity and scoped gate.
 - [ ] Prepare, integrate and retain all final riders.
 
 ## Open questions
@@ -241,3 +241,21 @@ F401 is reviewed and integrated atc728e4c42c0040c047036c1a99c0f620e6a26621 after
 Preserve Base and original own PPr/styles/Native integration-test source exactly. Re-adopt byte-exact provider lower document.rs, revision.rs and Native document.rs from that canonical integration. Reconstruct the four HLD files from the same canonical tree plus only the saved original F399 own HLD patch, checked on ordinary disposable copies first. Keep every current provider paragraph, story and ruling. Do not edit provider code, copy shared trackers or rewrite history. Record all input/output hashes and explicit provider attribution in progress.
 
 Run one combined lower build and the original seven focused lower bodies, preserving exact selectors, fixtures, typed vectors, namespace/refusal expectations and complete50-cell/95-observation/two-Style-control marker. The body/prior provider changes earn this focused source-union reconciliation. Run the original single Native integration lifecycle and fresh scoped joint lint on the combined source. Keep current snapshot/artifact/configuration and actual source applicability explicit. This does not replace required actual independent full F399 microscope, prepare, integration or any final rider. Stop any unexpected frontier before remediation, without reducing the matrix.
+
+
+## Local final sprint acceptance preparation
+
+Local implementation items are complete on the reviewed current union, with plan status approved and delivery status in-progress. Base remains ff0f14a26f48fe915c744d1eb7573f8904cc2cd6. F400/F401 provider source is byte-exact adopted context at c728e4c42c0040c047036c1a99c0f620e6a26621, not F399-authored work or formal provider completion. The own PPr, styles and Native integration carriers retain their frozen reviewed hashes. Current scoped evidence consumes the exact seven lower bodies, the Native integration lifecycle, joint strict Clippy and noncompiler checks rather than rerunning them.
+
+Independent full working microscope pass1 reports zero defects, smells and nitpicks at `.claude/reviews/F-X399-working-pass-1.md`, SHA42f707b34ff76e27937d23a5321f6f3038eab3c7c883fcad13245234e1c175c7. Actual current matrix census is50 logical cells,45 typed cells across90 epochs and5 specific strict refusals,95 reference observations, with2 separate Style admission controls. Preservation and original Native package lifecycle markers complete. The two meaningful transport and opaque-scope sensitivities were detected and exact restoration was proved. The earlier local-only variant actually survived supported ordinary-domain equivalence and earns zero kill credit.
+
+Historical OLD and intermediate failed observations retain their real logs and source/artifact hash records. Older full source snapshots and overwritten executable byte copies were not archived, and no byte-complete historical custody is claimed. Later faults, exact source snapshots, copied artifacts, restored controls and final union are independently retained. All failed epochs remain failed, never relabelled by later GREEN.
+
+Current harness0d968b4bc9bbe931df6ba3a7a2192d048b5731b8584254206d67a96cf179adac, generator4834205c6265b4ed57df698a3d4d2f53b8e7741eff8a6a64518f8a5f36cc15a6 and immutable manifest a15fbb00dd2dc2f2b1574cc208a6b2709a349cd1a31c3985221f816cb2ce47eb match the independently reviewed applicability inventory. That historical seven-package/49-entry inventory identifies no imported paragraph-section reference trigger. No generation or final hash check is inferred. The intentional behavior delta is recognition and ordinary retention of genuinely qualified imported paragraph-section references and their existing owner targets on affected inputs. Baselines are not rerecorded.
+
+- [ ] Actual integrated49-entry deterministic hash comparison and reviewed delta reconciliation.
+- [ ] Word16.115 and native/schema qualification on admitted section packages.
+- [ ] Installed ordinary section consumers, binding/full checks and `/verify --full`.
+- [ ] Final integrated sprint review and actual acceptance before delivery completion.
+
+Prepare only the sprint-final-acceptance checkpoint. Root still owns integration and final acceptance, and the final checklist item remains unticked. No local pass is a final oracle or successful feature-completion claim.

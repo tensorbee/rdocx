@@ -5157,6 +5157,8 @@ displayed numbering separately from physical slide identity.
 
 ## Live Word sections and rich related owners
 
+Imported paragraph section references retain ordered header/footer IDs and default, first or even types from the actual relationship namespace before any setter runs. Inherited, section-local and child-local aliases feed the same existing Native section owner selection. Foreign, missing and unqualified IDs do not gain authority from a default namespace or a lexical prefix. Ordinary package save and reopen preserve the selected existing owners without creating a story merely to read it. No binding signature or authored setter contract changes.
+
 `Document.sections` remains a tuple of immutable snapshots. `Document.section`
 returns a checked `SectionHandle` with geometry, first-page flags, note policy
 and six `HeaderFooter` accessors. Absent story reads create no package part.
