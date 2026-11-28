@@ -24,7 +24,7 @@ Implementation is locally qualified and ready for workflow preparation. Final sp
 
 ### Current final acceptance and integration debt
 
-- [ ] Prepare and validate the structured worker handoff, integrate through /integrate-feature --batch, preserve custody and record the reviewed checkpoint.
+- [x] Prepare and validate the structured worker handoff, integrate through /integrate-feature --batch, preserve custody and record the reviewed checkpoint.
 - [ ] Run final integrated /verify --full and every named risk rider, with deterministic49 XML/render comparison and exact reviewed namespace-deletion deltas. Never re-record baselines.
 - [ ] Complete actual Word/schema, installed binding/resource and native-oracle obligations in their approved integrated union, including the separately scheduled F286 quiet-window campaign.
 - [ ] Complete the authorized hosted CI gate, three-host SemVer union, final version bump, sprint review and close through their owning workflows.
@@ -1924,3 +1924,12 @@ Preserve actual73 campaign and the failed lint attempt. The intended repairs are
 Clippy2 actually exits101 with ten diagnostics representing seven unique sites. Three unused-mut sites appear twice across configurations after Q1285's final-use borrow cleanup. Register Q1289 for removing only those three unnecessary binding mutabilities. One newly reached test-only nested condition is another Q1286 occurrence, with the same short-circuit correction. Register Q1290 for two test fixture default-field assignments, using identical concrete struct initializers. Register Q1291 for the partial-property matrix tuple annotation, using one local concrete type alias with no new generic, helper or module. Preserve every test value and assertion.
 
 Root adopts all seven narrow repairs. The initial137 findings and failed Clippy1/JSON/2 epochs remain preserved, with no Native success or functional replay inferred. Independent affected review and actual strict gate must cover the final source. No lint suppression, scope reduction or new behavior is selected.
+
+
+## Local integration checkpoint, 2026-11-28
+
+F357 is implemented and locally integrated as reviewed at41e66da37bcd799a056e4e167adc047b21598c3f. Source head a18d939b and validated handoff tip ac4e0230 remain on retained branch work/f-x357-codex. All14 integrated source/HLD changes reverse to recover the prior canonical tree byte-exact, preserving neighboring work. The handoff is consumed into permanent custody, not left staged or active.
+
+The post-status pinned policy suite passes256 tests with2 skipped in226.853s. Permanent custody s961-f357-codex-integration-20261128 holds archive e2b9e94ec7ed5a4ab8a11e01ecb2e01be991518d25e1a581fd7a35d27a4ee706,542524751 bytes, with all4685 members reopened and authenticated. The historical worker plan and all failure epochs are retained. Normal clean worktree removal and exclusive tmp target removal complete, accounting for12720435200 du bytes. Physical free space is not measured.
+
+Final gates, exact deterministic hash/render delta inventory, native/installed/schema/resource obligations, controlled CI, SemVer/version/review/close and final ledgers remain pending. The plan remains approved and the feature reviewed, not completed. This checkpoint supplies no implicit formal dependency completion or publication. The overlapping source lease is released for dependency-independent approved work such as F399.
