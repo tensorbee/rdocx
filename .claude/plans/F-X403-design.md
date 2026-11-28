@@ -99,10 +99,11 @@ Expected unchanged. No product or baseline edit. Final immutable hash harness is
 ## Implementation checklist
 
 - [x] Independent contract review and Root approval.
-- [ ] Verify exact source applicability, original and corrected evidence integrity.
-- [ ] Update only the HLD intent named above and existing progress/custody records.
-- [ ] Independent microscope and scoped checks.
-- [ ] Prepare and integrate without F392 acceptance or invented runtime claims.
+- [x] Verify exact source applicability, original and corrected evidence integrity.
+- [x] Update only the HLD intent named above and existing progress/custody records.
+- [x] Independent microscope and scoped checks.
+- [x] Prepare a validated handoff without F392 acceptance or invented runtime claims.
+- [ ] Root batch integration and final F392/full sprint acceptance remain pending.
 
 ## Open questions
 
@@ -111,3 +112,12 @@ Expected unchanged. No product or baseline edit. Final immutable hash harness is
 | Q-S961-INT-1302 | F403 A1-A5, F392 pending getter observation | Adopt only empty pending normal2 oracle, preserve full physical source and successful destinations | Standing INT recommendation already adopted before protocol2 execution. Root approved on 2026-11-28 after clean independent contract pass2 SHA3fbf47ed22c776d80dada69662afde0ca9ea9e5d4581386e5f0ea554122132b2, under the standing INT recommendation ruling |
 
 Contract closure: existing public calls and actual phases are concrete. The original four revision count, immutable Word input, literal graph and all post-resolution assertions remain unchanged. Independent contract passes confirmed that retained qualification evidence can support this oracle-only delivery without inventing a portable product fixture or pretending to rerun the body. Actual source applicability, durable custody, independent implementation microscope and scoped completion remain required.
+
+
+## Prepared local evidence checkpoint, 2026-11-28
+
+At immutable claimed Base8e7a14c567f8e7677a7be945b912ddc5d7df86ff, the implementation changes only the planned HLD12 testing paragraph. It distinguishes this inserted-note fixture from ordinary text insertion into an existing note. All29 original/corrected runtime members authenticate. The exact pending-getter/output-path inverse recovers the old carrier, Word980b and graph24c14a remain exact, and original body101 versus corrected body0 remain their actual separate epochs. Resolution markers are authenticated in stderr and the passing footer in stdout. No fresh product execution or product RED is claimed.
+
+The current footnotes getter body is exact to executed83d source. Exact source exception diff8f0bf9fd binds F402's test-only correction and F341's unrelated template helpers/visibility/integration regression, without changing the selected consumer algorithms. No Rust/product/test/API or crate changes require another Clippy or Native run. Actual cargo fmt all check, tracked and affected prose,26 generated adapters and diff checks pass. The worker's rustfmt selection matches the pinned1.97.1 toolchain. Independent whole working microscope2bbbf38d reports0 defects,0 smells,0 nitpicks on the exact HLD and adopted evidence.
+
+Source applicability and retained evidence are under F-X403-evidence/APPLICABILITY.json and SOURCE-EXCEPTIONS.diff. The original/corrected canonical packets remain immutable, and active F392 prototype source/target is not owned by this cleanup. Final F392 producer/native/Word/schema/installed/hash/full obligations remain pending. Status stays approved and shared execution stays in-progress. No final ledger, provider completion, push, tag or release is supplied.

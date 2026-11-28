@@ -9,6 +9,16 @@ for a missing carrier. Input and output preservation checks read current
 publication XML, including after a successful comparison, rather than relying
 on a possibly stale package part.
 
+Note qualification separates the actual normal-note definition, the pending
+getter projection and retained revision XML. In the inserted-note fixture, the
+new note stays listed with an empty direct-run getter while its full text lies
+inside a paragraph-level insertion in XML. Assert its pending IDs and physical
+association separately. After successful resolution require this fixture's full
+accepted text or rejected definition absence, actual resolution counts, zero
+remaining revisions and exact saved/reopened graphs. An empty pending getter
+alone proves neither removal nor successful resolution. Keep ordinary text
+insertions within an existing note distinct from insertion of a new note.
+
 Imported paragraph section regressions assert literal header/footer IDs, types and order before mutation, then exercise zero/one/many, inherited/local aliases, child shadow restoration and missing/foreign/unqualified/default-namespace partners. Ordinary reader vectors and existing checked-entry refusal causes are distinct outcomes. Extracted section write/reopen checks retain their required canonical publication parent and are separate from complete Native package owner lifecycles. Preservation controls keep literal opaque payload and independently closed revisions, resolve published relationship attributes against a fixed URI and preserve each entry point's mandatory error cause. Local regression results do not replace final hash, installed consumer or native/schema qualification.
 
 Word signature regressions retain the complete five-member Issue447 factory and all three original BOM selections. Native opening, raw slicing and namespace-closed projection are separate assertions. Installed Python exercises open and from_bytes, the real header paragraph getter and body Markdown. CLI checks actual related header content and warnings rather than treating exit0 as semantic success. Independent controls cover first-event offsets without a declaration, multibyte and interior-signature text, aliases, nested table/control and opaque bytes, comment post-read-to-end spans and revision-tree joins. Existing container fixtures cover footer, normal/special notes and comments. A paired header-cell edit preserves unrelated members and compares actual held/refusal/reopen policy. Malformed-input controls preserve existing refusal and EOF distinctions. Final integrated schema, archive, binding/typing, WASM and hash evidence remains distinct from local functional regression. No native Word/render or performance campaign is added.
