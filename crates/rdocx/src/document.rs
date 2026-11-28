@@ -80283,6 +80283,224 @@ mod tests {
     }
 
     #[test]
+    fn ordinary_imported_body_section_keeps_real_header_and_foreign_payload_on_save() {
+        use super::*;
+        let relationships = rdocx_oxml::namespace::R_NS;
+        let mut seed = Document::new();
+        seed.set_header("F401 owned header");
+        seed.add_paragraph("F401 unrelated");
+        let owned_id = seed.section(0).unwrap().properties().header_refs[0]
+            .rel_id
+            .clone();
+        let main_part = seed.doc_part_name.clone();
+        let header_part = seed.header_footer_part_name(&owned_id, true).unwrap();
+        let seed_bytes = seed.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed_bytes)).unwrap();
+        let relationship = package
+            .get_part_rels(&main_part)
+            .unwrap()
+            .get_by_id(&owned_id)
+            .unwrap();
+        assert_eq!(relationship.rel_type, rel_types::HEADER);
+        assert_ne!(relationship.target_mode.as_deref(), Some("External"));
+        let actual_target = relationship.target.clone();
+        let original_header = package.get_part(&header_part).unwrap().to_vec();
+        let input_xml = format!(
+            "<w:document xmlns:w='{WORD_NAMESPACE}' xmlns:q='{WORD_NAMESPACE}' xmlns:r='{relationships}' xmlns:rel='{relationships}' xmlns:x='urn:foreign'><w:body><w:p><w:r><w:t>F401 unrelated</w:t></w:r></w:p><q:sectPr><x:headerReference x:type='default' rel:id='decoy'/><q:headerReference q:type='default' rel:id='{owned_id}'/><x:footerReference x:type='even' rel:id='decoy'/><q:pgSz q:w='12240' q:h='15840'/><x:payload keep='a&amp;b'><x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/></x:payload></q:sectPr></w:body></w:document>"
+        );
+        package.set_part(&main_part, input_xml.as_bytes().to_vec());
+        let mut buffer = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut buffer).unwrap();
+        let input = buffer.into_inner();
+        let mut document = Document::from_bytes(&input).expect("ordinary actual package import");
+        let mut observations = 0;
+        for epoch in ["imported", "saved_reopened"] {
+            let observed_bytes = if epoch == "imported" {
+                input.clone()
+            } else {
+                document.add_paragraph("F401 force ordinary save");
+                let saved = document.to_bytes().expect("forced ordinary publication");
+                document = Document::from_bytes(&saved).expect("real emitted package reopen");
+                saved
+            };
+            assert_eq!(document.section_count(), 1, "{epoch}");
+            let section = document.section(0).unwrap();
+            assert_eq!(section.ordinal(), 0);
+            assert!(section.is_final());
+            let properties = section.properties();
+            assert_eq!(
+                properties
+                    .header_refs
+                    .iter()
+                    .map(|reference| (reference.hdr_ftr_type.to_str(), reference.rel_id.as_str()))
+                    .collect::<Vec<_>>(),
+                [("default", owned_id.as_str())],
+                "{epoch}"
+            );
+            assert!(properties.footer_refs.is_empty(), "{epoch}");
+            assert_eq!(
+                document.header_text().as_deref(),
+                Some("F401 owned header"),
+                "{epoch}"
+            );
+            assert_eq!(document.footer_text(), None, "{epoch}");
+            assert_eq!(document.paragraphs()[0].text(), "F401 unrelated", "{epoch}");
+            assert_eq!(
+                document.paragraphs().len(),
+                if epoch == "imported" { 1 } else { 2 }
+            );
+            if epoch == "saved_reopened" {
+                assert_eq!(document.paragraphs()[1].text(), "F401 force ordinary save");
+            }
+            let emitted = OpcPackage::from_reader(std::io::Cursor::new(observed_bytes)).unwrap();
+            let relationship = emitted
+                .get_part_rels(&main_part)
+                .unwrap()
+                .get_by_id(&owned_id)
+                .unwrap();
+            assert_eq!(relationship.rel_type, rel_types::HEADER, "{epoch}");
+            assert_eq!(relationship.target, actual_target, "{epoch}");
+            assert_ne!(
+                relationship.target_mode.as_deref(),
+                Some("External"),
+                "{epoch}"
+            );
+            assert_eq!(
+                emitted.get_part(&header_part).unwrap(),
+                original_header,
+                "{epoch}: exact real header part"
+            );
+            let main_xml = emitted.get_part(&main_part).unwrap();
+            let mut reader = NsReader::from_reader(main_xml);
+            let mut facts = Vec::new();
+            loop {
+                match reader.read_event().unwrap() {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let name = element.local_name();
+                        if !matches!(
+                            name.as_ref(),
+                            b"sectPr"
+                                | b"headerReference"
+                                | b"footerReference"
+                                | b"payload"
+                                | b"inner"
+                        ) {
+                            continue;
+                        }
+                        let uri = match reader.resolver().resolve_element(element.name()).0 {
+                            ResolveResult::Bound(namespace) => {
+                                String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                            }
+                            namespace => {
+                                panic!("{epoch}: lost element namespace {element:?}: {namespace:?}")
+                            }
+                        };
+                        let mut attributes = Vec::new();
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let key = attribute.key.as_ref();
+                            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                continue;
+                            }
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            let namespace = match namespace {
+                                ResolveResult::Bound(namespace) => {
+                                    String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                }
+                                ResolveResult::Unbound => String::new(),
+                                namespace => panic!(
+                                    "{epoch}: lost attribute namespace {attribute:?}: {namespace:?}"
+                                ),
+                            };
+                            attributes.push((
+                                namespace,
+                                String::from_utf8(local.as_ref().to_vec()).unwrap(),
+                                attribute
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        element.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned(),
+                            ));
+                        }
+                        attributes.sort();
+                        facts.push((
+                            String::from_utf8(name.as_ref().to_vec()).unwrap(),
+                            uri,
+                            attributes,
+                        ));
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            // Literal input independently specifies exact counts, meaning and
+            // physical order, including the genuine header between decoys.
+            assert_eq!(
+                facts,
+                vec![
+                    ("sectPr".into(), WORD_NAMESPACE.into(), vec![]),
+                    (
+                        "headerReference".into(),
+                        "urn:foreign".into(),
+                        vec![
+                            (relationships.into(), "id".into(), "decoy".into()),
+                            ("urn:foreign".into(), "type".into(), "default".into()),
+                        ]
+                    ),
+                    (
+                        "headerReference".into(),
+                        WORD_NAMESPACE.into(),
+                        vec![
+                            (relationships.into(), "id".into(), owned_id.clone()),
+                            (WORD_NAMESPACE.into(), "type".into(), "default".into()),
+                        ]
+                    ),
+                    (
+                        "footerReference".into(),
+                        "urn:foreign".into(),
+                        vec![
+                            (relationships.into(), "id".into(), "decoy".into()),
+                            ("urn:foreign".into(), "type".into(), "even".into()),
+                        ]
+                    ),
+                    (
+                        "payload".into(),
+                        "urn:foreign".into(),
+                        vec![(String::new(), "keep".into(), "a&b".into())]
+                    ),
+                    (
+                        "inner".into(),
+                        "urn:shadow".into(),
+                        vec![("urn:shadow".into(), "flag".into(), "local".into())]
+                    ),
+                    (
+                        "inner".into(),
+                        "urn:foreign".into(),
+                        vec![("urn:foreign".into(), "flag".into(), "parent".into())]
+                    ),
+                ],
+                "{epoch}: exact physical names/attributes/count/order"
+            );
+            let text = std::str::from_utf8(main_xml).unwrap();
+            assert!(text.contains("keep='a&amp;b'"), "{epoch}: {text}");
+            assert!(
+                text.contains(
+                    "<x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/>"
+                ),
+                "{epoch}: {text}"
+            );
+            observations += 1;
+        }
+        assert_eq!(observations, 2);
+        println!(
+            "F401_NATIVE epochs=2 actual_header_id=true target=true header_part_exact=true header_text=true unrelated=true forced_save=true literal_foreign_custody=true"
+        );
+    }
+
+    #[test]
     fn fx211_section_xml_refuses_bad_references_and_preserves_owned_source() {
         let mut document = Document::new();
         document.add_paragraph("unrelated");

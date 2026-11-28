@@ -417,6 +417,19 @@ retains the tracked `sectPrChange` as the only final section owner. Comparison
 wrappers for extracted body XML declare the standard relationships namespace,
 so namespace-aware section parsing retains header and footer references.
 
+Ordinary first-body section readers complete their raw-preservation context at
+the section boundary from the actual inherited namespace map, then explicit
+owner bindings, then every actual section-local declaration. Redundant local
+declarations still take precedence over conflicting explicit owner facts.
+Prior-section property readers likewise combine the revision's inherited map
+with every actual nested section declaration. Typed references and opaque
+children retain their own qualified meanings through ordinary canonical
+serialization. A declarations-only section root needs no retained attribute
+record to preserve its children's namespace closure. Child-local shadows stay
+local and following siblings recover their owner scope. Empty and rootless
+readers keep their existing contracts, and later duplicate body sections keep
+their existing opaque path.
+
 Story text replacement runs on a staged clone. It resolves the owner,
 fingerprint, one-element index path, item kind, and text-bearing capability,
 patches only the selected owner, then serializes and reopens the complete

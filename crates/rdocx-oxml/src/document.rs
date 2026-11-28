@@ -15015,9 +15015,13 @@ impl CT_Body {
                         }
                     } else if is_word_element(name.as_ref(), b"sectPr", &prefixes) {
                         if sect_pr.is_none() {
-                            let local_bindings = local_namespace_overrides(e, word_prefixes)?;
+                            let local_bindings = local_namespace_overrides(e, &[])?;
+                            let inherited_bindings = merged_owner_bindings(
+                                &namespace_bindings(word_prefixes),
+                                owner_bindings,
+                            );
                             let section_bindings =
-                                merged_owner_bindings(owner_bindings, &local_bindings);
+                                merged_owner_bindings(&inherited_bindings, &local_bindings);
                             sect_pr =
                                 Some(CT_SectPr::from_xml_with_prefixes_owner_bindings_and_root(
                                     reader,
@@ -26905,6 +26909,443 @@ mod tests {
             .into_iter()
             .map(|(_, uri, attributes)| (uri, attributes))
             .collect()
+    }
+
+    #[test]
+    fn ordinary_body_sections_preserve_inherited_foreign_names_through_reopen() {
+        let relationships = crate::namespace::R_NS;
+        let declarations = format!(
+            "xmlns:q='{W_NS}' xmlns:w='urn:foreign' xmlns:rel='{relationships}' xmlns:x='urn:foreign-x'"
+        );
+        let opaque = "<x:payload keep='a&amp;b'><x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/><plain xmlns='urn:default' keep='plain'/></x:payload>";
+        let cases = [
+            (
+                "one",
+                "<q:headerReference q:type='default' rel:id='h1'/>",
+                vec![("default", "h1")],
+                vec![],
+            ),
+            ("zero", "", vec![], vec![]),
+            (
+                "many",
+                "<q:headerReference q:type='even' rel:id='h2'/><q:headerReference q:type='default' rel:id='h1'/><w:headerReference xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' w:type='first' rel:id='h3'/><q:footerReference q:type='first' rel:id='f1'/>",
+                vec![("even", "h2"), ("default", "h1"), ("first", "h3")],
+                vec![("first", "f1")],
+            ),
+        ];
+        let mut observations = 0;
+        for location in ["document", "body", "section", "root_attributes"] {
+            for (label, references, headers, footers) in &cases {
+                let root_attributes = if location == "root_attributes" {
+                    " x:root='a&amp;b' plain='unqualified'"
+                } else {
+                    ""
+                };
+                let section = format!(
+                    "<q:sectPr {}{root_attributes}><w:headerReference w:type='default' rel:id='decoy'/>{references}<w:footerReference w:type='even' rel:id='decoy'/>{opaque}</q:sectPr>",
+                    if location == "section" {
+                        declarations.as_str()
+                    } else {
+                        ""
+                    },
+                );
+                let input = format!(
+                    "<q:document {}><q:body {}>{section}</q:body></q:document>",
+                    if location == "document" || location == "root_attributes" {
+                        declarations.clone()
+                    } else {
+                        format!("xmlns:q='{W_NS}'")
+                    },
+                    if location == "body" {
+                        declarations.as_str()
+                    } else {
+                        ""
+                    },
+                );
+                let mut parsed = CT_Document::from_xml(input.as_bytes())
+                    .expect("F401 body fixture must genuinely admit on OLD")
+                    .body
+                    .sect_pr
+                    .expect("first typed section");
+                for epoch in ["imported", "ordinary_reopen"] {
+                    assert_eq!(
+                        parsed
+                            .header_refs
+                            .iter()
+                            .map(|reference| (
+                                reference.hdr_ftr_type.to_str(),
+                                reference.rel_id.as_str()
+                            ))
+                            .collect::<Vec<_>>(),
+                        *headers,
+                        "{location}/{label}/{epoch} headers"
+                    );
+                    assert_eq!(
+                        parsed
+                            .footer_refs
+                            .iter()
+                            .map(|reference| (
+                                reference.hdr_ftr_type.to_str(),
+                                reference.rel_id.as_str()
+                            ))
+                            .collect::<Vec<_>>(),
+                        *footers,
+                        "{location}/{label}/{epoch} footers"
+                    );
+                    observations += 1;
+                    let mut writer = Writer::new(Vec::new());
+                    parsed.to_xml(&mut writer).unwrap();
+                    let output = writer.into_inner();
+                    let wrapped = format!(
+                        "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}'><w:body>{}</w:body></w:document>",
+                        String::from_utf8_lossy(&output)
+                    );
+                    if epoch == "imported" {
+                        // The OLD frontier is a successful ordinary reopen
+                        // followed by the next epoch's exact typed vector.
+                        parsed = CT_Document::from_xml(wrapped.as_bytes())
+                            .expect("ordinary output reopens before semantic census")
+                            .body
+                            .sect_pr
+                            .unwrap();
+                    } else {
+                        let facts = section_expanded_named_facts(wrapped.as_bytes());
+                        let foreign = facts
+                            .iter()
+                            .filter(|(_, uri, _)| uri.starts_with("urn:"))
+                            .cloned()
+                            .collect::<Vec<_>>();
+                        assert_eq!(
+                            foreign,
+                            vec![
+                                (
+                                    "headerReference".into(),
+                                    "urn:foreign".into(),
+                                    vec![
+                                        (relationships.into(), "id".into(), "decoy".into()),
+                                        ("urn:foreign".into(), "type".into(), "default".into()),
+                                    ]
+                                ),
+                                (
+                                    "footerReference".into(),
+                                    "urn:foreign".into(),
+                                    vec![
+                                        (relationships.into(), "id".into(), "decoy".into()),
+                                        ("urn:foreign".into(), "type".into(), "even".into()),
+                                    ]
+                                ),
+                                (
+                                    "payload".into(),
+                                    "urn:foreign-x".into(),
+                                    vec![(String::new(), "keep".into(), "a&b".into()),]
+                                ),
+                                (
+                                    "inner".into(),
+                                    "urn:shadow".into(),
+                                    vec![("urn:shadow".into(), "flag".into(), "local".into()),]
+                                ),
+                                (
+                                    "inner".into(),
+                                    "urn:foreign-x".into(),
+                                    vec![("urn:foreign-x".into(), "flag".into(), "parent".into()),]
+                                ),
+                                (
+                                    "plain".into(),
+                                    "urn:default".into(),
+                                    vec![(String::new(), "keep".into(), "plain".into()),]
+                                ),
+                            ],
+                            "{location}/{label} foreign names/attributes/order"
+                        );
+                        let order = facts
+                            .iter()
+                            .filter(|(local, _, _)| {
+                                matches!(local.as_str(), "headerReference" | "footerReference")
+                            })
+                            .map(|(local, uri, attributes)| {
+                                let id = attributes
+                                    .iter()
+                                    .find(|(ns, name, _)| ns == relationships && name == "id")
+                                    .unwrap()
+                                    .2
+                                    .clone();
+                                (local.as_str(), uri.as_str(), id)
+                            })
+                            .collect::<Vec<_>>();
+                        let mut expected =
+                            vec![("headerReference", "urn:foreign", "decoy".to_owned())];
+                        expected.extend(
+                            headers
+                                .iter()
+                                .map(|(_, id)| ("headerReference", W_NS, (*id).to_owned())),
+                        );
+                        expected.extend(
+                            footers
+                                .iter()
+                                .map(|(_, id)| ("footerReference", W_NS, (*id).to_owned())),
+                        );
+                        expected.push(("footerReference", "urn:foreign", "decoy".to_owned()));
+                        assert_eq!(
+                            order, expected,
+                            "{location}/{label} physical reference order"
+                        );
+                        let text = String::from_utf8(output).unwrap();
+                        assert!(
+                            text.contains("keep='a&amp;b'"),
+                            "{location}/{label}: {text}"
+                        );
+                        assert!(text.contains("<x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/><plain xmlns='urn:default' keep='plain'/>"), "{location}/{label}: {text}");
+                        if location == "root_attributes" {
+                            assert!(
+                                facts
+                                    .iter()
+                                    .any(|(local, uri, attributes)| local == "sectPr"
+                                        && uri == W_NS
+                                        && attributes
+                                            == &vec![
+                                                (
+                                                    String::new(),
+                                                    "plain".into(),
+                                                    "unqualified".into()
+                                                ),
+                                                (
+                                                    "urn:foreign-x".into(),
+                                                    "root".into(),
+                                                    "a&b".into()
+                                                ),
+                                            ])
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(observations, 24);
+        println!(
+            "F401_BODY locations=4 cases=3 epochs=2 observations=24 literal_custody=true physical_order=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_body_section_bindings_preserve_explicit_and_local_precedence() {
+        let prefixes = vec![
+            "w".to_owned(),
+            crate::numbering::namespace_binding("w", W_NS),
+            crate::numbering::namespace_binding("x", "urn:inherited"),
+        ];
+        let owner = vec![("x".to_owned(), "urn:explicit".to_owned())];
+        for (local, expected_uri) in [
+            ("", "urn:explicit"),
+            (" xmlns:x='urn:inherited'", "urn:inherited"),
+        ] {
+            let input = format!(
+                "<w:body><w:sectPr{local}><x:payload x:flag='parent'><x:inner xmlns:x='urn:child' x:flag='local'/><x:inner x:flag='restored'/></x:payload></w:sectPr><w:p/></w:body><after/>"
+            );
+            let mut reader = Reader::from_reader(input.as_bytes());
+            assert!(
+                matches!(reader.read_event().unwrap(), Event::Start(element) if element.name().as_ref() == b"w:body")
+            );
+            let body = CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+                &mut reader,
+                &prefixes,
+                &owner,
+                b"body",
+                None,
+            )
+            .unwrap();
+            assert!(
+                matches!(reader.read_event().unwrap(), Event::Empty(element) if element.name().as_ref() == b"after")
+            );
+            assert_eq!(body.paragraphs().count(), 1);
+            let mut writer = Writer::new(Vec::new());
+            body.sect_pr.unwrap().to_xml(&mut writer).unwrap();
+            let wrapped = wrapped_fragment(&writer.into_inner(), &format!("xmlns:w='{W_NS}'"));
+            let facts = section_expanded_named_facts(&wrapped)
+                .into_iter()
+                .filter(|(local, _, _)| matches!(local.as_str(), "payload" | "inner"))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                facts,
+                vec![
+                    (
+                        "payload".into(),
+                        expected_uri.into(),
+                        vec![(expected_uri.into(), "flag".into(), "parent".into())]
+                    ),
+                    (
+                        "inner".into(),
+                        "urn:child".into(),
+                        vec![("urn:child".into(), "flag".into(), "local".into())]
+                    ),
+                    (
+                        "inner".into(),
+                        expected_uri.into(),
+                        vec![(expected_uri.into(), "flag".into(), "restored".into())]
+                    ),
+                ],
+                "local={local}"
+            );
+        }
+        println!(
+            "F401_PRECEDENCE explicit=1 redundant_local=1 child_shadow=true sibling_restore=true reader_end=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_section_scope_keeps_existing_admission_and_reader_boundaries() {
+        let relationships = crate::namespace::R_NS;
+        let xml = format!(
+            "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}' xmlns:x='urn:opaque'><w:body><w:sectPr x:flag='a&amp;b' plain='plain'/><w:sectPr xmlns:x='urn:later'><x:payload keep='later'/></w:sectPr></w:body></w:document>"
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let first = document.body.sect_pr.as_ref().unwrap();
+        assert!(first.header_refs.is_empty() && first.footer_refs.is_empty());
+        assert_eq!(document.body.content.len(), 1);
+        assert!(
+            matches!(document.body.content[0].as_ref(), BodyContent::RawXml(raw) if String::from_utf8_lossy(raw).contains("<x:payload keep='later'/>") )
+        );
+        let saved = document.to_xml().unwrap();
+        let facts = section_expanded_named_facts(&saved);
+        let sections = facts
+            .iter()
+            .filter(|(local, uri, _)| local == "sectPr" && uri == W_NS)
+            .collect::<Vec<_>>();
+        assert_eq!(sections.len(), 2);
+        assert_eq!(
+            sections
+                .iter()
+                .filter(|(_, _, attrs)| attrs.contains(&(
+                    "urn:opaque".into(),
+                    "flag".into(),
+                    "a&b".into()
+                )))
+                .count(),
+            1
+        );
+        assert!(facts.contains(&(
+            "payload".into(),
+            "urn:later".into(),
+            vec![(String::new(), "keep".into(), "later".into())]
+        )));
+        let reopened = CT_Document::from_xml(&saved).unwrap();
+        assert!(reopened.body.sect_pr.unwrap().header_refs.is_empty());
+        assert_eq!(reopened.body.content.len(), 1);
+
+        for root in ["<w:sectPr/>", "<w:sectPr></w:sectPr>"] {
+            let input =
+                format!("<w:document xmlns:w='{W_NS}'><w:body>{root}</w:body></w:document>");
+            let section = CT_Document::from_xml(input.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap();
+            assert!(section.header_refs.is_empty() && section.footer_refs.is_empty());
+        }
+        for supplied in [false, true] {
+            let input = if supplied {
+                "<w:sectPr><x:payload keep='rootless'/></w:sectPr><after/>"
+            } else {
+                "<w:sectPr><w:titlePg/></w:sectPr><after/>"
+            };
+            let mut reader = Reader::from_reader(input.as_bytes());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let bindings = if supplied {
+                vec![("x".into(), "urn:rootless".into())]
+            } else {
+                vec![]
+            };
+            let section = CT_SectPr::from_xml_with_prefixes_and_owner_bindings(
+                &mut reader,
+                &["w".into()],
+                &bindings,
+            )
+            .unwrap();
+            assert!(
+                matches!(reader.read_event().unwrap(), Event::Empty(element) if element.name().as_ref() == b"after")
+            );
+            assert_eq!(section.title_pg, (!supplied).then_some(true));
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            if supplied {
+                let facts = section_expanded_named_facts(&wrapped_fragment(
+                    &writer.into_inner(),
+                    &format!("xmlns:w='{W_NS}'"),
+                ));
+                assert!(facts.contains(&(
+                    "payload".into(),
+                    "urn:rootless".into(),
+                    vec![(String::new(), "keep".into(), "rootless".into())]
+                )));
+            }
+        }
+        // Early duplicate namespace attributes must beat a later mismatched
+        // child. Compare the same concrete attribute error and its offsets.
+        let early = "<w:body><w:sectPr xmlns:x='urn:a' xmlns:x='urn:b'></w:sectPr></w:body>";
+        let combined = early.replace("></w:sectPr>", "><w:titlePg></w:sectPr>");
+        let mut errors = Vec::new();
+        for input in [early, combined.as_str()] {
+            let mut reader = Reader::from_reader(input.as_bytes());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let error = CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+                &mut reader,
+                &["w".into()],
+                &[],
+                b"body",
+                None,
+            )
+            .unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    OxmlError::XmlAttr(quick_xml::events::attributes::AttrError::Duplicated(..))
+                ),
+                "{error}"
+            );
+            errors.push(error.to_string());
+        }
+        assert_eq!(errors[0], errors[1]);
+        let mut reader =
+            Reader::from_reader(b"<w:body><w:sectPr><w:titlePg></w:sectPr></w:body>".as_slice());
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let late = CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+            &mut reader,
+            &["w".into()],
+            &[],
+            b"body",
+            None,
+        )
+        .unwrap_err();
+        assert!(matches!(late, OxmlError::Xml(_)), "{late}");
+        assert!(late.to_string().contains("titlePg") && late.to_string().contains("sectPr"));
+        // Checked strict scope/type refusal is qualified separately by the
+        // existing F400 exact-cause test. Ordinary Empty reference parsing
+        // omits an unrecognized ID, while Start/End keeps its raw subtree.
+        for (reference, raw_count) in [
+            ("<w:headerReference w:type='default' x:id='decoy'/>", 0),
+            ("<w:headerReference w:type='default' id='decoy'/>", 0),
+            (
+                "<w:headerReference w:type='default' x:id='decoy'></w:headerReference>",
+                1,
+            ),
+            (
+                "<w:headerReference w:type='default' id='decoy'></w:headerReference>",
+                1,
+            ),
+        ] {
+            let input = format!(
+                "<w:document xmlns:w='{W_NS}' xmlns:x='urn:foreign'><w:body><w:sectPr>{reference}</w:sectPr></w:body></w:document>"
+            );
+            let section = CT_Document::from_xml(input.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap();
+            assert!(section.header_refs.is_empty());
+            assert_eq!(section.extra_xml.len(), raw_count);
+        }
+        println!(
+            "F401_CONTROLS duplicate=true empty=2 rootless=2 early_priority=true late_error=true ordinary_omitted=2 ordinary_raw=2"
+        );
     }
 
     #[test]

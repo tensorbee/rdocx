@@ -60,9 +60,9 @@ Design product source base is the supplied canonical `sprint/s96.1` HEAD36c3766e
 
 ## Dependency readiness
 
-Formal dependencies: none. F401 is pending and unclaimed in CURRENT_SPRINT and BACKLOG. Parent supplied the branch and status context under this design-only grant. No git status, Cargo, prototype, claim or commit was run here. Root must confirm current branch/status and unchanged source pins before approval and claim.
+Formal dependencies: none. F401 is in-progress/codex in the claimed worker work/f-x401-codex, Base0aaa4961f01d1048f46ec3ffa4c094d68cfae11e. Local implementation, scoped verification and actual independent microscope pass. Preparation uses the sprint-final-acceptance checkpoint, keeps this plan approved and leaves shared delivery status unchanged. Final integrated acceptance is still pending.
 
-F400's reviewed source is integrated at30618 and its worker/target was removed after archive. Reviewed does not mean formally completed. There is no invented F400 provider-completion gate and no formal F399 dependency edge. F399 remains paused, owns PPr/styles/Native integration_test.rs, and must acknowledge and test composition after F401 integration. F401 may later claim lower document.rs, revision.rs and existing Native document.rs tests in a new isolated worker, with at most two product writers and one Rust compiler lane. It must not silently import F399 or F400 worker code. Held sibling trees remain untouched and unread.
+F400's reviewed source is integrated at30618 and its worker/target was removed after archive. Reviewed does not mean formally completed. There is no invented F400 provider-completion gate and no formal F399 dependency edge. F399 remains paused, owns PPr/styles/Native integration_test.rs, and must acknowledge and test composition after F401 integration. F401 owns lower document.rs, revision.rs and existing Native document.rs tests in its isolated worker, with at most two product writers and one Rust compiler lane. It has not imported F399 or F400 worker code. Held sibling trees remain untouched and unread.
 
 ## Acceptance criteria
 
@@ -163,24 +163,42 @@ Before the behavior commit, bind exact applicability to actual integrated source
 ## Implementation checklist
 
 - [x] Independent contract review, resolve factual gaps and obtain root approval before claim.
-- [ ] Reconfirm current branch/status, pending F401 metadata and source pins, claim new worker and non-overlapping source/target/compiler leases.
-- [ ] Establish actual OLD body and admitted prior-section regression outcomes with exact artifacts and logs.
-- [ ] Implement only both ordinary Start-section boundary completions with existing helpers.
-- [ ] Qualify A1 throughA6, checked/Empty/rootless/errors/page-number controls and literal foreign custody.
-- [ ] Perform both separate meaningful reverts and exact restorations, then confirm restored GREEN.
-- [ ] Update exactly the four HLD files before source freeze, run scoped gate and independent real microscope until0D0S0N.
-- [ ] Prepare validated structured handoff, retain explicit final debt, integrate through root, and resume actual F399 composition.
+- [x] Reconfirm current branch/status, pending F401 metadata and source pins, claim new worker and non-overlapping source/target/compiler leases.
+- [x] Establish actual OLD body and admitted prior-section regression outcomes with exact artifacts and logs.
+- [x] Implement only both ordinary Start-section boundary completions with existing helpers.
+- [x] Qualify A1 throughA6, checked/Empty/rootless/errors/page-number controls and literal foreign custody.
+- [x] Perform both separate meaningful reverts and exact restorations, then confirm restored GREEN.
+- [x] Update exactly the four HLD files before source freeze, run scoped gate and independent real microscope until0D0S0N.
+- [x] Confirm worker-local preparation readiness and preserve the sprint-final-acceptance debt in this plan and progress record.
+- [ ] Integrate through root and resume the actual unchanged complete F399 composition matrix.
 - [ ] Final installed/Word/schema/hash/full acceptance and metadata reconciliation through the existing sprint record.
 
 ## Open questions
 
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
 |---|---|---|---|
-| Q-S961-INT-1300 | F401 A1 throughA7, F399 composed body frontier | Repair both ordinary section boundaries using complete actual inherited context and existing helpers, preserving explicit/local precedence and all current admission | Answered by INT registration under the standing recommendation ruling. Draft still needs actual independent contract review and root approval |
+| Q-S961-INT-1300 | F401 A1 throughA7, F399 composed body frontier | Repair both ordinary section boundaries using complete actual inherited context and existing helpers, preserving explicit/local precedence and all current admission | Answered by INT registration under the standing recommendation ruling, actual contract53438759 and approved canonical plan. Implementation and full independent working passfc633d2c now qualify the bounded local repair |
 
-Contract closure pass: every promised operation above names its existing callable path. There is no new API or invented binding representation. Prior-section payload uses the existing supported opaque-x shape and requires actual admission before semantic credit. The two actual OLD/FIXED observations, exact explicit-owner conflict fixture, independent reverts and Native forced-save result remain implementation evidence to obtain, not unresolved product choices or passed tests. No new Q-ID is allocated. No implementation, source claim, provider completion, F399 census completion, external qualification or final acceptance is supplied by this draft.
+Contract closure pass: every promised operation above names its existing callable path. There is no new API or invented binding representation. The prior-section fixture actually returns Some/PriorSectionProperties with exact retained revision bytes before its OLD semantic failure. Body custody, prior projection and redundant-local precedence have actual OLD/FIXED discrimination, and both separate site reverts/restorations detect their named failures. Native forced ordinary save is an OLD and FIXED passing preservation control. No new Q-ID is allocated. No provider completion, complete F399 census, external qualification or final acceptance is inferred from local preparation.
 
 
 ## Independent contract closure and approval
 
 INT adopts independent contract pass1, report534387592d4303f1638c006f095d5e067aebf80504f1e1d853e61612d15173df, zero defects, smells and nitpicks, and approves the bounded two-boundary contract under the standing user ruling. Actual source pins, precedence, ordinary constructor/public consumer calls and final evidence limits are reconciled. No runtime, source claim, provider completion or final acceptance follows from approval. Root confirmed sprint/s96.1 and all three product source pins. Independent static baseline report78677229 remains a bounded current-input inventory, with all49 actual final comparisons pending.
+
+
+## Local evidence and final sprint acceptance checkpoint
+
+**Checkpoint**: sprint-final-acceptance
+
+The current three Rust and four HLD files match the reviewed seven-file freeze, full diff SHAa73e1a97c03dc4463497b41950dc98940c2421817ed8ea4885e50137ba9be061. Actual independent full working microscope .claude/reviews/F-X401-working-pass-1.md, SHAfc633d2cd24e1439611eeb3c38224b2681f3c87e9c342331d1fb212e4ce3efa1, reports0 defects,0 smells and0 nitpicks. That historical review does not assume strict-check success. Separately, actual joint strict Clippy session97521 exits0 with build-finished success=true and no warning/error diagnostics. Workspace formatting, tracked prose, adapter drift and diff checks each exit0. Source and HLD are unchanged after that review and those checks.
+
+| Local obligation | Actual evidence and scope |
+|---|---|
+| Body and prior regressions | OLD lower binarye96d1762 detects genuine body QName custody loss after import/reopen/typed vectors and prior x loss only after Some/PriorSectionProperties/raw-exact. FIXED lower450783b1 passes all seven exact planned bodies,24 body observations and6 prior observations |
+| Precedence and controls | OLD redundant-local row wrongly retains urn:explicit. FIXED literal expected urn:inherited passes beside explicit-owner, child-shadow and sibling-restoration controls. Reader boundaries, Empty/rootless, duplicate/raw/omission, checked strict errors and page-number controls pass |
+| Native ordinary package | OLD binarye8f9c1a and FIXEDe672fa03 each pass both actual real-header/target/part-bytes/text, unrelated paragraph, forced ordinary save and literal foreign QName/attribute/count/order/protected-payload epochs. This is a control, never a Native semantic RED claim |
+| Independent sensitivities | Body-only f15eff0f fails body while prior passes, restored3aa767ca passes both. Prior-only0763cf74 fails admitted prior while body passes, restored2910e937 passes both. All current Rust bytes exactly match FIXED, retaining Native applicability |
+| Evidence custody | Full OLD/FIXED/frozen sources, behavior-only and full diffs, all eight copied lib-test binaries, compiler JSON, exact catalogues, per-case stdout/stderr and hash manifests remain under .claude/scratch/F-X401-evidence with the existing progress record |
+
+All applicable local implementation obligations are satisfied. The plan remains approved, F401 remains in-progress, and integration is reviewed preparation rather than delivery completion. Root still owes the complete unchanged F399 composition matrix, actual installed ordinary Python import/save/section-header smoke, actual Word16.115/schema qualification, all49 immutable deterministic hash comparisons, final integrated /verify --full and sprint review. F286 quiet campaigns retain their existing deferred disposition. No baseline was re-recorded and no zero-delta theorem is claimed from static applicability. Shared ledgers, done status and final plan completion wait for actual final acceptance.

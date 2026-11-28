@@ -356,6 +356,25 @@ and source-bound resource qualification remain separate final obligations.
 
 Checked standalone section-fragment regressions use a declarations-only root with a Word alias, foreign lexical Word prefix and qualified relationship alias. Exact typed reference vectors before and after ordinary canonical write/reopen distinguish real references from foreign header/footer decoys. Zero/one/many references, child-local shadows with sibling restoration, expanded opaque names and literal nested payload accompany specific invalid-ID/type, malformed-tag, empty-root and opaque-root controls. The existing Native physical section replacement carrier uses a real package header owner, byte-identical refusal and original header ID/text plus unrelated paragraph through replacement and save/reopen. At both Native epochs an independent literal vector requires exactly one foreign header and footer with their real element and attribute namespace URIs, default/even types and qualified decoy IDs, in the original physical order around one genuine default Word header and no Word footer. Namespace-aware payload/inner presence and exact protected entity bytes also remain observable. An isolated adapter revert must restore the semantic failure, followed by exact source restoration and successful regression. These local checks do not replace final installed Python Section.replace_xml, Word/schema or immutable hash qualification.
 
+Ordinary section namespace controls compare document-inherited, body-local and
+section-local declarations, declarations-only and metadata-bearing roots, and
+zero/one/many genuine references. Literal expanded element and attribute names,
+values, counts and physical order accompany exact protected entity-bearing
+payload bytes. A conflicting explicit owner and a redundant actual local
+declaration discriminate precedence, child-local shadow and sibling restoration.
+The prior-section control requires an actual admitted PriorSectionProperties
+projection and exact retained revision bytes before serializing the extracted
+typed section under a canonical parent. Unbound projected names are a semantic
+preservation failure, not constructor or refusal credit. Empty/rootless,
+duplicate-section, ordinary omission versus raw retention, checked strict
+causes, first-error and page-number controls retain their distinct contracts.
+A real Native package header ID, internal target, exact header part and text
+survive import and a forced ordinary save/reopen beside an independent literal
+foreign-child custody vector. Separate isolated body and prior boundary reverts
+must expose their own semantic failures and exact restorations must return to
+GREEN. These local controls do not replace installed, Word/schema, immutable
+hash or complete integrated qualification.
+
 ## Test taxonomy
 
 Six categories. Every story's design plan picks the applicable ones and names

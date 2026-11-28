@@ -2324,8 +2324,11 @@ fn parse_content(
                         nested_revisions,
                     ));
                 } else if action == RevisionContentAction::PriorSectionProperties {
-                    let owner_bindings =
-                        crate::numbering::local_namespace_overrides(&start, word_prefixes)?;
+                    let local_bindings = crate::numbering::local_namespace_overrides(&start, &[])?;
+                    let owner_bindings = crate::numbering::merged_owner_bindings(
+                        &crate::numbering::namespace_bindings(word_prefixes),
+                        &local_bindings,
+                    );
                     return Ok((
                         RevisionContent::PriorSectionProperties(Box::new(
                             CT_SectPr::from_xml_with_prefixes_owner_bindings_and_root(
@@ -2531,6 +2534,209 @@ mod tests {
     use super::*;
     use crate::namespace::W_NS;
     use crate::text::RunContent;
+
+    #[test]
+    fn prior_section_properties_preserve_inherited_opaque_names_when_serialized() {
+        use quick_xml::{name::ResolveResult, reader::NsReader};
+        let relationships = crate::namespace::R_NS;
+        let mut observations = 0;
+        for (label, section_attributes, expected_uri) in [
+            ("inherited", "", "urn:prior"),
+            ("local", " xmlns:x='urn:section'", "urn:section"),
+            (
+                "root_attributes",
+                " x:root='a&amp;b' plain='unqualified'",
+                "urn:prior",
+            ),
+        ] {
+            let raw = format!(
+                "<w:sectPrChange xmlns:w='{W_NS}' xmlns:x='urn:prior' xmlns:rel='{relationships}' w:id='401' w:author='Ada'><w:sectPr{section_attributes}><x:headerReference x:type='default' rel:id='decoy'/><w:headerReference w:type='default' rel:id='h1'/><x:payload keep='a&amp;b'><x:inner xmlns:x='urn:child' x:flag='local'/><x:inner x:flag='parent'/></x:payload><x:footerReference x:type='even' rel:id='decoy'/></w:sectPr></w:sectPrChange>"
+            );
+            let revision = CT_Revision::from_raw(raw.as_bytes().to_vec(), &[])
+                .expect("F401 prior fixture must return Some on OLD before any semantic RED");
+            assert_eq!(revision.kind(), RevisionKind::SectionPropertyChange);
+            assert_eq!(revision.id(), 401);
+            assert_eq!(revision.author(), "Ada");
+            assert_eq!(revision.retained_xml(), raw.as_bytes());
+            let RevisionContent::PriorSectionProperties(properties) = revision.content() else {
+                panic!("F401 prior fixture must genuinely admit PriorSectionProperties on OLD")
+            };
+            assert_eq!(properties.header_refs.len(), 1);
+            assert_eq!(properties.header_refs[0].rel_id, "h1");
+            assert!(properties.footer_refs.is_empty());
+            eprintln!(
+                "F401_PRIOR_ADMITTED case={label} some=true variant=PriorSectionProperties raw_exact=true"
+            );
+            let mut section = properties.as_ref().clone();
+            for epoch in ["projected", "ordinary_reopen"] {
+                assert_eq!(
+                    section
+                        .header_refs
+                        .iter()
+                        .map(|reference| (
+                            reference.hdr_ftr_type.to_str(),
+                            reference.rel_id.as_str()
+                        ))
+                        .collect::<Vec<_>>(),
+                    [("default", "h1")],
+                    "{label}/{epoch}"
+                );
+                assert!(section.footer_refs.is_empty(), "{label}/{epoch}");
+                let mut writer = quick_xml::Writer::new(Vec::new());
+                section.to_xml(&mut writer).unwrap();
+                let output = writer.into_inner();
+                let wrapped = format!(
+                    "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}'><w:body>{}</w:body></w:document>",
+                    String::from_utf8_lossy(&output)
+                );
+                let mut reader = NsReader::from_reader(wrapped.as_bytes());
+                let mut facts = Vec::new();
+                loop {
+                    match reader.read_event().unwrap() {
+                        quick_xml::events::Event::Start(element)
+                        | quick_xml::events::Event::Empty(element) => {
+                            let local = element.local_name();
+                            if !matches!(
+                                local.as_ref(),
+                                b"sectPr"
+                                    | b"headerReference"
+                                    | b"footerReference"
+                                    | b"payload"
+                                    | b"inner"
+                            ) {
+                                continue;
+                            }
+                            let uri = match reader.resolver().resolve_element(element.name()).0 {
+                                ResolveResult::Bound(namespace) => {
+                                    String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                }
+                                namespace => panic!(
+                                    "{label}/{epoch}: lost projected element namespace {element:?}: {namespace:?}"
+                                ),
+                            };
+                            let mut attributes = Vec::new();
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                let key = attribute.key.as_ref();
+                                if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                    continue;
+                                }
+                                let (namespace, name) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                let namespace = match namespace {
+                                    ResolveResult::Bound(namespace) => {
+                                        String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                    }
+                                    ResolveResult::Unbound => String::new(),
+                                    namespace => panic!(
+                                        "{label}/{epoch}: lost projected attribute namespace {attribute:?}: {namespace:?}"
+                                    ),
+                                };
+                                attributes.push((
+                                    namespace,
+                                    String::from_utf8(name.as_ref().to_vec()).unwrap(),
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                ));
+                            }
+                            attributes.sort();
+                            facts.push((
+                                String::from_utf8(local.as_ref().to_vec()).unwrap(),
+                                uri,
+                                attributes,
+                            ));
+                        }
+                        quick_xml::events::Event::Eof => break,
+                        _ => {}
+                    }
+                }
+                let root_attributes = if label == "root_attributes" {
+                    vec![
+                        (String::new(), "plain".to_owned(), "unqualified".to_owned()),
+                        (expected_uri.to_owned(), "root".to_owned(), "a&b".to_owned()),
+                    ]
+                } else {
+                    vec![]
+                };
+                assert_eq!(
+                    facts,
+                    vec![
+                        ("sectPr".into(), W_NS.into(), root_attributes),
+                        (
+                            "headerReference".into(),
+                            expected_uri.into(),
+                            vec![
+                                (relationships.into(), "id".into(), "decoy".into()),
+                                (expected_uri.into(), "type".into(), "default".into()),
+                            ]
+                        ),
+                        (
+                            "headerReference".into(),
+                            W_NS.into(),
+                            vec![
+                                (relationships.into(), "id".into(), "h1".into()),
+                                (W_NS.into(), "type".into(), "default".into()),
+                            ]
+                        ),
+                        (
+                            "payload".into(),
+                            expected_uri.into(),
+                            vec![(String::new(), "keep".into(), "a&b".into())]
+                        ),
+                        (
+                            "inner".into(),
+                            "urn:child".into(),
+                            vec![("urn:child".into(), "flag".into(), "local".into())]
+                        ),
+                        (
+                            "inner".into(),
+                            expected_uri.into(),
+                            vec![(expected_uri.into(), "flag".into(), "parent".into())]
+                        ),
+                        (
+                            "footerReference".into(),
+                            expected_uri.into(),
+                            vec![
+                                (relationships.into(), "id".into(), "decoy".into()),
+                                (expected_uri.into(), "type".into(), "even".into()),
+                            ]
+                        ),
+                    ],
+                    "{label}/{epoch}: exact projected names/attributes/count/order"
+                );
+                let text = String::from_utf8_lossy(&output);
+                assert!(text.contains("keep='a&amp;b'"), "{label}/{epoch}: {text}");
+                assert!(
+                    text.contains(
+                        "<x:inner xmlns:x='urn:child' x:flag='local'/><x:inner x:flag='parent'/>"
+                    ),
+                    "{label}/{epoch}: {text}"
+                );
+                assert_eq!(
+                    revision.retained_xml(),
+                    raw.as_bytes(),
+                    "projection write changes no retained revision bytes"
+                );
+                observations += 1;
+                if epoch == "projected" {
+                    section = CT_Document::from_xml(wrapped.as_bytes())
+                        .unwrap()
+                        .body
+                        .sect_pr
+                        .unwrap();
+                }
+            }
+        }
+        assert_eq!(observations, 6);
+        println!(
+            "F401_PRIOR cases=3 epochs=2 observations=6 admitted=true raw_exact=true projected_custody=true"
+        );
+    }
 
     // F-X298 stage 2g, review pass 4 D1: the text-box body projection inside
     // revision content detaches only a slot it can change.

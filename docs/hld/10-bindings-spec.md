@@ -3799,6 +3799,19 @@ Complete prior run properties replace current formatting on rejection, while
 revision selection and marker order remain independent. Legal run splitting
 copies formatting to each resulting owner without duplicating a child inside
 one property owner. No public model or binding signature changes.
+
+Ordinary imported body sections and typed prior-section property projections
+retain the complete actual namespace context needed by their opaque children.
+The body reader overlays explicit owner bindings on inherited facts, then
+applies every actual section-local declaration. Prior properties use their
+revision's inherited facts and actual nested declarations. Reading the retained
+revision bytes and serializing its typed prior-section projection are distinct
+operations, and both preserve their existing data contracts. Native ordinary
+import, section inspection and save/reopen retain genuine header relationship
+ownership while foreign same-local-name children remain opaque. This changes
+no public callable, handle lifetime, checked admission or prior-property
+mutation policy.
+
 Relocated source context also preserves namespace prefixes used only by values
 such as compatibility attributes, rather than inferring opaque value schemas. Revision value
 equality ignores only the enumeration order of complete parser-context entries.
