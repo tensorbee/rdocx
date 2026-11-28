@@ -132,13 +132,13 @@ Expected unchanged. No product or baseline edit. Final integrated hash harness r
 ## Implementation checklist
 
 - [x] Independent contract review closes all20 lexical derivations and the two negative controls.
-- [ ] Root adopts draft, status/start/claim gates complete separately.
-- [ ] Preserve genuine old literal mismatch and all runtime/frontier limits.
-- [ ] Edit existing carrier only, preserving original input rows and all guards.
-- [ ] Qualify actual complete20 positive branches plus2 negative controls on current claimed source.
-- [ ] Update the two HLD current-intent sections.
-- [ ] Independent microscope and scoped verification pass.
-- [ ] Prepare with final sprint debt explicit, no premature F386/F387 completion credit.
+- [x] Root adopts draft, status/start/claim gates complete separately.
+- [x] Preserve genuine old literal mismatch and all runtime/frontier limits.
+- [x] Edit existing carrier only, preserving original input rows and all guards.
+- [x] Qualify actual complete20 positive branches plus2 negative controls on current claimed source.
+- [x] Update the two HLD current-intent sections.
+- [x] Independent microscope and scoped verification pass.
+- [x] Prepare with final sprint debt explicit, no premature F386/F387 completion credit.
 
 ## Open questions
 

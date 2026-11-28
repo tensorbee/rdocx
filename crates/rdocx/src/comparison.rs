@@ -37162,10 +37162,15 @@ mod tests {
                     let mut reopened = Document::from_bytes(&result.to_bytes().unwrap()).unwrap();
                     inspect(&reopened, properties, some);
                     assert!(reopened.story_revisions().unwrap().is_empty());
+                    let repeat_properties = if opaque_diagnostic && accept {
+                        r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/><x:opaque x:kept="left"/></w:rPr>"#
+                    } else {
+                        properties
+                    };
                     assert!(
                         reopened
                             .compare_with_options(
-                                &controlled(properties),
+                                &controlled(repeat_properties),
                                 "Ada",
                                 "2026-11-24T00:00:00Z",
                                 &options
@@ -37176,6 +37181,38 @@ mod tests {
                     assert!(reopened.story_revisions().unwrap().is_empty());
                 }
             }
+        }
+        for granularity in [
+            ComparisonGranularity::Word,
+            ComparisonGranularity::Character,
+        ] {
+            let qualified = r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/><x:opaque x:kept="left"/></w:rPr>"#;
+            let unqualified = r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i/><x:opaque x:kept="left"/></w:rPr>"#;
+            let mut original = controlled(qualified);
+            let edited = controlled(unqualified);
+            inspect(&original, qualified, true);
+            inspect(&edited, unqualified, true);
+            let before = original.main_part_with_body_spans().unwrap().0;
+            let edited_before = edited.main_part_with_body_spans().unwrap().0;
+            let options = ComparisonOptions {
+                granularity,
+                ..Default::default()
+            };
+            let diagnostics = original
+                .compare_with_options(&edited, "Ada", "2026-11-24T00:00:00Z", &options)
+                .unwrap();
+            assert_eq!(
+                diagnostics,
+                vec![ComparisonDiagnostic {
+                    location: "body/paragraph[0]/content-control[0]".to_owned(),
+                    message: "formatting differs and the original formatting was retained"
+                        .to_owned(),
+                }]
+            );
+            assert!(original.story_revisions().unwrap().is_empty());
+            assert_eq!(original.main_part_with_body_spans().unwrap().0, before);
+            assert_eq!(edited.main_part_with_body_spans().unwrap().0, edited_before);
+            inspect(&original, qualified, true);
         }
     }
 

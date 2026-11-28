@@ -2367,6 +2367,11 @@ unsupported root attributes, opaque children, QName and namespace obligations.
 The independent changed-property source supplies edited supported slots and
 actual property presence/form. A standalone inserted run retains its actual
 policy shell rather than acquiring a guessed original property owner.
+Namespace attributes retained on a modeled run-property toggle remain
+source-sensitive property records. Equal supported values alone do not remove
+the existing retained-formatting diagnostic when those records differ.
+Drawing-only declaration-placement equivalence does not normalize these
+property carriers or change their preserved XML.
 
 A generated physical run-property change may carry the private expanded
 attribute `{urn:rdocx:comparison:run-property-provenance:1}state`. Its only values
