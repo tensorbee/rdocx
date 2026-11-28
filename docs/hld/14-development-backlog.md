@@ -16965,3 +16965,20 @@ Ordinary body-section readers combine the complete actual inherited namespace ma
 INT adopts independent composed-body report186b5b32934602a9ec25b65d109101a602f1a938934d17541f2192a824335787 as one existing namespace-owner invariant finding and registers separate S96.1 F-X401. Actual combined F399 matrix build/catalogue pass, repaired direct counterpart passes, then body ordinary-reopen gains default/decoy before default/h1. Rich inherited prefixes survive, but the body section owner map contains only local differences. The ordinary PriorSectionProperties reader has the same source-visible incomplete owner-map boundary, with no revision runtime failure claimed yet.
 
 Adopt one bounded contract covering both section boundaries using existing decoded namespace/merge helpers. Preserve actual explicit owner and local precedence, strict admission/errors, observation frames, Empty/rootless contracts, page-number behavior, opaque bytes and schema order. Avoid broad document-to-body parser policy changes and another example-only repair. Inventory admitted body, prior-section, PPr and checked callers, then qualify actual imported/reference/raw-name/order and write/reopen behavior. F399/F400 repairs and all prior actual evidence remain intact. F401 is M, regression, no formal dependency, pending design and unclaimed. No implementation, final acceptance or complete F399 census is claimed. Next F-ID is F-X402 and next Q is1301.
+
+
+### F-X402, Resolve cloned-run repeat comparison diagnostics mismatch
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md source-faithful property publication, 10-bindings-spec.md comparison diagnostics and resolution, 12-testing-strategy.md current-source caller composition.
+
+Qualify repeated comparison of an actual resolved and reopened cloned-run property owner against its independent intended destination. Preserve absent/self-closing/paired-empty distinctions, source-owned opaque payload, required residual diagnostics and actual revision semantics. Resolve the newly observed current diagnostic mismatch only after its exact branch and cause are independently established. Existing carriers and private callables suffice for initial classification. No new API, helper, module, parser, refusal or acceptance waiver is selected.
+
+### Q-S961-INT-1301, current cloned-run repeat comparison diagnostics
+
+Register separate S96.1 F-X402 from actual current Native evidence and factual intake9959a4d177ee98b4e964e3d59f04339c07ccd38b009874cfc01a8b9ea1405ed8. The exact controlled_run_clones_keep_both_physical_property_sources selector builds and catalogues successfully, then exits101 after resolution/save/reopen when repeated public comparison returns Ok with nonempty diagnostics. Four other current F386 controls pass. The exact diagnostic tuple and active row/mode/destination remain unprinted, and the later zero-revision assertion is unvisited. Historical F386 LOCAL success remains separate.
+
+INT adopts bounded ordinary classification and repair through the normal design lifecycle. Capture the actual diagnostics and branch without changing input, expected values or the assertion. Determine whether current publication violates the property/opaque contract or the oracle asserts an unjustified diagnostic policy, then fix the independently established cause. Do not weaken a test to unblock completion. F402 is M, regression, no formal dependency, pending design and unclaimed. F386 formal provider completion remains pending. Preserve F387 Q194 bridge contradiction and every Word/installed/schema/hash/full gate separately. Next F-ID is F-X403 and next Q is1302.

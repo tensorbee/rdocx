@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 426 | 344 | 50 | 28 |
-| **Total** | **757** | **626** | **50** | **77** |
+| X, Cross-cutting | 427 | 344 | 50 | 29 |
+| **Total** | 758 | 626 | 50 | 78 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -999,6 +999,8 @@ HLD14 contract before adopting contributor changes.
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | S96.1 | M | in-progress |
 | F-X400 | Preserve foreign element namespaces in checked section fragments | S96.1 | M | in-progress |
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | S96.1 | M | in-progress |
+
+| F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -8036,3 +8038,10 @@ F399 is locally integrated at149960bf after the complete unchanged matrix, prese
 User removed blanket story/work holds and authorized dedicated installed Word validation using separate test copies, closing each when no longer needed. Ordinary sprint work resumes through existing designs, dependency gates and independent reviews. Protected worktrees, immutable baselines, scoped resource rules and final acceptance remain unchanged. Final timing/RSS may run when source is ready despite other active applications, with any unqualified measurements reported honestly rather than counted as acceptance.
 
 F392 first actual Word16.115.2(26112215) new-after pending-save branch opened, saved, closed, reopened and closed without repair. Independent factual report54f25e92 establishes coherent note-ID rewriting and retained physical B association with permitted N loss, not a new product defect. Original20 inputs remain exact,11 later actions remain unvisited and current public resolver qualification is next. No product choice, story completion or final native acceptance follows. F386 LOCAL readiness audit, F387 ordinary characterization preparation and F378 existing-failure disposition proceed under the no-holds instruction.
+
+
+### Q-S961-INT-1301, current cloned-run repeat comparison diagnostics
+
+Register separate S96.1 F-X402 from actual current Native evidence and factual intake9959a4d177ee98b4e964e3d59f04339c07ccd38b009874cfc01a8b9ea1405ed8. The exact controlled_run_clones_keep_both_physical_property_sources selector builds and catalogues successfully, then exits101 after resolution/save/reopen when repeated public comparison returns Ok with nonempty diagnostics. Four other current F386 controls pass. The exact diagnostic tuple and active row/mode/destination remain unprinted, and the later zero-revision assertion is unvisited. Historical F386 LOCAL success remains separate.
+
+INT adopts bounded ordinary classification and repair through the normal design lifecycle. Capture the actual diagnostics and branch without changing input, expected values or the assertion. Determine whether current publication violates the property/opaque contract or the oracle asserts an unjustified diagnostic policy, then fix the independently established cause. Do not weaken a test to unblock completion. F402 is M, regression, no formal dependency, pending design and unclaimed. F386 formal provider completion remains pending. Preserve F387 Q194 bridge contradiction and every Word/installed/schema/hash/full gate separately. Next F-ID is F-X403 and next Q is1302.
