@@ -16844,3 +16844,7 @@ INT selects only pub(crate) visibility on this existing method, body unchanged, 
 ### Q1239 independent closure and visibility-only adoption
 
 Independent contract pass1 report683df4c0 reaches zero defects, smells and nitpicks for the existing allocation-free lookup and explicit captured-snapshot borrow. INT adopts the single pub(crate) visibility hunk on text.rs namespace_for_parts, with its body unchanged. This is the only authorized addition to the ten-file source lease. No other text.rs behavior/API/TLS/read/state change is granted. Preserve exact prefix and actual local/parent precedence, and never give an unprefixed attribute default namespace authority. All caller-snapshot/leaf-local scope, old errors, metadata failure and Source limits remain. Implementation and actual hook qualification are still due.
+
+### Q1239 captured-frame handle clarification
+
+The actual required numPr scope contains already-decoded namespace facts. emitted_bindings returns an Rc handle, not a new decoded frame. Reuse one explicit caller handle for the existing scoped check and leaf observer. Metadata-only Publication may obtain that handle to its already-existing actual numPr frame when the old check needed none, with the small reference cost disclosed. No new emitted_binding_scope frame, namespace decode, hook-internal ambient lookup or vector is authorized. Ordinary None nonscoped and existing scoped capture behavior remains unchanged, and absent appropriate frame/role declines metadata. The method visibility/body and attribute namespace limits remain exact.
