@@ -320,7 +320,7 @@ Expected unchanged for all49immutableentries. No baseline re-record is allowed. 
 - [x] Complete eight meaningful compiled mutations with exact restoration, all5HLDupdates and independent zero-finding microscope with applicable scoped local evidence.
 - [x] Preserve public/native/schema/resources/hash/SemVer/13union/final ledgers as pending until actual qualification.
 - [x] Validate the sprint-final-acceptance worker handoff after the remaining cheap scoped checks.
-- [ ] Root integrates the reviewed worker while retaining canonical field18db and newer Document/provider changes, then qualifies the earned integrated union checks.
+- [x] Root integrates the reviewed worker while retaining canonical field18db and newer Document/provider changes, then qualifies the earned integrated union checks.
 - [ ] Obtain the named final integrated public/native/schema/resources/hash/SemVer/13union/full-verification and sprint-review acceptance before completed status or delivery ledgers.
 
 ## Open questions
@@ -730,3 +730,10 @@ Complete current Source71 binds comparison66f5, Documentbd87, revision092 and wo
 Mutation runtime3 manifest9c41811e6e798c76f926a7b53aec70141a1ae5a18f4ecc450217e475ac1a05be supplies37 directly waited and guarded children, eight exact restorations and five final restored controls. Independent report86b7cada4edae0f31bb87ec82b92c61626ee8c7639652d02045daa801990fe5e qualifies all eight sensitivities. M04 proves the required source error disappears, without a printed admitted-pair payload. M08 proves an earlier real positive publication Result fails, without claiming later map assertions were reached. Final restored cardinality completes72/72 and projection completes all8 combinations. The final restored artifact is716e1c7ed5746d8d1addbdcb6f333952638238a9be1733d40643b803efd62d43, not the earlier b65 artifact.
 
 This checkpoint records local implementation evidence only. The plan stays approved and the feature stays in-progress. Source/namespace/model/output custody and the approved five HLD impact files remain exact. Root must preserve canonical F359field18db and newer Document/provider changes during integration, then run the minimal earned integrated checks. Source-built installed Python3.9/3.12, actual CLI, strict typing/stubtest, all13union, independent native/schema/Word16.115,49hashes/seven samples, original resource ratios and F286 NativeAll/PythonAll/RSS/timing, applicable WASM/publish/size/rustdoc, hosted CI, three-host SemVer/F321, full verification, sprint review and final completion ledgers remain pending.
+
+
+## Integrated local checkpoint
+
+Integration c2e221d9 preserves comparison66f5, Documentbd87, revision092 and canonical F359field18db. Independent integration microscope002fe687 reports zero defects, smells and nitpicks. The actual integrated build, three selected regressions and all-targets/all-features strict Clippy pass, sealed by runtime manifest4aa235952a16ea6561fbc5d92dffbf2fe30c4e547fa01ae33fa343f56d0a778e. The source-built worker qualification above remains its historical epoch. Durable delivery custody manifest1a5160d339aa54b4adbb89fe6df8a6cffcf572effe678bbef93bc0bf90426ea4 preserves all37 worker evidence directories, progress and consumed handoff.
+
+F390 is integrated as reviewed, with its plan approved and delivery status in-progress. All named final public, installed, native, Word, schema, resource, hash, CI, SemVer, full verification, sprint review and delivery-ledger obligations remain pending. This checkpoint grants no provider completion or final acceptance.
