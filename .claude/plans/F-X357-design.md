@@ -1599,3 +1599,16 @@ INT adopts supplying the actual selected=true value only at these genuine direct
 Register this S96.1 implementation warning under F-X357. The same actual child2300 reports unused_parens at preserved styles.rs:601 around the complete tab-vector length and pairwise borrowed typed predicate. This is an observed warning, not strict lint success.
 
 INT adopts removing only the redundant outer parentheses while preserving the length check, paired traversal, typed comparator and evaluation order. Do not suppress the warning or alter the predicate. Keep the original source and diagnostic and qualify the actual successor with the affected type check. Final strict lint and feature acceptance remain pending. No formal status change.
+
+
+### Q-S961-INT-1196, Borrow boxed cell properties at their concrete type
+
+Register this S96.1 implementation compile finding under F-X357. Actual nested-reader check child81847 exits101, with all229 source/configuration guards exact and runtime manifest8da57d2565b8d8be460064fc6abafbba07be8117dc07767e39a771f2ad9e735b preserving nine payloads. E0308 at styles.rs:924 shows the whole-style table-cell predicate supplies Option<&Box<CT_TcPr>> where its existing concrete predicate requires Option<&CT_TcPr>. No successful newer Native type check or body is earned.
+
+INT adopts as_deref on both existing boxed operands, preserving their real borrowed values, absence behavior, evaluation order and concrete comparator. Add no clone, trait, generic, allocation or equality relaxation. Preserve the failed source/runtime and include this narrow repair in the next affected type-check freeze. All complete unit, emission,165/23, strict and final qualification remains pending. No formal status change.
+
+### Q-S961-INT-1197, Record the successful started page-border assignment
+
+Register this S96.1 implementation observation defect under F-X357. The same actual check reports unused actual_slot at lower document.rs:12355. At12366 the recognized nonempty page-border branch successfully stores the decoded edge but omits styles_slot=Some(actual_slot). Its real callback consumer at12386 consequently misses this assignment. The existing self-closing branch at12298 already records its actual completed slot. This is a source-supported callback gap, not an observed published namespace corruption. Namespace omission is not yet enabled.
+
+INT adopts recording the actual slot immediately after the existing successful started-edge assignment. Preserve capture, namespace scope, decoder/model values, duplicate checks and all old errors before that point. Do not silence the warning, record a failed decode, infer success from a QName or alter ordinary None behavior. Retain the failed epoch and qualify the corrected source in the next affected type check and eventual actual family coverage. Remaining emitter/unit proof,165/23 tests, mutations, review and final gates remain pending. No formal status change.
