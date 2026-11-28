@@ -16696,3 +16696,15 @@ INT adopts changing only that borrowed accessor in the new model gate, preservin
 ### F-X399 design approval
 
 Independent contract pass1 report2dcef33a finds zero defects, smells and nitpicks for the single PPr section-boundary correction and its imported-reference test matrix. INT approves the sole plan under the standing user ruling. Execution rows remain pending and unclaimed, with source ownership serialized after F357 and actual integrated-source reconciliation required. No reader implementation or runtime is claimed. Preserve all named local and final riders and the49 immutable hash baselines.
+
+### Q-S961-INT-1221, Make text-box physical negative controls discriminate their named axes
+
+Register this S96.1 test-contract finding under F-X385. Independent source7 assessment identifies comparison.rs:39621-39627 grouping duplicate-docPr, duplicate-docPr-value, foreign-docPr, unqualified-id and malformed-source into one frame.paragraphs[key].push space mutation. This duplicates the stale-source control at39593-39594 and constructs none of the five named physical/name/attribute axes. Native7 stops at the first positive, so these negatives are unvisited and have no runtime acceptance credit.
+
+INT adopts genuine distinct physical negative inputs using the existing qualifier and actual source fragment, preserving correctly qualified positive controls and explicit private-contradiction labels where appropriate. An unqualified docPr id attribute is the required positive form. Name any invalid qualified or absent-id partner accurately. Each negative must reach and distinguish its intended structural/expanded-name/value/syntax guard, not merely an earlier generic stale-capture check. Preserve production behavior and Source authority. Sequence this test repair after the pending Q1220 passive causal diagnostic, so its epoch remains interpretable. No formal status change.
+
+### Q1220 remaining positive frontier and bounded passive diagnostic
+
+Actual native7 runtime84 manifest67d6c604 has LIB and four catalogues zero, identity and R3 repeat bodies101, and R4/F298 bodies zero, with all240 source guards exact. Both actual PAGE premises now establish complex PAGE, rich cache absent and physical cache present with one plain cache1 run. A later or other gate still declines, and its first branch is unprinted. Q1220 remains open. Do not infer a raw/carrier waiver or claim the accessor correction alone closes the positive invariant.
+
+INT adopts test-only stage facts in the existing first-identity control, retaining the actual failing assertion and exact production image. Observe model eligibility, current context/roots, owner/run records, actual captured physical qualifier and temporary-model equality with existing callables. One fresh LIB, exact unit catalogue and actual unit body only. This diagnostic grants no production change, new API/framework, Source receipt or acceptance credit. Preserve actual nonzero outcome and classify the observed gate before the next repair.
