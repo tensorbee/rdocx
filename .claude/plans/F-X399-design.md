@@ -7,7 +7,7 @@
 
 ## Problem
 
-Q-S961-INT-1218 records the existing imported-reference loss demonstrated by Native8. The PPr section branch at crates/rdocx-oxml/src/paragraph_properties.rs:967 supplies Word-only prefixes and separately complete owner bindings. CT_SectPr derives child scope from the former. Its namespace-qualified reference lookup cannot recover a relationship declaration omitted from that operand. The valid styles fixture produces empty reference vectors before writer execution. Independent readiness report08d85815 confirms this existing seam and distinguishes it from F357 producer observation.
+Q-S961-INT-1218 records the existing imported-reference loss demonstrated by Native8. The PPr section branch at crates/rdocx-oxml/src/paragraph_properties.rs:1283 supplies Word-only prefixes and separately complete owner bindings. CT_SectPr derives child scope from the former. Its namespace-qualified reference lookup cannot recover a relationship declaration omitted from that operand. The valid styles fixture produces empty reference vectors before writer execution. Independent readiness report08d85815 confirms this existing seam and distinguishes it from F357 producer observation.
 
 ## Spec reference
 
@@ -18,7 +18,7 @@ Q-S961-INT-1218 records the existing imported-reference loss demonstrated by Nat
 
 ## Approach
 
-Change only the existing PPr Start sectPr branch. It already obtains local_namespace_overrides(e, word_prefixes) and merged_owner_bindings(owner_bindings, local_bindings). After those existing successful calls, prepare a section-only Vec<String> from the current prefixes operand. For each actual sect_pr_bindings entry in effective order, remove the same bare alias and every encoded entry whose split_namespace_binding prefix matches. Push namespace_binding(prefix, URI), and add the bare alias only when URI equals W_NS. Pass this section-only operand into the existing CT_SectPr::from_xml_with_prefixes_owner_bindings_and_root call. Keep its owner bindings, root and consumer bindings unchanged.
+Change only the existing PPr Start sectPr branch. It already obtains local_namespace_overrides(e, word_prefixes) and merged_owner_bindings(owner_bindings, local_bindings). After those existing successful calls, prepare a section-only Vec<String> from the current prefixes operand. For each actual sect_pr_bindings entry in effective order, remove the same bare alias and every encoded entry whose split_namespace_binding prefix matches. Push namespace_binding(prefix, URI), and add the bare alias only when URI equals W_NS. Pass this section-only operand into the current CT_SectPr::from_xml_with_styles_observation call. Preserve all six current operands except the enriched prefix operand: reader, owner bindings, actual root event, consumer bindings and optional styles observation stay unchanged. Preserve the existing begin/finish observation frame and parsed Result handling.
 
 This selects the narrow PPr boundary, rather than globally changing properties::word_prefixes_at or the section reader's other callers. Existing numbering::{namespace_binding, split_namespace_binding} supply the concrete encoding. No new helper, public API, module, trait, generic or parser is required. The section reader's existing word_prefixes_at applies each reference child's real local override and restores parent scope for the next sibling. Incoming bare Word aliases survive only when no actual contrary binding replaces them. An unprefixed attribute never inherits the default namespace.
 
@@ -50,7 +50,7 @@ No numeric or collection API is added. Absence remains an empty reference vector
 
 ## Dependency readiness
 
-Formal dependencies are none. F357 owns overlapping reader files now. No claim or implementation until its source lease ends and the integrated source is reconciled. A clean producer test with authored HdrFtrRef values does not complete this reader repair. Read current branch/status, both execution tables, this plan, latest review and progress before claim.
+Formal dependencies are none. F357 integration41e66da3, its passing post-status policy and normal clean worker/target removal release the overlapping source lease. Q1292 independently reconciles the current observed reader call. Revalidate branch, source and exclusive ownership before claim. A clean producer test with authored HdrFtrRef values does not complete this reader repair. Read current branch/status, both execution tables, this plan, latest review and progress before claim.
 
 ## Acceptance criteria
 
@@ -99,7 +99,7 @@ Use bounded combinations rather than a Cartesian product. Rendering metrics and 
 | Final sprint | Native/schema | Existing Word16.115 and schema qualification union with schema-valid section fixture | Actual application acceptance, pending execution |
 | Final sprint | Bindings/full | /verify --full and installed section consumers | Actual integrated result, no per-worker whole suites |
 
-Use pinned Rust1.97.1, --locked --offline --jobs2 and stack8388608, a unique target and the sequential compiler lane. Tests go into existing modules/carriers, not a new linked test file. Apply independent full microscope until zero defects, smells and nitpicks. No full gate is claimed by this draft.
+Use pinned Rust1.97.1, --locked --offline --jobs2 and stack8388608, a unique target and the sequential compiler lane. Tests go into existing modules/carriers, not a new linked test file. Apply independent full microscope until zero defects, smells and nitpicks. No full gate is claimed by this plan.
 
 ## HLD impact
 
@@ -118,7 +118,7 @@ This intentionally recognizes previously omitted imported references. Outputs co
 
 ## Implementation checklist
 
-- [ ] Independent contract closure and approval, with actual current source facts.
+- [x] Independent contract closure and approval, with actual current source facts.
 - [ ] Reconcile F357 integration and obtain exclusive overlapping source lease.
 - [ ] Add actual imported-reader RED, keeping Native8 evidence separately attributed.
 - [ ] Forward effective section-only bindings with existing helpers.
@@ -131,9 +131,9 @@ This intentionally recognizes previously omitted imported references. Outputs co
 
 | ID | Affected rows | Decision | Status/source |
 |---|---|---|---|
-| Q-S961-INT-1218 | F399 A1-A5 | Preserve actual source relationship namespace context at the single PPr boundary | INT recommendation adopted under standing user ruling, contract closure pending |
+| Q-S961-INT-1218 | F399 A1-A5 | Preserve actual source relationship namespace context at the single PPr boundary | INT recommendation adopted, initial contract closure and Q1292 current-call reconciliation independently passed |
 
-No user product choice is outstanding. Independent review must check concrete scope construction, caller coverage, preservation/error order and baseline applicability before approval. This draft grants no source implementation or runtime.
+No user product choice is outstanding. Initial independent contract closure and approval are recorded below. Current provider-source adaptations require affected reconciliation before claim. The plan alone grants no source implementation or runtime.
 
 ## Independent contract closure
 
@@ -145,3 +145,17 @@ Independent contract pass1 report2dcef33a reaches zero defects, smells and nitpi
 INT adopts independent baseline-applicability pass1, report34dfa88d4abfd4445e371ab144bcb63f135a08daee4e544dfeaa97a50d0ac17d, zero defects, smells and nitpicks. All49 entries map to seven samples with seven observations each. The21 selected XML digest or absence entries in the existing packages match immutable manifesta15fbb00. Their paragraph sections contain no header/footer references. The17 qualified references are in direct body sections outside this repair. All56 available Word XML parts were inspected without finding the affected paragraph-section pattern. Current generator source authors fresh Documents and section breaks, with no imported DOCX fixture route.
 
 This is static source and historical input applicability. Thirty-five raw entries were checked, fourteen PDF structural fingerprints were inventoried without recomputation, and no generator or harness ran. Reconcile the cited generator, harness and actual integrated source identities before the behavior commit. No future zero-delta theorem or final hash pass follows. The F357 overlapping source-lease barrier and every local/final acceptance requirement remain.
+
+
+## Q-S961-INT-1292, current F357 section-reader composition
+
+INT registers this current-source reconciliation under F399 and adopts preservation of the integrated F357 observation call. Current paragraph_properties.rs:1297 invokes CT_SectPr::from_xml_with_styles_observation with six operands, including styles.as_deref_mut(). The older five-operand wrapper remains available, but switching this branch back to it would discard the actual optional observation. Enrich only the section prefix vector and keep the current observed reader, root/owner/consumer context, begin/finish frame, success/failure disposition and final parsed assignment unchanged. No new API, helper, module, read or Source role is selected.
+
+Use existing paragraph_properties.rs tests for imported scope discrimination. Update the existing styles.rs generated_style_properties_and_section_children_keep_real_geometry fixture's temporary imported-empty expectations to genuine imported header/footer1/1 before mutation, preserving separate authored producer controls. Use the existing Native integration_test.rs carrier beside ordered_section_mutations_preserve_independent_story_references for a real schema-valid paragraph section break and actual OPC owners through open/save/reopen. Keep unchanged direct/body section-reader controls. These are existing files and modules only.
+
+F357 is locally integrated at41e66da37bcd799a056e4e167adc047b21598c3f with passing post-status policy and normal clean worker/target removal. Its overlapping source lease is released. F399 still has no formal feature dependency. This factual source-ownership clearance is not formal F357 completion or final acceptance. Root must consume an independently clean affected contract assessment before claim. Actual F399 RED/GREEN, Native lifecycle, HLD changes, fault sensitivity, scoped checks and final riders remain unperformed.
+
+
+## Q1292 affected closure adopted
+
+INT consumes independent current-source contract pass1, reporte6905982f7d2d413f2e836710d830f77c02ccfdb6ab667fabc3962a531bcecbf, zero defects, smells and nitpicks. The current observed six-operand call, error/observation frames and existing carriers are reconciled. The approved narrow contract is ready for normal claim after the canonical tree is clean. No F399 implementation, runtime, status completion or final evidence is inferred.
