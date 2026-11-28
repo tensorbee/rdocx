@@ -8,6 +8,28 @@
 
 Current governing design is the 2026-11-21 section below, following clean full-family contract pass2 and Q410 correction. Earlier revision bodies and prototype checkpoints are retained as historical evidence and do not override that section. Formal design status is approved after the adopted independent sole-plan reconciliation and INT batch disposition.
 
+## Current local implementation readiness, 2026-11-28
+
+Implementation is locally qualified and ready for workflow preparation. Final sprint acceptance remains pending and the plan stays approved. The current governing contract and its adopted INT rulings remain authoritative. Earlier revision checklists and proposal labels below are preserved history, not current readiness claims. The historical worker-only plan annotations are preserved verbatim in .claude/scratch/F-X357-prepare-plan-reconciliation-20261128/worker.before.md and must enter final custody. They do not replace newer canonical decisions.
+
+### Current local implementation checklist
+
+- [x] Claim Base69c4af79 and completed F342 provider ancestry confirmed.
+- [x] Implement all165 field dispositions,23 nested projections, actual ownership/copy callbacks and one-or-two-reader/error/drop policies, with bounded actual Native24/28/31 evidence and its recorded limits.
+- [x] Implement the selected-root namespace exception, exact tuple/Core QName API and both real lower/Native consumers. Update all four contracted HLD files.
+- [x] Retain actual OLD32 behavioral RED and fixed34 GREEN, public selected-buffer and unit/error checks, and Native36/37/39 consumer qualification with explicit source applicability.
+- [x] Complete all16 isolated fault policies, independent first-frontier classification and exact restoration. Native40 records73 actual children and a restored25 all-zero batch.
+- [x] Complete independent full working microscope through pass3 with zero defects, smells and nitpicks, including the equivalent lint repairs.
+- [x] Pass actual scoped strict Clippy3 for all three changed crates, final workspace formatter check, prose,26 generated adapters and diff whitespace. Prior functional/fault evidence is consumed only through the independently assessed equivalence bridge.
+
+### Current final acceptance and integration debt
+
+- [ ] Prepare and validate the structured worker handoff, integrate through /integrate-feature --batch, preserve custody and record the reviewed checkpoint.
+- [ ] Run final integrated /verify --full and every named risk rider, with deterministic49 XML/render comparison and exact reviewed namespace-deletion deltas. Never re-record baselines.
+- [ ] Complete actual Word/schema, installed binding/resource and native-oracle obligations in their approved integrated union, including the separately scheduled F286 quiet-window campaign.
+- [ ] Complete the authorized hosted CI gate, three-host SemVer union, final version bump, sprint review and close through their owning workflows.
+- [ ] Write final delivery ledgers and complete final plan status only after actual acceptance. No release or publication is implied.
+
 Private revision5 normal design candidate. The appended r5 mechanism and material-amendment recommendations govern reservation/API details. Q-F357-2a is INT-adopted direction only, not numerical allowance, Source/API or design approval.
 
 Private revision4 historical candidate body follows. The appended r4 source investigation governs the admission and selector details below. INT adopted B1 and B3 as draft directions only, not API, Source or design approval. The r3 public signatures remain proposals. This revision incorporates r3 byte-for-byte apart from this opening label and this appended continuation. R3 remains immutable.
@@ -1882,3 +1904,23 @@ INT records an explicit metadata erratum for Native39 prep1 REQUEST.expected_aut
 ### Q1282 affected actual qualification
 
 INT adopts independent Native39 pass1, report4efd5f2199200e84f422971257033b989dc72ebd6363f4e45520293e70aa5b01, zero findings. Actual Native LIB, exact catalogue and affected outside-fit body all pass with current233 source/contract/HLD guards and the real freshfalse Cargo artifact. The complete conservative fit, direct classifier None, independently scoped expected omissions, full-output and decline/no-copy assertions finish. Native38's eleven other bodies retain only their exact test-only source applicability, and its failed25 aggregate remains failed. No fault variant has run. The meaningful16 campaign, restored qualification, scoped and final gates remain due.
+
+
+### Q1284 through Q1288 scoped strict lint remediation
+
+Actual scoped Clippy1 exits101 with137 lower-library diagnostics. Full raw logs remain in worker scratch F-X357-scoped-clippy1-20261128, and canonical scratch F-X357-clippy1-diagnostics-20261128.json inventories every path and line. No Native lint pass is inferred after the lower failure. Root adopts all five diagnostic groups below, covering every occurrence without lint suppression, new helpers, source-policy changes or reduced checks.
+
+- Q-S961-INT-1284: manual_saturating_arithmetic, 87 occurrences. Replace only diagnosed checked_add(1).unwrap_or(usize::MAX) with exactly equivalent usize saturating_add(1). Keep every genuinely fallible geometry operation unchanged.
+- Q-S961-INT-1285: needless_option_as_deref, 27 occurrences. Use the existing Option of mutable reference directly only at the diagnosed final use. Preserve callback order and object lifetime.
+- Q-S961-INT-1286: collapsible_if, 21 occurrences. Collapse only diagnosed nested conditions into short-circuit let chains with identical operand order and bodies.
+- Q-S961-INT-1287: if_same_then_else, 1 occurrences. Unify the identical row-range mapping bodies with the exact boolean union. Its bounded row-field reads and range equality are pure, so skipped redundant reads change no observable work or state.
+- Q-S961-INT-1288: unnecessary_lazy_evaluations, 1 occurrences. Replace the diagnosed side-effect-free fallback closure with its identical eager value.
+
+Preserve actual73 campaign and the failed lint attempt. The intended repairs are equivalent expressions and control flow. Independent actual-diff assessment must verify that claim before carrying earlier functional or fault evidence forward. Run strict lint again on corrected source and actual affected functional checks as required by that assessment. No automatic claim that all137 diagnostics are repaired follows from this ruling. No formal feature status or final-gate waiver changes.
+
+
+### Q1289 through Q1291 additional scoped configurations
+
+Clippy2 actually exits101 with ten diagnostics representing seven unique sites. Three unused-mut sites appear twice across configurations after Q1285's final-use borrow cleanup. Register Q1289 for removing only those three unnecessary binding mutabilities. One newly reached test-only nested condition is another Q1286 occurrence, with the same short-circuit correction. Register Q1290 for two test fixture default-field assignments, using identical concrete struct initializers. Register Q1291 for the partial-property matrix tuple annotation, using one local concrete type alias with no new generic, helper or module. Preserve every test value and assertion.
+
+Root adopts all seven narrow repairs. The initial137 findings and failed Clippy1/JSON/2 epochs remain preserved, with no Native success or functional replay inferred. Independent affected review and actual strict gate must cover the final source. No lint suppression, scope reduction or new behavior is selected.
