@@ -1586,3 +1586,16 @@ Register this S96.1 current-source plumbing scope gap under F-X357. The approved
 INT extends F-X357 ownership to this ninth EXISTING file only for the named scoped property-reader observer arguments, their private forwarding paths and necessary ordinary callsite None values. Keep the same actual decoder, root ownership checks, namespace rules, ordering, error priority and one/two-reader accounting. Preserve existing public entry signatures, numbering models, overlays, selection, writers and ordinary/fragment/Source behavior. No model field, new module/file, generic, trait, TLS, registry, Source role or quota is selected. Do not use this scope addition for unrelated numbering changes.
 
 Update the sole plan, existing progress/owned-source census and HLD03/04/10/14 current intent as appropriate. Derive exact hunks from the claimed Base and preserve complete before/after and ordinary-None controls for the final independent implementation review. All165 fields,23 nested families, actual assignment/emission ownership, M1/M2 and Native error closure, all15 meaningful mutations and final gates remain unchanged. INT adopts this necessary narrow existing-reader plumbing without a user question.
+
+
+### Q-S961-INT-1192, Complete the table assignment observer arguments
+
+Register this S96.1 implementation compile finding under F-X357. Actual callbacks check child2300 exits101 with all229 source/configuration guards exact. The preserved callbacks1 source at table.rs:1332,1939,2369 calls StylesLayerObservation::assigned with five arguments after styles.rs:250 adds the sixth selected boolean. The compiler reports three E0061 errors before Native qualification. No successful Native type check or body result follows.
+
+INT adopts supplying the actual selected=true value only at these genuine direct successful typed Table, Row and Cell assignment branches. Preserve actual decode order, failure behavior, slot and parent/occurrence coordinates, ordinary None paths and every existing assignment. Retain source packet98545d07 and complete failed runtime before correction. An affected type-check retry needs the normal explicit compiler-lane grant. Whole165/23 implementation, writer transport, proof closure and final qualification remain pending. No formal status change.
+
+### Q-S961-INT-1193, Remove redundant parentheses from the tab projection predicate
+
+Register this S96.1 implementation warning under F-X357. The same actual child2300 reports unused_parens at preserved styles.rs:601 around the complete tab-vector length and pairwise borrowed typed predicate. This is an observed warning, not strict lint success.
+
+INT adopts removing only the redundant outer parentheses while preserving the length check, paired traversal, typed comparator and evaluation order. Do not suppress the warning or alter the predicate. Keep the original source and diagnostic and qualify the actual successor with the affected type check. Final strict lint and feature acceptance remain pending. No formal status change.

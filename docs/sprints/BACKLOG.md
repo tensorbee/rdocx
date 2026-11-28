@@ -7388,3 +7388,16 @@ Update the sole plan, existing progress/owned-source census and HLD03/04/10/14 c
 Register this S96.1 controller metadata finding under F-X390. Independent controller3 reviewdbad10d16811a099210b8c343e80ca4c458b1075cf544abae14cef62cf1a9087 authenticates all53 members, eight exact current variants/inverses and the complete finite37 protocol. OPERATORS.json:103 still says M06 has sixteen exact current kernel slices. Actual independently joined data proves fifteen exact slices plus a separately inspected diagnostic-only heading_boundary_pair delta, with explicit new no-op/common-qualifier applicability. The runner contains no stale sixteen-exact assertion, and no additional execution, fault or restoration gap was found.
 
 Preserve the ended controller3 and publish a separately sealed metadata-only controller4 successor. Correct that single M06 limits statement to the actual fifteen exact slices, disabled diagnostic-only delta and current no-op/Root applicability requirements. Preserve the exact runner, eight faults/selectors, full variants/inverses, source/configuration bindings, historical72 limits and all finite37 actual-wait/restoration/classification requirements. Clearly label the metadata succession without rewriting the old packet. No target access, source mutation, compiler or body is authorized by this preparation. A different independent assessment of the correction and Root's separate execution grant remain required. INT adopts this bounded correction without a user question.
+
+
+### Q-S961-INT-1192, Complete the table assignment observer arguments
+
+Register this S96.1 implementation compile finding under F-X357. Actual callbacks check child2300 exits101 with all229 source/configuration guards exact. The preserved callbacks1 source at table.rs:1332,1939,2369 calls StylesLayerObservation::assigned with five arguments after styles.rs:250 adds the sixth selected boolean. The compiler reports three E0061 errors before Native qualification. No successful Native type check or body result follows.
+
+INT adopts supplying the actual selected=true value only at these genuine direct successful typed Table, Row and Cell assignment branches. Preserve actual decode order, failure behavior, slot and parent/occurrence coordinates, ordinary None paths and every existing assignment. Retain source packet98545d07 and complete failed runtime before correction. An affected type-check retry needs the normal explicit compiler-lane grant. Whole165/23 implementation, writer transport, proof closure and final qualification remain pending. No formal status change.
+
+### Q-S961-INT-1193, Remove redundant parentheses from the tab projection predicate
+
+Register this S96.1 implementation warning under F-X357. The same actual child2300 reports unused_parens at preserved styles.rs:601 around the complete tab-vector length and pairwise borrowed typed predicate. This is an observed warning, not strict lint success.
+
+INT adopts removing only the redundant outer parentheses while preserving the length check, paired traversal, typed comparator and evaluation order. Do not suppress the warning or alter the predicate. Keep the original source and diagnostic and qualify the actual successor with the affected type check. Final strict lint and feature acceptance remain pending. No formal status change.
