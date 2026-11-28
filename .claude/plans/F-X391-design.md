@@ -4,7 +4,7 @@
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: none
-**Readiness**: approved sole contract after independent full pass1 fc69921a, 0 defects and 0 smells, and bounded Q226 correction review with 0 defects, 0 smells and 0 nitpicks. Root adopts Q143 under the standing user ruling. Global draft gate still blocks claims. Original-contributor, native deletion and every final qualification remain pending.
+**Readiness**: approved sole contract after independent full pass1 fc69921a, 0 defects and 0 smells, and bounded Q226 correction review with 0 defects, 0 smells and 0 nitpicks. Root adopts Q143 under the standing user ruling. The S96.1 approved-story implementation ruling in WORKFLOW.md permits a normal claim after the current comparison/revision source lease is released. Original-contributor, native deletion and every final qualification remain pending.
 **Test gate**: regression
 
 ## Problem
@@ -226,7 +226,7 @@ The backlog test gate is **regression**. Local work starts only after approval a
 | Final sprint | Composition/performance | Original F286 RSS/timing quiet window and existing deterministic source-work/Field budget controls | Identified successful artifact, full required scans preserved, no quota waiver |
 | Final sprint | Integrated gates | /verify --full, immutable49 hashes, seven samples, three-host SemVer union, Word session, hosted CI final gate, F321 version bump, sprint review and close | Existing sprint debts remain pending until their real final evidence |
 
-Use Rust1.97.1 toolchain first in PATH with RUST_MIN_STACK=8388608 and Cargo --locked --offline --jobs2. Long tests run background with logs and one controller owning each actual child/wait. This contract grants no execution before the normal claim and global design gate. Existing Target isolation, resource finalization and final artifact/adoption protocols apply. No cargo clean, hash recording, source application or toolchain upgrade is proposed.
+Use Rust1.97.1 toolchain first in PATH with RUST_MIN_STACK=8388608 and Cargo --locked --offline --jobs2. Long tests run background with logs and one controller owning each actual child/wait. This contract grants no execution before the normal claim. The S96.1 approved-story implementation ruling supersedes the unrelated-draft barrier, with exclusive source ownership and one compiler lane still required. Existing Target isolation, resource finalization and final artifact/adoption protocols apply. No cargo clean, hash recording, source application or toolchain upgrade is proposed.
 
 ## HLD impact
 
@@ -261,7 +261,7 @@ Expected unchanged. The49 recorded entries are immutable under the standing ruli
 ## Implementation checklist
 
 - [x] Independently review closed M/N grammar, shared physical-coordinate removal batch and actual-removal-only part policy before approval. Retain original contributor/native deletion qualification debt.
-- [x] Independent complete contract review, zero defects/smells and Root approval. Claim remains blocked by the global draft gate.
+- [x] Independent complete contract review, zero defects/smells and Root approval. Normal claim readiness follows the S96.1 approved-story implementation ruling and exclusive source availability.
 - [ ] Preserve current marked-only source semantics and actual original contract controls.
 - [ ] Add ordinary source-bound proof and real staged retirement without synthetic custody.
 - [ ] Add actual no-mark Native source discriminator, partial/graph/public/error controls and second comparison.
