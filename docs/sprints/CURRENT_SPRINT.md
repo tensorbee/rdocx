@@ -8009,6 +8009,12 @@ INT adopts a CURRENT-only continuation after correcting cardinality and independ
 
 ### Q-S961-INT-1203, Pass ordinary completion absence to the existing style test reader
 
-Register this S96.1 finding under F-X357. Actual native3 LIB child78700 exits101 with E0061 at styles.rs:3825. The existing test call to CT_Style::from_xml_with_prefixes omits the newly required ordinary completion argument. All229 source and configuration guards remain exact. Runtime manifest39db307d preserves thirteen payloads, no executable is produced and all ten catalogues and bodies remain unvisited.
+Register this S96.1 finding under F-X357. Actual native3 LIB child78700 exits101 with E0061 at styles.rs:3825. The existing ordinary styles-part reader call to CT_Style::from_xml_with_prefixes omits the newly required completion argument. All229 source and configuration guards remain exact. Runtime manifest39db307d preserves thirteen payloads, no executable is produced and all ten catalogues and bodies remain unvisited.
 
 INT adopts adding only None as the actual ordinary completion argument to that existing caller. Preserve reader operands, test expectations and the complete failed source and runtime. Freeze the successor before the affected eleven-command test batch. This compile correction earns no test result or full feature acceptance. No formal status change.
+
+### Q-S961-INT-1204, Bind the current continuation to its own grant and sealed startup
+
+Register this S96.1 controller readiness finding under F-X385. Current-only prep1 RUNNER.py:7 still selects the old Q1198 twenty-command grant, and line61 copies it without validating the new seventeen-command authorization. Fallible startup source, ledger, environment, membership and warm-artifact checks also precede the controller sealing boundary at line112. No continuation child has run and no product finding is inferred.
+
+INT adopts a separate current-only grant bound to the actual source49 and corrected preparation manifest, with approved authorization, exclusive Rust lane and exactly seventeen commands. Validate it before any target identity or child execution. Move fallible startup qualification and warm-artifact validation into the existing final sealing boundary, preserving false-grant rejection before execution and final RESULTS plus manifest on startup failure. Preserve prep1, saved OLD evidence, current product and all test predicates. No OLD replay, extra command or confirmation review cycle. Inspect the corrected controller directly and then execute the finite affected batch. No formal status change.

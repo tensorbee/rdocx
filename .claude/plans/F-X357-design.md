@@ -1632,6 +1632,6 @@ INT adopts the already preserved prep2 correction: initialize the membership sen
 
 ### Q-S961-INT-1203, Pass ordinary completion absence to the existing style test reader
 
-Register this S96.1 finding under F-X357. Actual native3 LIB child78700 exits101 with E0061 at styles.rs:3825. The existing test call to CT_Style::from_xml_with_prefixes omits the newly required ordinary completion argument. All229 source and configuration guards remain exact. Runtime manifest39db307d preserves thirteen payloads, no executable is produced and all ten catalogues and bodies remain unvisited.
+Register this S96.1 finding under F-X357. Actual native3 LIB child78700 exits101 with E0061 at styles.rs:3825. The existing ordinary styles-part reader call to CT_Style::from_xml_with_prefixes omits the newly required completion argument. All229 source and configuration guards remain exact. Runtime manifest39db307d preserves thirteen payloads, no executable is produced and all ten catalogues and bodies remain unvisited.
 
 INT adopts adding only None as the actual ordinary completion argument to that existing caller. Preserve reader operands, test expectations and the complete failed source and runtime. Freeze the successor before the affected eleven-command test batch. This compile correction earns no test result or full feature acceptance. No formal status change.
