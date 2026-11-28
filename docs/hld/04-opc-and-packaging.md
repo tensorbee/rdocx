@@ -2624,6 +2624,43 @@ relative. Supported scoped updates preserve the source prefix and unrelated
 producer bytes. Existing owner, payload, namespace and atomic staging rules
 remain in force.
 
+At full styles-part publication, successful concrete emitters and qualified
+retained replay identify the selected modeled style/defaults unit headers and
+property roots. This includes an empty Style's actual emitted header and a
+retained defaults header that carries a provider closure. A later complete-unit
+read cannot invent ownership for unknown/raw roots. Grouped partial attributes
+select the last successful real assignment, including an equal-value
+assignment. No-assignment peers do not replace it, and clear retires an old
+selection. Earlier contributors remain literal. Style scalars retain their
+first matching snapshot, and tabs, columns, references and conditional entries
+retain their distinct emitted occurrences.
+
+A selected qualified root may omit a namespace attribute only when its actual
+emitted parent already binds that exact prefix to the same decoded URI.
+Default namespace is a distinct prefix, and an unprefixed attribute never uses
+it. Nearest local declarations, resets and shadows determine the real scope.
+Equal URI under another prefix is insufficient. The exception applies equally
+to redundant original producer declarations and generated closures. Delete
+only that exact attribute and one immediately preceding XML separator byte
+(space, TAB, CR or LF). Preserve every other byte, quote/entity spelling,
+attribute, raw descendant, required/rebound binding and schema position.
+Unknown, foreign, unselected and earlier duplicate roots remain outside this
+exception. Ordinary direct fragments and Source publication are conservative.
+Namespace comparisons reuse the existing Core QName validator and actual
+parsed scope facts, not a duplicate XML-name or producer-origin policy.
+
+The owned full-publication plan keeps conservative bytes and a separate
+planning result. A supplied alternate Vec may change only the actual styles
+opening while preserving the exact name, prolog, body and suffix. Unsupported,
+empty, malformed or mismatched optional views return that same Vec with no
+omissions. Existing pending failures win first. Genuine IO, coordinate,
+internal-phase and original-view errors are not converted to optional decline.
+Qualified omissions use checked physical offsets into the selected Vec and do
+not modify it until the caller's old stages have completed. Optional metadata
+reservation failures remain pending while the required old reader/writer runs,
+so old errors keep their order. Metadata is fallible and call-local, with no
+new input quota or Source allowance.
+
 Styles-part publication preserves original bytes for a proved pure append,
 including TOC entry styles, public style addition and other appended styles.
 The predicate requires unchanged defaults, opaque children and every old style
@@ -2633,12 +2670,16 @@ generated output, UTF-8 bytes with an optional leading byte order mark and no
 non-UTF-8 declaration, and direct
 `w:style` spans whose counts match both parsed models. Root aliases, locally
 rescoped or alias-spelled direct styles, root text, a root child after the
-style run and nonappend edits keep the exact full-writer result. Insertion
+style run and nonappend edits keep the qualified full-writer result. Insertion
 follows the last original style, else the last pre-style child, else the root
 opening. The result must not exceed the generated length, so the suffix move
 and the original prefix and tail copies happen in place in the generated
-buffer. Comments, processing instructions, whitespace, declarations and
-authored namespace spellings of the original part therefore survive.
+buffer. Classification uses the conservative generated length, before
+namespace compaction. Cleanup applies only inside the generated suffix and
+cannot normalize the retained source prefix or tail. Comments, processing
+instructions, whitespace, declarations and authored namespace spellings of
+the original part therefore survive. The compacted suffix reference and final
+appended part are actually read, proved and compared before cache publication.
 Old-result exclusion adds a total nested-run order within each accepted
 revision or content-control owner, so fields on opposite sides of a marker in
 one wrapper remain distinguishable. The outer coordinate is the typed

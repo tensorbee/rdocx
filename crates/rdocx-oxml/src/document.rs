@@ -11265,6 +11265,24 @@ impl CT_SectPr {
         root: Option<&BytesStart<'_>>,
         consumer_bindings: Option<&[(String, String)]>,
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            root,
+            consumer_bindings,
+            None,
+        )
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        root: Option<&BytesStart<'_>>,
+        consumer_bindings: Option<&[(String, String)]>,
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
         let consumer_local = root
             .map(crate::text::raw_namespace_declarations)
             .transpose()?
@@ -11287,21 +11305,43 @@ impl CT_SectPr {
         let mut header_count = 0usize;
         let mut footer_count = 0usize;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
 
         loop {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let mut styles_item = None;
+            let mut styles_assigned = false;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
                     let prefixes = word_prefixes_at(e, word_prefixes)?;
                     if is_word_element(name.as_ref(), b"pgSz", &prefixes) {
-                        Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                        styles_assigned =
+                            Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                        if styles_assigned {
+                            styles_slot = Some(5);
+                        }
                         raw_position = (4, 0);
                     } else if is_word_element(name.as_ref(), b"pgMar", &prefixes) {
-                        Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                        styles_assigned =
+                            Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                        if styles_assigned {
+                            styles_slot = Some(6);
+                        }
                         raw_position = (5, 0);
                     } else if is_word_element(name.as_ref(), b"type", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             sect.section_type = ST_SectionType::from_str(&val).ok();
+                            styles_slot = Some(4);
+                            styles_assigned = true;
                         }
                         raw_position = (3, 0);
                     } else if is_word_element(name.as_ref(), b"pgNumType", &prefixes) {
@@ -11312,16 +11352,22 @@ impl CT_SectPr {
                         if sect.page_number.is_none() {
                             sect.page_number =
                                 Some(Self::parse_page_number(e, &prefixes, owner_bindings, raw)?);
+                            styles_slot = Some(10);
+                            styles_assigned = true;
                         } else {
                             sect.push_extra_xml(raw, 6, 1);
                         }
                         raw_position = (6, 1);
                     } else if is_word_element(name.as_ref(), b"cols", &prefixes) {
                         sect.columns = Some(Self::parse_cols_empty(e, &prefixes)?);
+                        styles_slot = Some(11);
+                        styles_assigned = true;
                         raw_position = (7, 0);
                     } else if is_word_element(name.as_ref(), b"footnotePr", &prefixes) {
                         if sect.footnote_pr.is_none() && e.attributes().next().is_none() {
                             sect.footnote_pr = Some(Box::default());
+                            styles_slot = Some(2);
+                            styles_assigned = true;
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -11333,6 +11379,8 @@ impl CT_SectPr {
                     } else if is_word_element(name.as_ref(), b"endnotePr", &prefixes) {
                         if sect.endnote_pr.is_none() && e.attributes().next().is_none() {
                             sect.endnote_pr = Some(Box::default());
+                            styles_slot = Some(3);
+                            styles_assigned = true;
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -11345,6 +11393,8 @@ impl CT_SectPr {
                         if sect.paper_source.is_none() {
                             sect.paper_source =
                                 Some(Box::new(Self::parse_paper_source(e, &prefixes)?));
+                            styles_slot = Some(7);
+                            styles_assigned = true;
                             if let Some(consumer) = &consumer {
                                 crate::properties::close_property_attribute_scope(
                                     e,
@@ -11369,6 +11419,8 @@ impl CT_SectPr {
                         if sect.page_borders.is_none() {
                             sect.page_borders =
                                 Some(Box::new(Self::parse_page_border_attrs(e, &prefixes)?));
+                            styles_slot = Some(8);
+                            styles_assigned = true;
                             if let Some(consumer) = &consumer {
                                 crate::properties::close_property_attribute_scope(
                                     e,
@@ -11393,6 +11445,8 @@ impl CT_SectPr {
                         if sect.line_numbers.is_none() {
                             sect.line_numbers =
                                 Some(Box::new(Self::parse_line_number(e, &prefixes)?));
+                            styles_slot = Some(9);
+                            styles_assigned = true;
                             if let Some(consumer) = &consumer {
                                 crate::properties::close_property_attribute_scope(
                                     e,
@@ -11420,6 +11474,8 @@ impl CT_SectPr {
                         match typed {
                             Some(value) if sect.vertical_alignment.is_none() => {
                                 sect.vertical_alignment = Some(value);
+                                styles_slot = Some(12);
+                                styles_assigned = true;
                             }
                             _ => {
                                 let raw = crate::text::raw_with_external_bindings(
@@ -11434,6 +11490,8 @@ impl CT_SectPr {
                         match sole_val_attribute(e, &prefixes)? {
                             Some(value) if sect.text_direction.is_none() => {
                                 sect.text_direction = Some(value);
+                                styles_slot = Some(13);
+                                styles_assigned = true;
                             }
                             _ => {
                                 let raw = crate::text::raw_with_external_bindings(
@@ -11447,6 +11505,8 @@ impl CT_SectPr {
                     } else if is_word_element(name.as_ref(), b"docGrid", &prefixes) {
                         if sect.doc_grid.is_none() {
                             sect.doc_grid = Some(Box::new(Self::parse_doc_grid(e, &prefixes)?));
+                            styles_slot = Some(14);
+                            styles_assigned = true;
                             if let Some(consumer) = &consumer {
                                 crate::properties::close_property_attribute_scope(
                                     e,
@@ -11493,6 +11553,9 @@ impl CT_SectPr {
                                 hdr_ftr_type: hdr_type,
                                 rel_id,
                             });
+                            styles_slot = Some(0);
+                            styles_item = Some(sect.header_refs.len() - 1);
+                            styles_assigned = true;
                             header_count += 1;
                         }
                         raw_position = (0, header_count);
@@ -11519,6 +11582,9 @@ impl CT_SectPr {
                                 hdr_ftr_type: ftr_type,
                                 rel_id,
                             });
+                            styles_slot = Some(1);
+                            styles_item = Some(sect.footer_refs.len() - 1);
+                            styles_assigned = true;
                             footer_count += 1;
                         }
                         raw_position = (1, footer_count);
@@ -11527,6 +11593,8 @@ impl CT_SectPr {
                             get_word_val_attr(e, &prefixes)?
                                 .is_none_or(|value| value != "0" && value != "false"),
                         );
+                        styles_slot = Some(15);
+                        styles_assigned = true;
                         raw_position = (8, 0);
                     } else if is_word_element(name.as_ref(), b"sectPrChange", &prefixes) {
                         let raw = crate::text::raw_with_external_bindings(
@@ -11575,7 +11643,11 @@ impl CT_SectPr {
                         {
                             sect.push_extra_xml(raw, 4, 0);
                         } else {
-                            Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                            styles_assigned =
+                                Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                            if styles_assigned {
+                                styles_slot = Some(5);
+                            }
                         }
                         raw_position = (4, 0);
                     } else if is_word_element(name.as_ref(), b"pgMar", &prefixes) {
@@ -11588,7 +11660,11 @@ impl CT_SectPr {
                         {
                             sect.push_extra_xml(raw, 5, 0);
                         } else {
-                            Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                            styles_assigned =
+                                Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                            if styles_assigned {
+                                styles_slot = Some(6);
+                            }
                         }
                         raw_position = (5, 0);
                     } else if is_word_element(name.as_ref(), b"headerReference", &prefixes) {
@@ -11602,6 +11678,9 @@ impl CT_SectPr {
                             sect.push_extra_xml(raw, 0, header_count);
                         } else if let Some(reference) = Self::parse_story_reference(e, &prefixes)? {
                             sect.header_refs.push(reference);
+                            styles_slot = Some(0);
+                            styles_item = Some(sect.header_refs.len() - 1);
+                            styles_assigned = true;
                             header_count += 1;
                         }
                         raw_position = (0, header_count);
@@ -11616,20 +11695,68 @@ impl CT_SectPr {
                             sect.push_extra_xml(raw, 1, footer_count);
                         } else if let Some(reference) = Self::parse_story_reference(e, &prefixes)? {
                             sect.footer_refs.push(reference);
+                            styles_slot = Some(1);
+                            styles_item = Some(sect.footer_refs.len() - 1);
+                            styles_assigned = true;
                             footer_count += 1;
                         }
                         raw_position = (1, footer_count);
                     } else if is_word_element(name.as_ref(), b"cols", &prefixes) {
-                        sect.columns = Some(Self::parse_cols_start(reader, e, &prefixes)?);
+                        let frame = styles.as_deref_mut().map(|observation| {
+                            let start = styles_start.unwrap_or(usize::MAX);
+                            observation.begin_property(
+                                crate::styles::StylesLayerFamily::Section,
+                                11,
+                                occurrence,
+                                start..start.saturating_add(1),
+                                false,
+                            )
+                        });
+                        let parsed = Self::parse_cols_start_with_styles_observation(
+                            reader,
+                            e,
+                            &prefixes,
+                            styles.as_deref_mut(),
+                        );
+                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                            observation.finish_property(
+                                frame,
+                                usize::try_from(reader.buffer_position()).ok(),
+                                parsed.is_ok(),
+                                false,
+                            );
+                        }
+                        sect.columns = Some(parsed?);
                         raw_position = (7, 0);
                     } else if is_word_element(name.as_ref(), b"footnotePr", &prefixes) {
                         if sect.footnote_pr.is_none() && e.attributes().next().is_none() {
-                            sect.footnote_pr = Some(Box::new(Self::parse_note_properties(
+                            let frame = styles.as_deref_mut().map(|observation| {
+                                let start = styles_start.unwrap_or(usize::MAX);
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Section,
+                                    2,
+                                    occurrence,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            });
+                            let parsed = Self::parse_note_properties_with_styles_observation(
                                 reader,
                                 &prefixes,
                                 owner_bindings,
                                 b"footnotePr",
-                            )?));
+                                styles.as_deref_mut(),
+                            );
+                            if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame)
+                            {
+                                observation.finish_property(
+                                    frame,
+                                    usize::try_from(reader.buffer_position()).ok(),
+                                    parsed.is_ok(),
+                                    false,
+                                );
+                            }
+                            sect.footnote_pr = Some(Box::new(parsed?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
@@ -11640,12 +11767,33 @@ impl CT_SectPr {
                         raw_position = (2, 0);
                     } else if is_word_element(name.as_ref(), b"endnotePr", &prefixes) {
                         if sect.endnote_pr.is_none() && e.attributes().next().is_none() {
-                            sect.endnote_pr = Some(Box::new(Self::parse_note_properties(
+                            let frame = styles.as_deref_mut().map(|observation| {
+                                let start = styles_start.unwrap_or(usize::MAX);
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Section,
+                                    3,
+                                    occurrence,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            });
+                            let parsed = Self::parse_note_properties_with_styles_observation(
                                 reader,
                                 &prefixes,
                                 owner_bindings,
                                 b"endnotePr",
-                            )?));
+                                styles.as_deref_mut(),
+                            );
+                            if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame)
+                            {
+                                observation.finish_property(
+                                    frame,
+                                    usize::try_from(reader.buffer_position()).ok(),
+                                    parsed.is_ok(),
+                                    false,
+                                );
+                            }
+                            sect.endnote_pr = Some(Box::new(parsed?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
@@ -11656,13 +11804,34 @@ impl CT_SectPr {
                         raw_position = (2, 1);
                     } else if is_word_element(name.as_ref(), b"pgBorders", &prefixes) {
                         if sect.page_borders.is_none() {
-                            sect.page_borders = Some(Box::new(Self::parse_page_borders(
+                            let frame = styles.as_deref_mut().map(|observation| {
+                                let start = styles_start.unwrap_or(usize::MAX);
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Section,
+                                    8,
+                                    occurrence,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            });
+                            let parsed = Self::parse_page_borders_with_styles_observation(
                                 reader,
                                 e,
                                 &prefixes,
                                 owner_bindings,
                                 consumer.as_deref(),
-                            )?));
+                                styles.as_deref_mut(),
+                            );
+                            if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame)
+                            {
+                                observation.finish_property(
+                                    frame,
+                                    usize::try_from(reader.buffer_position()).ok(),
+                                    parsed.is_ok(),
+                                    false,
+                                );
+                            }
+                            sect.page_borders = Some(Box::new(parsed?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
@@ -11717,6 +11886,8 @@ impl CT_SectPr {
                         if sect.page_number.is_none() {
                             sect.page_number =
                                 Some(Self::parse_page_number(e, &prefixes, owner_bindings, raw)?);
+                            styles_slot = Some(10);
+                            styles_assigned = true;
                         } else {
                             sect.push_extra_xml(raw, 6, 1);
                         }
@@ -11762,6 +11933,23 @@ impl CT_SectPr {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if styles_assigned
+                && let (Some(observation), Some(slot), Some(start), Ok(end)) = (
+                    styles.as_deref_mut(),
+                    styles_slot,
+                    styles_start,
+                    usize::try_from(reader.buffer_position()),
+                )
+            {
+                observation.assigned(
+                    crate::styles::StylesLayerFamily::Section,
+                    slot,
+                    occurrence,
+                    styles_item,
+                    start..end,
+                    crate::styles::StylesSelection::Selected,
+                );
+            }
             buf.clear();
         }
 
@@ -11784,7 +11972,8 @@ impl CT_SectPr {
         sect: &mut Self,
         element: &BytesStart<'_>,
         word_prefixes: &[String],
-    ) -> Result<()> {
+    ) -> Result<bool> {
+        let mut assigned = false;
         for attribute in element.attributes() {
             let attribute = attribute?;
             let key = attribute.key.as_ref();
@@ -11792,20 +11981,24 @@ impl CT_SectPr {
             let measurement = || parse_integer_measurement(element.name().as_ref(), key, value);
             if is_word_attribute(key, b"w", word_prefixes) {
                 sect.page_width = Some(Twips(measurement()?));
+                assigned = true;
             } else if is_word_attribute(key, b"h", word_prefixes) {
                 sect.page_height = Some(Twips(measurement()?));
+                assigned = true;
             } else if is_word_attribute(key, b"orient", word_prefixes) {
                 sect.orientation = ST_PageOrientation::from_str(value).ok();
+                assigned = true;
             }
         }
-        Ok(())
+        Ok(assigned)
     }
 
     fn parse_page_margin_attributes(
         sect: &mut Self,
         element: &BytesStart<'_>,
         word_prefixes: &[String],
-    ) -> Result<()> {
+    ) -> Result<bool> {
+        let mut assigned = false;
         for attribute in element.attributes() {
             let attribute = attribute?;
             let key = attribute.key.as_ref();
@@ -11836,8 +12029,9 @@ impl CT_SectPr {
                 key,
                 value,
             )?));
+            assigned = true;
         }
-        Ok(())
+        Ok(assigned)
     }
 
     fn parse_story_reference(
@@ -12122,12 +12316,13 @@ impl CT_SectPr {
         Ok(borders)
     }
 
-    fn parse_page_borders(
+    fn parse_page_borders_with_styles_observation(
         reader: &mut Reader<&[u8]>,
         e: &BytesStart,
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         consumer_bindings: Option<&[(String, String)]>,
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
     ) -> Result<CT_PageBorders> {
         let mut borders = Self::parse_page_border_attrs(e, word_prefixes)?;
         if let Some(consumer) = consumer_bindings {
@@ -12143,7 +12338,17 @@ impl CT_SectPr {
         let consumer =
             consumer_bindings.map(|bindings| merged_owner_bindings(bindings, &read_local));
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
         loop {
+            let start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref child)) => {
                     let name = child.name();
@@ -12152,17 +12357,17 @@ impl CT_SectPr {
                         CT_BorderEdge::from_xml_attrs_with_prefixes(child, &prefixes)
                     };
                     let slot = if is_word_element(name.as_ref(), b"top", &prefixes) {
-                        Some(&mut borders.top)
+                        Some((0u8, &mut borders.top))
                     } else if is_word_element(name.as_ref(), b"left", &prefixes) {
-                        Some(&mut borders.left)
+                        Some((1u8, &mut borders.left))
                     } else if is_word_element(name.as_ref(), b"bottom", &prefixes) {
-                        Some(&mut borders.bottom)
+                        Some((2u8, &mut borders.bottom))
                     } else if is_word_element(name.as_ref(), b"right", &prefixes) {
-                        Some(&mut borders.right)
+                        Some((3u8, &mut borders.right))
                     } else {
                         None
                     };
-                    if let Some(slot) = slot {
+                    if let Some((actual_slot, slot)) = slot {
                         if slot.is_some() {
                             return Err(OxmlError::InvalidValue(
                                 "duplicate recognized page border edge".into(),
@@ -12178,6 +12383,7 @@ impl CT_SectPr {
                             )?;
                         }
                         *slot = Some(parsed);
+                        styles_slot = Some(actual_slot);
                     } else {
                         borders
                             .extra_xml
@@ -12191,13 +12397,13 @@ impl CT_SectPr {
                     let prefixes = word_prefixes_at(child, word_prefixes)?;
                     let name = child.name();
                     let slot = if is_word_element(name.as_ref(), b"top", &prefixes) {
-                        Some(&mut borders.top)
+                        Some((0u8, &mut borders.top))
                     } else if is_word_element(name.as_ref(), b"left", &prefixes) {
-                        Some(&mut borders.left)
+                        Some((1u8, &mut borders.left))
                     } else if is_word_element(name.as_ref(), b"bottom", &prefixes) {
-                        Some(&mut borders.bottom)
+                        Some((2u8, &mut borders.bottom))
                     } else if is_word_element(name.as_ref(), b"right", &prefixes) {
-                        Some(&mut borders.right)
+                        Some((3u8, &mut borders.right))
                     } else {
                         None
                     };
@@ -12238,7 +12444,7 @@ impl CT_SectPr {
                             owner_bindings
                         },
                     )?;
-                    if let Some(slot) = slot {
+                    if let Some((actual_slot, slot)) = slot {
                         if slot.is_some() {
                             return Err(OxmlError::InvalidValue(
                                 "duplicate recognized page border edge".into(),
@@ -12247,6 +12453,7 @@ impl CT_SectPr {
                         let mut edge = edge.take().unwrap();
                         edge.source_xml = Some(raw);
                         *slot = Some(edge);
+                        styles_slot = Some(actual_slot);
                     } else {
                         borders.extra_xml.push(raw);
                     }
@@ -12260,6 +12467,21 @@ impl CT_SectPr {
                 Err(error) => return Err(error.into()),
                 _ => {}
             }
+            if let (Some(observation), Some(slot), Some(start), Ok(end)) = (
+                styles.as_deref_mut(),
+                styles_slot,
+                start,
+                usize::try_from(reader.buffer_position()),
+            ) {
+                observation.assigned(
+                    crate::styles::StylesLayerFamily::PageBorders,
+                    slot,
+                    occurrence,
+                    None,
+                    start..end,
+                    crate::styles::StylesSelection::Selected,
+                );
+            }
             buf.clear();
         }
         Ok(borders)
@@ -12271,10 +12493,35 @@ impl CT_SectPr {
         owner_bindings: &[(String, String)],
         tag: &[u8],
     ) -> Result<CT_NoteProperties> {
+        Self::parse_note_properties_with_styles_observation(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            tag,
+            None,
+        )
+    }
+
+    pub(crate) fn parse_note_properties_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        tag: &[u8],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<CT_NoteProperties> {
         let mut properties = CT_NoteProperties::default();
         let mut slot = 0usize;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
         loop {
+            let start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref child)) => {
                     let name = child.name();
@@ -12321,6 +12568,24 @@ impl CT_SectPr {
                     } else {
                         None
                     };
+                    if modeled.is_some()
+                        && let (Some(observation), Some(start), Ok(end), Ok(actual_slot)) = (
+                            styles.as_deref_mut(),
+                            start,
+                            usize::try_from(reader.buffer_position()),
+                            u8::try_from(slot),
+                        )
+                    {
+                        let item = (slot == 5).then(|| properties.special_references.len() - 1);
+                        observation.assigned(
+                            crate::styles::StylesLayerFamily::Notes,
+                            actual_slot,
+                            occurrence,
+                            item,
+                            start..end,
+                            crate::styles::StylesSelection::Selected,
+                        );
+                    }
                     if modeled.is_none() {
                         properties.extra_xml.push((
                             slot,
@@ -12377,16 +12642,22 @@ impl CT_SectPr {
         Self::parse_cols_attrs(e, word_prefixes)
     }
 
-    fn parse_cols_start(
+    fn parse_cols_start_with_styles_observation(
         reader: &mut Reader<&[u8]>,
         e: &BytesStart,
         word_prefixes: &[String],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
     ) -> Result<CT_Columns> {
         let mut cols = Self::parse_cols_attrs(e, word_prefixes)?;
         let mut buf = Vec::new();
+        let mut styles_depth = 0usize;
 
         loop {
-            match reader.read_event_into(&mut buf) {
+            let start = usize::try_from(reader.buffer_position()).ok();
+            let event = reader.read_event_into(&mut buf);
+            let styles_enter = matches!(&event, Ok(Event::Start(_)));
+            let styles_leave = matches!(&event, Ok(Event::End(_)));
+            match event {
                 Ok(Event::Empty(ref e)) => {
                     let prefixes = word_prefixes_at(e, word_prefixes)?;
                     if !is_word_element(e.name().as_ref(), b"col", &prefixes) {
@@ -12408,6 +12679,25 @@ impl CT_SectPr {
                         }
                     }
                     cols.columns.push(CT_Column { width, space });
+                    if let (Some(observation), Some(start), Ok(end)) = (
+                        styles.as_deref_mut(),
+                        start,
+                        usize::try_from(reader.buffer_position()),
+                    ) {
+                        let item = cols.columns.len() - 1;
+                        observation.assigned(
+                            crate::styles::StylesLayerFamily::Columns,
+                            0,
+                            item,
+                            Some(item),
+                            start..end,
+                            if styles_depth == 0 {
+                                crate::styles::StylesSelection::Selected
+                            } else {
+                                crate::styles::StylesSelection::Unproved
+                            },
+                        );
+                    }
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"cols") => {
                     break;
@@ -12416,9 +12706,29 @@ impl CT_SectPr {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            // The old permissive parser remains unchanged. Only direct
+            // physical typed children can qualify for the styles exception.
+            if styles.is_some() {
+                if styles_enter {
+                    match styles_depth.checked_add(1) {
+                        Some(next) => styles_depth = next,
+                        None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                    }
+                } else if styles_leave {
+                    match styles_depth.checked_sub(1) {
+                        Some(next) => styles_depth = next,
+                        None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                    }
+                }
+            }
             buf.clear();
         }
 
+        if styles_depth != 0
+            && let Some(observation) = styles
+        {
+            observation.decline();
+        }
         Ok(cols)
     }
 
@@ -12442,6 +12752,27 @@ impl CT_SectPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_role_observed(writer, role, source_context, emission, None)
+    }
+
+    pub(crate) fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
+        let styles_root = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                u8::MAX,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         let mut buf = itoa::Buffer::new();
         let mut root = crate::text::FieldXmlStart::new("w:sectPr", emission)?;
         for (raw, position) in self.extra_xml.iter().zip(&self.extra_xml_positions) {
@@ -12503,6 +12834,7 @@ impl CT_SectPr {
 
         // headerReference elements
         for (index, hdr) in self.header_refs.iter().enumerate() {
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             let mut e =
                 crate::text::FieldXmlStart::word(&word_prefix, "headerReference", emission)?;
             e.push_word(&word_prefix, "type", hdr.hdr_ftr_type.to_str())?;
@@ -12511,6 +12843,15 @@ impl CT_SectPr {
             }
             e.push_word(relationship_prefix, "id", hdr.rel_id.as_str())?;
             e.write(writer, true)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Section,
+                    0,
+                    Some(index),
+                    start,
+                    observer.position.get(),
+                );
+            }
             if ordered_raw {
                 self.write_story_reference_boundary(
                     writer,
@@ -12527,6 +12868,7 @@ impl CT_SectPr {
 
         // footerReference elements
         for (index, ftr) in self.footer_refs.iter().enumerate() {
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             let mut e =
                 crate::text::FieldXmlStart::word(&word_prefix, "footerReference", emission)?;
             e.push_word(&word_prefix, "type", ftr.hdr_ftr_type.to_str())?;
@@ -12535,6 +12877,15 @@ impl CT_SectPr {
             }
             e.push_word(relationship_prefix, "id", ftr.rel_id.as_str())?;
             e.write(writer, true)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Section,
+                    1,
+                    Some(index),
+                    start,
+                    observer.position.get(),
+                );
+            }
             if ordered_raw {
                 self.write_story_reference_boundary(
                     writer,
@@ -12546,63 +12897,122 @@ impl CT_SectPr {
             }
         }
         // footnotePr and endnotePr. F-274 owns what the values do to notes.
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                2,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(footnote_pr) = &self.footnote_pr {
             if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role)
             {
-                footnote_pr.write_xml_role_in(
+                footnote_pr.write_xml_role_observed(
                     writer,
                     "footnotePr",
                     role,
                     child_context.as_deref(),
                     emission,
+                    styles.as_deref_mut(),
                 )?;
             } else {
-                footnote_pr.write_xml_role_in(
+                footnote_pr.write_xml_role_observed(
                     writer,
                     "w:footnotePr",
                     role,
                     child_context.as_deref(),
                     emission,
+                    styles.as_deref_mut(),
                 )?;
             }
+        }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         if ordered_raw {
             self.write_raw_position(writer, 2, 0, &context)?;
         }
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                3,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(endnote_pr) = &self.endnote_pr {
             if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role)
             {
-                endnote_pr.write_xml_role_in(
+                endnote_pr.write_xml_role_observed(
                     writer,
                     "endnotePr",
                     role,
                     child_context.as_deref(),
                     emission,
+                    styles.as_deref_mut(),
                 )?;
             } else {
-                endnote_pr.write_xml_role_in(
+                endnote_pr.write_xml_role_observed(
                     writer,
                     "w:endnotePr",
                     role,
                     child_context.as_deref(),
                     emission,
+                    styles.as_deref_mut(),
                 )?;
             }
+        }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         if ordered_raw {
             self.write_raw_position(writer, 2, 1, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                4,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // type (section break type)
         if let Some(st) = self.section_type {
             let mut e = crate::text::FieldXmlStart::word(&word_prefix, "type", emission)?;
             e.push_word(&word_prefix, "val", st.to_str())?;
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 3, 0, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                5,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // pgSz
         if self.page_width.is_some() || self.page_height.is_some() || self.orientation.is_some() {
             let mut e = crate::text::FieldXmlStart::word(&word_prefix, "pgSz", emission)?;
@@ -12619,10 +13029,25 @@ impl CT_SectPr {
             }
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 4, 0, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                6,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // pgMar
         if self.margin_top.is_some()
             || self.margin_right.is_some()
@@ -12656,10 +13081,25 @@ impl CT_SectPr {
             }
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 5, 0, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                7,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // paperSrc. A printer tray, so pagination is identical with and without it.
         if let Some(paper_source) = &self.paper_source {
             let mut e = crate::text::FieldXmlStart::new("w:paperSrc", emission)?;
@@ -12688,18 +13128,54 @@ impl CT_SectPr {
             }
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 5, 1, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                8,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // pgBorders
         if let Some(page_borders) = &self.page_borders {
-            page_borders.write_xml_role_in(writer, role, child_context.as_deref(), emission)?;
+            page_borders.write_xml_role_observed(
+                writer,
+                role,
+                child_context.as_deref(),
+                emission,
+                styles.as_deref_mut(),
+            )?;
+        }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         if ordered_raw {
             self.write_raw_position(writer, 5, 2, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                9,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // lnNumType
         if let Some(line_numbers) = &self.line_numbers {
             let mut e = crate::text::FieldXmlStart::new("w:lnNumType", emission)?;
@@ -12734,18 +13210,48 @@ impl CT_SectPr {
             }
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 5, 3, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                10,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // pgNumType. M24 format and chapter attributes stay byte-exact unless start changes.
         if let Some(page_number) = &self.page_number {
             page_number.write_xml_role_in(writer, role, child_context.as_deref(), emission)?;
+        }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         if ordered_raw {
             self.write_raw_position(writer, 6, 1, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                11,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // cols
         if let Some(ref cols) = self.columns {
             if cols.columns.is_empty() {
@@ -12784,7 +13290,8 @@ impl CT_SectPr {
                 }
                 e.write(writer, false)?;
 
-                for col in &cols.columns {
+                for (item, col) in cols.columns.iter().enumerate() {
+                    let styles_start = styles.as_ref().map(|observer| observer.position.get());
                     let mut ce = crate::text::FieldXmlStart::word(&word_prefix, "col", emission)?;
                     if let Some(w) = col.width {
                         ce.push_word(&word_prefix, "w", buf.format(w.0))?;
@@ -12793,6 +13300,15 @@ impl CT_SectPr {
                         ce.push_word(&word_prefix, "space", buf.format(s.0))?;
                     }
                     ce.write(writer, true)?;
+                    if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                        observer.layer.emitted(
+                            crate::styles::StylesLayerFamily::Columns,
+                            0,
+                            Some(item),
+                            start,
+                            observer.position.get(),
+                        );
+                    }
                 }
 
                 if let Some(emission) = emission {
@@ -12802,20 +13318,50 @@ impl CT_SectPr {
                 }
             }
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 7, 0, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                12,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // vAlign
         if let Some(vertical_alignment) = self.vertical_alignment {
             let mut e = crate::text::FieldXmlStart::word(&word_prefix, "vAlign", emission)?;
             e.push_word(&word_prefix, "val", vertical_alignment.to_str())?;
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 7, 1, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                15,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // titlePg
         if let Some(title_pg) = self.title_pg {
             let mut e = crate::text::FieldXmlStart::word(&word_prefix, "titlePg", emission)?;
@@ -12825,10 +13371,25 @@ impl CT_SectPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         if ordered_raw {
             self.write_raw_position(writer, 8, 0, &context)?;
         }
 
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Section,
+                13,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         // textDirection. Authored and preserved here, projected by F-266c.
         if let Some(text_direction) = &self.text_direction {
             let mut e = crate::text::FieldXmlStart::word(&word_prefix, "textDirection", emission)?;
@@ -12836,12 +13397,18 @@ impl CT_SectPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         // docGrid. The grid type, line pitch and character space this crate
         // models, with any producer attribute it does not written first. A
         // legacy caller that populates only `extra_xml` gets the modeled
         // element ahead of its raw dump, which is the order the rest of this
         // serialiser already writes a modeled child in.
         let mut write_doc_grid = |writer: &mut Writer<W>| -> Result<()> {
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             if let Some(doc_grid) = &self.doc_grid {
                 let mut e = crate::text::FieldXmlStart::new("w:docGrid", emission)?;
                 for (name, value) in &doc_grid.extra_attributes {
@@ -12874,6 +13441,15 @@ impl CT_SectPr {
                 }
                 e.write(writer, true)?;
             }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Section,
+                    14,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
             Ok(())
         };
         if ordered_raw {
@@ -12905,6 +13481,11 @@ impl CT_SectPr {
             emission.write_word_end(writer, &word_prefix, "sectPr")?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:sectPr"))))?;
+        }
+        if let (Some(observer), Some(frame)) = (styles, styles_root) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         Ok(())
     }
@@ -12983,12 +13564,13 @@ impl CT_PageBorders {
     ///
     /// Retained attributes are written ahead of the modeled ones and retained
     /// children after the modeled edges, which is what `CT_BorderEdge` does.
-    fn write_xml_role_in<W: std::io::Write>(
+    fn write_xml_role_observed<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
     ) -> Result<()> {
         let scoped = crate::text::scoped_property_names(role);
         let mut e = crate::text::FieldXmlStart::new("w:pgBorders", emission)?;
@@ -13046,17 +13628,46 @@ impl CT_PageBorders {
             return Ok(());
         }
         e.write(writer, false)?;
-        for (edge, local, qualified) in [
+        for (slot, (edge, local, qualified)) in [
             (&self.top, "top", "w:top"),
             (&self.left, "left", "w:left"),
             (&self.bottom, "bottom", "w:bottom"),
             (&self.right, "right", "w:right"),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             if let Some(edge) = edge {
                 if role == crate::text::XmlWriteRole::Source || scoped {
-                    edge.write_xml_in(writer, local, role, edge_context.as_deref(), emission)?;
+                    edge.write_xml_in_observed(
+                        writer,
+                        local,
+                        role,
+                        edge_context.as_deref(),
+                        emission,
+                        styles.as_deref_mut().map(|observer| {
+                            (
+                                observer,
+                                crate::styles::StylesLayerFamily::PageBorders,
+                                slot as u8,
+                            )
+                        }),
+                    )?;
                 } else {
-                    edge.write_xml_in(writer, qualified, role, edge_context.as_deref(), emission)?;
+                    edge.write_xml_in_observed(
+                        writer,
+                        qualified,
+                        role,
+                        edge_context.as_deref(),
+                        emission,
+                        styles.as_deref_mut().map(|observer| {
+                            (
+                                observer,
+                                crate::styles::StylesLayerFamily::PageBorders,
+                                slot as u8,
+                            )
+                        }),
+                    )?;
                 }
             }
         }
@@ -13098,6 +13709,18 @@ impl CT_NoteProperties {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_role_observed(writer, name, role, source_context, emission, None)
+    }
+
+    fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        name: &str,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
         let scoped = crate::text::scoped_property_names(role);
         let source = role == crate::text::XmlWriteRole::Source || scoped;
         let local = name.rsplit(':').next().unwrap_or(name);
@@ -13117,12 +13740,15 @@ impl CT_NoteProperties {
             &word_prefix,
             local,
             (!source).then_some(name),
-            &crate::text::PropertyReplayContext {
-                role,
-                original: source_context,
-                foreign_word_namespace: None,
-                emission,
-            },
+            (
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace: None,
+                    emission,
+                },
+                styles,
+            ),
         )
     }
 
@@ -13133,8 +13759,12 @@ impl CT_NoteProperties {
         word_prefix: &str,
         local: &str,
         publication_end: Option<&str>,
-        context: &crate::text::PropertyReplayContext<'_>,
+        observation: (
+            &crate::text::PropertyReplayContext<'_>,
+            Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        ),
     ) -> Result<()> {
+        let (context, mut styles) = observation;
         let emission = context.emission;
         let _note_scope = context
             .scoped_publication()
@@ -13152,29 +13782,69 @@ impl CT_NoteProperties {
         }
         start.write(writer, false)?;
         self.write_retained_children(writer, 0, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(pos) = &self.pos {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "pos", emission)?;
             e.push_word(word_prefix, "val", pos.as_str())?;
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                1,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
         self.write_retained_children(writer, 1, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(num_fmt) = &self.num_fmt {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numFmt", emission)?;
             e.push_word(word_prefix, "val", num_fmt.as_str())?;
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                2,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
         self.write_retained_children(writer, 2, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(num_start) = self.num_start {
             let mut buf = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numStart", emission)?;
             e.push_word(word_prefix, "val", buf.format(num_start))?;
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                3,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
         self.write_retained_children(writer, 3, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(num_restart) = &self.num_restart {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numRestart", emission)?;
             e.push_word(word_prefix, "val", num_restart.as_str())?;
             e.write(writer, true)?;
+        }
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                4,
+                None,
+                start,
+                observer.position.get(),
+            );
         }
         self.write_retained_children(writer, 4, context)?;
         let child_local = if local.ends_with("footnotePr") {
@@ -13182,11 +13852,21 @@ impl CT_NoteProperties {
         } else {
             "endnote"
         };
-        for id in &self.special_references {
+        for (item, id) in self.special_references.iter().enumerate() {
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             let mut buf = itoa::Buffer::new();
             let mut child = crate::text::FieldXmlStart::word(word_prefix, child_local, emission)?;
             child.push_word(word_prefix, "id", buf.format(*id))?;
             child.write(writer, true)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Notes,
+                    5,
+                    Some(item),
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
         self.write_retained_children(writer, 5, context)?;
         if let Some(name) = publication_end {

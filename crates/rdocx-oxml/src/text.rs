@@ -591,7 +591,7 @@ impl EmittedBindingSnapshot {
         destination
     }
 
-    fn namespace_for_parts(&self, stem: &str, suffix: &str) -> Option<&str> {
+    pub(crate) fn namespace_for_parts(&self, stem: &str, suffix: &str) -> Option<&str> {
         let mut next = self.0.as_deref();
         while let Some(frame) = next {
             if let Some((_, namespace)) = frame

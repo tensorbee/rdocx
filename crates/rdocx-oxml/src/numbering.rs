@@ -775,9 +775,21 @@ pub(crate) fn typed_leaf_requires_raw(
     word_prefixes: &[String],
     has_content: bool,
 ) -> Result<bool> {
+    typed_leaf_requires_raw_observed(element, word_prefixes, has_content, None).map(|(raw, _)| raw)
+}
+
+pub(crate) fn typed_leaf_requires_raw_observed(
+    element: &BytesStart<'_>,
+    word_prefixes: &[String],
+    has_content: bool,
+    mut styles: Option<&mut crate::styles::StylesNumberingLeafObservation<'_>>,
+) -> Result<(bool, bool)> {
+    styles = styles.filter(|observer| observer.active());
     let prefixes = word_prefixes_at(element, word_prefixes)?;
     let mut value_count = 0usize;
     let mut has_unmodelled_attribute = false;
+    let mut facts = styles.as_ref().map(|_| Vec::new());
+    let mut facts_valid = true;
     for attribute in element.attributes() {
         let attribute = attribute?;
         if is_word_attribute(attribute.key.as_ref(), b"val", &prefixes) {
@@ -785,8 +797,75 @@ pub(crate) fn typed_leaf_requires_raw(
         } else {
             has_unmodelled_attribute = true;
         }
+        if let (Some(facts), Some(observer)) = (facts.as_mut(), styles.as_deref_mut()) {
+            if !facts_valid {
+                continue;
+            }
+            let Ok(name) = std::str::from_utf8(attribute.key.as_ref()) else {
+                facts_valid = false;
+                continue;
+            };
+            let declaration = if name == "xmlns" {
+                Some("")
+            } else {
+                name.strip_prefix("xmlns:")
+            };
+            let value = if let Some(prefix) = declaration {
+                // Reuse the required namespace decoder's completed local value.
+                // Public inherited hints never supply an undeclared local fact.
+                let Some((_, uri)) = prefixes
+                    .iter()
+                    .filter_map(|binding| split_namespace_binding(binding))
+                    .find(|(known, _)| *known == prefix)
+                else {
+                    facts_valid = false;
+                    continue;
+                };
+                std::borrow::Cow::Borrowed(uri)
+            } else if attribute.key.local_name().as_ref() == b"val" {
+                let Ok(value) = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                else {
+                    facts_valid = false;
+                    continue;
+                };
+                value
+            } else {
+                continue;
+            };
+            let mut key = String::new();
+            if facts
+                .len()
+                .checked_add(1)
+                .and_then(|count| {
+                    count.checked_mul(std::mem::size_of::<(String, std::borrow::Cow<'_, str>)>())
+                })
+                .is_none()
+            {
+                observer.writer.layer.invalid_coordinates();
+                facts_valid = false;
+                continue;
+            }
+            if key.try_reserve(name.len()).is_err() || facts.try_reserve(1).is_err() {
+                observer.writer.layer.metadata_allocation_failed();
+                facts_valid = false;
+                continue;
+            }
+            key.push_str(name);
+            facts.push((key, value));
+        }
     }
-    Ok(has_content || value_count != 1 || has_unmodelled_attribute)
+    let qualified = facts_valid
+        && styles
+            .as_ref()
+            .zip(facts.as_ref())
+            .is_some_and(|(observer, facts)| {
+                observer.root_matches(element.name().as_ref(), facts, None)
+            });
+    Ok((
+        has_content || value_count != 1 || has_unmodelled_attribute,
+        qualified,
+    ))
 }
 
 pub(crate) fn typed_leaf_value(
@@ -835,13 +914,14 @@ fn typed_on_off_value(element: &BytesStart<'_>, word_prefixes: &[String]) -> Res
     }
 }
 
-fn typed_leaf_start_in<'e, 'input>(
+fn typed_leaf_start_observed_in<'e, 'input>(
     element: &'input BytesStart<'_>,
     word_prefixes: &[String],
     value: Option<&str>,
     output_word_prefix: &str,
     emission: Option<&'e crate::text::FieldXmlEmission>,
-) -> Result<crate::text::FieldXmlStart<'e, 'input>> {
+    styles: Option<&crate::styles::StylesNumberingLeafObservation<'_>>,
+) -> Result<(crate::text::FieldXmlStart<'e, 'input>, bool)> {
     let prefixes = word_prefixes_at(element, word_prefixes)?;
     let name = std::str::from_utf8(&element.as_ref()[..element.name().as_ref().len()])?;
     let mut wrote_value = false;
@@ -886,6 +966,15 @@ fn typed_leaf_start_in<'e, 'input>(
     } else {
         None
     };
+    let qualified = styles.is_some_and(|observer| {
+        observer.root_matches(
+            element.name().as_ref(),
+            &attributes,
+            value
+                .zip(safe_prefix.as_ref())
+                .map(|(value, (prefix, declare))| (prefix.as_ref(), *declare, value)),
+        )
+    });
     let mut rewritten = crate::text::FieldXmlStart::new(name, emission)?;
     for (key, value) in attributes {
         rewritten.push(&key, &value)?;
@@ -896,7 +985,8 @@ fn typed_leaf_start_in<'e, 'input>(
         }
         rewritten.push_word(&prefix, "val", value)?;
     }
-    Ok(rewritten)
+    let qualified = qualified && rewritten.element().name() == element.name();
+    Ok((rewritten, qualified))
 }
 
 fn validate_typed_leaf_prefixes(raw: &[u8], inherited: &[String]) -> Result<()> {
@@ -971,23 +1061,117 @@ pub(crate) fn write_typed_leaf_raw_in<W: std::io::Write>(
     output_word_prefix: &str,
     emission: Option<&crate::text::FieldXmlEmission>,
 ) -> Result<()> {
+    write_typed_leaf_raw_observed_in(
+        writer,
+        raw,
+        word_prefixes,
+        value,
+        output_word_prefix,
+        emission,
+        None,
+    )
+}
+
+pub(crate) fn write_typed_leaf_raw_observed_in<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    mut styles: Option<&mut crate::styles::StylesNumberingLeafObservation<'_>>,
+) -> Result<()> {
+    if let Some(observer) = styles.as_deref_mut() {
+        observer.completed = None;
+    }
+    styles = styles.filter(|observer| observer.active());
     validate_typed_leaf_prefixes(raw, word_prefixes)?;
     let mut reader = Reader::from_reader(raw);
     let mut root_pending = true;
+    let mut observation = None;
+    let mut depth = 0usize;
+    let mut closed = false;
     loop {
         match reader.read_event()? {
             Event::Start(element) if root_pending => {
                 root_pending = false;
-                typed_leaf_start_in(&element, word_prefixes, value, output_word_prefix, emission)?
-                    .write(writer, false)?;
+                let start = styles
+                    .as_ref()
+                    .map(|observer| observer.writer.position.get());
+                let (prepared, qualified) = typed_leaf_start_observed_in(
+                    &element,
+                    word_prefixes,
+                    value,
+                    output_word_prefix,
+                    emission,
+                    styles.as_deref(),
+                )?;
+                prepared.write(writer, false)?;
+                if styles.is_some() {
+                    depth = 1;
+                }
+                observation = start.filter(|_| qualified);
             }
             Event::Empty(element) if root_pending => {
-                typed_leaf_start_in(&element, word_prefixes, value, output_word_prefix, emission)?
-                    .write(writer, true)?;
+                let start = styles
+                    .as_ref()
+                    .map(|observer| observer.writer.position.get());
+                let (prepared, qualified) = typed_leaf_start_observed_in(
+                    &element,
+                    word_prefixes,
+                    value,
+                    output_word_prefix,
+                    emission,
+                    styles.as_deref(),
+                )?;
+                prepared.write(writer, true)?;
+                if let (Some(observer), Some(start)) =
+                    (styles.as_deref_mut(), start.filter(|_| qualified))
+                {
+                    observer.completed = Some(start..observer.writer.position.get());
+                }
                 break;
             }
             Event::Eof => break,
-            event => writer.write_event(event)?,
+            event => {
+                if let Some(observer) = styles.as_deref_mut().filter(|_| !root_pending) {
+                    if closed {
+                        if !matches!(&event, Event::Comment(_) | Event::PI(_))
+                            && !matches!(&event, Event::Text(text) if text.as_ref().iter().all(u8::is_ascii_whitespace))
+                        {
+                            observation = None;
+                            observer.completed = None;
+                        }
+                    } else {
+                        match &event {
+                            Event::Start(_) => {
+                                if let Some(next) = depth.checked_add(1) {
+                                    depth = next;
+                                } else {
+                                    observation = None;
+                                    observer.writer.layer.invalid_coordinates();
+                                }
+                            }
+                            Event::End(_) => {
+                                if let Some(next) = depth.checked_sub(1) {
+                                    depth = next;
+                                } else {
+                                    observation = None;
+                                    observer.writer.layer.invalid_coordinates();
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                writer.write_event(event)?;
+                if !root_pending && !closed && depth == 0 {
+                    closed = true;
+                    if let (Some(observer), Some(start)) = (styles.as_deref_mut(), observation) {
+                        observer.completed = Some(start..observer.writer.position.get());
+                    }
+                }
+            }
         }
     }
     Ok(())
@@ -1486,7 +1670,16 @@ fn current_property_root_owner(
 pub(crate) fn parse_scoped_ppr_with_observation(
     raw: &[u8],
     word_prefixes: &[String],
+    ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+) -> Result<CT_PPr> {
+    parse_scoped_ppr_with_styles_observation(raw, word_prefixes, ordinary, None)
+}
+
+pub(crate) fn parse_scoped_ppr_with_styles_observation(
+    raw: &[u8],
+    word_prefixes: &[String],
     mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+    mut styles: Option<&mut crate::styles::StylesLayerObservation>,
 ) -> Result<CT_PPr> {
     if let Some(output) = &mut ordinary {
         **output = None;
@@ -1494,6 +1687,7 @@ pub(crate) fn parse_scoped_ppr_with_observation(
     let mut reader = Reader::from_reader(raw);
     let mut buf = Vec::new();
     loop {
+        let layer_start = usize::try_from(reader.buffer_position()).ok();
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref start)) => {
                 let inherited_word_binding = namespace_bindings(word_prefixes);
@@ -1501,13 +1695,29 @@ pub(crate) fn parse_scoped_ppr_with_observation(
                     current_property_root_owner(start, &inherited_word_binding, &[])?;
                 let prefixes = word_prefixes_at(start, word_prefixes)?;
                 let mut selected = None;
-                let model = CT_PPr::from_xml_with_property_observation(
+                let layer = styles.as_deref_mut().map(|observation| {
+                    observation.enter_layer(
+                        crate::styles::StylesLayerFamily::Paragraph,
+                        layer_start.unwrap_or(usize::MAX),
+                        crate::document::reader_input_origin(raw, &reader),
+                    )
+                });
+                let model = CT_PPr::from_xml_with_styles_observation(
                     &mut reader,
                     &prefixes,
                     &owner_bindings,
                     Some(&inherited_word_binding),
                     ordinary.as_ref().map(|_| &mut selected),
-                )?;
+                    styles.as_deref_mut(),
+                );
+                if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
+                    observation.finish_layer(
+                        layer,
+                        usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+                        model.is_ok(),
+                    );
+                }
+                let model = model?;
                 if let Some(output) = ordinary {
                     *output = selected.and_then(|range| {
                         let origin = crate::document::reader_input_origin(raw, &reader)?;
@@ -1516,7 +1726,22 @@ pub(crate) fn parse_scoped_ppr_with_observation(
                 }
                 return Ok(model);
             }
-            Ok(Event::Empty(_)) | Ok(Event::Eof) => return Ok(CT_PPr::default()),
+            Ok(Event::Empty(_)) => {
+                if let Some(observation) = styles.as_deref_mut() {
+                    let layer = observation.enter_layer(
+                        crate::styles::StylesLayerFamily::Paragraph,
+                        layer_start.unwrap_or(usize::MAX),
+                        crate::document::reader_input_origin(raw, &reader),
+                    );
+                    observation.finish_layer(
+                        layer,
+                        usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+                        true,
+                    );
+                }
+                return Ok(CT_PPr::default());
+            }
+            Ok(Event::Eof) => return Ok(CT_PPr::default()),
             Err(error) => return Err(error.into()),
             _ => {}
         }
@@ -1552,7 +1777,25 @@ pub(crate) fn parse_scoped_rpr_with_observation(
     word_prefixes: &[String],
     inherited_owner_bindings: &[(String, String)],
     consumer_bindings: Option<&[(String, String)]>,
+    ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+) -> Result<CT_RPr> {
+    parse_scoped_rpr_with_styles_observation(
+        raw,
+        word_prefixes,
+        inherited_owner_bindings,
+        consumer_bindings,
+        ordinary,
+        None,
+    )
+}
+
+pub(crate) fn parse_scoped_rpr_with_styles_observation(
+    raw: &[u8],
+    word_prefixes: &[String],
+    inherited_owner_bindings: &[(String, String)],
+    consumer_bindings: Option<&[(String, String)]>,
     mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+    mut styles: Option<&mut crate::styles::StylesLayerObservation>,
 ) -> Result<CT_RPr> {
     if let Some(output) = &mut ordinary {
         **output = None;
@@ -1560,6 +1803,7 @@ pub(crate) fn parse_scoped_rpr_with_observation(
     let mut reader = Reader::from_reader(raw);
     let mut buf = Vec::new();
     loop {
+        let layer_start = usize::try_from(reader.buffer_position()).ok();
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref start)) => {
                 let inherited_word_binding = namespace_bindings(word_prefixes);
@@ -1570,13 +1814,29 @@ pub(crate) fn parse_scoped_rpr_with_observation(
                 )?;
                 let prefixes = word_prefixes_at(start, word_prefixes)?;
                 let mut selected = None;
-                let model = CT_RPr::from_xml_with_property_observation(
+                let layer = styles.as_deref_mut().map(|observation| {
+                    observation.enter_layer(
+                        crate::styles::StylesLayerFamily::Run,
+                        layer_start.unwrap_or(usize::MAX),
+                        crate::document::reader_input_origin(raw, &reader),
+                    )
+                });
+                let model = CT_RPr::from_xml_with_styles_observation(
                     &mut reader,
                     &prefixes,
                     &owner_bindings,
                     consumer_bindings,
                     ordinary.as_ref().map(|_| &mut selected),
-                )?;
+                    styles.as_deref_mut(),
+                );
+                if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
+                    observation.finish_layer(
+                        layer,
+                        usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+                        model.is_ok(),
+                    );
+                }
+                let model = model?;
                 if let Some(output) = ordinary {
                     *output = selected.and_then(|range| {
                         let origin = crate::document::reader_input_origin(raw, &reader)?;
@@ -1585,7 +1845,22 @@ pub(crate) fn parse_scoped_rpr_with_observation(
                 }
                 return Ok(model);
             }
-            Ok(Event::Empty(_)) | Ok(Event::Eof) => return Ok(CT_RPr::default()),
+            Ok(Event::Empty(_)) => {
+                if let Some(observation) = styles.as_deref_mut() {
+                    let layer = observation.enter_layer(
+                        crate::styles::StylesLayerFamily::Run,
+                        layer_start.unwrap_or(usize::MAX),
+                        crate::document::reader_input_origin(raw, &reader),
+                    );
+                    observation.finish_layer(
+                        layer,
+                        usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+                        true,
+                    );
+                }
+                return Ok(CT_RPr::default());
+            }
+            Ok(Event::Eof) => return Ok(CT_RPr::default()),
             Err(error) => return Err(error.into()),
             _ => {}
         }
@@ -1626,15 +1901,6 @@ pub(crate) fn local_namespace_overrides(
 
 pub(crate) fn parse_scoped_rpr(raw: &[u8], word_prefixes: &[String]) -> Result<CT_RPr> {
     parse_raw_rpr(raw, word_prefixes)
-}
-
-pub(crate) fn parse_scoped_rpr_with_owner_bindings(
-    raw: &[u8],
-    word_prefixes: &[String],
-    owner_bindings: &[(String, String)],
-    consumer_bindings: Option<&[(String, String)]>,
-) -> Result<CT_RPr> {
-    parse_scoped_rpr_with_observation(raw, word_prefixes, owner_bindings, consumer_bindings, None)
 }
 
 pub(crate) fn merged_owner_bindings(
@@ -2303,9 +2569,32 @@ pub(crate) fn merge_tabs_source_in(
     forced_occurrence: Option<usize>,
     emission: Option<&crate::text::FieldXmlEmission>,
 ) -> Result<Vec<u8>> {
-    let original_typed = crate::borders::CT_Tabs::from_source_xml(original)?;
+    merge_tabs_source_observed(original, current, forced_occurrence, emission, None)
+}
+
+pub(crate) fn merge_tabs_source_observed(
+    original: &[u8],
+    current: Option<&crate::borders::CT_Tabs>,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+) -> Result<Vec<u8>> {
+    let original_typed = crate::borders::CT_Tabs::from_source_xml_with_styles_observation(
+        original,
+        styles.as_deref_mut().map(|observer| &mut *observer.layer),
+    )?;
     let empty = crate::borders::CT_Tabs::default();
     let current = current.unwrap_or(&empty);
+    if current.tabs.is_empty() {
+        if let Some(observer) = styles.as_deref_mut() {
+            // Actual empty modeled completion clears the previous selected
+            // owner. Retained opaque container bytes grant no new membership.
+            observer
+                .layer
+                .emitted(crate::styles::StylesLayerFamily::Tabs, u8::MAX, None, 0, 0);
+        }
+        styles = None;
+    }
     if forced_occurrence.is_none()
         && original_typed == *current
         && original_typed
@@ -2317,7 +2606,13 @@ pub(crate) fn merge_tabs_source_in(
         if let Some(emission) = emission {
             emission.reserve_inner_xml(original.len())?;
         }
-        return Ok(original.to_vec());
+        let copied = original.to_vec();
+        if let Some(observer) = styles.as_deref_mut() {
+            observer
+                .layer
+                .copied_reader_emission(crate::styles::StylesLayerFamily::Tabs, copied.len());
+        }
+        return Ok(copied);
     }
     let overlay = occurrence_overlay(original, &[])?;
     let generated = if let Some(emission) = emission {
@@ -2359,7 +2654,7 @@ pub(crate) fn merge_tabs_source_in(
         PropertyKind::Paragraph,
         0,
         Some(&sources),
-        (&PreservationPrefixes::new(&[]), true, emission),
+        (&PreservationPrefixes::new(&[]), true, emission, styles),
     )?
     .0)
 }
@@ -2574,7 +2869,7 @@ fn merge_repeated_property_with_work(
         kind,
         depth,
         generated_sources,
-        (preservation.0, preservation.1, None),
+        (preservation.0, preservation.1, None, None),
     )
 }
 
@@ -2589,9 +2884,36 @@ fn merge_repeated_property_with_work_in(
         &PreservationPrefixes,
         bool,
         Option<&crate::text::FieldXmlEmission>,
+        Option<&mut crate::styles::StylesWriterObservation<'_>>,
     ),
 ) -> Result<(Vec<u8>, usize)> {
-    if let Some(emission) = preservation.2 {
+    if let Some(observer) = preservation.3 {
+        let position = std::cell::Cell::new(0);
+        let mut writer = Writer::new(crate::styles::StylesWriteOutput {
+            bytes: Vec::new(),
+            position: &position,
+        });
+        let mut local = crate::styles::StylesWriterObservation {
+            position: &position,
+            layer: &mut *observer.layer,
+        };
+        let work = write_repeated_property(
+            &mut writer,
+            original,
+            generated,
+            word_prefixes,
+            kind,
+            depth,
+            generated_sources,
+            (
+                preservation.0,
+                preservation.1,
+                preservation.2,
+                Some(&mut local),
+            ),
+        )?;
+        Ok((writer.into_inner().bytes, work))
+    } else if let Some(emission) = preservation.2 {
         let (output, _outer) = emission.new_source_record_output();
         let mut writer = Writer::new(output);
         let work = write_repeated_property(
@@ -2602,7 +2924,7 @@ fn merge_repeated_property_with_work_in(
             kind,
             depth,
             generated_sources,
-            preservation,
+            (preservation.0, preservation.1, preservation.2, None),
         )?;
         Ok((writer.into_inner().into_mapped_parts().0, work))
     } else {
@@ -2615,7 +2937,7 @@ fn merge_repeated_property_with_work_in(
             kind,
             depth,
             generated_sources,
-            preservation,
+            (preservation.0, preservation.1, preservation.2, None),
         )?;
         Ok((writer.into_inner(), work))
     }
@@ -2636,9 +2958,20 @@ fn write_repeated_property<W: std::io::Write>(
         &PreservationPrefixes,
         bool,
         Option<&crate::text::FieldXmlEmission>,
+        Option<&mut crate::styles::StylesWriterObservation<'_>>,
     ),
 ) -> Result<usize> {
-    let (preservation_prefixes, preserve_direct_source, emission) = preservation;
+    let (preservation_prefixes, preserve_direct_source, emission, mut styles) = preservation;
+    let styles_frame = styles.as_deref_mut().map(|observer| {
+        let start = observer.position.get();
+        observer.layer.begin_property(
+            crate::styles::StylesLayerFamily::Tabs,
+            u8::MAX,
+            0,
+            start..start.saturating_add(1),
+            false,
+        )
+    });
     let overlay = occurrence_overlay(original, word_prefixes)?;
     let merged_start = if preserve_direct_source {
         first_element_start(original)?.0
@@ -2660,7 +2993,9 @@ fn write_repeated_property<W: std::io::Write>(
     let end_name = std::str::from_utf8(root_name.as_ref())?;
     writer.write_event(Event::Start(merged_start.borrow()))?;
     let mut next_boundary = 0;
-    for ((_, generated_tab), original_index) in generated_tabs.iter().zip(matches) {
+    for (item, ((_, generated_tab), original_index)) in
+        generated_tabs.iter().zip(matches).enumerate()
+    {
         work += 1;
         if let Some(index) = original_index {
             while next_boundary <= index {
@@ -2671,6 +3006,7 @@ fn write_repeated_property<W: std::io::Write>(
                 next_boundary += 1;
                 work += 1;
             }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             let merged = if preserve_direct_source {
                 let (start, _) = first_element_start(&overlay.modelled[index])?;
                 let start = merge_direct_tab_attributes(
@@ -2731,8 +3067,27 @@ fn write_repeated_property<W: std::io::Write>(
             } else {
                 write_xml_events(writer, &merged)?;
             }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Tabs,
+                    0,
+                    Some(item),
+                    start,
+                    observer.position.get(),
+                );
+            }
         } else {
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             write_xml_events(writer, generated_tab)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Tabs,
+                    0,
+                    Some(item),
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
     }
     while next_boundary < extras_by_boundary.len() {
@@ -2744,6 +3099,11 @@ fn write_repeated_property<W: std::io::Write>(
         work += 1;
     }
     writer.write_event(Event::End(BytesEnd::new(end_name)))?;
+    if let (Some(observer), Some(frame)) = (styles, styles_frame) {
+        observer
+            .layer
+            .finish_property(frame, Some(observer.position.get()), true, true);
+    }
     debug_assert!(
         work <= 4 * (overlay.modelled.len() + generated_tabs.len() + overlay.extras.len() + 1)
     );
@@ -7497,7 +7857,7 @@ mod tests {
         let raw =
             format!(r#"<w:rPr xmlns:w="{word}"><w:rtl xmlns:x="urn:kept" x:flag="kept"/></w:rPr>"#);
         let actual =
-            parse_scoped_rpr_with_owner_bindings(raw.as_bytes(), &["w".to_owned()], &[], None)
+            parse_scoped_rpr_with_observation(raw.as_bytes(), &["w".to_owned()], &[], None, None)
                 .unwrap();
         let retained = actual
             .revision_xml
@@ -7512,7 +7872,7 @@ mod tests {
         );
         let absent = br#"<w:rPr><w:rtl xmlns:x="urn:kept" x:flag="kept"/></w:rPr>"#;
         let actual =
-            parse_scoped_rpr_with_owner_bindings(absent, &["w".to_owned()], &[], None).unwrap();
+            parse_scoped_rpr_with_observation(absent, &["w".to_owned()], &[], None, None).unwrap();
         let retained = actual
             .revision_xml
             .iter()

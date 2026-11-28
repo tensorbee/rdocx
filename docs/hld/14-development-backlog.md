@@ -9885,11 +9885,49 @@ Registered under Q-S961-INT-72 by the standing user instruction to fix every S96
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md scoped publication and preserved XML, 10-bindings-spec.md styles and generated content.
 
-The interrupted F-X343 draft records that a full styles rewrite repeats Word namespace declarations on retained docDefaults and property/style children, even though CT_Styles::to_xml binds Word on its root (`crates/rdocx-oxml/src/styles.rs:1801`, `crates/rdocx-oxml/src/styles.rs:1811`, `crates/rdocx-oxml/src/styles.rs:1819`). Its original marked-source G1 and BOM-T4 outputs contain30redundant declarations. Current round_trip_styles explicitly expects added declarations after reserializing imported defaults and Heading1 properties (`crates/rdocx-oxml/src/styles.rs:2683`, `crates/rdocx-oxml/src/styles.rs:2691`). F-X343 repairs marked append eligibility, so those fixtures stop reaching the full writer, but that does not repair the same writer when a non-append edit legitimately requires it. This is outside F-X342's retained run and paragraph-property scope.
+Full styles publication omits only redundant declarations on actual selected
+qualified modeled style/default/property roots, including original producer
+declarations. Exact parent prefix and decoded URI equality is required.
+Default/reset/shadow cases remain distinct. Remove only the declaration and one
+preceding XML separator, preserving every other byte and all required bindings,
+unknown/opaque descendants, unselected duplicates and schema order. Empty Style
+headers and retained defaults replay participate through their genuine unit
+producer, not a property-child prerequisite. Direct fragment and Source output
+remain conservative.
 
-At full style publication only, an actual selected qualified modeled style/default/property replay root may omit a namespace attribute when its actual emitted parent binds that exact prefix to the same decoded URI, including an original redundant producer declaration. Delete only that attribute and one validated preceding separator. Preserve every other byte, required foreign or rebound bindings, all unselected duplicates, unknown and opaque regions, attributes, descendants, schema order and source/resource accounting. Source and fragment publication remain conservative. This is an explicit selected-root preservation exception, never generated-origin inference. Cover imported defaults, paragraph/run/table style properties and other retained style children actually reached by the full writer, both low-level serialization and Native edits that force the full path without a byte order mark. Keep legitimate full-writer fallback and append behavior distinct. Re-pin only proven affected expectations, with old-source RED, fixed GREEN and precise negative controls. No blind declaration stripping or forced append is permitted. Re-evaluate sample effects on the actual integrated provider and declare every intentional delta before verification, never re-record the49-entry baseline. Independent design, microscope and its own labelled behavior commit remain required.
+Initial membership follows actual successful readers, assignments and emitters
+for RPr59, PPr57, TblPr20, TrPr17 and TcPr12 fields, with their23 concrete nested
+comparison types and admitted section/nested producers. A field without an
+emitter gains no invented owner. One active fallible family/schema/parent/item
+row vector carries actual selection and geometry. Grouped successful LAST,
+style scalar FIRST, clear/no-assignment and distinct vector-item policies keep
+their existing behavior. Each complete unit has one attempt and one real reader
+for identical view/context, otherwise two real readers/models. Unsupported
+replay declines optional ownership. Failed reads cannot reactivate a retired
+owner. Required reader, writer and IO error order survives metadata failure.
 
-Registered under Q-S961-INT-73 by the standing user instruction to fix every S96.1 finding and adopt the INT recommendation. The historical F-X343 outside finding was previously unregistered. This registration is not implementation or acceptance.
+The opaque lower full-publication plan returns the selected owned Vec separately
+from its planning Result. Existing Core QName validation is exported once.
+Native performs conservative writer/root replay/read/proof and unchanged append
+classification before planning failure or compaction. Full output is compacted
+only at qualified roots. Append compacts only wholly contained new suffix
+ranges, preserves the exact old prefix/tail and conservative fit bound, and
+actually reads/proves its compacted reference and final result before publishing
+the parsed cache. Unchanged saves do not schedule new publication. No new Source
+role, input/work quota, public facade, module or persistent per-field record is
+introduced.
+
+The local regression gate requires real old/fixed semantic controls, the full
+165-field/23-type ownership map, actual unit/view/error/drop/copy checks,
+qualified/foreign/raw/partial/duplicate contexts, exact omission ranges and
+Native full/append/cache/no-op/proof/retry/constructor lifecycles. Fifteen
+meaningful fault policies plus the strict cached-table XML-S sensitivity must
+compile and produce an asserting semantic result or an honest masked/equivalent
+disposition with exact restoration. Microscope and scoped gates precede feature
+completion. Final integrated acceptance retains deterministic49 XML/render
+comparisons without baseline re-recording, declared intentional sample deltas,
+Word/schema and installed-binding/resource checks, the controlled CI gate and
+SemVer/version/review/close sequence. Local results do not complete these riders.
 
 ### F-X358, Place ruby under its actual run owner and retain its imported base text
 

@@ -1767,6 +1767,51 @@ python-docx code that names them finds them. A Python document opened from a
 file or bytes keeps exactly the styles it has. WASM and CLI construction uses
 the same Word-compatible native default.
 
+Full styles-part saves can remove exactly redundant namespace attributes from
+selected qualified modeled style/default/property roots, including retained
+producer declarations. Required bindings, earlier duplicates, unknown/opaque
+payload, schema order and every other byte keep their preservation policy.
+This behavior reaches existing Native/Python style edits and generated-content
+saves without adding a facade method, handle invalidation rule, unit conversion
+or Python/WASM/CLI surface. Direct low-level property/style fragments and Source
+publication remain conservative. A pure append normalizes only its new suffix
+and keeps original part bytes literal. Full publication and append retain their
+existing admission and error order.
+
+The additive lower Rust API is the opaque
+`rdocx_oxml::styles::StylesPublicationPlan`:
+
+```rust
+CT_Styles::full_publication_plan(&self) -> Result<StylesPublicationPlan>
+StylesPublicationPlan::conservative_xml(&self) -> &[u8]
+StylesPublicationPlan::into_namespace_plan(
+    self,
+    publication: Option<Vec<u8>>,
+) -> (Vec<u8>, Result<Vec<std::ops::Range<usize>>>)
+oxml_core::xml::validate_xml_qname(
+    name: &[u8],
+) -> std::result::Result<Option<&[u8]>, XmlLexicalError>
+```
+
+The tuple preserves the selected owned bytes separately from planning failure.
+It lets Native complete its actual old root/read/proof/append-classifier stages
+before propagating a new metadata error. `None` selects the original conservative
+buffer. Unsupported optional buffers preserve their Vec and return no ranges,
+with genuine errors and pending priority retained. The QName function borrows
+an optional lexical prefix, validates the existing QName grammar and does not
+resolve namespaces or validate an XML payload. This Core implementation is the
+single shared name policy, not a new parser.
+
+Saved cache models come from the actual published bytes. Nonempty full or
+suffix compaction therefore requires a real final/reference read and proof,
+and append requires its actual final reread/equality check. Unchanged cache
+hits retain bytes without starting a full plan. Compatible fresh construction
+keeps the existing checked `expect` boundary for styles serialization and
+cannot return a fallback package after a failure. Minimal construction starts
+without a styles cache and publishes it on its first save. These existing
+constructor signatures remain infallible. Local evidence does not replace
+final sample, Word/schema, installed-binding, resource or SemVer acceptance.
+
 Native Rust re-exports `StyleType`, `TableStyleRegion` and
 `ConditionalTableStyle`, and `CT_PPr`, `CT_RPr` and `HalfPoint`, the property
 and unit types `StyleBuilder` takes, so a caller of the facade alone can give a

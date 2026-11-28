@@ -333,7 +333,10 @@ fn validate_bound_prefix(
     }
 }
 
-fn validate_xml_qname(name: &[u8]) -> std::result::Result<Option<&[u8]>, XmlLexicalError> {
+/// Validate a lexical XML QName and borrow its prefix, when present.
+///
+/// This does not resolve namespaces or validate an XML payload.
+pub fn validate_xml_qname(name: &[u8]) -> std::result::Result<Option<&[u8]>, XmlLexicalError> {
     let name = std::str::from_utf8(name)
         .map_err(|error| XmlLexicalError::InvalidName(error.to_string()))?;
     let mut parts = name.split(':');

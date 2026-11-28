@@ -55,18 +55,50 @@ writer snapshots retain their live model and require no new parse or write.
 A failed parsed-model proof remains failed and the writer error is retried
 when that parsed model requires it.
 
-Changed styles still run the complete existing style serialization, root
-retention and generated-part read before any optional reconciliation. When the
-change is a proved pure append of new style records, the shared publication
-keeps the exact current part bytes and inserts only the generated new style
-suffix after the last existing direct style. The current bytes and parsed
-model come from the classifier's existing cache hit or its mandatory read, so
-cache presence never selects the output. The final bytes are parsed again and
-must equal the generated successor. That actual read becomes the mandatory
-model and the parsed cache, with no emitted-model snapshot because those bytes
-are not the writer's literal emission. Every unproved state publishes the
-writer's exact old result. This rule is shared by ordinary and template
-publication and keeps no extra retained owner.
+Full styles publication records actual successful emitter and retained-copy
+geometry in one fallible active property-layer row vector. Family, schema slot,
+parent generation and real occurrence identify a row. Grouped properties keep
+the last successful assignment, intentional vectors keep distinct item owners,
+and style scalar snapshots retain their existing first-owner policy. Nested
+paragraph, run, table, row, cell and section producers share their actual
+readers and writers. Raw extras gain no initial ownership from a later parse.
+A selected cached table replay performs its optional complete real read only
+after the old raw write succeeds. Unsupported cache input keeps the old bytes
+without optional ownership.
+
+Each complete style or defaults unit has one qualification attempt. Identical
+actual views and effective contexts use one real semantic reader. Distinct
+views or contexts use both real readers and temporary models, whose borrowed
+typed projection and assignment maps must agree. All temporary models and
+observations drop before the next unit. Failed captured reads retire their
+incomplete subtree and restore the previous frame without rebasing incomplete
+geometry or clearing an existing error. These are local reader/lifetime rules,
+not a global one-read, constant-memory or input-budget claim. Existing nested
+reads, numeric scratch, namespace scopes and actual Native parses still cost
+work and storage.
+
+Changed styles first produce the complete conservative bytes and replay the
+actual destination root. Native performs its old conservative read and proof
+and classifies append eligibility against those unchanged bytes before any new
+planning error or compaction can win. Qualified full publication may remove
+only an exactly redundant namespace declaration on the selected modeled unit
+or property root. The actual original producer declaration is eligible under
+that same rule. Unselected, opaque, foreign and direct fragment/Source bytes
+keep their existing preservation policy.
+
+A proved pure append keeps the exact current part and inserts only its new
+style suffix after the last original direct style. The classifier obtains the
+current bytes/model through its cache hit or mandatory read, so cache presence
+never selects output. Its canonical-root, local-style-scope, shape and
+conservative generated-length restrictions remain unchanged. Only omissions
+wholly inside the generated suffix apply. If that changes bytes, Native reads
+and proves the real suffix-compacted reference, then rereads the final append
+and compares it with that reference. Full compaction likewise reads and proves
+its actual final bytes. A mismatch refuses publication. The final read owns
+the cache model. An append has no emitted-model snapshot because its bytes are
+not the full writer's literal emission. Nonappend fallback uses the qualified
+full publication, while unchanged cache/no-op paths schedule no new full plan.
+No observation or cache value grants additional Source or Field authority.
 
 The retained related Word owners share the way the styles owner does. Numbering, footnotes,
 comments, comments-extended, glossary, settings, web settings, theme, font

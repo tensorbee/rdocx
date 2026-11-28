@@ -2941,7 +2941,9 @@ fn rebinding_namespace_declarations(
 /// Retain producer root metadata when a style edit requires typed serialization.
 /// The serializer owns the canonical `w` and `r` prefixes. Every other root
 /// attribute, including compatibility declarations, stays in source order.
-fn retain_styles_root_attributes(source: &[u8], serialized: Vec<u8>) -> Result<Vec<u8>> {
+// Borrow the actual conservative writer bytes until their plan has selected
+// the publication. The existing root decoding and escaping policy stays here.
+fn retain_styles_root_attributes(source: &[u8], serialized: &[u8]) -> Result<Vec<u8>> {
     let mut reader = quick_xml::Reader::from_reader(source);
     let mut buffer = Vec::new();
     let root = loop {
@@ -3008,6 +3010,50 @@ fn retain_styles_root_attributes(source: &[u8], serialized: Vec<u8>) -> Result<V
     output.extend_from_slice(&new_root);
     output.extend_from_slice(&serialized[end..]);
     Ok(output)
+}
+
+// Compact only complete planned ranges inside the selected full/suffix view.
+// The conservative append classifier has already fixed the fit domain.
+fn compact_styles_namespace_ranges(
+    xml: &mut Vec<u8>,
+    omissions: &[Range<usize>],
+    interval: Range<usize>,
+) -> Result<usize> {
+    let invalid =
+        || rdocx_oxml::OxmlError::InvalidValue("invalid styles publication coordinates".to_owned());
+    if interval.start > interval.end || interval.end > xml.len() {
+        return Err(invalid().into());
+    }
+    let mut previous = 0usize;
+    for omission in omissions {
+        if omission.start < previous || omission.start >= omission.end || omission.end > xml.len() {
+            return Err(invalid().into());
+        }
+        previous = omission.end;
+    }
+    let mut read = 0usize;
+    let mut write = 0usize;
+    let mut removed = 0usize;
+    for omission in omissions
+        .iter()
+        .filter(|range| range.start >= interval.start && range.end <= interval.end)
+    {
+        let count = omission.start.checked_sub(read).ok_or_else(invalid)?;
+        let next = write.checked_add(count).ok_or_else(invalid)?;
+        xml.copy_within(read..omission.start, write);
+        write = next;
+        read = omission.end;
+        removed = removed
+            .checked_add(omission.end - omission.start)
+            .ok_or_else(invalid)?;
+    }
+    if removed == 0 {
+        return Ok(0);
+    }
+    xml.copy_within(read.., write);
+    let length = xml.len().checked_sub(removed).ok_or_else(invalid)?;
+    xml.truncate(length);
+    Ok(removed)
 }
 
 /// Locate a proved pure style append for raw styles publication.
@@ -29565,7 +29611,7 @@ impl Document {
             });
             let parsed =
                 Arc::new(CT_Styles::from_xml(bytes).expect("freshly emitted styles must parse"));
-            let proof = if parsed.to_xml().is_ok() {
+            let proof = if parsed.full_publication_plan().is_ok() {
                 StylesSerializationProof::Serializable
             } else {
                 StylesSerializationProof::Unserializable
@@ -32122,7 +32168,7 @@ impl Document {
                         counts[1] += 1;
                         work.set(counts);
                     });
-                    let proof = if parsed.to_xml().is_ok() {
+                    let proof = if parsed.full_publication_plan().is_ok() {
                         StylesSerializationProof::Serializable
                     } else {
                         StylesSerializationProof::Unserializable
@@ -34261,7 +34307,7 @@ impl Document {
                         counts[1] += 1;
                         work.set(counts);
                     });
-                    self.styles.to_xml()?;
+                    self.styles.full_publication_plan()?;
                 }
                 self.styles = Arc::clone(&cache.parsed);
                 return Ok((false, None));
@@ -34281,7 +34327,7 @@ impl Document {
             counts[1] += 1;
             work.set(counts);
         });
-        let proof = if parsed.to_xml().is_ok() {
+        let proof = if parsed.full_publication_plan().is_ok() {
             StylesSerializationProof::Serializable
         } else {
             StylesSerializationProof::Unserializable
@@ -34296,7 +34342,7 @@ impl Document {
                 counts[1] += 1;
                 work.set(counts);
             });
-            self.styles.to_xml()?;
+            self.styles.full_publication_plan()?;
         }
         self.styles = Arc::clone(&parsed);
         self.styles_part_cache = Some(StylesPartCache {
@@ -34425,18 +34471,22 @@ impl Document {
                 counts[1] += 1;
                 work.set(counts);
             });
-            let styles_xml = self.styles.to_xml()?;
-            let styles_xml = if let Some(source) = self.package.get_part(&styles_part) {
-                retain_styles_root_attributes(source, styles_xml)?
+            let styles_plan = self.styles.full_publication_plan()?;
+            let root_replayed = if let Some(source) = self.package.get_part(&styles_part) {
+                Some(retain_styles_root_attributes(
+                    source,
+                    styles_plan.conservative_xml(),
+                )?)
             } else {
-                styles_xml
+                None
             };
+            let (styles_xml, omissions) = styles_plan.into_namespace_plan(root_replayed);
             // The cache promises the model an actual reopening would parse.
             // Authored properties can acquire retained namespace context on
             // parse, so the pre-publication model is not that proof. The exact
             // generated payload is read before its move into the package.
             let parsed = Arc::new(CT_Styles::from_xml(&styles_xml)?);
-            let proof = if parsed.to_xml().is_ok() {
+            let mut proof = if parsed.full_publication_plan().is_ok() {
                 StylesSerializationProof::Serializable
             } else {
                 StylesSerializationProof::Unserializable
@@ -34459,15 +34509,67 @@ impl Document {
                 .map(|ranges| (source, ranges)),
                 None => None,
             };
+            // The actual old writer/root/read/proof/classifier stages have
+            // all completed. Only now can new planning failure win.
+            let omissions = omissions?;
             let (styles_xml, parsed, emitted_model) = match append {
-                None => (styles_xml, parsed, Some(Arc::clone(&self.styles))),
+                None => {
+                    if omissions.is_empty() {
+                        (styles_xml, parsed, Some(Arc::clone(&self.styles)))
+                    } else {
+                        drop(parsed);
+                        let mut payload = styles_xml;
+                        let end = payload.len();
+                        compact_styles_namespace_ranges(&mut payload, &omissions, 0..end)?;
+                        let final_model = Arc::new(CT_Styles::from_xml(&payload)?);
+                        proof = if final_model.full_publication_plan().is_ok() {
+                            StylesSerializationProof::Serializable
+                        } else {
+                            StylesSerializationProof::Unserializable
+                        };
+                        #[cfg(test)]
+                        FX282_STYLES_WORK.with(|work| {
+                            let mut counts = work.get();
+                            counts[0] += 1;
+                            counts[1] += 1;
+                            work.set(counts);
+                        });
+                        (payload, final_model, Some(Arc::clone(&self.styles)))
+                    }
+                }
                 Some((source, (insertion, suffix))) => {
                     // A proved pure append keeps every original byte and
                     // inserts only the generated new styles, in place. The
                     // helper checked that the result fits the generated Vec.
-                    let appended = suffix.len();
                     let mut payload = styles_xml;
-                    payload.copy_within(suffix, insertion);
+                    let removed =
+                        compact_styles_namespace_ranges(&mut payload, &omissions, suffix.clone())?;
+                    let reference = if removed == 0 {
+                        parsed
+                    } else {
+                        drop(parsed);
+                        let reference = Arc::new(CT_Styles::from_xml(&payload)?);
+                        proof = if reference.full_publication_plan().is_ok() {
+                            StylesSerializationProof::Serializable
+                        } else {
+                            StylesSerializationProof::Unserializable
+                        };
+                        #[cfg(test)]
+                        FX282_STYLES_WORK.with(|work| {
+                            let mut counts = work.get();
+                            counts[0] += 1;
+                            counts[1] += 1;
+                            work.set(counts);
+                        });
+                        reference
+                    };
+                    let suffix_end = suffix
+                        .end
+                        .checked_sub(removed)
+                        .ok_or_else(|| Error::Other("invalid styles suffix omission".to_owned()))?;
+                    let normalized_suffix = suffix.start..suffix_end;
+                    let appended = normalized_suffix.len();
+                    payload.copy_within(normalized_suffix, insertion);
                     payload[..insertion].copy_from_slice(&source[..insertion]);
                     payload[insertion + appended..source.len() + appended]
                         .copy_from_slice(&source[insertion..]);
@@ -34484,7 +34586,7 @@ impl Document {
                         counts[0] += 1;
                         work.set(counts);
                     });
-                    if reread != parsed {
+                    if reread != reference {
                         return Err(Error::Other(
                             "appended styles part does not reread as its generated successor"
                                 .to_owned(),
@@ -67432,7 +67534,7 @@ mod tests {
 
     /// The old full-writer part for the current authored model over `source`.
     fn style_append_full_writer(document: &Document, source: &[u8]) -> Vec<u8> {
-        retain_styles_root_attributes(source, document.styles.to_xml().unwrap()).unwrap()
+        retain_styles_root_attributes(source, &document.styles.to_xml().unwrap()).unwrap()
     }
 
     /// The last `count` generated direct styles, ending at the root end tag.
@@ -67491,7 +67593,11 @@ mod tests {
                 "Appended Emphasis",
             ))
             .unwrap();
-        let generated = style_append_full_writer(&document, source.as_bytes());
+        let generated_plan = document.styles.full_publication_plan().unwrap();
+        let generated =
+            retain_styles_root_attributes(source.as_bytes(), generated_plan.conservative_xml())
+                .unwrap();
+        drop(generated_plan);
         let generated_model = CT_Styles::from_xml(&generated).unwrap();
         let suffix = style_append_generated_suffix(&generated, 2);
         assert!(String::from_utf8_lossy(&suffix).contains(r#"w:styleId="AppendedBody""#));
@@ -67591,7 +67697,10 @@ mod tests {
         document
             .add_style(StyleBuilder::paragraph("AppendedLater", "Appended Later"))
             .unwrap();
-        let later_generated = style_append_full_writer(&document, &expected);
+        let later_plan = document.styles.full_publication_plan().unwrap();
+        let later_generated =
+            retain_styles_root_attributes(&expected, later_plan.conservative_xml()).unwrap();
+        drop(later_plan);
         let later_suffix = style_append_generated_suffix(&later_generated, 1);
         let later_insertion = insertion + suffix.len();
         let later_expected = [
@@ -67607,7 +67716,6 @@ mod tests {
             CT_Styles::from_xml(&later_generated).unwrap()
         );
     }
-
     #[test]
     fn styles_append_without_old_styles_keeps_children_and_root_opening_bytes() {
         let (w, r) = (STYLE_APPEND_W, STYLE_APPEND_R);
@@ -67901,7 +68009,88 @@ mod tests {
         document
             .add_style(StyleBuilder::paragraph("AppendedLong", "Appended Long"))
             .unwrap();
-        let expected = style_append_full_writer(&document, source.as_bytes());
+        let conservative_plan = document.styles.full_publication_plan().unwrap();
+        let conservative =
+            retain_styles_root_attributes(source.as_bytes(), conservative_plan.conservative_xml())
+                .unwrap();
+        drop(conservative_plan);
+        let conservative_suffix = style_append_generated_suffix(&conservative, 1);
+        assert!(
+            source
+                .len()
+                .checked_add(conservative_suffix.len())
+                .is_some_and(|length| length > conservative.len()),
+            "actual conservative outside-fit premise"
+        );
+        let actual_source_model = CT_Styles::from_xml(source.as_bytes()).unwrap();
+        let conservative_model = CT_Styles::from_xml(&conservative).unwrap();
+        let classified = appended_styles_source_ranges(
+            source.as_bytes(),
+            &actual_source_model,
+            &document.styles,
+            &conservative,
+            &conservative_model,
+        )
+        .unwrap();
+        assert!(
+            classified.is_none(),
+            "the actual conservative classifier must refuse outside-fit input before publication"
+        );
+        let mut expected = style_append_full_writer(&document, source.as_bytes());
+        let destination_bindings = root_namespace_declarations(&conservative).unwrap();
+        let expected_text = std::str::from_utf8(&expected).unwrap();
+        let heading_prefix = r#"<w:style w:type="paragraph" w:styleId="Heading1""#;
+        assert_eq!(expected_text.matches(heading_prefix).count(), 1);
+        let heading_start = expected_text.find(heading_prefix).unwrap();
+        let heading_end = heading_start + expected_text[heading_start..].find('>').unwrap() + 1;
+        let heading_opening = &expected_text[heading_start..heading_end];
+        let mut heading_reader = quick_xml::Reader::from_reader(heading_opening.as_bytes());
+        let quick_xml::events::Event::Start(heading) = heading_reader.read_event().unwrap() else {
+            panic!("actual unique Heading1 opening")
+        };
+        let local_bindings = namespace_declarations(&heading).unwrap();
+        let mut redundant = Vec::new();
+        for (name, uri) in [
+            ("xmlns:q", "urn:producer"),
+            (
+                "xmlns:mc",
+                "http://schemas.openxmlformats.org/markup-compatibility/2006",
+            ),
+        ] {
+            assert_eq!(
+                destination_bindings
+                    .iter()
+                    .filter(|(key, _)| key == name)
+                    .count(),
+                1
+            );
+            assert_eq!(
+                local_bindings.iter().filter(|(key, _)| key == name).count(),
+                1
+            );
+            assert!(
+                destination_bindings
+                    .iter()
+                    .any(|(key, value)| key == name && value == uri)
+            );
+            assert!(
+                local_bindings
+                    .iter()
+                    .any(|(key, value)| key == name && value == uri)
+            );
+            let exact = format!(" {name}=\"{uri}\"");
+            assert_eq!(heading_opening.matches(&exact).count(), 1);
+            let start = heading_start + heading_opening.find(&exact).unwrap();
+            let range = start..start + exact.len();
+            assert!(heading_start < range.start && range.end < heading_end);
+            assert_eq!(&expected[range.clone()], exact.as_bytes());
+            redundant.push(range);
+        }
+        redundant.sort_by_key(|range| range.start);
+        assert_eq!(redundant.len(), 2);
+        for range in redundant.into_iter().rev() {
+            expected.drain(range);
+        }
         let suffix = style_append_generated_suffix(&expected, 1);
         assert!(
             source.len() + suffix.len() > expected.len(),
@@ -67917,7 +68106,6 @@ mod tests {
         assert_eq!((observed.0, observed.2), ([1, 0, 1, 0, 0], false));
         assert_eq!(observed.1[4..6], [0, 0], "a declined append copies nothing");
     }
-
     #[test]
     fn styles_append_keeps_old_first_errors_for_failed_writer_and_malformed_source() {
         let source = style_append_source("\n");
@@ -106419,6 +106607,552 @@ mod tests {
                 .contains("{{")
             );
         }
+    }
+    #[test]
+    fn full_styles_namespace_omission_preserves_native_edit_append_cache_and_reopen() {
+        let source = format!(
+            "<w:styles xmlns:w=\"{STYLE_APPEND_W}\" xmlns:r=\"{STYLE_APPEND_R}\"><w:style w:type=\"paragraph\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"Heading 1\"/><w:pPr xmlns:w=\"{STYLE_APPEND_W}\"><w:spacing w:before=\"0\"/></w:pPr></w:style></w:styles>"
+        );
+        let mut failures = Vec::new();
+        for append in [false, true] {
+            let mut document = style_append_document(source.as_bytes());
+            assert_eq!(
+                document
+                    .styles
+                    .get_by_id("Heading1")
+                    .unwrap()
+                    .ppr
+                    .as_ref()
+                    .unwrap()
+                    .space_before,
+                Some(rdocx_oxml::units::Twips(0))
+            );
+            if append {
+                document
+                    .add_style(
+                        StyleBuilder::paragraph("Extra", "Extra").paragraph_properties(CT_PPr {
+                            space_before: Some(rdocx_oxml::units::Twips(241)),
+                            ..Default::default()
+                        }),
+                    )
+                    .unwrap();
+            } else {
+                document
+                    .set_style(
+                        StyleBuilder::paragraph("Heading1", "Heading 1").paragraph_properties(
+                            CT_PPr {
+                                space_before: Some(rdocx_oxml::units::Twips(241)),
+                                ..Default::default()
+                            },
+                        ),
+                    )
+                    .unwrap();
+            }
+            assert!(begin_style_append_observation());
+            document.flush_to_package(None).unwrap();
+            let observed = end_style_append_observation().unwrap();
+            assert!(!observed.2, "invalid append observation: {observed:?}");
+            assert_eq!(observed.0[1] > 0, append, "append path: {observed:?}");
+            let bytes = document.to_bytes().unwrap();
+            let published = style_append_published(&document);
+            if append {
+                let old = usize::try_from(observed.1[0]).unwrap();
+                let full = usize::try_from(observed.1[1]).unwrap();
+                let suffix = usize::try_from(observed.1[4]).unwrap();
+                assert_eq!(old, source.len());
+                assert!(suffix > 0 && old.checked_add(suffix).is_some_and(|length| length <= full));
+                let insertion = source.rfind("</w:style>").unwrap() + "</w:style>".len();
+                assert!(published.starts_with(&source.as_bytes()[..insertion]));
+                assert!(published.ends_with(&source.as_bytes()[insertion..]));
+                assert_eq!(published.len(), old + suffix);
+            }
+            let mut reopened = Document::from_bytes(&bytes).unwrap();
+            let id = if append { "Extra" } else { "Heading1" };
+            assert_eq!(
+                reopened
+                    .styles
+                    .get_by_id(id)
+                    .unwrap()
+                    .ppr
+                    .as_ref()
+                    .unwrap()
+                    .space_before,
+                Some(rdocx_oxml::units::Twips(241))
+            );
+            let repeat = reopened.to_bytes().unwrap();
+            let stable = style_append_published(&reopened) == published;
+            let second = Document::from_bytes(&repeat).unwrap();
+            assert_eq!(style_append_published(&second), published);
+            let text = std::str::from_utf8(&published).unwrap();
+            let declarations = text
+                .matches(&format!("xmlns:w=\"{STYLE_APPEND_W}\""))
+                .count();
+            let source_kept = !append
+                || text.contains(&format!(
+                    "<w:pPr xmlns:w=\"{STYLE_APPEND_W}\"><w:spacing w:before=\"0\"/></w:pPr>"
+                ));
+            println!(
+                "F357_NATIVE append={append} stable={stable} declarations={declarations} source={source_kept}"
+            );
+            if !stable || !source_kept || declarations != if append { 2 } else { 1 } {
+                failures.push((append, stable, declarations, source_kept));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn native_styles_full_omissions_keep_default_header_and_earlier_owner_custody() {
+        let earlier =
+            format!("<w:pPr xmlns:w=\"{STYLE_APPEND_W}\"><w:spacing w:before=\"11\"/></w:pPr>");
+        let selected =
+            format!("<w:pPr xmlns:w=\"{STYLE_APPEND_W}\"><w:spacing w:before=\"22\"/></w:pPr>");
+        let source = format!(
+            "<w:styles xmlns:w=\"{STYLE_APPEND_W}\" xmlns:r=\"{STYLE_APPEND_R}\"><w:docDefaults><w:pPrDefault>{earlier}{selected}</w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:pPr xmlns:w=\"{STYLE_APPEND_W}\"><w:spacing w:before=\"0\"/></w:pPr></w:style></w:styles>"
+        );
+        let mut document = style_append_document(source.as_bytes());
+        assert_eq!(
+            document
+                .styles
+                .doc_defaults
+                .as_ref()
+                .unwrap()
+                .ppr
+                .as_ref()
+                .unwrap()
+                .space_before,
+            Some(rdocx_oxml::units::Twips(22))
+        );
+        document
+            .set_style(
+                StyleBuilder::paragraph("Heading1", "Heading 1").paragraph_properties(CT_PPr {
+                    space_before: Some(rdocx_oxml::units::Twips(241)),
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+        let conservative = document.styles.full_publication_plan().unwrap();
+        let text = std::str::from_utf8(conservative.conservative_xml()).unwrap();
+        let default_header = format!("<w:docDefaults xmlns:w=\"{STYLE_APPEND_W}\">");
+        assert!(
+            text.contains(&default_header),
+            "actual provider-closed Defaults unit"
+        );
+        assert_eq!(text.matches(&earlier).count(), 1);
+        assert_eq!(text.matches(&selected).count(), 1);
+        drop(conservative);
+        FX282_STYLES_WORK.set([0, 0]);
+        assert!(begin_style_append_observation());
+        document.flush_to_package(None).unwrap();
+        let observed = end_style_append_observation().unwrap();
+        let work = FX282_STYLES_WORK.get();
+        assert!(
+            !observed.2 && observed.0[1] == 0,
+            "actual full publication, {observed:?}"
+        );
+        assert_eq!(
+            work,
+            [2, 3],
+            "conservative and actual compacted reference proofs"
+        );
+        let published = style_append_published(&document);
+        let text = std::str::from_utf8(&published).unwrap();
+        assert!(!text.contains(&default_header));
+        assert!(text.contains("<w:docDefaults><w:pPrDefault>"));
+        assert_eq!(
+            text.matches(&earlier).count(),
+            1,
+            "earlier unselected child remains literal"
+        );
+        assert!(!text.contains(&selected));
+        assert!(text.contains("<w:pPr><w:spacing w:before=\"22\"/></w:pPr>"));
+        let actual = CT_Styles::from_xml(&published).unwrap();
+        assert_eq!(
+            actual
+                .get_by_id("Heading1")
+                .unwrap()
+                .ppr
+                .as_ref()
+                .unwrap()
+                .space_before,
+            Some(rdocx_oxml::units::Twips(241))
+        );
+        let part = Arc::clone(
+            document
+                .package
+                .get_part_shared("/word/styles.xml")
+                .unwrap(),
+        );
+        let cache = document.styles_part_cache.as_ref().unwrap();
+        assert!(Arc::ptr_eq(&part, &cache.bytes));
+        assert_eq!(*cache.parsed, actual);
+        assert!(matches!(
+            cache.proof,
+            StylesSerializationProof::Serializable
+        ));
+        FX282_STYLES_WORK.set([0, 0]);
+        document.flush_to_package(None).unwrap();
+        let bytes = document.to_bytes().unwrap();
+        assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
+        assert!(Arc::ptr_eq(
+            &part,
+            document
+                .package
+                .get_part_shared("/word/styles.xml")
+                .unwrap()
+        ));
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(style_append_published(&reopened), published);
+        reopened.to_bytes().unwrap();
+        assert_eq!(style_append_published(&reopened), published);
+        println!(
+            "F357_NATIVE_DEFAULT full=true closed_header=true earlier_literal=true final_proof=true work=2/3 cache_noop=true reopen=true"
+        );
+    }
+
+    #[test]
+    fn native_styles_append_compacts_only_new_suffix_with_both_cache_states() {
+        let retained =
+            format!("<w:pPr xmlns:w=\"{STYLE_APPEND_W}\"><w:spacing w:before=\"0\"/></w:pPr>");
+        let source = format!(
+            "<w:styles xmlns:w=\"{STYLE_APPEND_W}\" xmlns:r=\"{STYLE_APPEND_R}\"><w:style w:type=\"paragraph\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\">{retained}</w:style><!--tail--></w:styles>"
+        );
+        let mut outputs = Vec::new();
+        for cached in [true, false] {
+            let mut document = style_append_document(source.as_bytes());
+            if !cached {
+                document.styles_part_cache = None;
+            }
+            let property = format!("<w:rPr xmlns:w=\"{STYLE_APPEND_W}\"><w:b/></w:rPr>");
+            let imported_source = format!(
+                "<w:styles xmlns:w=\"{STYLE_APPEND_W}\"><w:style w:type=\"paragraph\" w:styleId=\"NewSuffix\">{property}</w:style></w:styles>"
+            );
+            let imported = CT_Styles::from_xml(imported_source.as_bytes()).unwrap();
+            let imported_style = imported.get_by_id("NewSuffix").unwrap();
+            assert_eq!(imported_style.rpr.as_ref().unwrap().bold, Some(true));
+            let property_carrier = imported_style
+                .modeled_xml
+                .iter()
+                .find(|(rank, _)| *rank == 21)
+                .unwrap()
+                .clone();
+            assert_eq!(property_carrier.1, property.as_bytes());
+            document
+                .add_style(
+                    StyleBuilder::paragraph("NewSuffix", "New Suffix")
+                        .run_properties(imported_style.rpr.as_ref().unwrap().clone()),
+                )
+                .unwrap();
+            Arc::make_mut(&mut document.styles)
+                .styles
+                .last_mut()
+                .unwrap()
+                .modeled_xml
+                .push(property_carrier);
+            let appended = document.styles.get_by_id("NewSuffix").unwrap();
+            assert_eq!(appended.rpr.as_ref().unwrap().bold, Some(true));
+            let mut ordinary = quick_xml::Writer::new(Vec::new());
+            appended.to_xml(&mut ordinary).unwrap();
+            let ordinary = String::from_utf8(ordinary.into_inner()).unwrap();
+            let declaration = format!(" xmlns:w=\"{STYLE_APPEND_W}\"");
+            let opening_end = ordinary.find('>').unwrap() + 1;
+            assert_eq!(
+                ordinary[..opening_end].matches("xmlns:w").count(),
+                0,
+                "unchanged literal Style-header domain"
+            );
+            assert_eq!(
+                ordinary.matches(&property).count(),
+                1,
+                "actual imported closed property replay"
+            );
+            let property_start = ordinary.find(&property).unwrap();
+            let property_opening_end = property_start + property.find('>').unwrap() + 1;
+            assert!(opening_end <= property_start);
+            assert_eq!(
+                ordinary[property_start..property_opening_end]
+                    .matches(&declaration)
+                    .count(),
+                1
+            );
+            let target_start = property_start
+                + ordinary[property_start..property_opening_end]
+                    .find(&declaration)
+                    .unwrap();
+            assert!(
+                property_start < target_start
+                    && target_start + declaration.len() < property_opening_end
+            );
+            let mut suffix = ordinary.into_bytes();
+            suffix.drain(target_start..target_start + declaration.len());
+            let insertion = source.rfind("</w:style>").unwrap() + "</w:style>".len();
+            let expected = [
+                &source.as_bytes()[..insertion],
+                suffix.as_slice(),
+                &source.as_bytes()[insertion..],
+            ]
+            .concat();
+            FX282_STYLES_WORK.set([0, 0]);
+            assert!(begin_style_append_observation());
+            document.flush_to_package(None).unwrap();
+            let observed = end_style_append_observation().unwrap();
+            let work = FX282_STYLES_WORK.get();
+            assert!(
+                !observed.2 && observed.0[1] == 1,
+                "actual append, {observed:?}"
+            );
+            assert_eq!(
+                work,
+                if cached { [3, 3] } else { [4, 4] },
+                "new compacted suffix reference and actual final reread"
+            );
+            let published = style_append_published(&document);
+            assert_eq!(published, expected);
+            assert_eq!(usize::try_from(observed.1[4]).unwrap(), suffix.len());
+            assert_eq!(usize::try_from(observed.1[5]).unwrap(), source.len());
+            assert!(
+                source
+                    .len()
+                    .checked_add(suffix.len())
+                    .is_some_and(|length| length <= usize::try_from(observed.1[1]).unwrap())
+            );
+            assert!(std::str::from_utf8(&published).unwrap().contains(&retained));
+            let cache = document.styles_part_cache.as_ref().unwrap();
+            assert_eq!(*cache.parsed, CT_Styles::from_xml(&published).unwrap());
+            assert!(matches!(
+                cache.proof,
+                StylesSerializationProof::Serializable
+            ));
+            let part = Arc::clone(
+                document
+                    .package
+                    .get_part_shared("/word/styles.xml")
+                    .unwrap(),
+            );
+            FX282_STYLES_WORK.set([0, 0]);
+            let bytes = document.to_bytes().unwrap();
+            document.flush_to_package(None).unwrap();
+            assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
+            assert!(Arc::ptr_eq(
+                &part,
+                document
+                    .package
+                    .get_part_shared("/word/styles.xml")
+                    .unwrap()
+            ));
+            let reopened = Document::from_bytes(&bytes).unwrap();
+            assert_eq!(style_append_published(&reopened), published);
+            assert_eq!(
+                reopened
+                    .styles
+                    .get_by_id("NewSuffix")
+                    .unwrap()
+                    .rpr
+                    .as_ref()
+                    .unwrap()
+                    .bold,
+                Some(true)
+            );
+            println!(
+                "F357_NATIVE_SUFFIX_CASE cached={cached} suffix_only=true source_exact=true reference_proof=true reread=true noop=true reopen=true work={}/{}",
+                work[0], work[1]
+            );
+            outputs.push(published);
+        }
+        assert_eq!(outputs[0], outputs[1]);
+        println!("F357_NATIVE_SUFFIX cases=2 complete=true");
+    }
+    #[test]
+    fn native_styles_fresh_open_and_cache_miss_keep_actual_serialization_proofs() {
+        for compatible in [false, true] {
+            FX282_STYLES_WORK.set([0, 0]);
+            let profile = if compatible {
+                WordCreationProfile::WordCompatible(WordPackageClass::Document)
+            } else {
+                WordCreationProfile::Minimal(WordPackageClass::Document)
+            };
+            let mut fresh = Document::new_with_profile(profile);
+            let fresh_work = FX282_STYLES_WORK.get();
+            assert_eq!(fresh_work, if compatible { [1, 1] } else { [0, 0] });
+            if compatible {
+                let part = Arc::clone(fresh.package.get_part_shared("/word/styles.xml").unwrap());
+                assert!(matches!(
+                    fresh.styles_part_cache.as_ref().unwrap().proof,
+                    StylesSerializationProof::Serializable
+                ));
+                assert_eq!(
+                    *fresh.styles_part_cache.as_ref().unwrap().parsed,
+                    CT_Styles::from_xml(&part).unwrap()
+                );
+            } else {
+                assert!(fresh.styles_part_cache.is_none());
+                assert!(fresh.package.get_part("/word/styles.xml").is_none());
+            }
+            FX282_STYLES_WORK.set([0, 0]);
+            let bytes = fresh.to_bytes().unwrap();
+            let first_save_work = FX282_STYLES_WORK.get();
+            assert_eq!(first_save_work, if compatible { [0, 0] } else { [1, 2] });
+            FX282_STYLES_WORK.set([0, 0]);
+            let mut opened = Document::from_bytes(&bytes).unwrap();
+            assert_eq!(FX282_STYLES_WORK.get(), [1, 1], "actual package-load proof");
+            let original = style_append_published(&opened);
+            opened
+                .package
+                .set_part("/word/styles.xml", original.clone());
+            FX282_STYLES_WORK.set([0, 0]);
+            opened.flush_to_package(None).unwrap();
+            assert_eq!(
+                FX282_STYLES_WORK.get(),
+                [1, 1],
+                "actual cache-miss source proof"
+            );
+            assert_eq!(style_append_published(&opened), original);
+            let cached = opened.styles_part_cache.as_ref().unwrap();
+            assert!(matches!(
+                cached.proof,
+                StylesSerializationProof::Serializable
+            ));
+            assert!(Arc::ptr_eq(
+                &cached.bytes,
+                opened.package.get_part_shared("/word/styles.xml").unwrap()
+            ));
+            assert!(Arc::ptr_eq(&cached.parsed, &opened.styles));
+            FX282_STYLES_WORK.set([0, 0]);
+            opened.to_bytes().unwrap();
+            assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
+            println!(
+                "F357_NATIVE_PROOF_CASE compatible={compatible} fresh={}/{} first_save={}/{} open=1/1 miss=1/1 repeat=0/0 exact=true",
+                fresh_work[0], fresh_work[1], first_save_work[0], first_save_work[1]
+            );
+        }
+        println!("F357_NATIVE_PROOF cases=2 complete=true");
+    }
+
+    #[test]
+    fn native_styles_constructor_keeps_the_existing_checked_failure_boundary() {
+        let seed = Document::new();
+        let mut invalid = CT_Styles::clone(&seed.styles);
+        let mut edge =
+            rdocx_oxml::borders::CT_BorderEdge::new(rdocx_oxml::shared::ST_Border::Single);
+        edge.source_xml = Some(b"<w:top/>".to_vec());
+        invalid.styles[0]
+            .ppr
+            .get_or_insert_with(Default::default)
+            .borders = Some(Box::new(rdocx_oxml::borders::CT_PBdr {
+            top: Some(edge),
+            ..Default::default()
+        }));
+        let required = invalid
+            .full_publication_plan()
+            .err()
+            .expect("actual old writer refuses malformed authored border")
+            .to_string();
+        assert_eq!(invalid.to_xml().unwrap_err().to_string(), required);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            new_word_compatible_package(
+                WordPackageClass::Document,
+                &seed.document,
+                &invalid,
+                seed.settings.as_deref().unwrap(),
+                seed.core_properties.as_deref().unwrap(),
+                seed.application_properties.as_ref().unwrap(),
+            )
+        }));
+        let panic = match result {
+            Ok(_) => {
+                panic!("checked constructor must not return a package after actual styles failure")
+            }
+            Err(panic) => panic,
+        };
+        let message = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied())
+            .unwrap_or("non-text panic");
+        assert!(
+            message.contains("fresh Word styles model must serialize"),
+            "{message}"
+        );
+        println!(
+            "F357_NATIVE_CONSTRUCTOR actual_writer_error=true checked_panic=true no_package=true"
+        );
+    }
+
+    #[test]
+    fn native_styles_actual_unsavable_source_retries_both_cache_paths_without_publication() {
+        let source = format!(
+            "<w:styles xmlns:w=\"{STYLE_APPEND_W}\" xmlns:r=\"{STYLE_APPEND_R}\"><w:style w:type=\"paragraph\" w:styleId=\"Normal\"><w:pPr><q:numPr xmlns:q=\"{STYLE_APPEND_W}\" xmlns:w=\"urn:producer\"><q:numId q:val=\"7\"/></q:numPr></w:pPr></w:style></w:styles>"
+        );
+        let parsed = CT_Styles::from_xml(source.as_bytes()).unwrap();
+        let ppr = parsed.get_by_id("Normal").unwrap().ppr.as_ref().unwrap();
+        assert_eq!(ppr.num_id, Some(7));
+        assert!(
+            ppr.num_pr_extra_attributes
+                .iter()
+                .any(|(name, value)| name == "xmlns:w" && value == "urn:producer")
+        );
+        let required = parsed
+            .full_publication_plan()
+            .err()
+            .expect("actual admitted source must refuse its old writer")
+            .to_string();
+        assert!(
+            required.contains("w:numPr shadows the Word namespace"),
+            "{required}"
+        );
+        assert_eq!(parsed.to_xml().unwrap_err().to_string(), required);
+        for cached in [true, false] {
+            let mut document = style_append_document(source.as_bytes());
+            assert_eq!(*document.styles, parsed);
+            assert!(matches!(
+                document.styles_part_cache.as_ref().unwrap().proof,
+                StylesSerializationProof::Unserializable
+            ));
+            if !cached {
+                document.styles_part_cache = None;
+            }
+            let original_model = Arc::clone(&document.styles);
+            let original_part = Arc::clone(
+                document
+                    .package
+                    .get_part_shared("/word/styles.xml")
+                    .unwrap(),
+            );
+            FX282_STYLES_WORK.set([0, 0]);
+            let result = document.flush_to_package(None);
+            let work = FX282_STYLES_WORK.get();
+            println!(
+                "F357_NATIVE_RETRY_RESULT cached={cached} actual={result:?} reads={} writes={}",
+                work[0], work[1]
+            );
+            let actual = result.unwrap_err();
+            let Error::Oxml(actual) = actual else {
+                panic!("expected original OXML writer error, got {actual:?}")
+            };
+            assert_eq!(actual.to_string(), required);
+            assert_eq!(work, if cached { [0, 1] } else { [1, 2] });
+            assert!(Arc::ptr_eq(&document.styles, &original_model));
+            assert!(Arc::ptr_eq(
+                document
+                    .package
+                    .get_part_shared("/word/styles.xml")
+                    .unwrap(),
+                &original_part
+            ));
+            assert_eq!(style_append_published(&document), source.as_bytes());
+            if cached {
+                assert!(matches!(
+                    document.styles_part_cache.as_ref().unwrap().proof,
+                    StylesSerializationProof::Unserializable
+                ));
+            } else {
+                assert!(document.styles_part_cache.is_none());
+            }
+            println!(
+                "F357_NATIVE_RETRY_CASE cached={cached} actual_writer_error=true expected_work=true source_exact=true model_exact=true no_publication=true"
+            );
+        }
+        println!("F357_NATIVE_RETRY cases=2 complete=true");
     }
 }
 
