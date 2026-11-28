@@ -3159,8 +3159,11 @@ those boundaries. Chart labels stay scalar. Missing paths, malformed markers,
 invalid scalar leaves, invalid numbering references, and crossed container
 boundaries fail without mutation. A header or footer copied with a repeated
 range fails without mutation when one of its paragraphs holds both a scalar tag
-and a field instruction or simple field. One row loop may own several adjacent
-template rows. Each iteration retains table banding, grid and merge properties,
+and a field instruction or simple field. A range with no items or a false
+condition may drop the only section break naming a header or footer. The render
+still succeeds, and that part, like any header or footer no section names, is
+removed after expansion when it holds template syntax. One row loop may own
+several adjacent template rows. Each iteration retains table banding, grid and merge properties,
 and preserved row and cell XML. Repeated list items retain one source numbering
 identity and level, so their sequence continues across iterations.
 A bookmark in a repeated range stays with the first iteration, so references

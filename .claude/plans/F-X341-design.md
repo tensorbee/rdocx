@@ -6,7 +6,7 @@
 **Depends on**: F-X329
 **Test gate**: regression
 
-Revision 3 dependency reconciliation of 2026-11-28 is adopted after independent full contract pass3 and Root approval. Status is approved, with actual claim, implementation and acceptance still required. The historical revision 2 of 2026-11-14 continued under `/design F-X341 --draft` for the INT. It folds in the INT's ruling on revision 1: the unused section relationship a single-copy range leaves behind is a finding of this sprint, so this story removes it. Revision 1 is kept as `DESIGN/F-X341-design.rev1.md` (sha256 9bbd0af2), and the INT adopted its Q-F341-1 to Q-F341-4 as recommended. The completed Codex continuation is appended privately as `CONT/`, meaning `DESIGN/codex-r2/`, with original evidence preserved. No canonical write, approval or implementation is performed by this designer. The story is `docs/hld/14-development-backlog.md:9660-9668`, under Q-S961-INT-52, from the F-X329 microscope pass 3 outside findings O1, O2 and O3. `DESIGN/` is `~/rdocx-temp-custody-20261112/s961-f341-design-1/`, `DESIGN/r2/` holds the revision 2 runs, `W329/` is the F-X329 worker's custody folder `~/rdocx-temp-custody-20261112/s961-f329-impl-1/`, read only, and `K/` is `~/rdocx-temp-custody-20261112/s961-f331-f333-design-1/`, the F-X331 and F-X333 runs, read only.
+Revision 3 dependency reconciliation of 2026-11-28 is adopted after independent full contract pass3 and Root approval. Status stays approved at the prepared sprint-final-acceptance checkpoint. Actual claim, scoped implementation and independent working review are complete, while final integrated acceptance remains pending as recorded below. The historical revision 2 of 2026-11-14 continued under `/design F-X341 --draft` for the INT. It folds in the INT's ruling on revision 1: the unused section relationship a single-copy range leaves behind is a finding of this sprint, so this story removes it. Revision 1 is kept as `DESIGN/F-X341-design.rev1.md` (sha256 9bbd0af2), and the INT adopted its Q-F341-1 to Q-F341-4 as recommended. The completed Codex continuation is appended privately as `CONT/`, meaning `DESIGN/codex-r2/`, with original evidence preserved. No canonical write, approval or implementation is performed by this designer. The story is `docs/hld/14-development-backlog.md:9660-9668`, under Q-S961-INT-52, from the F-X329 microscope pass 3 outside findings O1, O2 and O3. `DESIGN/` is `~/rdocx-temp-custody-20261112/s961-f341-design-1/`, `DESIGN/r2/` holds the revision 2 runs, `W329/` is the F-X329 worker's custody folder `~/rdocx-temp-custody-20261112/s961-f329-impl-1/`, read only, and `K/` is `~/rdocx-temp-custody-20261112/s961-f331-f333-design-1/`, the F-X331 and F-X333 runs, read only.
 
 | Finding | Where answered | How |
 |---|---|---|
@@ -246,14 +246,18 @@ The test gate is regression. Broad design observations do not replace the final 
 
 ## Implementation checklist
 
-- [ ] After independent review and draft approval, re-pin actual integrated F329/F331 by content and ancestry, prepare the full 44-shape existing integration carrier and observe genuine current RED. Retain future F353/F333/F339 composition under A11 and final acceptance without pretending those providers are done.
-- [ ] Generalise the publication skip (Approach 1).
-- [ ] Add `holds_template_syntax`, `Document::unnamed_template_story_programs` and the unnamed pass (Approach 2), update the removal doc comment.
-- [ ] Retire unreferenced relationships only when a referenced relationship still reaches the same story part (Approach 3).
-- [ ] Add the top-level test in the existing integration entrypoint and re-pin only the four A11 relationship lists.
-- [ ] HLD 04 and HLD 10 sentences as above.
-- [ ] Scoped gate: new test, affected F-X329 controls, focused RED/GREEN and mutants, clippy, fmt and prose. Keep full suites and hash union pending until the integrated final gate.
-- [ ] Independent review and its own labelled commit.
+- [x] Re-pin actual integrated F329/F331 by content and ancestry, prepare the complete existing42-render plus2-media carrier and observe genuine current product RED after admitted constructors. Historical oracle/setup errors are retained separately.
+- [x] Generalise the publication skip (Approach 1).
+- [x] Add `holds_template_syntax`, `Document::unnamed_template_story_programs` and the unnamed pass (Approach 2), update the removal doc comment.
+- [x] Retire unreferenced relationships only when a referenced relationship still reaches the same story part (Approach 3).
+- [x] Add the top-level test in the existing integration entrypoint and re-pin only the four A11 relationship suffixes. Independently reviewed numeric-id and test API corrections retain all earlier failed epochs.
+- [x] HLD 04 and HLD 10 current-intent sentences as above.
+- [x] Actual local44-record GREEN, seven meaningful sensitivity sets and exact restored GREEN, scoped strict Clippy, fmt, prose, adapters and diff checks. F329's current full aggregate retains the sole Q865 failure, explicitly carried below.
+- [x] Independent full working review0 defects,0 smells,0 nitpicks and the authorized feature-local behavior commit preparation.
+- [ ] Resolve F355-owned Q865 and obtain the actual final original F329 aggregate outcome without changing expected13b1e535 or any49 harness baseline.
+- [ ] Qualify future actual F353/F333/F339 composition under A11 and final acceptance without pretending unfinished providers are done.
+- [ ] Final installed Python template consumers, applicable native Word/schema and complete integrated workspace/union verification and sprint review.
+- [ ] Final unchanged49-entry deterministic hash qualification. No baseline rerecord.
 
 ## Contract closure
 
@@ -346,3 +350,30 @@ The proposed readiness result is that unavailable F353/F333 implementation is no
 ## INT approval of revision 3
 
 Root adopts independent full current contract pass3, SHA9e468951f37c9730f570242e03f97325dc2230cd5b6cc1f31e840e8951a1c36e, with zero defects, smells and nitpicks. All current cleanup callables exist against integrated F329/F331. Their actual ancestry is verified, no F353/F333 callable prerequisite is invented and all future composition remains required. The whole343-line reviewed draft and unchanged A1-A12/44-shape contract are approved under the standing INT ruling. Historical candidate/prototype successes and their rejected-provider limits remain historical. No new runtime, provider completion, Source allowance or final acceptance follows. Proceed only through normal claim, current admitted OLD RED, bounded implementation, M1-M7 restoration, HLD/scoped checks, actual independent microscope and reviewed preparation.
+
+## Prepared sprint-final-acceptance checkpoint, 2026-11-28
+
+This is implementation preparation at actual claimed Base0c686cb16d8ff5d3945b3252e9baf76b5fa1d2c4, work/f-x341-codex, wave39, Ownercodex. Canonical approved contract f5b0b681, current complete-feature command and workflow were reconciled before these local checkbox and current-fact updates. The approved production scope, A1 to A12 and M1 to M7 contracts are unchanged. The plan remains approved and formal shared rows stay in-progress. This is neither a new LOCAL provider exception nor final delivery completion.
+
+Current F329 and F331 are actual integrated ancestors. The implementation consumes their existing callables only. F353/F333 remain unfinished future composition inputs, rejected historical candidates remain rejected and A11/F339 qualification is still due. Source/contract identity and all earlier actual setup/oracle failures remain in the worker evidence and progress record, without rewriting their recorded outcomes.
+
+| Contract | Actual local observation | Final limitation |
+|---|---|---|
+| A1 to A8 | Admitted zero/one-item and false/true, final-owner and unnamed tagged/untagged/malformed/block-only cases pass across their specified public routes | Native/installed final union remains due |
+| A9 | Two actual media observations pass, exact input image bytes retained, zero-header image unreferenced and copied-header image reachable | Existing input-image preservation policy is unchanged |
+| A12 | Full qualified physical section/reference and exact relationship lists pass, including one/many copies, retained final references, no-range duplicate and independent spare | Future composed provider applicability remains due |
+| A10 | Strict scoped rdocx all-targets/all-features Clippy and static gates pass, existing F329 gives69 equal rows plus Q865 | Full current F329 aggregate is FAILED101, expected13b1e535 versus actual9e78bd05, F355-owned |
+| A11 | Exactly four approved current F329 relationship suffixes repinned with all earlier content/owner/Field/callback/part prefixes unchanged | Actual future F353/F333/F339 composition is pending |
+| M1 to M7 | Actual isolated changed-key sets22/25/12/1/1/10/1, intended semantic assertions and exact restoration between sites | No historical prototype is substituted for current execution |
+
+The genuine OLD epoch has35 product-semantic RED renders after actual input admission,6 full controls GREEN and1 authored expected-id error excluded from RED credit. The first compiler attempt failed setup and supplies no semantic evidence. The later failed oracle epoch and all corrections retain original source/logs. Root consumed independent final-id derivation before authorizing the bounded expected-id repins. Only the four approved existing F329 relationship suffixes changed, and its Q865 digest expectation did not change.
+
+Actual fixed-run2 has42 admitted Ok/reopened render Results plus2 real media observations,0 mismatches and actual libtest0,1passed0failed. The new carrier is template_ranges_and_conditions_that_drop_a_header_render in the existing integration entrypoint. The seven current single-rule sensitivities have exact frozen kill sets and real intended final assertions. A separate restored build/catalogue/body0 returns all44 full records and42 input records exactly equal to the qualified fixed endpoint, with final source/config hashes exact. No missing dependent media result, setup failure or duplicate mismatch message is counted as another semantic leg.
+
+Actual scoped strict command is pinned cargo clippy -p rdocx --all-targets --all-features --locked --offline --jobs2 --message-format=json -- -Dwarnings, with RUST_MIN_STACK8388608 and uniqueF341target. It ended0 with actual build-finished success=true and no warning/error diagnostics. Format, tracked prose, adapters and diff checks ended0. Actual independent whole working microscope `.claude/reviews/F-X341-working-pass-1.md`, SHA3e993eed6b7e3fe7bafbddaea5d528e6684ab8fc58ea1270cfef66368d087544, reports0 defects,0 smells,0 nitpicks on the exact final five-file implementation. Its source/controller oracle analysis is disclosed separately from this full assessment.
+
+Evidence remains under `.claude/scratch/F-X341-evidence`: old-run2 actual RED, fixed-run1 preserved oracle epoch, fixed-run2 actual GREEN, campaign-run1 exact seven sensitivities/restored GREEN and scoped1 full source/diff/gates. The scoped1 manifest isb9e67dae24b71a37b8537602e81f6ef5c6220f16aba932d5a10a3a6a44f0fe4d. Final hashes are template04d99262, document4b9b30ee, integration_test329c7af1, HLD0476fd5c9c and HLD1027b7cee6, with full pins and actual copied executables preserved. No source/HLD change follows that review.
+
+Q865 remains the sole current F329 mismatch. Existing independent archive evidence establishes two redundant Word declarations on main hyperlink starts in its retained witness, with F355's normal owner qualification and final debt still open. This story does not strip them, choose a new refusal or rewrite expected13b1e535. F329's entire failed aggregate and original expectation remain actual evidence, not a passed local control.
+
+Final actual provider composition, installed Python, applicable schema/native Word, full workspace/union verification, sprint review and unchanged49 deterministic hash-harness qualification remain pending. No Word, external oracle, full suite or harness was rerun by this worker. The prepared checkpoint preserves all these obligations for Root's integrated acceptance. Delivery totals, completed plan/status, push, main, tags and release remain outside this worker preparation.

@@ -56139,9 +56139,91 @@ impl Document {
             .extend(pending.iter().copied());
     }
 
+    /// Prepare each unnamed internal header or footer once. A part whose
+    /// programs cannot be prepared stays unchanged under the preservation rule.
+    pub(crate) fn unnamed_template_story_programs(
+        &self,
+        named: &HashSet<String>,
+    ) -> Result<Vec<(String, Vec<crate::template::TemplateProgram>)>> {
+        let mut prepared = Vec::new();
+        let mut seen = HashSet::new();
+        if let Some(relationships) = self.package.get_part_rels(&self.doc_part_name) {
+            for relationship in &relationships.items {
+                let root_kind = match relationship.rel_type.as_str() {
+                    rel_types::HEADER => StoryKind::Header,
+                    rel_types::FOOTER => StoryKind::Footer,
+                    _ => continue,
+                };
+                if !relationship_is_internal(relationship) {
+                    continue;
+                }
+                let part_name =
+                    OpcPackage::resolve_rel_target(&self.doc_part_name, &relationship.target);
+                if named.contains(&part_name) || !seen.insert(part_name.clone()) {
+                    continue;
+                }
+                let Some(xml) = self.package.get_part(&part_name) else {
+                    continue;
+                };
+                let source = StorySource {
+                    root_kind,
+                    part_name: part_name.clone(),
+                    xml: Cow::Borrowed(xml),
+                };
+                if let Ok(programs) = prepare_template_source_programs(&source) {
+                    prepared.push((part_name, programs));
+                }
+            }
+        }
+        Ok(prepared)
+    }
+
+    /// Remove unreferenced internal header or footer relationships only when a
+    /// referenced relationship still reaches their part. Keep sole orphan links.
+    pub(crate) fn remove_unreferenced_story_relationships(
+        &mut self,
+        referenced: &HashSet<String>,
+    ) -> bool {
+        let owner = self.doc_part_name.clone();
+        let Some(relationships) = self.package.get_part_rels_mut(&owner) else {
+            return false;
+        };
+        let referenced_parts = relationships
+            .items
+            .iter()
+            .filter(|relationship| {
+                matches!(
+                    relationship.rel_type.as_str(),
+                    rel_types::HEADER | rel_types::FOOTER
+                ) && relationship_is_internal(relationship)
+                    && referenced.contains(&relationship.id)
+            })
+            .map(|relationship| OpcPackage::resolve_rel_target(&owner, &relationship.target))
+            .collect::<HashSet<_>>();
+        let mut removed = Vec::new();
+        relationships.items.retain(|relationship| {
+            let remove = matches!(
+                relationship.rel_type.as_str(),
+                rel_types::HEADER | rel_types::FOOTER
+            ) && relationship_is_internal(relationship)
+                && !referenced.contains(&relationship.id)
+                && referenced_parts.contains(&OpcPackage::resolve_rel_target(
+                    &owner,
+                    &relationship.target,
+                ));
+            if remove {
+                removed.push(relationship.id.clone());
+            }
+            !remove
+        });
+        let changed = !removed.is_empty();
+        Arc::make_mut(&mut self.identifiers).retire_authored_story_relationships(&owner, removed);
+        changed
+    }
+
     /// Remove a header or footer that no section names after template range
-    /// expansion: a template part the range copies replaced, or a copy such as
-    /// the outer copy of a nested range. The main part's relationships to it,
+    /// expansion: a replaced part, an unnamed copy, or an unnamed part holding
+    /// template syntax. The main part's relationships to it,
     /// its own relationships and any image that no remaining relationship
     /// reaches go with it.
     pub(crate) fn remove_unnamed_template_story(&mut self, part_name: &str) {
@@ -56638,7 +56720,7 @@ impl Document {
 
     /// Relationship IDs of every section's headers and footers, with a flag
     /// saying which kind each one is.
-    fn header_footer_rel_ids(&self) -> Vec<(String, bool)> {
+    pub(crate) fn header_footer_rel_ids(&self) -> Vec<(String, bool)> {
         let mut rel_ids = Vec::new();
         let mut seen = HashSet::new();
         let mut collect = |section: &CT_SectPr| {

@@ -2376,6 +2376,16 @@ fn prepare_chart_edits<'a>(
     Ok((edits, count))
 }
 
+/// Whether this program or a child contains a scalar or structural template tag.
+fn holds_template_syntax(program: &ParsedProgram<'_>) -> bool {
+    program.scalars.iter().any(|tokens| !tokens.is_empty())
+        || program
+            .blocks
+            .iter()
+            .any(|block| !matches!(block, Block::Item { .. }))
+        || program.children.iter().flatten().any(holds_template_syntax)
+}
+
 /// Whether any paragraph of `program`, at any depth, holds a scalar beside a
 /// field element. Table, cell and block-control paragraphs are child programs.
 fn holds_scalar_beside_field(program: &ParsedProgram<'_>) -> bool {
@@ -3029,10 +3039,9 @@ pub(crate) fn render_grammar(
     }
     let mut changed = !charts.is_empty() || raw_changed;
     for (source, rendered) in structural_edits {
-        // A header or footer referenced only from inside a repeated range is
-        // replaced by its copies and no longer has a section of its own.
-        let story = (source.story.kind(), source.part.clone());
-        if copied_stories.contains(&story)
+        // A copied range, zero-item range or false condition can leave a
+        // header or footer without a section to publish into.
+        if is_story(source.story.kind())
             && !candidate
                 .template_programs_scoped(
                     &mut evaluation.operation,
@@ -3174,6 +3183,11 @@ pub(crate) fn render_grammar(
         .iter()
         .map(|current| (current.story.kind(), current.part.clone()))
         .collect::<HashSet<_>>();
+    let referenced = candidate
+        .header_footer_rel_ids()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<HashSet<_>>();
     for current in expanded {
         let (program, mut execution) = match bindings.remove(&key(&current)) {
             Some((origin, execution)) => (&programs[origin], execution),
@@ -3226,21 +3240,33 @@ pub(crate) fn render_grammar(
     if !bindings.is_empty() || !copy_bindings.is_empty() {
         return Err(template_error("prepared template owner disappeared"));
     }
-    // A header or footer that the range copies replaced, or a copy such as the
-    // outer copy of a nested range, still holds raw template tags once no
-    // section names it. Remove it.
+    // Replaced parts and unnamed copies retain their existing removal rule.
+    // Other unnamed related parts are removed only when they hold template syntax.
     let mut unnamed = copy_parts
         .iter()
         .chain(&copied_stories)
         .filter(|story| !named.contains(*story))
         .map(|(_, part)| part.clone())
         .collect::<Vec<_>>();
+    let named_parts = named
+        .iter()
+        .map(|(_, part)| part.clone())
+        .collect::<HashSet<_>>();
+    for (part, programs) in candidate.unnamed_template_story_programs(&named_parts)? {
+        if programs.iter().any(|program| {
+            parse_program(program, versioned, false, &mut None)
+                .map_or(true, |parsed| holds_template_syntax(&parsed))
+        }) {
+            unnamed.push(part);
+        }
+    }
     unnamed.sort();
     unnamed.dedup();
     for part in unnamed {
         candidate.remove_unnamed_template_story(&part);
         changed = true;
     }
+    changed |= candidate.remove_unreferenced_story_relationships(&referenced);
     let count = evaluation.occurrence + chart_count + raw_count;
     if !changed {
         return Ok(count);

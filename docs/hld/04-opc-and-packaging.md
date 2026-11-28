@@ -2526,11 +2526,16 @@ allocator for the whole expansion. A header or footer that a copied section
 names stays shared only when it has no relationship of its own and references
 no bookmark the copies rename. Otherwise it is copied with the range and runs
 its own template program, so its references and scalars follow that copy.
-After expansion, every header or footer that the range copies replaced, and
-every copy such as the outer copy of a nested range, is removed once no section
-names it, with its relationships and any image that no remaining relationship
-reaches. So neither a replaced template part nor a copy keeps raw template tags
-in the saved package. Drawing ids reserved for those copies stay occupied across
+After expansion, every header or footer that the range copies replaced,
+every copy such as the outer copy of a nested range, and every other header or
+footer that holds template syntax, is removed once no section names it, with
+its relationships and any image added during the render that no remaining
+relationship reaches. An image the opened package held is kept, as every removal
+through this helper keeps it. So no saved header or footer keeps raw template
+tags. An unnamed part without template syntax is kept unchanged. A header or
+footer relationship of the main part that no section references after expansion
+is removed when another relationship still reaches its part. Drawing ids reserved
+for those copies stay occupied across
 the prepare that refreshes note and comment companions, so the next copy cannot
 reuse them. The live package is published once after every owner succeeds.
 The first copy of a range keeps each bookmark name that the template defines

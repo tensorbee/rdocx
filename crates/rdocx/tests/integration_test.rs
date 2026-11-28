@@ -37518,15 +37518,15 @@ P14 text legacy 2: rendered 2 marks ["Loop", "MailMerge1"] stories ["s0 header1.
 P14 text v1 1: rendered 1 marks ["Loop"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1.xml ref Loop other", "s1 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")"] parts ["header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 P14 text v1 3: rendered 3 marks ["Loop", "MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] parts ["header1-merge-1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []", "header1-merge-2.xml [loop-hdr|ref|jump] docPr [] ids [] marks []", "header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 P14 text v1 0: rendered 0 marks [] stories ["s0 header1.xml ref Loop dangling", "s0 header1.xml anchor Loop dangling"] evaluations ["REF Loop \\h => KeepStored { diagnostic: \"REF target Loop was not found, stored display retained\" }"] parts ["header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
-P14 text loop-only: rendered 2 marks ["Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []", "header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/header1-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 header header1.xml", "rId3 header header1-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
+P14 text loop-only: rendered 2 marks ["Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []", "header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/header1-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 header header1-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
 P14 text control and inner REF: rendered 2 marks ["Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] parts ["header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"] body-ids ["1", "2"] calls []
 P14 text mail merge sections: marks ["Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1.xml ref Loop other", "s1 header1.xml anchor Loop other", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"body\")"] parts ["header1.xml [loop-hdr|ref|jump] docPr [] ids [] marks []"]
 A1 logo-only header v1: rendered 2 marks ["Loop", "MailMerge1"] stories [] evaluations [] parts ["header1-merge-1.xml [] docPr [\"2\"] ids [] marks []", "header1-merge-2.xml [] docPr [\"3\"] ids [] marks []", "header1.xml [] docPr [\"1\"] ids [] marks []"] body-ids [] calls []
 A1 logo-only header loop-only: rendered 2 marks ["Loop", "MailMerge1"] stories [] evaluations [] parts ["header1-merge-1.xml [] docPr [\"2\"] ids [] marks []", "header1-merge-2.xml [] docPr [\"3\"] ids [] marks []"] body-ids [] calls []
-A4 nested ranges: rendered 6 marks ["Loop", "MailMerge1", "MailMerge3"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2-merge-1.xml ref MailMerge3 own", "s2 header1-merge-2-merge-1.xml anchor MailMerge3 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1-merge-2-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4", "Header:/word/header1.xml title #5"] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/header1-merge-1.xml", "/word/header1-merge-2-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 header header1.xml", "rId3 header header1.xml", "rId4 header header1-merge-1.xml", "rId5 header header1-merge-2-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
+A4 nested ranges: rendered 6 marks ["Loop", "MailMerge1", "MailMerge3"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2-merge-1.xml ref MailMerge3 own", "s2 header1-merge-2-merge-1.xml anchor MailMerge3 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1-merge-2-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4", "Header:/word/header1.xml title #5"] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/header1-merge-1.xml", "/word/header1-merge-2-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 header header1.xml", "rId3 header header1-merge-1.xml", "rId4 header header1-merge-2-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
 A4 nested ranges picture: rendered 3 marks ["Loop", "MailMerge1", "MailMerge3"] stories ["s0 header1-merge-1-merge-1.xml ref Loop own", "s0 header1-merge-1-merge-1.xml anchor Loop own", "s1 header1-merge-1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-1-merge-2.xml anchor MailMerge1 own", "s2 header1-merge-2-merge-1.xml ref MailMerge3 own", "s2 header1-merge-2-merge-1.xml anchor MailMerge3 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")", "REF Loop \\h => Resolved(\"a\")"] parts ["header1-merge-1-merge-1.xml [ref|jump] docPr [\"3\"] ids [] marks []", "header1-merge-1-merge-2.xml [ref|jump] docPr [\"4\"] ids [] marks []", "header1-merge-2-merge-1.xml [ref|jump] docPr [\"6\"] ids [] marks []", "header1.xml [ref|jump] docPr [\"1\"] ids [] marks []"] body-ids [] calls [] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/header1-merge-1-merge-1.xml", "/word/header1-merge-1-merge-2.xml", "/word/header1-merge-2-merge-1.xml", "/word/header1.xml", "/word/media/image1.png", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 header header1-merge-1-merge-1.xml", "rId3 header header1-merge-1-merge-2.xml", "rId4 header header1-merge-2-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
-A4 superseded footer scalar loop-only: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["footer1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/footer1-merge-1.xml", "/word/footer1.xml", "/word/header1-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 footer footer1.xml", "rId3 header header1.xml", "rId4 footer footer1.xml", "rId5 header header1-merge-1.xml", "rId6 footer footer1-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
-A4 superseded footer scalar nested: rendered 6 marks ["Loop", "MailMerge1", "MailMerge3"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2-merge-1.xml ref MailMerge3 own", "s2 header1-merge-2-merge-1.xml anchor MailMerge3 own", "s2 footer1-merge-2-merge-1.xml ref MailMerge3 own", "s2 footer1-merge-2-merge-1.xml anchor MailMerge3 own"] evaluations ["REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")", "REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")"] parts ["footer1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "footer1-merge-2-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1-merge-2-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Footer:/word/footer1.xml title #3", "Footer:/word/footer1.xml title #4", "Footer:/word/footer1.xml title #5"] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/footer1-merge-1.xml", "/word/footer1-merge-2-merge-1.xml", "/word/footer1.xml", "/word/header1-merge-1.xml", "/word/header1-merge-2-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId10 footer footer1-merge-2-merge-1.xml", "rId2 footer footer1.xml", "rId3 header header1.xml", "rId4 footer footer1.xml", "rId5 header header1.xml", "rId6 footer footer1.xml", "rId7 header header1-merge-1.xml", "rId8 footer footer1-merge-1.xml", "rId9 header header1-merge-2-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
+A4 superseded footer scalar loop-only: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["footer1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/footer1-merge-1.xml", "/word/footer1.xml", "/word/header1-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 footer footer1.xml", "rId3 header header1-merge-1.xml", "rId4 footer footer1-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
+A4 superseded footer scalar nested: rendered 6 marks ["Loop", "MailMerge1", "MailMerge3"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2-merge-1.xml ref MailMerge3 own", "s2 header1-merge-2-merge-1.xml anchor MailMerge3 own", "s2 footer1-merge-2-merge-1.xml ref MailMerge3 own", "s2 footer1-merge-2-merge-1.xml anchor MailMerge3 own"] evaluations ["REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")", "REF Loop \\h => Resolved(\"a\")", "REF MailMerge1 \\h => Resolved(\"b\")", "REF MailMerge3 \\h => Resolved(\"c\")"] parts ["footer1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "footer1-merge-2-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1-merge-2-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Footer:/word/footer1.xml title #3", "Footer:/word/footer1.xml title #4", "Footer:/word/footer1.xml title #5"] package parts ["/docProps/app.xml", "/docProps/core.xml", "/word/document.xml", "/word/fontTable.xml", "/word/footer1-merge-1.xml", "/word/footer1-merge-2-merge-1.xml", "/word/footer1.xml", "/word/header1-merge-1.xml", "/word/header1-merge-2-merge-1.xml", "/word/header1.xml", "/word/settings.xml", "/word/styles.xml", "/word/theme/theme1.xml"] document rels ["rId0 styles styles.xml", "rId1 header header1.xml", "rId2 footer footer1.xml", "rId3 header header1-merge-1.xml", "rId4 footer footer1-merge-1.xml", "rId5 header header1-merge-2-merge-1.xml", "rId6 footer footer1-merge-2-merge-1.xml", "rdocxFontTable fontTable fontTable.xml", "rdocxSettings settings settings.xml", "rdocxTheme theme theme/theme1.xml"]
 A2 footnote bookmark: rendered 2 marks [] stories ["s0 header1-merge-1.xml ref MailMerge1 dangling", "s0 header1-merge-1.xml anchor MailMerge1 dangling", "s1 header1-merge-2.xml ref MailMerge2 dangling", "s1 header1-merge-2.xml anchor MailMerge2 dangling", "s2 header1.xml ref NoteLoop dangling", "s2 header1.xml anchor NoteLoop dangling"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF NoteLoop \\h => Resolved(\"nm\")"] parts ["header1-merge-1.xml [HDRSEED|ref|jump] docPr [] ids [] marks []", "header1-merge-2.xml [HDRSEED|ref|jump] docPr [] ids [] marks []", "header1.xml [HDRSEED|ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] footnotes.xml [ |nm| |nm| |nm] marks ["NoteLoop", "MailMerge1", "MailMerge2"] owners ["s0 3 [\"MailMerge1\"]", "s1 4 [\"MailMerge2\"]"]
 A2 comment bookmark: rendered 2 marks [] stories ["s0 header1-merge-1.xml ref MailMerge1 dangling", "s0 header1-merge-1.xml anchor MailMerge1 dangling", "s1 header1-merge-2.xml ref MailMerge2 dangling", "s1 header1-merge-2.xml anchor MailMerge2 dangling", "s2 header1.xml ref CommentLoop dangling", "s2 header1.xml anchor CommentLoop dangling"] evaluations ["REF MailMerge1 \\h => Resolved(\"cm\")", "REF MailMerge2 \\h => Resolved(\"cm\")", "REF CommentLoop \\h => Resolved(\"cm\")"] parts ["header1-merge-1.xml [HDRSEED|ref|jump] docPr [] ids [] marks []", "header1-merge-2.xml [HDRSEED|ref|jump] docPr [] ids [] marks []", "header1.xml [HDRSEED|ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] comments.xml [comment-text|cm|comment-text|cm|comment-text|cm] marks ["CommentLoop", "MailMerge1", "MailMerge2"] owners ["s0 1 [\"MailMerge1\"]", "s1 2 [\"MailMerge2\"]"]
 A6 plain header: rendered 2 marks ["Loop", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [plain-hdr] docPr [] ids [] marks []"] body-ids [] calls []
@@ -55435,4 +55435,993 @@ fn checked_grid_context_tracks_physical_owners_and_current_edits() {
         assert_eq!(document.to_bytes().unwrap(), before);
         println!("F379 mixed candidate leading progress/trailing refusal atomicity PASS");
     }
+}
+
+#[test]
+fn template_ranges_and_conditions_that_drop_a_header_render() {
+    use quick_xml::{events::Event, name::ResolveResult, reader::NsReader};
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
+
+    const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+    const WORD: &[u8] = b"http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const REL: &[u8] = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const OPEN: &str = r#"<w:p><w:r><w:t>{% for item in items %}</w:t></w:r></w:p>"#;
+    const CLOSE: &str = r#"<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>"#;
+
+    fn package_of(bytes: Vec<u8>) -> OpcPackage {
+        OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap()
+    }
+
+    fn written(package: &OpcPackage) -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        bytes.into_inner()
+    }
+
+    fn part(package: &OpcPackage, name: &str) -> String {
+        package
+            .get_part(name)
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+            .unwrap_or_default()
+    }
+
+    fn edit_part(bytes: Vec<u8>, name: &str, edit: impl FnOnce(String) -> String) -> Vec<u8> {
+        let mut package = package_of(bytes);
+        let edited = edit(part(&package, name));
+        package.set_part(name, edited.into_bytes());
+        written(&package)
+    }
+
+    fn template(seed: &Document, inner: &str) -> Document {
+        let mut package = package_of(seed.clone_for_staging().to_bytes().unwrap());
+        let main = part(&package, "/word/document.xml");
+        let sect = main
+            .rfind("<w:sectPr")
+            .map(|start| main[start..main.rfind("</w:body>").unwrap()].to_owned())
+            .unwrap_or_else(|| "<w:sectPr/>".to_owned());
+        package.set_part(
+            "/word/document.xml",
+            format!("<w:document {W}><w:body>{inner}{sect}</w:body></w:document>").into_bytes(),
+        );
+        Document::from_bytes(&written(&package)).unwrap()
+    }
+
+    fn loop_only(document: &Document) -> Document {
+        let mut package = package_of(document.clone_for_staging().to_bytes().unwrap());
+        let main = part(&package, "/word/document.xml");
+        let last = main.rfind("<w:sectPr").unwrap();
+        let close = main.rfind("</w:sectPr>").unwrap() + "</w:sectPr>".len();
+        let main = format!("{}<w:sectPr/>{}", &main[..last], &main[close..]);
+        package.set_part("/word/document.xml", main.into_bytes());
+        Document::from_bytes(&written(&package)).unwrap()
+    }
+
+    fn tagged(which: &str, content: &str, body: impl Fn(&str) -> String) -> Document {
+        let mut source = Document::new();
+        source.set_header("HDRSEED");
+        match which {
+            "footer" => {
+                source.set_footer("FTRSEED");
+            }
+            "first" | "even" => {
+                source.set_first_page_header("FIRSTSEED");
+                source.set_different_first_page(true);
+            }
+            _ => {}
+        }
+        let mut bytes = source.to_bytes().unwrap();
+        let seed = match which {
+            "footer" => "FTRSEED",
+            "first" | "even" => "FIRSTSEED",
+            _ => "HDRSEED",
+        };
+        let package = package_of(bytes.clone());
+        for name in package.parts.keys().cloned().collect::<Vec<_>>() {
+            let xml = part(&package, &name);
+            if xml.contains(seed) {
+                let start = xml.find("<w:p>").or_else(|| xml.find("<w:p ")).unwrap();
+                let close = if name.contains("footer") {
+                    "</w:ftr>"
+                } else {
+                    "</w:hdr>"
+                };
+                let end = xml.rfind(close).unwrap();
+                let content = content.to_owned();
+                bytes = edit_part(bytes, &name, |xml| {
+                    format!("{}{}{}", &xml[..start], content, &xml[end..])
+                });
+            }
+        }
+        if which == "even" {
+            bytes = edit_part(bytes, "/word/document.xml", |xml| {
+                xml.replace(r#"w:type="first""#, r#"w:type="even""#)
+            });
+            let mut even = Document::from_bytes(&bytes).unwrap();
+            even.set_even_and_odd_headers(true).unwrap();
+            bytes = even.to_bytes().unwrap();
+        }
+        let main = part(&package_of(bytes.clone()), "/word/document.xml");
+        let start = main.rfind("<w:sectPr").unwrap();
+        let end = main.rfind("</w:sectPr>").unwrap() + "</w:sectPr>".len();
+        let sect = main[start..end].to_owned();
+        template(&Document::from_bytes(&bytes).unwrap(), &body(&sect))
+    }
+
+    fn plain_range(sect: &str) -> String {
+        format!(
+            "<w:p><w:r><w:t>body</w:t></w:r></w:p>{OPEN}<w:p><w:r><w:t>{{{{ item }}}}</w:t></w:r></w:p><w:p><w:pPr>{sect}</w:pPr></w:p>{CLOSE}"
+        )
+    }
+
+    fn if_range(sect: &str) -> String {
+        format!(
+            r#"<w:p><w:r><w:t>body</w:t></w:r></w:p><w:p><w:r><w:t>{{% if show %}}</w:t></w:r></w:p><w:p><w:r><w:t>shown</w:t></w:r></w:p><w:p><w:pPr>{sect}</w:pPr></w:p><w:p><w:r><w:t>{{% endif %}}</w:t></w:r></w:p>"#
+        )
+    }
+
+    fn drop_header_references(document: &Document) -> Document {
+        let mut package = package_of(document.clone_for_staging().to_bytes().unwrap());
+        let main = part(&package, "/word/document.xml");
+        let mut out = String::new();
+        let mut rest = main.as_str();
+        while let Some(at) = rest.find("<w:headerReference") {
+            out.push_str(&rest[..at]);
+            let end = rest[at..].find("/>").unwrap() + 2;
+            rest = &rest[at + end..];
+        }
+        out.push_str(rest);
+        package.set_part("/word/document.xml", out.into_bytes());
+        Document::from_bytes(&written(&package)).unwrap()
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct Graph {
+        parts: Vec<String>,
+        stories: Vec<(String, String)>,
+        // Physical section order and direct qualified reference order, including empty sections.
+        sections: Vec<Vec<(String, String, String, String)>>,
+        relationships: Vec<(String, String, String)>,
+        body: String,
+    }
+
+    fn qualified_graph(package: &OpcPackage) -> Graph {
+        let mut parts = package.parts.keys().cloned().collect::<Vec<_>>();
+        parts.sort();
+        let mut stories = Vec::new();
+        let mut sections = Vec::new();
+        let main_rels = package.get_part_rels("/word/document.xml").unwrap();
+        let mut relationships = main_rels
+            .items
+            .iter()
+            .map(|r| (r.id.clone(), r.rel_type.clone(), r.target.clone()))
+            .collect::<Vec<_>>();
+        relationships.sort();
+        let mut body = String::new();
+        for name in std::iter::once("/word/document.xml".to_owned()).chain(
+            parts
+                .iter()
+                .filter(|name| name.starts_with("/word/header") || name.starts_with("/word/footer"))
+                .cloned(),
+        ) {
+            let xml = part(package, &name);
+            let mut reader = NsReader::from_str(&xml);
+            let mut stack = Vec::<(bool, Vec<u8>)>::new();
+            let mut text = String::new();
+            loop {
+                let (ns, event) = reader.read_resolved_event().unwrap();
+                let word = matches!(ns, ResolveResult::Bound(uri) if uri.as_ref() == WORD);
+                let is_empty = matches!(&event, Event::Empty(_));
+                match event {
+                    Event::Start(e) | Event::Empty(e) => {
+                        let local = e.local_name().as_ref().to_vec();
+                        if name == "/word/document.xml" && word && local == b"sectPr" {
+                            sections.push(Vec::new());
+                        }
+                        if name == "/word/document.xml"
+                            && word
+                            && matches!(local.as_slice(), b"headerReference" | b"footerReference")
+                            && stack.last().is_some_and(|(w, n)| *w && n == b"sectPr")
+                        {
+                            let mut kind = None;
+                            let mut id = None;
+                            for a in e.attributes() {
+                                let a = a.unwrap();
+                                let (ns, key) = reader.resolver().resolve_attribute(a.key);
+                                let value = a
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned();
+                                if matches!(ns,ResolveResult::Bound(uri) if uri.as_ref() == WORD)
+                                    && key.as_ref() == b"type"
+                                {
+                                    kind = Some(value);
+                                } else if matches!(ns,ResolveResult::Bound(uri) if uri.as_ref() == REL)
+                                    && key.as_ref() == b"id"
+                                {
+                                    id = Some(value);
+                                }
+                            }
+                            let id = id.expect("qualified physical r:id");
+                            let relationship = main_rels
+                                .get_by_id(&id)
+                                .expect("every physical reference resolves");
+                            let expected_type = if local == b"headerReference" {
+                                rel_types::HEADER
+                            } else {
+                                rel_types::FOOTER
+                            };
+                            assert_eq!(relationship.rel_type, expected_type);
+                            let target =
+                                OpcPackage::resolve_rel_target(&name, &relationship.target);
+                            assert!(
+                                package.get_part(&target).is_some(),
+                                "physical reference target exists"
+                            );
+                            sections.last_mut().unwrap().push((
+                                String::from_utf8(local.clone()).unwrap(),
+                                kind.expect("qualified w:type"),
+                                id,
+                                target,
+                            ));
+                        }
+                        if !is_empty {
+                            stack.push((word, local));
+                        }
+                    }
+                    Event::End(_) => {
+                        stack.pop().unwrap();
+                    }
+                    Event::Text(e) if stack.last().is_some_and(|(w, n)| *w && n == b"t") => {
+                        if !text.is_empty() {
+                            text.push('|');
+                        }
+                        text.push_str(&e.xml_content(quick_xml::XmlVersion::Implicit1_0).unwrap());
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            if name == "/word/document.xml" {
+                body = text;
+            } else {
+                stories.push((name, text));
+            }
+        }
+        Graph {
+            parts,
+            stories,
+            sections,
+            relationships,
+            body,
+        }
+    }
+
+    #[derive(Clone)]
+    struct Expected {
+        count: usize,
+        body: &'static str,
+        stories: Vec<(&'static str, &'static str)>,
+        sections: Vec<Vec<(&'static str, &'static str, &'static str, &'static str)>>,
+        // Exact physical main relationship ids and relative targets, frozen before OLD.
+        relationships: Vec<(&'static str, &'static str, &'static str)>,
+        calls: Vec<&'static str>,
+        media: Option<bool>,
+    }
+    fn expected(
+        count: usize,
+        body: &'static str,
+        stories: &[(&'static str, &'static str)],
+        sections: &[&[(&'static str, &'static str, &'static str, &'static str)]],
+        relationships: &[(&'static str, &'static str, &'static str)],
+        calls: &[&'static str],
+    ) -> Expected {
+        Expected {
+            count,
+            body,
+            stories: stories.to_vec(),
+            sections: sections.iter().map(|s| s.to_vec()).collect(),
+            relationships: relationships.to_vec(),
+            calls: calls.to_vec(),
+            media: None,
+        }
+    }
+    #[derive(Default)]
+    struct Ledger {
+        failures: Vec<String>,
+        renders: usize,
+        media_records: usize,
+    }
+    fn render_case(
+        label: &str,
+        source: &Document,
+        route: &str,
+        data: serde_json::Value,
+        expected: Expected,
+        ledger: &mut Ledger,
+    ) {
+        ledger.renders += 1;
+        let mut candidate = source.clone_for_staging();
+        let before = candidate
+            .clone_for_staging()
+            .to_bytes()
+            .expect("admitted fixture saves before render");
+        let input_sha = Sha256::digest(&before)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        let input = package_of(before.clone());
+        // Constructor success and actual pre-render graph precede every semantic observation.
+        let input_graph = qualified_graph(&input);
+        println!("F341 INPUT {label} {route} sha256={input_sha} graph={input_graph:?}");
+        let mut calls = Vec::new();
+        let result = match route {
+            "v1" => candidate.render_template_versioned(&data, 1),
+            "legacy" => candidate.render_template(&data),
+            "formatter" => candidate.render_template_with_formatter(&data, &mut |context, _| {
+                calls.push(format!(
+                    "{:?}:{} {} #{}",
+                    context.location.story().kind(),
+                    context.location.story().part_name(),
+                    context.path,
+                    context.occurrence
+                ));
+                Ok(())
+            }),
+            _ => unreachable!(),
+        };
+        let count = match result {
+            Ok(count) => count,
+            Err(error) => {
+                let unchanged = candidate.to_bytes().unwrap() == before;
+                println!(
+                    "F341 RESULT {label} {route} Err({error:?}) unchanged={unchanged} calls={calls:?}"
+                );
+                assert!(unchanged, "failed render is atomic: {label} {route}");
+                assert!(
+                    calls.is_empty(),
+                    "failed render has no callbacks: {label} {route}"
+                );
+                ledger.failures.push(format!(
+                    "{label} {route}: actual Err({error:?}), expected Ok({})",
+                    expected.count
+                ));
+                if expected.media.is_some() {
+                    println!("F341 UNVISITED {label}-media dependent render failed");
+                }
+                return;
+            }
+        };
+        let bytes = candidate.to_bytes().expect("successful render saves");
+        let reopened = Document::from_bytes(&bytes).expect("successful output reopens");
+        let package = package_of(bytes);
+        let actual = qualified_graph(&package);
+        println!(
+            "F341 RESULT {label} {route} Ok({count}) reopened=true calls={calls:?} graph={actual:?}"
+        );
+        let mut expected_parts = [
+            "/docProps/app.xml",
+            "/docProps/core.xml",
+            "/word/document.xml",
+            "/word/fontTable.xml",
+            "/word/settings.xml",
+            "/word/styles.xml",
+            "/word/theme/theme1.xml",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        expected_parts.extend(expected.stories.iter().map(|(p, _)| p.to_string()));
+        if expected.media.is_some() {
+            expected_parts.push("/word/media/image1.png".to_owned());
+        }
+        expected_parts.sort();
+        let mut expected_stories = expected
+            .stories
+            .iter()
+            .map(|(p, t)| (p.to_string(), t.to_string()))
+            .collect::<Vec<_>>();
+        expected_stories.sort();
+        let expected_sections = expected
+            .sections
+            .iter()
+            .map(|section| {
+                section
+                    .iter()
+                    .map(|(e, k, id, p)| {
+                        (e.to_string(), k.to_string(), id.to_string(), p.to_string())
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut expected_rels = [
+            ("rId0", rel_types::STYLES, "styles.xml"),
+            ("rdocxFontTable", rel_types::FONT_TABLE, "fontTable.xml"),
+            ("rdocxSettings", rel_types::SETTINGS, "settings.xml"),
+            ("rdocxTheme", rel_types::THEME, "theme/theme1.xml"),
+        ]
+        .map(|(id, k, t)| (id.to_owned(), k.to_owned(), t.to_owned()))
+        .to_vec();
+        expected_rels.extend(expected.relationships.iter().map(|(id, k, t)| {
+            (
+                id.to_string(),
+                format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{k}"),
+                t.to_string(),
+            )
+        }));
+        expected_rels.sort();
+        let want = Graph {
+            parts: expected_parts,
+            stories: expected_stories,
+            sections: expected_sections,
+            relationships: expected_rels,
+            body: expected.body.to_owned(),
+        };
+        if actual != want || count != expected.count || calls != expected.calls {
+            ledger.failures.push(format!("{label} {route}: expected count={} calls={:?} graph={want:?}; actual count={count} calls={calls:?} graph={actual:?}",expected.count,expected.calls));
+        }
+        let expected_names = expected
+            .stories
+            .iter()
+            .map(|(p, _)| *p)
+            .collect::<BTreeSet<_>>();
+        // Removed stories lose their content-type override and private relationship part.
+        for name in input
+            .parts
+            .keys()
+            .filter(|p| p.starts_with("/word/header") || p.starts_with("/word/footer"))
+        {
+            let kept = expected_names.contains(name.as_str());
+            if package.content_types.overrides.contains_key(name) != kept {
+                ledger.failures.push(format!(
+                    "{label} {route}: content-type custody for {name}, expected present={kept}"
+                ));
+            }
+            if !kept && package.get_part_rels(name).is_some() {
+                ledger.failures.push(format!(
+                    "{label} {route}: removed story {name} retains private relationships"
+                ));
+            }
+        }
+        for name in &expected_names {
+            if !package.content_types.overrides.contains_key(*name) {
+                ledger.failures.push(format!(
+                    "{label} {route}: surviving story {name} has no override"
+                ));
+            }
+        }
+        // A second ordinary open remains callable. This is not a byte-normalization oracle.
+        assert!(
+            reopened.stories().is_ok(),
+            "rendered story inventory reopens"
+        );
+        if let Some(reachable) = expected.media {
+            ledger.media_records += 1;
+            let image = "/word/media/image1.png";
+            let media = actual
+                .parts
+                .iter()
+                .filter(|p| p.starts_with("/word/media/"))
+                .cloned()
+                .collect::<Vec<_>>();
+            let mut image_edges = Vec::new();
+            for owner in &actual.parts {
+                if let Some(rels) = package.get_part_rels(owner) {
+                    for r in &rels.items {
+                        if r.rel_type == rel_types::IMAGE
+                            && OpcPackage::resolve_rel_target(owner, &r.target) == image
+                        {
+                            image_edges.push((owner.clone(), r.id.clone(), r.target.clone()));
+                        }
+                    }
+                }
+            }
+            image_edges.sort();
+            println!(
+                "F341 MEDIA {label}-media parts={media:?} edges={image_edges:?} expected_reachable={reachable}"
+            );
+            if media != [image] || image_edges.len() != usize::from(reachable) {
+                ledger.failures.push(format!("{label}-media: expected image1 preserved, reachable={reachable}, actual {media:?} edges={image_edges:?}"));
+            }
+            assert_eq!(
+                package.get_part(image),
+                input.get_part(image),
+                "opened image payload is retained exactly"
+            );
+            if reachable {
+                assert_eq!(image_edges[0].0, "/word/header1-merge-1.xml");
+            }
+        }
+    }
+
+    let hdr = r#"<w:p><w:r><w:t xml:space="preserve">{{ title }} hdr</w:t></w:r></w:p>"#;
+    let plain = r#"<w:p><w:r><w:t>plain hdr</w:t></w:r></w:p>"#;
+    let none = serde_json::json!({"items":[],"title":"TITLE"});
+    let one = serde_json::json!({"items":["one"],"title":"TITLE"});
+    let two = serde_json::json!({"items":["one","two"],"title":"TITLE"});
+    let mut ledger = Ledger::default();
+    let mut run = |label: &str, source: &Document, route: &str, data, expect| {
+        render_case(label, source, route, data, expect, &mut ledger);
+    };
+    for which in ["header", "footer", "first", "even"] {
+        let source = loop_only(&tagged(which, hdr, plain_range));
+        let retained = if which == "header" {
+            vec![]
+        } else {
+            vec![("/word/header1.xml", "HDRSEED")]
+        };
+        let retained_rels = if which == "header" {
+            vec![]
+        } else {
+            vec![("rId1", "header", "header1.xml")]
+        };
+        for route in ["v1", "legacy", "formatter"] {
+            run(
+                &format!("O1-{which}-zero"),
+                &source,
+                route,
+                none.clone(),
+                expected(0, "body", &retained, &[&[]], &retained_rels, &[]),
+            );
+        }
+        let (stories, refs, rels) = match which {
+            "header" => (
+                vec![("/word/header1.xml", "TITLE hdr")],
+                vec![("headerReference", "default", "rId1", "/word/header1.xml")],
+                vec![("rId1", "header", "header1.xml")],
+            ),
+            "footer" => (
+                vec![
+                    ("/word/header1.xml", "HDRSEED"),
+                    ("/word/footer1.xml", "TITLE hdr"),
+                ],
+                vec![
+                    ("headerReference", "default", "rId1", "/word/header1.xml"),
+                    ("footerReference", "default", "rId2", "/word/footer1.xml"),
+                ],
+                vec![
+                    ("rId1", "header", "header1.xml"),
+                    ("rId2", "footer", "footer1.xml"),
+                ],
+            ),
+            _ => (
+                vec![
+                    ("/word/header1.xml", "HDRSEED"),
+                    ("/word/headerFirst1.xml", "TITLE hdr"),
+                ],
+                vec![
+                    ("headerReference", "default", "rId1", "/word/header1.xml"),
+                    (
+                        "headerReference",
+                        if which == "first" { "first" } else { "even" },
+                        "rId2",
+                        "/word/headerFirst1.xml",
+                    ),
+                ],
+                vec![
+                    ("rId1", "header", "header1.xml"),
+                    ("rId2", "header", "headerFirst1.xml"),
+                ],
+            ),
+        };
+        run(
+            &format!("O1-{which}-one"),
+            &source,
+            "v1",
+            one.clone(),
+            expected(2, "body|one", &stories, &[&refs, &[]], &rels, &[]),
+        );
+    }
+    let named = tagged("header", hdr, plain_range);
+    for route in ["v1", "formatter"] {
+        run(
+            "O1-final-names-header",
+            &named,
+            route,
+            none.clone(),
+            expected(
+                1,
+                "body",
+                &[("/word/header1.xml", "TITLE hdr")],
+                &[&[("headerReference", "default", "rId1", "/word/header1.xml")]],
+                &[("rId1", "header", "header1.xml")],
+                if route == "formatter" {
+                    &["Header:/word/header1.xml title #0"]
+                } else {
+                    &[]
+                },
+            ),
+        );
+    }
+    let condition = loop_only(&tagged("header", hdr, if_range));
+    for route in ["v1", "legacy", "formatter"] {
+        run(
+            "O2-false",
+            &condition,
+            route,
+            serde_json::json!({"show":false,"title":"TITLE"}),
+            expected(0, "body", &[], &[&[]], &[], &[]),
+        );
+    }
+    run(
+        "O2-true",
+        &condition,
+        "v1",
+        serde_json::json!({"show":true,"title":"TITLE"}),
+        expected(
+            1,
+            "body|shown",
+            &[("/word/header1.xml", "TITLE hdr")],
+            &[
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+                &[],
+            ],
+            &[("rId1", "header", "header1.xml")],
+            &[],
+        ),
+    );
+    let unnamed = drop_header_references(&named);
+    for route in ["v1", "legacy", "formatter"] {
+        run(
+            "O3-unnamed-tagged",
+            &unnamed,
+            route,
+            one.clone(),
+            expected(
+                1,
+                "body|one",
+                &[],
+                &[&[], &[]],
+                &[],
+                if route == "formatter" {
+                    &["Body:/word/document.xml item #0"]
+                } else {
+                    &[]
+                },
+            ),
+        );
+    }
+    let untagged = tagged("header", plain, plain_range);
+    run(
+        "U1-untagged-dropped",
+        &loop_only(&untagged),
+        "v1",
+        none.clone(),
+        expected(
+            0,
+            "body",
+            &[("/word/header1.xml", "plain hdr")],
+            &[&[]],
+            &[("rId1", "header", "header1.xml")],
+            &[],
+        ),
+    );
+    run(
+        "U3-untagged-never-named",
+        &drop_header_references(&untagged),
+        "v1",
+        one.clone(),
+        expected(
+            1,
+            "body|one",
+            &[("/word/header1.xml", "plain hdr")],
+            &[&[], &[]],
+            &[("rId1", "header", "header1.xml")],
+            &[],
+        ),
+    );
+    let blocks = r#"<w:p><w:r><w:t>{% if title %}</w:t></w:r></w:p><w:p><w:r><w:t>gated</w:t></w:r></w:p><w:p><w:r><w:t>{% endif %}</w:t></w:r></w:p>"#;
+    run(
+        "O5-block-only",
+        &loop_only(&tagged("header", blocks, plain_range)),
+        "v1",
+        none.clone(),
+        expected(0, "body", &[], &[&[]], &[], &[]),
+    );
+    let malformed = r#"<w:p><w:r><w:t xml:space="preserve">{{ title hdr</w:t></w:r></w:p>"#;
+    run(
+        "O6-malformed-unnamed",
+        &drop_header_references(&tagged("header", malformed, plain_range)),
+        "v1",
+        one.clone(),
+        expected(1, "body|one", &[], &[&[], &[]], &[], &[]),
+    );
+    // O4 keeps an independently related, final-section header while dropping the first.
+    let mut package = package_of(named.clone_for_staging().to_bytes().unwrap());
+    package.set_part(
+        "/word/header9.xml",
+        part(&package, "/word/header1.xml")
+            .replace("{{ title }} hdr", "final {{ title }}")
+            .into_bytes(),
+    );
+    package.content_types.add_override(
+        "/word/header9.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let mut relationships = package.get_part_rels("/word/document.xml").unwrap().clone();
+    let final_id = relationships.add(rel_types::HEADER, "header9.xml");
+    assert_eq!(final_id, "rId2", "frozen O4 fixture relationship");
+    package.set_part_rels("/word/document.xml", relationships);
+    let main = part(&package, "/word/document.xml");
+    let at = main.rfind("<w:headerReference").unwrap();
+    let end = at + main[at..].find("/>").unwrap() + 2;
+    package.set_part(
+        "/word/document.xml",
+        format!(
+            r#"{}<w:headerReference w:type="default" r:id="rId2"/>{}"#,
+            &main[..at],
+            &main[end..]
+        )
+        .into_bytes(),
+    );
+    let different = Document::from_bytes(&written(&package)).expect("O4 admitted before rendering");
+    for route in ["v1", "legacy", "formatter"] {
+        run(
+            "O4-different-final-header",
+            &different,
+            route,
+            none.clone(),
+            expected(
+                1,
+                "body",
+                &[("/word/header9.xml", "final TITLE")],
+                &[&[("headerReference", "default", "rId2", "/word/header9.xml")]],
+                &[("rId2", "header", "header9.xml")],
+                if route == "formatter" {
+                    &["Header:/word/header9.xml title #0"]
+                } else {
+                    &[]
+                },
+            ),
+        );
+    }
+    let picture = {
+        let mut source = Document::new();
+        let mut pixels = resvg::tiny_skia::Pixmap::new(2, 2).unwrap();
+        pixels.fill(resvg::tiny_skia::Color::from_rgba8(0, 0, 200, 255));
+        source.set_header_image(
+            &pixels.encode_png().unwrap(),
+            "drop.png",
+            Length::inches(1.0),
+            Length::inches(1.0),
+        );
+        let bytes = source.to_bytes().unwrap();
+        let bytes = edit_part(bytes, "/word/header1.xml", |xml| {
+            let at = xml.rfind("</w:p>").unwrap();
+            format!(
+                r#"{}<w:r><w:t xml:space="preserve"> {{{{ title }}}}</w:t></w:r>{}"#,
+                &xml[..at],
+                &xml[at..]
+            )
+        });
+        let admitted =
+            Document::from_bytes(&bytes).expect("O7 image admitted before template construction");
+        let main = part(&package_of(bytes), "/word/document.xml");
+        let start = main.rfind("<w:sectPr").unwrap();
+        let end = main.rfind("</w:sectPr>").unwrap() + "</w:sectPr>".len();
+        loop_only(&template(&admitted, &plain_range(&main[start..end])))
+    };
+    let mut picture_zero = expected(0, "body", &[], &[&[]], &[], &[]);
+    picture_zero.media = Some(false);
+    run(
+        "O7-picture-zero",
+        &picture,
+        "v1",
+        none.clone(),
+        picture_zero,
+    );
+    let mut picture_one = expected(
+        2,
+        "body|one",
+        &[("/word/header1-merge-1.xml", " TITLE")],
+        &[
+            &[(
+                "headerReference",
+                "default",
+                "rId1",
+                "/word/header1-merge-1.xml",
+            )],
+            &[],
+        ],
+        &[("rId1", "header", "header1-merge-1.xml")],
+        &[],
+    );
+    picture_one.media = Some(true);
+    run("O7-picture-one", &picture, "v1", one.clone(), picture_one);
+    let only_plain = loop_only(&untagged);
+    run(
+        "RL1-one-copy",
+        &only_plain,
+        "v1",
+        one.clone(),
+        expected(
+            1,
+            "body|one",
+            &[("/word/header1.xml", "plain hdr")],
+            &[
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+                &[],
+            ],
+            &[("rId1", "header", "header1.xml")],
+            &[],
+        ),
+    );
+    run(
+        "RL1-two-copies",
+        &only_plain,
+        "v1",
+        two.clone(),
+        expected(
+            2,
+            "body|one|two",
+            &[("/word/header1.xml", "plain hdr")],
+            &[
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+                &[("headerReference", "default", "rId2", "/word/header1.xml")],
+                &[],
+            ],
+            &[
+                ("rId1", "header", "header1.xml"),
+                ("rId2", "header", "header1.xml"),
+            ],
+            &[],
+        ),
+    );
+    let footer = loop_only(&tagged("footer", hdr, plain_range));
+    for route in ["v1", "legacy", "formatter"] {
+        run(
+            "RL2-header-footer-two",
+            &footer,
+            route,
+            two.clone(),
+            expected(
+                3,
+                "body|one|two",
+                &[
+                    ("/word/header1.xml", "HDRSEED"),
+                    ("/word/footer1.xml", "TITLE hdr"),
+                ],
+                &[
+                    &[
+                        ("headerReference", "default", "rId1", "/word/header1.xml"),
+                        ("footerReference", "default", "rId2", "/word/footer1.xml"),
+                    ],
+                    &[
+                        ("headerReference", "default", "rId3", "/word/header1.xml"),
+                        ("footerReference", "default", "rId4", "/word/footer1.xml"),
+                    ],
+                    &[],
+                ],
+                &[
+                    ("rId1", "header", "header1.xml"),
+                    ("rId2", "footer", "footer1.xml"),
+                    ("rId3", "header", "header1.xml"),
+                    ("rId4", "footer", "footer1.xml"),
+                ],
+                if route == "formatter" {
+                    &[
+                        "Body:/word/document.xml item #0",
+                        "Body:/word/document.xml item #1",
+                        "Footer:/word/footer1.xml title #2",
+                    ]
+                } else {
+                    &[]
+                },
+            ),
+        );
+    }
+    run(
+        "RL3-final-also-names",
+        &untagged,
+        "v1",
+        two.clone(),
+        expected(
+            2,
+            "body|one|two",
+            &[("/word/header1.xml", "plain hdr")],
+            &[
+                &[("headerReference", "default", "rId2", "/word/header1.xml")],
+                &[("headerReference", "default", "rId3", "/word/header1.xml")],
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+            ],
+            &[
+                ("rId1", "header", "header1.xml"),
+                ("rId2", "header", "header1.xml"),
+                ("rId3", "header", "header1.xml"),
+            ],
+            &[],
+        ),
+    );
+    let no_range = tagged("header", hdr, |sect| {
+        format!(
+            "<w:p><w:r><w:t>body {{{{ title }}}}</w:t></w:r></w:p><w:p><w:pPr>{sect}</w:pPr></w:p>"
+        )
+    });
+    let mut package = package_of(no_range.clone_for_staging().to_bytes().unwrap());
+    let mut relationships = package.get_part_rels("/word/document.xml").unwrap().clone();
+    assert_eq!(relationships.add(rel_types::HEADER, "header1.xml"), "rId2");
+    package.set_part_rels("/word/document.xml", relationships);
+    let duplicate =
+        Document::from_bytes(&written(&package)).expect("RL4 admitted duplicate relationship");
+    run(
+        "RL4-no-range-duplicate",
+        &duplicate,
+        "v1",
+        one.clone(),
+        expected(
+            2,
+            "body TITLE",
+            &[("/word/header1.xml", "TITLE hdr")],
+            &[
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+            ],
+            &[("rId1", "header", "header1.xml")],
+            &[],
+        ),
+    );
+    let mut package = package_of(untagged.clone_for_staging().to_bytes().unwrap());
+    package.set_part(
+        "/word/header9.xml",
+        part(&package, "/word/header1.xml")
+            .replace("plain hdr", "spare hdr")
+            .into_bytes(),
+    );
+    package.content_types.add_override(
+        "/word/header9.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let mut relationships = package.get_part_rels("/word/document.xml").unwrap().clone();
+    assert_eq!(relationships.add(rel_types::HEADER, "header9.xml"), "rId2");
+    package.set_part_rels("/word/document.xml", relationships);
+    let spare =
+        Document::from_bytes(&written(&package)).expect("RL5 admitted independent untagged orphan");
+    run(
+        "RL5-untagged-spare",
+        &spare,
+        "v1",
+        two,
+        expected(
+            2,
+            "body|one|two",
+            &[
+                ("/word/header1.xml", "plain hdr"),
+                ("/word/header9.xml", "spare hdr"),
+            ],
+            &[
+                &[("headerReference", "default", "rId3", "/word/header1.xml")],
+                &[("headerReference", "default", "rId4", "/word/header1.xml")],
+                &[("headerReference", "default", "rId1", "/word/header1.xml")],
+            ],
+            &[
+                ("rId1", "header", "header1.xml"),
+                ("rId2", "header", "header9.xml"),
+                ("rId3", "header", "header1.xml"),
+                ("rId4", "header", "header1.xml"),
+            ],
+            &[],
+        ),
+    );
+    println!(
+        "F341 LEDGER render_results={}/42 media_observations={}/2 mismatches={}",
+        ledger.renders,
+        ledger.media_records,
+        ledger.failures.len()
+    );
+    for failure in &ledger.failures {
+        println!("F341 MISMATCH {failure}");
+    }
+    assert_eq!(ledger.renders, 42, "all independent render legs executed");
+    assert!(
+        ledger.failures.is_empty(),
+        "F341 semantic contract mismatches: {}",
+        ledger.failures.len()
+    );
+    assert_eq!(
+        ledger.media_records, 2,
+        "both dependent media observations reached"
+    );
+    println!("F341 COMPLETE 42 render legs + 2 media observations = 44 asserted records");
 }
