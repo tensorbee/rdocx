@@ -1,12 +1,12 @@
 # F-X341, Render templates whose range or condition drops the only section naming a header
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X329
 **Test gate**: regression
 
-Draft revision 2 of 2026-11-14, continued under `/design F-X341 --draft` for the INT. It folds in the INT's ruling on revision 1: the unused section relationship a single-copy range leaves behind is a finding of this sprint, so this story removes it. Revision 1 is kept as `DESIGN/F-X341-design.rev1.md` (sha256 9bbd0af2), and the INT adopted its Q-F341-1 to Q-F341-4 as recommended. The completed Codex continuation is appended privately as `CONT/`, meaning `DESIGN/codex-r2/`, with original evidence preserved. No canonical write, approval or implementation is performed by this designer. The story is `docs/hld/14-development-backlog.md:9660-9668`, under Q-S961-INT-52, from the F-X329 microscope pass 3 outside findings O1, O2 and O3. `DESIGN/` is `~/rdocx-temp-custody-20261112/s961-f341-design-1/`, `DESIGN/r2/` holds the revision 2 runs, `W329/` is the F-X329 worker's custody folder `~/rdocx-temp-custody-20261112/s961-f329-impl-1/`, read only, and `K/` is `~/rdocx-temp-custody-20261112/s961-f331-f333-design-1/`, the F-X331 and F-X333 runs, read only.
+Revision 3 dependency reconciliation of 2026-11-28 is adopted after independent full contract pass3 and Root approval. Status is approved, with actual claim, implementation and acceptance still required. The historical revision 2 of 2026-11-14 continued under `/design F-X341 --draft` for the INT. It folds in the INT's ruling on revision 1: the unused section relationship a single-copy range leaves behind is a finding of this sprint, so this story removes it. Revision 1 is kept as `DESIGN/F-X341-design.rev1.md` (sha256 9bbd0af2), and the INT adopted its Q-F341-1 to Q-F341-4 as recommended. The completed Codex continuation is appended privately as `CONT/`, meaning `DESIGN/codex-r2/`, with original evidence preserved. No canonical write, approval or implementation is performed by this designer. The story is `docs/hld/14-development-backlog.md:9660-9668`, under Q-S961-INT-52, from the F-X329 microscope pass 3 outside findings O1, O2 and O3. `DESIGN/` is `~/rdocx-temp-custody-20261112/s961-f341-design-1/`, `DESIGN/r2/` holds the revision 2 runs, `W329/` is the F-X329 worker's custody folder `~/rdocx-temp-custody-20261112/s961-f329-impl-1/`, read only, and `K/` is `~/rdocx-temp-custody-20261112/s961-f331-f333-design-1/`, the F-X331 and F-X333 runs, read only.
 
 | Finding | Where answered | How |
 |---|---|---|
@@ -147,7 +147,9 @@ Patch-level behavior repair with no public signature changes. Templates that ref
 
 ## Dependency readiness
 
-F-X329 is integrated at 615790ca and checkpointed at 9eeeec64. This story builds on its removal helper and copied-story skip. F-X331, then F-X353, then F-X333 land before this consumer. F-X331 has an approved provider contract, with its actual local implementation gate and final riders distinct. F-X333 revision 4 is a rejected candidate, not an approved or implemented provider: D2 is entity-spelled complex instruction credit disagreeing with importer events, and D3 is a switch inside a quoted tooltip being treated as active. F-X353 owns that repair (`.claude/reviews/F-X333-design-contract-pass-4.md:44`, `:81`). Both F-X341 scripts apply to the historical composed revision 4 prototypes and their bounded probe observations remain identified as such. Approval requires all provider contracts approved. Implementation requires actual integrated completion, ancestry and a fresh content re-pin. Neither passing F-X341 legs nor a passing candidate regression closes D2 or D3, or qualifies the future provider. A11 names exactly four relationship re-pins and the remaining composition debt.
+F-X329 is the formal dependency and is integrated at 615790ca. F-X331's first-copy behavior is also actual current integration context, with product commit71b2cb7d and LOCAL checkpoint891151da. Both are ancestors of inspected canonical f23efab2eb1dfe826998661adba205e37469576e. The current three F341 mechanisms consume existing Native template and package callables, not an unavailable F353 or F333 method, signature or credit operand. Their historical proposed ordering was a composition schedule, not a missing callable needed to implement these three rules. Revision 3 corrects that readiness classification after independent review, without changing the formal dependency header or completing any provider.
+
+F353 and F333 remain unfinished. The rejected F333 revision 4 candidate remains rejected, including its D2/D3 findings. Historical prototype application and equal regression outcomes do not approve or implement that provider. F341 must preserve the current actual refusal/error behavior outside its own orphan/relationship domain. Its current scoped gate uses real integrated F329/F331 and fresh content pins. A11's future F331/F333 and F339 composition remains mandatory before claiming that composition or final sprint acceptance. This is not a provider-gate waiver or a claim that their work is unnecessary. Detailed current callability and retained obligations are specified in the revision 3 section below.
 
 ## Acceptance criteria
 
@@ -207,7 +209,7 @@ On the historical `comp` candidate over F-X331 revision 4 and rejected F-X333 re
 
 ## Test plan
 
-Add one top-level `#[test]` beside F-X329's existing test in `crates/rdocx/tests/integration_test.rs`, with no new file or binary. `template_ranges_and_conditions_that_drop_a_header_render` carries A1 to A9 and A12 using the probe helpers, and pins each outcome, part list, section references, relationship list and reopen. Compare expected rows with `DESIGN/r2/logs/fix-probe.log`. Observe RED on the integrated F-X331 and F-X333 provider tree before implementation.
+Add one top-level `#[test]` beside F-X329's existing test in `crates/rdocx/tests/integration_test.rs`, with no new file or binary. `template_ranges_and_conditions_that_drop_a_header_render` carries A1 to A9 and A12 using the probe helpers, and pins each outcome, part list, section references, relationship list and reopen. Compare expected rows with `DESIGN/r2/logs/fix-probe.log`. Observe genuine RED on the actual current integrated F329/F331 tree before implementation. Preserve every A1 to A12 criterion and all 44 shapes. Future F333 composition remains the separate mandatory A11/final-union obligation, not a substituted current provider execution.
 
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
@@ -244,7 +246,7 @@ The test gate is regression. Broad design observations do not replace the final 
 
 ## Implementation checklist
 
-- [ ] Re-pin by content to the actual F-X331, F-X353 and F-X333 integration commits, confirm ancestry and rerun the affected probe RED on them.
+- [ ] After independent review and draft approval, re-pin actual integrated F329/F331 by content and ancestry, prepare the full 44-shape existing integration carrier and observe genuine current RED. Retain future F353/F333/F339 composition under A11 and final acceptance without pretending those providers are done.
 - [ ] Generalise the publication skip (Approach 1).
 - [ ] Add `holds_template_syntax`, `Document::unnamed_template_story_programs` and the unnamed pass (Approach 2), update the removal doc comment.
 - [ ] Retire unreferenced relationships only when a referenced relationship still reaches the same story part (Approach 3).
@@ -304,3 +306,43 @@ The actual one-test Rust runner exits 0 for M1 to M5, but their observed outputs
 The original template is then restored. A new actual fixed probe exits 0 with all 44 records equal to its pre-mutation baseline, and the full 4959-input manifest matches again. No candidate correction was required. `CONT/comp-mutant-logs/SUMMARY.json` records all actual counts and the final restore. The source-writing slot is handed back to the INT before prose/custody completion.
 
 This completes the interrupted design evidence requested by the handover. The plan remains an unapproved candidate. F-X331, F-X353 and F-X333 provider approval, actual integration/ancestry, fresh claim-Base composition and the named final binding/oracle union remain due. The rejected F-X333 revision 4 candidate remains rejected, and none of these successful F-X341 observations repairs D2, D3 or any open F-X353 provider invariant.
+
+
+## Revision 3, current-source dependency causality, 2026-11-28
+
+This is the approved design readiness revision, not a source patch, an actual test result or a dependency completion. Earlier continuation statements that F331, F353 and F333 must all land before F341 are preserved as historical scheduling statements and superseded prospectively only by independently adopted revision 3. All A1 to A12, 44 shapes, seven named fault policies, HLD impact and final riders are retained. No smaller T0-only story shadows or drops the rest of F341.
+
+### Current callable closure
+
+Inspected canonical f23efab2eb1dfe826998661adba205e37469576e. Current Native template.rs is c7f44c27849190f0c1eb5774b01c2fc246eed43030f09e8fbfb8ec370f532509, document.rs is eeded92c512b3d46e8a83be80053fe09b310d21eb3693b4d351ed5c696dafa3c, field.rs is 18dbb9201e2f4c4edaa155dee64a9a32cc3db5d4a94a697e8a493011548f5491 and the existing integration entrypoint is cc3c5c90d367ce8c187e6b04de6c87faa8df515ac7eb55b3fcaee49979977adb. These are inspection pins, not a future claim Base. Re-pin after any intervening source integration.
+
+| F341 mechanism | Actual current callables and operands | Provider causality |
+|---|---|---|
+| Skip vanished header/footer publication | template.rs:3035 tests copied_stories, :3050 calls canonical_root_base, whose actual program inventory and owner matching are at :2444. Widen only the header/footer vanished-inventory condition, preserving other owner errors and existing publication frames | No F333/F353 API. It consumes the current candidate, actual story identity and current inventory already used by F329 |
+| Remove every unnamed tagged header/footer | template.rs:3232 has the actual existing copy-based removal list. document.rs:20657 prepares ordinary StorySource programs through the existing parser, :35992 resolves current related story bytes and :56147 removes an unnamed story with relationship/identifier/content-type retirement | The new discovery helper remains inside document.rs and uses actual package relationships plus the existing ordinary preparer. It neither enrolls an owner for scoped execution nor obtains additional copy credit |
+| Retire redundant unreferenced relationships | document.rs:56641 collects references from paragraph sections and the final body section. document.rs:57012 resolves actual internal header/footer targets. The existing :56147 removal helper shows actual identifier retirement and target resolution | Cleanup uses actual expanded references and same-target membership. It does not invoke the Field-copy importer or require a proposed credit-provider operand |
+
+The extra ordinary orphan scan is real work: inspect each distinct unnamed related part once, prepare its actual owner/program inventory and inspect grammar recursively. It creates temporary collections and may copy program ranges through the existing ordinary preparer. It does not grant Source work, invent a source companion, change the scoped parser, replay a template owner, add a quota or certify a future credit provider. Preserve Q-F341-3: preparation failure retains that part unchanged, while successfully prepared malformed template syntax counts as syntax for removal. Do not extend this fallback to errors from earlier required rendering or package preparation.
+
+Keep the current actual reader, operation, error and callback order for surviving owners. Only a header/footer absent from the real expanded inventory is skipped. Body, cell, note and text-box owner disappearance retains its error. Discovery/removal remains staged on the candidate, after expansion and before final prepare/reopen/commit at template.rs:3253. A9 continues to preserve input image parts under the existing helper policy. Relationship retirement never removes a referenced relationship or the sole unreferenced relationship to a different untagged part.
+
+### Current evidence and regression carrier
+
+The F378 worker's separately retained B-note attempt841ac727 records a real public zero-item legacy render failure with the exact vanished-owner message. Its source/graph and full32 result remain F378-owned evidence, not current canonical RED or F341 acceptance. It corroborates the same O1 domain, without supplying a source patch or closing F378. Preserve its failed input and do not replace it with a final-section-survival control.
+
+Implement the whole F341 regression in the existing integration_test.rs beside template_range_copies_get_their_own_header_and_references at current line36442. Use normal admitted packages and actual public legacy/versioned/formatter methods. Retain all 44 shapes and A1 to A12 with independent literal counts, callback locations/order, physical qualified section references, part/relationship inventories and reopen. The historical probe is fixture documentation, not an executable substitute or current oracle. Public OLD admission must precede semantic RED. A constructor refusal, compiler failure or aggregate catch-and-report exit cannot establish the intended failure.
+
+Capture the current existing F329 control vector before any repair. Preserve its genuine current refusals outside F341 and all content/owner/Field assertions. Re-pin only relationship lists that actually change under A12, using the four historical A11 rows as a bounded review list rather than forcing stale expected values into current tests. Retain the future affected F331/F333 and F339 composition requirement until their actual approved implementations are integrated. A future provider change must rerun only the newly affected composition, not relabel historical candidates as actual providers.
+
+The current implementation gate remains regression plus scoped verification and a clean independent microscope. Require meaningful M1 to M7 semantic sensitivity and exact restoration on current code. Actual claim and source ownership must precede implementation. Current RED, source changes and scoped checks remain unperformed by this design revision. No code is prepared by this revision.
+
+### Preserved final obligations and review disposition
+
+No criterion is waived or split away. Final integrated workspace, installed Python, applicable Word/schema, deterministic seven-sample/49-entry hash qualification, F333/F339 composition, actual HLD reconciliation, SemVer and sprint verification remain due. Historical equal failures, successful candidate runs and current static callability are separately labeled. Baselines must not be rerecorded to hide this behavior change. Every intentional delta remains a separately labeled and reviewed behavior commit.
+
+The proposed readiness result is that unavailable F353/F333 implementation is not a callable prerequisite for the three bounded F341 mechanisms on current integrated F329/F331. This is an amendment requiring a different independent reviewer, not author self-approval. If that reviewer identifies an actual missing consumer operand or a required current shape that cannot be admitted without those providers, retain the specific blocker and return this whole contract to design. Do not delete the shape or invent a LOCAL exception to proceed.
+
+
+## INT approval of revision 3
+
+Root adopts independent full current contract pass3, SHA9e468951f37c9730f570242e03f97325dc2230cd5b6cc1f31e840e8951a1c36e, with zero defects, smells and nitpicks. All current cleanup callables exist against integrated F329/F331. Their actual ancestry is verified, no F353/F333 callable prerequisite is invented and all future composition remains required. The whole343-line reviewed draft and unchanged A1-A12/44-shape contract are approved under the standing INT ruling. Historical candidate/prototype successes and their rejected-provider limits remain historical. No new runtime, provider completion, Source allowance or final acceptance follows. Proceed only through normal claim, current admitted OLD RED, bounded implementation, M1-M7 restoration, HLD/scoped checks, actual independent microscope and reviewed preparation.
