@@ -268,7 +268,7 @@ Expected unchanged. The49 recorded entries are immutable under the standing ruli
 - [x] Update all five approved HLD files and reconcile current implementation intent before local verification.
 - [x] Complete independent working microscope passes through pass4 and scoped format/strict lint, preserving failed epochs and lint-only applicability.
 - [x] Preserve named original/native/installed/full/final obligations without claiming their acceptance.
-- [ ] Root integrates the reviewed source and performs the integrated metadata/status checkpoint.
+- [x] Root integrates the reviewed source and performs the integrated metadata/status checkpoint.
 - [ ] Final acceptance qualifies original contributor and native deletion, repaired Word/SDK, installed Python/CLI, original F287 controls and final hash/resource/compatibility/CI union.
 
 ## Open questions
@@ -276,7 +276,7 @@ Expected unchanged. The49 recorded entries are immutable under the standing ruli
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and provenance |
 |---|---|---|---|
 | Q-S961-INT-143 | F-X391 A1-A12, especially A3/A5 | Recommend the concrete M/N grammar, separate ephemeral ordinary proof, unchanged partial behavior, shared original-coordinate removal publication and actual-ordinary-removal-only part retention. Root Native1 insertion is a qualified finite premise. Original contributor and native deletion remain separate final evidence. | ANSWERED by Root under the standing recommendation ruling after full independent pass1 fc69921a and exact Q226 correction review. The bounded M/N grammar, shared removal batch and actual-removal-only retention are approved. Original-contributor, native deletion and all final evidence stay pending. No new Q allocated. |
-| Q-S961-INT-1252 | F-X391 preservation controls | Require the exact sixteen unsafe near-twin cases to retain their independently observed Ok2 result. Preserve refusal diagnostics and atomicity capture, but classify any refusal as failure. Leave genuine later-header refusal and product code unchanged. | ADOPTED by INT under the standing ruling after cumulative working microscope pass1 d33a28c5. This corrects the test oracle. Current recorded product outcomes remain successful. Successor qualification and clean review remain pending. |
+| Q-S961-INT-1252 | F-X391 preservation controls | Require the exact sixteen unsafe near-twin cases to retain their independently observed Ok2 result. Preserve refusal diagnostics and atomicity capture, but classify any refusal as failure. Leave genuine later-header refusal and product code unchanged. | ADOPTED by INT under the standing ruling after cumulative working microscope pass1 d33a28c5. This corrects the test oracle. Current recorded product outcomes remain successful. Corrected GOOD runtime and independent clean review qualify this local oracle correction. Named final acceptance remains pending. |
 | Q-S961-INT-1254 | F-X391 T4 physical selection | Add a genuine multi-revision note selector control that selects reference100 and content102 while leaving mark101 pending. Require the actual owner, pending revision, physical count and payload to follow the immediate partial input. Requalify the same all-to-any fault and restored GOOD. | ADOPTED by INT after independent fault57 review0d2acf59. The singleton selector suite let M03 survive. This is a test discriminator gap, with no current product defect inferred. Keep nine qualified product detections and separate M11 harness sensitivity. |
 | Q-S961-INT-1255 | F-X391 test source | Correct the assignment spacing diagnosed by strict lint. | ADOPTED after actual scoped static1 failure, no semantic behavior change. |
 | Q-S961-INT-1256 | F-X391 revision occurrence type | Name the existing concrete occurrence-vector type in the existing module, preserving its actual contents and consumers. | ADOPTED after actual scoped static1 type-complexity diagnostic, no public API or new module. |
@@ -284,7 +284,7 @@ Expected unchanged. The49 recorded entries are immutable under the standing ruli
 
 No unresolved question is treated as approved by the user's standing recommendation rule. Root may adopt a concrete recommendation without asking the absent user, but cannot replace missing source/native facts with assumed evidence. Q28, Q29 and Q-S961-02 remain independently answered with their existing narrow scope. Q28's native positive remains unobserved, not passed.
 
-## Current implementation checkpoint
+## Historical first implementation checkpoint
 
 Claimed Base970c4d4e6de524191af0191af0ee66369a282961 contains integrated F385 source/analysis policies. Independent OLD-native2 report93e42dde and Root canonical91744d3c adopt six genuine removing-choice regressions with all28 premises complete, six retaining choices and sixteen unsafe controls GREEN. Source1/Q1242 oracle and actual first compile/Q1243 diagnostic failures remain preserved, not relabeled.
 
@@ -324,3 +324,9 @@ Actual evidence is retained in the existing worker scratch packets. OLD native2 
 Working passes1-4 and the incremental lint applicability apply to final source. Scoped static1 format passes and strict lint fails with three retained diagnostics. Lint-only Source9 preserves behavior, and actual scoped static2 format and strict changed-crate lint both pass. No functional replay occurs merely for syntax or plan-row reconciliation. Final cheap prose and generated-adapter checks apply to final metadata.
 
 Hash harness remains deferred to the integrated final gate, expected unchanged. No49 entry is rerecorded. Original contributor/native deletion, repaired Word/SDK, installed Python/CLI and held/fresh projections, original F287 gates, complete workspace/installed tests, deterministic rendering/hash, seven source-bound samples/resource waits, SemVer/publication/WASM/no-default-features and CI/three-host final riders remain pending according to the governing plan. Reduced structural fixtures and local Native results do not supply those final authorities.
+
+## Local integration checkpoint
+
+Root integrated the exact reviewed worker source at e452d879 and consumed the preserved handoff at095db14f. The first integration retained the staged handoff after Git refused its removal. The normal followup consumes it without forced Git or history rewriting. All seventeen feature and review files matched the worker before consumption, with no semantic merge conflict.
+
+After reviewed status was recorded, the prescribed policy suite passed256 tests with2 skipped in74.958seconds. The custody archive966c4228 preserves1270 authenticated members and the actual retained artifact. Root normally removed the clean worker and its exact dedicated temporary target, accounting for7205937152 bytes by the prior du inventory. The worker branch remains. Final native, installed, hash, resource, compatibility and hosted acceptance is still pending. The plan remains approved and delivery ledgers are unchanged.
