@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 428 | 344 | 52 | 28 |
-| **Total** | 759 | 626 | 52 | 77 |
+| X, Cross-cutting | 428 | 345 | 51 | 28 |
+| **Total** | 759 | 627 | 51 | 77 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -983,7 +983,7 @@ HLD14 contract before adopting contributor changes.
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | in-progress |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.1 | L | pending |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | in-progress |
-| F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | in-progress |
+| F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | done |
 | F-X387 | Track supported run formatting changes within protected owners | S96.1 | L | pending |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | done |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | done |
@@ -8054,3 +8054,18 @@ INT adopts bounded ordinary classification and repair through the normal design 
 Register separate S96.1 F-X403 from independent getter-contract report808820e9f689efc1586e34b9db599727029959cae3e797e55c67a4e99ef64172. Actual F392 Native open succeeds on the immutable Word output, then the new test expects inserted B text from the pending footnotes getter and fails. The existing getter walks direct lower paragraph runs, while B text remains inside a paragraph-level insertion. Existing regression51561 explicitly distinguishes the empty pending public getter from retained B XML. This is one verification-oracle defect and no established product defect. Listing and both resolution branches remain unvisited in that attempt.
 
 INT adopts only the pending before_notes expectation correction: retain normal1 with exact A text and normal2 with empty text. Preserve exact current IDs1/2, immutable input980b3b69, literal full B source XML and actual B/current-reference binding. Keep all post-Accept full B, post-Reject B absence, exact physical graphs, required Ok(4), zero revisions, atomicity limits and save/reopen assertions unchanged. Do not turn an Err or an empty getter into proof of successful resolution or missing definition. F403 is S, regression, no formal dependency, pending design and unclaimed. No product/API/Source/selection change is selected. Preserve the failed test epoch and all F392/Q144 final debt. Next F-ID is F-X404 and next Q is1303.
+
+
+### F-X402 and F-X341 local integration checkpoint, 2026-11-28
+
+F402 is integrated at2c167fab57aab155eb017dae4df04bcbca4d60b9. Its complete20-positive/two-negative cloned-run test, scoped strict/static checks and independent working review51f30a97 pass. The correction is limited to the independent lexical destination oracle and retained namespace-carrier diagnostic controls, with no shipping behavior change. F341 is integrated atbac288b96dca1f793d59a54e23a190671388f69f. Its42-render/two-media regression, seven meaningful sensitivity sets22/25/12/1/1/10/1, exact restored44-record GREEN, scoped strict/static gates and independent working review3e993eed pass. Its three cleanup mechanisms preserve untagged parts, referenced links and input images. The two disjoint HLD04 paragraphs compose without a semantic conflict.
+
+Both handoffs are validated and consumed, and both run records are reviewed while shared delivery rows remain in-progress pending final acceptance. Their post-integration policy suites each pass256 tests with2 skipped. Complete deciding evidence was archived and every member independently read back before clean worktree/unused-target retirement. F402 custody archiveadb132d1 has108 members, F341 archive90f9d63f has7354. Both worker branches remain. Removed worker/target allocations measured13518376960 bytes with du, without claiming an exact physical free-space change. Two small out-of-scope author files remain untouched after automatic approval review rejected their deletion.
+
+F329 retains its sole known Q865 digest mismatch, expected13b1e535 versus actual9e78bd05, owned by unfinished F355. No hash baseline was re-recorded. F353/F333/F339 composition, installed consumers, Word/schema, full deterministic49 hash gate and final integrated review remain pending. No final delivery ledger, push, main merge, tag or release occurred.
+
+### F-X386 genuine LOCAL provider-prefix completion, 2026-11-28
+
+Root adopts the approved LOCAL checkpoint after actual F402 integration, passing affected policy, verified custody and current source/caller applicability. Normal assessment8b276cda and companion526d2743 retain the original Native25, Python27 per interpreter, CLI and15 sensitivity observations as historical epochs. Thirty-seven of38 bounded provider/helper/consumer functions are exact to the integrated F386 source. The remaining paired replacement preserves both property-source operands through its independently reviewed transport changes. Four genuine current F386 focused controls pass, and F402's independently reviewed complete20-positive/two-negative body closes the original incomplete-oracle clone failure without changing shipping behavior. All four assessed provider/consumer source files remain exact after the unrelated F341 template cleanup integration.
+
+Set existing F386 execution/run state to done/completed and clear its owner only to satisfy the genuine LOCAL formal edge. Its plan remains approved, its sourcec408eebe remains an ancestor of future consumer Bases, and all named final riders remain due. No AS_BUILT or SPRINT_TRACKER entry is written here. This does not approve F387's blocked destination contract or make its actual failed characterization green. F387 still needs its own contract closure, approval, claim and implementation.
