@@ -16812,3 +16812,35 @@ INT adopts correcting all three explicit italic expectations to the established4
 Register this actual F357 metadata defect from the same independent review. begin_property at styles.rs:1465 passes itemNone to assigned:951. Assignment matching at987 ignores occurrence and retires descendants at994 for the same family/slot/parent/item. The new conditional reader at3130 supplies vector length only as occurrence. A later unknown region therefore replaces the earlier known region's StyleProperty25 frame, violating vector ownership. Actual five-family geometry/copy checks pass, but full unchanged-unit qualification subsequently returns false at8911, consistent with retired known rows.
 
 INT adopts preserving the actual distinct vector item in both the new mandatory conditional reader and retained equality-reader frames. Keep ordinary scalar/property LAST assignment behavior unchanged. Use the existing shared observation machinery with explicit item identity, no second semantic ledger or QName allowlist. Add known-before-unknown, unknown-before-known and multiple-known region controls, with independent actual item/parent/geometry and full-unit qualification. Retain unknown/opaque exclusion, copy parity and duplicate-attempt refusal. Source changes stay within the existing lease, with B1 disabled. Qualify the affected retained-default/conditional controls and generated-conditional control after a fresh lower LIB. Source-view constructor controls may retain exact applicability only if unchanged. Independent changed-component review and all full165/23/scoped/final gates remain due. Next unused finding is Q-S961-INT-1234. No formal status change.
+
+### Q-S961-INT-1234, Express the test pattern check with matches
+
+Register this S96.1 lint finding under F-X385 from scoped-static1 runtime19 manifest49accede. FMT passes, strict rdocx Clippy exits101, and dependent binding Clippy is unvisited. Source240 guards remain exact. comparison.rs:38938 triggers match_like_matches_macro. INT adopts the equivalent matches expression, retaining exact pattern/guard/truth and fixture behavior. No suppression or production change.
+
+### Q-S961-INT-1235, Initialize the test snapshot role directly
+
+Register the same field_reassign_with_default invariant at comparison.rs:40163-40164 and40929-40930. INT adopts struct initialization for the initial role on each default snapshot. Preserve the genuine first-role read, subsequent role change and second-role read in their existing order. Do not remove the second observation or change source/model operands. Retain assertions, no suppression or production change.
+
+### Q-S961-INT-1236, Remove unnecessary mutable publication arguments in tests
+
+Register unnecessary_mut_passed at comparison.rs:40466 and40478. INT adopts immutable argument borrows for the existing read-only publication parameters, removing only truly unused mut bindings if needed. Preserve actual models, source/selection inputs and the real projector's required mutable operands. No output, permission or behavior change.
+
+### Q-S961-INT-1237, Collapse the equivalent nested test condition
+
+Register collapsible_if at comparison.rs:41644. INT adopts the equivalent combined short-circuit condition, retaining evaluation order, predicates, assertions and case coverage. Source/test-only mechanical corrections must preserve productiona65d0ed5 and applicability to clean full microscope4. Reseal and rerun affected strict changed-crate lint, then previously unvisited binding lint, with actual failed evidence retained. No whole suite or ordinary body replay solely for equivalent lint syntax. Next unused finding is Q-S961-INT-1238. No formal status change.
+
+### Q-S961-INT-1238, Bind the scoped lint runner to its actual environment request
+
+Register this S96.1 execution bookkeeping finding under F-X385. Scoped-static2 references REQUEST.json in the lint-only source13 packet, which intentionally does not contain that file. It exits before target access or any child, preserving runtime2 manifest42e17015 and zero waited children. No current POST, lint or product credit follows.
+
+INT adopts reusing the authenticated immutable source12 request only for unchanged environment/target fields actually read, with current source13/CPP6a205d33, all240 paths and actual lint command/configuration independently bound. No stale selectors, CPP or commands may be imported. Corrected scoped-static3 now actually waits FMT and strict rdocx/rdocx-py Clippy zero with exact240 guards and pinned Python3.12.13. Runtime27 manifest081d8731 preserves this actual success. Prior strict test-warning and zero-child failures remain separate. No installed/workspace/testbinary or mutation credit is claimed. Next unused finding is Q-S961-INT-1239. No formal status change.
+
+### Q-S961-INT-1239, Borrow the existing emitted binding snapshot without a new vector
+
+Register this S96.1 allocation/source-scope finding under F-X357. Actual namespace facts are already decoded by required text::emitted_binding_scope, but collecting genuine_bindings_for solely for the new numeric metadata creates another infallible Vec. Existing text.rs:594 namespace_for_parts walks that captured frame without allocation and already has a real internal consumer at30868. Its private visibility prevents the numeric hook from borrowing the existing facts directly. The author correctly has not edited text.rs outside the current nine-file lease.
+
+INT selects only pub(crate) visibility on this existing method, body unchanged, with an explicitly caller-captured existing EmittedBindingSnapshot borrowed by the numeric observer. Exact prefix lookup uses namespace_for_parts(prefix, empty suffix). Actual local/parent precedence and leaf-local declarations remain authoritative. An unprefixed attribute does not gain default namespace authority. No new snapshot capture, ambient lookup, decoder, TLS/state, vector, Source role/credit/quota or public API is authorized. Obtain independent bounded closure before the single tenth-file visibility hunk. Other approved source work continues. Next unused finding is Q-S961-INT-1240. No formal status change.
+
+### Q1239 independent closure and visibility-only adoption
+
+Independent contract pass1 report683df4c0 reaches zero defects, smells and nitpicks for the existing allocation-free lookup and explicit captured-snapshot borrow. INT adopts the single pub(crate) visibility hunk on text.rs namespace_for_parts, with its body unchanged. This is the only authorized addition to the ten-file source lease. No other text.rs behavior/API/TLS/read/state change is granted. Preserve exact prefix and actual local/parent precedence, and never give an unprefixed attribute default namespace authority. All caller-snapshot/leaf-local scope, old errors, metadata failure and Source limits remain. Implementation and actual hook qualification are still due.
