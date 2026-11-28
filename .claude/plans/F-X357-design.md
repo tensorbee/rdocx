@@ -1623,3 +1623,15 @@ INT selects a temporary checked numeric projection-copy transcript emitted by th
 This is a concrete interpretation of governing plan1419/M1 scratch and1439-1443 active-layer rules. Keep exactly one active semantic family/schema/parent/assignment row Vec. Separate numeric copy-transport scratch contains no model/value/eligibility certificates, belongs only to this one captured projection/real reader, and is released immediately after rebasing. Ordinary None callers keep their existing child Vec layout and allocate none of this new scratch. Every new scratch growth and coordinate/count calculation uses existing checked/fallible metadata rules, with no quota or allowance increase.
 
 If scratch fails, retain the first pending metadata failure, invalidate incomplete affected membership and continue the unchanged old projection and mandatory reader. Preserve every old decoder/writer error before the pending failure. Do not silently omit an eligible owner, skip the reader, change output or return a new metadata error early. Persist only successfully emitted geometry after actual selected-copy/writer success. Add real transformed-leaf, unchanged nested-copy, partial-group/foreign/opaque, replacement/clear, error-order and lifetime controls in the existing carrier. This grants bounded normal implementation within the approved scope, not a new public API or completed proof. All165/23, unit qualification, mutations and final gates remain due.
+
+### Q-S961-INT-1201, Seal startup membership failures in the execution record
+
+Register this S96.1 finding under F-X357. The preserved native3 prep1 RUNNER.before.py:52 performs live Git membership setup before the controller try/finally. A startup membership failure could therefore escape final evidence sealing. No product or test failure was observed from this readiness gap.
+
+INT adopts the already preserved prep2 correction: initialize the membership sentinel and move the same membership query and assertions into the existing sealed setup. Preserve false-grant rejection before execution, the original packet and all source, configuration, artifact and eleven-command requirements. This controller-only correction grants no product acceptance and requires no extra confirmation review.
+
+### Q-S961-INT-1203, Pass ordinary completion absence to the existing style test reader
+
+Register this S96.1 finding under F-X357. Actual native3 LIB child78700 exits101 with E0061 at styles.rs:3825. The existing test call to CT_Style::from_xml_with_prefixes omits the newly required ordinary completion argument. All229 source and configuration guards remain exact. Runtime manifest39db307d preserves thirteen payloads, no executable is produced and all ten catalogues and bodies remain unvisited.
+
+INT adopts adding only None as the actual ordinary completion argument to that existing caller. Preserve reader operands, test expectations and the complete failed source and runtime. Freeze the successor before the affected eleven-command test batch. This compile correction earns no test result or full feature acceptance. No formal status change.

@@ -7994,3 +7994,21 @@ If scratch fails, retain the first pending metadata failure, invalidate incomple
 Register this S96.1 request metadata finding under F-X385. The immutable Q1198 source49 REQUEST points to core runtimee4bc2b1f and225 payloads but retains an earlier warm_origin_kind description saying genuine accepted RED. Actual core runtime has19 directly waited zero exits, with repaired R1 and eight preservation passes. Its PNG validity limits remain explicit under Q1198. The actual old/current campaign and source image hashes are unchanged.
 
 INT corrects that one classification in the separate Root execution grant: this is authenticated core GREEN compiler/cache origin with the previous valid-image limitation, not predecessor RED. Preserve original source49 and REQUEST bytes. Actual source/configuration/artifact joins and all19 old outcomes govern reuse, never the descriptive label. The separate OLD valid-image R1 phase must still establish fresh qualified RED. No code, command, source role, test expectation, restoration or extra execution changes. No additional source or confirmation review is needed for this factual correction.
+
+### Q-S961-INT-1201, Seal startup membership failures in the execution record
+
+Register this S96.1 finding under F-X357. The preserved native3 prep1 RUNNER.before.py:52 performs live Git membership setup before the controller try/finally. A startup membership failure could therefore escape final evidence sealing. No product or test failure was observed from this readiness gap.
+
+INT adopts the already preserved prep2 correction: initialize the membership sentinel and move the same membership query and assertions into the existing sealed setup. Preserve false-grant rejection before execution, the original packet and all source, configuration, artifact and eleven-command requirements. This controller-only correction grants no product acceptance and requires no extra confirmation review.
+
+### Q-S961-INT-1202, Compare the actual case roster with its ordered expected names
+
+Register this S96.1 finding under F-X385. Actual valid-PNG native1 RUNNER.py:101 compares attempted and completed case-name arrays directly with integer12. OLD LIB and catalogue exit0 and OLD R1 exits101 with all twelve cases qualified, but this controller predicate fails before all seventeen CURRENT commands. The finally restoration returns exact CURRENT ca095592 and all240 guards remain exact. Independent runtime review records the defect and the genuine valid-image predecessor RED.
+
+INT adopts a CURRENT-only continuation after correcting cardinality and independently constructing the exact ordered twelve-case roster. Require distinct names, empty setup failures and all actual per-case snapshot, guard, public-result and atomicity conditions. Preserve the failed controller and complete original runtime. Do not replay OLD or claim any CURRENT outcome. Run only a fresh CURRENT LIB, eight exact catalogues and eight bodies under the same source and configuration guards. Independent guarded body failures may continue, while compilation, catalogue or guard failures stop dependent execution. Full microscope and remaining story gates stay pending.
+
+### Q-S961-INT-1203, Pass ordinary completion absence to the existing style test reader
+
+Register this S96.1 finding under F-X357. Actual native3 LIB child78700 exits101 with E0061 at styles.rs:3825. The existing test call to CT_Style::from_xml_with_prefixes omits the newly required ordinary completion argument. All229 source and configuration guards remain exact. Runtime manifest39db307d preserves thirteen payloads, no executable is produced and all ten catalogues and bodies remain unvisited.
+
+INT adopts adding only None as the actual ordinary completion argument to that existing caller. Preserve reader operands, test expectations and the complete failed source and runtime. Freeze the successor before the affected eleven-command test batch. This compile correction earns no test result or full feature acceptance. No formal status change.
