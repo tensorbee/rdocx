@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 424 | 344 | 47 | 29 |
-| **Total** | **755** | **626** | **47** | **78** |
+| X, Cross-cutting | 424 | 344 | 48 | 28 |
+| **Total** | **755** | **626** | **48** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -996,7 +996,7 @@ HLD14 contract before adopting contributor changes.
 | F-X396 | Preserve optional hyphens during RTF import | S96.1 | S | in-progress |
 | F-X397 | Preserve local hyperlink aliases during Native publication | S96.1 | M | in-progress |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | S96.1 | M | in-progress |
-| F-X399 | Preserve relationship namespace context in imported paragraph sections | S96.1 | M | pending |
+| F-X399 | Preserve relationship namespace context in imported paragraph sections | S96.1 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 

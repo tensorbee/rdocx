@@ -136,7 +136,7 @@
 | F-X396 | Preserve optional hyphens during RTF import | S | in-progress | codex |
 | F-X397 | Preserve local hyperlink aliases during Native publication | M | in-progress | codex |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | codex |
-| F-X399 | Preserve relationship namespace context in imported paragraph sections | M | pending | - |
+| F-X399 | Preserve relationship namespace context in imported paragraph sections | M | in-progress | codex |
 
 ## Sequencing note
 
