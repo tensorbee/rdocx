@@ -16670,3 +16670,29 @@ INT adopts a separate bounded reader repair design with explicit namespace owner
 Register this S96.1 implementation finding under F-X385 from actual native5 LIB101, runtime17 manifest1bd4f51b and source5 CPPbc73d1be. Five compare_body test callers at comparison.rs:31567,31971,32482,44612,45066 omit the new optional graph operand. Five unintended None operands were inserted into the unrelated paired_run_replacement call at49000 instead. Actual E0061 prevents compilation. No catalogue or semantic body ran. All240 postguards remain exact.
 
 INT adopts the mechanical correction within the already approved Q1214 contract. Add exactly one None at each actual non-main compare_body caller and remove the accidental extra operands from paired_run_replacement. Keep the real main caller Some of actual prepared documents and the generic caller None. Check every actual signature and call, preserve all production semantics and fixture predicates, then reseal and run the same focused nine-command batch. No design reopening, broad source change or extra confirmation is needed. Preserve the failed actual epoch and stop dependent commands after failed build or catalogue. No formal status change.
+
+### F-X399, Preserve relationship namespace context in imported paragraph sections
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md namespace and opaque source ownership, 10-bindings-spec.md imported section references, 12-testing-strategy.md discriminating regression and lifecycle evidence.
+
+Q-S961-INT-1218 registers an existing actual reader defect exposed by Native8. The PPr-to-section consumer loses a valid relationship namespace binding before header/footer reference lookup. Preserve actual source scope and shadowing, qualified reference IDs, order and type through styles/PPr and normal section consumers. Include inherited, section-local and child-local aliases, missing/foreign/unqualified/shadowed negatives and ordinary preservation/reopen controls. Select a bounded existing-helper context correction in the sole design before approval. No lexical-prefix guess, destination authority, new public API, parser or Source permission is selected. Preserve old errors, raw/opaque custody and schema order. Imported-reader repair is behavior-changing and separate from F357 producer observation. Design and claim remain pending. Serialize overlapping source ownership after F357 and reconcile with its integrated source. Actual local RED/GREEN, independent microscope and scoped gates are required, with final hash and Word/schema riders retained.
+
+### Q1218 separate reader repair registration
+
+Register F-X399 as the separate M regression repair for Q-S961-INT-1218. Independent readiness report08d85815 supports the bounded actual reader-context seam and consumer matrix. The story is pending design and unclaimed, with no dependency completion or implementation claimed. Its ordinary reader behavior change is outside F357's current producer lease. Reconcile overlapping ownership after F357. Next F-ID is F-X400. Q1218 remains open until actual repair acceptance.
+
+### Q-S961-INT-1220, Use actual physical Field cache facts in text-box qualification
+
+Register this S96.1 implementation finding under F-X385 from independent native6 causal report80b065b5. Actual native6 builds and all four catalogues pass, but the new identity control returns None at comparison.rs:39623 and the full R3 accepted repeat still creates revisions at38830. R4 and F298 pass. All nine children are waited and all240 source guards remain exact. Preserve runtime84 manifestb9ef6796 and original sourceaae05666.
+
+The new model gate at comparison.rs:16576 calls cached_result_runs, whose existing lower text.rs:7580 accessor deliberately filters ordinary plain parsed cache text through cached_runs_need_typed_projection at27524. Plain PAGE cache1 therefore does not supply that rich projection. The existing immutable cached_result_physical_runs at7608 exposes the actual preserved physical cache. This is a concrete qualification mismatch, though the first runtime decline branch was not printed and no exclusive runtime cause is claimed.
+
+INT adopts changing only that borrowed accessor in the new model gate, preserving all single-run, text, source/model, Field flag/form, physical census and exact equality checks. Add explicit first-positive premises distinguishing the absent rich projection from the present actual one-run physical cache. Do not change lower Field APIs/equality or broaden raw/root/carrier admission. Reseal and run the same finite nine-command batch once. Other declined gates require actual classification, with no speculative weakening. All earlier failed outcomes and successful R4/F298 evidence remain separately attributed. No formal status change.
+
+### F-X399 design approval
+
+Independent contract pass1 report2dcef33a finds zero defects, smells and nitpicks for the single PPr section-boundary correction and its imported-reference test matrix. INT approves the sole plan under the standing user ruling. Execution rows remain pending and unclaimed, with source ownership serialized after F357 and actual integrated-source reconciliation required. No reader implementation or runtime is claimed. Preserve all named local and final riders and the49 immutable hash baselines.
