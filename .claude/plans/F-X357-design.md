@@ -1821,3 +1821,15 @@ Neither shared epoch has run and no RED, fixed output or twenty-case completion 
 ### Q1274 actual lower-compactor cursor type
 
 Fixed Native33 reaches LIB compilation only and fails with E0689 at the new compactor checked_add. Its write cursor initialized as an unconstrained integer needs the concrete usize byte-offset type already required by count and Vec indexing. Annotate only that local initializer. No numeric conversion, public API, namespace policy or test oracle changes. Preserve actual failed compiler diagnostics, absent artifact and fourteen unvisited dependent commands. Actual OLD Native32 remains separately applicable, with its complete shared-test baseline and exact fixed restoration. No fixed semantic qualification is granted.
+
+### Q1275 immutable source handover erratum
+
+Source3 HANDOVER line5 carries a stale statement that OLD and fixed outcomes remain unrun. Preserve that sealed evidence and read it with this correction: actual OLD Native32 completed15 commands, six qualified behavioral RED bodies and public56 GREEN. Fixed Native33 reached only LIB101, with no artifact and fourteen unvisited commands. Native34 remains unrun at its grant. The exact correction is also embedded in the Root grant. This changes no source, test, contract or runtime outcome and requires no replay.
+
+### Actual lower B1 transition qualified, Native consumers remain
+
+Root adopts independent OLD32 runtime02d5f86e and fixed34 runtimeda139d37, both zero new defects, smells and nitpicks. OLD32 actually completes15 commands with six qualified behavioral RED bodies and public56 GREEN. Fixed34 actually completes15 commands with all seven bodies GREEN. All ten unit-header and ten property-scope cases pass exact independent ranges and bytes. Five-layer10, earlier/default2/0/2, nested4 opaque custody, scalar FIRST/group LAST and all56 public controls pass. The same complete test module binds both actual product epochs.
+
+This locally qualifies the bounded lower omission transition and Q1271 through Q1274 within those actual scopes. The actual fixed33 compile failure stays preserved, and Q1275 stays an explicit immutable-packet erratum. Four nested examples are not all possible nested runtime contexts. Source/fragment behavior retains its named premises and separate scope.
+
+Continue actual Native full/append/cache/no-op/reopen and error/proof/retry/constructor qualification before claiming feature readiness. Include the actual retained docDefaults unit header in the remaining default/full publication controls, using its real replay producer. Keep original source prefix/tail, required binding and earlier-child custody. Meaningful15 plus ASCII faults, HLD03/04/10/14, full working microscope, scoped and all final gates remain pending. No formal completion or integration is granted by lower B1 success.
