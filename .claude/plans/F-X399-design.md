@@ -138,3 +138,10 @@ No user product choice is outstanding. Independent review must check concrete sc
 ## Independent contract closure
 
 Independent contract pass1 report2dcef33a reaches zero defects, smells and nitpicks. INT adopts and approves the bounded design under the standing user ruling. Subsequent punctuation-only prose corrections preserve its semantics. No implementation or runtime is authorized before the F357 source-ownership barrier is satisfied. Final applicability inventory and all actual acceptance gates remain due.
+
+
+## Baseline-input inventory, 2026-11-28
+
+INT adopts independent baseline-applicability pass1, report34dfa88d4abfd4445e371ab144bcb63f135a08daee4e544dfeaa97a50d0ac17d, zero defects, smells and nitpicks. All49 entries map to seven samples with seven observations each. The21 selected XML digest or absence entries in the existing packages match immutable manifesta15fbb00. Their paragraph sections contain no header/footer references. The17 qualified references are in direct body sections outside this repair. All56 available Word XML parts were inspected without finding the affected paragraph-section pattern. Current generator source authors fresh Documents and section breaks, with no imported DOCX fixture route.
+
+This is static source and historical input applicability. Thirty-five raw entries were checked, fourteen PDF structural fingerprints were inventoried without recomputation, and no generator or harness ran. Reconcile the cited generator, harness and actual integrated source identities before the behavior commit. No future zero-delta theorem or final hash pass follows. The F357 overlapping source-lease barrier and every local/final acceptance requirement remain.
