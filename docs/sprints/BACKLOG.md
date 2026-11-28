@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 425 | 344 | 48 | 29 |
-| **Total** | **756** | **626** | **48** | **78** |
+| X, Cross-cutting | 425 | 344 | 49 | 28 |
+| **Total** | **756** | **626** | **49** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -997,7 +997,7 @@ HLD14 contract before adopting contributor changes.
 | F-X397 | Preserve local hyperlink aliases during Native publication | S96.1 | M | in-progress |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | S96.1 | M | in-progress |
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | S96.1 | M | in-progress |
-| F-X400 | Preserve foreign element namespaces in checked section fragments | S96.1 | M | pending |
+| F-X400 | Preserve foreign element namespaces in checked section fragments | S96.1 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
