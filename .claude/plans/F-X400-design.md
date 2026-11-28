@@ -32,7 +32,7 @@ Public signatures remain CT_SectPr::from_xml_fragment_checked(xml: &[u8]) -> Res
 | Actual root namespace scope | Lower checked fragment Start entry and CT_SectPr ordinary to_xml | Existing decoded namespace_bindings, raw closure and section parser | Direct import, ordinary output, CT_Document reopen |
 | Native physical section replacement | Document::replace_section_properties_xml at document.rs:41434 | Existing strict fragment admission, relationship-kind checks and staged mutation | Replacement, retained header text, package save/reopen |
 | Other section consumers | PPr, body document and styles readers | Their existing owner-binding paths stay unchanged, F399 independently repairs PPr | Focused composition of F399 matrix after integration |
-| Bindings and rendering | Existing routes consuming the resulting model | No new entry point or installed export | Final integrated installed/full and Word/schema union |
+| Python and rendering | Existing Python Section.replace_xml at crates/rdocx-py/src/document.rs:1697-1708 calls Native section replacement. Rendering consumes the resulting model | No new entry point or installed export | Final installed Section.replace_xml same foreign-child/real-owner save-reopen smoke, full and Word/schema union |
 
 Search all checked-fragment callers before implementation. Current concrete callers include Native section replacement and lower/layout tests. Do not infer that a same-named helper elsewhere has this adapter defect. No unrelated reader repair is authorized.
 
@@ -125,3 +125,10 @@ No material user product choice is outstanding. Claim, actual implementation evi
 ## Independent contract closure
 
 INT adopts contract pass1, report42a50eea1dd35a0580c13ddc206f986f85276e88cf3055e6db71a2915f0c826b, with zero defects, smells and nitpicks. The existing complete decoded root map, unchanged strict admission/error order, ordinary namespace closure and actual Native replacement carrier are reconciled. Approve the bounded design under the standing user ruling. No source implementation or runtime is inferred. The eight-file direct-name example scan is only preliminary applicability, with transitive baseline route assessment and final harness still due.
+
+
+## Static baseline applicability adopted
+
+INT consumes independent baseline pass1 report79bd0e16e4cb847f958b95cec3ea8b1bc67f4f64c856a802db672cfee864ace2, zero defects, smells and nitpicks. The seven baseline generators do not reach the standalone checked section adapter. The actual production incoming cut is Native replacement, with existing Python Section.replace_xml as a real wrapper caller and tests outside production example paths. Current normal save/reopen/render routes do not call this editing API. The report binds the generator, harness, adapter, Native, Python, layout and manifest identities.
+
+This is static current-source applicability. No generator, harness or PDF fingerprint ran. Reconcile the final narrow behavior diff and source identities before the behavior commit, and check all49 immutable observations at the final integrated gate. No current or future zero-delta runtime result is claimed. The existing Python wrapper needs its actual installed final smoke. Native local evidence alone does not qualify Python execution.
