@@ -26,7 +26,7 @@ Preserve the original encoded declaration input unchanged. State the expected de
 
 The input's literal encoded spelling plus the real imported h1/f1 success remains the entity-decoding discriminator. Retain the exact raw opaque subtree, exact independently closed revision and a&amp;b custody checks. Do not strip declarations, compare all XML through general equivalence, change reader/writer policy, or remove the namespace-sensitive input. Only the incorrect global lexical-declaration output expectation needs replacement.
 
-Actual reopen at PPr4647, the entire second ordinary_reopen epoch and all three error schedules at PPr4649 through4677 remain unvisited. The final preservation marker is unprinted. Separately, `F-X399-oracle1-independent-styles-result.json:1` records catalogue0/body0 for the unchanged compiled styles source; its raw body has a complete generated-section marker and one passed footer. That independent styles result neither fixes this preservation failure nor completes the F400-blocked matrix.
+Actual reopen at PPr4647, the entire second ordinary_reopen epoch and all three error schedules at PPr4649 through4677 remain unvisited. The final preservation marker is unprinted. Separately, `F-X399-oracle1-independent-styles-result.json:1` records catalogue0/body0 for the unchanged compiled styles source. Its raw body has a complete generated-section marker and one passed footer. That independent styles result neither fixes this preservation failure nor completes the F400-blocked matrix.
 
 No full source microscope, scoped result, integration or final acceptance is inferred. Only this assigned report was written. No source/test edit, parser, compiler, target, executable, rerun, held-tree or stopped-work operation occurred.
 

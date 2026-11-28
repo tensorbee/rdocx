@@ -209,3 +209,10 @@ Only those two test expectations may change. The original matrix, all imported n
 ## Q1297 namespace entity oracle continuation
 
 INT adopts independent report49ee96ef8f0287a4c10b6f262154bf4a15f7e9eeebb712936a5ee0db2f4391e3 as the same preservation test-oracle finding. Ordinary generated namespace declarations need not preserve the imported declaration token spelling. Keep the original relation&#115;hips input. Replace only the global lexical substring expectation with independently fixed relationship URI checks on actual published Word header/footer id attributes, exact h1/f1 and first/even. Resolve actual scopes, without using a global URI substring or generic XML equivalence. Preserve exact opaque raw&#x20;value, a&amp;b and independently closed revision bytes, imported/reopened typed vectors and every error schedule. No shipping change. Reopen, second epoch and three error checks remain unvisited. Corrected styles is separately actual GREEN. The F400 matrix blocker and all final gates remain.
+
+
+## Q1297 checked versus ordinary numeric errors
+
+INT consumes independent report589be951058b144d34d749458ec16c1f1b11042a78a6f9f2ab272d2863ccc987. Both preservation epochs and first two priority comparisons passed. The final numeric string equality is a continuing cross-entry oracle defect. Keep the exact numeric input and require proper InvalidValue Results with each independently specified established cause: checked invalid-modeled-value admission, ordinary q:pgSz/@q:w with literal not-a-number and integer-measurement decoding. Keep declaration-before-numeric and duplicate-declaration priority controls intact. No arbitrary Err, input substitution or shipping change is permitted.
+
+Authorize that narrow final oracle correction and one affected complete body execution when its compiler lane is available. No complete marker or GREEN is earned yet. Keep F400-blocked matrix, Native and styles outcomes separately attributed. Preserve exact snapshots before edits and actual source/artifact/results for the replacement epoch.
