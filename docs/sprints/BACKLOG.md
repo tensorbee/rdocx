@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 428 | 344 | 50 | 30 |
-| **Total** | 759 | 626 | 50 | 79 |
+| X, Cross-cutting | 428 | 344 | 51 | 29 |
+| **Total** | 759 | 626 | 51 | 78 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -920,7 +920,7 @@ HLD14 contract before adopting contributor changes.
 | F-X338 | Expand template ranges owned by a text box | S96.1 | S | in-progress |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.1 | S | pending |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
-| F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | pending |
+| F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | in-progress |
 | F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | done |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | done |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | done |
