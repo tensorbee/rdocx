@@ -3448,6 +3448,20 @@ semantics, and identical id spellings in different story parts retain their own
 target, type and mode. Unsupported graphs, held owners and source contradictions
 retain existing errors and publication atomicity.
 
+Whole-paragraph bookmark gain and loss beside a changed hyperlink use the same
+public comparison and resolution APIs. Admission requires the actual disjoint
+source pair, complete nested scopes and a whole-story opposite-identity inventory.
+An existing accepted complete-Field range keeps priority, including its existing
+identity rules. The new route neither renumbers producer bookmarks nor changes
+moved-marker, partial Field, comment, raw-source or held-owner refusal policy.
+Both selected destinations retain their own heading properties, markers and
+owner-specific relationship graph under the effective options. Individual revision
+selection retains its original selected-count and atomic refusal semantics.
+Saved and reopened Accept and Reject destinations must each undergo a real second
+comparison to the independently asserted policy baseline. Final installed Native,
+Python and CLI, independent Word and compatibility qualification remain distinct
+from local source-built regression evidence.
+
 Native, Python and CLI signatures, defaults, selector counts and snapshot/handle
 ownership do not change. Successful resolution followed by save/reopen is
 separate from a subsequent actual comparison against the appropriate policy

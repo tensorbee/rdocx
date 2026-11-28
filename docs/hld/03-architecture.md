@@ -1836,6 +1836,36 @@ and no observed leaf intersecting the pair. Actual preceding observations stay
 intact. Same-cell leaf transport, ordinary empty-observer behavior and other
 scope/refusal guards retain their existing policies.
 
+A disjoint whole-bookmark boundary replacement is a separate operation-local
+operand. Original complete-field ranges take priority. The paired heading owns
+both physical paragraph sources and their namespace bindings by actual owner
+index. A matched paragraph with no markers may replace a paragraph with complete
+nested whole-paragraph bookmarks, or conversely, without carrying an unrelated
+hyperlink or Field. The actual body source frame inventories modeled bookmark
+ids and names across both tracked views once per input. Opposite-story collisions,
+ambiguous unmatched moves, unavailable source and unsupported boundary grammar
+supply no new admission. Existing body, block-control and physical-cell publishers
+consume each selected source once before assembly and leaf-coordinate publication.
+A separate nonterminal Accept/Ids observer admits only a qualified body or inherited
+block-control deletion/insertion pair with a later real owner and no observed
+leaf in the pair. Earlier and later qualified text observations remain attached
+to their actual source occurrences. Terminal and same-cell observer rules remain
+independent.
+
+Drawing comparison signatures are private analysis copies. Actual retained anchor
+XML and recorded namespace context qualify whether a unique nondefault binding
+occurs only in namespace declarations. Such a declaration-only provenance entry
+is omitted only from that analysis copy. Actual opaque lexical and decoded uses,
+default context, duplicate order and unavailable or uncertain raw retain their
+existing identity. No reader receipt or Source authority follows this proof.
+
+A projected typed drawing keeps its original publication when the two actual
+publications differ only in one corresponding qualified direct docPr id value.
+The proof preserves every other publication byte, actual host path and namespace
+meaning. It does not create a whole-run replacement for comparison-only drawing
+identity, duplicate a bookmark, infer equality from models or weaken duplicate
+publication guards. Missing, foreign or ambiguous occurrences retain the old route.
+
 Ordinary complete-field stages and terminal hyperlink parent frames are separate
 private operands over disjoint selected domains. A stage owns its actual physical
 run-group ledger. A terminal pair borrows its actual destination namespace frame.
@@ -4215,3 +4245,7 @@ change clears the registry, and a transfer keeps its old admission and drops a
 stale registry afterwards. The registry is the lowest priority optional owner in
 the shared 64MiB and 5,216 entry headroom. It yields to old work, to the
 restart owner rows and to the paragraph lookup index, and never raises a limit.
+
+Source-qualified child-free Word bookmark postconditions compare namespace declarations as context provenance. An ordered physical marker, model boundary and retained raw-slot census permits only its analysis copy to carry an internal envelope-plus-complete-frame signature. This origin-neutral rule includes authored declaration spelling and placement. Every other envelope byte and effective binding stays deciding. The actual XML, alignment and output remain literal. Default, duplicate, missing or ambiguous context keeps its literal signature.
+
+A source-qualified ordinary-text paragraph pair can retain its exact original publication when only qualified bookmark declaration placement differs. The current mandatory frame must prove unique owners, exact supplied source, ordinary text runs and complete root/run context. Two temporary paragraph copies substitute only qualified marker identities and require full model equality plus original-source residual equality. Generic alignment, raw boundaries and publishers remain unchanged.

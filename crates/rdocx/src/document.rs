@@ -7300,6 +7300,16 @@ impl DocumentIdentifiers {
                 (*count > source.repeated_bookmark_ids.get(id).copied().unwrap_or(1)).then_some(*id)
             })
             .min();
+        #[cfg(test)]
+        if let Some(id) = added
+            && std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some()
+        {
+            eprintln!(
+                "POLICY3_DIAGNOSTIC {}",
+                serde_json::json!({"test":std::thread::current().name(),"event":"F390_repeated_bookmark_guard","scopes":[],
+                "value":{"added_id":id,"candidate_counts":self.repeated_bookmark_ids,"source_counts":source.repeated_bookmark_ids}})
+            );
+        }
         match added {
             Some(id) => Err(Error::Other(format!(
                 "duplicate bookmark id {id} in authored XML"
@@ -23750,8 +23760,13 @@ fn bookmark_marker_spans(xml: &[u8]) -> Result<Vec<BookmarkMarkerSpan>> {
                             story_element_end(xml, before)?
                         };
                         if !empty {
-                            let mut child = quick_xml::Reader::from_reader(&xml[after..end]);
+                            let mut child = quick_xml::Reader::from_reader(&xml[before..end]);
                             if !matches!(
+                                child
+                                    .read_event()
+                                    .map_err(|error| Error::Other(error.to_string()))?,
+                                Event::Start(_)
+                            ) || !matches!(
                                 child
                                     .read_event()
                                     .map_err(|error| Error::Other(error.to_string()))?,
@@ -23804,6 +23819,156 @@ fn bookmark_marker_spans(xml: &[u8]) -> Result<Vec<BookmarkMarkerSpan>> {
         buffer.clear();
     }
     Ok(markers)
+}
+
+pub(crate) fn comparison_bookmark_keys(xml: &[u8]) -> Option<(HashSet<i32>, HashSet<String>)> {
+    // Unlike the accepted-view removal scanner, this proof inventories both
+    // tracked views. An incomplete inventory authorizes no new replacement.
+    (|| -> Result<(HashSet<i32>, HashSet<String>)> {
+        let empty_word_prefixes = Arc::new(Vec::new());
+        let source_displacement = story_xml_source_displacement(xml);
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut stack = Vec::<XmlElementFrame>::new();
+        let mut ids = HashSet::new();
+        let mut names = HashSet::new();
+        let mut open = Vec::new();
+        loop {
+            let before = source_displacement + reader.buffer_position() as usize;
+            let (namespace, event) = reader
+                .read_resolved_event_into(&mut buffer)
+                .map_err(|error| Error::Other(format!("bookmark scan failed: {error}")))?;
+            let namespace = story_namespace(&namespace);
+            let after = source_displacement + reader.buffer_position() as usize;
+            match event {
+                Event::Start(ref element) | Event::Empty(ref element) => {
+                    let local = story_frame_local_name(element.local_name().as_ref());
+                    let empty = matches!(event, Event::Empty(_));
+                    let modeled = stack.last().is_none_or(|parent| !parent.opaque)
+                        && modeled_story_event(
+                            &mut stack, namespace, &local, element, empty, xml, before, after, None,
+                        )?;
+                    if modeled
+                        && namespace == StoryNamespace::Word
+                        && matches!(local.as_ref(), b"bookmarkStart" | b"bookmarkEnd")
+                    {
+                        let mut id = None;
+                        let mut name = None;
+                        for attribute in element.attributes() {
+                            let attribute =
+                                attribute.map_err(|error| Error::Other(error.to_string()))?;
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if word_element(&namespace) && local.as_ref() == b"name" {
+                                let value = attribute
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .map_err(|error| Error::Other(error.to_string()))?;
+                                if name.replace(value.into_owned()).is_some() {
+                                    return Err(Error::Other(
+                                        "duplicate bookmark name attribute".into(),
+                                    ));
+                                }
+                            }
+                            if word_element(&namespace) && local.as_ref() == b"id" {
+                                let value = attribute
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .map_err(|error| Error::Other(error.to_string()))?;
+                                if id.replace(value.into_owned()).is_some() {
+                                    return Err(Error::Other(
+                                        "bookmark marker has duplicate owned id".to_owned(),
+                                    ));
+                                }
+                            }
+                        }
+                        let id = id
+                            .and_then(|id| id.trim().parse::<i32>().ok())
+                            .ok_or_else(|| Error::Other("invalid bookmark inventory id".into()))?;
+                        {
+                            let end = if empty {
+                                after
+                            } else {
+                                story_element_end(xml, before)?
+                            };
+                            if !empty {
+                                let mut child = quick_xml::Reader::from_reader(&xml[before..end]);
+                                if !matches!(
+                                    child
+                                        .read_event()
+                                        .map_err(|error| Error::Other(error.to_string()))?,
+                                    Event::Start(_)
+                                ) || !matches!(
+                                    child
+                                        .read_event()
+                                        .map_err(|error| Error::Other(error.to_string()))?,
+                                    Event::End(_)
+                                ) {
+                                    return Err(Error::Other(
+                                        "a bookmark marker with child content cannot be removed"
+                                            .to_owned(),
+                                    ));
+                                }
+                            }
+                            if local.as_ref() == b"bookmarkStart" {
+                                let name =
+                                    name.filter(|name| !name.is_empty()).ok_or_else(|| {
+                                        Error::Other("missing bookmark inventory name".into())
+                                    })?;
+                                if !ids.insert(id) || !names.insert(name) {
+                                    return Err(Error::Other(
+                                        "duplicate bookmark inventory identity".into(),
+                                    ));
+                                }
+                                open.push(id);
+                            } else if name.is_some() || open.pop() != Some(id) {
+                                return Err(Error::Other("unpaired bookmark inventory end".into()));
+                            }
+                        }
+                    }
+                    if !empty {
+                        let sdt_context = story_element_sdt_context(&stack, namespace, &local);
+                        let inherited = stack
+                            .last()
+                            .map_or(&empty_word_prefixes, |frame| &frame.word_prefixes);
+                        let word_prefixes = story_word_prefixes_at(
+                            element,
+                            inherited,
+                            namespace == StoryNamespace::Word,
+                        )?;
+                        stack.push(XmlElementFrame {
+                            namespace,
+                            local_name: local,
+                            is_word: namespace == StoryNamespace::Word,
+                            full_start: before,
+                            owner_kind: None,
+                            item_kind: None,
+                            direct_owner_child: false,
+                            sdt_context,
+                            word_prefixes,
+                            opaque: !modeled,
+                            typed_sdt_content_seen: false,
+                        });
+                    }
+                }
+                Event::End(_) => {
+                    stack.pop();
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        if !open.is_empty() {
+            return Err(Error::Other("unclosed bookmark inventory".into()));
+        }
+        Ok((ids, names))
+    })()
+    .ok()
 }
 
 /// Resize every `pic:pic` drawing in `xml` whose blip names `relationship_id`,
@@ -33185,6 +33350,18 @@ impl Document {
         let comments_extended_owned = self.comments_extended_owned;
         let embedded_invalidated_signatures = self.embedded_invalidated_signatures.clone();
         let package_signatures_invalidated = self.package_signatures_invalidated;
+        #[cfg(test)]
+        let diagnostic_staged_main =
+            std::env::var_os("RDOCX_POLICY_DIAGNOSTICS")
+                .is_some()
+                .then(|| {
+                    String::from_utf8_lossy(
+                        self.package
+                            .get_part(&self.doc_part_name)
+                            .unwrap_or_default(),
+                    )
+                    .into_owned()
+                });
         let opened = self.parsed.as_deref().filter(|_| in_memory);
         let mut reopened = match opened {
             Some(opened) => Self::from_package_reusing(
@@ -33207,9 +33384,24 @@ impl Document {
         reopened
             .identifiers
             .reject_new_repeated_drawing_ids(&provenance)?;
-        reopened
+        let bookmark_check = reopened
             .identifiers
-            .reject_new_repeated_bookmark_ids(&provenance)?;
+            .reject_new_repeated_bookmark_ids(&provenance);
+        #[cfg(test)]
+        if let Err(error) = &bookmark_check
+            && std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some()
+        {
+            eprintln!(
+                "POLICY3_DIAGNOSTIC {}",
+                serde_json::json!({"test":std::thread::current().name(),"event":"F390_reopen_bookmark_refusal","scopes":[],
+                "value":{"error":error.to_string(),"part":self.doc_part_name,"in_memory":in_memory,
+                "staged_main":diagnostic_staged_main.as_deref(),
+                "reopened_main":String::from_utf8_lossy(reopened.package.get_part(&reopened.doc_part_name).unwrap_or_default()),
+                "parsed_main":self.parsed.as_deref().and_then(|parsed|parsed.package.get_part(&self.doc_part_name)).map(String::from_utf8_lossy),
+                "provenance_counts":provenance.repeated_bookmark_ids,"reopened_counts":reopened.identifiers.repeated_bookmark_ids}})
+            );
+        }
+        bookmark_check?;
         Arc::make_mut(&mut reopened.identifiers).reconcile_provenance(&provenance);
         reopened.restore_live_numbering(
             &self.published_abstract_by_live,
@@ -60875,6 +61067,169 @@ fn annotate_undrawable_images(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn bookmark_scanners_keep_explicit_pairs_and_visibility() {
+        use super::*;
+        let wrap = |body: &str| {
+            format!(
+                "<w:document xmlns:w='{WORD_NAMESPACE}' xmlns:z='{WORD_NAMESPACE}' xmlns:x='urn:proof'><w:body>{body}</w:body></w:document>"
+            )
+        };
+        for (label, start, end) in [
+            (
+                "self-closing",
+                "<w:bookmarkStart w:id='77' w:name='Pair'/>",
+                "<w:bookmarkEnd w:id='77'/>",
+            ),
+            (
+                "explicit",
+                "<w:bookmarkStart w:id='77' w:name='Pair'></w:bookmarkStart>",
+                "<w:bookmarkEnd w:id='77'></w:bookmarkEnd>",
+            ),
+            (
+                "alias-entity",
+                "<z:bookmarkStart z:id='&#55;7' z:name='Pair' x:proof='keep'></z:bookmarkStart>",
+                "<z:bookmarkEnd z:id='77'></z:bookmarkEnd>",
+            ),
+        ] {
+            let xml = wrap(&format!(
+                "<w:p>{start}<w:r><w:t>Keep.</w:t></w:r>{end}</w:p>"
+            ));
+            let accepted = bookmark_marker_spans(xml.as_bytes());
+            let inventory = comparison_bookmark_keys(xml.as_bytes());
+            let observed = accepted.as_ref().map(|markers| {
+                markers
+                    .iter()
+                    .map(|marker| (marker.start, marker.id.as_str(), marker.span.clone()))
+                    .collect::<Vec<_>>()
+            });
+            eprintln!(
+                "F390_BOOKMARK_SCANNERS case={label} accepted={observed:?} inventory={inventory:?}"
+            );
+            // Both actual consumers have run before any deciding assertion.
+            let markers = accepted.unwrap();
+            assert_eq!(markers.len(), 2);
+            assert_eq!(
+                markers
+                    .iter()
+                    .map(|marker| (marker.start, marker.id.as_str()))
+                    .collect::<Vec<_>>(),
+                [(true, "77"), (false, "77")]
+            );
+            assert_eq!(&xml[markers[0].span.clone()], start);
+            assert_eq!(&xml[markers[1].span.clone()], end);
+            assert_eq!(
+                inventory,
+                Some((HashSet::from([77]), HashSet::from(["Pair".to_owned()])))
+            );
+        }
+        for (label, child) in [
+            ("text", "child"),
+            ("element", "<w:r/>"),
+            ("comment", "<!--child-->"),
+            ("pi", "<?child value?>"),
+            ("cdata", "<![CDATA[child]]>"),
+        ] {
+            let xml = wrap(&format!(
+                "<w:p><w:bookmarkStart w:id='77' w:name='Pair'>{child}</w:bookmarkStart><w:bookmarkEnd w:id='77'/></w:p>"
+            ));
+            let accepted = bookmark_marker_spans(xml.as_bytes());
+            let inventory = comparison_bookmark_keys(xml.as_bytes());
+            assert!(accepted.is_err(), "{label}");
+            assert!(inventory.is_none(), "{label}");
+        }
+        let malformed =
+            wrap("<w:p><w:bookmarkStart w:id='77' w:name='Pair'></w:bookmarkEnd></w:p>");
+        assert!(bookmark_marker_spans(malformed.as_bytes()).is_err());
+        assert!(comparison_bookmark_keys(malformed.as_bytes()).is_none());
+        for body in [
+            "<w:p><w:bookmarkStart w:id='77' w:name='Pair'/></w:p>",
+            "<w:p><w:bookmarkStart w:id='77' w:name='Pair'/><w:bookmarkStart w:id='78' w:name='Other'/><w:bookmarkEnd w:id='77'/><w:bookmarkEnd w:id='78'/></w:p>",
+            "<w:p><w:bookmarkStart w:id='77' w:name='Pair'/><w:bookmarkEnd w:id='77'/><w:bookmarkStart w:id='77' w:name='Pair'/><w:bookmarkEnd w:id='77'/></w:p>",
+        ] {
+            let xml = wrap(body);
+            assert!(
+                !bookmark_marker_spans(xml.as_bytes()).unwrap().is_empty(),
+                "accepted scanner remains a span inventory"
+            );
+            assert!(
+                comparison_bookmark_keys(xml.as_bytes()).is_none(),
+                "complete inventory still refuses unmatched/crossed/repeated identities"
+            );
+        }
+        let pair = "<w:p><w:bookmarkStart w:id='77' w:name='Pair'/><w:r><w:t>Keep.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>";
+        let held = format!(
+            r#"<w:p><w:del w:id='90' w:author='Held' w:date='2026-11-26T00:00:00Z'><w:r><w:delText>Existing.</w:delText></w:r><w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wp:anchor simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1270000" cy="635000"/><wp:docPr id="9" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>{pair}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:del></w:p>"#
+        );
+        let xml = wrap(&held);
+        assert!(
+            bookmark_marker_spans(xml.as_bytes()).unwrap().is_empty(),
+            "accepted visibility omits held deletion"
+        );
+        assert_eq!(
+            comparison_bookmark_keys(xml.as_bytes()),
+            Some((HashSet::from([77]), HashSet::from(["Pair".to_owned()])))
+        );
+        let opaque = wrap(&format!("<w:del w:id='90' w:author='Held'>{pair}</w:del>"));
+        assert!(bookmark_marker_spans(opaque.as_bytes()).unwrap().is_empty());
+        assert_eq!(
+            comparison_bookmark_keys(opaque.as_bytes()),
+            Some((HashSet::new(), HashSet::new()))
+        );
+    }
+
+    #[test]
+    fn paired_alias_bookmarks_survive_public_table_column_removal() {
+        use super::*;
+        let retained_start =
+            "<z:bookmarkStart z:id='88' z:name='Retained' x:proof='keep'></z:bookmarkStart>";
+        let retained_end = "<z:bookmarkEnd z:id='88'></z:bookmarkEnd>";
+        let xml = format!(
+            "<w:document xmlns:w='{WORD_NAMESPACE}' xmlns:z='{WORD_NAMESPACE}' xmlns:x='urn:proof'><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='1000'/><w:gridCol w:w='1000'/></w:tblGrid><w:tr><w:tc><w:p><z:bookmarkStart z:id='&#55;7' z:name='ColumnSpan' x:proof='keep'></z:bookmarkStart><w:r><w:t>Drop.</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Keep.</w:t></w:r><z:bookmarkEnd z:id='77'></z:bookmarkEnd>{retained_start}<w:r><w:t>Retained.</w:t></w:r>{retained_end}</w:p></w:tc></w:tr></w:tbl><w:p/></w:body></w:document>"
+        );
+        let mut package = Document::new().package;
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut document = Document::from_package(package).unwrap();
+        assert_eq!(
+            document.document.body.tables().next().unwrap().rows[0]
+                .cells
+                .len(),
+            2
+        );
+        let before = document.to_bytes().unwrap();
+        let result = document.delete_table_column(0, 0);
+        eprintln!("F390_BOOKMARK_PUBLIC result={result:?}");
+        if result.is_err() {
+            assert_eq!(document.to_bytes().unwrap(), before);
+        }
+        result.unwrap();
+        assert_eq!(
+            document.document.body.tables().next().unwrap().rows[0]
+                .cells
+                .len(),
+            1
+        );
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let xml = std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+            .unwrap();
+        assert!(!xml.contains("Drop."));
+        assert!(xml.contains("Keep.") && xml.contains("Retained."));
+        assert!(xml.contains(retained_start) && xml.contains(retained_end));
+        let markers = bookmark_marker_spans(xml.as_bytes()).unwrap();
+        assert_eq!(
+            markers
+                .iter()
+                .map(|marker| (marker.start, marker.id.as_str()))
+                .collect::<Vec<_>>(),
+            [(true, "88"), (false, "88")]
+        );
+        assert_eq!(
+            comparison_bookmark_keys(xml.as_bytes()),
+            Some((HashSet::from([88]), HashSet::from(["Retained".to_owned()])))
+        );
+    }
 
     #[test]
     fn f382_copied_comment_namespace_lifetime() {

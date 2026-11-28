@@ -8,6 +8,8 @@
 
 Approved sole design with actual integrated F389 LOCAL provider consumed at0d0832db and checkpoint75ed7392, including transitive F388 completion. The S96.1 approved-story ruling permits this dependency-ready claim while unrelated drafts remain. Final public, native Word, schema, resource and sprint acceptance remain pending. Historical approval and source observations below retain their original epochs.
 
+Current worker implementation at comparison66f5, Documentbd87 and revision092 has applicable scoped local regressions, strict Clippy0, independent microscope7 at0defects/0smells/0nitpicks and eight independently classified meaningful mutations with exact restoration. This is a sprint-final-acceptance preparation. Root integration, canonical F359field18db and newer Document/provider reconciliation, focused integrated checks and all named final riders remain pending.
+
 ## Problem
 
 The source at comparison.rs:22552 closes whole changed paragraph runs only when complete Field ownership and cross-input disjointness allow it. FieldBalance::Uncarried at :22623 blocks a run with an ordinary hyperlink beside a plain paragraph that becomes a bookmarked heading. Its surviving matched pair reaches compare_complex_paragraph at :18104 and refuses differing boundary structure. Issue453case3 and the donor D12/D13 expose this frontier. They are historical reported claims and pinned inputs, not a current executed RED.
@@ -273,7 +275,7 @@ Risk-based coverage is bounded, not a Cartesian product. Every supported directi
 | Final integrated | native/schema | Actual Word16.115 session and independent producer/native/schema cases | Actual open/save/resolve/reopen and bookmark/link/heading observations, no self-generated native parity |
 | Final integrated | union | /verify --full,49hashes/seven samples, F286 NativeAll/PythonAll/RSS/timing, applicable WASM/publish/size/rustdoc, three-host SemVer/F321, CI and /sprint-review | Once on final integrated identified source/artifacts, original resource/ratio/Field budgets retained |
 
-The single gate is **regression**. No product, prototype, import, AST/control, compile, process/resource probe or runtime outcome occurs in this preparation. Future workers use pinned Rust1.97.1, --locked --offline --jobs2, RUST_MIN_STACK=8388608, an exclusive target and background logs with actual wait evidence. Use existing integration/libtest carriers, no binary fixture/new test binary, no cargo clean/baseline re-record and no worker whole-suite/oracle repetition. Only Root's permitted final CI push/dispatch exists, no publication/tag/main authority is granted.
+The single gate is **regression**. Implementation and scoped Native qualification follow the approved source and ownership contract. The retained design and failed baseline epochs do not supply fixed-source outcomes. Future workers use pinned Rust1.97.1, --locked --offline --jobs2, RUST_MIN_STACK=8388608, an exclusive target and background logs with actual wait evidence. Use existing integration/libtest carriers, no binary fixture/new test binary, no cargo clean/baseline re-record and no worker whole-suite/oracle repetition. Only Root's permitted final CI push/dispatch exists, no publication/tag/main authority is granted.
 
 ## HLD impact
 
@@ -309,14 +311,17 @@ Expected unchanged for all49immutableentries. No baseline re-record is allowed. 
 
 - [x] Root registered/adopted the bounded nonterminal observer direction as Q-S961-INT-204, without runtime credit.
 - [x] Independent full F390 contract review d05f2ce1 and bounded F389 LOCAL amendment review f8598475 reached zero findings, then INT adopted the provider gate and registered the genuine edge before approval.
-- [ ] Consume actually implemented/integrated F389 and transitive F388 LOCAL evidence before claim, recheck actual source pins.
-- [ ] Freeze actual old-source donor/reporter/neighbor-only and refusal observations, with exact literal expectations.
-- [ ] Add source-qualified tracked-view refusal inventory without changing existing marker scanner callers.
-- [ ] Add only disjoint admitted heading pairs outside existing accepted Field ranges, with actual owned source records and move/held constraints.
-- [ ] Feed actual records through body/control and F390-owned extension of the implemented cell emitter, no hidden side channel.
-- [ ] Prove exact marker/property/cardinality and real no-in-chain nonterminal projection including later leaves.
-- [ ] Complete meaningful compiled mutants, all5HLDupdates, independent zero-finding microscope/scoped and normal prepare/integrate.
-- [ ] Preserve public/native/schema/resources/hash/SemVer/13union/final ledgers as pending until actual qualification.
+- [x] Consume actually implemented/integrated F389 and transitive F388 LOCAL evidence before claim, recheck actual source pins.
+- [x] Freeze actual old-source donor/reporter/neighbor-only and refusal observations, with exact literal expectations.
+- [x] Add source-qualified tracked-view refusal inventory, retaining strict accepted-view/full-inventory scanner semantics under approved Q1173 context correction.
+- [x] Add only disjoint admitted heading pairs outside existing accepted Field ranges, with actual owned source records and move/held constraints.
+- [x] Feed actual records through body/control and F390-owned extension of the implemented cell emitter, no hidden side channel.
+- [x] Prove exact marker/property/cardinality and real no-in-chain nonterminal projection including later leaves.
+- [x] Complete eight meaningful compiled mutations with exact restoration, all5HLDupdates and independent zero-finding microscope with applicable scoped local evidence.
+- [x] Preserve public/native/schema/resources/hash/SemVer/13union/final ledgers as pending until actual qualification.
+- [x] Validate the sprint-final-acceptance worker handoff after the remaining cheap scoped checks.
+- [ ] Root integrates the reviewed worker while retaining canonical field18db and newer Document/provider changes, then qualifies the earned integrated union checks.
+- [ ] Obtain the named final integrated public/native/schema/resources/hash/SemVer/13union/full-verification and sprint-review acceptance before completed status or delivery ledgers.
 
 ## Open questions
 
@@ -328,7 +333,7 @@ No new user product question is required under standing adopt-INT-engineering-re
 | Q-S961-INT-204 | F390 A9/T10-T11 | Narrow nonterminal body/block Accept/Ids two-p exception, actual nonempty preceding/later leaves and no in-chain proof | Answered/adopted by Root in all four shared records, source-shaped design still requires independent review |
 | No new Q allocated | F390 A7, F389 LOCAL | Proposed real F390-to-F389 dependency and bounded provider LOCAL amendment as specified above | Independently reviewed provider gate adopted and genuine edge registered by INT, no claim authority |
 
-Approval follows actual clean full F390 review and prior adoption of the independently reviewed F389 genuine LOCAL gate with formal F390-to-F389 registration. At that approval epoch actual provider implementation and the then-applicable global gate remained blockers. Current F389 LOCAL completion is recorded above. F390 old/fixed/installed/native/schema/resource outcomes remain unperformed. If a mandatory case fails source characterization, retain it and revise through INT/independent review, not a silent scope reduction or invented provider completion.
+Approval follows actual clean full F390 review and prior adoption of the independently reviewed F389 genuine LOCAL gate with formal F390-to-F389 registration. At that approval epoch actual provider implementation and the then-applicable global gate remained blockers. Current F389 LOCAL completion is recorded above. Qualified old-source evidence records sixteen main semantic refusals, sixteen complete neighbor lifecycles,72 existing cardinality successes and six corrected BODY3 outcomes. Fixed-source, installed, independent native Word, schema and resource outcomes remain pending. If a mandatory case fails source characterization, retain it and revise through INT/independent review, not a silent scope reduction or invented provider completion.
 
 
 ## Approval provenance
@@ -717,3 +722,11 @@ Change only that test loop to docs.iter().enumerate(), retaining actual0/1 order
 Register this S96.1 controller metadata finding under F-X390. Independent controller3 reviewdbad10d16811a099210b8c343e80ca4c458b1075cf544abae14cef62cf1a9087 authenticates all53 members, eight exact current variants/inverses and the complete finite37 protocol. OPERATORS.json:103 still says M06 has sixteen exact current kernel slices. Actual independently joined data proves fifteen exact slices plus a separately inspected diagnostic-only heading_boundary_pair delta, with explicit new no-op/common-qualifier applicability. The runner contains no stale sixteen-exact assertion, and no additional execution, fault or restoration gap was found.
 
 Preserve the ended controller3 and publish a separately sealed metadata-only controller4 successor. Correct that single M06 limits statement to the actual fifteen exact slices, disabled diagnostic-only delta and current no-op/Root applicability requirements. Preserve the exact runner, eight faults/selectors, full variants/inverses, source/configuration bindings, historical72 limits and all finite37 actual-wait/restoration/classification requirements. Clearly label the metadata succession without rewriting the old packet. No target access, source mutation, compiler or body is authorized by this preparation. A different independent assessment of the correction and Root's separate execution grant remain required. INT adopts this bounded correction without a user question.
+
+## Current local qualification checkpoint
+
+Complete current Source71 binds comparison66f5, Documentbd87, revision092 and worker field9535. Independent full implementation microscope7 reports0defects/0smells/0nitpicks, and all final product bytes remain unchanged through preparation. Current Q1189 LIB/CAT/no-op body and strict48896 pass. Four earlier complete affected bodies retain exact production/outside-test/helper applicability, without a false single fresh five-body claim. Original failed compiler, fixture, observer, namespace, lifecycle and lint epochs remain immutable.
+
+Mutation runtime3 manifest9c41811e6e798c76f926a7b53aec70141a1ae5a18f4ecc450217e475ac1a05be supplies37 directly waited and guarded children, eight exact restorations and five final restored controls. Independent report86b7cada4edae0f31bb87ec82b92c61626ee8c7639652d02045daa801990fe5e qualifies all eight sensitivities. M04 proves the required source error disappears, without a printed admitted-pair payload. M08 proves an earlier real positive publication Result fails, without claiming later map assertions were reached. Final restored cardinality completes72/72 and projection completes all8 combinations. The final restored artifact is716e1c7ed5746d8d1addbdcb6f333952638238a9be1733d40643b803efd62d43, not the earlier b65 artifact.
+
+This checkpoint records local implementation evidence only. The plan stays approved and the feature stays in-progress. Source/namespace/model/output custody and the approved five HLD impact files remain exact. Root must preserve canonical F359field18db and newer Document/provider changes during integration, then run the minimal earned integrated checks. Source-built installed Python3.9/3.12, actual CLI, strict typing/stubtest, all13union, independent native/schema/Word16.115,49hashes/seven samples, original resource ratios and F286 NativeAll/PythonAll/RSS/timing, applicable WASM/publish/size/rustdoc, hosted CI, three-host SemVer/F321, full verification, sprint review and final completion ledgers remain pending.

@@ -3476,15 +3476,116 @@ fn drawing_signature(drawing: &rdocx_oxml::drawing::CT_Drawing) -> rdocx_oxml::d
         inline.raw_xml = None;
     }
     if let Some(anchor) = &mut signature.anchor {
-        anchor.raw_xml = None;
         let mut prefixes = HashSet::new();
         if anchor
             .source_namespace_bindings
             .iter()
             .all(|(prefix, _)| prefixes.insert(prefix))
         {
+            // This optional analysis proof never edits retained source or supplies
+            // a new reader receipt. Namespace declarations alone do not make an
+            // inherited binding part of the drawing's non-text meaning.
+            let declaration_only = anchor.raw_xml.as_deref().and_then(|raw| {
+                let bindings = anchor
+                    .source_namespace_bindings
+                    .iter()
+                    .cloned()
+                    .collect::<BTreeMap<_, _>>();
+                let closed =
+                    crate::document::close_content_fragment_namespaces(raw, &bindings).ok()?;
+                oxml_core::xml::validate_strict_xml_1_0(&closed).ok()?;
+                let mut reader = Reader::from_reader(closed.as_slice());
+                reader.config_mut().trim_text(false);
+                let mut declarations = HashSet::new();
+                let mut spans = Vec::new();
+                let mut depth = 0usize;
+                let mut roots = 0usize;
+                loop {
+                    let before = reader.buffer_position() as usize;
+                    let event = reader.read_event().ok()?;
+                    let after = reader.buffer_position() as usize;
+                    match event {
+                        event @ (Event::Start(_) | Event::Empty(_)) => {
+                            let (element, empty) = match event {
+                                Event::Start(element) => (element, false),
+                                Event::Empty(element) => (element, true),
+                                _ => unreachable!(),
+                            };
+                            if depth == 0 {
+                                roots += 1;
+                                if roots != 1 || element.local_name().as_ref() != b"anchor" {
+                                    return None;
+                                }
+                            }
+                            let opening = closed.get(before..after)?;
+                            for attribute in element.attributes() {
+                                let attribute = attribute.ok()?;
+                                let name = attribute.key.as_ref();
+                                if name == b"xmlns" || name.starts_with(b"xmlns:") {
+                                    let (start, _, end) =
+                                        crate::field::attribute_source_span(opening, name)?;
+                                    spans.push(before + start..before + end + 1);
+                                    declarations.insert(
+                                        std::str::from_utf8(
+                                            name.strip_prefix(b"xmlns:").unwrap_or(b""),
+                                        )
+                                        .ok()?
+                                        .to_owned(),
+                                    );
+                                }
+                            }
+                            if !empty {
+                                depth = depth.checked_add(1)?;
+                            }
+                        }
+                        Event::End(_) => depth = depth.checked_sub(1)?,
+                        Event::Decl(_) | Event::DocType(_) => return None,
+                        Event::Eof => break,
+                        Event::Text(text)
+                            if depth == 0 && !text.iter().all(u8::is_ascii_whitespace) =>
+                        {
+                            return None;
+                        }
+                        _ => {}
+                    }
+                }
+                if depth != 0 || roots != 1 {
+                    return None;
+                }
+                // Keep every other byte, including opaque values, text, comments
+                // and PI. Decode the complete retained stream so a prefix split
+                // by character references remains a conservative dependency.
+                let mut lexical = Vec::with_capacity(closed.len());
+                let mut cursor = 0;
+                for span in spans {
+                    lexical.extend_from_slice(closed.get(cursor..span.start)?);
+                    cursor = span.end;
+                }
+                lexical.extend_from_slice(closed.get(cursor..)?);
+                let lexical = std::str::from_utf8(&lexical).ok()?;
+                let decoded = quick_xml::escape::unescape(lexical).ok()?;
+                Some(
+                    anchor
+                        .source_namespace_bindings
+                        .iter()
+                        .filter(|(prefix, _)| {
+                            !prefix.is_empty()
+                                && declarations.contains(prefix)
+                                && !lexical.contains(prefix)
+                                && !decoded.contains(prefix)
+                        })
+                        .map(|(prefix, _)| prefix.clone())
+                        .collect::<HashSet<_>>(),
+                )
+            });
+            if let Some(declaration_only) = declaration_only {
+                anchor
+                    .source_namespace_bindings
+                    .retain(|(prefix, _)| !declaration_only.contains(prefix));
+            }
             anchor.source_namespace_bindings.sort();
         }
+        anchor.raw_xml = None;
     }
     signature
 }
@@ -10215,6 +10316,7 @@ fn project_source_body(
             } else {
                 options
             };
+            project_postcondition_bookmark_sources(model, &snapshots, &mut cleaned)?;
             postcondition_body(&cleaned, signature_options)
         }
     };
@@ -10231,6 +10333,314 @@ fn project_source_body(
         ));
     }
     Ok(output)
+}
+
+/// Ordered source-qualified marker identity for the postcondition projection
+/// and the ordinary-text no-op proof. NUL-prefixed keys are private analysis
+/// material, never XML supplied to a parser, renderer or publication.
+type BookmarkSourceRecords = Vec<(usize, Vec<u8>)>;
+
+fn bookmark_source_records(
+    paragraph: &CT_P,
+    snapshots: &SourceSnapshots,
+) -> Result<Option<BookmarkSourceRecords>> {
+    fn normalization_sensitive(value: &[u8]) -> bool {
+        value
+            .iter()
+            .any(|byte| matches!(byte, b'&' | b'\t' | b'\r' | b'\n'))
+    }
+
+    if paragraph.bookmark_markers.is_empty()
+        || !paragraph.hyperlinks.is_empty()
+        || !paragraph.comment_ranges.is_empty()
+        || !paragraph.content_controls.is_empty()
+        || !paragraph.revisions.is_empty()
+        || !paragraph.equations.is_empty()
+        || !paragraph.rubies.is_empty()
+        || paragraph.runs.iter().any(run_is_field)
+    {
+        return Ok(None);
+    }
+    let owner = std::ptr::from_ref(paragraph) as usize;
+    let Some((raw, parent)) = snapshots.roots.get(&owner) else {
+        return Ok(None);
+    };
+    let Some(captured) = snapshots.paragraphs.get(&owner) else {
+        return Ok(None);
+    };
+    let mut inherited = HashSet::new();
+    if parent.iter().any(|(name, value)| {
+        name == "xmlns" || !inherited.insert(name) || normalization_sensitive(value.as_bytes())
+    }) {
+        return Ok(None);
+    }
+    // Default/reset and duplicate declarations retain their literal identity.
+    // Inspect the original owner, not closure-generated declaration bytes.
+    let mut reader = Reader::from_str(raw);
+    loop {
+        match reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?
+        {
+            Event::Start(start) | Event::Empty(start) => {
+                let mut attributes = HashSet::new();
+                for attribute in start.attributes().with_checks(false) {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    if attribute.key.as_ref() == b"xmlns"
+                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                            && normalization_sensitive(attribute.value.as_ref())
+                        || !attributes.insert(attribute.key.as_ref().to_vec())
+                    {
+                        return Ok(None);
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let scoped = source_fragment(raw, parent)?;
+    if scoped[element_opening(&scoped)?.0..] != captured[element_opening(captured)?.0..] {
+        return Err(Error::Other(
+            "postcondition marker owner source changed".into(),
+        ));
+    }
+    // Lexically different prefixes can denote the same attribute name.
+    // Qualify uniqueness only in the complete actual closed source scope;
+    // unprefixed attributes remain in no namespace under XML's rules.
+    let mut namespace_reader = NsReader::from_str(&scoped);
+    loop {
+        let (namespace, event) = namespace_reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        if matches!(namespace, ResolveResult::Unknown(_)) {
+            return Ok(None);
+        }
+        match event {
+            Event::Start(start) | Event::Empty(start) => {
+                let mut expanded_attributes = HashSet::new();
+                for attribute in start.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    if attribute.key.as_ref() == b"xmlns"
+                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                    {
+                        continue;
+                    }
+                    let (namespace, local) =
+                        namespace_reader.resolver().resolve_attribute(attribute.key);
+                    let namespace = match namespace {
+                        ResolveResult::Bound(uri) => Some(uri.as_ref().to_vec()),
+                        ResolveResult::Unbound => None,
+                        ResolveResult::Unknown(_) => return Ok(None),
+                    };
+                    if !expanded_attributes.insert((namespace, local.as_ref().to_vec())) {
+                        return Ok(None);
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let tree = crate::revision::XmlTree::parse(scoped.as_bytes())?;
+    let root = &tree.elements[tree.root];
+    if !root.word || root.local != "p" {
+        return Ok(None);
+    }
+    let runs = modeled_paragraph_run_spans(paragraph, &scoped)?;
+    if runs.len() != paragraph.runs.len() {
+        return Ok(None);
+    }
+    let extras = paragraph
+        .extra_xml
+        .iter()
+        .enumerate()
+        .filter(|(_, (at, raw))| !CT_P::raw_is_root_attributes(*at, raw))
+        .collect::<Vec<_>>();
+    let mut extra = 0;
+    let mut run = 0;
+    let mut marker = 0;
+    let mut cursor = root.open_end;
+    let mut records = Vec::new();
+    for (slot, &child_index) in root.children.iter().enumerate() {
+        let child = &tree.elements[child_index];
+        if !scoped.as_bytes()[cursor..child.start]
+            .iter()
+            .all(u8::is_ascii_whitespace)
+            || !child.word
+        {
+            return Ok(None);
+        }
+        cursor = child.end;
+        let physical = &scoped.as_bytes()[child.start..child.end];
+        match child.local.as_str() {
+            "pPr" if slot == 0 => {
+                if let Some((_, (at, bytes))) = extras.get(extra)
+                    && *at == run
+                    && bytes.as_slice() == physical
+                {
+                    extra += 1;
+                }
+            }
+            "r" => {
+                if runs
+                    .get(run)
+                    .is_none_or(|span| span.start != child.start || span.end != child.end)
+                {
+                    return Ok(None);
+                }
+                run += 1;
+            }
+            "bookmarkStart" | "bookmarkEnd" => {
+                if !child.children.is_empty() || !child.empty && child.open_end != child.close_start
+                {
+                    return Ok(None);
+                }
+                let Some(projected) = paragraph.bookmark_markers.get(marker) else {
+                    return Ok(None);
+                };
+                let Some((raw_index, (at, bytes))) = extras.get(extra) else {
+                    return Ok(None);
+                };
+                let id = tree
+                    .word_attribute(child_index, "id")?
+                    .and_then(|value| value.parse::<i32>().ok());
+                let name = tree.word_attribute(child_index, "name")?;
+                let raw_before = extras[..extra]
+                    .iter()
+                    .filter(|(_, (boundary, _))| *boundary == run)
+                    .count();
+                if projected.is_start() != (child.local == "bookmarkStart")
+                    || projected.id() != id
+                    || id.is_none()
+                    || projected.name() != name.as_deref()
+                    || projected.run_index() != run
+                    || *at != run
+                    || projected.raw_before() != raw_before
+                    || projected.has_child_content()
+                    || bytes.as_slice() != physical
+                {
+                    return Ok(None);
+                }
+                let scope = tree
+                    .source_scope(child_index)
+                    .into_iter()
+                    .map(|(prefix, uri)| (format!("xmlns:{prefix}"), uri))
+                    .collect::<Vec<_>>();
+                if scope.iter().any(|(prefix, _)| prefix == "xmlns:") {
+                    return Ok(None);
+                }
+                let envelope = std::str::from_utf8(physical).map_err(utf8_error)?;
+                let identity = raw_occurrence_representation(envelope, &scope)?;
+                let mut key = b"\0F390-postcondition-bookmark\0".to_vec();
+                key.extend(
+                    serde_json::to_vec(&identity)
+                        .map_err(|error| Error::Other(error.to_string()))?,
+                );
+                records.push((*raw_index, key));
+                marker += 1;
+                extra += 1;
+            }
+            _ => return Ok(None),
+        }
+    }
+    if run != paragraph.runs.len()
+        || marker != paragraph.bookmark_markers.len()
+        || extra != extras.len()
+        || !scoped.as_bytes()[cursor..root.close_start]
+            .iter()
+            .all(u8::is_ascii_whitespace)
+    {
+        return Ok(None);
+    }
+    Ok(Some(records))
+}
+
+fn project_postcondition_bookmark_sources(
+    model: &CT_Document,
+    snapshots: &SourceSnapshots,
+    cleaned: &mut CT_Document,
+) -> Result<()> {
+    let mut originals = Vec::new();
+    crate::document::visit_body_paragraphs(&model.body.content, false, &mut |paragraph| {
+        originals.push(paragraph)
+    });
+    let mut occurrences = HashMap::new();
+    for paragraph in &originals {
+        *occurrences
+            .entry(std::ptr::from_ref(*paragraph) as usize)
+            .or_insert(0usize) += 1;
+    }
+    let mut ledger = Vec::with_capacity(originals.len());
+    for paragraph in &originals {
+        let removed = snapshots
+            .paragraphs
+            .get(&(std::ptr::from_ref(*paragraph) as usize))
+            .map(|xml| empty_property_source(xml))
+            .transpose()?
+            .flatten()
+            .map(|(raw, _)| raw);
+        let records = if occurrences[&(std::ptr::from_ref(*paragraph) as usize)] == 1 {
+            bookmark_source_records(paragraph, snapshots)?
+        } else {
+            None
+        };
+        ledger.push((records, removed));
+    }
+    let mut ordinal = 0;
+    let mut mismatch = false;
+    crate::document::visit_body_paragraphs_lazy(&mut cleaned.body.content, &mut |paragraph| {
+        let Some(original) = originals.get(ordinal) else {
+            mismatch = true;
+            return;
+        };
+        if let (Some(records), removed) = &ledger[ordinal] {
+            // Only the pre-existing empty-property filter may have removed raw
+            // slots. Match the complete ordered retained sequence before writing.
+            let retained = original
+                .extra_xml
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, raw))| {
+                    removed
+                        .as_ref()
+                        .is_none_or(|removed| raw.as_slice() != removed.as_bytes())
+                })
+                .collect::<Vec<_>>();
+            if retained.len() != paragraph.get().extra_xml.len()
+                || retained
+                    .iter()
+                    .zip(&paragraph.get().extra_xml)
+                    .any(|((_, a), b)| *a != b)
+            {
+                mismatch = true;
+            } else {
+                let mapped = records
+                    .iter()
+                    .filter_map(|(original_index, key)| {
+                        retained
+                            .iter()
+                            .position(|(index, _)| index == original_index)
+                            .map(|index| (index, key))
+                    })
+                    .collect::<Vec<_>>();
+                if mapped.len() != records.len() {
+                    mismatch = true;
+                } else if !mapped.is_empty() {
+                    for (index, key) in mapped {
+                        paragraph.get_mut().extra_xml[index].1 = key.clone();
+                    }
+                }
+            }
+        }
+        ordinal += 1;
+    });
+    if mismatch || ordinal != originals.len() {
+        return Err(Error::Other(
+            "postcondition marker analysis slots changed".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn normalize_drawing_doc_pr_ids(drawing: &mut rdocx_oxml::drawing::CT_Drawing) {
@@ -10642,6 +11052,7 @@ struct FieldSourceOccurrence {
 
 #[derive(Default)]
 struct SourceSnapshots {
+    bookmark_keys: [Option<(HashSet<i32>, HashSet<String>)>; 2],
     properties_only: bool,
     guard_graphs: bool,
     field_graphs: HashMap<usize, Vec<(String, String)>>,
@@ -10661,6 +11072,7 @@ struct SourceSnapshots {
     part_origins: HashMap<usize, (usize, usize)>,
     field_occurrences: HashMap<usize, FieldSourceOccurrence>,
     paragraphs: HashMap<usize, String>,
+    ambiguous_paragraphs: HashSet<usize>,
     runs: HashMap<usize, RunSource>,
     tables: HashMap<usize, String>,
     rows: HashMap<usize, String>,
@@ -11427,6 +11839,10 @@ impl SourceSnapshots {
                     );
                 }
             }
+        }
+        let key = std::ptr::from_ref(paragraph) as usize;
+        if self.paragraphs.contains_key(&key) {
+            self.ambiguous_paragraphs.insert(key);
         }
         self.paragraphs
             .insert(paragraph as *const CT_P as usize, xml.to_owned());
@@ -12462,6 +12878,18 @@ fn compare_body(
     }
     frame.input_role = 1;
     frame.body(edited, edited_source, held[1])?;
+    // Both mandatory source captures above retain their original error order.
+    // This additional physical inventory includes held and nested owners.
+    for (side, source) in [original_source, Some(edited_source)]
+        .into_iter()
+        .enumerate()
+    {
+        frame.bookmark_keys[side] = source.and_then(|(xml, _, bindings)| {
+            story_wrapper(xml, bindings)
+                .ok()
+                .and_then(|(wrapped, _)| crate::document::comparison_bookmark_keys(&wrapped))
+        });
+    }
     metadata.source_frames.push(frame);
     let result = compare_body_impl(
         original,
@@ -12512,7 +12940,7 @@ fn compare_body_impl(
     }
     let original_paragraphs = paragraphs(&original.body.content);
     let edited_paragraphs = paragraphs(&edited.body.content);
-    let (aligned, carried, terminal_pair) = replace_changed_paragraph_runs(
+    let (aligned, carried, terminal_pair, heading_pairs) = replace_changed_paragraph_runs(
         pair_gaps_by_kind(
             align(&original_signatures, &edited_signatures),
             &original_signatures,
@@ -12584,6 +13012,7 @@ fn compare_body_impl(
     // formatting. Caller ignore policies still govern ordinary comparison.
     let protected_equality_options = ComparisonOptions::default();
     let terminal_parent = terminal_pair.as_ref().map(|_| source_bindings.to_vec());
+    let mut heading_slots = vec![[None, None]; heading_pairs.len()];
     let mut selected_slots: [Option<(usize, String)>; 2] = [None, None];
     let mut output: Vec<(EmittedOwner, String)> = Vec::new();
     let mut trailing_merged = PropertySide::default();
@@ -13051,6 +13480,22 @@ fn compare_body_impl(
                 }
             }
         }
+        for (pair, slots) in heading_pairs.iter().zip(&mut heading_slots) {
+            let side = match (original_index, edited_index) {
+                (Some(i), None) if i == pair.original => Some(0),
+                (None, Some(j)) if j == pair.edited => Some(1),
+                _ => None,
+            };
+            if let Some(side) = side {
+                let slot = output
+                    .len()
+                    .checked_sub(1)
+                    .ok_or_else(|| Error::Other("heading body output is missing".into()))?;
+                if slots[side].replace(slot).is_some() {
+                    return Err(Error::Other("heading body source consumed twice".into()));
+                }
+            }
+        }
         if let Some((paragraph, deleted)) = whole_paragraph {
             let stage = entry_stage.ok_or_else(|| {
                 Error::Other("whole body publisher omitted its selected stage".into())
@@ -13075,6 +13520,23 @@ fn compare_body_impl(
                 &previous,
                 &mut owner_leaves[slot],
                 &pair.sources[side],
+                &source_bindings.to_vec(),
+            )?;
+        }
+    }
+    for (pair, slots) in heading_pairs.iter().zip(heading_slots) {
+        let [Some(old), Some(new)] = slots else {
+            return Err(Error::Other("heading body source was not consumed".into()));
+        };
+        if old == new {
+            return Err(Error::Other("heading body output slots coincide".into()));
+        }
+        for (side, slot) in [old, new].into_iter().enumerate() {
+            finalize_heading_paragraph_root(
+                &mut output[slot].1,
+                &mut owner_leaves[slot],
+                &pair.sources[side],
+                &pair.bindings[side],
                 &source_bindings.to_vec(),
             )?;
         }
@@ -15849,6 +16311,121 @@ fn coalesced_paragraphs_equal(
             == coalesced_paragraph_signature(edited, options)
 }
 
+/// A source-qualified ordinary-text no-op, never a new publication source.
+/// Only the two temporary paragraph copies receive internal marker keys.
+fn source_qualified_bookmark_noop(
+    original: &CT_P,
+    edited: &CT_P,
+    original_source: Option<&str>,
+    metadata: &Metadata<'_>,
+) -> Result<Option<String>> {
+    if metadata.leaf_capture
+        || original.bookmark_markers.is_empty()
+        || original.bookmark_markers != edited.bookmark_markers
+        || [original, edited].iter().any(|paragraph| {
+            paragraph.runs.iter().any(|run| {
+                run.content
+                    .iter()
+                    .any(|content| !matches!(content, RunContent::Text(_)))
+            })
+        })
+    {
+        return Ok(None);
+    }
+    let Some(source) = original_source else {
+        return Ok(None);
+    };
+    let Some(frame) = metadata.source_frames.last() else {
+        return Ok(None);
+    };
+    let keys = [
+        std::ptr::from_ref(original) as usize,
+        std::ptr::from_ref(edited) as usize,
+    ];
+    if keys[0] == keys[1] || frame.paragraphs.get(&keys[0]).map(String::as_str) != Some(source) {
+        return Ok(None);
+    }
+    for (paragraph, key) in [original, edited].into_iter().zip(keys) {
+        if frame.ambiguous_paragraphs.contains(&key)
+            || frame.unproved_result_owners.contains(&key)
+            || frame.result_origins.contains_key(&key)
+            || frame
+                .result_ancestors
+                .get(&key)
+                .is_some_and(|ancestors| !ancestors.is_empty())
+            || !frame.roots.contains_key(&key)
+            || !frame.paragraphs.contains_key(&key)
+            || frame
+                .owner_paths
+                .get(&key)
+                .is_none_or(|path| path.is_empty() || path.iter().any(|(role, _)| *role > 6))
+            || paragraph.runs.iter().any(|run| {
+                let owner = std::ptr::from_ref(run) as usize;
+                frame.shared_root_runs.contains(&owner)
+                    || frame
+                        .runs
+                        .get(&owner)
+                        .is_none_or(|source| source.owner != owner)
+            })
+        {
+            return Ok(None);
+        }
+    }
+    let mut analyses = Vec::with_capacity(2);
+    let mut residuals = Vec::with_capacity(2);
+    for paragraph in [original, edited] {
+        let Some(records) = bookmark_source_records(paragraph, frame)? else {
+            return Ok(None);
+        };
+        if records.is_empty() {
+            return Ok(None);
+        }
+        let key = std::ptr::from_ref(paragraph) as usize;
+        let captured = &frame.paragraphs[&key];
+        let runs = modeled_paragraph_run_spans(paragraph, captured)?;
+        if runs.len() != paragraph.runs.len() {
+            return Ok(None);
+        }
+        for (run, span) in paragraph.runs.iter().zip(runs) {
+            let actual = &frame.runs[&(std::ptr::from_ref(run) as usize)];
+            let Some(raw) = captured.get(span.clone()) else {
+                return Ok(None);
+            };
+            if raw != actual.raw {
+                return Ok(None);
+            }
+            let parent = publication_parent_at(captured, span.start)?;
+            let supplied = actual.parent.iter().cloned().collect::<BTreeMap<_, _>>();
+            let expected = parent.iter().cloned().collect::<BTreeMap<_, _>>();
+            if supplied.len() != actual.parent.len()
+                || expected.len() != parent.len()
+                || supplied != expected
+                || source_child(captured, span)? != actual.scoped
+            {
+                return Ok(None);
+            }
+        }
+        let mut facts = SourceMetadata::default();
+        facts.paragraph(paragraph, frame, metadata.options)?;
+        if facts.has_fields {
+            return Ok(None);
+        }
+        residuals.push(facts.facts);
+        let mut analysis = paragraph.clone();
+        for (slot, key) in records {
+            let Some((_, raw)) = analysis.extra_xml.get_mut(slot) else {
+                return Ok(None);
+            };
+            *raw = key;
+        }
+        analyses.push(analysis);
+    }
+    if analyses[0] != analyses[1] || residuals[0] != residuals[1] {
+        return Ok(None);
+    }
+    Ok(Some(source.to_owned()))
+}
+
 fn compare_paragraph(
     original: &CT_P,
     edited: &CT_P,
@@ -15863,6 +16440,11 @@ fn compare_paragraph(
         && let Some(source) = original_source
     {
         return Ok(source.to_owned());
+    }
+    if let Some(source) =
+        source_qualified_bookmark_noop(original, edited, original_source, metadata)?
+    {
+        return Ok(source);
     }
     let output = (|| -> Result<String> {
         #[cfg(test)]
@@ -21269,7 +21851,8 @@ fn cell_paragraph_alignment(
     location: &str,
     options: &ComparisonOptions,
     terminal_pair: Option<&TerminalHyperlinkPair>,
-) -> Result<Option<(Alignment, CarriedParagraphs)>> {
+    heading_metadata: Option<&Metadata<'_>>,
+) -> Result<Option<(Alignment, CarriedParagraphs, Vec<HeadingBoundaryPair>)>> {
     if !matches!(original.content.last(), Some(CellContent::Paragraph(_)))
         || !matches!(edited.content.last(), Some(CellContent::Paragraph(_)))
         || original.extra_xml != edited.extra_xml
@@ -21327,7 +21910,7 @@ fn cell_paragraph_alignment(
     let right_signatures = signatures(edited);
     let left_paragraphs = paragraphs(original);
     let right_paragraphs = paragraphs(edited);
-    let (mut aligned, carried, _) = replace_changed_paragraph_runs(
+    let (mut aligned, carried, _, _) = replace_changed_paragraph_runs(
         pair_gaps_by_kind(
             align(&left_signatures, &right_signatures),
             &left_signatures,
@@ -21350,6 +21933,41 @@ fn cell_paragraph_alignment(
         aligned.pop();
         aligned.push((Some(pair.original), None));
         aligned.push((None, Some(pair.edited)));
+    }
+    // Discover new pairs only after the existing physical cell/source
+    // preflight and old complete-field replacement have succeeded.
+    let mut heading_pairs = Vec::new();
+    if let Some(metadata) = heading_metadata {
+        for position in 0..aligned.len() {
+            if let Some(pair) = heading_boundary_pair(
+                position,
+                &aligned,
+                &left_paragraphs,
+                &right_paragraphs,
+                &left_signatures,
+                &right_signatures,
+                metadata,
+            )? && !carried.original.contains(&pair.original)
+                && !carried.edited.contains(&pair.edited)
+            {
+                heading_pairs.push(pair);
+            }
+        }
+    }
+    for pair in &heading_pairs {
+        let Some(position) = aligned
+            .iter()
+            .position(|entry| *entry == (Some(pair.original), Some(pair.edited)))
+        else {
+            return Ok(None);
+        };
+        if carried.original.contains(&pair.original) || carried.edited.contains(&pair.edited) {
+            return Ok(None);
+        }
+        aligned.splice(
+            position..=position,
+            [(Some(pair.original), None), (None, Some(pair.edited))],
+        );
     }
     for &(left, right) in &aligned {
         match (
@@ -21375,7 +21993,7 @@ fn cell_paragraph_alignment(
         &carried,
         location,
     )?;
-    Ok(Some((aligned, carried)))
+    Ok(Some((aligned, carried, heading_pairs)))
 }
 
 /// Terminal marking can change the root/pPr prefix. Only proved unchanged
@@ -21544,6 +22162,7 @@ fn compare_cell_aligned_from_xml<'a>(
     aligned: Alignment,
     carried: &CarriedParagraphs,
     terminal_pair: Option<&TerminalHyperlinkPair>,
+    heading_pairs: &[HeadingBoundaryPair],
     location: &str,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
@@ -21622,6 +22241,7 @@ fn compare_cell_aligned_from_xml<'a>(
     };
     let trailing_insert = trailing(true);
     let trailing_delete = trailing(false);
+    let mut heading_slots = vec![[None, None]; heading_pairs.len()];
     let mut selected_slots: [Option<(usize, String)>; 2] = [None, None];
     let mut output = Vec::<(EmittedOwner<'a>, String)>::new();
     let mut leaves = Vec::<Vec<LeafPublication>>::new();
@@ -21834,6 +22454,18 @@ fn compare_cell_aligned_from_xml<'a>(
             }
             whole_entries.push((whole_slot, paragraph, stage));
         }
+        for (pair, slots) in heading_pairs.iter().zip(&mut heading_slots) {
+            let side = match (left, right) {
+                (Some(i), None) if i == pair.original => Some(0),
+                (None, Some(j)) if j == pair.edited => Some(1),
+                _ => None,
+            };
+            if let Some(side) = side
+                && slots[side].replace(output.len()).is_some()
+            {
+                return Err(Error::Other("heading cell source consumed twice".into()));
+            }
+        }
         output.push(entry);
         leaves.push(metadata.leaf_publications.split_off(child_mark));
     }
@@ -21852,6 +22484,23 @@ fn compare_cell_aligned_from_xml<'a>(
                 &previous,
                 &mut leaves[slot],
                 &pair.sources[side],
+                &bindings,
+            )?;
+        }
+    }
+    for (pair, slots) in heading_pairs.iter().zip(heading_slots) {
+        let [Some(old), Some(new)] = slots else {
+            return Err(Error::Other("heading cell source was not consumed".into()));
+        };
+        if old == new {
+            return Err(Error::Other("heading cell output slots coincide".into()));
+        }
+        for (side, slot) in [old, new].into_iter().enumerate() {
+            finalize_heading_paragraph_root(
+                &mut output[slot].1,
+                &mut leaves[slot],
+                &pair.sources[side],
+                &pair.bindings[side],
                 &bindings,
             )?;
         }
@@ -21959,6 +22608,14 @@ fn compare_cell_from_xml(
     } else {
         None
     };
+    let may_be_heading = original
+        .content
+        .iter()
+        .zip(&edited.content)
+        .any(|(left, right)| {
+            matches!((left, right), (CellContent::Paragraph(left), CellContent::Paragraph(right))
+            if left.bookmark_markers.is_empty() != right.bookmark_markers.is_empty())
+        });
     let aligned = if terminal_pair.is_some() {
         metadata
             .cell_source(edited)
@@ -21971,10 +22628,34 @@ fn compare_cell_from_xml(
                     location,
                     metadata.options,
                     terminal_pair.as_ref(),
+                    Some(metadata),
                 )
             })
             .transpose()?
             .flatten()
+    } else if may_be_heading {
+        // This is read-only optional admission, not an attempted publisher.
+        // Alignment owns only local vectors and borrowed source facts. It has
+        // no revision allocation, leaf publication or mutable source access.
+        // Until it supplies an actual heading record, the original indexed
+        // publisher owns its first error and runs exactly once below.
+        metadata
+            .cell_source(edited)
+            .and_then(|edited_xml| {
+                cell_paragraph_alignment(
+                    original,
+                    edited,
+                    original_xml,
+                    edited_xml,
+                    location,
+                    metadata.options,
+                    None,
+                    Some(metadata),
+                )
+                .ok()
+                .flatten()
+            })
+            .filter(|(_, _, headings)| !indexed || !headings.is_empty())
     } else if indexed {
         None
     } else {
@@ -21987,18 +22668,20 @@ fn compare_cell_from_xml(
                 location,
                 metadata.options,
                 None,
+                None,
             )
             .ok()
             .flatten()
         })
     };
-    let output = if let Some((aligned, carried)) = aligned {
+    let output = if let Some((aligned, carried, heading_pairs)) = aligned {
         compare_cell_aligned_from_xml(
             original,
             edited,
             aligned,
             &carried,
             terminal_pair.as_ref(),
+            &heading_pairs,
             location,
             metadata,
             diagnostics,
@@ -22262,7 +22945,7 @@ fn compare_control_from_xml(
         }
         let original_paragraphs = paragraphs(&original_content);
         let edited_paragraphs = paragraphs(&edited_content);
-        let (aligned, carried, terminal_pair) = replace_changed_paragraph_runs(
+        let (aligned, carried, terminal_pair, heading_pairs) = replace_changed_paragraph_runs(
             pair_gaps_by_kind(
                 align(&original_signatures, &edited_signatures),
                 &original_signatures,
@@ -22327,6 +23010,7 @@ fn compare_control_from_xml(
                 "comparison could not correlate content-control owners at {location}"
             )));
         }
+        let mut heading_slots = vec![[None, None]; heading_pairs.len()];
         let mut selected_slots: [Option<(usize, String)>; 2] = [None, None];
         let mut content: Vec<(EmittedOwner, String)> = Vec::new();
         let mut trailing_merged = PropertySide::default();
@@ -22593,6 +23277,22 @@ fn compare_control_from_xml(
                     }
                 }
             }
+            for (pair, slots) in heading_pairs.iter().zip(&mut heading_slots) {
+                let side = match (left, right) {
+                    (Some(i), None) if i == pair.original => Some(0),
+                    (None, Some(j)) if j == pair.edited => Some(1),
+                    _ => None,
+                };
+                if let Some(side) = side {
+                    let slot = content
+                        .len()
+                        .checked_sub(1)
+                        .ok_or_else(|| Error::Other("heading control output is missing".into()))?;
+                    if slots[side].replace(slot).is_some() {
+                        return Err(Error::Other("heading control source consumed twice".into()));
+                    }
+                }
+            }
             if let Some((paragraph, deleted)) = whole_paragraph {
                 let stage = entry_stage.ok_or_else(|| {
                     Error::Other("whole control publisher omitted its selected stage".into())
@@ -22630,6 +23330,34 @@ fn compare_control_from_xml(
                     &previous,
                     &mut metadata.leaf_publications[*start..*end],
                     &pair.sources[side],
+                    &bindings,
+                )?;
+            }
+        }
+        for (pair, slots) in heading_pairs.iter().zip(heading_slots) {
+            let [Some(old), Some(new)] = slots else {
+                return Err(Error::Other(
+                    "heading control source was not consumed".into(),
+                ));
+            };
+            if old == new {
+                return Err(Error::Other("heading control output slots coincide".into()));
+            }
+            for (side, slot) in [old, new].into_iter().enumerate() {
+                let ranges = child_offsets
+                    .iter()
+                    .filter(|(_, _, owner)| *owner == slot)
+                    .collect::<Vec<_>>();
+                let [(start, end, _)] = ranges.as_slice() else {
+                    return Err(Error::Other(
+                        "heading control publication custody changed".into(),
+                    ));
+                };
+                finalize_heading_paragraph_root(
+                    &mut content[slot].1,
+                    &mut metadata.leaf_publications[*start..*end],
+                    &pair.sources[side],
+                    &pair.bindings[side],
                     &bindings,
                 )?;
             }
@@ -25564,6 +26292,354 @@ struct TerminalHyperlinkPair {
     bindings: [NamespaceBindings; 2],
 }
 
+/// Each admitted side owns the actual captured paragraph source and namespace
+/// closure. These records do not confer carried complex-field ownership.
+struct HeadingBoundaryPair {
+    original: usize,
+    edited: usize,
+    sources: [String; 2],
+    bindings: [NamespaceBindings; 2],
+}
+
+fn heading_boundary_pair(
+    position: usize,
+    aligned: &Alignment,
+    original: &[Option<&CT_P>],
+    edited: &[Option<&CT_P>],
+    original_signatures: &[String],
+    edited_signatures: &[String],
+    metadata: &Metadata<'_>,
+) -> Result<Option<HeadingBoundaryPair>> {
+    #[cfg(test)]
+    let decline = |gate: &str| {
+        if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+            policy_diagnostic(
+                "F390_heading_boundary_decline",
+                serde_json::json!({"position":position,"gate":gate}),
+            );
+        }
+    };
+    let Some((Some(left), Some(right))) = aligned.get(position).copied() else {
+        #[cfg(test)]
+        decline("gate01");
+        return Ok(None);
+    };
+    let Some((Some(old), Some(new))) = original.get(left).zip(edited.get(right)) else {
+        #[cfg(test)]
+        decline("gate02");
+        return Ok(None);
+    };
+    #[cfg(test)]
+    if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+        let keys = [
+            std::ptr::from_ref(*old) as usize,
+            std::ptr::from_ref(*new) as usize,
+        ];
+        let frame = metadata
+            .source_frames
+            .iter()
+            .rev()
+            .find(|frame| keys.iter().all(|key| frame.roots.contains_key(key)));
+        policy_diagnostic(
+            "F390_heading_boundary_inputs",
+            serde_json::json!({"position":position,"aligned":aligned,"left":left,"right":right,
+            "signatures":[&original_signatures[left],&edited_signatures[right]],
+            "models":[format!("{old:?}"),format!("{new:?}")],
+            "markers":([old,new].map(|paragraph|paragraph.bookmark_markers.iter().map(|marker|(marker.is_start(),marker.id(),marker.name(),marker.run_index(),marker.has_child_content())).collect::<Vec<_>>())),
+            "roots":frame.map(|frame|keys.map(|key|frame.roots.get(&key))),
+            "captured":frame.map(|frame|keys.map(|key|frame.paragraphs.get(&key))),
+            "inventories":frame.map(|frame|format!("{:?}",frame.bookmark_keys))}),
+        );
+    }
+    if original_signatures[left] == edited_signatures[right]
+        || old.bookmark_markers.is_empty() == new.bookmark_markers.is_empty()
+        || aligned.iter().any(|(i, j)| {
+            i.is_some_and(|i| j.is_none() && original_signatures[i] == edited_signatures[right])
+                || j.is_some_and(|j| {
+                    i.is_none() && edited_signatures[j] == original_signatures[left]
+                })
+        })
+    {
+        #[cfg(test)]
+        decline("gate03");
+        return Ok(None);
+    }
+    let owner_keys = [
+        std::ptr::from_ref(*old) as usize,
+        std::ptr::from_ref(*new) as usize,
+    ];
+    let Some(frame) = metadata
+        .source_frames
+        .iter()
+        .rev()
+        .find(|frame| owner_keys.iter().all(|key| frame.roots.contains_key(key)))
+    else {
+        #[cfg(test)]
+        decline("gate04");
+        return Ok(None);
+    };
+    let Some(inventory) = frame.bookmark_keys[0]
+        .as_ref()
+        .zip(frame.bookmark_keys[1].as_ref())
+    else {
+        #[cfg(test)]
+        decline("gate05");
+        return Ok(None);
+    };
+    let mut sources = Vec::new();
+    let mut bindings = Vec::new();
+    for (side, paragraph) in [*old, *new].into_iter().enumerate() {
+        if !paragraph.hyperlinks.is_empty()
+            || !paragraph.content_controls.is_empty()
+            || !paragraph.comment_ranges.is_empty()
+            || paragraph.runs.iter().any(run_is_field)
+            || !paragraph_field_events(paragraph)?.is_empty()
+            || paragraph_wraps_simple_field(paragraph)?
+            || paragraph.bookmark_markers.iter().any(|marker| {
+                marker.has_child_content()
+                    || marker.run_index()
+                        != if marker.is_start() {
+                            0
+                        } else {
+                            paragraph.runs.len()
+                        }
+            })
+        {
+            #[cfg(test)]
+            decline("gate06");
+            return Ok(None);
+        }
+        let key = std::ptr::from_ref(paragraph) as usize;
+        let Some((source, parent, captured)) = frame
+            .roots
+            .get(&key)
+            .zip(frame.paragraphs.get(&key))
+            .map(|((source, parent), captured)| (source, parent, captured))
+        else {
+            #[cfg(test)]
+            decline("gate07");
+            return Ok(None);
+        };
+        let scoped = source_fragment(source, parent)?;
+        if scoped[element_opening(&scoped)?.0..] != captured[element_opening(captured)?.0..] {
+            return Err(Error::Other(
+                "heading paragraph source disagrees with its physical owner".into(),
+            ));
+        }
+        let tree = crate::revision::XmlTree::parse(scoped.as_bytes())?;
+        let root = &tree.elements[tree.root];
+        if !root.word || root.local != "p" {
+            #[cfg(test)]
+            decline("gate08");
+            return Ok(None);
+        }
+        let actual_runs = modeled_paragraph_run_spans(paragraph, &scoped)?;
+        if actual_runs.len() != paragraph.runs.len() {
+            #[cfg(test)]
+            decline("gate09");
+            return Ok(None);
+        }
+        let mut cursor = root.open_end;
+        let mut run_count = 0;
+        let mut markers = Vec::new();
+        let mut ids = HashSet::new();
+        let mut names = HashSet::new();
+        let mut open = Vec::new();
+        for (slot, &child) in root.children.iter().enumerate() {
+            let child_index = child;
+            let child = &tree.elements[child];
+            if !scoped.as_bytes()[cursor..child.start]
+                .iter()
+                .all(u8::is_ascii_whitespace)
+                || !child.word
+                || !matches!(
+                    child.local.as_str(),
+                    "pPr" | "r" | "bookmarkStart" | "bookmarkEnd"
+                )
+                || child.local == "pPr" && slot != 0
+            {
+                #[cfg(test)]
+                decline("gate10");
+                return Ok(None);
+            }
+            cursor = child.end;
+            match child.local.as_str() {
+                "r" => {
+                    if actual_runs
+                        .get(run_count)
+                        .is_none_or(|span| span.start != child.start || span.end != child.end)
+                    {
+                        #[cfg(test)]
+                        decline("gate11");
+                        return Ok(None);
+                    }
+                    let run = &paragraph.runs[run_count];
+                    let (raw, _) = complete_run_selection(run);
+                    if !raw.is_empty() {
+                        let key = std::ptr::from_ref(run) as usize;
+                        let Some(run_source) = frame.runs.get(&key) else {
+                            #[cfg(test)]
+                            decline("gate12");
+                            return Ok(None);
+                        };
+                        if run_source.owner != key
+                            || run_source.raw.as_str() != &scoped[child.start..child.end]
+                            || raw.iter().any(|(_, ordinal, boundary)| {
+                                !matches!(run_source.raw_slots.get(*ordinal),
+                                    Some(Some((span, at, _))) if *at == *boundary
+                                        && span.start < span.end
+                                        && run_source.scoped.get(span.start..span.end).is_some())
+                            })
+                        {
+                            #[cfg(test)]
+                            decline("gate13");
+                            return Ok(None);
+                        }
+                        // The actual whole-paragraph publisher later applies
+                        // preserve_run_source to these same complete selected
+                        // occurrences. No speculative writer or ID allocation
+                        // runs during this read-only admission.
+                    }
+                    run_count += 1;
+                }
+                "bookmarkStart" | "bookmarkEnd" => {
+                    if !child.children.is_empty()
+                        || !child.empty && child.open_end != child.close_start
+                    {
+                        #[cfg(test)]
+                        decline("gate14");
+                        return Ok(None);
+                    }
+                    let Some(id) = tree
+                        .word_attribute(child_index, "id")?
+                        .and_then(|id| id.trim().parse::<i32>().ok())
+                    else {
+                        #[cfg(test)]
+                        decline("gate15");
+                        return Ok(None);
+                    };
+                    let name = tree.word_attribute(child_index, "name")?;
+                    let start = child.local == "bookmarkStart";
+                    if start {
+                        let Some(name) = name.as_ref().filter(|name| !name.is_empty()) else {
+                            #[cfg(test)]
+                            decline("gate16");
+                            return Ok(None);
+                        };
+                        if !ids.insert(id) || !names.insert(name.clone()) {
+                            #[cfg(test)]
+                            decline("gate17");
+                            return Ok(None);
+                        }
+                        open.push(id);
+                    } else if name.is_some() || open.pop() != Some(id) {
+                        #[cfg(test)]
+                        decline("gate18");
+                        return Ok(None);
+                    }
+                    markers.push((start, run_count, id, name));
+                }
+                _ => {}
+            }
+        }
+        if run_count != paragraph.runs.len()
+            || !root.empty
+                && !scoped.as_bytes()[cursor..root.close_start]
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+            || markers.len() != paragraph.bookmark_markers.len()
+            || markers.iter().zip(&paragraph.bookmark_markers).any(
+                |((start, at, id, name), marker)| {
+                    *start != marker.is_start()
+                        || *at != marker.run_index()
+                        || Some(*id) != marker.id()
+                        || name.as_deref() != marker.name()
+                },
+            )
+            || !open.is_empty()
+            || tree.elements.iter().any(|element| {
+                element.revision.is_some()
+                    || element.word
+                        && matches!(
+                            element.local.as_str(),
+                            "commentReference" | "commentRangeStart" | "commentRangeEnd"
+                        )
+            })
+        {
+            #[cfg(test)]
+            decline("gate19");
+            return Ok(None);
+        }
+        let opposite = if side == 0 { inventory.1 } else { inventory.0 };
+        if !ids.is_disjoint(&opposite.0)
+            || !names.is_disjoint(&opposite.1)
+            || paragraph.bookmark_markers.iter().any(|marker| {
+                marker.id().is_none_or(|id| !ids.contains(&id))
+                    || marker.is_start() && marker.name().is_none_or(|name| !names.contains(name))
+            })
+        {
+            #[cfg(test)]
+            decline("gate20");
+            return Ok(None);
+        }
+        sources.push(source.clone());
+        bindings.push(parent.clone());
+    }
+    Ok(Some(HeadingBoundaryPair {
+        original: left,
+        edited: right,
+        sources: [sources.remove(0), sources.remove(0)],
+        bindings: [bindings.remove(0), bindings.remove(0)],
+    }))
+}
+
+/// Close the selected physical root after all mark mutations, preserving each
+/// authored marker envelope verbatim and rebasing only actual retained leaves.
+fn finalize_heading_paragraph_root(
+    published: &mut String,
+    leaves: &mut [LeafPublication],
+    source: &str,
+    source_bindings: &NamespaceBindings,
+    destination: &NamespaceBindings,
+) -> Result<()> {
+    let expected = source_fragment(source, source_bindings)?;
+    let current = source_fragment(published, destination)?;
+    let markers = |xml: &str| -> Result<Vec<String>> {
+        let tree = crate::revision::XmlTree::parse(xml.as_bytes())?;
+        Ok(tree
+            .elements
+            .iter()
+            .filter(|element| {
+                element.word && matches!(element.local.as_str(), "bookmarkStart" | "bookmarkEnd")
+            })
+            .map(|element| xml[element.start..element.end].to_owned())
+            .collect())
+    };
+    if markers(&expected)? != markers(&current)? {
+        return Err(Error::Other(
+            "heading publication changed its authored bookmark markers".into(),
+        ));
+    }
+    let restored = restore_extracted_root(published, source, destination)?;
+    let old = element_opening(published)?.0;
+    let new = element_opening(&restored)?.0;
+    if published[old..] != restored[new..]
+        || markers(&source_fragment(&restored, destination)?)? != markers(&expected)?
+    {
+        return Err(Error::Other(
+            "heading root closure changed its authored children".into(),
+        ));
+    }
+    let delta = isize::try_from(new)
+        .ok()
+        .zip(isize::try_from(old).ok())
+        .and_then(|(new, old)| new.checked_sub(old))
+        .ok_or_else(|| Error::Other("heading publication offset overflow".into()))?;
+    shift_leaf_publications(leaves, delta)?;
+    *published = restored;
+    Ok(())
+}
+
 fn terminal_hyperlink_pair(
     position: usize,
     aligned: &Alignment,
@@ -25986,7 +27062,12 @@ fn replace_changed_paragraph_runs(
     edited_signatures: &[String],
     options: &ComparisonOptions,
     metadata: Option<&Metadata<'_>>,
-) -> Result<(Alignment, CarriedParagraphs, Option<TerminalHyperlinkPair>)> {
+) -> Result<(
+    Alignment,
+    CarriedParagraphs,
+    Option<TerminalHyperlinkPair>,
+    Vec<HeadingBoundaryPair>,
+)> {
     let changed = |(left, right): &(Option<usize>, Option<usize>)| match (left, right) {
         (Some(i), Some(j)) => original_signatures[*i] != edited_signatures[*j],
         _ => true,
@@ -26089,6 +27170,7 @@ fn replace_changed_paragraph_runs(
         }
     }
     let mut terminal_pair = None;
+    let mut heading_pairs = Vec::new();
     let mut replaced = Vec::with_capacity(aligned.len());
     let mut carried = CarriedParagraphs::default();
     let mut ranges = accepted.into_iter().peekable();
@@ -26110,6 +27192,20 @@ fn replace_changed_paragraph_runs(
                 replaced.push((Some(pair.original), None));
                 replaced.push((None, Some(pair.edited)));
                 terminal_pair = Some(pair);
+            } else if let Some(metadata) = metadata
+                && let Some(pair) = heading_boundary_pair(
+                    index,
+                    &aligned,
+                    original,
+                    edited,
+                    original_signatures,
+                    edited_signatures,
+                    metadata,
+                )?
+            {
+                replaced.push((Some(pair.original), None));
+                replaced.push((None, Some(pair.edited)));
+                heading_pairs.push(pair);
             } else {
                 replaced.push(aligned[index]);
             }
@@ -26131,7 +27227,7 @@ fn replace_changed_paragraph_runs(
         }
         index = range.end;
     }
-    Ok((replaced, carried, terminal_pair))
+    Ok((replaced, carried, terminal_pair, heading_pairs))
 }
 
 /// Aligned original and edited owner indices.
@@ -27188,6 +28284,133 @@ fn paragraph_owned_run_xml(run: &CT_R) -> Result<String> {
     Ok(xml[start..end].to_owned())
 }
 
+/// Only corresponding source-owned direct DrawingML docPr values may differ.
+/// Every other byte belongs to the actual publications, including opaque data.
+fn projected_drawing_publications_equal(
+    publications: [&str; 2],
+    parent: &NamespaceBindings,
+) -> bool {
+    const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    let id_span = |xml: &str| -> Option<Range<usize>> {
+        let closed = source_fragment(xml, parent).ok()?;
+        let original_open = element_opening(xml).ok()?.0;
+        let closed_open = element_opening(&closed).ok()?.0;
+        let added = closed_open.checked_sub(original_open)?;
+        if closed.get(closed_open..) != xml.get(original_open..) {
+            return None;
+        }
+        let mut reader = NsReader::from_str(&closed);
+        let mut path = Vec::<(String, String)>::new();
+        let mut roots = 0;
+        let mut selected = None;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().ok()?;
+            match event {
+                event @ (Event::Start(_) | Event::Empty(_)) => {
+                    let (element, empty) = match event {
+                        Event::Start(element) => (element, false),
+                        Event::Empty(element) => (element, true),
+                        _ => unreachable!(),
+                    };
+                    let namespace = match namespace {
+                        ResolveResult::Bound(uri) => {
+                            std::str::from_utf8(uri.as_ref()).ok()?.to_owned()
+                        }
+                        ResolveResult::Unbound => String::new(),
+                        ResolveResult::Unknown(_) => return None,
+                    };
+                    let after = reader.buffer_position() as usize;
+                    let local = std::str::from_utf8(element.local_name().as_ref())
+                        .ok()?
+                        .to_owned();
+                    if path.is_empty() {
+                        roots += 1;
+                        if roots != 1 || namespace != W_NS || local != "r" {
+                            return None;
+                        }
+                    }
+                    if namespace == WP && local == "docPr" {
+                        if selected.is_some()
+                            || path.len() != 3
+                            || (path[0].0 != W_NS || path[0].1 != "r")
+                            || (path[1].0 != W_NS || path[1].1 != "drawing")
+                            || path[2].0 != WP
+                            || !matches!(path[2].1.as_str(), "anchor" | "inline")
+                        {
+                            return None;
+                        }
+                        let mut id = None;
+                        for attribute in element.attributes() {
+                            let attribute = attribute.ok()?;
+                            if attribute.key.as_ref() == b"id" {
+                                if id.is_some() {
+                                    return None;
+                                }
+                                attribute
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .ok()?
+                                    .trim()
+                                    .parse::<u32>()
+                                    .ok()?;
+                                let (_, start, end) = crate::field::attribute_source_span(
+                                    closed.get(before..after)?.as_bytes(),
+                                    b"id",
+                                )?;
+                                let start = before.checked_add(start)?.checked_sub(added)?;
+                                let end = before.checked_add(end)?.checked_sub(added)?;
+                                if start >= end || start < original_open || end > xml.len() {
+                                    return None;
+                                }
+                                id = Some(start..end);
+                            }
+                        }
+                        selected = Some(id?);
+                    }
+                    if !empty {
+                        path.push((namespace, local));
+                    }
+                }
+                Event::End(_) => {
+                    path.pop()?;
+                }
+                Event::Decl(_) | Event::DocType(_) => return None,
+                Event::Text(text)
+                    if path.is_empty() && !text.iter().all(u8::is_ascii_whitespace) =>
+                {
+                    return None;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        (roots == 1 && path.is_empty())
+            .then_some(selected)
+            .flatten()
+    };
+    let [left, right] = publications;
+    let Some(a) = id_span(left) else {
+        return false;
+    };
+    let Some(b) = id_span(right) else {
+        return false;
+    };
+    match (
+        left.get(..a.start),
+        right.get(..b.start),
+        left.get(a.end..),
+        right.get(b.end..),
+    ) {
+        (Some(left_head), Some(right_head), Some(left_tail), Some(right_tail)) => {
+            left_head == right_head && left_tail == right_tail
+        }
+        _ => false,
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RunHostRole {
     Raw(usize, usize),
@@ -27294,7 +28517,15 @@ fn paired_run_replacement(
             "right_source":right_source.as_ref().map(|source|serde_json::json!({"raw":source.raw,"scoped":source.scoped,"parent":source.parent})),
             "original_model":format!("{original:?}"),"derived_model":format!("{inserted:?}")}),
         );
-        if inserted_xml == original_xml {
+        if inserted_xml == original_xml
+            || matches!(
+                (original.content.as_slice(), inserted.content.as_slice()),
+                ([RunContent::Drawing(_)], [RunContent::Drawing(_)])
+            ) && projected_drawing_publications_equal(
+                [&original_xml, &inserted_xml],
+                destination_parent,
+            )
+        {
             metadata.projected_textbox_noop = true;
             return Ok((original_xml, None));
         }
@@ -29508,21 +30739,23 @@ mod tests {
                     .collect::<Vec<_>>();
                 let left_paragraphs = left.iter().copied().map(Some).collect::<Vec<_>>();
                 let right_paragraphs = right.iter().copied().map(Some).collect::<Vec<_>>();
-                let (alignment, carried, terminal_pair) = replace_changed_paragraph_runs(
-                    pair_gaps_by_kind(
-                        align(&left_signatures, &right_signatures),
+                let (alignment, carried, terminal_pair, heading_pairs) =
+                    replace_changed_paragraph_runs(
+                        pair_gaps_by_kind(
+                            align(&left_signatures, &right_signatures),
+                            &left_signatures,
+                            &right_signatures,
+                        ),
+                        &left_paragraphs,
+                        &right_paragraphs,
                         &left_signatures,
                         &right_signatures,
-                    ),
-                    &left_paragraphs,
-                    &right_paragraphs,
-                    &left_signatures,
-                    &right_signatures,
-                    &options,
-                    None,
-                )
-                .unwrap();
+                        &options,
+                        None,
+                    )
+                    .unwrap();
                 assert!(terminal_pair.is_none());
+                assert!(heading_pairs.is_empty());
                 assert_eq!(&alignment[..2], &[(Some(0), Some(0)), (Some(1), Some(1))]);
                 assert_eq!(alignment.len(), 4);
                 assert_eq!(
@@ -29934,21 +31167,23 @@ mod tests {
                 .collect::<Vec<_>>();
             let original_paragraphs = original.body.paragraphs().map(Some).collect::<Vec<_>>();
             let edited_paragraphs = edited.body.paragraphs().map(Some).collect::<Vec<_>>();
-            let (normal_alignment, normal_carried, terminal_pair) = replace_changed_paragraph_runs(
-                pair_gaps_by_kind(
-                    align(&original_signatures, &edited_signatures),
+            let (normal_alignment, normal_carried, terminal_pair, heading_pairs) =
+                replace_changed_paragraph_runs(
+                    pair_gaps_by_kind(
+                        align(&original_signatures, &edited_signatures),
+                        &original_signatures,
+                        &edited_signatures,
+                    ),
+                    &original_paragraphs,
+                    &edited_paragraphs,
                     &original_signatures,
                     &edited_signatures,
-                ),
-                &original_paragraphs,
-                &edited_paragraphs,
-                &original_signatures,
-                &edited_signatures,
-                &options,
-                None,
-            )
-            .unwrap();
+                    &options,
+                    None,
+                )
+                .unwrap();
             assert!(terminal_pair.is_none());
+            assert!(heading_pairs.is_empty());
             assert_eq!(
                 normal_alignment
                     .iter()
@@ -30212,21 +31447,23 @@ mod tests {
                 .paragraphs()
                 .map(Some)
                 .collect::<Vec<_>>();
-            let (normal_alignment, normal_carried, terminal_pair) = replace_changed_paragraph_runs(
-                pair_gaps_by_kind(
-                    align(&original_signatures, &edited_signatures),
+            let (normal_alignment, normal_carried, terminal_pair, heading_pairs) =
+                replace_changed_paragraph_runs(
+                    pair_gaps_by_kind(
+                        align(&original_signatures, &edited_signatures),
+                        &original_signatures,
+                        &edited_signatures,
+                    ),
+                    &original_paragraphs,
+                    &edited_paragraphs,
                     &original_signatures,
                     &edited_signatures,
-                ),
-                &original_paragraphs,
-                &edited_paragraphs,
-                &original_signatures,
-                &edited_signatures,
-                &options,
-                None,
-            )
-            .unwrap();
+                    &options,
+                    None,
+                )
+                .unwrap();
             assert!(terminal_pair.is_none());
+            assert!(heading_pairs.is_empty());
             assert_eq!(
                 normal_alignment
                     .iter()
@@ -31105,7 +32342,7 @@ mod tests {
             .iter()
             .map(|owner| body_signature_with_options(owner, &options))
             .collect::<Vec<_>>();
-        let (admitted, carried, terminal_pair) = replace_changed_paragraph_runs(
+        let (admitted, carried, terminal_pair, heading_pairs) = replace_changed_paragraph_runs(
             pair_gaps_by_kind(
                 align(&original_signatures, &edited_signatures),
                 &original_signatures,
@@ -31120,6 +32357,7 @@ mod tests {
         )
         .unwrap();
         assert!(terminal_pair.is_none());
+        assert!(heading_pairs.is_empty());
         assert!(admitted.contains(&(None, Some(1))) && admitted.contains(&(None, Some(2))));
         assert!(carried.original.is_empty());
         assert_eq!(
@@ -34693,6 +35931,1044 @@ mod tests {
                 )
             );
         }
+    }
+
+    #[test]
+    fn bookmark_namespace_closure_noop_keeps_source_and_rejects_other_changes() {
+        use super::*;
+        fn probe(bodies: [&str; 2], variant: &str) -> bool {
+            let documents = bodies.map(|body| cell_alignment_document(body, false));
+            let sources = documents.each_ref().map(|document| {
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap()
+                    .to_owned()
+            });
+            let before = documents
+                .each_ref()
+                .map(|document| format!("{:?}", document.document));
+            let options = ComparisonOptions::default();
+            let mut frame = SourceSnapshots::default();
+            for role in 0..2 {
+                let (range, bindings) = main_body_source(sources[role].as_bytes()).unwrap();
+                let body = &sources[role][range];
+                let spans = story_content_spans(body, &bindings).unwrap();
+                frame.input_role = role;
+                frame
+                    .body(
+                        &documents[role].document,
+                        (body, &spans, &bindings),
+                        &HeldRevisions::default(),
+                    )
+                    .unwrap();
+            }
+            let paragraphs = documents.each_ref().map(|document| {
+                match document.document.body.content[0].as_ref() {
+                    BodyContent::Paragraph(paragraph) => paragraph.as_ref(),
+                    _ => panic!("actual normally read paragraph"),
+                }
+            });
+            let keys = paragraphs.map(|paragraph| std::ptr::from_ref(paragraph) as usize);
+            let mut supplied = frame.paragraphs[&keys[0]].clone();
+            let run_key = paragraphs[0]
+                .runs
+                .first()
+                .map(|run| std::ptr::from_ref(run) as usize)
+                .unwrap_or(0);
+            match variant {
+                "missing-root" => {
+                    frame.roots.remove(&keys[1]);
+                }
+                "missing-path" => {
+                    frame.owner_paths.remove(&keys[1]);
+                }
+                "missing-run" => {
+                    frame.runs.remove(&run_key);
+                }
+                "wrong-run-owner" => {
+                    frame.runs.get_mut(&run_key).unwrap().owner = 0;
+                }
+                "wrong-run-raw" => {
+                    frame.runs.get_mut(&run_key).unwrap().raw.push(' ');
+                }
+                "wrong-run-context" => {
+                    frame
+                        .runs
+                        .get_mut(&run_key)
+                        .unwrap()
+                        .parent
+                        .push(("xmlns:wrong".into(), "urn:wrong".into()));
+                }
+                "shared-root" => {
+                    frame.shared_root_runs.insert(run_key);
+                }
+                "unproved-result" => {
+                    frame.unproved_result_owners.insert(keys[0]);
+                }
+                "wrong-source" => supplied.push(' '),
+                "ambiguous" => {
+                    let captured = frame.paragraphs[&keys[0]].clone();
+                    frame.paragraph(paragraphs[0], &captured).unwrap();
+                    assert!(frame.ambiguous_paragraphs.contains(&keys[0]));
+                }
+                _ => {}
+            }
+            let mut metadata = Metadata {
+                author: "F390Noop",
+                timestamp: "2026-11-27T00:00:00Z",
+                options: &options,
+                ids: IdAllocator::new(HashSet::new()),
+                existing_revisions: false,
+                source_frames: vec![frame],
+                projected_textbox_noop: false,
+                leaf_capture: variant == "leaf",
+                paired_field_story: None,
+                leaf_publications: Vec::new(),
+                field_conversions: Vec::new(),
+            };
+            if variant == "older-frame" {
+                metadata.source_frames.push(SourceSnapshots::default());
+            }
+            let old_ids = metadata.ids.used.clone();
+            let provided = if variant == "no-source" {
+                None
+            } else {
+                Some(supplied.as_str())
+            };
+            let observed =
+                source_qualified_bookmark_noop(paragraphs[0], paragraphs[1], provided, &metadata)
+                    .unwrap();
+            if let Some(output) = &observed {
+                assert_eq!(output, &supplied);
+            }
+            assert_eq!(metadata.ids.used, old_ids);
+            assert!(metadata.leaf_publications.is_empty());
+            for role in 0..2 {
+                assert_eq!(format!("{:?}", documents[role].document), before[role]);
+                assert_eq!(
+                    documents[role]
+                        .package
+                        .get_part(&documents[role].doc_part_name)
+                        .unwrap(),
+                    sources[role].as_bytes()
+                );
+            }
+            eprintln!(
+                "F390_BOOKMARK_NOOP case={variant} certified={}",
+                observed.is_some()
+            );
+            observed.is_some()
+        }
+        let inherited = format!(
+            "<z:p xmlns:z='{W_NS}'><z:bookmarkStart z:id='&#55;7' z:name='Alias' x:proof='keep' xmlns:x='urn:F390'></z:bookmarkStart><z:r><z:t>New.</z:t></z:r><z:bookmarkEnd z:id='77'></z:bookmarkEnd></z:p><w:p><w:r><w:t>Keep.</w:t></w:r></w:p>"
+        );
+        let local = inherited
+            .replace(&format!("<z:p xmlns:z='{W_NS}'>"), "<w:p>")
+            .replace(
+                "<z:bookmarkStart ",
+                &format!("<z:bookmarkStart xmlns:z=\"{W_NS}\" "),
+            )
+            .replace("<z:r>", &format!("<z:r xmlns:z='{W_NS}'>"))
+            .replace(
+                "<z:bookmarkEnd ",
+                &format!("<z:bookmarkEnd xmlns:z=\"{W_NS}\" "),
+            )
+            .replace("</z:p>", "</w:p>");
+        assert!(probe([&local, &inherited], "qualified"));
+        let empty_local =
+            local.replace(&format!("<z:r xmlns:z='{W_NS}'><z:t>New.</z:t></z:r>"), "");
+        let empty_inherited = inherited.replace("<z:r><z:t>New.</z:t></z:r>", "");
+        assert!(probe([&empty_local, &empty_inherited], "zero-runs"));
+        assert!(!probe(
+            [
+                "<w:p><w:r><w:t>New.</w:t></w:r></w:p>",
+                "<w:p><w:r><w:t>New.</w:t></w:r></w:p>"
+            ],
+            "no-markers"
+        ));
+
+        for (label, changed) in [
+            ("text",inherited.replace("New.","Different.")),
+            ("format",inherited.replace("<z:bookmarkStart ","<z:pPr><z:jc z:val='right'/></z:pPr><z:bookmarkStart ")),
+            ("opaque-value",inherited.replace("x:proof='keep'","x:proof='changed'")),
+            ("opaque-attribute",inherited.replace("x:proof='keep'","x:other='keep'")),
+            ("entity",inherited.replace("&#55;7","77")),
+            ("quote",inherited.replace("z:name='Alias'","z:name=\"Alias\"")),
+            ("id",inherited.replace("&#55;7","78").replace("z:id='77'","z:id='78'")),
+            ("name",inherited.replace("Alias","Other")),
+            ("boundary",inherited.replace("<z:r><z:t>New.</z:t></z:r><z:bookmarkEnd z:id='77'></z:bookmarkEnd>","<z:bookmarkEnd z:id='77'></z:bookmarkEnd><z:r><z:t>New.</z:t></z:r>")),
+            ("qname",inherited.replace("z:","q:").replace("xmlns:z","xmlns:q")),
+            ("namespace-uri",inherited.replace("urn:F390","urn:other")),
+            ("root-attribute",inherited.replace("<z:p ","<z:p xmlns:root='urn:root' root:proof='changed' ")),
+            ("run-attribute",inherited.replace("<z:r>","<z:r xmlns:run='urn:run' run:proof='changed'>")),
+            ("field",inherited.replace("<z:r><z:t>New.</z:t></z:r>","<z:fldSimple z:instr=' PAGE '><z:r><z:t>New.</z:t></z:r></z:fldSimple>")),
+            ("order",inherited.replace("<z:bookmarkStart z:id='&#55;7' z:name='Alias' x:proof='keep' xmlns:x='urn:F390'></z:bookmarkStart>","<z:bookmarkEnd z:id='77'></z:bookmarkEnd>").replacen("<z:bookmarkEnd z:id='77'></z:bookmarkEnd></z:p>","<z:bookmarkStart z:id='&#55;7' z:name='Alias' x:proof='keep' xmlns:x='urn:F390'></z:bookmarkStart></z:p>",1)),
+            ("tab",inherited.replace("<z:t>New.</z:t>","<z:t>New.</z:t><z:tab/>")),
+            ("break",inherited.replace("<z:t>New.</z:t>","<z:t>New.</z:t><z:br/>")),
+            ("default",inherited.replace("<z:p ","<z:p xmlns='urn:default' ")),
+            ("sensitive",inherited.replace("xmlns:x='urn:F390'","xmlns:x='urn:F39&#48;'")),
+            ("expanded-duplicate",inherited.replace("x:proof='keep'","x:proof='keep' y:proof='other' xmlns:y='urn:F390'")),
+            ("unknown",inherited.replace("x:proof='keep'","missing:proof='keep'")),
+        ] { assert!(!probe([&local,&changed],label),"{label}"); }
+        for variant in [
+            "missing-root",
+            "missing-path",
+            "missing-run",
+            "wrong-run-owner",
+            "wrong-run-raw",
+            "wrong-run-context",
+            "shared-root",
+            "unproved-result",
+            "wrong-source",
+            "ambiguous",
+            "older-frame",
+            "leaf",
+            "no-source",
+        ] {
+            assert!(!probe([&local, &inherited], variant), "{variant}");
+        }
+        // Public comparison retains the actual original paragraph publication,
+        // allocates no revisions and keeps saved/reopened repeats empty.
+        let mut original = cell_alignment_document(&local, false);
+        let baseline = cell_alignment_document(&inherited, false);
+        let original_main = original
+            .package
+            .get_part(&original.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let result = original.compare(&baseline, "F390Noop", "2026-11-27T00:00:00Z");
+        eprintln!("F390_BOOKMARK_NOOP public_result={result:?}");
+        result.unwrap();
+        assert!(original.story_revisions().unwrap().is_empty());
+        assert_eq!(
+            original.package.get_part(&original.doc_part_name).unwrap(),
+            original_main.as_slice()
+        );
+        let mut reopened = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+        reopened
+            .compare(&baseline, "F390NoopRepeat", "2026-11-27T00:00:00Z")
+            .unwrap();
+        assert!(reopened.story_revisions().unwrap().is_empty());
+
+        // Reproduce the existing cached-result provider handshake from real
+        // public-read Fields and actual outer source occurrences, not an
+        // arbitrary role7 annotation on an ordinary body paragraph.
+        let baseline_main =
+            std::str::from_utf8(baseline.package.get_part(&baseline.doc_part_name).unwrap())
+                .unwrap();
+        let (body_range, inherited_scope) = main_body_source(baseline_main.as_bytes()).unwrap();
+        let baseline_body = &baseline_main[body_range];
+        let owner_spans = story_content_spans(baseline_body, &inherited_scope).unwrap();
+        let actual_paragraph = &baseline_body[owner_spans[0].clone()];
+        let baseline_paragraph = match baseline.document.body.content[0].as_ref() {
+            BodyContent::Paragraph(paragraph) => paragraph.as_ref(),
+            _ => panic!("actual selected Alias owner is a paragraph"),
+        };
+        assert_eq!(baseline_paragraph.bookmark_markers.len(), 2);
+        assert!(baseline_paragraph.bookmark_markers[0].is_start());
+        assert_eq!(baseline_paragraph.bookmark_markers[0].id(), Some(77));
+        assert_eq!(baseline_paragraph.bookmark_markers[0].name(), Some("Alias"));
+        assert_eq!(baseline_paragraph.bookmark_markers[1].id(), Some(77));
+        assert!(!baseline_paragraph.bookmark_markers[1].is_start());
+        let closed_paragraph = source_fragment(actual_paragraph, &inherited_scope).unwrap();
+        let qualified = crate::revision::XmlTree::parse(closed_paragraph.as_bytes()).unwrap();
+        assert!(qualified.elements[qualified.root].word);
+        assert_eq!(qualified.elements[qualified.root].local, "p");
+        let actual_inner = element_inner_range_any_prefix(actual_paragraph, "p").unwrap();
+        let closed_inner = element_inner_range_any_prefix(&closed_paragraph, "p").unwrap();
+        let alias_result = &closed_paragraph[closed_inner];
+        assert_eq!(alias_result, &actual_paragraph[actual_inner]);
+        assert!(
+            alias_result.contains("z:id='&#55;7' z:name='Alias' x:proof='keep' xmlns:x='urn:F390'")
+        );
+        let effective = actual_root_bindings(&closed_paragraph, &Vec::new()).unwrap();
+        assert!(
+            effective
+                .iter()
+                .any(|(prefix, uri)| prefix == "xmlns:w" && uri == W_NS)
+        );
+        let (field_opening, field_closing) = paragraph_shell(Some(&closed_paragraph)).unwrap();
+        let field_body = format!(
+            "{field_opening}<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>{alias_result}<w:r><w:fldChar w:fldCharType='end'/></w:r>{field_closing}"
+        );
+        let docs = [
+            cell_alignment_document(&field_body, false),
+            cell_alignment_document(&field_body, false),
+        ];
+        let mut outer = SourceSnapshots::default();
+        for (role, document) in docs.iter().enumerate() {
+            let source =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let (range, bindings) = main_body_source(source.as_bytes()).unwrap();
+            let body = &source[range];
+            let spans = story_content_spans(body, &bindings).unwrap();
+            outer.input_role = role;
+            outer
+                .body(
+                    &document.document,
+                    (body, &spans, &bindings),
+                    &HeldRevisions::default(),
+                )
+                .unwrap();
+        }
+        let fields =
+            docs.each_ref().map(
+                |document| match document.document.body.content[0].as_ref() {
+                    BodyContent::Paragraph(paragraph) => paragraph
+                        .runs
+                        .iter()
+                        .flat_map(|run| &run.content)
+                        .find_map(|content| {
+                            if let RunContent::Field(field) = content {
+                                Some(field)
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap(),
+                    _ => unreachable!(),
+                },
+            );
+        assert!(
+            fields
+                .iter()
+                .all(|field| field.form() == rdocx_oxml::text::FieldForm::Complex)
+        );
+        assert!(
+            fields
+                .iter()
+                .all(|field| field.cached_result_owner_projection().unwrap().is_some())
+        );
+        let occurrences = fields
+            .map(|field| outer.field_occurrences[&(std::ptr::from_ref(field) as usize)].clone());
+        let results = occurrences.each_ref().map(|actual| {
+            let range = actual_field_result_range(&actual.source, &actual.scope).unwrap();
+            actual.source[range].to_owned()
+        });
+        let models = [
+            prepared_field_result_owner(fields[0], &results[0]).unwrap(),
+            prepared_field_result_owner(fields[1], &results[1]).unwrap(),
+        ];
+        assert!(
+            fields
+                .iter()
+                .all(|field| field.cached_fields_in_source_order().is_empty())
+        );
+        assert!(
+            models
+                .iter()
+                .all(|model| !model.bookmark_markers.is_empty())
+        );
+        let mut frame = SourceSnapshots::default();
+        let mut source = Vec::new();
+        for role in 0..2 {
+            let captured =
+                field_result_source_paragraph(&results[role], &occurrences[role].scope).unwrap();
+            let key = std::ptr::from_ref(&models[role]) as usize;
+            let mut path = occurrences[role].owner_path.clone();
+            path.push((7, occurrences[role].field_slot));
+            frame.owner_paths.insert(key, path);
+            frame
+                .roots
+                .insert(key, (captured.clone(), occurrences[role].scope.clone()));
+            frame.paragraph(&models[role], &captured).unwrap();
+            source.push(captured);
+        }
+        assert!(
+            frame.result_origins.is_empty()
+                && frame.result_ancestors.is_empty()
+                && frame.unproved_result_owners.is_empty()
+        );
+        assert!(
+            models
+                .iter()
+                .all(|model| bookmark_source_records(model, &frame).unwrap().is_some())
+        );
+        let options = ComparisonOptions::default();
+        let metadata = Metadata {
+            author: "F390Role7",
+            timestamp: "2026-11-27T00:00:00Z",
+            options: &options,
+            ids: IdAllocator::new(HashSet::new()),
+            existing_revisions: false,
+            source_frames: vec![frame],
+            projected_textbox_noop: false,
+            leaf_capture: false,
+            paired_field_story: None,
+            leaf_publications: Vec::new(),
+            field_conversions: Vec::new(),
+        };
+        let result =
+            source_qualified_bookmark_noop(&models[0], &models[1], Some(&source[0]), &metadata)
+                .unwrap();
+        eprintln!(
+            "F390_BOOKMARK_NOOP actual_cached_result_role7 certified={}",
+            result.is_some()
+        );
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn bookmark_postcondition_namespace_provenance_is_source_qualified_and_confined() {
+        type Projection = Vec<(String, super::GuardPropertyMarkers)>;
+        fn project(body: &str) -> (Projection, Projection, bool) {
+            let mut document = cell_alignment_document(body, false);
+            let bytes = document.to_bytes().unwrap();
+            let source =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap()
+                    .to_owned();
+            let (range, bindings) = super::main_body_source(source.as_bytes()).unwrap();
+            let body = &source[range];
+            let model = super::story_document(body, &bindings).unwrap();
+            let before = format!("{model:?}");
+            let mut snapshots = super::SourceSnapshots {
+                properties_only: true,
+                ..Default::default()
+            };
+            let spans = super::story_content_spans(body, &bindings).unwrap();
+            snapshots
+                .body(
+                    &model,
+                    (body, &spans, &bindings),
+                    &super::HeldRevisions::default(),
+                )
+                .unwrap();
+            let mut cleaned = model.clone();
+            super::project_postcondition_bookmark_sources(&model, &snapshots, &mut cleaned)
+                .unwrap();
+            let mut key_present = false;
+            crate::document::visit_body_paragraphs(
+                &cleaned.body.content,
+                false,
+                &mut |paragraph| {
+                    key_present |= paragraph
+                        .extra_xml
+                        .iter()
+                        .any(|(_, raw)| raw.starts_with(b"\0F390-postcondition-bookmark\0"));
+                },
+            );
+            assert_eq!(format!("{model:?}"), before);
+            assert_eq!(document.to_bytes().unwrap(), bytes);
+            assert!(std::sync::Arc::ptr_eq(
+                &model.body.content[1],
+                &cleaned.body.content[1]
+            ));
+            let mut originals = Vec::new();
+            crate::document::visit_body_paragraphs(&model.body.content, false, &mut |p| {
+                originals.extend(p.extra_xml.iter().map(|(_, raw)| raw.clone()))
+            });
+            assert!(
+                originals
+                    .iter()
+                    .all(|raw| !raw.starts_with(b"\0F390-postcondition-bookmark\0"))
+            );
+            let fixed = super::project_source_body(
+                &model,
+                body,
+                &bindings,
+                &ComparisonOptions::default(),
+                super::SourceBodyProjection::Postcondition {
+                    ordinary_part: true,
+                },
+            )
+            .unwrap();
+            let aligned = super::project_source_body(
+                &model,
+                body,
+                &bindings,
+                &ComparisonOptions::default(),
+                super::SourceBodyProjection::Alignment,
+            )
+            .unwrap();
+            assert_eq!(
+                aligned,
+                super::normalized_body_with_options(&model, &ComparisonOptions::default())
+                    .into_iter()
+                    .map(|text| (text, Vec::new()))
+                    .collect::<Vec<_>>()
+            );
+            (fixed, aligned, key_present)
+        }
+        let inherited = format!(
+            "<z:p xmlns:z='{W_NS}'><z:bookmarkStart z:id='&#55;7' z:name='Alias' xmlns:x='urn:F390' x:proof='keep'></z:bookmarkStart><z:r><z:t>New.</z:t></z:r><z:bookmarkEnd z:id='77'></z:bookmarkEnd></z:p><w:p><w:r><w:t>Keep.</w:t></w:r></w:p>"
+        );
+        let local = inherited
+            .replace(&format!("<z:p xmlns:z='{W_NS}'>"), "<w:p>")
+            .replace(
+                "<z:bookmarkStart ",
+                &format!("<z:bookmarkStart xmlns:z=\"{W_NS}\" "),
+            )
+            .replace("<z:r>", &format!("<z:r xmlns:z='{W_NS}'>"))
+            .replace(
+                "<z:bookmarkEnd ",
+                &format!("<z:bookmarkEnd xmlns:z=\"{W_NS}\" "),
+            )
+            .replace("</z:p>", "</w:p>");
+        let baseline = project(&inherited);
+        let relocated = project(&local);
+        assert_eq!(baseline.0, relocated.0);
+        assert_ne!(baseline.1, relocated.1);
+        assert!(baseline.2);
+        // Explicitly origin-neutral: these are both authored inputs, not an
+        // inference about which serializer supplied their declarations.
+        let declaration_spelling =
+            inherited.replace(&format!("xmlns:z='{W_NS}'"), &format!("xmlns:z=\"{W_NS}\""));
+        assert_eq!(baseline.0, project(&declaration_spelling).0);
+        for (label, changed) in [
+            (
+                "opaque-value",
+                inherited.replace("x:proof='keep'", "x:proof='changed'"),
+            ),
+            (
+                "opaque-attribute",
+                inherited.replace("x:proof='keep'", "x:other='keep'"),
+            ),
+            ("opaque-uri", inherited.replace("urn:F390", "urn:changed")),
+            ("id-entity", inherited.replace("&#55;7", "77")),
+            (
+                "quote",
+                inherited.replace("z:name='Alias'", "z:name=\"Alias\""),
+            ),
+            (
+                "id",
+                inherited
+                    .replace("&#55;7", "78")
+                    .replace("z:id='77'", "z:id='78'"),
+            ),
+            ("name", inherited.replace("Alias", "Different")),
+            (
+                "boundary",
+                inherited.replace(
+                    "<z:r><z:t>New.</z:t></z:r><z:bookmarkEnd z:id='77'></z:bookmarkEnd>",
+                    "<z:bookmarkEnd z:id='77'></z:bookmarkEnd><z:r><z:t>New.</z:t></z:r>",
+                ),
+            ),
+            (
+                "qname",
+                inherited.replace("z:", "q:").replace("xmlns:z", "xmlns:q"),
+            ),
+        ] {
+            let actual = project(&changed);
+            eprintln!(
+                "F390_MARKER_CONTEXT case={label} differs={}",
+                baseline.0 != actual.0
+            );
+            assert_ne!(baseline.0, actual.0, "{label}");
+        }
+        for (label, changed) in [
+            (
+                "default",
+                inherited.replace("<z:p ", "<z:p xmlns='urn:default' "),
+            ),
+            ("reset", inherited.replace("<z:p ", "<z:p xmlns='' ")),
+            (
+                "child",
+                inherited.replace("</z:bookmarkStart>", "<!--opaque--></z:bookmarkStart>"),
+            ),
+            (
+                "unsupported",
+                inherited.replace(
+                    "<z:r><z:t>New.</z:t></z:r>",
+                    "<z:hyperlink z:anchor='target'><z:r><z:t>New.</z:t></z:r></z:hyperlink>",
+                ),
+            ),
+        ] {
+            let actual = project(&changed);
+            eprintln!("F390_MARKER_CONTEXT fallback={label}");
+            assert!(!actual.2, "{label}");
+        }
+        // These attempted packages are not asserted to be admitted. A genuine
+        // existing read/snapshot error is the earlier mandatory frontier. If an
+        // input is admitted, it must still acquire no analysis certificate.
+        for (label, invalid) in [
+            (
+                "duplicate-namespace",
+                inherited.replace(
+                    "<z:bookmarkStart ",
+                    &format!("<z:bookmarkStart xmlns:z='{W_NS}' xmlns:z='{W_NS}' "),
+                ),
+            ),
+            (
+                "duplicate-expanded-attribute",
+                inherited.replace(
+                    "x:proof='keep'",
+                    "x:proof='keep' y:proof='other' xmlns:y='urn:F390'",
+                ),
+            ),
+            (
+                "escaped-uri-duplicate",
+                inherited.replace(
+                    "x:proof='keep'",
+                    "x:proof='keep' y:proof='other' xmlns:y='urn:F39&#48;'",
+                ),
+            ),
+            (
+                "unknown-element",
+                inherited
+                    .replace("<z:bookmarkStart ", "<unbound:bookmarkStart ")
+                    .replace("</z:bookmarkStart>", "</unbound:bookmarkStart>"),
+            ),
+            (
+                "unbound-attribute",
+                inherited.replace("x:proof='keep'", "missing:proof='keep'"),
+            ),
+            (
+                "malformed-close",
+                inherited.replace("</z:bookmarkStart>", "</z:bookmarkEnd>"),
+            ),
+        ] {
+            let mut seed = Document::new();
+            let bytes = seed.to_bytes().unwrap();
+            let mut package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+            let xml =
+                format!("<w:document xmlns:w='{W_NS}'><w:body>{invalid}</w:body></w:document>");
+            package.set_part("/word/document.xml", xml.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            match Document::from_bytes(bytes.get_ref()) {
+                Err(error) => eprintln!(
+                    "F390_MARKER_CONTEXT negative={label} stage=public-read result=Err({error:?}) key=false"
+                ),
+                Ok(document) => {
+                    let source = document
+                        .package
+                        .get_part(&document.doc_part_name)
+                        .unwrap()
+                        .to_vec();
+                    let before = format!("{:?}", document.document);
+                    let observed = (|| -> crate::Result<bool> {
+                        let text = std::str::from_utf8(&source).map_err(super::utf8_error)?;
+                        let (range, bindings) = super::main_body_source(&source)?;
+                        let body = &text[range];
+                        let model = &document.document;
+                        let spans = super::story_content_spans(body, &bindings)?;
+                        let mut snapshots = super::SourceSnapshots {
+                            properties_only: true,
+                            ..Default::default()
+                        };
+                        snapshots.body(
+                            model,
+                            (body, &spans, &bindings),
+                            &super::HeldRevisions::default(),
+                        )?;
+                        let mut cleaned = model.clone();
+                        super::project_postcondition_bookmark_sources(
+                            model,
+                            &snapshots,
+                            &mut cleaned,
+                        )?;
+                        let mut has_key = false;
+                        crate::document::visit_body_paragraphs(
+                            &cleaned.body.content,
+                            false,
+                            &mut |paragraph| {
+                                has_key |= paragraph.extra_xml.iter().any(|(_, raw)| {
+                                    raw.starts_with(b"\0F390-postcondition-bookmark\0")
+                                });
+                            },
+                        );
+                        Ok(has_key)
+                    })();
+                    eprintln!(
+                        "F390_MARKER_CONTEXT negative={label} stage=mandatory-snapshot-or-projection result={observed:?}"
+                    );
+                    assert!(!matches!(observed, Ok(true)), "{label}");
+                    assert_eq!(
+                        document.package.get_part(&document.doc_part_name).unwrap(),
+                        source.as_slice()
+                    );
+                    assert_eq!(format!("{:?}", document.document), before);
+                }
+            }
+        }
+
+        // The escaped context is genuinely inherited from the actual public
+        // package root, including a prefix used only in an opaque value.
+        let mut seed = Document::new();
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let body = inherited.replace("x:proof='keep'", "x:proof='keep' plain='context:Type'");
+        let xml = format!(
+            "<w:document xmlns:w='{W_NS}' xmlns:context='urn:F39&#48;'><w:body>{body}</w:body></w:document>"
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let document = Document::from_bytes(bytes.get_ref()).unwrap();
+        let source =
+            std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                .unwrap();
+        let (range, bindings) = super::main_body_source(source.as_bytes()).unwrap();
+        assert!(
+            bindings
+                .iter()
+                .any(|(name, value)| name == "xmlns:context" && value == "urn:F39&#48;")
+        );
+        let body = &source[range];
+        let model = &document.document;
+        let before = format!("{model:?}");
+        let spans = super::story_content_spans(body, &bindings).unwrap();
+        let mut snapshots = super::SourceSnapshots {
+            properties_only: true,
+            ..Default::default()
+        };
+        snapshots
+            .body(
+                model,
+                (body, &spans, &bindings),
+                &super::HeldRevisions::default(),
+            )
+            .unwrap();
+        let key = match model.body.content[0].as_ref() {
+            BodyContent::Paragraph(paragraph) => std::ptr::from_ref(paragraph.as_ref()) as usize,
+            _ => unreachable!(),
+        };
+        assert!(
+            snapshots.roots[&key]
+                .1
+                .iter()
+                .any(|(name, value)| name == "xmlns:context" && value == "urn:F39&#48;")
+        );
+        let mut cleaned = model.clone();
+        super::project_postcondition_bookmark_sources(model, &snapshots, &mut cleaned).unwrap();
+        let mut has_key = false;
+        crate::document::visit_body_paragraphs(&cleaned.body.content, false, &mut |paragraph| {
+            has_key |= paragraph
+                .extra_xml
+                .iter()
+                .any(|(_, raw)| raw.starts_with(b"\0F390-postcondition-bookmark\0"));
+        });
+        eprintln!(
+            "F390_MARKER_CONTEXT inherited=escaped-uri public_admitted=true actual_context=true key={has_key}"
+        );
+        assert!(!has_key);
+        assert_eq!(format!("{model:?}"), before);
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            source.as_bytes()
+        );
+
+        // Contradictory private model/snapshot copies are negative unit inputs,
+        // never public-admitted fixtures or a grant of Source authority.
+        for label in ["missing-context", "uncorrelated-slot", "repeated-pointer"] {
+            let document = cell_alignment_document(&inherited, false);
+            let source =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let (range, bindings) = super::main_body_source(source.as_bytes()).unwrap();
+            let body = &source[range];
+            let mut model = super::story_document(body, &bindings).unwrap();
+            let spans = super::story_content_spans(body, &bindings).unwrap();
+            let mut snapshots = super::SourceSnapshots {
+                properties_only: true,
+                ..Default::default()
+            };
+            snapshots
+                .body(
+                    &model,
+                    (body, &spans, &bindings),
+                    &super::HeldRevisions::default(),
+                )
+                .unwrap();
+            let key = match model.body.content[0].as_ref() {
+                BodyContent::Paragraph(paragraph) => {
+                    std::ptr::from_ref(paragraph.as_ref()) as usize
+                }
+                _ => unreachable!(),
+            };
+            match label {
+                "missing-context" => {
+                    snapshots.roots.remove(&key);
+                }
+                "uncorrelated-slot" => {
+                    // The source owner remains real, but the deliberately
+                    // contradictory captured occurrence is not its model slot.
+                    let captured = snapshots.paragraphs.get_mut(&key).unwrap();
+                    *captured = captured.replace("x:proof='keep'", "x:proof='other'");
+                }
+                "repeated-pointer" => model.body.content.push(model.body.content[0].clone()),
+                _ => unreachable!(),
+            }
+            let before = format!("{model:?}");
+            let mut cleaned = model.clone();
+            let observed =
+                super::project_postcondition_bookmark_sources(&model, &snapshots, &mut cleaned);
+            let mut has_key = false;
+            crate::document::visit_body_paragraphs(
+                &cleaned.body.content,
+                false,
+                &mut |paragraph| {
+                    has_key |= paragraph
+                        .extra_xml
+                        .iter()
+                        .any(|(_, raw)| raw.starts_with(b"\0F390-postcondition-bookmark\0"));
+                },
+            );
+            eprintln!("F390_MARKER_CONTEXT private={label} result={observed:?} key={has_key}");
+            assert!(!has_key, "{label}");
+            assert_eq!(format!("{model:?}"), before);
+            assert_eq!(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                source.as_bytes()
+            );
+        }
+    }
+
+    #[test]
+    fn projected_drawing_publication_identity_uses_only_qualified_docpr_value() {
+        use super::*;
+        let document =
+            issue425_anchored_policy_fixture("<w:p><w:r><w:t>Proof.</w:t></w:r></w:p>", false);
+        let xml = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        let (range, bindings) = main_body_source(xml.as_bytes()).unwrap();
+        let body = &xml[range];
+        let paragraph = source_fragment(
+            &body[story_content_spans(body, &bindings).unwrap()[0].clone()],
+            &bindings,
+        )
+        .unwrap();
+        let run = source_child(
+            &paragraph,
+            direct_word_element_spans(&paragraph, "r").unwrap()[0].clone(),
+        )
+        .unwrap();
+        assert_eq!(run.matches("id=\"9\"").count(), 1);
+        let changed_id = run.replacen("id=\"9\"", "id=\"10\"", 1);
+        let parent = vec![("xmlns:w".into(), W_NS.into())];
+        assert!(projected_drawing_publications_equal(
+            [&run, &changed_id],
+            &parent
+        ));
+        assert!(projected_drawing_publications_equal(
+            [&changed_id, &run],
+            &parent
+        ));
+        let mut completed = 0;
+        for (label, changed) in [
+            (
+                "geometry",
+                changed_id.replace("cx=\"1270000\"", "cx=\"1270001\""),
+            ),
+            ("payload", changed_id.replace("Proof.", "Changed.")),
+            (
+                "opaque-attribute",
+                changed_id.replace(
+                    "name=\"Box\"",
+                    "name=\"Box\" xmlns:x='urn:proof' x:proof='keep'",
+                ),
+            ),
+            ("quote", changed_id.replace("id=\"10\"", "id='10'")),
+            (
+                "invalid-id",
+                changed_id.replace("id=\"10\"", "id=\"invalid\""),
+            ),
+            (
+                "qualified-id",
+                changed_id.replace("id=\"10\"", "wp:id=\"10\""),
+            ),
+            (
+                "namespace",
+                changed_id.replace(
+                    "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+                    "urn:foreign",
+                ),
+            ),
+        ] {
+            assert_ne!(changed, changed_id, "{label}: actual changed operand");
+            let actual = projected_drawing_publications_equal([&run, &changed], &parent);
+            eprintln!("F390_DRAWING_ID_PROOF case={label} actual={actual}");
+            assert!(!actual, "{label}");
+            completed += 1;
+        }
+        assert_eq!(completed, 7);
+        let foreign = run.replace("<wp:docPr", "<foreign:docPr xmlns:foreign='urn:foreign'");
+        let foreign_changed = foreign.replacen("id=\"9\"", "id=\"10\"", 1);
+        assert!(!projected_drawing_publications_equal(
+            [&foreign, &foreign_changed],
+            &parent
+        ));
+        let multiple = run.replace("<wp:docPr", "<wp:docPr id='18'/><wp:docPr");
+        let multiple_changed = multiple.replacen("id=\"9\"", "id=\"10\"", 1);
+        assert!(!projected_drawing_publications_equal(
+            [&multiple, &multiple_changed],
+            &parent
+        ));
+    }
+
+    #[test]
+    fn drawing_context_declaration_only_provenance_keeps_opaque_dependencies() {
+        use super::*;
+        let read = |inner: &str, namespace: &str, default: Option<&str>| {
+            let seed = "<w:p><w:r><w:t>F390_BINDING_PAYLOAD_SLOT</w:t></w:r></w:p>";
+            let document = issue425_anchored_policy_fixture(seed, false);
+            let mut package = document.package;
+            let source =
+                std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+            assert_eq!(source.matches(seed).count(), 1);
+            let mut xml = source
+                .replacen(seed, inner, 1)
+                .replace("xmlns:mc=", "xmlns:scopeOnly=")
+                .replace(
+                    "http://schemas.openxmlformats.org/markup-compatibility/2006",
+                    namespace,
+                );
+            if let Some(default) = default {
+                xml = xml.replacen(
+                    "<w:document ",
+                    &format!("<w:document xmlns='{default}' "),
+                    1,
+                );
+            }
+            package.set_part("/word/document.xml", xml.into_bytes());
+            let document = Document::from_package(package).unwrap();
+            let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref()
+            else {
+                panic!("normally read drawing host")
+            };
+            let RunContent::Drawing(drawing) = &paragraph.runs[0].content[0] else {
+                panic!("normally read DrawingML anchor")
+            };
+            assert!(drawing.anchor.as_ref().unwrap().raw_xml.is_some());
+            drawing.clone()
+        };
+        // This is the actual non-text analysis role of a typed text-box host.
+        // Body signatures independently retain all text and source metadata.
+        let nontext = |drawing: &rdocx_oxml::drawing::CT_Drawing| {
+            let mut signature = drawing_signature(drawing);
+            let shape = signature.anchor.as_mut().unwrap().shape.as_mut().unwrap();
+            shape.text.clear();
+            shape.text_body = None;
+            shape.source_text_box_owner = None;
+            signature
+        };
+        let plain = "<w:p><w:r><w:t>Stable.</w:t></w:r></w:p>";
+        let declared = "<w:p xmlns:scopeOnly='urn:context'><w:r><w:t>Stable.</w:t></w:r></w:p>";
+        let original = read(plain, "urn:context", None);
+        let extra = read(declared, "urn:context", None);
+        assert!(
+            !original
+                .anchor
+                .as_ref()
+                .unwrap()
+                .source_namespace_bindings
+                .iter()
+                .any(|(prefix, _)| prefix == "scopeOnly")
+        );
+        assert!(
+            extra
+                .anchor
+                .as_ref()
+                .unwrap()
+                .source_namespace_bindings
+                .iter()
+                .any(|(prefix, _)| prefix == "scopeOnly")
+        );
+        let before = extra.clone();
+        assert_eq!(nontext(&original), nontext(&extra));
+        assert_eq!(
+            extra, before,
+            "analysis leaves the actual source model unchanged"
+        );
+
+        let mut completed = 0;
+        for (label, inner) in [
+            (
+                "used-name",
+                "<w:p><w:r scopeOnly:proof='keep'><w:t>Stable.</w:t></w:r></w:p>",
+            ),
+            (
+                "opaque-value",
+                "<w:p><w:r xmlns:x='urn:opaque' x:proof='scopeOnly:Token'><w:t>Stable.</w:t></w:r></w:p>",
+            ),
+            ("text", "<w:p><w:r><w:t>scopeOnly:Token</w:t></w:r></w:p>"),
+            (
+                "comment",
+                "<w:p><!--scopeOnly:Token--><w:r><w:t>Stable.</w:t></w:r></w:p>",
+            ),
+            (
+                "processing-instruction",
+                "<w:p><?proof scopeOnly:Token?><w:r><w:t>Stable.</w:t></w:r></w:p>",
+            ),
+            (
+                "entity-text",
+                "<w:p><w:r><w:t>scopeOnl&#121;:Token</w:t></w:r></w:p>",
+            ),
+            (
+                "entity-value",
+                "<w:p><w:r xmlns:x='urn:opaque' x:proof='scopeOnl&#121;:Token'><w:t>Stable.</w:t></w:r></w:p>",
+            ),
+        ] {
+            let left = read(inner, "urn:context", None);
+            let right = read(inner, "urn:changed", None);
+            assert_ne!(nontext(&left), nontext(&right), "{label}");
+            let before = left.clone();
+            let _ = drawing_signature(&left);
+            assert_eq!(left, before, "{label}: immutable source model");
+            completed += 1;
+        }
+        assert_eq!(completed, 7);
+        assert_ne!(
+            nontext(&read(plain, "urn:context", Some("urn:default-one"))),
+            nontext(&read(plain, "urn:context", Some("urn:default-two"))),
+            "default bindings remain significant"
+        );
+        // Impossible XML or missing raw is tested only on private copies of a
+        // normally read drawing, never as a forged package or Source operand.
+        for raw in [
+            None,
+            Some(b"<wp:anchor>".to_vec()),
+            Some(b"<wp:anchor><".to_vec()),
+        ] {
+            let mut uncertain = extra.clone();
+            let anchor = uncertain.anchor.as_mut().unwrap();
+            anchor.raw_xml = raw;
+            let mut expected = anchor.source_namespace_bindings.clone();
+            expected.sort();
+            assert_eq!(
+                drawing_signature(&uncertain)
+                    .anchor
+                    .unwrap()
+                    .source_namespace_bindings,
+                expected
+            );
+        }
+        let mut duplicate = extra.clone();
+        duplicate
+            .anchor
+            .as_mut()
+            .unwrap()
+            .source_namespace_bindings
+            .extend([
+                ("scopeOnly".into(), "urn:first".into()),
+                ("scopeOnly".into(), "urn:last".into()),
+            ]);
+        let expected = duplicate
+            .anchor
+            .as_ref()
+            .unwrap()
+            .source_namespace_bindings
+            .clone();
+        assert_eq!(
+            drawing_signature(&duplicate)
+                .anchor
+                .unwrap()
+                .source_namespace_bindings,
+            expected
+        );
+        let mut reversed = duplicate.clone();
+        reversed
+            .anchor
+            .as_mut()
+            .unwrap()
+            .source_namespace_bindings
+            .reverse();
+        assert_ne!(
+            nontext(&duplicate),
+            nontext(&reversed),
+            "duplicate order remains significant"
+        );
     }
 
     #[test]
@@ -42516,7 +44792,7 @@ mod tests {
             ];
             assert!(
                 cell_paragraph_alignment(
-                    &models[0], &models[1], &left, &right, "source", &options, None,
+                    &models[0], &models[1], &left, &right, "source", &options, None, None,
                 )
                 .unwrap()
                 .is_some(),
@@ -42560,9 +44836,9 @@ mod tests {
                 ];
                 assert!(
                     cell_paragraph_alignment(
-                        &models[0], &models[1], &left, &right, "source", &options, None,
+                        &models[0], &models[1], &left, &right, "source", &options, None, None,
                     )
-                    .map(|result| result.map(|(alignment, _)| alignment))
+                    .map(|result| result.map(|(alignment, _, _)| alignment))
                     .unwrap()
                     .is_none(),
                     "significant interior on edited={edited_side}: {gap}"
@@ -42586,7 +44862,7 @@ mod tests {
         models[1].extra_xml.push((0, carrier));
         assert!(
             cell_paragraph_alignment(
-                &models[0], &models[1], &left, &right, "source", &options, None,
+                &models[0], &models[1], &left, &right, "source", &options, None, None,
             )
             .unwrap()
             .is_none(),
@@ -42598,7 +44874,7 @@ mod tests {
         ];
         assert!(
             cell_paragraph_alignment(
-                &models[0], &models[1], &left, &right, "source", &options, None,
+                &models[0], &models[1], &left, &right, "source", &options, None, None,
             )
             .unwrap()
             .is_none(),
@@ -42627,7 +44903,7 @@ mod tests {
             ];
             assert!(
                 cell_paragraph_alignment(
-                    &models[0], &models[1], &left, &right, "anchor", &options, None,
+                    &models[0], &models[1], &left, &right, "anchor", &options, None, None,
                 )
                 .unwrap()
                 .is_some(),
@@ -42640,7 +44916,7 @@ mod tests {
             let missing = cell_alignment_parsed_cell(&without);
             assert!(
                 cell_paragraph_alignment(
-                    &models[0], &missing, &left, &without, "anchor", &options, None,
+                    &models[0], &missing, &left, &without, "anchor", &options, None, None,
                 )
                 .unwrap()
                 .is_none(),
@@ -42658,8 +44934,9 @@ mod tests {
                 "invalid",
                 &options,
                 None,
+                None,
             )
-            .map(|result| result.map(|(alignment, _)| alignment))
+            .map(|result| result.map(|(alignment, _, _)| alignment))
             .unwrap()
             .is_none(),
             "no invented final paragraph"
@@ -50396,6 +52673,2612 @@ mod tests {
             }
         }
         assert_eq!(completed, 8);
+    }
+    fn heading_boundary_literal_state(document: &Document) -> serde_json::Value {
+        use super::*;
+        let paragraphs = document.document.body.content.iter().map(|item| {
+            let BodyContent::Paragraph(paragraph) = item.as_ref() else {
+                panic!("initial heading fixture must have actual direct body paragraphs")
+            };
+            serde_json::json!({
+                "text": paragraph.text(),
+                "properties": format!("{:?}", modeled_paragraph_properties(paragraph.properties.as_ref())),
+                "markers": paragraph.bookmark_markers.iter().map(|marker| {
+                    serde_json::json!([marker.is_start(), marker.id(), marker.name()])
+                }).collect::<Vec<_>>()
+            })
+        }).collect::<Vec<_>>();
+        let xml = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+        let raw_markers = tree
+            .elements
+            .iter()
+            .filter(|element| {
+                element.word && matches!(element.local.as_str(), "bookmarkStart" | "bookmarkEnd")
+            })
+            .map(|element| {
+                serde_json::json!([
+                    element.local,
+                    whole_lexical_root_attributes(&xml[element.start..element.end]).unwrap()
+                ])
+            })
+            .collect::<Vec<_>>();
+        serde_json::json!({"paragraphs":paragraphs,"physical_marker_attributes":raw_markers,
+            "section":format!("{:?}", document.document.body.sect_pr)})
+    }
+
+    fn heading_boundary_main_paragraph(document: &Document, index: usize) -> String {
+        let xml = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+        let body = tree
+            .elements
+            .iter()
+            .position(|element| element.word && element.local == "body")
+            .unwrap();
+        let paragraph = tree
+            .elements
+            .iter()
+            .filter(|element| element.word && element.local == "p" && element.parent == Some(body))
+            .nth(index)
+            .unwrap();
+        xml[paragraph.start..paragraph.end].to_owned()
+    }
+
+    fn heading_boundary_supported_case(
+        label: &str,
+        bodies: [&str; 2],
+        reporter: bool,
+        options: &super::ComparisonOptions,
+        expected_count: Option<usize>,
+        expected_neighbor: Option<&str>,
+    ) -> Vec<u8> {
+        use super::*;
+        eprintln!("F390_STAGE case={label} stage=normal-input-reader-and-save");
+        let mut original = cell_alignment_document(bodies[0], reporter);
+        let mut edited = cell_alignment_document(bodies[1], reporter);
+        let original_before = original.to_bytes().unwrap();
+        let edited_before = edited.to_bytes().unwrap();
+        let original_revisions = original.story_revisions().unwrap();
+        let edited_revisions = edited.story_revisions().unwrap();
+        assert!(original_revisions.is_empty() && edited_revisions.is_empty());
+        let original_literal = heading_boundary_literal_state(&original);
+        let edited_literal = heading_boundary_literal_state(&edited);
+        if reporter {
+            for document in [&original, &edited] {
+                let edge = document
+                    .package
+                    .get_part_rels(&document.doc_part_name)
+                    .unwrap()
+                    .get_by_id("rIdLink")
+                    .unwrap();
+                assert_eq!(edge.target, "https://example.com/");
+                assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                assert_eq!(edge.target_mode.as_deref(), Some("External"));
+            }
+        }
+        let export = std::env::var_os("F390_FIXTURE_DIR").map(std::path::PathBuf::from);
+        if let Some(directory) = &export {
+            std::fs::write(
+                directory.join(format!("{label}-original.docx")),
+                &original_before,
+            )
+            .unwrap();
+            std::fs::write(
+                directory.join(format!("{label}-edited.docx")),
+                &edited_before,
+            )
+            .unwrap();
+        }
+        eprintln!(
+            "F390_INPUT {}",
+            serde_json::json!({"case":label,
+            "original_sha256":Sha256::digest(&original_before).iter().map(|byte|format!("{byte:02x}")).collect::<String>(),
+            "edited_sha256":Sha256::digest(&edited_before).iter().map(|byte|format!("{byte:02x}")).collect::<String>(),
+            "original_literal":original_literal,"edited_literal":edited_literal})
+        );
+        let result =
+            original.compare_with_options(&edited, "F390", "2026-11-27T00:00:00Z", options);
+        eprintln!("F390_FIRST_RESULT case={label} result={result:?}");
+        if let Err(error) = result {
+            assert_eq!(
+                original.to_bytes().unwrap(),
+                original_before,
+                "{label} original atomicity"
+            );
+            assert_eq!(
+                edited.to_bytes().unwrap(),
+                edited_before,
+                "{label} edited atomicity"
+            );
+            assert_eq!(original.story_revisions().unwrap(), original_revisions);
+            assert_eq!(edited.story_revisions().unwrap(), edited_revisions);
+            panic!("{label} actual public comparison refused after qualified inputs: {error}");
+        }
+        assert_eq!(edited.to_bytes().unwrap(), edited_before);
+        let membership = original.story_revisions().unwrap();
+        if let Some(count) = expected_count {
+            assert_eq!(membership.len(), count, "{label} actual element membership");
+        }
+        eprintln!("F390_PENDING_MEMBERSHIP case={label} actual={membership:?}");
+        let pending = original.to_bytes().unwrap();
+        let pending_document = Document::from_bytes(&pending).unwrap();
+        assert_eq!(
+            pending_document.story_revisions().unwrap().len(),
+            membership.len()
+        );
+        if let Some(neighbor) = expected_neighbor {
+            assert_eq!(
+                heading_boundary_main_paragraph(&pending_document, 1),
+                neighbor,
+                "{label} independently qualified neighbor pending bytes"
+            );
+        }
+        if let Some(directory) = &export {
+            std::fs::write(directory.join(format!("{label}-pending.docx")), &pending).unwrap();
+        }
+        for accept in [false, true] {
+            eprintln!("F390_STAGE case={label} stage=resolve accept={accept}");
+            let mut resolved = Document::from_bytes(&pending).unwrap();
+            assert_eq!(
+                if accept {
+                    resolved.accept_all().unwrap()
+                } else {
+                    resolved.reject_all().unwrap()
+                },
+                membership.len()
+            );
+            assert!(resolved.story_revisions().unwrap().is_empty());
+            let saved = resolved.to_bytes().unwrap();
+            if let Some(directory) = &export {
+                std::fs::write(
+                    directory.join(format!("{label}-accept{accept}.docx")),
+                    &saved,
+                )
+                .unwrap();
+            }
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            assert_eq!(
+                heading_boundary_literal_state(&reopened),
+                if accept {
+                    edited_literal.clone()
+                } else {
+                    original_literal.clone()
+                },
+                "{label} literal selected destination"
+            );
+            if reporter {
+                let edge = reopened
+                    .package
+                    .get_part_rels(&reopened.doc_part_name)
+                    .unwrap()
+                    .get_by_id("rIdLink")
+                    .unwrap();
+                assert_eq!(edge.target, "https://example.com/");
+                assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                assert_eq!(edge.target_mode.as_deref(), Some("External"));
+            }
+            let baseline = cell_alignment_document(bodies[usize::from(accept)], reporter);
+            reopened
+                .compare_with_options(&baseline, "F390Repeat", "2026-11-27T00:00:00Z", options)
+                .unwrap();
+            assert!(
+                reopened.story_revisions().unwrap().is_empty(),
+                "{label} actual second comparison"
+            );
+            eprintln!("F390_DESTINATION_PASS case={label} accept={accept}");
+        }
+        eprintln!("F390_CASE_PASS case={label}");
+        pending
+    }
+
+    #[test]
+    fn heading_boundary_intake_pairs_preserve_neighbor_and_both_destinations() {
+        use super::*;
+        let p =
+            |text: &str| format!(r#"<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#);
+        let heading = |text: &str, reporter: bool| {
+            let space = if reporter {
+                " xml:space=\"preserve\""
+            } else {
+                ""
+            };
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:bookmarkStart w:id="1" w:name="_Toc1"/><w:r><w:t{space}>{text}</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+            )
+        };
+        let linked = |prefix: &str, reporter: bool| {
+            if reporter {
+                format!(
+                    r#"<w:p><w:r><w:t xml:space="preserve">{prefix}</w:t></w:r><w:hyperlink r:id="rIdLink"><w:r><w:t xml:space="preserve">the site</w:t></w:r></w:hyperlink><w:r><w:t xml:space="preserve"> now.</w:t></w:r></w:p>"#
+                )
+            } else {
+                format!(
+                    r#"<w:p><w:r><w:t xml:space="preserve">{prefix}</w:t></w:r><w:hyperlink w:anchor="target"><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p>"#
+                )
+            }
+        };
+        let mut failures = Vec::new();
+        let mut attempted = 0;
+        let mut completed = 0;
+        for (recipe, reporter, loss) in [
+            ("D12", false, false),
+            ("D13", false, true),
+            ("R05", true, false),
+            ("R05inverse", true, true),
+        ] {
+            let (old_text, new_text) = match recipe {
+                "D13" => (heading("Old heading", reporter), p("New text.")),
+                "R05inverse" => (heading("New heading", reporter), p("Old text.")),
+                _ => (p("Old text."), heading("New heading", reporter)),
+            };
+            let (old_prefix, new_prefix) = if recipe == "R05inverse" {
+                ("Look at ", "See ")
+            } else {
+                ("See ", "Look at ")
+            };
+            let left_link = linked(old_prefix, reporter);
+            let right_link = linked(new_prefix, reporter);
+            let left = format!("{}{}{}{}", p("Lead."), left_link, old_text, p("Tail."));
+            let right = format!("{}{}{}{}", p("Lead."), right_link, new_text, p("Tail."));
+            // Keep the marked side unchanged in this separate baseline, so its
+            // real occupied marker set equals the full pair's union on both inputs.
+            let common_heading = if loss { &old_text } else { &new_text };
+            let neighbor_left = format!(
+                "{}{}{}{}",
+                p("Lead."),
+                left_link,
+                common_heading,
+                p("Tail.")
+            );
+            let neighbor_right = format!(
+                "{}{}{}{}",
+                p("Lead."),
+                right_link,
+                common_heading,
+                p("Tail.")
+            );
+            let mut default_pending = None;
+            for mode in 0..4 {
+                let options = match mode {
+                    2 => ComparisonOptions {
+                        granularity: ComparisonGranularity::Word,
+                        ignore_fields: true,
+                        ignore_formatting: true,
+                        ..Default::default()
+                    },
+                    3 => ComparisonOptions {
+                        granularity: ComparisonGranularity::Character,
+                        ..Default::default()
+                    },
+                    1 => ComparisonOptions {
+                        granularity: ComparisonGranularity::Run,
+                        ..Default::default()
+                    },
+                    _ => ComparisonOptions::default(),
+                };
+                let label = format!("{recipe}-mode{mode}");
+                attempted += 1;
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let baseline_pending = heading_boundary_supported_case(
+                        &format!("{label}-neighbor"),
+                        [&neighbor_left, &neighbor_right],
+                        reporter,
+                        &options,
+                        None,
+                        None,
+                    );
+                    let baseline_document = Document::from_bytes(&baseline_pending).unwrap();
+                    let neighbor = heading_boundary_main_paragraph(&baseline_document, 1);
+                    let neighbor_count = baseline_document.story_revisions().unwrap().len();
+                    let pending = heading_boundary_supported_case(
+                        &label,
+                        [&left, &right],
+                        reporter,
+                        &options,
+                        Some(neighbor_count + 4),
+                        Some(&neighbor),
+                    );
+                    if mode == 0 {
+                        default_pending = Some(pending);
+                    } else if mode == 1 {
+                        assert_eq!(
+                            pending,
+                            *default_pending
+                                .as_ref()
+                                .expect("default supported case must pass first")
+                        );
+                    }
+                }));
+                match result {
+                    Ok(()) => completed += 1,
+                    Err(_) => failures.push(label),
+                }
+            }
+        }
+        eprintln!(
+            "F390_INTAKE_LEDGER attempted={attempted} completed={completed} failures={failures:?}"
+        );
+        assert_eq!(attempted, 16);
+        assert_eq!(completed, 16);
+        assert!(failures.is_empty());
+    }
+
+    #[test]
+    fn heading_boundary_cardinality_keeps_empty_nested_and_terminal_markers() {
+        use super::*;
+        let p = |text: &str| {
+            if text.is_empty() {
+                "<w:p/>".to_owned()
+            } else {
+                format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>")
+            }
+        };
+        let mut failures = Vec::new();
+        let mut attempted = 0;
+        let mut completed = 0;
+        for scopes in 0..=2 {
+            for empty in [false, true] {
+                let plain = p(if empty { "" } else { "Old text." });
+                let starts = (0..scopes)
+                    .map(|i| {
+                        format!(
+                            "<w:bookmarkStart w:id='{}' w:name='F390Scope{i}'/>",
+                            if i == 0 { -7 } else { 8 }
+                        )
+                    })
+                    .collect::<String>();
+                let ends = (0..scopes)
+                    .rev()
+                    .map(|i| format!("<w:bookmarkEnd w:id='{}'/>", if i == 0 { -7 } else { 8 }))
+                    .collect::<String>();
+                let content = if empty {
+                    String::new()
+                } else {
+                    "<w:r><w:t>New heading</w:t></w:r>".to_owned()
+                };
+                let marked = format!(
+                    "<w:p><w:pPr><w:pStyle w:val='Heading2'/></w:pPr>{starts}{content}{ends}</w:p>"
+                );
+                for preceding in 0..=2 {
+                    let prefix = (0..preceding)
+                        .map(|i| p(&format!("Leading distinct {i}.")))
+                        .collect::<String>();
+                    for terminal in [false, true] {
+                        let tail = if terminal {
+                            String::new()
+                        } else {
+                            p("Unchanged final sentinel.")
+                        };
+                        for loss in [false, true] {
+                            let left =
+                                format!("{prefix}{}{tail}", if loss { &marked } else { &plain });
+                            let right =
+                                format!("{prefix}{}{tail}", if loss { &plain } else { &marked });
+                            let label = format!(
+                                "scopes{scopes}-empty{empty}-prefix{preceding}-terminal{terminal}-loss{loss}"
+                            );
+                            attempted += 1;
+                            let result =
+                                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                    let expected = if scopes == 0 {
+                                        None
+                                    } else {
+                                        Some((if empty { 3 } else { 4 }) + usize::from(terminal))
+                                    };
+                                    heading_boundary_supported_case(
+                                        &label,
+                                        [&left, &right],
+                                        false,
+                                        &ComparisonOptions::default(),
+                                        expected,
+                                        None,
+                                    );
+                                }));
+                            match result {
+                                Ok(()) => completed += 1,
+                                Err(_) => failures.push(label),
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!(
+            "F390_CARDINALITY_LEDGER attempted={attempted} completed={completed} failures={failures:?}"
+        );
+        assert_eq!(attempted, 72);
+        assert_eq!(completed, 72);
+        assert!(failures.is_empty());
+    }
+
+    #[test]
+    fn heading_boundary_existing_renumbered_and_shared_identities_refuse_atomically() {
+        use super::*;
+        let p = |text: &str| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+        let h = |text: &str, id: i32, name: &str| {
+            format!(
+                "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:bookmarkStart w:id='{id}' w:name='{name}'/><w:r><w:t>{text}</w:t></w:r><w:bookmarkEnd w:id='{id}'/></w:p>"
+            )
+        };
+        let linked = |prefix: &str| {
+            format!(
+                "<w:p><w:r><w:t xml:space='preserve'>{prefix}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p>"
+            )
+        };
+        let left = format!(
+            "{}{}{}{}",
+            h("Alpha", 1, "_Toc1"),
+            p("First body."),
+            h("Beta", 2, "_Toc2"),
+            p("Second body.")
+        );
+        let right = format!(
+            "{}{}{}{}{}{}",
+            h("New", 1, "_Toc1"),
+            p("New body."),
+            h("Alpha", 2, "_Toc2"),
+            p("First body."),
+            h("Beta", 3, "_Toc3"),
+            p("Second body.")
+        );
+        let mut cases = vec![("producer-renumbered".to_owned(), left, right, None)];
+        for (label, id, name, count) in [
+            ("same-id", 77, "NewName", None),
+            ("same-name", 78, "OldName", Some(9)),
+        ] {
+            cases.push((
+                label.to_owned(),
+                format!(
+                    "{}{}{}",
+                    p("Old transition."),
+                    p("Keep."),
+                    h("Existing.", 77, "OldName")
+                ),
+                format!(
+                    "{}{}{}",
+                    h("New transition.", id, name),
+                    p("Keep."),
+                    p("Existing.")
+                ),
+                count,
+            ));
+        }
+        cases.push((
+            "stable-bookmarked-move".to_owned(),
+            format!(
+                "{}{}{}",
+                p("Keep A."),
+                h("Stable.", 91, "StableName"),
+                p("Keep B.")
+            ),
+            format!(
+                "{}{}{}",
+                h("Stable.", 91, "StableName"),
+                p("Keep A."),
+                p("Keep B.")
+            ),
+            Some(4),
+        ));
+        cases.push((
+            "same-name-new-domain".to_owned(),
+            format!(
+                "{}{}{}{}{}",
+                p("Lead."),
+                linked("See "),
+                p("Old transition."),
+                p("Keep."),
+                h("Existing.", 77, "OldName")
+            ),
+            format!(
+                "{}{}{}{}{}",
+                p("Lead."),
+                linked("Look at "),
+                h("New transition.", 78, "OldName"),
+                p("Keep."),
+                p("Existing.")
+            ),
+            None,
+        ));
+        cases.push((
+            "marked-cross-two".to_owned(),
+            format!(
+                "{}{}{}",
+                p("Keep A."),
+                p("Keep B."),
+                h("Stable.", 91, "StableName")
+            ),
+            format!(
+                "{}{}{}",
+                h("Stable.", 91, "StableName"),
+                p("Keep A."),
+                p("Keep B.")
+            ),
+            None,
+        ));
+        let options = ComparisonOptions::default();
+        let signatures = |document: &Document| {
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(|content| body_signature_with_options(content, &options))
+                .collect::<Vec<_>>()
+        };
+        let mut failures = Vec::new();
+        let mut attempted = 0;
+        let mut completed = 0;
+        let mut compatibility = 0;
+        let mut refusals = 0;
+        for (label, left, right, accepted_count) in cases {
+            attempted += 1;
+            let mut phase = "normal input construction and actual route premises";
+            let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut original = cell_alignment_document(&left, false);
+                let mut edited = cell_alignment_document(&right, false);
+                let before = original.to_bytes().unwrap();
+                let edited_before = edited.to_bytes().unwrap();
+                let revisions = original.story_revisions().unwrap();
+                let edited_revisions = edited.story_revisions().unwrap();
+                assert!(revisions.is_empty() && edited_revisions.is_empty());
+                let original_signatures = signatures(&original);
+                let edited_signatures = signatures(&edited);
+                let alignment = pair_gaps_by_kind(
+                    align(&original_signatures, &edited_signatures),
+                    &original_signatures,
+                    &edited_signatures,
+                );
+                if label == "same-name-new-domain" {
+                    let paragraph = |document: &Document, index: usize| {
+                        let BodyContent::Paragraph(paragraph) =
+                            document.document.body.content[index].as_ref()
+                        else {
+                            panic!("actual direct paragraph")
+                        };
+                        (
+                            paragraph
+                                .bookmark_markers
+                                .iter()
+                                .map(|marker| {
+                                    (
+                                        marker.is_start(),
+                                        marker.id(),
+                                        marker.name().map(str::to_owned),
+                                    )
+                                })
+                                .collect::<Vec<_>>(),
+                            paragraph.hyperlinks.len(),
+                        )
+                    };
+                    assert_eq!(paragraph(&original, 2).0.len(), 0);
+                    assert_eq!(
+                        paragraph(&original, 4).0,
+                        [
+                            (true, Some(77), Some("OldName".to_owned())),
+                            (false, Some(77), None)
+                        ]
+                    );
+                    assert_eq!(
+                        paragraph(&edited, 2).0,
+                        [
+                            (true, Some(78), Some("OldName".to_owned())),
+                            (false, Some(78), None)
+                        ]
+                    );
+                    assert_eq!(paragraph(&edited, 4).0.len(), 0);
+                    assert_eq!(paragraph(&original, 1).1, 1);
+                    assert_eq!(paragraph(&edited, 1).1, 1);
+                    assert_ne!(original_signatures[1], edited_signatures[1]);
+                    assert!(alignment.contains(&(Some(2), Some(2))));
+                    let originals = original
+                        .document
+                        .body
+                        .content
+                        .iter()
+                        .map(|content| match content.as_ref() {
+                            BodyContent::Paragraph(p) => Some(p.as_ref()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    let edits = edited
+                        .document
+                        .body
+                        .content
+                        .iter()
+                        .map(|content| match content.as_ref() {
+                            BodyContent::Paragraph(p) => Some(p.as_ref()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    assert!(
+                        field_balance(&[originals[1].unwrap(), originals[2].unwrap()]).unwrap()
+                            == FieldBalance::Uncarried
+                    );
+                    assert!(
+                        field_balance(&[edits[1].unwrap(), edits[2].unwrap()]).unwrap()
+                            == FieldBalance::Uncarried
+                    );
+                    let (legacy, carried, terminal, heading_pairs) =
+                        replace_changed_paragraph_runs(
+                            alignment.clone(),
+                            &originals,
+                            &edits,
+                            &original_signatures,
+                            &edited_signatures,
+                            &options,
+                            None,
+                        )
+                        .unwrap();
+                    assert!(legacy.contains(&(Some(2), Some(2))));
+                    assert!(!carried.original.contains(&2) && !carried.edited.contains(&2));
+                    assert!(terminal.is_none());
+                    assert!(heading_pairs.is_empty());
+                    let old_source = heading_boundary_main_paragraph(&original, 4);
+                    let new_source = heading_boundary_main_paragraph(&edited, 2);
+                    assert!(old_source.contains("w:id='77' w:name='OldName'"));
+                    assert!(new_source.contains("w:id='78' w:name='OldName'"));
+                    eprintln!(
+                        "F390_NEW_NAME_PREMISES selected_original=2 selected_edited=2 opposite_original_owner=4 ids=77,78 shared_name=OldName changed_hyperlinks=1,1 alignment={alignment:?} legacy={legacy:?} carried_original={:?} carried_edited={:?}",
+                        carried.original, carried.edited
+                    );
+                }
+                if label == "marked-cross-two" || label == "stable-bookmarked-move" {
+                    assert_eq!(original_signatures.iter().collect::<HashSet<_>>().len(), 3);
+                    assert_eq!(edited_signatures.iter().collect::<HashSet<_>>().len(), 3);
+                    let mut allocator = IdAllocator::new(HashSet::new());
+                    let moves = pair_moves(
+                        &alignment,
+                        &original_signatures,
+                        &edited_signatures,
+                        &mut allocator,
+                    )
+                    .unwrap();
+                    if label == "marked-cross-two" {
+                        assert_eq!(
+                            alignment,
+                            [
+                                (None, Some(0)),
+                                (Some(0), Some(1)),
+                                (Some(1), Some(2)),
+                                (Some(2), None)
+                            ]
+                        );
+                        assert_eq!(original_signatures[2], edited_signatures[0]);
+                        assert!(moves.original[2].is_some());
+                        assert_eq!(moves.original[2], moves.edited[0]);
+                        let BodyContent::Paragraph(marked) =
+                            original.document.body.content[2].as_ref()
+                        else {
+                            panic!("actual marked owner")
+                        };
+                        assert_eq!(marked.bookmark_markers.len(), 2);
+                        assert_eq!(marked.bookmark_markers[0].id(), Some(91));
+                        assert_eq!(marked.bookmark_markers[0].name(), Some("StableName"));
+                    } else {
+                        assert!(alignment.contains(&(Some(1), Some(0))));
+                        assert_eq!(moves.original[1], None);
+                        assert!(moves.original[0].is_some());
+                        assert_eq!(moves.original[0], moves.edited[1]);
+                    }
+                    eprintln!(
+                        "F390_MOVE_PREMISES case={label} alignment={alignment:?} original_moves={:?} edited_moves={:?}",
+                        moves.original, moves.edited
+                    );
+                }
+                if let Some(count) = accepted_count {
+                    phase = "old successful route full public lifecycle";
+                    // Literal 9/4 pending memberships come from authenticated actual
+                    // native2 panic ZIPs, not a simulated writer or forced Source.
+                    heading_boundary_supported_case(
+                        &label,
+                        [&left, &right],
+                        false,
+                        &options,
+                        Some(count),
+                        None,
+                    );
+                    compatibility += 1;
+                    eprintln!("F390_COMPATIBILITY_PASS case={label} actual_count={count}");
+                } else {
+                    phase = "existing refusal first Result and full immediate atomicity";
+                    let result = original.compare(&edited, "F390", "2026-11-27T00:00:00Z");
+                    eprintln!("F390_REFUSAL_RESULT case={label} result={result:?}");
+                    assert_eq!(original.to_bytes().unwrap(), before);
+                    assert_eq!(edited.to_bytes().unwrap(), edited_before);
+                    assert_eq!(original.story_revisions().unwrap(), revisions);
+                    assert_eq!(edited.story_revisions().unwrap(), edited_revisions);
+                    let error = result
+                        .expect_err("qualified existing refusal must remain refused")
+                        .to_string();
+                    match label.as_str() {
+                        "producer-renumbered" => {
+                            assert_eq!(error, "duplicate bookmark id 2 in authored XML")
+                        }
+                        "same-id" => assert_eq!(error, "duplicate bookmark id 77 in authored XML"),
+                        "marked-cross-two" => assert_eq!(
+                            error,
+                            "comparison cannot move a paragraph that holds a bookmark or comment range"
+                        ),
+                        "same-name-new-domain" => {} // Exact actual first Result awaits qualification.
+                        _ => unreachable!(),
+                    }
+                    refusals += 1;
+                    eprintln!("F390_REFUSAL_PASS case={label}");
+                }
+                completed += 1;
+            }));
+            if let Err(payload) = observed {
+                let message = payload
+                    .downcast_ref::<String>()
+                    .map(String::as_str)
+                    .or_else(|| payload.downcast_ref::<&str>().copied())
+                    .unwrap_or("non-string panic");
+                failures.push(format!("{label} stage={phase}: {message}"));
+            }
+        }
+        eprintln!(
+            "F390_REFUSAL_LEDGER attempted={attempted} completed={completed} compatibility={compatibility} refusals={refusals} failures={failures:?}"
+        );
+        assert_eq!(attempted, 6);
+        assert_eq!(completed, 6);
+        assert_eq!(compatibility, 2);
+        assert_eq!(refusals, 4);
+        assert!(failures.is_empty());
+    }
+    /// Literal descendants supplement the real second comparison for nested
+    /// owners, where the direct-body paragraph helper deliberately does not apply.
+    fn heading_boundary_nested_literal(document: &Document) -> serde_json::Value {
+        let source = document.package.get_part(&document.doc_part_name).unwrap();
+        let tree = crate::revision::XmlTree::parse(source).unwrap();
+        let owners = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| {
+                element.word
+                    && matches!(
+                        element.local.as_str(),
+                        "p" | "tbl"
+                            | "tr"
+                            | "tc"
+                            | "sdt"
+                            | "sdtContent"
+                            | "hyperlink"
+                            | "drawing"
+                            | "txbxContent"
+                    )
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        let owner_of = |mut index: usize| {
+            loop {
+                if let Some(owner) = owners.iter().position(|candidate| *candidate == index) {
+                    break Some(owner);
+                }
+                let Some(parent) = tree.elements[index].parent else {
+                    break None;
+                };
+                index = parent;
+            }
+        };
+        let mut facts = Vec::<serde_json::Value>::new();
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word {
+                continue;
+            }
+            if let Some(owner) = owners.iter().position(|candidate| *candidate == index) {
+                let parent = element.parent.and_then(owner_of);
+                facts.push(serde_json::json!(["owner", owner, parent, element.local]));
+            } else if matches!(element.local.as_str(), "t" | "delText") {
+                let owner = owner_of(index).expect("qualified text has its actual owner");
+                let text =
+                    std::str::from_utf8(&source[element.open_end..element.close_start]).unwrap();
+                if let Some(previous) = facts.last_mut()
+                    && previous[0] == "text"
+                    && previous[1] == owner
+                {
+                    previous[2] =
+                        serde_json::json!(format!("{}{text}", previous[2].as_str().unwrap()));
+                } else {
+                    facts.push(serde_json::json!(["text", owner, text]));
+                }
+            } else if matches!(element.local.as_str(), "bookmarkStart" | "bookmarkEnd") {
+                facts.push(serde_json::json!([
+                    element.local,
+                    owner_of(index),
+                    tree.word_attribute(index, "id").unwrap(),
+                    tree.word_attribute(index, "name").unwrap()
+                ]));
+            } else if matches!(
+                element.local.as_str(),
+                "pStyle" | "outlineLvl" | "jc" | "tcW" | "gridCol"
+            ) {
+                facts.push(serde_json::json!([
+                    element.local,
+                    owner_of(index),
+                    tree.word_attribute(index, "val").unwrap(),
+                    tree.word_attribute(index, "w").unwrap(),
+                    tree.word_attribute(index, "type").unwrap()
+                ]));
+            }
+        }
+        serde_json::json!(facts)
+    }
+
+    fn heading_boundary_nested_lifecycle(label: &str, bodies: [&str; 2]) -> Vec<u8> {
+        use std::collections::HashSet;
+        let mut original = cell_alignment_document(bodies[0], false);
+        let mut edited = cell_alignment_document(bodies[1], false);
+        let inputs = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+        let expected = [
+            heading_boundary_nested_literal(&original),
+            heading_boundary_nested_literal(&edited),
+        ];
+        assert!(original.story_revisions().unwrap().is_empty());
+        assert!(edited.story_revisions().unwrap().is_empty());
+        let result = original.compare(&edited, "F390", "2026-11-27T00:00:00Z");
+        eprintln!("F390_NESTED_RESULT case={label} result={result:?}");
+        if result.is_err() {
+            assert_eq!(original.to_bytes().unwrap(), inputs[0]);
+            assert_eq!(edited.to_bytes().unwrap(), inputs[1]);
+        }
+        result.unwrap();
+        assert_eq!(edited.to_bytes().unwrap(), inputs[1]);
+        let count = original.story_revisions().unwrap().len();
+        assert!(count >= 4);
+        let pending = original.to_bytes().unwrap();
+        for accept in [false, true] {
+            for selector in 0..4 {
+                let mut resolved = Document::from_bytes(&pending).unwrap();
+                let before = resolved.to_bytes().unwrap();
+                assert_eq!(resolved.accept_revisions_by_author("Unrelated").unwrap(), 0);
+                assert_eq!(resolved.reject_revision_id(i32::MAX).unwrap(), 0);
+                assert_eq!(resolved.to_bytes().unwrap(), before);
+                let ids = resolved
+                    .story_revisions()
+                    .unwrap()
+                    .iter()
+                    .map(|revision| revision.id())
+                    .collect::<HashSet<_>>();
+                let actual = match (accept, selector) {
+                    (true, 0) => resolved.accept_all(),
+                    (false, 0) => resolved.reject_all(),
+                    (true, 1) => resolved.accept_revisions_by_author("F390"),
+                    (false, 1) => resolved.reject_revisions_by_author("F390"),
+                    (true, 2) => resolved.accept_revisions_in_date_range(
+                        "2026-11-26T00:00:00Z",
+                        "2026-11-28T00:00:00Z",
+                    ),
+                    (false, 2) => resolved.reject_revisions_in_date_range(
+                        "2026-11-26T00:00:00Z",
+                        "2026-11-28T00:00:00Z",
+                    ),
+                    (true, _) => resolved.accept_revision_ids(&ids),
+                    (false, _) => resolved.reject_revision_ids(&ids),
+                }
+                .unwrap();
+                assert_eq!(actual, count, "{label} selector {selector}");
+                assert!(resolved.story_revisions().unwrap().is_empty());
+                let mut reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                assert_eq!(
+                    heading_boundary_nested_literal(&reopened),
+                    expected[usize::from(accept)],
+                    "{label} literal nested destination"
+                );
+                let baseline = Document::from_bytes(&inputs[usize::from(accept)]).unwrap();
+                reopened
+                    .compare(&baseline, "F390Repeat", "2026-11-27T00:00:00Z")
+                    .unwrap();
+                assert!(
+                    reopened.story_revisions().unwrap().is_empty(),
+                    "{label} real second comparison"
+                );
+            }
+        }
+        pending
+    }
+
+    #[test]
+    fn heading_boundary_reordered_scopes_keep_actual_source_owners() {
+        use super::*;
+        let p = |text: &str| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+        let link = |text: &str| {
+            format!(
+                "<w:p><w:r><w:t>{text}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p>"
+            )
+        };
+        let heading = "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:bookmarkStart w:id='77' w:name='_TocStable77'/><w:r><w:t>New heading</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>";
+        let bodies = [
+            format!(
+                "{}{}{}{}",
+                link("See "),
+                p("Old text."),
+                p("Keep A."),
+                p("Keep B.")
+            ),
+            format!(
+                "{}{heading}{}{}",
+                link("Look at "),
+                p("Keep B."),
+                p("Keep A.")
+            ),
+        ];
+        let options = ComparisonOptions::default();
+        for loss in [false, true] {
+            let old = cell_alignment_document(&bodies[usize::from(loss)], false);
+            let new = cell_alignment_document(&bodies[usize::from(!loss)], false);
+            let sig = |document: &Document| {
+                document
+                    .document
+                    .body
+                    .content
+                    .iter()
+                    .map(|content| body_signature_with_options(content, &options))
+                    .collect::<Vec<_>>()
+            };
+            let left = sig(&old);
+            let right = sig(&new);
+            let aligned = pair_gaps_by_kind(align(&left, &right), &left, &right);
+            assert_eq!(
+                aligned,
+                vec![
+                    (Some(0), Some(0)),
+                    (Some(1), Some(1)),
+                    (Some(2), None),
+                    (Some(3), Some(2)),
+                    (None, Some(3))
+                ]
+            );
+            heading_boundary_supported_case(
+                &format!("reordered-loss{loss}"),
+                [&bodies[usize::from(loss)], &bodies[usize::from(!loss)]],
+                false,
+                &options,
+                None,
+                None,
+            );
+        }
+    }
+
+    #[test]
+    fn heading_boundary_cell_provider_and_block_controls_keep_destinations() {
+        let p = |text: &str| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+        let old = "<w:p><w:r><w:t>See </w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p><w:p><w:r><w:t>Old text.</w:t></w:r></w:p>";
+        let new = "<w:p><w:r><w:t>Look at </w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p><w:p><w:pPr><w:pStyle w:val='Heading2'/><w:outlineLvl w:val='1'/></w:pPr><w:bookmarkStart w:id='-7' w:name='NestedHeading'/><w:r><w:t>New heading</w:t></w:r><w:bookmarkEnd w:id='-7'/></w:p>";
+        let table = |inner: &str| {
+            format!(
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='3000'/><w:gridCol w:w='1000'/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w='3000' w:type='dxa'/></w:tcPr>{inner}{}</w:tc><w:tc><w:tcPr/><w:p><w:r><w:t>Untouched cell.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+                p("Cell tail.")
+            )
+        };
+        let control =
+            |inner: &str| format!("<w:sdt><w:sdtPr/><w:sdtContent>{inner}</w:sdtContent></w:sdt>");
+        let mut visited = 0;
+        for placement in 0..5 {
+            let wrap = |inner: &str| {
+                let tail = format!("{inner}{}", p("Inner tail."));
+                let nested = match placement {
+                    0 => table(&tail),
+                    1 => table(&table(&tail)),
+                    2 => table(&control(&tail)),
+                    3 => control(&tail),
+                    _ => control(&control(&tail)),
+                };
+                format!(
+                    "{}{}{}{}",
+                    p("Lead."),
+                    table(&p("Preceding table.")),
+                    nested,
+                    p("Tail.")
+                )
+            };
+            let bodies = [wrap(old), wrap(new)];
+            for loss in [false, true] {
+                heading_boundary_nested_lifecycle(
+                    &format!("placement{placement}-loss{loss}"),
+                    [&bodies[usize::from(loss)], &bodies[usize::from(!loss)]],
+                );
+                visited += 1;
+            }
+        }
+        assert_eq!(visited, 10);
+    }
+
+    #[test]
+    fn heading_boundary_full_inventory_and_source_grammar() {
+        use super::*;
+        let p = |text: &str| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+        let marked = "<w:p><w:bookmarkStart w:id='77' w:name='Collision'/><w:r><w:t>Existing.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>";
+        let opaque = format!(
+            "<w:del w:id='90' w:author='Held' w:date='2026-11-26T00:00:00Z'>{marked}</w:del>"
+        );
+        let (source, _) = story_wrapper(&opaque, &[("xmlns:w".into(), W_NS.into())]).unwrap();
+        let excluded = crate::document::comparison_bookmark_keys(&source).unwrap();
+        assert!(
+            excluded.0.is_empty() && excluded.1.is_empty(),
+            "top-level deletion wrapping a paragraph remains outside the modeled grammar"
+        );
+        let opaque_inline = "<w:p><w:del w:id='90' w:author='Held' w:date='2026-11-26T00:00:00Z'><w:bookmarkStart w:id='77' w:name='Collision'/><w:r><w:delText>Existing.</w:delText></w:r><w:bookmarkEnd w:id='77'/></w:del></w:p>";
+        let (source, _) = story_wrapper(opaque_inline, &[("xmlns:w".into(), W_NS.into())]).unwrap();
+        let excluded = crate::document::comparison_bookmark_keys(&source).unwrap();
+        assert!(
+            excluded.0.is_empty() && excluded.1.is_empty(),
+            "markers directly under paragraph-local deletion remain outside the modeled child grammar"
+        );
+        // Exact supported anchor carrier from issue425_anchored_policy_fixture.
+        // A deleted direct run owns the drawing, whose real text-box paragraph
+        // is an admitted block context for the marker pair.
+        let held_marked = format!(
+            r#"<w:p><w:del w:id='90' w:author='Held' w:date='2026-11-26T00:00:00Z'><w:r><w:delText>Existing.</w:delText></w:r><w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wp:anchor simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1270000" cy="635000"/><wp:docPr id="9" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>{marked}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:del></w:p>"#
+        );
+        let collision_owners = [
+            marked.to_owned(),
+            format!("<w:sdt><w:sdtContent>{marked}</w:sdtContent></w:sdt>"),
+            format!(
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='1'/></w:tblGrid><w:tr><w:tc>{marked}</w:tc></w:tr></w:tbl>"
+            ),
+            held_marked,
+        ];
+        for (placement, owner) in collision_owners.iter().enumerate() {
+            let (source, _) = story_wrapper(owner, &[("xmlns:w".into(), W_NS.into())]).unwrap();
+            let keys = crate::document::comparison_bookmark_keys(&source).unwrap();
+            assert_eq!(keys.0, HashSet::from([77]));
+            assert_eq!(keys.1, HashSet::from(["Collision".into()]));
+            if placement == 3 {
+                let held_document = cell_alignment_document(owner, false);
+                assert!(
+                    std::str::from_utf8(
+                        held_document
+                            .package
+                            .get_part(&held_document.doc_part_name)
+                            .unwrap()
+                    )
+                    .unwrap()
+                    .contains(owner)
+                );
+                let held = held_document.story_revisions().unwrap();
+                assert_eq!(held.len(), 1, "one real normally read held revision");
+                assert_eq!(held[0].id(), 90);
+                assert_eq!(held[0].author(), "Held");
+                assert_eq!(held[0].kind(), rdocx_oxml::revision::RevisionKind::Deletion);
+                assert_eq!(held[0].text(), "Existing.");
+                let BodyContent::Paragraph(paragraph) =
+                    held_document.document.body.content[0].as_ref()
+                else {
+                    panic!("real held paragraph owner")
+                };
+                assert_eq!(paragraph.revisions.len(), 1);
+                let revision = &paragraph.revisions[0].2;
+                let rdocx_oxml::revision::RevisionContent::Runs(runs) = revision.content() else {
+                    panic!("real deleted direct-run content")
+                };
+                assert_eq!(runs.len(), 2);
+                assert_eq!(runs[0].text(), "Existing.");
+                let [RunContent::Drawing(drawing)] = runs[1].content.as_slice() else {
+                    panic!("real typed DrawingML run inside held deletion")
+                };
+                let shape = drawing.anchor.as_ref().unwrap().shape.as_ref().unwrap();
+                let shape_body = shape.text_body.as_ref().unwrap();
+                assert_eq!(shape_body.content.len(), 1);
+                let BodyContent::Paragraph(marked_paragraph) = shape_body.content[0].as_ref()
+                else {
+                    panic!("real text-box paragraph marker owner")
+                };
+                assert_eq!(marked_paragraph.text(), "Existing.");
+                assert_eq!(
+                    marked_paragraph
+                        .bookmark_markers
+                        .iter()
+                        .map(|marker| (marker.is_start(), marker.id(), marker.name()))
+                        .collect::<Vec<_>>(),
+                    [(true, Some(77), Some("Collision")), (false, Some(77), None)]
+                );
+                let loaded_keys = crate::document::comparison_bookmark_keys(
+                    held_document
+                        .package
+                        .get_part(&held_document.doc_part_name)
+                        .unwrap(),
+                )
+                .unwrap();
+                assert_eq!(loaded_keys.0, HashSet::from([77]));
+                assert_eq!(loaded_keys.1, HashSet::from(["Collision".into()]));
+            }
+            for name_collision in [false, true] {
+                let id = if name_collision { 78 } else { 77 };
+                let name = if name_collision {
+                    "Collision"
+                } else {
+                    "Different"
+                };
+                let link = |prefix: &str| {
+                    format!(
+                        "<w:p><w:r><w:t>{prefix}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>"
+                    )
+                };
+                let bodies = [
+                    format!("{}{}{}{}", link("See "), p("Old."), p("Keep."), owner),
+                    format!(
+                        "{}<w:p><w:bookmarkStart w:id='{id}' w:name='{name}'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='{id}'/></w:p>{}{}",
+                        link("Look "),
+                        p("Keep."),
+                        p("Existing.")
+                    ),
+                ];
+                let mut original = cell_alignment_document(&bodies[0], false);
+                let mut edited = cell_alignment_document(&bodies[1], false);
+                let before = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+                let membership = [
+                    original.story_revisions().unwrap(),
+                    edited.story_revisions().unwrap(),
+                ];
+                let result = original.compare(&edited, "F390", "2026-11-27T00:00:00Z");
+                eprintln!(
+                    "F390_INVENTORY placement={placement} name={name_collision} result={result:?}"
+                );
+                assert_eq!(original.to_bytes().unwrap(), before[0]);
+                assert_eq!(edited.to_bytes().unwrap(), before[1]);
+                assert_eq!(original.story_revisions().unwrap(), membership[0]);
+                assert_eq!(edited.story_revisions().unwrap(), membership[1]);
+                assert!(result.is_err());
+            }
+        }
+        let aliases = "<z:p xmlns:z='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><z:bookmarkStart z:id='&#55;7' z:name='Alias' x:proof='keep' xmlns:x='urn:F390'></z:bookmarkStart><z:r><z:t>New.</z:t></z:r><z:bookmarkEnd z:id='77'></z:bookmarkEnd></z:p>";
+        let linked = |text: &str| {
+            format!(
+                "<w:p><w:r><w:t>{text}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>"
+            )
+        };
+        let bodies = [
+            format!("{}{}{}", linked("See "), p("Old."), p("Tail.")),
+            format!("{}{aliases}{}", linked("Look "), p("Tail.")),
+        ];
+        let pending = heading_boundary_nested_lifecycle("source-alias", [&bodies[0], &bodies[1]]);
+        let document = Document::from_bytes(&pending).unwrap();
+        let xml = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        assert!(xml.contains("z:id='&#55;7' z:name='Alias' x:proof='keep'"));
+        for raw in [
+            "<!--inside-->",
+            "<?inside value?>",
+            "<![CDATA[inside]]>",
+            "<x:bookmarkStart xmlns:x='urn:foreign' x:id='77' x:name='Alias'/>",
+            "<w:commentRangeStart w:id='8'/>",
+            "<w:r><w:fldChar w:fldCharType='begin'/></w:r>",
+        ] {
+            let invalid = aliases.replace("<z:r>", &format!("{raw}<z:r>"));
+            let edited_body = format!("{}{invalid}{}", linked("Look "), p("Tail."));
+            let mut original = cell_alignment_document(&bodies[0], false);
+            let mut edited = cell_alignment_document(&edited_body, false);
+            let before = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+            let result = original.compare(&edited, "F390", "2026-11-27T00:00:00Z");
+            eprintln!("F390_RAW raw={raw} result={result:?}");
+            assert_eq!(original.to_bytes().unwrap(), before[0]);
+            assert_eq!(edited.to_bytes().unwrap(), before[1]);
+            assert!(result.is_err());
+        }
+    }
+    #[test]
+    fn heading_boundary_projection_maps_keep_earlier_and_later_occurrences() {
+        use super::*;
+        struct Capture {
+            previous: Option<Vec<serde_json::Value>>,
+        }
+        impl Drop for Capture {
+            fn drop(&mut self) {
+                F388_PAIRED_PROJECTION_CAPTURE
+                    .with(|capture| *capture.borrow_mut() = self.previous.take());
+            }
+        }
+        let mut completed = 0;
+        for drawing in [false, true] {
+            for control in [false, true] {
+                for loss in [false, true] {
+                    let inner = |edited: bool| {
+                        let observed = |owner: &str| {
+                            format!(
+                                "<w:p xmlns:x='urn:F390'><w:r><w:t x:unknown='{owner}'>{}</w:t></w:r><w:r><w:t x:unknown='{owner}-repeat'>same</w:t></w:r></w:p>",
+                                if edited {
+                                    "New surrounding."
+                                } else {
+                                    "Old surrounding."
+                                }
+                            )
+                        };
+                        let link = format!(
+                            "<w:p><w:r><w:t>{}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>",
+                            if edited { "Look " } else { "See " }
+                        );
+                        let pair = if edited != loss {
+                            "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:bookmarkStart w:id='77' w:name='BoxHeading'/><w:r><w:t>New heading.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>"
+                        } else {
+                            "<w:p><w:r><w:t>Old body.</w:t></w:r></w:p>"
+                        };
+                        let content =
+                            format!("{}{link}{pair}{}", observed("preceding"), observed("later"));
+                        if control {
+                            format!(
+                                "<w:sdt><w:sdtPr/><w:sdtContent>{content}</w:sdtContent></w:sdt>"
+                            )
+                        } else {
+                            content
+                        }
+                    };
+                    let make = |edited| {
+                        if drawing {
+                            issue425_anchored_policy_fixture(&inner(edited), false)
+                        } else {
+                            issue425_guard_fixture(&inner(edited), "original")
+                        }
+                    };
+                    let mut original = make(false);
+                    let mut edited = make(true);
+                    let inputs = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+                    let previous = F388_PAIRED_PROJECTION_CAPTURE
+                        .with(|capture| capture.borrow_mut().replace(Vec::new()));
+                    let guard = Capture { previous };
+                    let options = ComparisonOptions {
+                        granularity: ComparisonGranularity::Word,
+                        ignore_formatting: true,
+                        ..Default::default()
+                    };
+                    let result = original.compare_with_options(
+                        &edited,
+                        "F390",
+                        "2026-11-27T00:00:00Z",
+                        &options,
+                    );
+                    let events = F388_PAIRED_PROJECTION_CAPTURE
+                        .with(|capture| capture.borrow_mut().take())
+                        .unwrap();
+                    drop(guard);
+                    eprintln!(
+                        "F390_BOX drawing={drawing} control={control} loss={loss} result={result:?} events={}",
+                        events.len()
+                    );
+                    result.unwrap();
+                    assert_eq!(events.len(), 1);
+                    assert_eq!(edited.to_bytes().unwrap(), inputs[1]);
+                    let event = &events[0];
+                    let wrapped = event["wrapped"].as_str().unwrap();
+                    let resolved = event["resolved"].as_str().unwrap();
+                    let tree = crate::revision::XmlTree::parse(wrapped.as_bytes()).unwrap();
+                    let container = tree
+                        .elements
+                        .iter()
+                        .position(|element| {
+                            element.word
+                                && element.local == if control { "sdtContent" } else { "body" }
+                        })
+                        .unwrap();
+                    let paragraphs = tree.elements[container]
+                        .children
+                        .iter()
+                        .copied()
+                        .filter(|index| {
+                            tree.elements[*index].word && tree.elements[*index].local == "p"
+                        })
+                        .collect::<Vec<_>>();
+                    assert_eq!(paragraphs.len(), 5);
+                    let pair_start = tree.elements[paragraphs[2]].start;
+                    let pair_end = tree.elements[paragraphs[3]].end;
+                    let ranges = event["leaf_ranges"].as_array().unwrap();
+                    let mapped = event["mapped"].as_array().unwrap();
+                    assert!(!ranges.is_empty());
+                    assert_eq!(ranges.len(), mapped.len());
+                    let mut retained = [0, 0];
+                    let mut outside = Vec::new();
+                    for (range, mapping) in ranges.iter().zip(mapped) {
+                        let range = range.as_array().unwrap();
+                        let start = range[0].as_u64().unwrap() as usize;
+                        let end = range[1].as_u64().unwrap() as usize;
+                        assert!(start < end && end <= wrapped.len());
+                        assert!(
+                            end <= pair_start || start >= pair_end,
+                            "no observed leaf inside replacement"
+                        );
+                        outside.push(start..end);
+                        if let Some(mapping) = mapping.as_array() {
+                            let a = mapping[0].as_u64().unwrap() as usize;
+                            let b = mapping[1].as_u64().unwrap() as usize;
+                            assert_eq!(
+                                &wrapped[start..end],
+                                &resolved[a..b],
+                                "exact source metadata and repeated occurrence"
+                            );
+                            if wrapped[start..end].contains("preceding") {
+                                retained[0] += 1;
+                            }
+                            if wrapped[start..end].contains("later") {
+                                retained[1] += 1;
+                            }
+                        }
+                    }
+                    assert!(
+                        retained[0] > 0 && retained[1] > 0,
+                        "earlier and later maps both retained: {retained:?}"
+                    );
+                    let ids = event["temporary"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|id| id.as_i64().unwrap() as i32)
+                        .collect::<HashSet<_>>();
+                    let (without, _, empty) = crate::revision::resolve_story_xml_with_leaf_ranges(
+                        wrapped.as_bytes(),
+                        crate::revision::Resolution::Accept,
+                        crate::revision::RevisionScope::Ids(&ids),
+                        &[],
+                    )
+                    .unwrap();
+                    assert!(empty.is_empty());
+                    assert_eq!(
+                        without,
+                        resolved.as_bytes(),
+                        "ordinary empty observer publishes identical bytes"
+                    );
+                    let in_chain = tree
+                        .elements
+                        .iter()
+                        .find(|element| {
+                            element.word
+                                && element.local == "t"
+                                && element.start > pair_start
+                                && element.end < pair_end
+                        })
+                        .unwrap();
+                    let error = crate::revision::resolve_story_xml_with_leaf_ranges(
+                        wrapped.as_bytes(),
+                        crate::revision::Resolution::Accept,
+                        crate::revision::RevisionScope::Ids(&ids),
+                        std::slice::from_ref(&(in_chain.start..in_chain.end)),
+                    )
+                    .unwrap_err();
+                    assert_eq!(
+                        error.to_string(),
+                        "comparison leaf transport does not admit paragraph merging"
+                    );
+                    for (resolution, scope) in [
+                        (
+                            crate::revision::Resolution::Reject,
+                            crate::revision::RevisionScope::Ids(&ids),
+                        ),
+                        (
+                            crate::revision::Resolution::Accept,
+                            crate::revision::RevisionScope::Author("F390"),
+                        ),
+                    ] {
+                        let error = crate::revision::resolve_story_xml_with_leaf_ranges(
+                            wrapped.as_bytes(),
+                            resolution,
+                            scope,
+                            &outside,
+                        )
+                        .unwrap_err();
+                        assert_eq!(
+                            error.to_string(),
+                            "comparison leaf transport does not admit paragraph merging"
+                        );
+                    }
+                    let first_range = &outside[0];
+                    let run = tree
+                        .elements
+                        .iter()
+                        .find(|element| {
+                            element.word
+                                && element.local == "r"
+                                && element.start < first_range.start
+                                && element.end > first_range.end
+                        })
+                        .unwrap();
+                    let error = crate::revision::resolve_story_xml_with_leaf_ranges(
+                        wrapped.as_bytes(),
+                        crate::revision::Resolution::Accept,
+                        crate::revision::RevisionScope::Ids(&ids),
+                        std::slice::from_ref(&(run.start..run.end)),
+                    )
+                    .unwrap_err();
+                    assert_eq!(
+                        error.to_string(),
+                        "comparison range has no qualified text-leaf owner"
+                    );
+                    let pending = original.to_bytes().unwrap();
+                    for accept in [false, true] {
+                        let mut destination = Document::from_bytes(&pending).unwrap();
+                        if accept {
+                            destination.accept_all().unwrap();
+                        } else {
+                            destination.reject_all().unwrap();
+                        }
+                        assert!(destination.story_revisions().unwrap().is_empty());
+                        let mut reopened =
+                            Document::from_bytes(&destination.to_bytes().unwrap()).unwrap();
+                        let literal = heading_boundary_nested_literal(&reopened);
+                        let baseline = Document::from_bytes(&inputs[usize::from(accept)]).unwrap();
+                        assert_eq!(literal, heading_boundary_nested_literal(&baseline));
+                        if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+                            policy_diagnostic(
+                                "F390_second_compare_before",
+                                serde_json::json!({"drawing":drawing,"control":control,"loss":loss,"accept":accept,
+                                "receiver_main":String::from_utf8_lossy(reopened.package.get_part(&reopened.doc_part_name).unwrap()),
+                                "baseline_main":String::from_utf8_lossy(baseline.package.get_part(&baseline.doc_part_name).unwrap()),
+                                "receiver_model":format!("{:?}",reopened.document),"baseline_model":format!("{:?}",baseline.document)}),
+                            );
+                        }
+                        let repeated = reopened.compare_with_options(
+                            &baseline,
+                            "F390Repeat",
+                            "2026-11-27T00:00:00Z",
+                            &options,
+                        );
+                        if std::env::var_os("RDOCX_POLICY_DIAGNOSTICS").is_some() {
+                            policy_diagnostic(
+                                "F390_second_compare_result",
+                                serde_json::json!({"drawing":drawing,"control":control,"loss":loss,"accept":accept,"result":format!("{repeated:?}")}),
+                            );
+                        }
+                        repeated.unwrap();
+                        assert!(reopened.story_revisions().unwrap().is_empty());
+                    }
+                    completed += 1;
+                }
+            }
+        }
+        assert_eq!(completed, 8);
+    }
+    #[test]
+    fn heading_boundary_source_witness_requires_exact_owner_and_full_inventory() {
+        use super::*;
+        let sources = [
+            format!("<w:p xmlns:w='{W_NS}'><w:r><w:t>Old.</w:t></w:r></w:p>"),
+            format!(
+                "<w:p xmlns:w='{W_NS}'><w:bookmarkStart w:id='77' w:name='Owner'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>"
+            ),
+        ];
+        let models = sources
+            .iter()
+            .map(|source| CT_P::from_xml_fragment_checked(source.as_bytes()).unwrap())
+            .collect::<Vec<_>>();
+        let keys = models
+            .iter()
+            .map(|paragraph| std::ptr::from_ref(paragraph) as usize)
+            .collect::<Vec<_>>();
+        let options = ComparisonOptions::default();
+        let signatures = models
+            .iter()
+            .map(|paragraph| paragraph_signature_with_options(paragraph, &options))
+            .collect::<Vec<_>>();
+        let mut frame = SourceSnapshots::default();
+        for side in 0..2 {
+            frame
+                .roots
+                .insert(keys[side], (sources[side].clone(), Vec::new()));
+            frame.paragraph(&models[side], &sources[side]).unwrap();
+            let (wrapped, _) = story_wrapper(&sources[side], &[]).unwrap();
+            frame.bookmark_keys[side] = crate::document::comparison_bookmark_keys(&wrapped);
+        }
+        let mut metadata = Metadata {
+            author: "F390",
+            timestamp: "2026-11-27T00:00:00Z",
+            options: &options,
+            ids: IdAllocator::new(HashSet::new()),
+            existing_revisions: false,
+            source_frames: vec![frame],
+            projected_textbox_noop: false,
+            leaf_capture: false,
+            paired_field_story: None,
+            leaf_publications: Vec::new(),
+            field_conversions: Vec::new(),
+        };
+        let old = [Some(&models[0])];
+        let new = [Some(&models[1])];
+        let aligned = vec![(Some(0), Some(0))];
+        let before = heading_boundary_pair(
+            0,
+            &aligned,
+            &old,
+            &new,
+            &signatures[0..1],
+            &signatures[1..2],
+            &metadata,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(before.original, 0);
+        assert_eq!(before.edited, 0);
+        assert_eq!(before.sources, sources);
+        let removed = metadata.source_frames[0].roots.remove(&keys[1]).unwrap();
+        assert!(
+            heading_boundary_pair(
+                0,
+                &aligned,
+                &old,
+                &new,
+                &signatures[0..1],
+                &signatures[1..2],
+                &metadata
+            )
+            .unwrap()
+            .is_none()
+        );
+        metadata.source_frames[0].roots.insert(keys[1], removed);
+        let captured = metadata.source_frames[0]
+            .paragraphs
+            .insert(keys[1], sources[1].replace("New.", "Wrong."))
+            .unwrap();
+        let error = heading_boundary_pair(
+            0,
+            &aligned,
+            &old,
+            &new,
+            &signatures[0..1],
+            &signatures[1..2],
+            &metadata,
+        )
+        .err()
+        .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "heading paragraph source disagrees with its physical owner"
+        );
+        metadata.source_frames[0]
+            .paragraphs
+            .insert(keys[1], captured);
+        let inventory = metadata.source_frames[0].bookmark_keys[0].take().unwrap();
+        assert!(
+            heading_boundary_pair(
+                0,
+                &aligned,
+                &old,
+                &new,
+                &signatures[0..1],
+                &signatures[1..2],
+                &metadata
+            )
+            .unwrap()
+            .is_none()
+        );
+        metadata.source_frames[0].bookmark_keys[0] =
+            Some((HashSet::from([78]), HashSet::from(["Owner".into()])));
+        assert!(
+            heading_boundary_pair(
+                0,
+                &aligned,
+                &old,
+                &new,
+                &signatures[0..1],
+                &signatures[1..2],
+                &metadata
+            )
+            .unwrap()
+            .is_none()
+        );
+        metadata.source_frames[0].bookmark_keys[0] = Some(inventory);
+        let repeated = vec![signatures[1].clone(), signatures[0].clone()];
+        assert!(
+            heading_boundary_pair(
+                0,
+                &vec![(Some(0), Some(0)), (None, Some(1))],
+                &old,
+                &[Some(&models[1]), Some(&models[0])],
+                &signatures[0..1],
+                &repeated,
+                &metadata
+            )
+            .unwrap()
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn heading_boundary_properties_and_partial_selectors_preserve_held_owner() {
+        use super::*;
+        use crate::RevisionKind;
+        let link = |prefix: &str| {
+            format!(
+                "<w:p><w:r><w:t>{prefix}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>"
+            )
+        };
+        let tail = "<w:p><w:r><w:t>Tail.</w:t></w:r></w:p>";
+        for style in ["Heading1", "Heading2", "ProducerCustom"] {
+            let bodies = [
+                format!(
+                    "{}<w:p><w:pPr><w:jc w:val='left'/><w:rPr><w:b/></w:rPr></w:pPr><w:r><w:t>Old.</w:t></w:r></w:p>{tail}",
+                    link("See ")
+                ),
+                format!(
+                    "{}<w:p><w:pPr><w:pStyle w:val='{style}'/><w:outlineLvl w:val='2'/><w:jc w:val='right'/><w:rPr><w:i/></w:rPr></w:pPr><w:bookmarkStart w:id='77' w:name='Styled'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>{tail}",
+                    link("Look ")
+                ),
+            ];
+            for loss in [false, true] {
+                for ignore_formatting in [false, true] {
+                    let options = ComparisonOptions {
+                        ignore_formatting,
+                        ..Default::default()
+                    };
+                    heading_boundary_supported_case(
+                        &format!("style{style}-loss{loss}-ignore{ignore_formatting}"),
+                        [&bodies[usize::from(loss)], &bodies[usize::from(!loss)]],
+                        false,
+                        &options,
+                        None,
+                        None,
+                    );
+                }
+            }
+        }
+        let held = "<w:p><w:ins w:id='900' w:author='Held' w:date='2026-11-26T00:00:00Z'><w:r><w:t>Held unchanged.</w:t></w:r></w:ins></w:p>";
+        let bodies = [
+            format!(
+                "{held}{}<w:p><w:r><w:t>Old.</w:t></w:r></w:p>{tail}",
+                link("See ")
+            ),
+            format!(
+                "{held}{}<w:p><w:bookmarkStart w:id='77' w:name='HeldNeighbor'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>{tail}",
+                link("Look ")
+            ),
+        ];
+        let mut original = cell_alignment_document(&bodies[0], false);
+        let mut edited = cell_alignment_document(&bodies[1], false);
+        let inputs = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+        original
+            .compare(&edited, "F390", "2026-11-27T00:00:00Z")
+            .unwrap();
+        assert_eq!(edited.to_bytes().unwrap(), inputs[1]);
+        let pending = original.to_bytes().unwrap();
+        let membership = original.story_revisions().unwrap();
+        assert!(membership.iter().any(|revision| revision.id() == 900));
+        let source =
+            std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap())
+                .unwrap();
+        assert!(source.contains(held));
+        let own = membership
+            .iter()
+            .filter(|revision| revision.author() == "F390")
+            .map(|revision| revision.id())
+            .collect::<HashSet<_>>();
+        assert!(own.len() >= 4);
+        for accept in [false, true] {
+            let mut resolved = Document::from_bytes(&pending).unwrap();
+            let count = if accept {
+                resolved.accept_revisions_by_author("F390").unwrap()
+            } else {
+                resolved.reject_revisions_by_author("F390").unwrap()
+            };
+            assert_eq!(count, own.len());
+            let retained = resolved.story_revisions().unwrap();
+            assert_eq!(retained.len(), 1);
+            assert_eq!(retained[0].id(), 900);
+            let mut baseline = Document::from_bytes(&inputs[usize::from(accept)]).unwrap();
+            assert_eq!(resolved.accept_revisions_by_author("Held").unwrap(), 1);
+            assert_eq!(baseline.accept_revisions_by_author("Held").unwrap(), 1);
+            let mut reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+            assert_eq!(
+                heading_boundary_nested_literal(&reopened),
+                heading_boundary_nested_literal(&baseline)
+            );
+            reopened
+                .compare(&baseline, "F390Repeat", "2026-11-27T00:00:00Z")
+                .unwrap();
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            let revision_payload = |revisions: &[crate::StoryRevision]| {
+                revisions.iter().map(|revision| serde_json::json!({
+                    "id": revision.id(), "author": revision.author(),
+                    "timestamp": revision.timestamp(), "kind": format!("{:?}", revision.kind()),
+                    "text": revision.text(), "story_kind": format!("{:?}", revision.story().kind()),
+                    "part": revision.story().part_name(), "owner": revision.story().owner_index(),
+                })).collect::<Vec<_>>()
+            };
+            let physical_revisions = |xml: &[u8]| {
+                let tree = crate::revision::XmlTree::parse(xml).unwrap();
+                let bodies = tree
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, element)| element.word && element.local == "body")
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>();
+                assert_eq!(bodies.len(), 1);
+                let paragraphs = tree.elements[bodies[0]]
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|index| {
+                        tree.elements[*index].word && tree.elements[*index].local == "p"
+                    })
+                    .collect::<Vec<_>>();
+                let first = &tree.elements[*paragraphs.first().expect("real held owner")];
+                assert_eq!(
+                    &xml[first.start..first.end],
+                    held.as_bytes(),
+                    "unrelated first held paragraph retains its complete literal source"
+                );
+                let records = tree.elements.iter().enumerate().filter_map(|(index, element)| {
+                    let metadata = element.revision.as_ref()?;
+                    let mut owner = index;
+                    while !(tree.elements[owner].word && tree.elements[owner].local == "p") {
+                        owner = tree.elements[owner].parent.expect("revision has actual paragraph owner");
+                    }
+                    let paragraph = paragraphs.iter().position(|candidate| *candidate == owner)
+                        .expect("revision belongs to this physical direct body owner");
+                    let mark = element.parent.is_some_and(|parent| {
+                        tree.elements[parent].word && tree.elements[parent].local == "rPr"
+                            && tree.elements[parent].parent.is_some_and(|grandparent| {
+                                tree.elements[grandparent].word && tree.elements[grandparent].local == "pPr"
+                            })
+                    });
+                    Some(serde_json::json!({"id":metadata.id,"kind":format!("{:?}",metadata.kind),
+                        "paragraph":paragraph,"mark":mark,"raw":&xml[element.start..element.end]}))
+                }).collect::<Vec<_>>();
+                (paragraphs.len(), records)
+            };
+            for id in &own {
+                let mut partial = Document::from_bytes(&pending).unwrap();
+                let before = partial.to_bytes().unwrap();
+                let before_membership = partial.story_revisions().unwrap();
+                let before_xml = partial
+                    .package
+                    .get_part(&partial.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                let result = if accept {
+                    partial.accept_revision_id(*id)
+                } else {
+                    partial.reject_revision_id(*id)
+                };
+                eprintln!("F390_PARTIAL accept={accept} id={id} result={result:?}");
+                match result {
+                    Ok(count) => {
+                        assert_eq!(count, 1);
+                        let after = partial.story_revisions().unwrap();
+                        assert_eq!(after.len(), before_membership.len() - 1);
+                        assert!(after.iter().any(|revision| revision.id() == 900));
+                        assert!(after.iter().all(|revision| revision.id() != *id));
+                        let selected = before_membership
+                            .iter()
+                            .filter(|revision| revision.id() == *id)
+                            .collect::<Vec<_>>();
+                        assert_eq!(selected.len(), 1, "one actual selected revision element");
+                        let (before_count, before_roles) = physical_revisions(&before_xml);
+                        assert_eq!(
+                            before_roles
+                                .iter()
+                                .map(|role| role["id"].as_i64().unwrap())
+                                .collect::<Vec<_>>(),
+                            before_membership
+                                .iter()
+                                .map(|revision| i64::from(revision.id()))
+                                .collect::<Vec<_>>(),
+                            "public snapshot and physical revision order agree"
+                        );
+                        let selected_role =
+                            before_roles.iter().find(|role| role["id"] == *id).unwrap();
+                        let selected_owner =
+                            usize::try_from(selected_role["paragraph"].as_u64().unwrap()).unwrap();
+                        let removes_mark = selected_role["mark"] == true
+                            && if accept {
+                                matches!(
+                                    selected[0].kind(),
+                                    RevisionKind::Deletion | RevisionKind::MoveFrom
+                                )
+                            } else {
+                                matches!(
+                                    selected[0].kind(),
+                                    RevisionKind::Insertion | RevisionKind::MoveTo
+                                )
+                            };
+                        let mut expected_roles = before_roles
+                            .into_iter()
+                            .filter(|role| role["id"] != *id)
+                            .collect::<Vec<_>>();
+                        if removes_mark {
+                            assert!(
+                                selected_owner + 1 < before_count,
+                                "real following merge owner"
+                            );
+                            assert!(
+                                expected_roles
+                                    .iter()
+                                    .all(|role| role["paragraph"] != selected_owner
+                                        || role["mark"] != true),
+                                "unselected prior mark cannot silently retire"
+                            );
+                            for role in &mut expected_roles {
+                                let owner =
+                                    usize::try_from(role["paragraph"].as_u64().unwrap()).unwrap();
+                                if owner > selected_owner {
+                                    role["paragraph"] = serde_json::json!(owner - 1);
+                                }
+                            }
+                            // Only the selected removed boundary merges with its
+                            // following owner. Its retained pPr marks precede both
+                            // content streams, as the existing renderer specifies.
+                            expected_roles.sort_by_key(|role| {
+                                (
+                                    role["paragraph"].as_u64().unwrap(),
+                                    !role["mark"].as_bool().unwrap(),
+                                )
+                            });
+                        }
+                        let after_xml = partial.package.get_part(&partial.doc_part_name).unwrap();
+                        let (after_count, after_roles) = physical_revisions(after_xml);
+                        assert_eq!(after_count, before_count - usize::from(removes_mark));
+                        assert_eq!(
+                            after_roles, expected_roles,
+                            "every surviving literal revision, kind, physical owner and content/mark role"
+                        );
+                        let expected = expected_roles
+                            .iter()
+                            .map(|role| {
+                                let expected_id =
+                                    i32::try_from(role["id"].as_i64().unwrap()).unwrap();
+                                before_membership
+                                    .iter()
+                                    .find(|revision| revision.id() == expected_id)
+                                    .expect("survivor has its original owned snapshot")
+                                    .clone()
+                            })
+                            .collect::<Vec<_>>();
+                        assert_eq!(
+                            revision_payload(&after),
+                            revision_payload(&expected),
+                            "complete surviving public payload, metadata and stable owner facts"
+                        );
+                        let current_stories = partial.stories().unwrap();
+                        for revision in &after {
+                            let matching = current_stories
+                                .iter()
+                                .filter(|story| {
+                                    story.kind() == revision.story().kind()
+                                        && story.part_name() == revision.story().part_name()
+                                        && story.owner_index() == revision.story().owner_index()
+                                })
+                                .collect::<Vec<_>>();
+                            assert_eq!(matching.len(), 1);
+                            assert_eq!(
+                                revision.story(),
+                                matching[0],
+                                "fresh snapshot binds the actual current story fingerprint"
+                            );
+                        }
+                    }
+                    Err(_) => {
+                        assert_eq!(partial.to_bytes().unwrap(), before);
+                        assert_eq!(partial.story_revisions().unwrap(), before_membership);
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn heading_boundary_complete_field_priority_stays_separate() {
+        use super::*;
+        let bodies = [
+            "<w:p><w:r><w:fldChar w:fldCharType='begin'/><w:instrText xml:space='preserve'> TOC </w:instrText><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>See </w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p><w:p><w:r><w:t>Old.</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p><w:p><w:r><w:t>Tail.</w:t></w:r></w:p>",
+            "<w:p><w:r><w:fldChar w:fldCharType='begin'/><w:instrText xml:space='preserve'> TOC </w:instrText><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>Look </w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id='77' w:name='FieldHeading'/><w:r><w:t>New.</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r><w:bookmarkEnd w:id='77'/></w:p><w:p><w:r><w:t>Tail.</w:t></w:r></w:p>",
+        ];
+        for loss in [false, true] {
+            let documents = [
+                cell_alignment_document(bodies[usize::from(loss)], false),
+                cell_alignment_document(bodies[usize::from(!loss)], false),
+            ];
+            let options = ComparisonOptions::default();
+            let signatures = documents
+                .iter()
+                .map(|document| {
+                    document
+                        .document
+                        .body
+                        .content
+                        .iter()
+                        .map(|content| body_signature_with_options(content, &options))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>();
+            let paragraphs = documents
+                .iter()
+                .map(|document| {
+                    document
+                        .document
+                        .body
+                        .content
+                        .iter()
+                        .map(|content| match content.as_ref() {
+                            BodyContent::Paragraph(paragraph) => Some(paragraph.as_ref()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>();
+            let (_, carried, terminal, heading) = replace_changed_paragraph_runs(
+                pair_gaps_by_kind(
+                    align(&signatures[0], &signatures[1]),
+                    &signatures[0],
+                    &signatures[1],
+                ),
+                &paragraphs[0],
+                &paragraphs[1],
+                &signatures[0],
+                &signatures[1],
+                &options,
+                None,
+            )
+            .unwrap();
+            assert!(carried.original.contains(&0) && carried.original.contains(&1));
+            assert!(carried.edited.contains(&0) && carried.edited.contains(&1));
+            assert!(terminal.is_none() && heading.is_empty());
+            heading_boundary_nested_lifecycle(
+                &format!("complete-field-loss{loss}"),
+                [bodies[usize::from(loss)], bodies[usize::from(!loss)]],
+            );
+        }
+    }
+    #[test]
+    fn heading_boundary_related_graphs_keep_owner_specific_targets() {
+        use super::*;
+        let make = |changed: bool| {
+            let paragraph = format!(
+                "<w:p><w:r><w:t>{}</w:t></w:r><w:hyperlink r:id='rIdLink' w:anchor='not-local' w:tooltip='literal&amp;value'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>",
+                if changed { "Look " } else { "See " }
+            );
+            let heading = |bookmark_id: i32, bookmark_name: &str| {
+                if changed {
+                    format!(
+                        "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:bookmarkStart w:id='{bookmark_id}' w:name='{bookmark_name}'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='{bookmark_id}'/></w:p>"
+                    )
+                } else {
+                    "<w:p><w:r><w:t>Old.</w:t></w:r></w:p>".to_owned()
+                }
+            };
+            let inner = |bookmark_id, bookmark_name| {
+                format!(
+                    "{paragraph}{}<w:p><w:r><w:t>Tail.</w:t></w:r></w:p>",
+                    heading(bookmark_id, bookmark_name)
+                )
+            };
+            let mut package = cell_alignment_document(&inner(77, "RelatedBody"), true).package;
+            let source=std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap().replace("<w:sectPr/>","<w:sectPr><w:headerReference w:type='default' r:id='F390Header'/><w:footerReference w:type='default' r:id='F390Footer'/></w:sectPr>");
+            package.set_part("/word/document.xml", source.into_bytes());
+            for (part, root, relation, id, target, bookmark_id, bookmark_name) in [
+                (
+                    "/word/header1.xml",
+                    "hdr",
+                    rel_types::HEADER,
+                    "F390Header",
+                    "https://header.example/",
+                    78,
+                    "RelatedHeader",
+                ),
+                (
+                    "/word/footer1.xml",
+                    "ftr",
+                    rel_types::FOOTER,
+                    "F390Footer",
+                    "https://footer.example/",
+                    79,
+                    "RelatedFooter",
+                ),
+            ] {
+                let owner_inner = inner(bookmark_id, bookmark_name);
+                package.set_part(part,format!("<w:{root} xmlns:w='{W_NS}' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'>{owner_inner}</w:{root}>").into_bytes());
+                package.content_types.add_override(
+                    part,
+                    &format!(
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.{}+xml",
+                        if root == "hdr" { "header" } else { "footer" }
+                    ),
+                );
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .add_with_id(id, relation, &part[6..]);
+                let relationships = package.get_or_create_part_rels(part);
+                relationships.add_with_id("rIdLink", rel_types::HYPERLINK, target);
+                relationships
+                    .items
+                    .iter_mut()
+                    .find(|edge| edge.id == "rIdLink")
+                    .unwrap()
+                    .target_mode = Some("External".into());
+            }
+            let document = Document::from_package(package).unwrap();
+            let mut ids = HashSet::new();
+            let mut names = HashSet::new();
+            for (part, expected_id, expected_name) in [
+                ("/word/document.xml", 77, "RelatedBody"),
+                ("/word/header1.xml", 78, "RelatedHeader"),
+                ("/word/footer1.xml", 79, "RelatedFooter"),
+            ] {
+                let xml = std::str::from_utf8(document.package.get_part(part).unwrap()).unwrap();
+                let actual = crate::document::comparison_bookmark_keys(xml.as_bytes()).unwrap();
+                if changed {
+                    assert_eq!(actual.0, HashSet::from([expected_id]));
+                    assert_eq!(actual.1, HashSet::from([expected_name.to_owned()]));
+                    assert!(ids.insert(expected_id) && names.insert(expected_name));
+                } else {
+                    assert!(actual.0.is_empty() && actual.1.is_empty());
+                }
+            }
+            assert_eq!(ids.len(), if changed { 3 } else { 0 });
+            assert_eq!(names.len(), ids.len());
+            document
+        };
+        let mut completed = 0;
+        for loss in [false, true] {
+            for granularity in [
+                ComparisonGranularity::Run,
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                let mut original = make(loss);
+                let mut edited = make(!loss);
+                let inputs = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+                let options = ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                };
+                let result = original.compare_with_options(
+                    &edited,
+                    "F390",
+                    "2026-11-27T00:00:00Z",
+                    &options,
+                );
+                eprintln!("F390_RELATED loss={loss} granularity={granularity:?} result={result:?}");
+                result.unwrap();
+                assert_eq!(edited.to_bytes().unwrap(), inputs[1]);
+                let revisions = original.story_revisions().unwrap();
+                for kind in [StoryKind::Body, StoryKind::Header, StoryKind::Footer] {
+                    assert!(
+                        revisions
+                            .iter()
+                            .filter(|revision| revision.story().kind() == kind)
+                            .count()
+                            >= 4
+                    );
+                }
+                let pending = original.to_bytes().unwrap();
+                for accept in [false, true] {
+                    let mut output = Document::from_bytes(&pending).unwrap();
+                    let count = if accept {
+                        output.accept_all().unwrap()
+                    } else {
+                        output.reject_all().unwrap()
+                    };
+                    assert_eq!(count, revisions.len());
+                    let mut reopened = Document::from_bytes(&output.to_bytes().unwrap()).unwrap();
+                    let baseline = Document::from_bytes(&inputs[usize::from(accept)]).unwrap();
+                    for (part, target, bookmark_name) in [
+                        ("/word/document.xml", "https://example.com/", "RelatedBody"),
+                        (
+                            "/word/header1.xml",
+                            "https://header.example/",
+                            "RelatedHeader",
+                        ),
+                        (
+                            "/word/footer1.xml",
+                            "https://footer.example/",
+                            "RelatedFooter",
+                        ),
+                    ] {
+                        let xml =
+                            std::str::from_utf8(reopened.package.get_part(part).unwrap()).unwrap();
+                        assert!(xml.contains("<w:hyperlink r:id='rIdLink' w:anchor='not-local' w:tooltip='literal&amp;value'>"));
+                        assert!(xml.contains(if accept != loss {
+                            ">New.</w:t>"
+                        } else {
+                            ">Old.</w:t>"
+                        }));
+                        assert_eq!(
+                            xml.contains(&format!("w:name='{bookmark_name}'")),
+                            accept != loss
+                        );
+                        let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+                        let expected = crate::revision::XmlTree::parse(
+                            baseline.package.get_part(part).unwrap(),
+                        )
+                        .unwrap();
+                        let markers = |tree: &crate::revision::XmlTree<'_>| {
+                            tree.elements
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, element)| {
+                                    element.word
+                                        && matches!(
+                                            element.local.as_str(),
+                                            "bookmarkStart" | "bookmarkEnd"
+                                        )
+                                })
+                                .map(|(index, element)| {
+                                    (
+                                        element.local.clone(),
+                                        tree.word_attribute(index, "id").unwrap(),
+                                        tree.word_attribute(index, "name").unwrap(),
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        };
+                        assert_eq!(markers(&tree), markers(&expected));
+                        let edge = reopened
+                            .package
+                            .get_part_rels(part)
+                            .unwrap()
+                            .get_by_id("rIdLink")
+                            .unwrap();
+                        assert_eq!(edge.target, target);
+                        assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                        assert_eq!(edge.target_mode.as_deref(), Some("External"));
+                    }
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                    reopened
+                        .compare_with_options(
+                            &baseline,
+                            "F390Repeat",
+                            "2026-11-27T00:00:00Z",
+                            &options,
+                        )
+                        .unwrap();
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                }
+                completed += 1;
+            }
+        }
+        assert_eq!(completed, 6);
+    }
+    /// Capture ordinary model/source correspondence from actual normal packages.
+    /// This is the same existing body source provider, not a fabricated frame.
+    fn heading_boundary_retained_control_sources(
+        documents: [&Document; 2],
+    ) -> super::SourceSnapshots {
+        use super::*;
+        let mut frame = SourceSnapshots::default();
+        for (side, document) in documents.into_iter().enumerate() {
+            let xml =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let body_span = direct_word_element_spans(xml, "body").unwrap().remove(0);
+            let body = source_child(xml, body_span).unwrap();
+            let bindings = root_namespace_bindings(&body, "body", &[]).unwrap();
+            let inner = element_inner_range_any_prefix(&body, "body").unwrap();
+            let source = &body[inner];
+            let spans = story_content_spans(source, &bindings).unwrap();
+            frame.input_role = side;
+            frame
+                .body(
+                    &document.document,
+                    (source, &spans, &bindings),
+                    &HeldRevisions::default(),
+                )
+                .unwrap();
+            let (wrapped, _) = story_wrapper(source, &bindings).unwrap();
+            frame.bookmark_keys[side] = crate::document::comparison_bookmark_keys(&wrapped);
+        }
+        frame
+    }
+
+    #[test]
+    fn heading_boundary_indexed_cell_without_admitted_record_keeps_provider_first_error() {
+        use super::*;
+        let p = |text: &str| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+        let table = |inner: &str| {
+            format!(
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='3000'/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w='3000' w:type='dxa'/></w:tcPr>{inner}</w:tc></w:tr></w:tbl>"
+            )
+        };
+        let field = |instruction: &str| {
+            format!(
+                "<w:p><w:fldSimple w:instr='{instruction}'><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p>"
+            )
+        };
+        let cases = [
+            (
+                "complete-field-consumes-candidate",
+                [
+                    format!(
+                        "<w:p><w:r><w:fldChar w:fldCharType='begin'/><w:instrText> TOC </w:instrText><w:fldChar w:fldCharType='separate'/></w:r><w:hyperlink w:anchor='target'><w:r><w:t>Old entry.</w:t></w:r></w:hyperlink></w:p><w:p><w:r><w:t>Old.</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>{}",
+                        p("Tail.")
+                    ),
+                    format!(
+                        "<w:p><w:r><w:fldChar w:fldCharType='begin'/><w:instrText> TOC </w:instrText><w:fldChar w:fldCharType='separate'/></w:r><w:hyperlink w:anchor='target'><w:r><w:t>New entry.</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id='77' w:name='Consumed'/><w:r><w:t>New.</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r><w:bookmarkEnd w:id='77'/></w:p>{}",
+                        p("Tail.")
+                    ),
+                ],
+                false,
+            ),
+            (
+                "unsupported-partial-scope-before-later-boundary-error",
+                [
+                    format!(
+                        "{}{}{}{}",
+                        p("Old."),
+                        field(" NUMPAGES "),
+                        p("Later old."),
+                        p("Tail.")
+                    ),
+                    format!(
+                        "<w:p><w:r><w:t>Unmarked prefix.</w:t></w:r><w:bookmarkStart w:id='77' w:name='Partial'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>{}<w:p><w:r><w:t>Later unmarked prefix.</w:t></w:r><w:bookmarkStart w:id='88' w:name='LaterPartial'/><w:r><w:t>Later new.</w:t></w:r><w:bookmarkEnd w:id='88'/></w:p>{}",
+                        field(" PAGE "),
+                        p("Tail.")
+                    ),
+                ],
+                false,
+            ),
+            (
+                "genuine-admitted-partner",
+                [
+                    format!(
+                        "<w:p><w:r><w:t>See </w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>{}{}",
+                        p("Old."),
+                        p("Tail.")
+                    ),
+                    format!(
+                        "<w:p><w:r><w:t>Look </w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id='77' w:name='Admitted'/><w:r><w:t>New.</w:t></w:r><w:bookmarkEnd w:id='77'/></w:p>{}",
+                        p("Tail.")
+                    ),
+                ],
+                true,
+            ),
+        ];
+        let mut attempted = 0;
+        let mut completed = 0;
+        let mut failures = Vec::new();
+        for (label, contents, positive) in cases {
+            attempted += 1;
+            let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let bodies = [table(&contents[0]), table(&contents[1])];
+                let documents = [
+                    cell_alignment_document(&bodies[0], false),
+                    cell_alignment_document(&bodies[1], false),
+                ];
+                let cells = documents
+                    .iter()
+                    .map(
+                        |document| match document.document.body.content[0].as_ref() {
+                            BodyContent::Table(table) => &table.rows[0].cells[0],
+                            _ => panic!("actual table"),
+                        },
+                    )
+                    .collect::<Vec<_>>();
+                assert_eq!(cells[0].content.len(), cells[1].content.len());
+                assert!(cells[0].content.iter().zip(&cells[1].content).any(|(left,right)|matches!((left,right),(CellContent::Paragraph(left),CellContent::Paragraph(right)) if left.bookmark_markers.is_empty()!=right.bookmark_markers.is_empty())));
+                let options = ComparisonOptions::default();
+                let make_metadata = || Metadata {
+                    author: "F390",
+                    timestamp: "2026-11-27T00:00:00Z",
+                    options: &options,
+                    ids: IdAllocator::new(HashSet::new()),
+                    existing_revisions: false,
+                    source_frames: vec![heading_boundary_retained_control_sources([
+                        &documents[0],
+                        &documents[1],
+                    ])],
+                    projected_textbox_noop: false,
+                    leaf_capture: false,
+                    paired_field_story: None,
+                    leaf_publications: Vec::new(),
+                    field_conversions: Vec::new(),
+                };
+                let proof = make_metadata();
+                let source = [
+                    proof.cell_source(cells[0]).unwrap().to_owned(),
+                    proof.cell_source(cells[1]).unwrap().to_owned(),
+                ];
+                let aligned = cell_paragraph_alignment(
+                    cells[0],
+                    cells[1],
+                    &source[0],
+                    &source[1],
+                    "Q1145",
+                    &options,
+                    None,
+                    Some(&proof),
+                )
+                .unwrap();
+                let records = aligned.as_ref().map_or(0, |(_, _, records)| records.len());
+                assert_eq!(
+                    records,
+                    usize::from(positive),
+                    "actual admitted record count"
+                );
+                if label == "complete-field-consumes-candidate" {
+                    let (_, carried, _) = aligned.as_ref().expect("existing complete-Field range");
+                    assert!(carried.original.contains(&1) && carried.edited.contains(&1));
+                }
+                // The authentic old indexed branch calls these existing
+                // paragraph publishers in this exact physical child order.
+                // No output from this probe is retried or used as a fallback.
+                let children = cell_child_spans(cells[0], &source[0], "Q1145").unwrap();
+                let mut old_metadata = make_metadata();
+                let mut old_error = None;
+                for (index, ((left, right), (_, span))) in cells[0]
+                    .content
+                    .iter()
+                    .zip(&cells[1].content)
+                    .zip(&children)
+                    .enumerate()
+                {
+                    let (CellContent::Paragraph(left), CellContent::Paragraph(right)) =
+                        (left, right)
+                    else {
+                        panic!("actual indexed paragraph fixture")
+                    };
+                    let paragraph_source = source_child(&source[0], span.clone()).unwrap();
+                    let result = compare_paragraph(
+                        left,
+                        right,
+                        Some(&paragraph_source),
+                        &format!("Q1145/content[{index}]"),
+                        &mut old_metadata,
+                        &mut Vec::new(),
+                    );
+                    eprintln!(
+                        "F390_Q1145_OLD_PROVIDER case={label} index={index} result={result:?}"
+                    );
+                    if let Err(error) = result {
+                        old_error = Some(error.to_string());
+                        break;
+                    }
+                }
+                let old_error =
+                    old_error.expect("existing indexed provider reaches a real refusal");
+                if label == "unsupported-partial-scope-before-later-boundary-error" {
+                    let (CellContent::Paragraph(left), CellContent::Paragraph(right)) =
+                        (&cells[0].content[1], &cells[1].content[1])
+                    else {
+                        unreachable!()
+                    };
+                    let field_source = source_child(&source[0], children[1].1.clone()).unwrap();
+                    let supported = compare_paragraph(
+                        left,
+                        right,
+                        Some(&field_source),
+                        "Q1145/content[1]",
+                        &mut make_metadata(),
+                        &mut Vec::new(),
+                    );
+                    eprintln!("F390_Q1148_SUPPORTED_FIELD result={supported:?}");
+                    assert!(
+                        supported.is_ok(),
+                        "existing NUMPAGES to PAGE replacement remains supported"
+                    );
+                    let (CellContent::Paragraph(left), CellContent::Paragraph(right)) =
+                        (&cells[0].content[2], &cells[1].content[2])
+                    else {
+                        unreachable!()
+                    };
+                    let later_source = source_child(&source[0], children[2].1.clone()).unwrap();
+                    let later = compare_paragraph(
+                        left,
+                        right,
+                        Some(&later_source),
+                        "Q1145/content[2]",
+                        &mut make_metadata(),
+                        &mut Vec::new(),
+                    );
+                    eprintln!("F390_Q1145_LATER_ERROR result={later:?}");
+                    assert_ne!(
+                        later
+                            .expect_err("genuine later existing refusal")
+                            .to_string(),
+                        old_error
+                    );
+                }
+                let actual = compare_cell_from_xml(
+                    cells[0],
+                    cells[1],
+                    "Q1145",
+                    &mut make_metadata(),
+                    &mut Vec::new(),
+                    &source[0],
+                );
+                eprintln!(
+                    "F390_Q1145_CELL_RESULT case={label} records={records} old_error={old_error:?} actual={actual:?}"
+                );
+                if positive {
+                    actual.unwrap();
+                    heading_boundary_nested_lifecycle(label, [&bodies[0], &bodies[1]]);
+                } else {
+                    assert_eq!(
+                        actual
+                            .expect_err("noneligible indexed cell retains old refusal")
+                            .to_string(),
+                        old_error
+                    );
+                }
+            }));
+            if observed.is_err() {
+                failures.push(label);
+            } else {
+                completed += 1;
+            }
+        }
+        eprintln!(
+            "F390_Q1145_LEDGER attempted={attempted} completed={completed} failures={failures:?}"
+        );
+        assert_eq!(attempted, 3);
+        assert_eq!(completed, 3);
+        assert!(failures.is_empty());
+    }
+
+    #[test]
+    fn heading_boundary_retained_raw_run_child_uses_existing_publisher() {
+        use super::*;
+        let payload =
+            "<x:owned xmlns:x='urn:F390:owned' x:value='A&amp;B'><x:item keep='&#x41;'/></x:owned>";
+        let link = |prefix: &str| {
+            format!(
+                "<w:p><w:r><w:t>{prefix}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>site</w:t></w:r></w:hyperlink></w:p>"
+            )
+        };
+        let old = format!(
+            "{}<w:p><w:r><w:t>Old.</w:t>{payload}</w:r></w:p><w:p><w:r><w:t>Tail.</w:t></w:r></w:p>",
+            link("See ")
+        );
+        let new = format!(
+            "{}<w:p><w:bookmarkStart w:id='77' w:name='RawOwned'/><w:r><w:t>New.</w:t>{payload}</w:r><w:bookmarkEnd w:id='77'/></w:p><w:p><w:r><w:t>Tail.</w:t></w:r></w:p>",
+            link("Look ")
+        );
+        let mut attempted = 0;
+        let mut completed = 0;
+        let mut failures = Vec::new();
+        for loss in [false, true] {
+            attempted += 1;
+            let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let bodies = [
+                    if loss { &new } else { &old },
+                    if loss { &old } else { &new },
+                ];
+                let documents = [
+                    cell_alignment_document(bodies[0], false),
+                    cell_alignment_document(bodies[1], false),
+                ];
+                let options = ComparisonOptions::default();
+                let mut metadata = Metadata {
+                    author: "F390",
+                    timestamp: "2026-11-27T00:00:00Z",
+                    options: &options,
+                    ids: IdAllocator::new(HashSet::new()),
+                    existing_revisions: false,
+                    source_frames: vec![heading_boundary_retained_control_sources([
+                        &documents[0],
+                        &documents[1],
+                    ])],
+                    projected_textbox_noop: false,
+                    leaf_capture: false,
+                    paired_field_story: None,
+                    leaf_publications: Vec::new(),
+                    field_conversions: Vec::new(),
+                };
+                for (side, document) in documents.iter().enumerate() {
+                    let BodyContent::Paragraph(paragraph) =
+                        document.document.body.content[1].as_ref()
+                    else {
+                        unreachable!()
+                    };
+                    assert_eq!(paragraph.runs.len(), 1);
+                    let run = &paragraph.runs[0];
+                    let (raw, typed) = complete_run_selection(run);
+                    assert_eq!(
+                        raw.len(),
+                        1,
+                        "actual non-root run child, not root attributes"
+                    );
+                    let source = metadata.run_source(run).unwrap();
+                    assert!(source.raw_slots[raw[0].1].is_some());
+                    let generated = run_xml(run).unwrap();
+                    let lower = preserve_run_source(
+                        &generated,
+                        direct_property(&source.scoped, "rPr")
+                            .unwrap()
+                            .as_deref()
+                            .unwrap_or(""),
+                        [source, source],
+                        source,
+                        run,
+                        &raw,
+                        &typed,
+                        &source.parent,
+                        &metadata.ids,
+                    );
+                    eprintln!("F390_Q1146_LOWER loss={loss} side={side} result={lower:?}");
+                    assert!(
+                        lower.unwrap().contains(payload),
+                        "existing actual source publisher preserves the literal child"
+                    );
+                    let whole = if side == 0 {
+                        deleted_paragraph(paragraph, &mut metadata, None, None)
+                    } else {
+                        inserted_paragraph(paragraph, &mut metadata, None)
+                    };
+                    eprintln!("F390_Q1146_WHOLE loss={loss} side={side} result={whole:?}");
+                    assert!(whole.unwrap().contains(payload));
+                }
+                let pending = heading_boundary_supported_case(
+                    &format!("raw-owned-loss{loss}"),
+                    [bodies[0], bodies[1]],
+                    false,
+                    &options,
+                    None,
+                    None,
+                );
+                for accept in [false, true] {
+                    let mut resolved = Document::from_bytes(&pending).unwrap();
+                    if accept {
+                        resolved.accept_all().unwrap();
+                    } else {
+                        resolved.reject_all().unwrap();
+                    }
+                    let mut reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                    let xml = std::str::from_utf8(
+                        reopened.package.get_part(&reopened.doc_part_name).unwrap(),
+                    )
+                    .unwrap();
+                    assert_eq!(xml.matches(payload).count(), 1);
+                    assert_eq!(
+                        heading_boundary_literal_state(&reopened),
+                        heading_boundary_literal_state(&documents[usize::from(accept)])
+                    );
+                    reopened
+                        .compare(
+                            &documents[usize::from(accept)],
+                            "F390Repeat",
+                            "2026-11-27T00:00:00Z",
+                        )
+                        .unwrap();
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                }
+            }));
+            if observed.is_err() {
+                failures.push(format!("positive-loss{loss}"));
+            } else {
+                completed += 1;
+            }
+        }
+        for (label, raw) in [
+            ("boundary-raw", payload),
+            (
+                "selected-simple-field",
+                "<w:fldSimple w:instr=' NUMPAGES '><w:r><w:t>7</w:t></w:r></w:fldSimple>",
+            ),
+            (
+                "marker-child",
+                "<w:bookmarkStart w:id='88' w:name='Invalid'><w:r/></w:bookmarkStart>",
+            ),
+        ] {
+            attempted += 1;
+            let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let twin = new.replace(
+                    &format!("<w:r><w:t>New.</w:t>{payload}</w:r>"),
+                    &format!("{raw}<w:r><w:t>New.</w:t></w:r>"),
+                );
+                let mut original = cell_alignment_document(&old, false);
+                let mut edited = cell_alignment_document(&twin, false);
+                let before = [original.to_bytes().unwrap(), edited.to_bytes().unwrap()];
+                let revisions = [
+                    original.story_revisions().unwrap(),
+                    edited.story_revisions().unwrap(),
+                ];
+                let actual = original.compare(&edited, "F390", "2026-11-27T00:00:00Z");
+                eprintln!("F390_Q1146_TWIN case={label} actual={actual:?}");
+                assert_eq!(original.to_bytes().unwrap(), before[0]);
+                assert_eq!(edited.to_bytes().unwrap(), before[1]);
+                assert_eq!(original.story_revisions().unwrap(), revisions[0]);
+                assert_eq!(edited.story_revisions().unwrap(), revisions[1]);
+                assert!(actual.is_err());
+            }));
+            if observed.is_err() {
+                failures.push(label.into());
+            } else {
+                completed += 1;
+            }
+        }
+        eprintln!(
+            "F390_Q1146_LEDGER attempted={attempted} completed={completed} failures={failures:?}"
+        );
+        assert_eq!(attempted, 5);
+        assert_eq!(completed, 5);
+        assert!(failures.is_empty());
     }
 }
 

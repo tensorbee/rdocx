@@ -2155,6 +2155,51 @@ their existing standalone publisher. Authored declarations, qualified namespace
 meanings and every other child byte remain separately constrained. No persistent
 source flag or public API is added.
 
+Whole-bookmark heading replacement retains each selected paragraph's authored
+marker envelopes, qualified id/name values, root attributes and required namespace
+closure. It never reconstructs a bookmark from its decoded identity. The separate
+comparison refusal inventory follows the existing actual story and typed-control
+grammar, including both tracked views and nested table/control owners. Foreign or
+opaque lookalikes do not contribute identities. Incomplete, repeated or crossing
+modeled marker pairs make that inventory unavailable. Existing accepted-view
+bookmark removal scanners and their error behavior remain unchanged. Publication
+checks marker order, count and exact authored envelopes after paragraph-mark edits
+and before assembly. Each side restores only its own source root and shifts its
+actual retained leaves by the resulting prefix change. Cells retain the existing
+source-validating emitter, table/grid/tcPr owners and unrelated children.
+For an indexed cell, bookmark presence is only a candidate screen. The new
+route requires successful read-only qualification with an actual admitted
+heading record. Qualification allocates no revision IDs and publishes no source
+or leaves. An unavailable or declined proof leaves the original indexed
+publisher to run once and retain its own first error. The separately admitted
+terminal-hyperlink route keeps its existing error propagation.
+A retained child inside a selected run uses that actual source frame's complete
+run selection and physical raw slots. Its owner pointer, source run bytes and
+slot boundaries must agree. The ordinary whole-paragraph publisher then applies
+its existing run-source preservation checks. Fields, comments, revisions,
+unsupported paragraph boundaries and significant owner gaps remain outside this
+new admission. No speculative publisher output supplies the qualification.
+
+Drawing namespace provenance normalization leaves stored model, raw XML and OPC
+output unchanged. Its optional proof closes only the selected retained anchor
+fragment using actual unique recorded bindings for strict lexical validation.
+The declaration-excluding scan retains all other raw and decoded content,
+including opaque values, text, comments and processing instructions. Missing raw,
+duplicate/default bindings and uncertain validation preserve prior provenance.
+Closure, validation, range lookup, prefix comparison and temporary buffer work
+remain actual analysis costs, without a new allowance or global work bound.
+
+A nonempty-form bookmark marker is checked with its complete actual source slice:
+its opening Start must be followed immediately by its matching End under normal
+parser checks. Self-closing markers keep their existing handling. Accepted-view
+removal and both-view comparison inventory retain separate visibility and pairing
+rules, preserving aliases, decoded identities, opaque attributes and exact spans.
+Projected drawing no-op proof locates a single actual direct DrawingML docPr id
+value in each publication, maps closed-fragment coordinates back to the original
+bytes and compares all other bytes exactly. Namespace closure, parser/path,
+attribute/range/decoding and byte-comparison costs are real analysis work with no
+new Source receipt, role, allowance or whole-story copy.
+
 Document comparison uses the same package boundary. It clones the complete
 typed document and package state, resolves compatible story shells and
 relationships, and aligns modeled owners in each nonignored story.
@@ -3343,3 +3388,7 @@ content-type source reconstruction remains complete. An initial fallible reserve
 is only a hint, bounded by the declared size, remaining admitted expansion and
 64 KiB. Declining the hint continues the existing bounded read. The actual read,
 CRC checks and post-read limits retain authority over publication.
+
+The bookmark postcondition projection runs only after mandatory source snapshots and empty-property handling. It correlates complete ordered physical marker ranges, modeled identities, boundaries and raw-before counts to surviving analysis slots. A NUL-prefixed length-safe envelope/frame key is signature material only, never XML supplied to a parser, renderer, writer or Source. Namespace closure remains necessary in resolved XML. Actual scans, closure buffers, decoded values, ledgers, serialization and changed-paragraph detach copies are comparison work without new Source credit.
+
+The ordinary-text bookmark no-op uses only the current source frame and its passive sparse ambiguity set. Actual owner paths exclude cached-result role7 and unsupported domains even when inner result maps are empty. Every run requires its actual owned source, exact raw range, scoped bytes and parent context. Missing or uncertain evidence preserves the original path. Internal keys stay in two local analysis copies, and success returns only the exact original source without revision allocation or publication. Actual scans, residual facts, payload copies and key equality are charged work without new Source credit.

@@ -550,6 +550,53 @@ opaque content and relationship changes remain distinct. Published duplicate
 drawing IDs still receive unique real values, and DrawingML second comparisons
 exercise the saved and reopened public destination.
 
+Bookmarked-heading boundary regressions preserve the exact D12, D13, external-link
+reporter and inverse inputs. Neighbor-only controls qualify their unchanged
+hyperlink route separately from the four whole-owner records. Empty/nonempty and
+zero/one/multiple nested scopes, terminal placement, property records and source
+identity reorder are independent discriminators. Complete-Field priority, opposite
+story id/name collisions in nested and held owners, source aliases/attributes,
+missing or contradictory source, partial Field/comment/raw boundaries and actual
+marked moves retain separate success/refusal and immediate atomicity observations.
+Physical and controlled cells exercise the shared source-validating emitter.
+Same-count cell controls distinguish a cheap marker screen from an actual
+admitted heading record. Complete-Field carriage consuming the candidate keeps
+the old indexed first error. A partial-scope first owner competes with a later
+independently observed boundary refusal, while ordinary NUMPAGES to PAGE
+whole-field replacement remains supported. A genuine admitted partner retains
+its full public lifecycle. Non-root retained run children first qualify their
+actual complete source selection and lower/whole publishers, then require both
+public directions, independent saved/reopened destinations, exact literal scope
+and second comparison. Boundary raw, selected simple Fields and malformed
+marker children keep their separate refusal and atomicity controls.
+Real VML and DrawingML body/block projections require both earlier and later
+nonempty source-leaf maps, repeated occurrence identity, no in-chain leaf and
+bounded scope/grammar negatives. All/by-author/date/id selections, held revisions,
+both resolution lifecycles and actual empty second comparisons are separate
+checks. Sensitivity mutations must change their deciding semantic assertion on an
+actually compiled variant. Local observations do not discharge all13 union,
+installed Python/CLI, Word, schema, hash or final resource gates.
+
+The held-view collision inventory qualifies a real deleted run with a typed
+DrawingML text box whose actual paragraph owns the marker pair. Both unsupported
+body/deletion/paragraph and deletion/direct-marker shapes remain exclusions.
+Normal-reader drawing signature partners distinguish declaration-only provenance
+from used names, opaque values, text, comments, PI and entity-decoded dependencies.
+Default context, duplicate order, missing/malformed raw and original model
+immutability remain independent controls. All eight body/control and VML/DrawingML
+projection combinations retain both destination and second-comparison assertions.
+
+Both bookmark scanners exercise self-closing and explicit-empty marker forms,
+namespace aliases and entities, exact spans and opaque attributes. Child text,
+elements, comments, PI, CDATA and malformed pairs retain refusals. Accepted held
+visibility remains separate from the complete comparison identity inventory.
+A real table-column deletion removes only an orphaned cross-column alias pair,
+retains an unrelated pair and verifies save/reopen. Projected drawing identity
+controls allow only the qualified id-value difference, with geometry, text,
+opaque attributes, namespace, quote, invalid/qualified id and ambiguous/foreign
+occurrences as negative partners. The original eight projection lifecycles keep
+both destinations and second comparisons mandatory.
+
 Terminal hyperlink regressions retain D08-D11 literally, both donor modes,
 the distinct external-link reporter package and missing loss inverses. Body,
 cell and block-control cases explicitly cover zero, one and multiple preceding
@@ -6100,3 +6147,7 @@ assert per mode counts. Registry controls
 cover the complete key, staged success, permission, transfer, retention terms
 and the yield to each F-X300 optional owner, with a named mutant per leg. Pinned
 output digests are confirmed by a Base capture before any work assertion.
+
+Bookmark context controls distinguish origin-neutral inherited and local authored namespace declarations from deciding URI, opaque attribute, entity, quote, identity, boundary and QName changes. They retain literal default, duplicate, malformed, unknown and unsupported cases, verify original model/package and unaffected paragraph sharing, and confine internal keys to postcondition signatures. Actual Alias destinations, save/reopen, repeats and six raw refusals remain required alongside alignment and output custody.
+
+The bookmark publication no-op has real namespace-closure equality and exact original-source controls, plus text, formatting, opaque metadata, entity/quote, root/run, identity/order/boundary/QName and URI partners. Current-frame, actual run ownership, ambiguity/shared pointers, cached-result role7, leaf capture and unsupported-content negatives retain their old paths. A shared native batch covers that regression, namespace matrix and complete inventory/projection/partial consumers. Prior real Alias repeat failure supplies RED, with no old binary replay.
