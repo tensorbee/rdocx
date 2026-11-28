@@ -112,7 +112,7 @@ Affected ordinary fragments may gain required foreign namespace declarations, in
 - [x] Update exactly the listed HLD files as current intent.
 - [x] Scoped checks and independent clean microscope.
 - [x] Write and validate the feature-local sprint-final-acceptance handoff.
-- [ ] Integrate, preserve permanent custody and remove the clean consumed worker and target.
+- [x] Integrate, preserve permanent custody and remove the clean consumed worker and target.
 - [ ] Run F399 composition, installed Python Section.replace_xml, Word/schema, immutable49 hash and full sprint acceptance.
 
 ## Open questions
@@ -121,7 +121,7 @@ Affected ordinary fragments may gain required foreign namespace declarations, in
 |---|---|---|---|
 | Q-S961-INT-1296 | F400 A1-A5 and F399 unchanged matrix | Correct the direct checked-section adapter as a separate story using existing decoded scope | INT recommendation adopted under standing user ruling. Design and local implementation qualified, final acceptance pending |
 
-No material user product choice is outstanding. Claim, implementation and local evidence are complete. The local handoff is prepared. Integration and final acceptance remain pending.
+No material user product choice is outstanding. Claim, implementation, local evidence, integration and permanent custody are complete. Final acceptance remains pending.
 
 
 ## Independent contract closure
@@ -161,3 +161,8 @@ Independent full working pass2, reporte7eddc64cc70895f8601f399da51674457dd2446de
 Baseline applicability is reconciled against the actual final diff: only the standalone adapter line changes production, all other Rust deltas remain in existing test modules, and generator/harness, Native editing implementation and Python wrapper production are unchanged. The independent static call-path inventory therefore remains applicable. Required opaque closure can alter affected fragment bytes intentionally. No baseline is changed and no final harness runtime result is claimed.
 
 Prepare only the sprint-final-acceptance checkpoint. The plan remains approved, shared delivery status remains in-progress and final F399 composition, installed Python Section.replace_xml, Word/schema, all49 deterministic hash observations and /verify --full remain pending. Permanent custody, integration and normal clean worker/target removal belong to the integrator after consuming the handoff.
+
+
+## Local integration checkpoint
+
+F400 is locally integrated at30618fd839d1e6c26a405ed6070eb61ac7805740 and reviewed, with approved plan and final debt retained. Post-status policy passes256 tests with2 skipped in80.461s. Permanent custody archive211de57ab22a064cf95e5784716b68fb64bd15c8d3c7cfdc3ad3236923e80f13 reopens and verifies all223 payloads. Every live selected payload was rechecked before normal clean worktree and exact standalone target removal. The worker branch remains. The removed du-accounted bytes total9433489408, without an exact physical free-space claim. F399 composition, installed Python Section.replace_xml, Word/schema,49 deterministic hashes and full sprint acceptance remain pending. This is not formal dependency completion or final delivery.
