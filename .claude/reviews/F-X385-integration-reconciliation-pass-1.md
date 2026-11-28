@@ -1,0 +1,13 @@
+# F-X385 integration reconciliation pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0. The resolved plan preserves the adopted contracts and accurately separates local preparation from final acceptance.
+
+Assessed the actual canonical working plan against HEAD9b498bb7 and worker work/f-x385-codex at the supplied c2fde6b0 epoch. Working plan SHA is `32be5cce23abfc3c01eca68af5e26bcfad3ac8fc7d369cdad6bcc77372163deb`. This is document-conflict reconciliation review, not another product microscope or runtime gate.
+
+The complete worker-to-working plan difference is only relocation of the identical Q1214/Q1215 block from after its proposed closure to before that closure. At `.claude/plans/F-X385-design.md:379` and line385, the exact canonical event/diagnostic rulings and their order are retained. All canonical headings remain. Independently checked all37 canonical registration/adoption paragraphs for exact preservation. No adopted Source, raw preservation, caller-origin or post-projection requirement is lost, weakened or duplicated with changed wording. There are no conflict markers.
+
+The worker's current seven-caller census and implemented host behavior remain. The implementation checklist at `.claude/plans/F-X385-design.md:239` records actual bounded Native/local/source/mutation qualification. Its installed consumer and integrated/final acceptance boxes at lines249/250 remain unchecked. The local checkpoint at line521 retains approved/in-progress status, the actual final source and independent review chain, original M07 survivor/M07R None and actual M07S sensitivity. It explicitly preserves installed extension, full suites, hash49/seven samples, schema/Word, quiet-window and compatibility/CI/SemVer debt. It does not claim full completion or stronger constructor/resource observations.
+
+Actual comparison.rs, Python consumer and HLD03/04/10/12 bytes are exact reviewed worker blobs. The HLD14 merge retains newer canonical registry additions while replacing the feature's old pending intake intent with its current implementation intent. There is no product/API semantic reconciliation in this conflict resolution. Existing product and evidence applicability therefore remain tied to their reviewed source epochs, with integrated verification and final riders still due.
+
+The plan remains an unmerged index entry at this inspection instant pending Root's normal resolved staging. This review approves the actual resolved working document, not an already committed integration or a completed status transition. Only this report was written. No source, plan, tracker, Git, compiler, runtime or target modification occurred during review.

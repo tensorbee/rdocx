@@ -54,13 +54,15 @@ fn project_source_body(
 
 `source_model` is the still-live model actually correlated with the passed physical source/bindings. `analysis_model` is its same-call analysis clone, changed only by the exact normalizers/projection below. They are not interchangeable. No public API, generic parameter, trait, crate, module, source file, flag, predicate cache or lower Field/read accessor is added. No new public representation makes arbitrary pairs valid.
 
-There are exactly THREE current production calls and TWO existing unit-test calls. Update all five:
+At implementation Base7ce94f4b, F390 integration leaves exactly THREE production calls and FOUR existing unit-test calls. Update all seven. This is the actual current caller census for the approved operand mechanism, not a new consumer domain:
 
 1. Guard postcondition at :9536 passes original `model` as source operand and existing `cleaned`/inspection clone as analysis operand. The first guard snapshot remains at :9468, normalization at :9475, GuardProjection metadata/host walks and existing first-error order remain before the second snapshot.
 2. Related owner-local Alignment call at :9736 keeps the source-faithful `story_document` result, makes one analysis clone, normalizes that clone with the SAME `document` and `physical_owner`, then passes both operands and the SAME owner inner source/bindings.
 3. Root related-part Alignment call at :9752 follows the same rule on the SAME root inner source/bindings.
-4. F298 marked-property unit test at :26020 passes `&model` as both operands because it has no graph normalization.
-5. `empty_property_source_projection_checks_opaque_identity` at :26048 similarly passes the SAME model twice, preserving its complete expected opaque/paired/Empty controls.
+4. F298 marked-property unit test at current Base :37082 passes `&model` as both operands because it has no graph normalization.
+5. `empty_property_source_projection_checks_opaque_identity` at current Base :37110 similarly passes the SAME model twice, preserving its complete expected opaque/paired/Empty controls.
+6. F390 namespace matrix Postcondition call at current Base :36366 passes the same faithful `model` twice, preserving original snapshots and analysis-key confinement.
+7. Its Alignment call at current Base :36376 likewise passes that same model twice, preserving Alignment signatures and all existing literal negative controls.
 
 Do not move source parsing, relationship resolution or normalization earlier. Related-story graph normalization still occurs before project_source_body's checked read, as currently. Retaining a source-faithful model does not authorize reusing a previous snapshot or omitting a Field construction. No source bytes are rewritten to match normalized IDs.
 
@@ -74,9 +76,9 @@ The correspondence proof consists of the actual transformation inventory and neg
 
 - `normalize_drawing_identity` at :9961 changes only typed inline/anchor docPr IDs, embed IDs and optional chart relationship IDs. `normalize_drawing_relationships` at :9983 uses actual owner graph lookup and `visit_all_drawings_mut`. It does not insert, remove or reorder body nodes, table rows/cells, controls, paragraphs or runs.
 - Native `visit_all_drawings_mut` at `document.rs:27326` first reads each root slot and detaches ONLY a drawing-bearing root slot. A table root containing a drawing may copy its contained payload. Do not promise a per-paragraph clone bound from this root-slot rule.
-- `GuardProjection::body/table/row/cell/control/paragraph/run` at :9019 and :8981/:9248 applies recorded changes to matching existing indices. Relationship strings may change. Its host writes clear selected raw host payloads or drawing shape text/text_body/source_text_box_owner, not the containing body/table/control paragraph traversal.
+- `GuardProjection::body/table/row/cell/control/paragraph/run` at :9019 and :8981/:9248 applies recorded changes to matching existing indices. Relationship strings may change. Its host writes clear selected raw host payloads or drawing shape text/text_body/source_text_box_owner, not the containing body/table/control paragraph traversal. Source-qualified host-body writes apply to the existing cleaned analysis model when formatting is preserved, with only host-bearing slots detached. Observing link normalization and errors remain before that application. Its default apply walk skips links entirely, while the existing formatting-ignored inspection behavior stays unchanged. Independent recursive host bodies, outer drawing/envelope and both source reads remain deciding.
 - The property walk's exact domain is Native `visit_body_paragraphs(..., false)` at :25873 and its lazy twin :26354. They traverse paragraph controls, tables/rows/cells and nested controls in the same order. They do NOT enter DrawingML shape text bodies or Field-result paragraphs through that ordinary body walk. Those host/result readers keep their own checked source/metadata domain.
-- All five callers must use either the actual same model or the documented same-call clone chain. Passing an independently parsed, stale, foreign, reordered or merely same-count analysis model is prohibited. Do not expose an arbitrary pairing entry point or add a generic equality fallback to bless it.
+- All seven callers must use either the actual same model or the documented same-call clone chain. Passing an independently parsed, stale, foreign, reordered or merely same-count analysis model is prohibited. Do not expose an arbitrary pairing entry point or add a generic equality fallback to bless it.
 
 Tests must observe actual qualified owner paths through mixed body/table/control content and sparse marked property records, including two same-count but different-owner arrangements. They must show no marker applied to a neighbor after drawing detachment or ignore-formatting host projection. A count/bounds check may detect truncation but never supplies the proof above. If an actual accepted transform changes the property walk's physical domain, this design must be revised before implementation, rather than using a new unchecked index map.
 
@@ -190,7 +192,7 @@ This is a bounded risk matrix, not all permutations. R1 retains the unreduced sh
 
 ## Test plan
 
-The sole test gate is **regression**. All Source/Rust/admission/runtime/clone results for this draft remain unperformed.
+The sole test gate is **regression**. The current source-bound Native and scoped results are recorded in the local preparation checkpoint below. Historical failed and unperformed observations retain their original qualification limits.
 
 | Timing | Category | Test | Asserts |
 | --- | --- | --- | --- |
@@ -214,14 +216,14 @@ Existing clone and word-part parse observations are used only within their actua
 - `docs/hld/12-testing-strategy.md`: C13 old/fixed, all-mode/owner/Field/graph/error/clone and installed/native qualification with explicit observation limits.
 - `docs/hld/14-development-backlog.md`: reconcile F385 implemented mechanism and unresolved final evidence without donor or scope reduction credit.
 
-Implement this exact intent list before Source freeze and scoped verification. This draft edits none of those files and adds no history section to the spec.
+All five intent files are implemented and independently reviewed. They describe current intent, without a history section. Integrated acceptance remains pending.
 
 ## Risk routing
 
 | Matched trigger | Reading | Added obligation |
 | --- | --- | --- |
 | Parser/serializer and shared source correlation | HLD04 checked ownership and HLD06 sequence/raw preservation principle | Both real checked reads, complete Field grammar, source error order, exact raw/namespace and final schema/Word |
-| Shared consumers and compatibility/ordering | Design validation and differential-testing composition | All five callsites, body/related/public mode/ignore flags, same actual physical owners and both destinations |
+| Shared consumers and compatibility/ordering | Design validation and differential-testing composition | All seven callsites, body/related/public mode/ignore flags, same actual physical owners and both destinations |
 | Cached/read facts and clone projections | Architecture and differential-testing publisher coverage | Closed transformation/traversal proof, wrong source/owner and late errors, no first-read reuse or same-count authority |
 | Performance and bounded memory | F298/F286/F294 and verify artifact/semantic rules | Existing clone/parse observations, real new related COW cost, unchanged marked-only test and final ratios/RSS debt |
 | Binding consumers | HLD10 | Actual installed public comparison/resolution plus final typing/WASM/CLI union, no new binding surface |
@@ -235,14 +237,18 @@ Expected unchanged for all49entries and seven samples. No baseline re-recording.
 ## Implementation checklist
 
 - [x] Actual independent full contract pass1 is clean, INT approval recorded under Q137.
-- [ ] Recheck current Source pins, pending/claimed state and F291/F298/F294/F286 contracts before implementation.
-- [ ] Prepare actual admitted current C13 RED with real graph and complete raw/model premises, no donor execution.
-- [ ] Change exact private signature, three production calls and two existing unit calls, preserve both checked reads.
-- [ ] Prove source/analysis physical traversal through actual normalizers/GuardProjection and sparse owner tests.
-- [ ] Preserve downstream signature-only analysis use and original-model Field/shared-root consumers, qualify actual public paths rather than assuming the second snapshot is sufficient.
-- [ ] Pass R1 to R7, actual public/installed local consumers and meaningful compiled mutations.
-- [ ] Reconcile measured related clone/work cost, retain all unqualified constructor/performance/native debt.
-- [ ] Implement exact HLD intent, clean microscope, scoped verify and ordinary prepare/integrate workflow.
+- [x] Recheck current Source pins, pending/claimed state and F291/F298/F294/F286 contracts before implementation.
+- [x] Prepare actual admitted current C13 RED with real graph and complete raw/model premises, no donor execution.
+- [x] Change exact private signature, three production calls and four existing unit calls, preserve both checked reads.
+- [x] Prove source/analysis physical traversal through actual normalizers, GuardProjection, sparse owners and real containing table/control clone cases.
+- [x] Preserve downstream analysis and original-model Field/shared-root consumers through actual body, related, option and destination regressions.
+- [x] Pass Native R1 to R7, applicable F298/F390 preservation controls and twelve meaningful sensitivities, retaining original M07 survivor and M07R None separately.
+- [x] Reconcile actual related clone and parser windows with source-bound limits. Hidden Field constructors, timing/RSS and stronger resource claims remain unqualified.
+- [x] Implement exact five-file HLD intent and obtain clean cumulative microscope4 plus exact lint-only applicability.
+- [x] Pass scoped formatting, strict rdocx and strict rdocx-py lint, prose/adapter/diff gates and source-bound local regressions.
+- [ ] Run the named focused installed Python consumer against the actual fixed extension, with its imported artifact identity, as part of integrated installed qualification.
+- [ ] Complete Root integration and the named sprint-final checks, including full suites, native Word/schema/hash/resource/compatibility/CI/SemVer acceptance.
+
 
 ## Open questions
 
@@ -256,6 +262,12 @@ No question is returned to the absent user. Current-source RED, exact traversal 
 ## INT approval and contract closure
 
 INT approves the proposed source-faithful/analysis operand mechanism under the standing user ruling for Q137 after actual nonauthor full contract pass1,0defects/0smells/0nitpicks. Report SHA256 is70bc1a87cb69d0759cb768108fbd26d599fbd51eb9551fcc6c9c7dafa1466294, assessing draft34e7c61a and all12acceptance rows. Root read the complete plan, source seams and review. This approval changes no callable, traversal, cloned-owner policy, consumer, test, source/read/error/resource boundary or HLD impact from that mechanism. Current-source RED, Rust/Field/COW proof, all VML and downstream public outcomes, installed/native qualification and all completion gates remain unperformed. The global sprint draft-design gate remains before new product implementation. No claim, Source change or acceptance is recorded.
+
+## Current implementation Base and first local gate
+
+Claimed Base7ce94f4b1a4d0be06ba8b3507240689c5b6d4a59 on work/f-x385-codex includes integrated F390 comparison66f5 and canonical F359field18db. The approved source/analysis split remains private and unchanged. Current production calls are9912/10112/10128 and unit calls36366/36376/37082/37110 before the new test insertion. Both mandatory snapshots, property lookup and the F390 Postcondition bookmark helper must use the true source_model and those same original snapshots. Only the existing cleaning/signature copy uses analysis_model. The new F390 no-op and its genuine cached-role7 control remain preservation consumers, not correspondence authority.
+
+The first tests-only R1 gate uses normally opened public inline and anchored image seeds, retains their actual package relationship/media graph, and moves the real drawing into the same physical run as complex PAGE Begin. Twelve cases cover both forms, Run/Word/Character and unchanged/changed leading text. Each actual input must prove its normal complex Field, physical shared group, live graph and successful faithful source snapshot before the actual guard and public Results decide required success. Every independent case has a recorded ledger. Setup errors supply no semantic RED. No donor code runs, no source field/equality/read is bypassed, and no production operand changes until INT accepts genuine current RED. Drawing-free/VML and R2-R7 controls remain mandatory later work, without a shared-cause or coverage claim from this first batch.
 
 
 ### Q-S961-INT-1194, Format the baseline guard results for diagnostic JSON
@@ -273,6 +285,14 @@ INT adopts a tests-only whole-owner correction for BOTH wrong calls. Select the 
 
 Preserve Source14 and all37 actual runtime payloads. This is ordinary existing-helper fixture repair, with no product/parser/reader/Source policy change, no fabricated owner and no weakened success expectation. Freeze the exact successor and run the same fresh LIB, exact catalogue and affected body after the current Rust lane is free. Report another actual setup frontier before repair. Production implementation remains forbidden until genuine qualified RED. No extra design or confirmation-source review cycle is required for this API-operand correction. All later local and final obligations remain pending.
 
+## Current core implementation checkpoint
+
+Root adopted independent baseline3 report517a0c72 atb4fe2354. All24 actual faithful first snapshots succeeded. All24 direct guards failed split-field correlation, six changed public inputs failed it atomically and six unchanged public inputs remained positive with0revisions. Actual12case setup/completion qualified, while earlier compile and inner-owner fixture failures retain their exact separate epochs.
+
+The implemented core now passes distinct source_model and analysis_model at all3production plus4existing unit calls. The second mandatory body snapshot, source property walk and F390 postcondition bookmark helper use true source_model/original snapshots. The existing cleaning clone derives from analysis_model. Both related paths retain actual faithful models and one ordinary shallow same-call clone normalized at the old operation position against the actual physical owner graph. No read/Field/equality/error/Source or downstream producer is bypassed.
+
+The first affected batch is R1 plus existing F298 guard inspection/marked-only cleaning/opaque property and F390 namespace/no-op/inventory/projection/property controls. It is a core qualification step, not complete R2-R7 or feature acceptance. Actual related-root clone transcripts, full Field/raw/late-error/property/related graph/destination matrices, focused installed consumer, meaningful mutations, microscope/scoped/integration and all original final riders remain pending. Existing clone rows measure actual document/body/root payload copies, including containing table/control copies. Facade parser events do not count hidden Field constructors or all source scans.
+
 
 ### Q-S961-INT-1198, Qualify the drawing fixtures with valid PNG payloads
 
@@ -281,7 +301,6 @@ Register this S96.1 fixture-data finding under F-X385. Ordinary data-only checks
 INT adopts two deterministic valid one-pixel RGB PNG fixtures, constructed from explicit scanline pixels and proper IHDR/IDAT/IEND lengths, CRCs and zlib data. Independently validate complete framing, every CRC, decompressed row length/filter/pixels and image dimensions before installing literal arrays. Existing test_core.py one-pixel generation is a source pattern, not code to import or execute. Change only the owned F385 fixtures and exact affected expected media bytes, preserving all typed Source/Field assertions and core production.
 
 Preserve every earlier epoch and the complete current unrun matrix. Requalify valid-image R1 RED on the exact old baseline3 product source with only its R1 PNG corrected, then restore the exact current core plus corrected matrix and qualify affected GREEN. This is a finite two-LIB campaign. The old-product epoch uses the preserved baseline3 file without new matrix/private-signature dependencies, rather than forcing new API tests to compile against old signatures. Its entire non-R1 product and prior tests remain exact66f5. The new epoch uses the unchanged current core and corrected owned fixtures. Freeze both full images, inverses and source/config guards, and restore current source on every exit. No old private signature fallback, expectation weakening or baseline recording. Unaffected eight preservation bodies remain reusable by exact function/product applicability. All later story and final gates stay pending.
-
 
 ### Q-S961-INT-1200, Classify the warm compiler origin by its actual GREEN results
 
@@ -498,3 +517,17 @@ Qualify one coherent successor with a fresh LIB and the exact new post-projectio
 ### Pass3 coherent remediation adoption
 
 INT adopts correcting written full microscope pass3 Q1226/Q1227/Q1229 together. Validate complete actual parent contexts, preserve the actual scoped-query correction, and test the same substantive whole-origin decision used by the caller. No copied predicate, new Source authority or public behavior extension is granted. One coherent successor may run fresh LIB plus the affected new-unit and full R3 catalogue/body pairs, preserving prior old90/R4/F298 GREEN only with exact applicability. Independent changed-source microscope, meaningful mutations, strict/scoped and final gates remain due.
+
+## Local preparation checkpoint, sprint-final acceptance pending
+
+Status remains approved and F385 remains in-progress. The original claim Base is 7ce94f4b1a4d0be06ba8b3507240689c5b6d4a59, branch work/f-x385-codex. This supersedes earlier present-tense pending implementation descriptions, without relabeling any historical failure or unperformed observation.
+
+The final comparison source is 6a205d338592bc14681ba70e64a4ac619fad47cad32e7067a2714dddd15129d3. Core source/analysis separation, host-only projection, same-call graph and source proofs, six-run early identity and rooted post-projection no-op are implemented under their adopted amendments. Both mandatory reads and Field/error/output authority remain unchanged. Original-model Source snapshots and property lookup never consume normalized analysis data. No Native document.rs, revision.rs, lower Field or public API change is part of this feature.
+
+Genuine valid-PNG OLD regression is retained in F-X385-Q1198-valid-PNG-native1-20261128, independently assessed by F-X385-valid-PNG-native1-runtime-pass-1.md. The final restored GOOD campaign F-X385-mutants-native1-results-20261128, manifest980a6ac2332b83294ee0a843750e9e339181e7b374567f2973c0096303e426c7, has a fresh LIB, seven exact catalogues and seven passing bodies R1/R4/R5/R7/R3/R6/new post-projection unit. It preserves real per-case premises, actual public Results, both literal destination graphs and repeat assertions. Prior named F298/F390 controls remain applicable by exact unchanged-source proofs, rather than an all-tests-fresh claim.
+
+Independent full microscope passes1 through4 cumulatively assess the complete implementation. Pass4 is clean with zero defects, smells and nitpicks. Its a65 source extends to final6a through the clean lint-only applicability report872a4921. Adopted Q1234 to Q1237 are six mechanical test-lint corrections with exact production and predicate preservation. Q1238 corrects only scoped-controller input metadata. Scoped-static3 manifest081d8731b45edcd4d98dd081b100d2289b8103c45a5769b9b20ee5b147139faf records actual fmt, strict all-target/all-feature rdocx and strict rdocx-py lint success. No source change follows that qualification.
+
+Independent F-X385-mutants-runtime-pass-1.md qualifies eleven original campaign faults. Original M07 survives and M07R returns None, both preserved. Q1240 closes only through the distinct M07S output fault: actual six-command runtime manifest27290080afa5ebebf8eac878a694f55a0c2d52fc9f0fc6eea6a11a499125c170 captures returned Some XML with qualified anchor and inline docPr IDs0/0 versus original41/42, followed by exact GOOD restoration and passing unchanged control. Independent F-X385-M07S-runtime-pass-1.md, SHAfd0604cdeadd4797d5f5197b4321a4d0837e218e6200d74e796fbef716c717ba, qualifies that intended fault with zero defects, smells and nitpicks. Twelve meaningful sensitivities are therefore available without relabeling either failed validation epoch or the separate derived-ID publication fault.
+
+The installed Python consumer has independent source assessment, but no actual fixed installed-extension test is claimed. Preserve its imported-artifact and literal Field/media/destination oracle obligation at integrated installed qualification. Full workspace/installed suites, typing/CLI/WASM, immutable49 hash entries and seven samples, SDK Office2019/2021 schema controls, Word16.115, quiet-window F286/F294 Native/Python/RSS/timing, three-host SemVer and the single authorized hosted CI gate remain pending. No extra constructor/allocation measurement, resource allowance or Source credit is inferred. Prepare/integration is not completion, and no final delivery ledger or completed status is recorded.

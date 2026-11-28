@@ -1444,6 +1444,7 @@ impl Document {
                 Some((original_body, &original_spans, &original_bindings)),
                 (edited_body, &edited_spans, &edited_bindings),
                 [&held_original, &held_edited],
+                Some([&original, &edited]),
                 &mut metadata,
                 &mut diagnostics,
             )?
@@ -2941,6 +2942,7 @@ fn compare_story_inner_impl(
         Some((original, &original_spans, original_bindings)),
         (edited, &edited_spans, edited_bindings),
         [&held_original, &held_edited],
+        None,
         metadata,
         diagnostics,
     )
@@ -9374,6 +9376,11 @@ impl GuardProjection<'_> {
                 self.run(run, target)?;
             }
         }
+        // A formatting-preserving apply walk projects only the recorded hosts.
+        // Its observing pass already checked links in the original error order.
+        if !self.observe && !self.options.ignore_formatting {
+            return Ok(());
+        }
         // The copy holds the original's hyperlink ids, so normalizing the
         // original id gives the same value and the same first error.
         for (index, link) in original.hyperlinks.iter().enumerate() {
@@ -9875,6 +9882,14 @@ fn guard_source_body_at(
             let projected = Arc::make_mut(&mut inspection.body.content[slot]);
             state.body(original, Some(projected))?;
             state.observe = true;
+        } else if !options.ignore_formatting && !state.hosts.is_empty() {
+            // Hosts are taken after each slot. A recorded, independently guarded
+            // host is the only permitted write to this existing analysis copy.
+            // In particular a link-only observing write never detaches the slot.
+            state.observe = false;
+            let projected = Arc::make_mut(&mut cleaned.body.content[slot]);
+            state.body(original, Some(projected))?;
+            state.observe = true;
         }
         let metadata = SourceMetadata::body(original, &snapshots, options)?;
         let observations = std::mem::take(&mut state.field_keys)
@@ -9910,6 +9925,7 @@ fn guard_source_body_at(
         cleaned = inspection;
     }
     let content = project_source_body(
+        model,
         &cleaned,
         source,
         bindings,
@@ -10106,11 +10122,13 @@ fn normalized_story_part(
             let inner = element_inner_range_any_prefix(owner_xml, owner_local)?;
             let root_bindings = root_namespace_bindings(xml, kind.root_local(), &[])?;
             let owner_bindings = root_namespace_bindings(owner_xml, owner_local, &root_bindings)?;
-            let mut model = story_document(&owner_xml[inner.clone()], &owner_bindings)?;
-            normalize_drawing_relationships(&mut model, document, physical_owner)?;
+            let source_model = story_document(&owner_xml[inner.clone()], &owner_bindings)?;
+            let mut analysis_model = source_model.clone();
+            normalize_drawing_relationships(&mut analysis_model, document, physical_owner)?;
             normalized.extend(
                 project_source_body(
-                    &model,
+                    &source_model,
+                    &analysis_model,
                     &owner_xml[inner],
                     &owner_bindings,
                     options,
@@ -10123,10 +10141,12 @@ fn normalized_story_part(
         Ok(normalized)
     } else {
         let bindings = root_namespace_bindings(xml, kind.root_local(), &[])?;
-        let mut model = story_document(&xml[root.clone()], &bindings)?;
-        normalize_drawing_relationships(&mut model, document, physical_owner)?;
+        let source_model = story_document(&xml[root.clone()], &bindings)?;
+        let mut analysis_model = source_model.clone();
+        normalize_drawing_relationships(&mut analysis_model, document, physical_owner)?;
         Ok(project_source_body(
-            &model,
+            &source_model,
+            &analysis_model,
             &xml[root],
             &bindings,
             options,
@@ -10256,20 +10276,27 @@ fn collect_property_source_events(xml: &str, events: &mut Vec<String>) -> Result
 }
 
 fn project_source_body(
-    model: &CT_Document,
+    source_model: &CT_Document,
+    analysis_model: &CT_Document,
     source: &str,
     bindings: &[(String, String)],
     options: &ComparisonOptions,
     projection: SourceBodyProjection,
 ) -> Result<Vec<(String, GuardPropertyMarkers)>> {
+    // Both operands share the same-call, index-preserving transformation chain.
+    // Checked source and property lookup retain the original model pointers.
     let spans = story_content_spans(source, bindings)?;
     let mut snapshots = SourceSnapshots {
         properties_only: true,
         ..Default::default()
     };
-    snapshots.body(model, (source, &spans, bindings), &HeldRevisions::default())?;
+    snapshots.body(
+        source_model,
+        (source, &spans, bindings),
+        &HeldRevisions::default(),
+    )?;
     let mut source_properties = Vec::new();
-    crate::document::visit_body_paragraphs(&model.body.content, false, &mut |paragraph| {
+    crate::document::visit_body_paragraphs(&source_model.body.content, false, &mut |paragraph| {
         source_properties.push(
             snapshots
                 .paragraphs
@@ -10280,7 +10307,7 @@ fn project_source_body(
         );
     });
     let source_properties = source_properties.into_iter().collect::<Result<Vec<_>>>()?;
-    let mut cleaned = model.clone();
+    let mut cleaned = analysis_model.clone();
     let mut index = 0;
     // Only a paragraph holding its empty property source record detaches.
     crate::document::visit_body_paragraphs_lazy(&mut cleaned.body.content, &mut |paragraph| {
@@ -10316,7 +10343,7 @@ fn project_source_body(
             } else {
                 options
             };
-            project_postcondition_bookmark_sources(model, &snapshots, &mut cleaned)?;
+            project_postcondition_bookmark_sources(source_model, &snapshots, &mut cleaned)?;
             postcondition_body(&cleaned, signature_options)
         }
     };
@@ -11073,6 +11100,8 @@ struct SourceSnapshots {
     field_occurrences: HashMap<usize, FieldSourceOccurrence>,
     paragraphs: HashMap<usize, String>,
     ambiguous_paragraphs: HashSet<usize>,
+    /// Main-call, operation-local positive graph facts. Never inherited by a nested frame.
+    textbox_identity: Option<MainTextboxIdentityContext>,
     runs: HashMap<usize, RunSource>,
     tables: HashMap<usize, String>,
     rows: HashMap<usize, String>,
@@ -12864,6 +12893,7 @@ fn compare_body(
     original_source: Option<OriginalBodySource<'_>>,
     edited_source: OriginalBodySource<'_>,
     held: [&HeldRevisions; 2],
+    graph_documents: Option<[&Document; 2]>,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
 ) -> Result<String> {
@@ -12889,6 +12919,14 @@ fn compare_body(
                 .ok()
                 .and_then(|(wrapped, _)| crate::document::comparison_bookmark_keys(&wrapped))
         });
+    }
+    if let (Some(graph_documents), Some(original_source)) = (graph_documents, original_source) {
+        frame.textbox_identity = main_textbox_identity_context(
+            &frame,
+            [original, edited],
+            [original_source, edited_source],
+            graph_documents,
+        );
     }
     metadata.source_frames.push(frame);
     let result = compare_body_impl(
@@ -16426,6 +16464,1370 @@ fn source_qualified_bookmark_noop(
     Ok(Some(source.to_owned()))
 }
 
+/// Operation-local graph facts, not Source permission or a persistent cache.
+struct MainTextboxIdentityContext {
+    owners: [String; 2],
+    roots: [Vec<(usize, usize)>; 2],
+    run_roots: [Vec<(usize, usize, usize)>; 2],
+    image_ids: HashSet<String>,
+}
+
+struct TextboxIdentityModel<'a> {
+    anchor: &'a rdocx_oxml::drawing::CT_Anchor,
+    inline: &'a rdocx_oxml::drawing::CT_Inline,
+    field: &'a rdocx_oxml::text::Field,
+    text: &'a str,
+}
+
+// These are only the existing parsed run-root carrier flag, with zero child index.
+// Full namespace-only payload qualification follows against the actual physical run.
+fn textbox_identity_run_shape(run: &CT_R) -> bool {
+    run.properties.is_none()
+        && run.alt_drawings.is_empty()
+        && run.extra_xml.len() == run.extra_xml_positions.len()
+        && run.extra_xml_positions.iter().all(|&position| {
+            CT_R::raw_child_is_root_attributes(position)
+                && position == (1usize << (usize::BITS - 3))
+        })
+}
+
+fn textbox_identity_run_namespaces(run: &CT_R, scope: &NamespaceBindings) -> Option<()> {
+    if !textbox_identity_run_shape(run) {
+        return None;
+    }
+    let scope_map = scope.iter().cloned().collect::<BTreeMap<_, _>>();
+    if scope_map.len() != scope.len() {
+        return None;
+    }
+    let mut seen = HashSet::new();
+    for raw in &run.extra_xml {
+        let mut reader = Reader::from_reader(raw.as_slice());
+        let Event::Empty(element) = reader.read_event().ok()? else {
+            return None;
+        };
+        if element.name().as_ref() != b"rdocxRootAttributes" {
+            return None;
+        }
+        let mut count = 0;
+        for attribute in element.attributes() {
+            let attribute = attribute.ok()?;
+            let name = std::str::from_utf8(attribute.key.as_ref()).ok()?;
+            let prefix = name.strip_prefix("xmlns:")?;
+            if prefix.is_empty()
+                || prefix == "xmlns"
+                || !seen.insert(name.to_owned())
+                || attribute
+                    .value
+                    .iter()
+                    .any(|&b| matches!(b, b'&' | b'\t' | b'\r' | b'\n'))
+            {
+                return None;
+            }
+            let value = std::str::from_utf8(attribute.value.as_ref()).ok()?;
+            if scope_map.get(name).map(String::as_str) != Some(value) {
+                return None;
+            }
+            count += 1;
+        }
+        if count == 0 || !matches!(reader.read_event().ok()?, Event::Eof) {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn textbox_identity_model(paragraph: &CT_P) -> Option<TextboxIdentityModel<'_>> {
+    let ordinary = |paragraph: &CT_P| {
+        paragraph.properties.is_none()
+            && paragraph.hyperlinks.is_empty()
+            && paragraph.comment_ranges.is_empty()
+            && paragraph.bookmark_markers.is_empty()
+            && paragraph.content_controls.is_empty()
+            && paragraph.revisions.is_empty()
+            && paragraph.equations.is_empty()
+            && paragraph.rubies.is_empty()
+            && paragraph
+                .extra_xml
+                .iter()
+                .all(|(at, raw)| CT_P::raw_is_root_attributes(*at, raw))
+    };
+    if !ordinary(paragraph) || paragraph.runs.len() != 1 {
+        return None;
+    }
+    let run = &paragraph.runs[0];
+    if !textbox_identity_run_shape(run) {
+        return None;
+    }
+    let [RunContent::Drawing(drawing)] = run.content.as_slice() else {
+        return None;
+    };
+    if drawing.inline.is_some() {
+        return None;
+    }
+    let anchor = drawing.anchor.as_ref()?;
+    if anchor.doc_pr_id == 0
+        || !anchor.embed_id.is_empty()
+        || anchor.link_id.is_some()
+        || anchor.chart_rel_id.is_some()
+    {
+        return None;
+    }
+    let shape = anchor.shape.as_ref()?;
+    let body = shape.text_body.as_ref()?;
+    if !shape.text.is_empty() || body.sect_pr.is_some() || body.content.len() != 1 {
+        return None;
+    }
+    let BodyContent::Paragraph(inner) = body.content[0].as_ref() else {
+        return None;
+    };
+    if !ordinary(inner)
+        || inner.runs.len() != 3
+        || inner.runs.iter().any(|run| !textbox_identity_run_shape(run))
+        // The logical Field run is not claimed to be one physical source run.
+        || !inner.runs[2].extra_xml.is_empty()
+    {
+        return None;
+    }
+    let [RunContent::Text(text)] = inner.runs[0].content.as_slice() else {
+        return None;
+    };
+    if text.preserve_space {
+        return None;
+    }
+    let [RunContent::Drawing(drawing)] = inner.runs[1].content.as_slice() else {
+        return None;
+    };
+    if drawing.anchor.is_some() {
+        return None;
+    }
+    let inline = drawing.inline.as_ref()?;
+    if inline.doc_pr_id == 0
+        || inline.doc_pr_id == anchor.doc_pr_id
+        || inline.embed_id.is_empty()
+        || inline.link_id.is_some()
+        || inline.chart_rel_id.is_some()
+    {
+        return None;
+    }
+    let [RunContent::Field(field)] = inner.runs[2].content.as_slice() else {
+        return None;
+    };
+    if !field.is_complex()
+        || field.instruction.name != "PAGE"
+        || !field.instruction.arguments.is_empty()
+        || !field.instruction.switches.is_empty()
+        || field.dirty.is_some()
+        || field.locked().is_some()
+        || field.legacy_form.is_some()
+        || !field.nested_fields_in_source_order().is_empty()
+        || !field.cached_fields_in_source_order().is_empty()
+    {
+        return None;
+    }
+    let [cached] = field.cached_result_physical_runs()? else {
+        return None;
+    };
+    let [RunContent::Text(cached_text)] = cached.content.as_slice() else {
+        return None;
+    };
+    if !textbox_identity_run_shape(cached)
+        || cached_text.preserve_space
+        || cached_text.text != field.cached_result
+    {
+        return None;
+    }
+    Some(TextboxIdentityModel {
+        anchor,
+        inline,
+        field,
+        text: &text.text,
+    })
+}
+
+fn main_textbox_identity_context(
+    frame: &SourceSnapshots,
+    documents: [&CT_Document; 2],
+    sources: [OriginalBodySource<'_>; 2],
+    graph_documents: [&Document; 2],
+) -> Option<MainTextboxIdentityContext> {
+    let mut roots: [Vec<(usize, usize)>; 2] = [Vec::new(), Vec::new()];
+    let mut run_roots: [Vec<(usize, usize, usize)>; 2] = [Vec::new(), Vec::new()];
+    let mut images: [HashSet<&str>; 2] = [HashSet::new(), HashSet::new()];
+    for side in 0..2 {
+        for (index, item) in documents[side].body.content.iter().enumerate() {
+            if let BodyContent::Paragraph(paragraph) = item.as_ref()
+                && let Some(model) = textbox_identity_model(paragraph)
+            {
+                let key = std::ptr::from_ref(paragraph.as_ref()) as usize;
+                if !frame.roots.contains_key(&key)
+                    || !frame.paragraphs.contains_key(&key)
+                    || frame.ambiguous_paragraphs.contains(&key)
+                {
+                    continue;
+                }
+                roots[side].push((key, index));
+                run_roots[side].push((key, std::ptr::from_ref(&paragraph.runs[0]) as usize, index));
+                images[side].insert(model.inline.embed_id.as_str());
+            }
+        }
+        if roots[side].is_empty() {
+            return None;
+        }
+        let part = graph_documents[side]
+            .package
+            .get_part(&graph_documents[side].doc_part_name)?;
+        let source = sources[side].0.as_bytes();
+        let start = (source.as_ptr() as usize).checked_sub(part.as_ptr() as usize)?;
+        let end = start.checked_add(source.len())?;
+        if part.get(start..end)? != source {
+            return None;
+        }
+    }
+    let unique = roots
+        .iter()
+        .flatten()
+        .map(|(key, _)| *key)
+        .collect::<HashSet<_>>();
+    if unique.len() != roots[0].len() + roots[1].len() {
+        return None;
+    }
+    let owners = [
+        graph_documents[0].doc_part_name.clone(),
+        graph_documents[1].doc_part_name.clone(),
+    ];
+    let relations = [
+        graph_documents[0].package.get_part_rels(&owners[0])?,
+        graph_documents[1].package.get_part_rels(&owners[1])?,
+    ];
+    let mut image_ids = HashSet::new();
+    for id in images[0].intersection(&images[1]) {
+        let left = relations[0]
+            .items
+            .iter()
+            .filter(|row| row.id.as_str() == *id)
+            .collect::<Vec<_>>();
+        let right = relations[1]
+            .items
+            .iter()
+            .filter(|row| row.id.as_str() == *id)
+            .collect::<Vec<_>>();
+        let ([left], [right]) = (left.as_slice(), right.as_slice()) else {
+            continue;
+        };
+        if left.rel_type != rel_types::IMAGE
+            || right.rel_type != rel_types::IMAGE
+            || left.target_mode != right.target_mode
+            || !crate::document::relationship_is_internal(left)
+            || !crate::document::relationship_is_internal(right)
+        {
+            continue;
+        }
+        let targets = [
+            OpcPackage::resolve_rel_target(&owners[0], &left.target),
+            OpcPackage::resolve_rel_target(&owners[1], &right.target),
+        ];
+        let payloads = [
+            graph_documents[0].package.get_part(&targets[0]),
+            graph_documents[1].package.get_part(&targets[1]),
+        ];
+        let types = [
+            graph_documents[0]
+                .package
+                .content_types
+                .content_type_for(&targets[0]),
+            graph_documents[1]
+                .package
+                .content_types
+                .content_type_for(&targets[1]),
+        ];
+        if matches!((payloads[0], payloads[1], types[0], types[1]), (Some(left), Some(right), Some(a), Some(b)) if left == right && a == b)
+        {
+            image_ids.insert((*id).to_owned());
+        }
+    }
+    (!image_ids.is_empty()).then_some(MainTextboxIdentityContext {
+        owners,
+        roots,
+        run_roots,
+        image_ids,
+    })
+}
+
+struct TextboxIdentityRanges {
+    ids: [Range<usize>; 2],
+    scope: NamespaceBindings,
+    run: Range<usize>,
+    drawing: Range<usize>,
+}
+
+/// Existing XML readers qualify two captured paragraphs, never a new model/read receipt.
+fn textbox_identity_ranges(paragraph: &CT_P, source: &str) -> Option<TextboxIdentityRanges> {
+    const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    let model = textbox_identity_model(paragraph)?;
+    let tree = crate::revision::XmlTree::parse(source.as_bytes()).ok()?;
+    let mut names = HashMap::new();
+    let mut attributes = HashMap::new();
+    let mut ids = Vec::new();
+    let mut root_bindings = None;
+    let mut physical_run_scopes = HashMap::new();
+    let mut reader = NsReader::from_str(source);
+    reader.config_mut().trim_text(false);
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event().ok()?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let namespace = match namespace {
+                    ResolveResult::Bound(uri) => std::str::from_utf8(uri.as_ref()).ok()?.to_owned(),
+                    ResolveResult::Unbound => String::new(),
+                    ResolveResult::Unknown(_) => return None,
+                };
+                let local = std::str::from_utf8(element.local_name().as_ref())
+                    .ok()?
+                    .to_owned();
+                if local == "docPr" && namespace != WP {
+                    return None;
+                }
+                let mut expanded = HashSet::new();
+                let mut id = None;
+                for attribute in element.attributes() {
+                    let attribute = attribute.ok()?;
+                    let key = attribute.key.as_ref();
+                    if key == b"xmlns" {
+                        return None;
+                    }
+                    if key.starts_with(b"xmlns:")
+                        && attribute
+                            .value
+                            .as_ref()
+                            .iter()
+                            .any(|&b| matches!(b, b'&' | b'\t' | b'\r' | b'\n'))
+                    {
+                        return None;
+                    }
+                    if key.starts_with(b"xmlns:") {
+                        continue;
+                    }
+                    let (uri, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+                    let uri = match uri {
+                        ResolveResult::Bound(uri) => {
+                            Some(std::str::from_utf8(uri.as_ref()).ok()?.to_owned())
+                        }
+                        ResolveResult::Unbound => None,
+                        ResolveResult::Unknown(_) => return None,
+                    };
+                    let attr_local = std::str::from_utf8(attr_local.as_ref()).ok()?.to_owned();
+                    if !expanded.insert((uri.clone(), attr_local.clone())) {
+                        return None;
+                    }
+                    let value = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                        .ok()?
+                        .into_owned();
+                    attributes.insert((before, uri, attr_local), value.clone());
+                    if namespace == WP && local == "docPr" && key == b"id" {
+                        if id.is_some()
+                            || attribute.value.is_empty()
+                            || !attribute.value.iter().all(u8::is_ascii_digit)
+                        {
+                            return None;
+                        }
+                        id = Some(
+                            std::str::from_utf8(attribute.value.as_ref())
+                                .ok()?
+                                .parse::<u32>()
+                                .ok()?,
+                        );
+                    }
+                }
+                if namespace == WP && local == "docPr" {
+                    let value = id?;
+                    if value == 0 {
+                        return None;
+                    }
+                    ids.push((before, value));
+                }
+                if namespace == W_NS && local == "r" {
+                    physical_run_scopes.insert(before, resolved_source_bindings(&reader).ok()?);
+                }
+                names.insert(before, (namespace, local));
+                if before == tree.elements[tree.root].start {
+                    root_bindings = Some(resolved_source_bindings(&reader).ok()?);
+                }
+            }
+            Event::Decl(_) | Event::DocType(_) => return None,
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let name = |index: usize, uri: &str, local: &str| {
+        names
+            .get(&tree.elements[index].start)
+            .is_some_and(|value| value.0 == uri && value.1 == local)
+    };
+    let only_child = |index: usize, uri: &str, local: &str| -> Option<usize> {
+        let children = &tree.elements[index].children;
+        (children.len() == 1 && name(children[0], uri, local)).then(|| children[0])
+    };
+    let child = |index: usize, uri: &str, local: &str| -> Option<usize> {
+        let matches = tree.elements[index]
+            .children
+            .iter()
+            .copied()
+            .filter(|&i| name(i, uri, local))
+            .collect::<Vec<_>>();
+        (matches.len() == 1).then(|| matches[0])
+    };
+    let root = tree.root;
+    if !name(root, W_NS, "p") {
+        return None;
+    }
+    let outer_run = only_child(root, W_NS, "r")?;
+    let outer_drawing = only_child(outer_run, W_NS, "drawing")?;
+    let anchor = only_child(outer_drawing, WP, "anchor")?;
+    let outer_id = child(anchor, WP, "docPr")?;
+    let graphic = child(anchor, A, "graphic")?;
+    let data = only_child(graphic, A, "graphicData")?;
+    if attributes
+        .get(&(tree.elements[data].start, None, "uri".to_owned()))?
+        .as_str()
+        != WPS
+    {
+        return None;
+    }
+    let shape = only_child(data, WPS, "wsp")?;
+    let textbox = only_child(child(shape, WPS, "txbx")?, W_NS, "txbxContent")?;
+    let inner = only_child(textbox, W_NS, "p")?;
+    let runs = &tree.elements[inner].children;
+    if runs.len() != 6 || runs.iter().any(|&i| !name(i, W_NS, "r")) {
+        return None;
+    }
+    let visible = only_child(runs[0], W_NS, "t")?;
+    let shared = &tree.elements[runs[1]].children;
+    if shared.len() != 2 || !name(shared[0], W_NS, "drawing") || !name(shared[1], W_NS, "fldChar") {
+        return None;
+    }
+    let inline = only_child(shared[0], WP, "inline")?;
+    let inner_id = child(inline, WP, "docPr")?;
+    let instruction = only_child(runs[2], W_NS, "instrText")?;
+    let separate = only_child(runs[3], W_NS, "fldChar")?;
+    let cached = only_child(runs[4], W_NS, "t")?;
+    let end = only_child(runs[5], W_NS, "fldChar")?;
+    for (index, expected) in [(shared[1], "begin"), (separate, "separate"), (end, "end")] {
+        if !tree.elements[index].children.is_empty()
+            || attributes
+                .get(&(
+                    tree.elements[index].start,
+                    Some(W_NS.to_owned()),
+                    "fldCharType".to_owned(),
+                ))?
+                .as_str()
+                != expected
+        {
+            return None;
+        }
+        let allowed = attributes
+            .keys()
+            .filter(|(start, _, _)| *start == tree.elements[index].start)
+            .all(|(_, uri, local)| {
+                uri.as_deref() == Some(W_NS) && local == "fldCharType" || local.starts_with("xmlns")
+            });
+        if !allowed {
+            return None;
+        }
+    }
+    let text = |index: usize| -> Option<&str> {
+        let element = &tree.elements[index];
+        if !element.children.is_empty() || element.empty {
+            return None;
+        }
+        let value = source.get(element.open_end..element.close_start)?;
+        (!value
+            .bytes()
+            .any(|b| matches!(b, b'&' | b'<' | b'\r' | b'\n')))
+        .then_some(value)
+    };
+    for index in [visible, cached] {
+        let space = attributes.get(&(
+            tree.elements[index].start,
+            Some("http://www.w3.org/XML/1998/namespace".to_owned()),
+            "space".to_owned(),
+        ));
+        if space.is_some_and(|value| value != "default") {
+            return None;
+        }
+    }
+    if text(visible)? != model.text
+        || text(instruction)?.trim() != model.field.instruction.raw.trim()
+        || text(cached)? != model.field.cached_result
+    {
+        return None;
+    }
+    if ids
+        != [
+            (tree.elements[outer_id].start, model.anchor.doc_pr_id),
+            (tree.elements[inner_id].start, model.inline.doc_pr_id),
+        ]
+    {
+        return None;
+    }
+    let outer_run_scope = physical_run_scopes.get(&tree.elements[outer_run].start)?;
+    let outer_parent = publication_parent_at(source, tree.elements[outer_run].start).ok()?;
+    let outer_physical =
+        source.get(tree.elements[outer_run].start..tree.elements[outer_run].end)?;
+    let actual_outer = actual_root_bindings(outer_physical, &outer_parent).ok()?;
+    if actual_outer.iter().cloned().collect::<BTreeMap<_, _>>()
+        != outer_run_scope.iter().cloned().collect::<BTreeMap<_, _>>()
+    {
+        return None;
+    }
+    textbox_identity_run_namespaces(&paragraph.runs[0], outer_run_scope)?;
+    let body = model.anchor.shape.as_ref()?.text_body.as_ref()?;
+    let BodyContent::Paragraph(inner_model) = body.content[0].as_ref() else {
+        return None;
+    };
+    textbox_identity_run_namespaces(
+        &inner_model.runs[0],
+        physical_run_scopes.get(&tree.elements[runs[0]].start)?,
+    )?;
+    textbox_identity_run_namespaces(
+        &inner_model.runs[1],
+        physical_run_scopes.get(&tree.elements[runs[1]].start)?,
+    )?;
+    let [cache] = model.field.cached_result_physical_runs()? else {
+        return None;
+    };
+    textbox_identity_run_namespaces(
+        cache,
+        physical_run_scopes.get(&tree.elements[runs[4]].start)?,
+    )?;
+    let embeds = attributes
+        .iter()
+        .filter(|((_, uri, _), _)| uri.as_deref() == Some(rdocx_oxml::namespace::R_NS))
+        .collect::<Vec<_>>();
+    if embeds.len() != 1 || (embeds[0].0).2 != "embed" || embeds[0].1 != &model.inline.embed_id {
+        return None;
+    }
+    let mut ranges = Vec::new();
+    for index in [outer_id, inner_id] {
+        let node = &tree.elements[index];
+        let (_, start, end) = crate::field::attribute_source_span(
+            source.as_bytes().get(node.start..node.open_end)?,
+            b"id",
+        )?;
+        ranges.push(node.start.checked_add(start)?..node.start.checked_add(end)?);
+    }
+    if ranges[0].end > ranges[1].start || ranges[1].end > source.len() {
+        return None;
+    }
+    Some(TextboxIdentityRanges {
+        ids: [ranges.remove(0), ranges.remove(0)],
+        scope: root_bindings?,
+        run: tree.elements[outer_run].start..tree.elements[outer_run].end,
+        drawing: tree.elements[outer_drawing].start..tree.elements[outer_drawing].end,
+    })
+}
+
+fn textbox_identity_analysis(paragraph: &CT_P) -> Option<CT_P> {
+    textbox_identity_model(paragraph)?;
+    let mut copy = paragraph.clone();
+    let RunContent::Drawing(drawing) = &mut copy.runs[0].content[0] else {
+        return None;
+    };
+    let anchor = drawing.anchor.as_mut()?;
+    anchor.doc_pr_id = 0;
+    anchor.raw_xml = None;
+    let body = anchor.shape.as_mut()?.text_body.as_mut()?;
+    let BodyContent::Paragraph(inner) = Arc::make_mut(&mut body.content[0]) else {
+        return None;
+    };
+    let RunContent::Drawing(drawing) = &mut inner.runs[1].content[0] else {
+        return None;
+    };
+    let inline = drawing.inline.as_mut()?;
+    inline.doc_pr_id = 0;
+    inline.raw_xml = None;
+    Some(copy)
+}
+
+fn projected_main_textbox_model(run: &CT_R) -> Option<TextboxIdentityModel<'_>> {
+    let ordinary = |paragraph: &CT_P| {
+        paragraph.properties.is_none()
+            && paragraph.hyperlinks.is_empty()
+            && paragraph.comment_ranges.is_empty()
+            && paragraph.bookmark_markers.is_empty()
+            && paragraph.content_controls.is_empty()
+            && paragraph.revisions.is_empty()
+            && paragraph.equations.is_empty()
+            && paragraph.rubies.is_empty()
+            && paragraph
+                .extra_xml
+                .iter()
+                .all(|(at, raw)| CT_P::raw_is_root_attributes(*at, raw))
+    };
+    if !textbox_identity_run_shape(run) {
+        return None;
+    }
+    let [RunContent::Drawing(drawing)] = run.content.as_slice() else {
+        return None;
+    };
+    if drawing.inline.is_some() {
+        return None;
+    }
+    let anchor = drawing.anchor.as_ref()?;
+    if anchor.doc_pr_id == 0
+        || !anchor.embed_id.is_empty()
+        || anchor.link_id.is_some()
+        || anchor.chart_rel_id.is_some()
+    {
+        return None;
+    }
+    let shape = anchor.shape.as_ref()?;
+    let body = shape.text_body.as_ref()?;
+    if !shape.text.is_empty() || body.sect_pr.is_some() || body.content.len() != 1 {
+        return None;
+    }
+    let BodyContent::Paragraph(inner) = body.content[0].as_ref() else {
+        return None;
+    };
+    if !ordinary(inner)
+        || inner.runs.len() != 3
+        || inner.runs.iter().any(|run| !textbox_identity_run_shape(run))
+        // The logical Field run is not claimed to be one physical source run.
+        || !inner.runs[2].extra_xml.is_empty()
+    {
+        return None;
+    }
+    let [RunContent::Text(text)] = inner.runs[0].content.as_slice() else {
+        return None;
+    };
+    if text.preserve_space {
+        return None;
+    }
+    let [RunContent::Drawing(drawing)] = inner.runs[1].content.as_slice() else {
+        return None;
+    };
+    if drawing.anchor.is_some() {
+        return None;
+    }
+    let inline = drawing.inline.as_ref()?;
+    if inline.doc_pr_id == 0
+        || inline.doc_pr_id == anchor.doc_pr_id
+        || inline.embed_id.is_empty()
+        || inline.link_id.is_some()
+        || inline.chart_rel_id.is_some()
+    {
+        return None;
+    }
+    let [RunContent::Field(field)] = inner.runs[2].content.as_slice() else {
+        return None;
+    };
+    if !field.is_complex()
+        || field.instruction.name != "PAGE"
+        || !field.instruction.arguments.is_empty()
+        || !field.instruction.switches.is_empty()
+        || field.dirty.is_some()
+        || field.locked().is_some()
+        || field.legacy_form.is_some()
+        || !field.nested_fields_in_source_order().is_empty()
+        || !field.cached_fields_in_source_order().is_empty()
+    {
+        return None;
+    }
+    let [cached] = field.cached_result_physical_runs()? else {
+        return None;
+    };
+    let [RunContent::Text(cached_text)] = cached.content.as_slice() else {
+        return None;
+    };
+    if !textbox_identity_run_shape(cached)
+        || cached_text.preserve_space
+        || cached_text.text != field.cached_result
+    {
+        return None;
+    }
+    Some(TextboxIdentityModel {
+        anchor,
+        inline,
+        field,
+        text: &text.text,
+    })
+}
+
+fn projected_main_textbox_ranges(
+    run: &CT_R,
+    publication: &str,
+    parent: &NamespaceBindings,
+) -> Option<TextboxIdentityRanges> {
+    let source = source_fragment(publication, parent).ok()?;
+    let raw_open = element_opening(publication).ok()?.0;
+    let closed_open = element_opening(&source).ok()?.0;
+    let added = closed_open.checked_sub(raw_open)?;
+    if source.get(closed_open..) != publication.get(raw_open..) {
+        return None;
+    }
+    const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    let model = projected_main_textbox_model(run)?;
+    let tree = crate::revision::XmlTree::parse(source.as_bytes()).ok()?;
+    let mut names = HashMap::new();
+    let mut attributes = HashMap::new();
+    let mut ids = Vec::new();
+    let mut root_bindings = None;
+    let mut physical_run_scopes = HashMap::new();
+    let mut reader = NsReader::from_str(&source);
+    reader.config_mut().trim_text(false);
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event().ok()?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let namespace = match namespace {
+                    ResolveResult::Bound(uri) => std::str::from_utf8(uri.as_ref()).ok()?.to_owned(),
+                    ResolveResult::Unbound => String::new(),
+                    ResolveResult::Unknown(_) => return None,
+                };
+                let local = std::str::from_utf8(element.local_name().as_ref())
+                    .ok()?
+                    .to_owned();
+                if local == "docPr" && namespace != WP {
+                    return None;
+                }
+                let mut expanded = HashSet::new();
+                let mut id = None;
+                for attribute in element.attributes() {
+                    let attribute = attribute.ok()?;
+                    let key = attribute.key.as_ref();
+                    if key == b"xmlns" {
+                        return None;
+                    }
+                    if key.starts_with(b"xmlns:")
+                        && attribute
+                            .value
+                            .as_ref()
+                            .iter()
+                            .any(|&b| matches!(b, b'&' | b'\t' | b'\r' | b'\n'))
+                    {
+                        return None;
+                    }
+                    if key.starts_with(b"xmlns:") {
+                        continue;
+                    }
+                    let (uri, attr_local) = reader.resolver().resolve_attribute(attribute.key);
+                    let uri = match uri {
+                        ResolveResult::Bound(uri) => {
+                            Some(std::str::from_utf8(uri.as_ref()).ok()?.to_owned())
+                        }
+                        ResolveResult::Unbound => None,
+                        ResolveResult::Unknown(_) => return None,
+                    };
+                    let attr_local = std::str::from_utf8(attr_local.as_ref()).ok()?.to_owned();
+                    if !expanded.insert((uri.clone(), attr_local.clone())) {
+                        return None;
+                    }
+                    let value = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                        .ok()?
+                        .into_owned();
+                    attributes.insert((before, uri, attr_local), value.clone());
+                    if namespace == WP && local == "docPr" && key == b"id" {
+                        if id.is_some()
+                            || attribute.value.is_empty()
+                            || !attribute.value.iter().all(u8::is_ascii_digit)
+                        {
+                            return None;
+                        }
+                        id = Some(
+                            std::str::from_utf8(attribute.value.as_ref())
+                                .ok()?
+                                .parse::<u32>()
+                                .ok()?,
+                        );
+                    }
+                }
+                if namespace == WP && local == "docPr" {
+                    let value = id?;
+                    if value == 0 {
+                        return None;
+                    }
+                    ids.push((before, value));
+                }
+                if namespace == W_NS && local == "r" {
+                    physical_run_scopes.insert(before, resolved_source_bindings(&reader).ok()?);
+                }
+                names.insert(before, (namespace, local));
+                if before == tree.elements[tree.root].start {
+                    root_bindings = Some(resolved_source_bindings(&reader).ok()?);
+                }
+            }
+            Event::Decl(_) | Event::DocType(_) => return None,
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let name = |index: usize, uri: &str, local: &str| {
+        names
+            .get(&tree.elements[index].start)
+            .is_some_and(|value| value.0 == uri && value.1 == local)
+    };
+    let only_child = |index: usize, uri: &str, local: &str| -> Option<usize> {
+        let children = &tree.elements[index].children;
+        (children.len() == 1 && name(children[0], uri, local)).then(|| children[0])
+    };
+    let child = |index: usize, uri: &str, local: &str| -> Option<usize> {
+        let matches = tree.elements[index]
+            .children
+            .iter()
+            .copied()
+            .filter(|&i| name(i, uri, local))
+            .collect::<Vec<_>>();
+        (matches.len() == 1).then(|| matches[0])
+    };
+    let root = tree.root;
+    if !name(root, W_NS, "r") {
+        return None;
+    }
+    let outer_run = root;
+    let outer_drawing = only_child(outer_run, W_NS, "drawing")?;
+    let anchor = only_child(outer_drawing, WP, "anchor")?;
+    let outer_id = child(anchor, WP, "docPr")?;
+    let graphic = child(anchor, A, "graphic")?;
+    let data = only_child(graphic, A, "graphicData")?;
+    if attributes
+        .get(&(tree.elements[data].start, None, "uri".to_owned()))?
+        .as_str()
+        != WPS
+    {
+        return None;
+    }
+    let shape = only_child(data, WPS, "wsp")?;
+    let textbox = only_child(child(shape, WPS, "txbx")?, W_NS, "txbxContent")?;
+    let inner = only_child(textbox, W_NS, "p")?;
+    let runs = &tree.elements[inner].children;
+    if runs.len() != 7 || runs.iter().any(|&i| !name(i, W_NS, "r")) {
+        return None;
+    }
+    let visible = only_child(runs[0], W_NS, "t")?;
+    let inner_drawing = only_child(runs[1], W_NS, "drawing")?;
+    let begin = only_child(runs[2], W_NS, "fldChar")?;
+    let inline = only_child(inner_drawing, WP, "inline")?;
+    let inner_id = child(inline, WP, "docPr")?;
+    let instruction = only_child(runs[3], W_NS, "instrText")?;
+    let separate = only_child(runs[4], W_NS, "fldChar")?;
+    let cached = only_child(runs[5], W_NS, "t")?;
+    let end = only_child(runs[6], W_NS, "fldChar")?;
+    for (index, expected) in [(begin, "begin"), (separate, "separate"), (end, "end")] {
+        if !tree.elements[index].children.is_empty()
+            || attributes
+                .get(&(
+                    tree.elements[index].start,
+                    Some(W_NS.to_owned()),
+                    "fldCharType".to_owned(),
+                ))?
+                .as_str()
+                != expected
+        {
+            return None;
+        }
+        let allowed = attributes
+            .keys()
+            .filter(|(start, _, _)| *start == tree.elements[index].start)
+            .all(|(_, uri, local)| {
+                uri.as_deref() == Some(W_NS) && local == "fldCharType" || local.starts_with("xmlns")
+            });
+        if !allowed {
+            return None;
+        }
+    }
+    let text = |index: usize| -> Option<&str> {
+        let element = &tree.elements[index];
+        if !element.children.is_empty() || element.empty {
+            return None;
+        }
+        let value = source.get(element.open_end..element.close_start)?;
+        (!value
+            .bytes()
+            .any(|b| matches!(b, b'&' | b'<' | b'\r' | b'\n')))
+        .then_some(value)
+    };
+    for index in [visible, cached] {
+        let space = attributes.get(&(
+            tree.elements[index].start,
+            Some("http://www.w3.org/XML/1998/namespace".to_owned()),
+            "space".to_owned(),
+        ));
+        if space.is_some_and(|value| value != "default") {
+            return None;
+        }
+    }
+    if text(visible)? != model.text
+        || text(instruction)?.trim() != model.field.instruction.raw.trim()
+        || text(cached)? != model.field.cached_result
+    {
+        return None;
+    }
+    if ids
+        != [
+            (tree.elements[outer_id].start, model.anchor.doc_pr_id),
+            (tree.elements[inner_id].start, model.inline.doc_pr_id),
+        ]
+    {
+        return None;
+    }
+    let outer_run_scope = physical_run_scopes.get(&tree.elements[outer_run].start)?;
+    let outer_parent = publication_parent_at(&source, tree.elements[outer_run].start).ok()?;
+    let outer_physical =
+        source.get(tree.elements[outer_run].start..tree.elements[outer_run].end)?;
+    let actual_outer = actual_root_bindings(outer_physical, &outer_parent).ok()?;
+    if actual_outer.iter().cloned().collect::<BTreeMap<_, _>>()
+        != outer_run_scope.iter().cloned().collect::<BTreeMap<_, _>>()
+    {
+        return None;
+    }
+    textbox_identity_run_namespaces(run, outer_run_scope)?;
+    let body = model.anchor.shape.as_ref()?.text_body.as_ref()?;
+    let BodyContent::Paragraph(inner_model) = body.content[0].as_ref() else {
+        return None;
+    };
+    textbox_identity_run_namespaces(
+        &inner_model.runs[0],
+        physical_run_scopes.get(&tree.elements[runs[0]].start)?,
+    )?;
+    textbox_identity_run_namespaces(
+        &inner_model.runs[1],
+        physical_run_scopes.get(&tree.elements[runs[1]].start)?,
+    )?;
+    let [cache] = model.field.cached_result_physical_runs()? else {
+        return None;
+    };
+    textbox_identity_run_namespaces(
+        cache,
+        physical_run_scopes.get(&tree.elements[runs[5]].start)?,
+    )?;
+    let embeds = attributes
+        .iter()
+        .filter(|((_, uri, _), _)| uri.as_deref() == Some(rdocx_oxml::namespace::R_NS))
+        .collect::<Vec<_>>();
+    if embeds.len() != 1 || (embeds[0].0).2 != "embed" || embeds[0].1 != &model.inline.embed_id {
+        return None;
+    }
+    let mut ranges = Vec::new();
+    for index in [outer_id, inner_id] {
+        let node = &tree.elements[index];
+        let (_, start, end) = crate::field::attribute_source_span(
+            source.as_bytes().get(node.start..node.open_end)?,
+            b"id",
+        )?;
+        ranges.push(node.start.checked_add(start)?..node.start.checked_add(end)?);
+    }
+    if ranges[0].end > ranges[1].start || ranges[1].end > source.len() {
+        return None;
+    }
+    let map = |range: Range<usize>| -> Option<Range<usize>> {
+        Some(range.start.checked_sub(added)?..range.end.checked_sub(added)?)
+    };
+    Some(TextboxIdentityRanges {
+        ids: [map(ranges.remove(0))?, map(ranges.remove(0))?],
+        scope: root_bindings?,
+        run: 0..publication.len(),
+        drawing: map(tree.elements[outer_drawing].start..tree.elements[outer_drawing].end)?,
+    })
+}
+
+/// Optional current-main ownership only. These keys are not a Source receipt.
+fn current_main_projected_textbox_pair(
+    runs: [&CT_R; 2],
+    origins: Option<[(&CT_P, &CT_R); 2]>,
+    sources: [&RunSource; 2],
+    selections: [RunSourceSelection<'_>; 2],
+    metadata: &Metadata<'_>,
+) -> Option<[(usize, usize); 2]> {
+    let origins = origins?;
+    let options = metadata.options;
+    if metadata.leaf_capture
+        || !options.ignore_formatting
+        || options.ignore_fields
+        || options.ignore_comments
+        || options.ignore_whitespace
+        || options.granularity != ComparisonGranularity::Run
+        || !options.ignored_stories.is_empty()
+    {
+        return None;
+    }
+    let frame = metadata.source_frames.last()?;
+    let context = frame.textbox_identity.as_ref()?;
+    let mut keys = [(0, 0); 2];
+    let mut body_index = None;
+    for side in 0..2 {
+        let (paragraph, borrowed) = origins[side];
+        let model = textbox_identity_model(paragraph)?;
+        let p = std::ptr::from_ref(paragraph) as usize;
+        let r = std::ptr::from_ref(borrowed) as usize;
+        if std::ptr::from_ref(&paragraph.runs[0]) != std::ptr::from_ref(borrowed)
+            || runs[side] != borrowed
+            || !context.image_ids.contains(&model.inline.embed_id)
+        {
+            return None;
+        }
+        let rows = context.run_roots[side]
+            .iter()
+            .filter(|(a, b, _)| *a == p && *b == r)
+            .collect::<Vec<_>>();
+        let [(actual_p, actual_r, index)] = rows.as_slice() else {
+            return None;
+        };
+        if *actual_p != p
+            || *actual_r != r
+            || body_index.is_some_and(|v| v != *index)
+            || context.roots[side]
+                .iter()
+                .filter(|row| **row == (p, *index))
+                .count()
+                != 1
+            || frame.owner_paths.get(&p)? != &vec![(0, *index)]
+            || frame.ambiguous_paragraphs.contains(&p)
+            || frame.result_origins.contains_key(&p)
+            || frame
+                .result_ancestors
+                .get(&p)
+                .is_some_and(|rows| !rows.is_empty())
+            || frame.unproved_result_owners.contains(&p)
+            || frame.shared_root_runs.contains(&r)
+        {
+            return None;
+        }
+        body_index = Some(*index);
+        let (raw, bindings) = frame.roots.get(&p)?;
+        if source_fragment(raw, bindings).ok()?.as_str() != frame.paragraphs.get(&p)? {
+            return None;
+        }
+        let actual = frame.runs.get(&r)?;
+        let supplied = sources[side];
+        if supplied.owner != r
+            || actual.owner != r
+            || supplied.raw != actual.raw
+            || supplied.scoped != actual.scoped
+            || supplied.parent != actual.parent
+            || supplied.raw_slots != actual.raw_slots
+            || supplied.typed_slots != actual.typed_slots
+            || !supplied.projected_raw_slots.is_empty()
+            || !supplied.projected_typed_slots.is_empty()
+            || !actual.projected_raw_slots.is_empty()
+            || !actual.projected_typed_slots.is_empty()
+            || supplied.raw_slots.iter().any(Option::is_some)
+            || supplied.typed_slots.len() != 1
+            || supplied.typed_slots[0].is_none()
+        {
+            return None;
+        }
+        let whole = complete_run_selection(borrowed);
+        if selections[side].0 != whole.0 || selections[side].1 != whole.1 {
+            return None;
+        }
+        keys[side] = (p, r);
+    }
+    (keys[0].0 != keys[1].0 && keys[0].1 != keys[1].1).then_some(keys)
+}
+
+fn projected_main_textbox_publications_equal(
+    runs: [&CT_R; 2],
+    origins: Option<[(&CT_P, &CT_R); 2]>,
+    candidate: Option<[(usize, usize); 2]>,
+    sources: [Option<&RunSource>; 2],
+    publications: [&str; 2],
+    parent: &NamespaceBindings,
+    metadata: &Metadata<'_>,
+) -> bool {
+    let qualify = || -> Option<()> {
+        let keys = candidate?;
+        let origins = origins?;
+        let frame = metadata.source_frames.last()?;
+        let context = frame.textbox_identity.as_ref()?;
+        if sources.iter().any(Option::is_none) {
+            return None;
+        }
+        let complete_context = |bindings: &NamespaceBindings| -> Option<BTreeMap<String, String>> {
+            let mut scope = BTreeMap::new();
+            for (name, uri) in bindings {
+                let prefix = name.strip_prefix("xmlns:")?;
+                if prefix.is_empty()
+                    || prefix.contains(':')
+                    || prefix == "xmlns"
+                    || uri.is_empty()
+                    || (prefix == "xml" && uri != "http://www.w3.org/XML/1998/namespace")
+                    || uri
+                        .bytes()
+                        .any(|b| matches!(b, b'&' | b'\t' | b'\r' | b'\n'))
+                    || scope.insert(name.clone(), uri.clone()).is_some()
+                {
+                    return None;
+                }
+            }
+            Some(scope)
+        };
+        // Complete inherited contexts decide, including unused declarations.
+        // Closing only used dependencies cannot establish their equality.
+        let destination = complete_context(parent)?;
+        if complete_context(&sources[0]?.parent)? != destination
+            || complete_context(&sources[1]?.parent)? != destination
+        {
+            return None;
+        }
+        let mut output_ranges = Vec::new();
+        let mut scopes = Vec::new();
+        for side in 0..2 {
+            let (paragraph, borrowed) = origins[side];
+            if keys[side]
+                != (
+                    std::ptr::from_ref(paragraph) as usize,
+                    std::ptr::from_ref(borrowed) as usize,
+                )
+                || context.run_roots[side]
+                    .iter()
+                    .filter(|(p, r, _)| (*p, *r) == keys[side])
+                    .count()
+                    != 1
+            {
+                return None;
+            }
+            let actual = frame.runs.get(&keys[side].1)?;
+            let source = sources[side]?;
+            if source.owner != actual.owner || source.parent != actual.parent {
+                return None;
+            }
+            if side == 0 {
+                if runs[0] != borrowed
+                    || source.raw != actual.raw
+                    || source.scoped != actual.scoped
+                    || source.raw_slots != actual.raw_slots
+                    || source.typed_slots != actual.typed_slots
+                    || !source.projected_raw_slots.is_empty()
+                    || !source.projected_typed_slots.is_empty()
+                {
+                    return None;
+                }
+            } else if !source.projected_raw_slots.is_empty()
+                || source.projected_typed_slots.len() != 1
+                || !source.projected_typed_slots.contains(&0)
+                || source.raw_slots != actual.raw_slots
+                || source.typed_slots.len() != 1
+            {
+                return None;
+            }
+            if source.raw != publications[side] {
+                return None;
+            }
+            let range = projected_main_textbox_ranges(runs[side], publications[side], parent)?;
+            let closed = source_fragment(publications[side], &source.parent).ok()?;
+            if closed != source.scoped {
+                return None;
+            }
+            let opening_added = element_opening(&source.scoped)
+                .ok()?
+                .0
+                .checked_sub(element_opening(&source.raw).ok()?.0)?;
+            let typed = range.drawing.start.checked_add(opening_added)?
+                ..range.drawing.end.checked_add(opening_added)?;
+            if source.typed_slots.as_slice() != [Some(typed)] {
+                return None;
+            }
+            let model = projected_main_textbox_model(runs[side])?;
+            if !context.image_ids.contains(&model.inline.embed_id) {
+                return None;
+            }
+            scopes.push(range.scope.into_iter().collect::<BTreeMap<_, _>>());
+            output_ranges.push(range.ids);
+        }
+        if scopes[0] != scopes[1] {
+            return None;
+        }
+        let [a, b] = publications;
+        let x = &output_ranges[0][0];
+        let y = &output_ranges[1][0];
+        if a.get(x.clone())? == b.get(y.clone())?
+            || a.get(..x.start)? != b.get(..y.start)?
+            || a.get(x.end..)? != b.get(y.end..)?
+        {
+            return None;
+        }
+        // Only the outer typed identity and its copied physical cache change.
+        // Nested identity/source/Field/carrier and every other model value decide.
+        let mut copies = [runs[0].clone(), runs[1].clone()];
+        for run in &mut copies {
+            let [RunContent::Drawing(drawing)] = run.content.as_mut_slice() else {
+                return None;
+            };
+            let anchor = drawing.anchor.as_mut()?;
+            anchor.doc_pr_id = 0;
+            anchor.raw_xml = None;
+        }
+        (copies[0] == copies[1]).then_some(())
+    };
+    qualify().is_some()
+}
+
+fn source_qualified_textbox_identity_noop(
+    original: &CT_P,
+    edited: &CT_P,
+    original_source: Option<&str>,
+    metadata: &Metadata<'_>,
+) -> Option<String> {
+    let options = metadata.options;
+    if metadata.leaf_capture
+        || options.granularity != ComparisonGranularity::Run
+        || options.ignore_fields
+        || options.ignore_whitespace
+        || options.ignore_comments
+        || !options.ignored_stories.is_empty()
+    {
+        return None;
+    }
+    let source = original_source?;
+    let frame = metadata.source_frames.last()?;
+    let context = frame.textbox_identity.as_ref()?;
+    if context.owners.iter().any(String::is_empty) {
+        return None;
+    }
+    let paragraphs = [original, edited];
+    let keys = [
+        std::ptr::from_ref(original) as usize,
+        std::ptr::from_ref(edited) as usize,
+    ];
+    if keys[0] == keys[1] || frame.paragraphs.get(&keys[0]).map(String::as_str) != Some(source) {
+        return None;
+    }
+    let mut at = None;
+    let mut captured = Vec::new();
+    let mut ranges = Vec::new();
+    let mut scopes = Vec::new();
+    for side in 0..2 {
+        let model = textbox_identity_model(paragraphs[side])?;
+        if !context.image_ids.contains(&model.inline.embed_id) {
+            return None;
+        }
+        let membership = context.roots[side]
+            .iter()
+            .filter(|(key, _)| *key == keys[side])
+            .collect::<Vec<_>>();
+        let [(key, index)] = membership.as_slice() else {
+            return None;
+        };
+        if *key != keys[side] || at.is_some_and(|value| value != *index) {
+            return None;
+        }
+        at = Some(*index);
+        if frame.ambiguous_paragraphs.contains(&keys[side])
+            || frame.result_origins.contains_key(&keys[side])
+            || frame
+                .result_ancestors
+                .get(&keys[side])
+                .is_some_and(|rows| !rows.is_empty())
+            || frame.unproved_result_owners.contains(&keys[side])
+            || frame.owner_paths.get(&keys[side])? != &vec![(0, *index)]
+        {
+            return None;
+        }
+        let (raw, bindings) = frame.roots.get(&keys[side])?;
+        let scope = bindings.iter().cloned().collect::<BTreeMap<_, _>>();
+        if scope.len() != bindings.len()
+            || bindings.iter().any(|(name, value)| {
+                name == "xmlns"
+                    || value
+                        .bytes()
+                        .any(|b| matches!(b, b'&' | b'\t' | b'\r' | b'\n'))
+            })
+        {
+            return None;
+        }
+        let actual = frame.paragraphs.get(&keys[side])?;
+        let (_, _, root_name) = element_opening(raw).ok()?;
+        let (prefix, local) = root_name.split_once(':')?;
+        if local != "p" || scope.get(&format!("xmlns:{prefix}")).map(String::as_str) != Some(W_NS) {
+            return None;
+        }
+        if source_fragment(raw, bindings).ok()?.as_str() != actual {
+            return None;
+        }
+        let run = &paragraphs[side].runs[0];
+        let owner = std::ptr::from_ref(run) as usize;
+        let record = frame.runs.get(&owner)?;
+        if record.owner != owner
+            || frame.shared_root_runs.contains(&owner)
+            || !record.projected_raw_slots.is_empty()
+            || !record.projected_typed_slots.is_empty()
+        {
+            return None;
+        }
+        let qualified = textbox_identity_ranges(paragraphs[side], actual)?;
+        if record.raw != actual.get(qualified.run.clone())?
+            || source_child(actual, qualified.run.clone()).ok()? != record.scoped
+        {
+            return None;
+        }
+        let parent = publication_parent_at(actual, qualified.run.start).ok()?;
+        let actual_parent = record.parent.iter().cloned().collect::<BTreeMap<_, _>>();
+        let expected_parent = parent.iter().cloned().collect::<BTreeMap<_, _>>();
+        if actual_parent.len() != record.parent.len()
+            || expected_parent.len() != parent.len()
+            || actual_parent != expected_parent
+        {
+            return None;
+        }
+        let added = element_opening(&record.scoped)
+            .ok()?
+            .0
+            .checked_sub(element_opening(&record.raw).ok()?.0)?;
+        if record
+            .scoped
+            .get(element_opening(&record.scoped).ok()?.0..)?
+            != record.raw.get(element_opening(&record.raw).ok()?.0..)?
+        {
+            return None;
+        }
+        let start = qualified
+            .drawing
+            .start
+            .checked_sub(qualified.run.start)?
+            .checked_add(added)?;
+        let end = qualified
+            .drawing
+            .end
+            .checked_sub(qualified.run.start)?
+            .checked_add(added)?;
+        if record.typed_slots.as_slice() != [Some(start..end)]
+            || record.raw_slots.iter().any(Option::is_some)
+        {
+            return None;
+        }
+        captured.push(actual.as_str());
+        ranges.push(qualified.ids);
+        scopes.push(qualified.scope.into_iter().collect::<BTreeMap<_, _>>());
+    }
+    if scopes[0] != scopes[1] {
+        return None;
+    }
+    let [a, b] = [captured[0], captured[1]];
+    if a.get(ranges[0][0].clone())? == b.get(ranges[1][0].clone())?
+        && a.get(ranges[0][1].clone())? == b.get(ranges[1][1].clone())?
+    {
+        return None;
+    }
+    if a.get(..ranges[0][0].start)? != b.get(..ranges[1][0].start)?
+        || a.get(ranges[0][0].end..ranges[0][1].start)?
+            != b.get(ranges[1][0].end..ranges[1][1].start)?
+        || a.get(ranges[0][1].end..)? != b.get(ranges[1][1].end..)?
+    {
+        return None;
+    }
+    if textbox_identity_analysis(original)? != textbox_identity_analysis(edited)? {
+        return None;
+    }
+    Some(source.to_owned())
+}
+
 fn compare_paragraph(
     original: &CT_P,
     edited: &CT_P,
@@ -16435,6 +17837,11 @@ fn compare_paragraph(
     diagnostics: &mut Vec<ComparisonDiagnostic>,
 ) -> Result<String> {
     let leaf_mark = metadata.leaf_publications.len();
+    if let Some(source) =
+        source_qualified_textbox_identity_noop(original, edited, original_source, metadata)
+    {
+        return Ok(source);
+    }
     if !metadata.leaf_capture
         && coalesced_paragraphs_equal(original, edited, metadata.options, metadata)
         && let Some(source) = original_source
@@ -16583,6 +17990,7 @@ fn compare_paragraph(
                                 [None, None],
                                 &format!("{location}/run[{j}]"),
                                 &destination_parent,
+                                None,
                                 metadata,
                                 diagnostics,
                             )?
@@ -16723,6 +18131,38 @@ enum GranularAction {
     Delete,
     Insert,
     Drop,
+}
+
+/// The actual attributed caller and its tests share this whole-origin decision.
+fn whole_main_textbox_origin(
+    paragraph: &CT_P,
+    units: &[AttributedRunUnit],
+    indices: &[usize],
+    merged: &CT_R,
+    raw: &[RawSourceSelection],
+    typed: &[Option<TypedSourceSelection>],
+) -> Option<usize> {
+    let [index] = indices else {
+        return None;
+    };
+    let unit = units.get(*index)?;
+    let run = paragraph.runs.get(unit.owner)?;
+    let complete = complete_run_selection(run);
+    if unit.ignored
+        || units
+            .iter()
+            .filter(|other| other.owner == unit.owner)
+            .count()
+            != 1
+        || merged != run
+        || raw != unit.raw_sources
+        || typed != unit.typed_sources
+        || raw != complete.0
+        || typed != complete.1
+    {
+        return None;
+    }
+    Some(unit.owner)
 }
 
 fn compare_granular_paragraph(
@@ -17290,6 +18730,23 @@ fn compare_granular_paragraph(
                     diagnostics,
                 )?,
                 GranularAction::Replace => {
+                    let main_origins = whole_main_textbox_origin(
+                        original,
+                        &original_units,
+                        &left_indices,
+                        left.as_ref().unwrap(),
+                        &left_raw,
+                        &left_typed,
+                    )
+                    .zip(whole_main_textbox_origin(
+                        edited,
+                        &edited_units,
+                        &right_indices,
+                        right.as_ref().unwrap(),
+                        &right_raw,
+                        &right_typed,
+                    ))
+                    .map(|(a, b)| [(original, &original.runs[a]), (edited, &edited.runs[b])]);
                     let (xml, arm) = paired_run_replacement(
                         [left.as_ref().unwrap(), right.as_ref().unwrap()],
                         [left_source.as_ref(), right_source.as_ref()],
@@ -17299,6 +18756,7 @@ fn compare_granular_paragraph(
                         ],
                         location,
                         &destination_parent,
+                        main_origins,
                         metadata,
                         diagnostics,
                     )?;
@@ -19573,6 +21031,7 @@ fn compare_complex_paragraph(
                         [None, None],
                         &format!("{location}/run[{j}]"),
                         &destination_parent,
+                        None,
                         metadata,
                         diagnostics,
                     )?
@@ -23537,6 +24996,7 @@ fn compare_control_content(
                     [None, None],
                     location,
                     destination_parent,
+                    None,
                     metadata,
                     diagnostics,
                 )
@@ -23872,6 +25332,7 @@ fn compare_control_runs_with_options(
                         ],
                         location,
                         destination_parent,
+                        None,
                         metadata,
                         diagnostics,
                     )?;
@@ -28426,6 +29887,7 @@ fn paired_run_replacement(
     selections: [Option<RunSourceSelection<'_>>; 2],
     location: &str,
     destination_parent: &NamespaceBindings,
+    main_origins: Option<[(&CT_P, &CT_R); 2]>,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
 ) -> Result<(String, Option<(Range<usize>, i32)>)> {
@@ -28456,9 +29918,17 @@ fn paired_run_replacement(
         preserve_unmodeled_run_properties(&mut inserted, original);
     }
     let mut projected = false;
+    let mut main_candidate = None;
     if metadata.options.ignore_formatting {
         inserted.properties = original.properties.clone();
         if let (Some(left), Some(right)) = (left_source.as_ref(), right_source.as_mut()) {
+            main_candidate = current_main_projected_textbox_pair(
+                [original, edited],
+                main_origins,
+                [left, right],
+                [left_selection, right_selection],
+                metadata,
+            );
             projected = project_paired_textboxes(
                 &mut inserted,
                 original,
@@ -28524,6 +29994,15 @@ fn paired_run_replacement(
             ) && projected_drawing_publications_equal(
                 [&original_xml, &inserted_xml],
                 destination_parent,
+            )
+            || projected_main_textbox_publications_equal(
+                [original, &inserted],
+                main_origins,
+                main_candidate,
+                [left_source.as_ref(), right_source.as_ref()],
+                [&original_xml, &inserted_xml],
+                destination_parent,
+                metadata,
             )
         {
             metadata.projected_textbox_noop = true;
@@ -30865,6 +32344,7 @@ mod tests {
                     Some((left_body, &ls, &lc)),
                     (right_body, &rs, &rc),
                     [&lh, &rh],
+                    None,
                     &mut metadata,
                     &mut Vec::new(),
                 )
@@ -31269,6 +32749,7 @@ mod tests {
                 Some((left, &ls, &lc)),
                 (right, &rs, &rc),
                 [&lh, &rh],
+                None,
                 &mut metadata,
                 &mut Vec::new(),
             )
@@ -31780,6 +33261,7 @@ mod tests {
                 Some((left, &ls, &lc)),
                 (right, &rs, &rc),
                 [&lh, &rh],
+                None,
                 &mut metadata,
                 &mut Vec::new(),
             )
@@ -36365,6 +37847,7 @@ mod tests {
             );
             let fixed = super::project_source_body(
                 &model,
+                &model,
                 body,
                 &bindings,
                 &ComparisonOptions::default(),
@@ -36374,6 +37857,7 @@ mod tests {
             )
             .unwrap();
             let aligned = super::project_source_body(
+                &model,
                 &model,
                 body,
                 &bindings,
@@ -37016,6 +38500,3285 @@ mod tests {
     use crate::Length;
     use oxml_opc::OpcPackage;
 
+    fn f385_picture_seed(anchored: bool) -> Document {
+        let png = [
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
+            0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92,
+            0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+        let mut document = Document::new();
+        if anchored {
+            document.add_anchored_image(
+                &png,
+                "f385.png",
+                Length::emu(914400),
+                Length::emu(914400),
+                false,
+            );
+        } else {
+            document.add_picture(&png, "f385.png", Length::emu(914400), Length::emu(914400));
+        }
+        document
+    }
+
+    fn f385_replace_body(mut seed: Document, content: &str) -> crate::Result<Document> {
+        use super::*;
+        let bytes = seed.to_bytes()?;
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+        let owner = seed.doc_part_name.clone();
+        let xml = std::str::from_utf8(package.get_part(&owner).unwrap()).map_err(utf8_error)?;
+        let (inner, bindings) = main_body_source(xml.as_bytes())?;
+        let tree = crate::revision::XmlTree::parse(xml.as_bytes())?;
+        let root = &tree.elements[tree.root];
+        let bodies = root
+            .children
+            .iter()
+            .map(|i| &tree.elements[*i])
+            .filter(|e| e.word && e.local == "body")
+            .collect::<Vec<_>>();
+        assert!(root.word && root.local == "document");
+        assert_eq!(bodies.len(), 1);
+        let body = bodies[0];
+        assert_eq!((body.open_end, body.close_start), (inner.start, inner.end));
+        let sections =
+            direct_word_element_spans_in_scope(&xml[body.start..body.end], "sectPr", &bindings)?;
+        assert!(sections.len() <= 1);
+        let section = sections
+            .first()
+            .map(|range| &xml[body.start + range.start..body.start + range.end])
+            .unwrap_or("");
+        let output = format!(
+            "{}{content}{section}{}",
+            &xml[..inner.start],
+            &xml[inner.end..]
+        );
+        package.set_part(&owner, output.into_bytes());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output)?;
+        Document::from_bytes(output.get_ref())
+    }
+
+    fn f385_field_document(anchored: bool, layout: &str, text: &str) -> crate::Result<Document> {
+        use super::*;
+        let mut seed = f385_picture_seed(anchored);
+        let bytes = seed.to_bytes()?;
+        let package = OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+        let xml = std::str::from_utf8(package.get_part(&seed.doc_part_name).unwrap())
+            .map_err(utf8_error)?;
+        let tree = crate::revision::XmlTree::parse(xml.as_bytes())?;
+        let drawings = tree
+            .elements
+            .iter()
+            .filter(|e| e.word && e.local == "drawing")
+            .collect::<Vec<_>>();
+        assert_eq!(drawings.len(), 1);
+        let drawing = &xml[drawings[0].start..drawings[0].end];
+        let begin = "<w:fldChar w:fldCharType='begin'/>";
+        let instruction = "<w:r><w:instrText xml:space='preserve'> PAGE </w:instrText></w:r>";
+        let result = "<w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>1</w:t></w:r>";
+        let end = "<w:fldChar w:fldCharType='end'/>";
+        let body = match layout {
+            "begin" => format!("<w:r>{drawing}{begin}</w:r>{instruction}{result}<w:r>{end}</w:r>"),
+            "end" => format!("<w:r>{begin}</w:r>{instruction}{result}<w:r>{end}{drawing}</w:r>"),
+            "separate" => format!(
+                "<w:r>{drawing}</w:r><w:r>{begin}</w:r>{instruction}{result}<w:r>{end}</w:r>"
+            ),
+            "nested" => format!(
+                "<w:r>{drawing}{begin}</w:r>{instruction}<w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r>{begin}</w:r>{instruction}{result}<w:r>{end}</w:r><w:r>{end}</w:r>"
+            ),
+            "drawing-free" => format!("<w:r>{begin}</w:r>{instruction}{result}<w:r>{end}</w:r>"),
+            "field-free" => format!("<w:r>{drawing}</w:r>"),
+            "incomplete" => format!("<w:r>{drawing}{begin}</w:r>{instruction}{result}"),
+            "vml" => {
+                let mut embed = None;
+                crate::document::visit_all_drawings(&seed.document.body.content, &mut |d| {
+                    embed = d.inline.as_ref().map(|v| v.embed_id.clone())
+                });
+                let embed = embed.unwrap();
+                format!(
+                    "<w:r><w:pict><v:shape xmlns:v='urn:schemas-microsoft-com:vml' id='F385VML' style='width:12pt;height:12pt'><v:imagedata r:id='{embed}'/></v:shape></w:pict>{begin}</w:r>{instruction}{result}<w:r>{end}</w:r>"
+                )
+            }
+            _ => panic!("finite F385 layout"),
+        };
+        f385_replace_body(
+            seed,
+            &format!("<w:p><w:r><w:t>{text}</w:t></w:r>{body}</w:p>"),
+        )
+    }
+
+    #[test]
+    fn field_boundary_drawings_keep_physical_grammar() {
+        use super::*;
+        let cases = [
+            (false, "end"),
+            (true, "end"),
+            (false, "separate"),
+            (true, "nested"),
+            (false, "drawing-free"),
+            (false, "field-free"),
+            (false, "vml"),
+        ];
+        let mut visited = Vec::new();
+        let mut failed = Vec::new();
+        for (anchor, layout) in cases {
+            let result = (|| -> Result<()> {
+                let mut original = f385_field_document(anchor, layout, "Before.")?;
+                let mut edited = f385_field_document(anchor, layout, "After.")?;
+                let before = original.to_bytes()?;
+                let edited_before = edited.to_bytes()?;
+                let mut field_forms = Vec::new();
+                crate::document::visit_body_paragraphs(
+                    &original.document.body.content,
+                    false,
+                    &mut |p| {
+                        for run in &p.runs {
+                            for content in &run.content {
+                                if let RunContent::Field(field) = content {
+                                    field_forms.push(field.form());
+                                }
+                            }
+                        }
+                    },
+                );
+                if layout != "field-free" {
+                    assert!(!field_forms.is_empty());
+                }
+                let raw = std::str::from_utf8(
+                    original.package.get_part(&original.doc_part_name).unwrap(),
+                )
+                .map_err(utf8_error)?;
+                let (range, bindings) = main_body_source(raw.as_bytes())?;
+                let guard = guard_source_body(
+                    &original.document,
+                    &raw[range],
+                    &bindings,
+                    &original,
+                    &original.doc_part_name,
+                    &ComparisonOptions::default(),
+                );
+                let public = original.compare(&edited, "F385", "2026-11-28T00:00:00Z");
+                eprintln!(
+                    "F385_R2_CASE {}",
+                    serde_json::json!({"anchor":anchor,"layout":layout,"field_forms":format!("{field_forms:?}"),"guard":format!("{guard:?}"),"public":format!("{public:?}")})
+                );
+                assert_eq!(edited.to_bytes()?, edited_before);
+                if public.is_err() {
+                    assert_eq!(original.to_bytes()?, before);
+                }
+                guard?;
+                public?;
+                assert!(!original.story_revisions()?.is_empty());
+                Ok(())
+            })();
+            if let Err(error) = result {
+                failed.push(format!("{anchor}/{layout}: {error}"));
+            }
+            visited.push((anchor, layout));
+        }
+        // The incomplete imported shell is characterized without granting it
+        // the complete Field premise or assuming the DrawingML cause applies.
+        let incomplete = f385_field_document(false, "incomplete", "Before.");
+        eprintln!(
+            "F385_R2_INCOMPLETE_NORMAL_READ {}",
+            match incomplete {
+                Ok(d) => format!("Ok({:?})", d.story_revisions().unwrap()),
+                Err(e) => format!("Err({e})"),
+            }
+        );
+        eprintln!(
+            "F385_R2_LEDGER {}",
+            serde_json::json!({"visited":visited,"failures":failed})
+        );
+        assert_eq!(visited.len(), 7);
+        assert!(
+            failed.is_empty(),
+            "supported physical Field/drawing controls: {failed:?}"
+        );
+    }
+
+    #[test]
+    fn drawing_field_revisions_preserve_both_destinations() {
+        use super::*;
+        let mut visited = Vec::new();
+        let mut failures = Vec::new();
+        for anchor in [false, true] {
+            for granularity in [
+                ComparisonGranularity::Run,
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                let result = (|| -> Result<()> {
+                    let options = ComparisonOptions {
+                        granularity,
+                        ..Default::default()
+                    };
+                    let mut original = f385_field_document(anchor, "begin", "Before.")?;
+                    let mut edited = f385_field_document(anchor, "begin", "After.")?;
+                    let old = original.to_bytes()?;
+                    let new = edited.to_bytes()?;
+                    original.compare_with_options(
+                        &edited,
+                        "F385",
+                        "2026-11-28T00:00:00Z",
+                        &options,
+                    )?;
+                    assert!(!original.story_revisions()?.is_empty());
+                    assert_eq!(edited.to_bytes()?, new);
+                    let pending = original.to_bytes()?;
+                    for accept in [false, true] {
+                        let mut output = Document::from_bytes(&pending)?;
+                        let count = output.story_revisions()?.len();
+                        let resolved = if accept {
+                            output.accept_all()?
+                        } else {
+                            output.reject_all()?
+                        };
+                        assert_eq!(resolved, count);
+                        let output_bytes = output.to_bytes()?;
+                        let mut reopened = Document::from_bytes(&output_bytes)?;
+                        assert!(reopened.story_revisions()?.is_empty());
+                        let mut texts = Vec::new();
+                        let mut fields = Vec::new();
+                        crate::document::visit_body_paragraphs(
+                            &reopened.document.body.content,
+                            false,
+                            &mut |p| {
+                                texts.push(p.text());
+                                for run in &p.runs {
+                                    for content in &run.content {
+                                        if let RunContent::Field(field) = content {
+                                            fields.push((
+                                                field.form(),
+                                                field.projected_text().map(str::to_owned),
+                                            ));
+                                        }
+                                    }
+                                }
+                            },
+                        );
+                        assert_eq!(texts, vec![if accept { "After.1" } else { "Before.1" }]);
+                        assert_eq!(
+                            fields,
+                            vec![(rdocx_oxml::text::FieldForm::Complex, Some("1".to_owned()))]
+                        );
+                        let mut graph = Vec::new();
+                        crate::document::visit_all_drawings(
+                            &reopened.document.body.content,
+                            &mut |d| {
+                                if let Some(v) = &d.inline {
+                                    graph.push((v.doc_pr_id, v.embed_id.clone()));
+                                }
+                                if let Some(v) = &d.anchor {
+                                    graph.push((v.doc_pr_id, v.embed_id.clone()));
+                                }
+                            },
+                        );
+                        assert_eq!(graph.len(), 1);
+                        assert_ne!(graph[0].0, 0);
+                        assert!(reopened.image_data(&graph[0].1).is_some());
+                        let baseline = Document::from_bytes(if accept { &new } else { &old })?;
+                        reopened.compare_with_options(
+                            &baseline,
+                            "F385-repeat",
+                            "2026-11-28T00:00:00Z",
+                            &options,
+                        )?;
+                        assert!(reopened.story_revisions()?.is_empty());
+                        if let Some(root) = std::env::var_os("F385_FIXTURE_DIR") {
+                            use std::io::Write;
+                            let root = std::path::PathBuf::from(root);
+                            for (label, bytes) in [
+                                ("original", old.as_slice()),
+                                ("edited", new.as_slice()),
+                                ("pending", pending.as_slice()),
+                                (
+                                    if accept { "accepted" } else { "rejected" },
+                                    output_bytes.as_slice(),
+                                ),
+                            ] {
+                                let path = root
+                                    .join(format!("anchor-{anchor}-{granularity:?}-{label}.docx"));
+                                if accept && matches!(label, "original" | "edited" | "pending") {
+                                    continue;
+                                }
+                                let mut file = std::fs::OpenOptions::new()
+                                    .write(true)
+                                    .create_new(true)
+                                    .open(path)?;
+                                file.write_all(bytes)?;
+                            }
+                        }
+                        eprintln!(
+                            "F385_R6_DEST {}",
+                            serde_json::json!({"anchor":anchor,"mode":format!("{granularity:?}"),"accept":accept,"resolved":resolved,"texts":texts,"graph":graph,"second_compare_empty":true})
+                        );
+                    }
+                    Ok(())
+                })();
+                if let Err(error) = result {
+                    failures.push(format!("{anchor}/{granularity:?}: {error}"));
+                }
+                visited.push((anchor, format!("{granularity:?}")));
+            }
+        }
+        eprintln!(
+            "F385_R6_LEDGER {}",
+            serde_json::json!({"visited":visited,"failures":failures})
+        );
+        assert_eq!(visited.len(), 6);
+        assert!(
+            failures.is_empty(),
+            "literal resolved destinations and real repeats: {failures:?}"
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn drawing_field_projection_retains_lazy_clone_controls() {
+        use super::*;
+        use rdocx_oxml::document::{
+            begin_model_clone_observation, begin_word_part_parse_observation,
+            end_model_clone_observation, end_word_part_parse_observation,
+        };
+        let mut transcript = Vec::new();
+        for (layout, roots) in [
+            ("paragraph", 0usize),
+            ("paragraph", 1),
+            ("paragraph", 8),
+            ("table", 1),
+            ("control", 1),
+        ] {
+            let mut source = Document::new();
+            source.add_paragraph("Stable main.");
+            source.set_header("Untouched neighbor.");
+            let mut image = f385_picture_seed(false);
+            let image = Document::from_bytes(&image.to_bytes().unwrap()).unwrap();
+            let mut data = None;
+            crate::document::visit_all_drawings(&image.document.body.content, &mut |d| {
+                data = d
+                    .inline
+                    .as_ref()
+                    .and_then(|v| image.image_data(&v.embed_id))
+            });
+            for _ in 0..roots {
+                let story = source
+                    .stories()
+                    .unwrap()
+                    .into_iter()
+                    .find(|s| s.kind() == crate::StoryKind::Header)
+                    .unwrap();
+                source
+                    .add_picture_to_story(
+                        &story,
+                        data.as_ref().unwrap(),
+                        "clone.png",
+                        Length::emu(914400),
+                        Length::emu(914400),
+                    )
+                    .unwrap();
+            }
+            let story = source
+                .stories()
+                .unwrap()
+                .into_iter()
+                .find(|s| s.kind() == crate::StoryKind::Header)
+                .unwrap();
+            let owner = story.part_name().to_owned();
+            let raw = std::str::from_utf8(source.package.get_part(&owner).unwrap()).unwrap();
+            let tree = crate::revision::XmlTree::parse(raw.as_bytes()).unwrap();
+            let root = &tree.elements[tree.root];
+            assert!(root.word && root.local == "hdr");
+            let drawings = tree
+                .elements
+                .iter()
+                .filter(|e| e.word && e.local == "drawing")
+                .collect::<Vec<_>>();
+            assert_eq!(drawings.len(), roots);
+            let mut inner = "<w:p><w:r><w:t>Untouched neighbor.</w:t></w:r></w:p>".to_owned();
+            let mut drawing_payload = String::new();
+            for drawing in drawings {
+                let scoped = source_fragment(
+                    &raw[drawing.start..drawing.end],
+                    &publication_parent_at(raw, drawing.start).unwrap(),
+                )
+                .unwrap();
+                drawing_payload.push_str(&format!("<w:p><w:r>{scoped}</w:r></w:p>"));
+            }
+            let contained_sentinel =
+                "<w:p><w:r><w:t>Contained untouched neighbor.</w:t></w:r></w:p>";
+            match layout {
+                "paragraph" => inner.push_str(&drawing_payload),
+                "table" => inner.push_str(&format!("<w:tbl><w:tr><w:tc>{drawing_payload}{contained_sentinel}</w:tc></w:tr></w:tbl>")),
+                "control" => inner.push_str(&format!("<w:sdt><w:sdtPr/><w:sdtContent>{drawing_payload}{contained_sentinel}</w:sdtContent></w:sdt>")),
+                _ => unreachable!(),
+            }
+            let replaced = format!(
+                "{}{}{}",
+                &raw[..root.open_end],
+                inner,
+                &raw[root.close_start..]
+            );
+            source.package.set_part(&owner, replaced.into_bytes());
+            let mut source = Document::from_bytes(&source.to_bytes().unwrap()).unwrap();
+            let before = source.to_bytes().unwrap();
+            let part = source.package.get_part(&owner).unwrap().to_vec();
+            if layout != "paragraph" {
+                let raw = std::str::from_utf8(&part).unwrap();
+                let root = root_inner_range(raw, "hdr").unwrap();
+                let bindings = root_namespace_bindings(raw, "hdr", &[]).unwrap();
+                let typed = story_document(&raw[root], &bindings).unwrap();
+                assert_eq!(typed.body.content.len(), 2);
+                assert!(matches!(
+                    typed.body.content[0].as_ref(),
+                    BodyContent::Paragraph(_)
+                ));
+                assert!(matches!(
+                    (layout, typed.body.content[1].as_ref()),
+                    ("table", BodyContent::Table(_)) | ("control", BodyContent::ContentControl(_))
+                ));
+                let mut texts = Vec::new();
+                crate::document::visit_body_paragraphs(
+                    &typed.body.content,
+                    false,
+                    &mut |paragraph| texts.push(paragraph.text()),
+                );
+                assert!(
+                    texts
+                        .iter()
+                        .any(|text| text == "Contained untouched neighbor.")
+                );
+                eprintln!(
+                    "F385_R7_CONTAINING_PREMISE layout={layout} actual_root_slot=1 contains_drawing_and_plain_neighbor=true typed_paragraph_texts={texts:?}"
+                );
+            }
+
+            assert!(begin_model_clone_observation());
+            assert!(begin_word_part_parse_observation());
+            let signature = normalized_story_part(
+                &source,
+                &owner,
+                &part,
+                ComparisonStoryKind::Header,
+                &ComparisonOptions::default(),
+                None,
+            );
+            let parse = end_word_part_parse_observation().unwrap();
+            let actual = end_model_clone_observation().unwrap();
+            assert!(
+                !parse.2,
+                "real product parser observation must close before inspection"
+            );
+            assert!(
+                parse
+                    .0
+                    .iter()
+                    .all(|row| row[0] == row[1] + row[2] && row[3] == 0)
+            );
+            let signature = signature.unwrap();
+            assert!(!actual.2);
+            assert!(
+                parse.0[0][0] >= 1,
+                "actual normalized_story_part performs its real document-parser facade work"
+            );
+            assert_eq!(signature.len(), roots + 1);
+            assert!(
+                actual.0[0][0] >= 2,
+                "actual product retains analysis and cleaning clones"
+            );
+            assert_eq!(
+                actual.0[2][0], roots as u64,
+                "only actual drawing-bearing root payloads detach, never the plain neighbor"
+            );
+            assert_eq!(source.to_bytes().unwrap(), before);
+            transcript.push((layout, roots, actual, parse));
+        }
+        eprintln!("F385_R7_TRANSCRIPT {transcript:?}");
+        assert_eq!(transcript.len(), 5);
+    }
+
+    fn f385_related_field_document(
+        kind: crate::StoryKind,
+        text: &str,
+    ) -> crate::Result<(Document, String, super::ComparisonStoryKind)> {
+        use super::*;
+        let mut image = f385_picture_seed(false);
+        let image = Document::from_bytes(&image.to_bytes()?)?;
+        let mut image_bytes = None;
+        crate::document::visit_all_drawings(&image.document.body.content, &mut |d| {
+            if let Some(inline) = &d.inline {
+                image_bytes = image.image_data(&inline.embed_id);
+            }
+        });
+        let mut seed = if kind == crate::StoryKind::TextBox {
+            issue425_anchored_policy_fixture("<w:p><w:r><w:t>Owner.</w:t></w:r></w:p>", false)
+        } else {
+            let mut d = Document::new();
+            d.add_paragraph("Stable main.");
+            d
+        };
+        match kind {
+            crate::StoryKind::Header => seed.set_header("Owner."),
+            crate::StoryKind::Footer => seed.set_footer("Owner."),
+            crate::StoryKind::Footnote => {
+                let location = seed.paragraph_story_location(0)?.unwrap();
+                seed.create_footnote(&location, "Owner.")?;
+            }
+            crate::StoryKind::Endnote => {
+                let location = seed.paragraph_story_location(0)?.unwrap();
+                seed.create_endnote(&location, "Owner.")?;
+            }
+            crate::StoryKind::Comment => {
+                seed.add_comment(
+                    crate::RunRange {
+                        start: crate::RunPosition {
+                            body_index: 0,
+                            run_index: 0,
+                        },
+                        end: crate::RunPosition {
+                            body_index: 0,
+                            run_index: 1,
+                        },
+                    },
+                    "F385",
+                    None,
+                    "Owner.",
+                )?;
+            }
+            crate::StoryKind::TextBox => {}
+            _ => panic!("finite related owner"),
+        }
+        let stories = seed
+            .stories()?
+            .into_iter()
+            .filter(|s| s.kind() == kind)
+            .collect::<Vec<_>>();
+        assert_eq!(stories.len(), 1);
+        seed.add_picture_to_story(
+            &stories[0],
+            image_bytes.as_ref().unwrap(),
+            "owner.png",
+            Length::emu(914400),
+            Length::emu(914400),
+        )?;
+        let bytes = seed.to_bytes()?;
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+        let part = stories[0].part_name().to_owned();
+        let xml = std::str::from_utf8(package.get_part(&part).unwrap()).map_err(utf8_error)?;
+        let tree = crate::revision::XmlTree::parse(xml.as_bytes())?;
+        let drawings = tree
+            .elements
+            .iter()
+            .filter(|e| e.word && e.local == "drawing")
+            .collect::<Vec<_>>();
+        let drawing = drawings.iter().min_by_key(|e| e.end - e.start).unwrap();
+        assert!(
+            !drawings
+                .iter()
+                .any(|e| e.start > drawing.start && e.end < drawing.end)
+        );
+        let parent = publication_parent_at(xml, drawing.start)?;
+        let drawing_xml = source_fragment(&xml[drawing.start..drawing.end], &parent)?;
+        let local = match kind {
+            crate::StoryKind::Footnote => "footnote",
+            crate::StoryKind::Endnote => "endnote",
+            crate::StoryKind::Comment => "comment",
+            crate::StoryKind::TextBox => "txbxContent",
+            crate::StoryKind::Header => "hdr",
+            crate::StoryKind::Footer => "ftr",
+            _ => unreachable!(),
+        };
+        let owners = tree
+            .elements
+            .iter()
+            .filter(|e| {
+                e.word
+                    && e.local == local
+                    && e.open_end <= drawing.start
+                    && e.close_start >= drawing.end
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(owners.len(), 1);
+        let owner = owners[0];
+        let mut note_marker = String::new();
+        for e in &tree.elements {
+            if e.word
+                && matches!(e.local.as_str(), "footnoteRef" | "endnoteRef")
+                && e.start >= owner.open_end
+                && e.end <= owner.close_start
+            {
+                note_marker.push_str(&xml[e.start..e.end]);
+            }
+        }
+        let inner = format!(
+            "<w:p><w:r>{note_marker}<w:t>{text}</w:t></w:r><w:r>{drawing_xml}<w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>"
+        );
+        let replaced = format!(
+            "{}{}{}",
+            &xml[..owner.open_end],
+            inner,
+            &xml[owner.close_start..]
+        );
+        package.set_part(&part, replaced.into_bytes());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output)?;
+        let document = Document::from_bytes(output.get_ref())?;
+        assert!(
+            document
+                .stories()?
+                .iter()
+                .any(|s| s.kind() == kind && s.part_name() == part)
+        );
+        let comparison_kind = match kind {
+            crate::StoryKind::Header => ComparisonStoryKind::Header,
+            crate::StoryKind::Footer => ComparisonStoryKind::Footer,
+            crate::StoryKind::Footnote => ComparisonStoryKind::Footnote,
+            crate::StoryKind::Endnote => ComparisonStoryKind::Endnote,
+            crate::StoryKind::Comment => ComparisonStoryKind::Comment,
+            crate::StoryKind::TextBox => ComparisonStoryKind::TextBox,
+            _ => unreachable!(),
+        };
+        Ok((document, part, comparison_kind))
+    }
+
+    const F385_OTHER_PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60,
+        0x60, 0xf8, 0x0f, 0x00, 0x01, 0x03, 0x01, 0x00, 0x08, 0x89, 0xc2, 0xec, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
+    fn f385_install_opposite_graph(
+        mut document: Document,
+        target_kind: crate::StoryKind,
+        image_id: &str,
+    ) -> crate::Result<(Document, String)> {
+        use super::*;
+
+        let other_kind = if target_kind == crate::StoryKind::Footer {
+            document.set_header("Independent graph.");
+            crate::StoryKind::Header
+        } else {
+            document.set_footer("Independent graph.");
+            crate::StoryKind::Footer
+        };
+        let story = document
+            .stories()?
+            .into_iter()
+            .find(|s| s.kind() == other_kind)
+            .unwrap();
+        document.add_picture_to_story(
+            &story,
+            F385_OTHER_PNG,
+            "other.png",
+            Length::emu(914400),
+            Length::emu(914400),
+        )?;
+        let bytes = document.to_bytes()?;
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+        let owner = story.part_name().to_owned();
+        let rels = package.get_part_rels(&owner).unwrap();
+        let images = rels
+            .items
+            .iter()
+            .filter(|r| r.rel_type == rel_types::IMAGE)
+            .collect::<Vec<_>>();
+        assert_eq!(images.len(), 1);
+        let old_id = images[0].id.clone();
+        if old_id != image_id {
+            assert!(!rels.items.iter().any(|r| r.id == image_id));
+            let raw = std::str::from_utf8(package.get_part(&owner).unwrap()).map_err(utf8_error)?;
+            let old = format!("r:embed=\"{old_id}\"");
+            assert_eq!(raw.matches(&old).count(), 1);
+            let raw = raw.replace(&old, &format!("r:embed=\"{image_id}\""));
+            package.set_part(&owner, raw.into_bytes());
+            package
+                .get_or_create_part_rels(&owner)
+                .items
+                .iter_mut()
+                .find(|r| r.id == old_id)
+                .unwrap()
+                .id = image_id.to_owned();
+        }
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output)?;
+        Ok((Document::from_bytes(output.get_ref())?, owner))
+    }
+
+    #[test]
+    fn drawing_field_graph_changes_preserve_both_destinations() {
+        use super::*;
+        let mut visited = Vec::new();
+        let mut failures = Vec::new();
+        for chart in [false, true] {
+            let actual = (|| -> Result<()> {
+                let make = |value: f64| -> Result<Document> {
+                    let mut seed = fx245_document(value, "Retained graph.");
+                    let bytes = seed.to_bytes()?;
+                    let package = OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+                    let raw = std::str::from_utf8(package.get_part(&seed.doc_part_name).unwrap())
+                        .map_err(utf8_error)?;
+                    let tree = crate::revision::XmlTree::parse(raw.as_bytes())?;
+                    let nodes = tree
+                        .elements
+                        .iter()
+                        .filter(|e| e.word && e.local == "drawing")
+                        .collect::<Vec<_>>();
+                    assert_eq!(nodes.len(), 1);
+                    let d = nodes[0];
+                    let drawing = source_fragment(
+                        &raw[d.start..d.end],
+                        &publication_parent_at(raw, d.start)?,
+                    )?;
+                    f385_replace_body(
+                        seed,
+                        &format!(
+                            "<w:p><w:r><w:t>Stable.</w:t></w:r><w:r>{drawing}<w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>"
+                        ),
+                    )
+                };
+                let mut original = if chart {
+                    make(14.0)?
+                } else {
+                    f385_field_document(true, "begin", "Stable.")?
+                };
+                let old = original.to_bytes()?;
+                let mut edited = if chart {
+                    make(18.0)?
+                } else {
+                    Document::from_bytes(&old)?
+                };
+                let media = if chart {
+                    None
+                } else {
+                    let mut id = None;
+                    crate::document::visit_all_drawings(&edited.document.body.content, &mut |d| {
+                        id = d.anchor.as_ref().map(|v| v.embed_id.clone())
+                    });
+                    let id = id.unwrap();
+                    let old_image = edited.image_data(&id).unwrap();
+                    let replacement = F385_OTHER_PNG.to_vec();
+                    edited.replace_image(&id, &replacement)?;
+                    Some((old_image, replacement))
+                };
+                let new = edited.to_bytes()?;
+                let old_chart = chart.then(|| fx245_chart_and_workbook(&original));
+                let new_chart = chart.then(|| fx245_chart_and_workbook(&edited));
+                let public = original.compare(&edited, "F385-graph", "2026-11-28T00:00:00Z");
+                eprintln!("F385_R6_GRAPH_RESULT chart={chart} result={public:?}");
+                public?;
+                assert!(!original.story_revisions()?.is_empty());
+                let pending = original.to_bytes()?;
+                for accept in [false, true] {
+                    let mut output = Document::from_bytes(&pending)?;
+                    if accept {
+                        output.accept_all()?;
+                    } else {
+                        output.reject_all()?;
+                    }
+                    let mut output = Document::from_bytes(&output.to_bytes()?)?;
+                    assert!(output.story_revisions()?.is_empty());
+                    if chart {
+                        assert_eq!(
+                            fx245_chart_and_workbook(&output),
+                            if accept {
+                                new_chart.as_ref().unwrap().clone()
+                            } else {
+                                old_chart.as_ref().unwrap().clone()
+                            }
+                        );
+                    } else {
+                        let mut id = None;
+                        crate::document::visit_all_drawings(
+                            &output.document.body.content,
+                            &mut |d| id = d.anchor.as_ref().map(|v| v.embed_id.clone()),
+                        );
+                        assert_eq!(
+                            output.image_data(&id.unwrap()).unwrap(),
+                            if accept {
+                                media.as_ref().unwrap().1.clone()
+                            } else {
+                                media.as_ref().unwrap().0.clone()
+                            }
+                        );
+                    }
+                    let baseline = Document::from_bytes(if accept { &new } else { &old })?;
+                    output.compare(&baseline, "F385-graph-repeat", "2026-11-28T00:00:00Z")?;
+                    assert!(output.story_revisions()?.is_empty());
+                    eprintln!("F385_R6_GRAPH_DEST chart={chart} accept={accept}");
+                }
+                Ok(())
+            })();
+            if let Err(error) = actual {
+                failures.push(format!("chart={chart}: {error}"));
+            }
+            visited.push(chart);
+        }
+        eprintln!(
+            "F385_R6_GRAPH_LEDGER {}",
+            serde_json::json!({"visited":visited,"failures":failures})
+        );
+        assert_eq!(visited.len(), 2);
+        assert!(
+            failures.is_empty(),
+            "real changed media/chart graphs: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn related_drawing_fields_use_their_own_graphs() {
+        use super::*;
+        let mut visited = Vec::new();
+        let mut failures = Vec::new();
+        for (kind, ignore_formatting) in [
+            (crate::StoryKind::Header, false),
+            (crate::StoryKind::Footer, false),
+            (crate::StoryKind::Footnote, false),
+            (crate::StoryKind::Endnote, false),
+            (crate::StoryKind::Comment, false),
+            (crate::StoryKind::TextBox, false),
+            (crate::StoryKind::TextBox, true),
+        ] {
+            let options = ComparisonOptions {
+                ignore_formatting,
+                ..Default::default()
+            };
+            let actual = (|| -> Result<()> {
+                let (original, owner, comparison_kind) =
+                    f385_related_field_document(kind, "Before.")?;
+                let (edited, edited_owner, _) = f385_related_field_document(kind, "After.")?;
+                assert_eq!(owner, edited_owner);
+                let image_id = original
+                    .package
+                    .get_part_rels(&owner)
+                    .unwrap()
+                    .items
+                    .iter()
+                    .find(|r| r.rel_type == rel_types::IMAGE)
+                    .unwrap()
+                    .id
+                    .clone();
+                let (mut original, other_owner) =
+                    f385_install_opposite_graph(original, kind, &image_id)?;
+                let (mut edited, edited_other) =
+                    f385_install_opposite_graph(edited, kind, &image_id)?;
+                assert_eq!(other_owner, edited_other);
+                let target = |document: &Document, part: &str| {
+                    let relation = document
+                        .package
+                        .get_part_rels(part)
+                        .unwrap()
+                        .get_by_id(&image_id)
+                        .unwrap();
+                    OpcPackage::resolve_rel_target(part, &relation.target)
+                };
+                assert_ne!(
+                    original
+                        .package
+                        .get_part(&target(&original, &owner))
+                        .unwrap(),
+                    original
+                        .package
+                        .get_part(&target(&original, &other_owner))
+                        .unwrap()
+                );
+                let before = original.to_bytes()?;
+                let edited_before = edited.to_bytes()?;
+                let raw = original.package.get_part(&owner).unwrap();
+                if kind == crate::StoryKind::TextBox {
+                    let tree = crate::revision::XmlTree::parse(raw)?;
+                    assert!(
+                        tree.elements[tree.root].word
+                            && tree.elements[tree.root].local == "document"
+                    );
+                    assert_eq!(
+                        tree.elements
+                            .iter()
+                            .filter(|e| e.word && e.local == "txbxContent")
+                            .count(),
+                        1
+                    );
+                }
+                let input = raw;
+                let text_facts = |document: &Document| -> Result<Vec<String>> {
+                    let part = document.package.get_part(&owner).unwrap();
+                    let xml = std::str::from_utf8(part).map_err(utf8_error)?;
+                    let tree = crate::revision::XmlTree::parse(part)?;
+                    tree.elements
+                        .iter()
+                        .filter(|e| e.word && e.local == "t")
+                        .map(|e| {
+                            assert!(e.children.is_empty());
+                            quick_xml::escape::unescape(&xml[e.open_end..e.close_start])
+                                .map(|text| text.into_owned())
+                                .map_err(|error| Error::Other(error.to_string()))
+                        })
+                        .collect()
+                };
+                let graph_facts = |document: &Document, part: &str| {
+                    let mut facts = document
+                        .package
+                        .get_part_rels(part)
+                        .unwrap()
+                        .items
+                        .iter()
+                        .filter(|r| r.rel_type == rel_types::IMAGE)
+                        .map(|r| {
+                            let target = OpcPackage::resolve_rel_target(part, &r.target);
+                            (
+                                format!("{r:?}"),
+                                document
+                                    .package
+                                    .content_types
+                                    .content_type_for(&target)
+                                    .map(str::to_owned),
+                                document.package.get_part(&target).unwrap().to_vec(),
+                            )
+                        })
+                        .collect::<Vec<_>>();
+                    facts.sort();
+                    facts
+                };
+                let original_text = text_facts(&original)?;
+                let edited_text = text_facts(&edited)?;
+                assert_eq!(
+                    original_text
+                        .iter()
+                        .filter(|t| t.as_str() == "Before.")
+                        .count(),
+                    1
+                );
+                assert_eq!(
+                    edited_text
+                        .iter()
+                        .filter(|t| t.as_str() == "After.")
+                        .count(),
+                    1
+                );
+                assert!(
+                    original_text.iter().any(|t| t == "1") && edited_text.iter().any(|t| t == "1")
+                );
+                assert!(
+                    !original_text.iter().any(|t| t == "After.")
+                        && !edited_text.iter().any(|t| t == "Before.")
+                );
+                let original_graph = graph_facts(&original, &owner);
+                let edited_graph = graph_facts(&edited, &owner);
+                assert!(!original_graph.is_empty() && !edited_graph.is_empty());
+                let opposite_xml = original.package.get_part(&other_owner).unwrap().to_vec();
+                let opposite_graph = graph_facts(&original, &other_owner);
+                assert_eq!(edited.package.get_part(&other_owner).unwrap(), opposite_xml);
+                assert_eq!(graph_facts(&edited, &other_owner), opposite_graph);
+                let signature = normalized_story_part(
+                    &original,
+                    &owner,
+                    input,
+                    comparison_kind,
+                    &options,
+                    None,
+                )?;
+                assert!(!signature.is_empty());
+                let graph_discriminates = if kind == crate::StoryKind::TextBox {
+                    let xml = std::str::from_utf8(input).map_err(utf8_error)?;
+                    let tree = crate::revision::XmlTree::parse(input)?;
+                    let boxes = tree
+                        .elements
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, e)| e.word && e.local == "txbxContent")
+                        .collect::<Vec<_>>();
+                    assert_eq!(boxes.len(), 1);
+                    let (index, textbox) = boxes[0];
+                    let inner = &xml[textbox.open_end..textbox.close_start];
+                    let bindings = tree
+                        .source_scope(index)
+                        .into_iter()
+                        .map(|(prefix, uri)| {
+                            (
+                                if prefix.is_empty() {
+                                    "xmlns".to_owned()
+                                } else {
+                                    format!("xmlns:{prefix}")
+                                },
+                                uri,
+                            )
+                        })
+                        .collect::<Vec<_>>();
+                    let model = story_document(inner, &bindings)?;
+                    // This is the actual recursive source/graph guard used by
+                    // GuardProjection::host, not content-only Field alignment.
+                    let correct =
+                        guard_source_body(&model, inner, &bindings, &original, &owner, &options)?;
+                    assert!(!correct.is_empty());
+                    let wrong = guard_source_body(
+                        &model,
+                        inner,
+                        &bindings,
+                        &original,
+                        &other_owner,
+                        &options,
+                    );
+                    let different = match &wrong {
+                        Err(_) => true,
+                        Ok(values) => values != &correct,
+                    };
+                    eprintln!(
+                        "F385_R3_TEXTBOX_GRAPH ignore_formatting={ignore_formatting} actual_inner_guard={correct:?} actual_other_owner_guard={wrong:?}"
+                    );
+                    different
+                } else {
+                    let wrong = normalized_story_part(
+                        &original,
+                        &other_owner,
+                        input,
+                        comparison_kind,
+                        &options,
+                        None,
+                    );
+                    match &wrong {
+                        Err(_) => true,
+                        Ok(values) => values != &signature,
+                    }
+                };
+                assert!(
+                    graph_discriminates,
+                    "the actual owning guard must distinguish the same textual id in opposite graphs"
+                );
+                let public = original.compare_with_options(
+                    &edited,
+                    "F385-related",
+                    "2026-11-28T00:00:00Z",
+                    &options,
+                );
+                eprintln!(
+                    "F385_R3_CASE {}",
+                    serde_json::json!({"kind":format!("{kind:?}"),"ignore_formatting":ignore_formatting,"owner":owner,"signature":signature,"graph_discriminates":graph_discriminates,"public":format!("{public:?}")})
+                );
+                assert_eq!(edited.to_bytes()?, edited_before);
+                if public.is_err() {
+                    assert_eq!(original.to_bytes()?, before);
+                }
+                public?;
+                assert!(!original.story_revisions()?.is_empty());
+                let pending = original.to_bytes()?;
+                for accept in [false, true] {
+                    let mut output = Document::from_bytes(&pending)?;
+                    if accept {
+                        output.accept_all()?;
+                    } else {
+                        output.reject_all()?;
+                    }
+                    let mut output = Document::from_bytes(&output.to_bytes()?)?;
+                    assert!(output.story_revisions()?.is_empty());
+                    assert_eq!(
+                        text_facts(&output)?,
+                        if accept { &edited_text } else { &original_text }.clone()
+                    );
+                    assert_eq!(
+                        graph_facts(&output, &owner),
+                        if accept {
+                            &edited_graph
+                        } else {
+                            &original_graph
+                        }
+                        .clone()
+                    );
+                    assert_eq!(output.package.get_part(&other_owner).unwrap(), opposite_xml);
+                    assert_eq!(graph_facts(&output, &other_owner), opposite_graph);
+                    eprintln!(
+                        "F385_R3_LITERAL kind={kind:?} ignore_formatting={ignore_formatting} accept={accept} actual_owner_text={:?} owner_media_relationships_exact=true opposite_xml_graph_exact=true",
+                        text_facts(&output)?
+                    );
+                    let baseline =
+                        Document::from_bytes(if accept { &edited_before } else { &before })?;
+                    output.compare_with_options(
+                        &baseline,
+                        "F385-related-repeat",
+                        "2026-11-28T00:00:00Z",
+                        &options,
+                    )?;
+                    assert!(output.story_revisions()?.is_empty());
+                    eprintln!(
+                        "F385_R3_DEST kind={kind:?} ignore_formatting={ignore_formatting} accept={accept}"
+                    );
+                }
+                Ok(())
+            })();
+            if let Err(error) = actual {
+                failures.push(format!(
+                    "{kind:?}/ignore_formatting={ignore_formatting}: {error}"
+                ));
+            }
+            visited.push(format!("{kind:?}/ignore_formatting={ignore_formatting}"));
+        }
+        eprintln!(
+            "F385_R3_LEDGER {}",
+            serde_json::json!({"visited":visited,"failures":failures})
+        );
+        assert_eq!(visited.len(), 7);
+        assert!(
+            failures.is_empty(),
+            "actual related source/graph consumers: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn source_property_projection_follows_derived_owner_paths() {
+        use super::*;
+        let mut visited = Vec::new();
+        for reversed in [false, true] {
+            let mut seed = f385_picture_seed(false);
+            let bytes = seed.to_bytes().unwrap();
+            let package = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+            let xml = std::str::from_utf8(package.get_part(&seed.doc_part_name).unwrap()).unwrap();
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+            let drawings = tree
+                .elements
+                .iter()
+                .filter(|e| e.word && e.local == "drawing")
+                .collect::<Vec<_>>();
+            assert_eq!(drawings.len(), 1);
+            let d = drawings[0];
+            let drawing = source_fragment(
+                &xml[d.start..d.end],
+                &publication_parent_at(xml, d.start).unwrap(),
+            )
+            .unwrap();
+            let marker = |name: &str| {
+                format!(
+                    "<w:p xmlns:x='urn:F385-property'><w:pPr x:owner='{name}'/><w:r><w:t>Same.</w:t></w:r></w:p>"
+                )
+            };
+            let table = format!(
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='1440'/></w:tblGrid><w:tr><w:tc><w:tcPr/>{}<w:p><w:r>{drawing}</w:r></w:p></w:tc></w:tr></w:tbl>",
+                marker("TABLE_KEEP")
+            );
+            let control = format!(
+                "<w:sdt><w:sdtPr/><w:sdtContent>{}</w:sdtContent></w:sdt>",
+                marker("CONTROL_KEEP")
+            );
+            let body = format!(
+                "{}{}{}<w:p><w:r><w:t>Same.</w:t></w:r></w:p>",
+                marker("BODY_KEEP"),
+                if reversed { &control } else { &table },
+                if reversed { &table } else { &control }
+            );
+            let mut document = f385_replace_body(seed, &body).unwrap();
+            let before = document.to_bytes().unwrap();
+            let raw =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let (range, bindings) = main_body_source(raw.as_bytes()).unwrap();
+            let source = &raw[range];
+            let mut expected_source = source.to_owned();
+            for name in ["BODY_KEEP", "TABLE_KEEP", "CONTROL_KEEP"] {
+                expected_source =
+                    expected_source.replace(&format!("<w:pPr x:owner='{name}'/>"), "");
+            }
+            for ignore_formatting in [false, true] {
+                let options = ComparisonOptions {
+                    ignore_formatting,
+                    ..Default::default()
+                };
+                let mut analysis = document.document.clone();
+                normalize_drawing_relationships(&mut analysis, &document, &document.doc_part_name)
+                    .unwrap();
+                let output = project_source_body(
+                    &document.document,
+                    &analysis,
+                    source,
+                    &bindings,
+                    &options,
+                    SourceBodyProjection::Postcondition {
+                        ordinary_part: false,
+                    },
+                )
+                .unwrap();
+                let mut expected = story_document(&expected_source, &bindings).unwrap();
+                normalize_drawing_relationships(&mut expected, &document, &document.doc_part_name)
+                    .unwrap();
+                assert_eq!(
+                    &output[..output.len() - 1],
+                    postcondition_body(&expected, &options)
+                );
+                let identity = &output.last().unwrap().0;
+                assert!(identity.starts_with("empty-property-source:"));
+                let positions = ["BODY_KEEP", "TABLE_KEEP", "CONTROL_KEEP"]
+                    .map(|name| identity.find(name).unwrap());
+                assert!(positions[0] < positions[1] && positions[0] < positions[2]);
+                assert_eq!(
+                    positions[1] < positions[2],
+                    !reversed,
+                    "same-count owners must retain real property traversal order"
+                );
+                eprintln!(
+                    "F385_R4_PROPERTY {}",
+                    serde_json::json!({"reversed":reversed,"ignore_formatting":ignore_formatting,"source_property_identity":identity,"output_items":output.len()})
+                );
+                visited.push((reversed, ignore_formatting));
+            }
+            assert_eq!(document.to_bytes().unwrap(), before);
+        }
+        for ignore_fields in [false, true] {
+            let mut original = f385_field_document(false, "begin", "Stable.").unwrap();
+            let mut edited = f385_field_document(false, "begin", "Stable.").unwrap();
+            let input_bytes = edited.to_bytes().unwrap();
+            let mut package = OpcPackage::from_reader(std::io::Cursor::new(&input_bytes)).unwrap();
+            let owner = edited.doc_part_name.clone();
+            let raw = std::str::from_utf8(package.get_part(&owner).unwrap()).unwrap();
+            assert_eq!(raw.matches("<w:t>1</w:t>").count(), 1);
+            let changed = raw.replace("<w:t>1</w:t>", "<w:t>2</w:t>");
+            assert_ne!(changed, raw);
+            package.set_part(&owner, changed.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let edited = Document::from_bytes(bytes.get_ref()).unwrap();
+            let final_source =
+                std::str::from_utf8(edited.package.get_part(&owner).unwrap()).unwrap();
+            assert_eq!(final_source.matches("<w:t>2</w:t>").count(), 1);
+            assert_eq!(final_source.matches("<w:t>1</w:t>").count(), 0);
+            let fields = |document: &Document| {
+                let mut result = Vec::new();
+                crate::document::visit_body_paragraphs(
+                    &document.document.body.content,
+                    false,
+                    &mut |p| {
+                        for run in &p.runs {
+                            for content in &run.content {
+                                if let RunContent::Field(field) = content {
+                                    result.push((
+                                        field.instruction.raw.clone(),
+                                        field.cached_result.clone(),
+                                        field.form(),
+                                    ));
+                                }
+                            }
+                        }
+                    },
+                );
+                result
+            };
+            let before_fields = fields(&original);
+            let edited_fields = fields(&edited);
+            assert_eq!(before_fields.len(), 1);
+            assert_eq!(edited_fields.len(), 1);
+            assert_eq!(before_fields[0].0, edited_fields[0].0);
+            assert_eq!(before_fields[0].0.trim(), "PAGE");
+            assert_eq!(before_fields[0].1, "1");
+            assert_eq!(edited_fields[0].1, "2");
+            assert_eq!(before_fields[0].2, rdocx_oxml::text::FieldForm::Complex);
+            assert_eq!(edited_fields[0].2, rdocx_oxml::text::FieldForm::Complex);
+            eprintln!(
+                "F385_R4_FIELD_PREMISE ignore_fields={ignore_fields} original={before_fields:?} edited={edited_fields:?} physical_source_cache=2"
+            );
+            let options = ComparisonOptions {
+                ignore_fields,
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            };
+            original
+                .compare_with_options(&edited, "F385-ignore", "2026-11-28T00:00:00Z", &options)
+                .unwrap();
+            let count = original.story_revisions().unwrap().len();
+            assert_eq!(count == 0, ignore_fields);
+            eprintln!("F385_R4_IGNORE_FIELDS flag={ignore_fields} revisions={count}");
+        }
+        for ignore_whitespace in [false, true] {
+            let mut original = f385_field_document(false, "begin", "Stable words").unwrap();
+            let edited = f385_field_document(false, "begin", "Stable  words").unwrap();
+            let options = ComparisonOptions {
+                ignore_whitespace,
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            };
+            original
+                .compare_with_options(&edited, "F385-whitespace", "2026-11-28T00:00:00Z", &options)
+                .unwrap();
+            assert_eq!(
+                original.story_revisions().unwrap().is_empty(),
+                ignore_whitespace
+            );
+            eprintln!("F385_R4_WHITESPACE ignore={ignore_whitespace}");
+        }
+        let (mut original, _, _) =
+            f385_related_field_document(crate::StoryKind::Header, "Before.").unwrap();
+        let (mut edited, _, _) =
+            f385_related_field_document(crate::StoryKind::Header, "After.").unwrap();
+        let before = original.to_bytes().unwrap();
+        let edited_before = edited.to_bytes().unwrap();
+        original
+            .compare_with_options(
+                &edited,
+                "F385-story-ignore",
+                "2026-11-28T00:00:00Z",
+                &ComparisonOptions {
+                    ignored_stories: vec![ComparisonStoryKind::Header],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(original.story_revisions().unwrap().is_empty());
+        assert_eq!(original.to_bytes().unwrap(), before);
+        assert_eq!(edited.to_bytes().unwrap(), edited_before);
+        eprintln!(
+            "F385_R4_IGNORED_HEADER actual_compare=Ok no_revisions=true source_unchanged=true"
+        );
+        for (ignore_formatting, ignored) in
+            [(false, false), (false, true), (true, false), (true, true)]
+        {
+            let (mut original, owner, _) =
+                f385_related_field_document(crate::StoryKind::TextBox, "Before.").unwrap();
+            let (mut edited, edited_owner, _) =
+                f385_related_field_document(crate::StoryKind::TextBox, "After.").unwrap();
+            assert_eq!(owner, edited_owner);
+            let before = original.to_bytes().unwrap();
+            let edited_before = edited.to_bytes().unwrap();
+            assert!(
+                std::str::from_utf8(original.package.get_part(&owner).unwrap())
+                    .unwrap()
+                    .contains("Before.")
+            );
+            assert!(
+                std::str::from_utf8(edited.package.get_part(&owner).unwrap())
+                    .unwrap()
+                    .contains("After.")
+            );
+            let options = ComparisonOptions {
+                ignore_formatting,
+                ignored_stories: if ignored {
+                    vec![ComparisonStoryKind::TextBox]
+                } else {
+                    Vec::new()
+                },
+                ..Default::default()
+            };
+            original
+                .compare_with_options(
+                    &edited,
+                    "F385-textbox-ignore",
+                    "2026-11-28T00:00:00Z",
+                    &options,
+                )
+                .unwrap();
+            let count = original.story_revisions().unwrap().len();
+            assert_eq!(count == 0, ignored);
+            assert_eq!(edited.to_bytes().unwrap(), edited_before);
+            if ignored {
+                assert_eq!(original.to_bytes().unwrap(), before);
+            }
+            eprintln!(
+                "F385_R4_IGNORED_TEXTBOX ignore_formatting={ignore_formatting} ignored={ignored} revisions={count} edited_custody=true"
+            );
+        }
+        assert_eq!(visited.len(), 4);
+    }
+
+    #[test]
+    fn drawing_field_guard_preserves_checked_failure_order() {
+        use super::*;
+        let mut document = f385_field_document(false, "begin", "Stable.").unwrap();
+        let before = document.to_bytes().unwrap();
+        let raw = std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+            .unwrap();
+        let (range, bindings) = main_body_source(raw.as_bytes()).unwrap();
+        let body = &raw[range];
+        let spans = story_content_spans(body, &bindings).unwrap();
+        let mut faithful = SourceSnapshots::default();
+        faithful
+            .body(
+                &document.document,
+                (body, &spans, &bindings),
+                &HeldRevisions::default(),
+            )
+            .unwrap();
+        let wrong = body.replace(" PAGE ", " DATE ");
+        assert_ne!(wrong, body);
+        let wrong_spans = story_content_spans(&wrong, &bindings).unwrap();
+        let mut first = SourceSnapshots::default();
+        let expected = first
+            .body(
+                &document.document,
+                (&wrong, &wrong_spans, &bindings),
+                &HeldRevisions::default(),
+            )
+            .unwrap_err()
+            .to_string();
+        let mut analysis = document.document.clone();
+        normalize_drawing_relationships(&mut analysis, &document, &document.doc_part_name).unwrap();
+        for ignore_fields in [false, true] {
+            let options = ComparisonOptions {
+                ignore_fields,
+                ..Default::default()
+            };
+            let second = project_source_body(
+                &document.document,
+                &analysis,
+                &wrong,
+                &bindings,
+                &options,
+                SourceBodyProjection::Postcondition {
+                    ordinary_part: false,
+                },
+            )
+            .unwrap_err()
+            .to_string();
+            let guard = guard_source_body(
+                &document.document,
+                &wrong,
+                &bindings,
+                &document,
+                &document.doc_part_name,
+                &options,
+            )
+            .unwrap_err()
+            .to_string();
+            assert_eq!(second, expected);
+            assert_eq!(guard, expected);
+            eprintln!(
+                "F385_R5_SOURCE {}",
+                serde_json::json!({"ignore_fields":ignore_fields,"faithful_first":"actual Ok","wrong_source_first":expected,"actual_second_consumer":second,"guard_first_error":guard,"private_contradictory_source_negative":true})
+            );
+        }
+        let mut bad_graph = Document::from_bytes(&before).unwrap();
+        let owner = bad_graph.doc_part_name.clone();
+        let edge = bad_graph
+            .package
+            .get_or_create_part_rels(&owner)
+            .items
+            .iter_mut()
+            .find(|r| r.rel_type == rel_types::IMAGE)
+            .unwrap();
+        edge.rel_type = rel_types::CHART.to_owned();
+        edge.target_mode = Some("External".to_owned());
+        edge.target = "https://example.invalid/f385-chart.xml".to_owned();
+        assert_eq!(edge.rel_type, rel_types::CHART);
+        assert_eq!(edge.target_mode.as_deref(), Some("External"));
+        assert!(!crate::document::relationship_is_internal(edge));
+        let mut first = SourceSnapshots::default();
+        first
+            .body(
+                &bad_graph.document,
+                (body, &spans, &bindings),
+                &HeldRevisions::default(),
+            )
+            .unwrap();
+        eprintln!(
+            "F385_R5_GRAPH_PREMISE actual_external_chart=true faithful_first=Ok private_error_input=true"
+        );
+        let mut graph_analysis = bad_graph.document.clone();
+        let graph_error = normalize_drawing_relationships(&mut graph_analysis, &bad_graph, &owner)
+            .unwrap_err()
+            .to_string();
+        let observed = guard_source_body(
+            &bad_graph.document,
+            body,
+            &bindings,
+            &bad_graph,
+            &owner,
+            &ComparisonOptions::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            observed, graph_error,
+            "normalization keeps its actual stage after faithful first read"
+        );
+        let earlier = guard_source_body(
+            &bad_graph.document,
+            &wrong,
+            &bindings,
+            &bad_graph,
+            &owner,
+            &ComparisonOptions::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            earlier, expected,
+            "source failure remains before competing graph normalization failure"
+        );
+        eprintln!(
+            "F385_R5_ORDER {}",
+            serde_json::json!({"source_error":earlier,"later_graph_error":graph_error,"no_public_admission_claim_for_contradictory_private_graph":true})
+        );
+        let malformed = body.replace("</w:p>", "</w:r>");
+        assert!(
+            project_source_body(
+                &document.document,
+                &analysis,
+                &malformed,
+                &bindings,
+                &ComparisonOptions::default(),
+                SourceBodyProjection::Alignment
+            )
+            .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let mut seed = f385_field_document(true, "begin", "Alias.").unwrap();
+        let owner = seed.doc_part_name.clone();
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let raw = std::str::from_utf8(package.get_part(&owner).unwrap()).unwrap();
+        let xml = raw.replace("xmlns:w=", "xmlns:z=").replace("w:", "z:");
+        assert_ne!(xml, raw);
+        package.set_part(&owner, xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut aliased = Document::from_bytes(bytes.get_ref()).unwrap();
+        let raw = std::str::from_utf8(aliased.package.get_part(&owner).unwrap()).unwrap();
+        assert!(raw.contains("<z:document") && raw.contains("<z:fldChar"));
+        let bytes = aliased.to_bytes().unwrap();
+        let raw = std::str::from_utf8(aliased.package.get_part(&owner).unwrap()).unwrap();
+        let (range, bindings) = main_body_source(raw.as_bytes()).unwrap();
+        guard_source_body(
+            &aliased.document,
+            &raw[range],
+            &bindings,
+            &aliased,
+            &owner,
+            &ComparisonOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(aliased.to_bytes().unwrap(), bytes);
+        eprintln!("F385_R5_ALIAS normal_read=true actual_guard=Ok source_unchanged=true");
+    }
+
+    #[test]
+    fn projected_textbox_identity_uses_actual_rooted_granular_origin() {
+        use super::*;
+        let options = ComparisonOptions {
+            ignore_formatting: true,
+            ..Default::default()
+        };
+        let (original, owner, _) =
+            f385_related_field_document(crate::StoryKind::TextBox, "Before.").unwrap();
+        let (edited, edited_owner, _) =
+            f385_related_field_document(crate::StoryKind::TextBox, "After.").unwrap();
+        assert_eq!(owner, edited_owner);
+        let owned_image = |document: &Document, part: &str| {
+            let rows = document
+                .package
+                .get_part_rels(part)
+                .unwrap()
+                .items
+                .iter()
+                .filter(|row| row.rel_type == rel_types::IMAGE)
+                .collect::<Vec<_>>();
+            let [row] = rows.as_slice() else {
+                panic!("one actual owner image relationship")
+            };
+            assert!(crate::document::relationship_is_internal(row));
+            let target = OpcPackage::resolve_rel_target(part, &row.target);
+            assert!(document.package.get_part(&target).is_some());
+            row.id.clone()
+        };
+        let image_id = owned_image(&original, &owner);
+        let edited_image_id = owned_image(&edited, &edited_owner);
+        let (mut original, opposite_owner) =
+            f385_install_opposite_graph(original, crate::StoryKind::TextBox, &image_id).unwrap();
+        let (mut edited, edited_opposite_owner) =
+            f385_install_opposite_graph(edited, crate::StoryKind::TextBox, &edited_image_id)
+                .unwrap();
+        assert_eq!(opposite_owner, edited_opposite_owner);
+        let edited_bytes = edited.to_bytes().unwrap();
+        original
+            .compare_with_options(
+                &edited,
+                "F385-projected-input",
+                "2026-11-28T00:00:00Z",
+                &options,
+            )
+            .unwrap();
+        assert!(!original.story_revisions().unwrap().is_empty());
+        let pending = original.to_bytes().unwrap();
+        let mut accepted = Document::from_bytes(&pending).unwrap();
+        accepted.accept_all().unwrap();
+        let accepted_bytes = accepted.to_bytes().unwrap();
+        let mut left = Document::from_bytes(&accepted_bytes).unwrap();
+        let mut right = Document::from_bytes(&edited_bytes).unwrap();
+        remap_equivalent_story_relationships(&left, &mut right, &[], &[]).unwrap();
+        let left_part = left.package.get_part(&owner).unwrap();
+        let right_part = right.package.get_part(&owner).unwrap();
+        let (a, ab) = main_body_source(left_part).unwrap();
+        let (b, bb) = main_body_source(right_part).unwrap();
+        let ax = std::str::from_utf8(&left_part[a]).unwrap();
+        let bx = std::str::from_utf8(&right_part[b]).unwrap();
+        let asp = story_content_spans(ax, &ab).unwrap();
+        let bsp = story_content_spans(bx, &bb).unwrap();
+        let am = story_document(ax, &ab).unwrap();
+        let bm = story_document(bx, &bb).unwrap();
+        let physical_runs = |xml: &str, bindings: &NamespaceBindings| {
+            let actual_word = bindings
+                .iter()
+                .filter(|(name, _)| name == "xmlns:w")
+                .collect::<Vec<_>>();
+            let [(_, uri)] = actual_word.as_slice() else {
+                panic!("one actual Word binding")
+            };
+            assert_eq!(uri.as_str(), W_NS);
+            let (wrapped, offset) = story_wrapper(xml, bindings).unwrap();
+            let end = offset.checked_add(xml.len()).unwrap();
+            assert_eq!(wrapped.get(offset..end), Some(xml.as_bytes()));
+            let tree = crate::revision::XmlTree::parse(&wrapped).unwrap();
+            let containers = tree
+                .elements
+                .iter()
+                .filter(|e| e.word && e.local == "txbxContent")
+                .collect::<Vec<_>>();
+            let [container] = containers.as_slice() else {
+                panic!("one actual Word text-box content")
+            };
+            assert!(container.start >= offset && container.end <= end);
+            assert_eq!(
+                &wrapped[container.start..container.end],
+                &xml.as_bytes()[container.start - offset..container.end - offset]
+            );
+            let [paragraph_index] = container.children.as_slice() else {
+                panic!("one actual inner paragraph")
+            };
+            let paragraph = &tree.elements[*paragraph_index];
+            assert!(paragraph.word && paragraph.local == "p");
+            paragraph
+                .children
+                .iter()
+                .map(|&i| {
+                    let run = &tree.elements[i];
+                    assert!(run.word && run.local == "r");
+                    run.children
+                        .iter()
+                        .map(|&child| tree.elements[child].local.clone())
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        let before_shapes = [physical_runs(ax, &ab), physical_runs(bx, &bb)];
+        eprintln!(
+            "F385_PROJECTED_INPUT actual_shapes={before_shapes:?} public_accept_resolved=true"
+        );
+        assert_eq!([before_shapes[0].len(), before_shapes[1].len()], [7, 6]);
+        let mut frame = SourceSnapshots {
+            input_role: 0,
+            ..Default::default()
+        };
+        frame
+            .body(&am, (ax, &asp, &ab), &HeldRevisions::default())
+            .unwrap();
+        frame.input_role = 1;
+        frame
+            .body(&bm, (bx, &bsp, &bb), &HeldRevisions::default())
+            .unwrap();
+        frame.textbox_identity = main_textbox_identity_context(
+            &frame,
+            [&am, &bm],
+            [(ax, &asp, &ab), (bx, &bsp, &bb)],
+            [&left, &right],
+        );
+        let BodyContent::Paragraph(ap) = am.body.content[0].as_ref() else {
+            panic!("actual main root")
+        };
+        let BodyContent::Paragraph(bp) = bm.body.content[0].as_ref() else {
+            panic!("actual main root")
+        };
+        let ar = &ap.runs[0];
+        let br = &bp.runs[0];
+        let au = attributed_run_units(&ap.runs, &options);
+        let bu = attributed_run_units(&bp.runs, &options);
+        assert_eq!([au.len(), bu.len()], [1, 1]);
+        assert_eq!([au[0].owner, bu[0].owner], [0, 0]);
+        assert!(!au[0].ignored && !bu[0].ignored);
+        let mut araw = Vec::new();
+        let mut atyp = Vec::new();
+        let mut braw = Vec::new();
+        let mut btyp = Vec::new();
+        let passed_a = merge_unit_runs(&au, &[0], &ap.runs, &mut araw, &mut atyp, false)
+            .unwrap()
+            .unwrap();
+        let passed_b = merge_unit_runs(&bu, &[0], &bp.runs, &mut braw, &mut btyp, false)
+            .unwrap()
+            .unwrap();
+        assert_eq!(&passed_a, ar);
+        assert_eq!(&passed_b, br);
+        assert_ne!(std::ptr::from_ref(&passed_a), std::ptr::from_ref(ar));
+        assert_ne!(std::ptr::from_ref(&passed_b), std::ptr::from_ref(br));
+        assert_eq!((araw.clone(), atyp.clone()), complete_run_selection(ar));
+        assert_eq!((braw.clone(), btyp.clone()), complete_run_selection(br));
+        let source_a = frame
+            .runs
+            .get(&(std::ptr::from_ref(ar) as usize))
+            .unwrap()
+            .clone();
+        let source_b = frame
+            .runs
+            .get(&(std::ptr::from_ref(br) as usize))
+            .unwrap()
+            .clone();
+        let original_models = format!("{am:?}/{bm:?}");
+        let parts = [left_part.to_vec(), right_part.to_vec()];
+        let mut metadata = Metadata {
+            author: "F385-post",
+            timestamp: "2026-11-28T00:00:00Z",
+            options: &options,
+            ids: IdAllocator::new(HashSet::new()),
+            existing_revisions: false,
+            source_frames: vec![frame],
+            projected_textbox_noop: false,
+            leaf_capture: false,
+            paired_field_story: None,
+            leaf_publications: Vec::new(),
+            field_conversions: Vec::new(),
+        };
+        let origins = Some([(ap.as_ref(), ar), (bp.as_ref(), br)]);
+        let selections = [
+            (araw.as_slice(), atyp.as_slice()),
+            (braw.as_slice(), btyp.as_slice()),
+        ];
+        assert_eq!(
+            whole_main_textbox_origin(ap, &au, &[0], &passed_a, &araw, &atyp),
+            Some(0)
+        );
+        assert_eq!(
+            whole_main_textbox_origin(bp, &bu, &[0], &passed_b, &braw, &btyp),
+            Some(0)
+        );
+        let mut handoff_negatives = 0;
+        for kind in [
+            "partial",
+            "scalar",
+            "repeated",
+            "generated",
+            "multiorigin",
+            "dropped-unit",
+            "ignored",
+            "foreign-owner",
+            "clone-mismatch",
+        ] {
+            let mut units = au.clone();
+            let mut indices = vec![0];
+            let mut passed = passed_a.clone();
+            let raw = araw.clone();
+            let mut typed = atyp.clone();
+            match kind {
+                "partial" => typed.clear(),
+                "scalar" => {
+                    typed[0].as_mut().unwrap().scalars = Some((0, 1));
+                    units[0].typed_sources = typed.clone();
+                }
+                "repeated" => indices.push(0),
+                "generated" => {
+                    typed[0] = None;
+                    units[0].typed_sources = typed.clone();
+                }
+                "multiorigin" => {
+                    let mut other = units[0].clone();
+                    other.owner = 1;
+                    units.push(other);
+                    indices.push(1);
+                }
+                "dropped-unit" => units.push(units[0].clone()),
+                "ignored" => units[0].ignored = true,
+                "foreign-owner" => units[0].owner = 1,
+                "clone-mismatch" => passed.extra_xml.push(b"<private-contradiction/>".to_vec()),
+                _ => unreachable!(),
+            }
+            assert!(
+                whole_main_textbox_origin(ap, &units, &indices, &passed, &raw, &typed).is_none(),
+                "actual caller handoff decision {kind}"
+            );
+            handoff_negatives += 1;
+            eprintln!(
+                "F385_PROJECTED_HANDOFF_NEGATIVE kind={kind} same_product_predicate=true private_units=true declined=true"
+            );
+        }
+        let wrong_paragraph = ap.as_ref().clone();
+        let wrong_owner =
+            whole_main_textbox_origin(&wrong_paragraph, &au, &[0], &passed_a, &araw, &atyp)
+                .unwrap();
+        // Value/selection correspondence does not itself mint current-root identity.
+        assert!(
+            current_main_projected_textbox_pair(
+                [&passed_a, &passed_b],
+                Some([
+                    (&wrong_paragraph, &wrong_paragraph.runs[wrong_owner]),
+                    (bp.as_ref(), br)
+                ]),
+                [&source_a, &source_b],
+                selections,
+                &metadata
+            )
+            .is_none()
+        );
+        eprintln!(
+            "F385_PROJECTED_HANDOFF_WRONG_BORROW actual_value_selection=true actual_current_root=false declined=true private=true"
+        );
+        let candidate = current_main_projected_textbox_pair(
+            [&passed_a, &passed_b],
+            origins,
+            [&source_a, &source_b],
+            selections,
+            &metadata,
+        );
+        assert!(candidate.is_some(), "actual rooted whole-clone pair");
+        let mut negatives = 0;
+        for kind in [
+            "no-origin",
+            "wrong-borrow",
+            "swapped",
+            "partial",
+            "generated",
+            "scalar",
+            "repeated",
+            "clone-mismatch",
+            "preprojected",
+            "foreign-source",
+            "leaf",
+            "old-frame",
+            "role7",
+            "ambiguous",
+            "graph",
+        ] {
+            let mut sa = source_a.clone();
+            let mut sb = source_b.clone();
+            let mut clone_b = passed_b.clone();
+            let mut sel = btyp.clone();
+            let mut origin = origins;
+            match kind {
+                "no-origin" => origin = None,
+                "wrong-borrow" => origin = Some([(ap.as_ref(), &passed_a), (bp.as_ref(), br)]),
+                "swapped" => origin = Some([(bp.as_ref(), br), (ap.as_ref(), ar)]),
+                "partial" => sel.clear(),
+                "generated" => sel[0] = None,
+                "scalar" => sel[0].as_mut().unwrap().scalars = Some((0, 1)),
+                "repeated" => sel.push(sel[0]),
+                "clone-mismatch" => clone_b.extra_xml.push(b"<not-source/>".to_vec()),
+                "preprojected" => {
+                    sb.projected_typed_slots.insert(0);
+                }
+                "foreign-source" => sa.owner = 0,
+                "leaf" => metadata.leaf_capture = true,
+                "old-frame" => metadata.source_frames.push(SourceSnapshots::default()),
+                "role7" => {
+                    metadata.source_frames[0].owner_paths.insert(
+                        std::ptr::from_ref(ap.as_ref()) as usize,
+                        vec![(0, 0), (7, 0)],
+                    );
+                }
+                "ambiguous" => {
+                    metadata.source_frames[0]
+                        .ambiguous_paragraphs
+                        .insert(std::ptr::from_ref(ap.as_ref()) as usize);
+                }
+                "graph" => metadata.source_frames[0]
+                    .textbox_identity
+                    .as_mut()
+                    .unwrap()
+                    .image_ids
+                    .clear(),
+                _ => unreachable!(),
+            }
+            let actual = current_main_projected_textbox_pair(
+                [&passed_a, &clone_b],
+                origin,
+                [&sa, &sb],
+                [
+                    (araw.as_slice(), atyp.as_slice()),
+                    (braw.as_slice(), sel.as_slice()),
+                ],
+                &metadata,
+            );
+            assert!(actual.is_none(), "private origin negative={kind}");
+            if kind == "old-frame" {
+                metadata.source_frames.pop();
+            }
+            metadata.leaf_capture = false;
+            if kind == "role7" {
+                metadata.source_frames[0]
+                    .owner_paths
+                    .insert(std::ptr::from_ref(ap.as_ref()) as usize, vec![(0, 0)]);
+            }
+            if kind == "ambiguous" {
+                metadata.source_frames[0]
+                    .ambiguous_paragraphs
+                    .remove(&(std::ptr::from_ref(ap.as_ref()) as usize));
+            }
+            if kind == "graph" {
+                metadata.source_frames[0].textbox_identity = main_textbox_identity_context(
+                    &metadata.source_frames[0],
+                    [&am, &bm],
+                    [(ax, &asp, &ab), (bx, &bsp, &bb)],
+                    [&left, &right],
+                );
+            }
+            negatives += 1;
+            eprintln!("F385_PROJECTED_ORIGIN_NEGATIVE kind={kind} private=true declined=true");
+        }
+        let mut diagnostics = Vec::new();
+        // Actual rooted attributed caller supplies its own checked origin transport.
+        let ids_before = metadata.ids.used.clone();
+        let actual = compare_granular_paragraph(
+            ap,
+            bp,
+            metadata.paragraph_source(ap).map(str::to_owned).as_deref(),
+            "body/paragraph[0]",
+            &mut metadata,
+            &mut diagnostics,
+        )
+        .unwrap();
+        assert!(
+            metadata.projected_textbox_noop,
+            "real attributed path reached new or existing actual no-op"
+        );
+        assert_eq!(metadata.ids.used, ids_before);
+        assert_eq!(actual, metadata.paragraph_source(ap).unwrap());
+        eprintln!(
+            "F385_PROJECTED_GRANULAR actual_origin_transport=true no_revision_ids=true exact_original_paragraph=true"
+        );
+        // A second independent test operation derives real projected operands for
+        // finite optional-proof negatives; it never supplies a fake projected flag.
+        metadata.projected_textbox_noop = false;
+        let mut inserted = passed_b.clone();
+        inserted.properties = passed_a.properties.clone();
+        let mut projected_source = source_b.clone();
+        assert!(
+            project_paired_textboxes(
+                &mut inserted,
+                &passed_a,
+                &source_a,
+                &mut projected_source,
+                selections,
+                "body/paragraph[0]",
+                &mut metadata,
+                &mut diagnostics
+            )
+            .unwrap()
+        );
+        let parent = source_a.parent.clone();
+        let original_xml = publish_run_source(
+            &passed_a,
+            &passed_a,
+            paragraph_owned_run_xml(&passed_a).unwrap(),
+            Some(&source_a),
+            None,
+            None,
+            Some(selections[0]),
+            &parent,
+            &metadata,
+        )
+        .unwrap();
+        let inserted_xml = publish_run_source(
+            &passed_a,
+            &inserted,
+            paragraph_owned_run_xml(&inserted).unwrap(),
+            Some(&source_a),
+            Some(&projected_source),
+            None,
+            Some(selections[1]),
+            &parent,
+            &metadata,
+        )
+        .unwrap();
+        assert_eq!(
+            [
+                physical_runs(&original_xml, &source_a.parent).len(),
+                physical_runs(&inserted_xml, &projected_source.parent).len()
+            ],
+            [7, 7]
+        );
+        let proof = |runs: [&CT_R; 2], sources: [Option<&RunSource>; 2], pubs: [&str; 2]| {
+            projected_main_textbox_publications_equal(
+                runs, origins, candidate, sources, pubs, &parent, &metadata,
+            )
+        };
+        assert!(proof(
+            [&passed_a, &inserted],
+            [Some(&source_a), Some(&projected_source)],
+            [&original_xml, &inserted_xml]
+        ));
+        let nested_id = projected_main_textbox_model(&inserted)
+            .unwrap()
+            .inline
+            .doc_pr_id;
+        let nested_before = format!("id=\"{nested_id}\" name=\"Picture\"");
+        let nested_after = format!(
+            "id=\"{}\" name=\"Picture\"",
+            nested_id.checked_add(100).unwrap()
+        );
+        let mut physical_negatives = 0;
+        for (kind, before, after) in [
+            ("nested-id", nested_before.as_str(), nested_after.as_str()),
+            ("layout", "cx=\"1270000\"", "cx=\"1270001\""),
+            ("text", "<w:t>After.</w:t>", "<w:t>Other.</w:t>"),
+            ("cache", "<w:t>1</w:t>", "<w:t>2</w:t>"),
+            (
+                "instruction",
+                "> PAGE </w:instrText>",
+                "> DATE </w:instrText>",
+            ),
+            ("opaque", "name=\"Box\"", "name=\"Box\" keep=\"literal\""),
+            ("quote", "name=\"Box\"", "name='Box'"),
+            ("namespace", "<w:r>", "<w:r xmlns:q='urn:extra'>"),
+            ("foreign-id", "<wp:docPr id=", "<wp:docPr wp:id="),
+        ] {
+            assert!(
+                inserted_xml.contains(before),
+                "actual output partner {kind}"
+            );
+            let changed = inserted_xml.replacen(before, after, 1);
+            let mut private = projected_source.clone();
+            private.raw = changed.clone();
+            private.scoped = source_fragment(&changed, &private.parent).unwrap();
+            // Keep actual selected slot accounting tied to this private XML.
+            let tree = crate::revision::XmlTree::parse(private.scoped.as_bytes()).unwrap();
+            let drawing = tree
+                .elements
+                .iter()
+                .find(|e| e.word && e.local == "drawing")
+                .unwrap();
+            private.typed_slots[0] = Some(drawing.start..drawing.end);
+            assert!(
+                !proof(
+                    [&passed_a, &inserted],
+                    [Some(&source_a), Some(&private)],
+                    [&original_xml, &changed]
+                ),
+                "private projected partner {kind}"
+            );
+            physical_negatives += 1;
+            eprintln!(
+                "F385_PROJECTED_OUTPUT_NEGATIVE kind={kind} private_projected_xml=true original_positive=true declined=true"
+            );
+        }
+        let mut bad_model = inserted.clone();
+        let RunContent::Drawing(d) = &mut bad_model.content[0] else {
+            unreachable!()
+        };
+        d.anchor.as_mut().unwrap().extent_cx = rdocx_oxml::units::Emu(7);
+        assert!(!proof(
+            [&passed_a, &bad_model],
+            [Some(&source_a), Some(&projected_source)],
+            [&original_xml, &inserted_xml]
+        ));
+        let mut context_negatives = 0;
+        for target in ["destination", "left", "right"] {
+            for kind in [
+                "duplicate",
+                "default",
+                "sensitive-reference",
+                "sensitive-tab",
+                "sensitive-cr",
+                "sensitive-lf",
+                "unequal-unused",
+            ] {
+                let mut destination = parent.clone();
+                let mut left_context = source_a.clone();
+                let mut right_context = projected_source.clone();
+                let chosen = match target {
+                    "destination" => &mut destination,
+                    "left" => &mut left_context.parent,
+                    _ => &mut right_context.parent,
+                };
+                match kind {
+                    "duplicate" => chosen.push(chosen[0].clone()),
+                    "default" => {
+                        chosen.push(("xmlns".to_owned(), "urn:private-default".to_owned()))
+                    }
+                    "sensitive-reference" => {
+                        chosen.push(("xmlns:unused".to_owned(), "urn:x&amp;y".to_owned()))
+                    }
+                    "sensitive-tab" => {
+                        chosen.push(("xmlns:unused".to_owned(), "urn:x\ty".to_owned()))
+                    }
+                    "sensitive-cr" => {
+                        chosen.push(("xmlns:unused".to_owned(), "urn:x\ry".to_owned()))
+                    }
+                    "sensitive-lf" => {
+                        chosen.push(("xmlns:unused".to_owned(), "urn:x\ny".to_owned()))
+                    }
+                    "unequal-unused" => {
+                        chosen.push(("xmlns:unused".to_owned(), "urn:private-unused".to_owned()))
+                    }
+                    _ => unreachable!(),
+                }
+                // Keep same-frame parent authority matched for these explicit private
+                // context contradictions, rather than failing a stale-source check.
+                let key = if target == "left" {
+                    source_a.owner
+                } else {
+                    projected_source.owner
+                };
+                let old_parent = metadata.source_frames[0]
+                    .runs
+                    .get(&key)
+                    .unwrap()
+                    .parent
+                    .clone();
+                if target == "left" {
+                    metadata.source_frames[0].runs.get_mut(&key).unwrap().parent =
+                        left_context.parent.clone();
+                }
+                if target == "right" {
+                    metadata.source_frames[0].runs.get_mut(&key).unwrap().parent =
+                        right_context.parent.clone();
+                }
+                assert!(
+                    !projected_main_textbox_publications_equal(
+                        [&passed_a, &inserted],
+                        origins,
+                        candidate,
+                        [Some(&left_context), Some(&right_context)],
+                        [&original_xml, &inserted_xml],
+                        &destination,
+                        &metadata
+                    ),
+                    "complete parent target={target} kind={kind}"
+                );
+                metadata.source_frames[0].runs.get_mut(&key).unwrap().parent = old_parent;
+                context_negatives += 1;
+                eprintln!(
+                    "F385_PROJECTED_CONTEXT_NEGATIVE target={target} kind={kind} private=true same_frame_parent_matched=true output_bytes_unchanged=true complete_context_guard_declined=true"
+                );
+            }
+        }
+        assert!(projected_main_textbox_publications_equal(
+            [&passed_a, &inserted],
+            origins,
+            candidate,
+            [Some(&source_a), Some(&projected_source)],
+            [&original_xml, &inserted_xml],
+            &parent,
+            &metadata
+        ));
+        assert_eq!(format!("{am:?}/{bm:?}"), original_models);
+        assert_eq!(left.package.get_part(&owner).unwrap(), parts[0].as_slice());
+        assert_eq!(right.package.get_part(&owner).unwrap(), parts[1].as_slice());
+        drop(metadata);
+        // Genuine public mixed7/6 caller is required, in addition to private proof controls.
+        let left_before = left.to_bytes().unwrap();
+        let right_before = right.to_bytes().unwrap();
+        left.compare_with_options(&right, "F385-post-repeat", "2026-11-28T00:00:00Z", &options)
+            .unwrap();
+        assert!(left.story_revisions().unwrap().is_empty());
+        assert_eq!(left.to_bytes().unwrap(), left_before);
+        assert_eq!(right.to_bytes().unwrap(), right_before);
+        let mut actual_partners = 0;
+        for (kind, before, after) in [
+            ("text", "<w:t>After.</w:t>", "<w:t>Different.</w:t>"),
+            ("cache", "<w:t>1</w:t>", "<w:t>2</w:t>"),
+            (
+                "instruction",
+                "> PAGE </w:instrText>",
+                "> DATE </w:instrText>",
+            ),
+            ("layout", "cx=\"1270000\"", "cx=\"1270001\""),
+            ("opaque", "name=\"Box\"", "name=\"Box\" keep=\"literal\""),
+        ] {
+            let mut package = OpcPackage::from_reader(std::io::Cursor::new(&edited_bytes)).unwrap();
+            let raw = std::str::from_utf8(package.get_part(&owner).unwrap()).unwrap();
+            assert!(raw.contains(before), "actual changed input {kind}");
+            let changed = raw.replacen(before, after, 1);
+            package.set_part(&owner, changed.into_bytes());
+            let mut out = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut out).unwrap();
+            let mut receiver = Document::from_bytes(&accepted_bytes).unwrap();
+            let mut changed_input = Document::from_bytes(out.get_ref()).unwrap();
+            let before = receiver.to_bytes().unwrap();
+            let changed_before = changed_input.to_bytes().unwrap();
+            let result = receiver.compare_with_options(
+                &changed_input,
+                "F385-real-changed-projector",
+                "2026-11-28T00:00:00Z",
+                &options,
+            );
+            let revisions = if result.is_ok() {
+                Some(receiver.story_revisions().unwrap().len())
+            } else {
+                None
+            };
+            if result.is_ok() {
+                assert!(revisions.unwrap() > 0, "real change not suppressed: {kind}");
+            } else {
+                assert_eq!(receiver.to_bytes().unwrap(), before);
+            }
+            assert_eq!(changed_input.to_bytes().unwrap(), changed_before);
+            eprintln!(
+                "F385_PROJECTED_REAL_PARTNER kind={kind} normal_read=true actual_result={result:?} revisions={revisions:?} receiver_error_atomicity=true input_custody=true"
+            );
+            actual_partners += 1;
+        }
+        eprintln!(
+            "F385_PROJECTED_LEDGER initial_shapes=7/6 produced_shapes=7/7 origin_negatives={negatives} handoff_negatives={handoff_negatives} context_negatives={context_negatives} output_negatives={physical_negatives} actual_changed_partners={actual_partners} actual_granular=true actual_public=true exact_original=true"
+        );
+    }
+
+    #[test]
+    fn textbox_identity_noop_requires_current_source_model_and_graph() {
+        use super::*;
+        fn fixture(base: &[u8], owner: &str, values: [u32; 2], change: &str) -> Document {
+            let mut package = OpcPackage::from_reader(std::io::Cursor::new(base)).unwrap();
+            let source = std::str::from_utf8(package.get_part(owner).unwrap()).unwrap();
+            let tree = crate::revision::XmlTree::parse(source.as_bytes()).unwrap();
+            let nodes = tree
+                .elements
+                .iter()
+                .filter(|e| e.local == "docPr" && source[e.start..].starts_with("<wp:docPr"))
+                .collect::<Vec<_>>();
+            assert_eq!(nodes.len(), 2);
+            let mut xml = source.to_owned();
+            for (node, value) in nodes.iter().zip(values).rev() {
+                let (_, start, end) = crate::field::attribute_source_span(
+                    &source.as_bytes()[node.start..node.open_end],
+                    b"id",
+                )
+                .unwrap();
+                xml.replace_range(node.start + start..node.start + end, &value.to_string());
+            }
+            let replacement = match change {
+                "text" => Some(("<w:t>After.</w:t>", "<w:t>Changed.</w:t>")),
+                "cache" => Some(("<w:t>1</w:t>", "<w:t>2</w:t>")),
+                "instruction" => Some(("> PAGE </w:instrText>", "> DATE </w:instrText>")),
+                "flags" => Some((
+                    "w:fldCharType='begin'",
+                    "w:fldCharType='begin' w:dirty='true'",
+                )),
+                "outer-layout" => Some(("<wp:extent cx=\"1270000\"", "<wp:extent cx=\"1270001\"")),
+                "inner-layout" => Some(("<wp:extent cx=\"914400\"", "<wp:extent cx=\"914401\"")),
+                "format" => Some((
+                    "<w:r><w:t>After.</w:t>",
+                    "<w:r><w:rPr><w:b/></w:rPr><w:t>After.</w:t>",
+                )),
+                "opaque-attribute" => {
+                    Some(("<w:p>", "<w:p x:keep='literal' xmlns:x='urn:f385-opaque'>"))
+                }
+                "opaque-child" => Some(("<w:p>", "<w:p><x:keep xmlns:x='urn:f385-opaque'/>")),
+                "entity" => Some(("<w:t>After.</w:t>", "<w:t>After&#46;</w:t>")),
+                "quote" => Some(("w:fldCharType='begin'", "w:fldCharType=\"begin\"")),
+                "namespace" => Some(("<w:p>", "<w:p xmlns:q='urn:f385-different-frame'>")),
+                _ => None,
+            };
+            if let Some((before, after)) = replacement {
+                assert!(xml.contains(before), "{change}");
+                xml = xml.replacen(before, after, 1);
+            }
+            if change == "field-form" {
+                let before = "<w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/>";
+                assert!(xml.contains(before));
+                xml = xml.replace(
+                    before,
+                    "</w:r><w:fldSimple w:instr='PAGE'><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r>",
+                );
+            }
+            package.set_part(owner, xml.into_bytes());
+            let mut output = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut output).unwrap();
+            Document::from_bytes(output.get_ref()).unwrap()
+        }
+        let (mut seed, owner, _) =
+            f385_related_field_document(crate::StoryKind::TextBox, "After.").unwrap();
+        let base = seed.to_bytes().unwrap();
+        let mut transcript = Vec::new();
+        let cases = [
+            "identity",
+            "text",
+            "cache",
+            "instruction",
+            "flags",
+            "field-form",
+            "outer-layout",
+            "inner-layout",
+            "format",
+            "opaque-attribute",
+            "opaque-child",
+            "entity",
+            "quote",
+            "namespace",
+            "media",
+            "content-type",
+            "missing-type",
+            "missing-media",
+            "external",
+            "duplicate-relationship",
+            "unknown-relationship",
+            "missing-context",
+            "missing-frame",
+            "older-frame-only",
+            "swapped-side",
+            "repeated-root",
+            "foreign-run-owner",
+            "held-owner",
+            "result-role7",
+            "result-origin",
+            "ambiguous-owner",
+            "shared-root",
+            "projected-slot",
+            "stale-source",
+            "foreign-supplied-source",
+            "duplicate-frame-binding",
+            "default-frame-binding",
+            "escaped-frame-binding",
+            "unbound-frame",
+            "leaf-capture",
+            "duplicate-docPr-attribute",
+            "duplicate-docPr-value",
+            "foreign-docPr",
+            "qualified-docPr-id",
+            "malformed-source",
+        ];
+        for ignore_formatting in [false, true] {
+            for case in cases {
+                let left = fixture(&base, &owner, [41, 42], "identity");
+                let mut right = fixture(&base, &owner, [71, 72], case);
+                // These actual private graph contradictions are negative-only.
+                // No claim is made that they are successful public comparison inputs.
+                if matches!(
+                    case,
+                    "media"
+                        | "content-type"
+                        | "missing-type"
+                        | "missing-media"
+                        | "external"
+                        | "duplicate-relationship"
+                        | "unknown-relationship"
+                ) {
+                    let id = right
+                        .package
+                        .get_part_rels(&owner)
+                        .unwrap()
+                        .items
+                        .iter()
+                        .find(|r| r.rel_type == rel_types::IMAGE)
+                        .unwrap()
+                        .id
+                        .clone();
+                    let relation = right
+                        .package
+                        .get_part_rels(&owner)
+                        .unwrap()
+                        .get_by_id(&id)
+                        .unwrap()
+                        .clone();
+                    let target = OpcPackage::resolve_rel_target(&owner, &relation.target);
+                    match case {
+                        "media" => right.package.set_part(&target, F385_OTHER_PNG.to_vec()),
+                        "content-type" => right
+                            .package
+                            .content_types
+                            .add_override(&target, "image/jpeg"),
+                        "missing-type" => {
+                            right.package.content_types.overrides.remove(&target);
+                            right.package.content_types.defaults.remove("png");
+                        }
+                        "missing-media" => {
+                            right.package.remove_part(&target);
+                        }
+                        "external" => {
+                            right
+                                .package
+                                .get_or_create_part_rels(&owner)
+                                .items
+                                .iter_mut()
+                                .find(|r| r.id == id)
+                                .unwrap()
+                                .target_mode = Some("External".to_owned())
+                        }
+                        "duplicate-relationship" => right
+                            .package
+                            .get_or_create_part_rels(&owner)
+                            .items
+                            .push(relation),
+                        "unknown-relationship" => {
+                            right
+                                .package
+                                .get_or_create_part_rels(&owner)
+                                .items
+                                .iter_mut()
+                                .find(|r| r.id == id)
+                                .unwrap()
+                                .rel_type = "urn:f385:unknown".to_owned()
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                // The valid unchanged pair takes the real post-remap production path.
+                // Broken graphs above remain explicit negative facts, never repaired into proof.
+                if !matches!(
+                    case,
+                    "missing-type"
+                        | "missing-media"
+                        | "external"
+                        | "duplicate-relationship"
+                        | "unknown-relationship"
+                ) {
+                    let _ =
+                        remap_equivalent_story_relationships(&left, &mut right, &[], &[]).unwrap();
+                }
+                let options = ComparisonOptions {
+                    ignore_formatting,
+                    ..Default::default()
+                };
+                let part0 = left.package.get_part(&owner).unwrap();
+                let part1 = right.package.get_part(&owner).unwrap();
+                let (range0, bindings0) = main_body_source(part0).unwrap();
+                let (range1, bindings1) = main_body_source(part1).unwrap();
+                let body0 = std::str::from_utf8(&part0[range0]).unwrap();
+                let body1 = std::str::from_utf8(&part1[range1]).unwrap();
+                let spans0 = story_content_spans(body0, &bindings0).unwrap();
+                let spans1 = story_content_spans(body1, &bindings1).unwrap();
+                let model0 = story_document(body0, &bindings0).unwrap();
+                let model1 = story_document(body1, &bindings1).unwrap();
+                let mut frame = SourceSnapshots {
+                    input_role: 0,
+                    ..Default::default()
+                };
+                frame
+                    .body(
+                        &model0,
+                        (body0, &spans0, &bindings0),
+                        &HeldRevisions::default(),
+                    )
+                    .unwrap();
+                frame.input_role = 1;
+                frame
+                    .body(
+                        &model1,
+                        (body1, &spans1, &bindings1),
+                        &HeldRevisions::default(),
+                    )
+                    .unwrap();
+                frame.textbox_identity = main_textbox_identity_context(
+                    &frame,
+                    [&model0, &model1],
+                    [(body0, &spans0, &bindings0), (body1, &spans1, &bindings1)],
+                    [&left, &right],
+                );
+                let BodyContent::Paragraph(original) = model0.body.content[0].as_ref() else {
+                    panic!("actual outer paragraph")
+                };
+                let BodyContent::Paragraph(edited) = model1.body.content[0].as_ref() else {
+                    panic!("actual outer paragraph")
+                };
+                if case == "identity" {
+                    for paragraph in [original.as_ref(), edited.as_ref()] {
+                        let RunContent::Drawing(drawing) = &paragraph.runs[0].content[0] else {
+                            panic!("actual anchored host")
+                        };
+                        let body = drawing
+                            .anchor
+                            .as_ref()
+                            .unwrap()
+                            .shape
+                            .as_ref()
+                            .unwrap()
+                            .text_body
+                            .as_ref()
+                            .unwrap();
+                        let BodyContent::Paragraph(inner) = body.content[0].as_ref() else {
+                            panic!("actual text-box paragraph")
+                        };
+                        let RunContent::Field(field) = &inner.runs[2].content[0] else {
+                            panic!("actual parsed PAGE Field")
+                        };
+                        assert!(field.is_complex());
+                        assert_eq!(field.instruction.name, "PAGE");
+                        assert_eq!(field.cached_result, "1");
+                        assert!(field.cached_result_runs().is_none());
+                        let [cache] = field.cached_result_physical_runs().unwrap() else {
+                            panic!("one actual physical cached run")
+                        };
+                        let [RunContent::Text(text)] = cache.content.as_slice() else {
+                            panic!("plain physical PAGE result")
+                        };
+                        assert_eq!(text.text, "1");
+                    }
+                    eprintln!(
+                        "F385_TEXTBOX_NOOP_PAGE_PREMISE ignore_formatting={ignore_formatting} complex=true rich_cache=None physical_cache=Some_one_plain_run cache=1 both_sides=true"
+                    );
+                }
+                if case == "identity" {
+                    let actual_run = &original.runs[0];
+                    let run_key = std::ptr::from_ref(actual_run) as usize;
+                    let record = frame.runs.get(&run_key).unwrap();
+                    let scope = actual_root_bindings(&record.raw, &record.parent).unwrap();
+                    assert!(textbox_identity_run_namespaces(actual_run, &scope).is_some());
+                    for partner in [
+                        "malformed",
+                        "nonnamespace",
+                        "duplicate",
+                        "mismatch",
+                        "flag",
+                        "position",
+                        "default",
+                        "reference",
+                    ] {
+                        let mut private = actual_run.clone();
+                        assert_eq!(private.extra_xml.len(), 1);
+                        private.extra_xml[0] = match partner {
+                            "malformed" => b"<rdocxRootAttributes".to_vec(),
+                            "nonnamespace" => b"<rdocxRootAttributes keep='literal'/>".to_vec(),
+                            "duplicate" => {
+                                format!("<rdocxRootAttributes xmlns:w='{W_NS}' xmlns:w='{W_NS}'/>")
+                                    .into_bytes()
+                            }
+                            "mismatch" => b"<rdocxRootAttributes xmlns:w='urn:wrong'/>".to_vec(),
+                            "default" => {
+                                format!("<rdocxRootAttributes xmlns='{W_NS}'/>").into_bytes()
+                            }
+                            "reference" => b"<rdocxRootAttributes xmlns:w='urn:x&amp;y'/>".to_vec(),
+                            _ => private.extra_xml[0].clone(),
+                        };
+                        if partner == "flag" {
+                            private.extra_xml_positions[0] = 0;
+                        }
+                        if partner == "position" {
+                            CT_R::set_raw_child_position(&mut private.extra_xml_positions[0], 1);
+                        }
+                        assert!(
+                            textbox_identity_run_namespaces(&private, &scope).is_none(),
+                            "carrier partner={partner}"
+                        );
+                        assert_eq!(original.runs[0], *actual_run);
+                        eprintln!(
+                            "F385_TEXTBOX_CARRIER_GUARD ignore_formatting={ignore_formatting} partner={partner} actual_run_positive=true private_carrier_negative=true declined=true original_unchanged=true"
+                        );
+                    }
+                }
+                let key = std::ptr::from_ref(original.as_ref()) as usize;
+                let run = std::ptr::from_ref(&original.runs[0]) as usize;
+                let publication = frame.paragraphs.get(&key).unwrap().clone();
+                let mut supplied = publication.clone();
+                // Contradictory current-frame controls are private declines only.
+                match case {
+                    "missing-context" => frame.textbox_identity = None,
+                    "swapped-side" => frame.textbox_identity.as_mut().unwrap().roots.swap(0, 1),
+                    "repeated-root" => {
+                        let row = frame.textbox_identity.as_ref().unwrap().roots[0][0];
+                        frame.textbox_identity.as_mut().unwrap().roots[0].push(row);
+                    }
+                    "foreign-run-owner" => frame.runs.get_mut(&run).unwrap().owner = 0,
+                    "held-owner" => {
+                        frame.roots.remove(&key);
+                    }
+                    "result-role7" => {
+                        frame.owner_paths.insert(key, vec![(0, 0), (7, 0)]);
+                    }
+                    "result-origin" => {
+                        frame.result_origins.insert(key, (0..1, 0));
+                    }
+                    "ambiguous-owner" => {
+                        frame.ambiguous_paragraphs.insert(key);
+                    }
+                    "shared-root" => {
+                        frame.shared_root_runs.insert(run);
+                    }
+                    "projected-slot" => {
+                        frame
+                            .runs
+                            .get_mut(&run)
+                            .unwrap()
+                            .projected_typed_slots
+                            .insert(0);
+                    }
+                    "stale-source" => {
+                        frame.paragraphs.get_mut(&key).unwrap().push(' ');
+                    }
+                    "foreign-supplied-source" => supplied.push(' '),
+                    "duplicate-frame-binding" => {
+                        let row = frame.roots.get(&key).unwrap().1[0].clone();
+                        frame.roots.get_mut(&key).unwrap().1.push(row);
+                    }
+                    "default-frame-binding" => frame
+                        .roots
+                        .get_mut(&key)
+                        .unwrap()
+                        .1
+                        .push(("xmlns".to_owned(), "urn:default".to_owned())),
+                    "escaped-frame-binding" => frame
+                        .roots
+                        .get_mut(&key)
+                        .unwrap()
+                        .1
+                        .push(("xmlns:x".to_owned(), "urn:x&amp;y".to_owned())),
+                    "unbound-frame" => {
+                        frame
+                            .roots
+                            .get_mut(&key)
+                            .unwrap()
+                            .1
+                            .retain(|(name, _)| name != "xmlns:w");
+                    }
+                    _ => {}
+                }
+                let model_before = format!("{model0:?}/{model1:?}");
+                let parts_before = [part0.to_vec(), part1.to_vec()];
+                let mut metadata = Metadata {
+                    author: "F385-proof",
+                    timestamp: "2026-11-28T00:00:00Z",
+                    options: &options,
+                    ids: IdAllocator::new(HashSet::new()),
+                    existing_revisions: false,
+                    source_frames: vec![frame],
+                    projected_textbox_noop: false,
+                    leaf_capture: case == "leaf-capture",
+                    paired_field_story: None,
+                    leaf_publications: Vec::new(),
+                    field_conversions: Vec::new(),
+                };
+                if case == "missing-frame" {
+                    metadata.source_frames.clear();
+                }
+                if case == "older-frame-only" {
+                    metadata.source_frames.push(SourceSnapshots::default());
+                }
+                let before_ids = metadata.ids.used.clone();
+                let actual = source_qualified_textbox_identity_noop(
+                    original,
+                    edited,
+                    Some(&supplied),
+                    &metadata,
+                );
+                let physical_negative = matches!(
+                    case,
+                    "duplicate-docPr-attribute"
+                        | "duplicate-docPr-value"
+                        | "foreign-docPr"
+                        | "qualified-docPr-id"
+                        | "malformed-source"
+                );
+                if case == "identity" {
+                    let frame = metadata.source_frames.last().unwrap();
+                    eprintln!(
+                        "F385_TEXTBOX_PROOF_DIAGNOSTIC nonacceptance=true actual_noop_some={} context_some={} context_root_counts={:?} context_image_ids={:?} analysis_equal={}",
+                        actual.is_some(),
+                        frame.textbox_identity.is_some(),
+                        frame
+                            .textbox_identity
+                            .as_ref()
+                            .map(|c| [c.roots[0].len(), c.roots[1].len()]),
+                        frame.textbox_identity.as_ref().map(|c| &c.image_ids),
+                        textbox_identity_analysis(original) == textbox_identity_analysis(edited)
+                    );
+                    for (side, paragraph) in
+                        [original.as_ref(), edited.as_ref()].into_iter().enumerate()
+                    {
+                        let key = std::ptr::from_ref(paragraph) as usize;
+                        let owner = std::ptr::from_ref(&paragraph.runs[0]) as usize;
+                        let root = frame.roots.get(&key);
+                        let captured = frame.paragraphs.get(&key);
+                        let record = frame.runs.get(&owner);
+                        let ranges = captured.and_then(|s| textbox_identity_ranges(paragraph, s));
+                        let closure_equal = root.zip(captured).map(|((raw, bindings), capture)| {
+                            source_fragment(raw, bindings).ok().as_ref() == Some(capture)
+                        });
+                        let raw_equal =
+                            ranges
+                                .as_ref()
+                                .zip(record)
+                                .zip(captured)
+                                .map(|((r, run), capture)| {
+                                    capture.get(r.run.clone()) == Some(run.raw.as_str())
+                                });
+                        let scoped_equal =
+                            ranges
+                                .as_ref()
+                                .zip(record)
+                                .zip(captured)
+                                .map(|((r, run), capture)| {
+                                    source_child(capture, r.run.clone()).ok().as_deref()
+                                        == Some(run.scoped.as_str())
+                                });
+                        let parent_equal =
+                            ranges
+                                .as_ref()
+                                .zip(record)
+                                .zip(captured)
+                                .map(|((r, run), capture)| {
+                                    publication_parent_at(capture, r.run.start)
+                                        .ok()
+                                        .map(|p| p.into_iter().collect::<BTreeMap<_, _>>())
+                                        == Some(
+                                            run.parent.iter().cloned().collect::<BTreeMap<_, _>>(),
+                                        )
+                                });
+                        let expected_typed = ranges.as_ref().zip(record).and_then(|(r, run)| {
+                            let added = element_opening(&run.scoped)
+                                .ok()?
+                                .0
+                                .checked_sub(element_opening(&run.raw).ok()?.0)?;
+                            Some(
+                                r.drawing
+                                    .start
+                                    .checked_sub(r.run.start)?
+                                    .checked_add(added)?
+                                    ..r.drawing.end.checked_sub(r.run.start)?.checked_add(added)?,
+                            )
+                        });
+                        eprintln!(
+                            "F385_TEXTBOX_PROOF_SIDE nonacceptance=true side={side} model_some={} root_some={} captured_some={} ranges_some={} owner_path={:?} ambiguous={} result_origin={} result_ancestors={:?} unproved={} root_bindings={:?} closure_equal={closure_equal:?} run_owner={:?} expected_owner={owner} shared_root={} projected_raw={:?} projected_typed={:?} raw_slots={:?} typed_slots={:?} expected_typed={expected_typed:?} raw_equal={raw_equal:?} scoped_equal={scoped_equal:?} parent_equal={parent_equal:?} paragraph_extra={:?} run_extra={:?} run_extra_positions={:?}",
+                            textbox_identity_model(paragraph).is_some(),
+                            root.is_some(),
+                            captured.is_some(),
+                            ranges.is_some(),
+                            frame.owner_paths.get(&key),
+                            frame.ambiguous_paragraphs.contains(&key),
+                            frame.result_origins.contains_key(&key),
+                            frame.result_ancestors.get(&key),
+                            frame.unproved_result_owners.contains(&key),
+                            root.map(|(_, b)| b),
+                            record.map(|r| r.owner),
+                            frame.shared_root_runs.contains(&owner),
+                            record.map(|r| &r.projected_raw_slots),
+                            record.map(|r| &r.projected_typed_slots),
+                            record.map(|r| &r.raw_slots),
+                            record.map(|r| &r.typed_slots),
+                            paragraph.extra_xml,
+                            paragraph.runs[0].extra_xml,
+                            paragraph.runs[0].extra_xml_positions
+                        );
+                    }
+                }
+                if case == "identity" || physical_negative {
+                    // Physical negative partners below use this actual normally captured
+                    // positive frame unchanged, rather than an unrelated stale capture.
+                    assert_eq!(
+                        actual.as_deref(),
+                        Some(publication.as_str()),
+                        "positive counterpart case={case} fmt={ignore_formatting}"
+                    );
+                } else {
+                    assert!(actual.is_none(), "case={case} fmt={ignore_formatting}");
+                }
+                assert_eq!(metadata.ids.used, before_ids);
+                assert_eq!(format!("{model0:?}/{model1:?}"), model_before);
+                assert_eq!(
+                    left.package.get_part(&owner).unwrap(),
+                    parts_before[0].as_slice()
+                );
+                assert_eq!(
+                    right.package.get_part(&owner).unwrap(),
+                    parts_before[1].as_slice()
+                );
+                if matches!(
+                    case,
+                    "duplicate-docPr-attribute"
+                        | "duplicate-docPr-value"
+                        | "foreign-docPr"
+                        | "qualified-docPr-id"
+                        | "malformed-source"
+                ) {
+                    // The original source is a positive physical qualifier counterpart.
+                    // Only the independent mutated XML below is a private negative: it
+                    // does not pretend to be a newly admitted model/Source pair.
+                    assert!(
+                        textbox_identity_ranges(original, &publication).is_some(),
+                        "actual physical positive counterpart case={case}"
+                    );
+                    let bad = match case {
+                        "duplicate-docPr-attribute" => publication.replacen(
+                            "<wp:docPr id=\"41\"",
+                            "<wp:docPr id=\"41\" id=\"41\"",
+                            1,
+                        ),
+                        "duplicate-docPr-value" => {
+                            publication.replacen("<wp:docPr id=\"42\"", "<wp:docPr id=\"41\"", 1)
+                        }
+                        "foreign-docPr" => publication
+                            .replace("<wp:docPr", "<foreign:docPr xmlns:foreign='urn:foreign'"),
+                        "qualified-docPr-id" => {
+                            publication.replacen("<wp:docPr id=", "<wp:docPr wp:id=", 1)
+                        }
+                        _ => format!("{}<", publication),
+                    };
+                    assert_ne!(bad, publication);
+                    assert!(
+                        textbox_identity_ranges(original, &bad).is_none(),
+                        "physical guard case={case}"
+                    );
+                    eprintln!(
+                        "F385_TEXTBOX_PHYSICAL_GUARD case={case} actual_source_positive=true distinct_mutation=true private_xml_negative=true qualifier_declined=true no_frame_or_source_grant=true"
+                    );
+                }
+                if matches!(
+                    case,
+                    "text"
+                        | "cache"
+                        | "instruction"
+                        | "flags"
+                        | "field-form"
+                        | "outer-layout"
+                        | "inner-layout"
+                        | "format"
+                        | "opaque-attribute"
+                        | "opaque-child"
+                        | "entity"
+                        | "quote"
+                        | "namespace"
+                ) {
+                    let mut diagnostics = Vec::new();
+                    let actual_publisher = compare_paragraph(
+                        original,
+                        edited,
+                        Some(&publication),
+                        "F385-declined-partner",
+                        &mut metadata,
+                        &mut diagnostics,
+                    );
+                    eprintln!(
+                        "F385_TEXTBOX_NOOP_OLD_PUBLISHER case={case} ignore_formatting={ignore_formatting} actual_first_result={:?} ids={:?} diagnostics={diagnostics:?} no_new_semantic_domain_claim=true",
+                        actual_publisher
+                            .as_ref()
+                            .map(String::len)
+                            .map_err(|error| error.to_string()),
+                        metadata.ids.used
+                    );
+                    assert_eq!(
+                        left.package.get_part(&owner).unwrap(),
+                        parts_before[0].as_slice()
+                    );
+                    assert_eq!(
+                        right.package.get_part(&owner).unwrap(),
+                        parts_before[1].as_slice()
+                    );
+                }
+                eprintln!(
+                    "F385_TEXTBOX_NOOP_CASE case={case} ignore_formatting={ignore_formatting} exact_source_retained={} noop_allocator_unchanged=true original_models_and_parts_unchanged=true private_negative={}",
+                    actual.is_some(),
+                    !matches!(
+                        case,
+                        "identity"
+                            | "text"
+                            | "cache"
+                            | "instruction"
+                            | "flags"
+                            | "field-form"
+                            | "outer-layout"
+                            | "inner-layout"
+                            | "format"
+                            | "opaque-attribute"
+                            | "opaque-child"
+                            | "entity"
+                            | "quote"
+                            | "namespace"
+                    )
+                );
+                transcript.push((ignore_formatting, case));
+            }
+        }
+        assert_eq!(transcript.len(), 2 * cases.len());
+        // Actual public outcomes use independent fresh input objects, not the
+        // private proof metadata or a derived expected revision count.
+        for ignore_formatting in [false, true] {
+            let mut left = fixture(&base, &owner, [41, 42], "identity");
+            let mut right = fixture(&base, &owner, [71, 72], "identity");
+            let before = left.to_bytes().unwrap();
+            let right_before = right.to_bytes().unwrap();
+            left.compare_with_options(
+                &right,
+                "F385-ID-only",
+                "2026-11-28T00:00:00Z",
+                &ComparisonOptions {
+                    ignore_formatting,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert!(left.story_revisions().unwrap().is_empty());
+            assert_eq!(left.to_bytes().unwrap(), before);
+            assert_eq!(right.to_bytes().unwrap(), right_before);
+            eprintln!(
+                "F385_TEXTBOX_NOOP_PUBLIC ignore_formatting={ignore_formatting} revisions=0 exact_original_and_edited_bytes=true"
+            );
+        }
+        eprintln!(
+            "F385_TEXTBOX_NOOP_LEDGER attempted={} completed={} public_positives=2",
+            2 * cases.len(),
+            transcript.len()
+        );
+    }
+
+    #[test]
+    fn drawing_field_guard_keeps_source_model_for_both_reads() {
+        use super::*;
+        let png: &[u8] = &[
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
+            0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92,
+            0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+        let drawing_facts = |model: &CT_Document| {
+            let mut facts = Vec::new();
+            crate::document::visit_all_drawings(&model.body.content, &mut |drawing| {
+                if let Some(inline) = &drawing.inline {
+                    facts.push((false, inline.doc_pr_id, inline.embed_id.clone()));
+                }
+                if let Some(anchor) = &drawing.anchor {
+                    facts.push((true, anchor.doc_pr_id, anchor.embed_id.clone()));
+                }
+            });
+            facts
+        };
+        let full_body_span = |xml: &str, inner: &Range<usize>| -> Result<Range<usize>> {
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes())?;
+            let root = &tree.elements[tree.root];
+            if !root.word || root.local != "document" {
+                return Err(Error::Other("F385 seed root is not a Word document".into()));
+            }
+            let bodies = root
+                .children
+                .iter()
+                .copied()
+                .filter(|index| {
+                    let child = &tree.elements[*index];
+                    child.word && child.local == "body"
+                })
+                .collect::<Vec<_>>();
+            if bodies.len() != 1 {
+                return Err(Error::Other(
+                    "F385 document has no unique physical Word body".into(),
+                ));
+            }
+            let body = &tree.elements[bodies[0]];
+            if body.open_end != inner.start || body.close_start != inner.end {
+                return Err(Error::Other(
+                    "F385 full body does not enclose the actual main source".into(),
+                ));
+            }
+            Ok(body.start..body.end)
+        };
+        let mut attempted = Vec::new();
+        let mut completed = Vec::new();
+        let mut setup_failures = Vec::new();
+        let mut failures = Vec::new();
+        for anchored in [false, true] {
+            for granularity in [
+                ComparisonGranularity::Run,
+                ComparisonGranularity::Word,
+                ComparisonGranularity::Character,
+            ] {
+                for changed in [false, true] {
+                    let case = format!("anchor={anchored}/mode={granularity:?}/changed={changed}");
+                    attempted.push(case.clone());
+                    let options = ComparisonOptions {
+                        granularity,
+                        ..Default::default()
+                    };
+                    let prepared = (|| -> Result<_> {
+                        let mut seed = Document::new();
+                        if anchored {
+                            seed.add_anchored_image(
+                                png,
+                                "f385.png",
+                                Length::emu(914400),
+                                Length::emu(914400),
+                                false,
+                            );
+                        } else {
+                            seed.add_picture(
+                                png,
+                                "f385.png",
+                                Length::emu(914400),
+                                Length::emu(914400),
+                            );
+                        }
+                        let bytes = seed.to_bytes()?;
+                        let package = OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+                        let owner = seed.doc_part_name.clone();
+                        let xml =
+                            std::str::from_utf8(package.get_part(&owner).ok_or_else(|| {
+                                Error::Other("F385 seed has no main part".into())
+                            })?)
+                            .map_err(utf8_error)?;
+                        let (body_range, seed_bindings) = main_body_source(xml.as_bytes())?;
+                        let seed_body = full_body_span(xml, &body_range)?;
+                        let start = xml
+                            .find("<w:drawing>")
+                            .ok_or_else(|| Error::Other("F385 seed has no real drawing".into()))?;
+                        let end = xml[start..].find("</w:drawing>").ok_or_else(|| {
+                            Error::Other("F385 seed drawing is incomplete".into())
+                        })? + start
+                            + "</w:drawing>".len();
+                        let drawing = &xml[start..end];
+                        let sections = direct_word_element_spans_in_scope(
+                            &xml[seed_body.clone()],
+                            "sectPr",
+                            &seed_bindings,
+                        )?;
+                        if sections.len() > 1 {
+                            return Err(Error::Other("F385 seed sections are ambiguous".into()));
+                        }
+                        let section = sections
+                            .first()
+                            .map(|span| {
+                                &xml[seed_body.start + span.start..seed_body.start + span.end]
+                            })
+                            .unwrap_or("");
+                        let document = |text: &str| -> Result<Document> {
+                            let body = format!(
+                                concat!(
+                                    "<w:p><w:r><w:t>{text}</w:t></w:r>",
+                                    "<w:r>{drawing}<w:fldChar w:fldCharType=\"begin\"/></w:r>",
+                                    "<w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r>",
+                                    "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>",
+                                    "<w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>{section}"
+                                ),
+                                text = text,
+                                drawing = drawing,
+                                section = section
+                            );
+                            let mut candidate =
+                                OpcPackage::from_reader(std::io::Cursor::new(&bytes))?;
+                            candidate.set_part(
+                                &owner,
+                                format!(
+                                    "{}{}{}",
+                                    &xml[..body_range.start],
+                                    body,
+                                    &xml[body_range.end..]
+                                )
+                                .into_bytes(),
+                            );
+                            let mut output = std::io::Cursor::new(Vec::new());
+                            candidate.write_to(&mut output)?;
+                            Document::from_bytes(output.get_ref())
+                        };
+                        let original = document("alpha beta")?;
+                        let edited = document(if changed { "alpha gamma" } else { "alpha beta" })?;
+                        let mut first_snapshots = Vec::new();
+                        let mut shared_groups = Vec::new();
+                        let mut guards = Vec::new();
+                        for (role, document) in [&original, &edited].into_iter().enumerate() {
+                            let raw =
+                                std::str::from_utf8(document.package.get_part(&owner).ok_or_else(
+                                    || Error::Other("F385 input lost main part".into()),
+                                )?)
+                                .map_err(utf8_error)?;
+                            let (range, bindings) = main_body_source(raw.as_bytes())?;
+                            let body = &raw[range.clone()];
+                            let full_body = full_body_span(raw, &range)?;
+                            let physical = direct_word_element_spans_in_scope(
+                                &raw[full_body.clone()],
+                                "p",
+                                &bindings,
+                            )?;
+                            let actual_sections = direct_word_element_spans_in_scope(
+                                &raw[full_body.clone()],
+                                "sectPr",
+                                &bindings,
+                            )?;
+                            let actual_section = actual_sections.first().map(|span| {
+                                &raw[full_body.start + span.start..full_body.start + span.end]
+                            });
+                            if actual_sections.len() != sections.len()
+                                || actual_section != sections.first().map(|_| section)
+                            {
+                                return Err(Error::Other(
+                                    "F385 actual seed section bytes changed".into(),
+                                ));
+                            }
+                            if physical.len() != 1 {
+                                return Err(Error::Other(
+                                    "F385 physical paragraph count changed".into(),
+                                ));
+                            }
+                            let paragraph_xml = &raw[full_body.start + physical[0].start
+                                ..full_body.start + physical[0].end];
+                            let shared_runs = direct_word_element_spans(paragraph_xml, "r")?
+                                .into_iter()
+                                .filter(|span| {
+                                    let run = &paragraph_xml[span.clone()];
+                                    run.contains(drawing)
+                                        && run.contains("<w:fldChar w:fldCharType=\"begin\"/>")
+                                })
+                                .count();
+                            if shared_runs != 1 {
+                                return Err(Error::Other(
+                                    "F385 drawing and Begin lack their real shared run".into(),
+                                ));
+                            }
+                            let fields = document
+                                .document
+                                .body
+                                .content
+                                .iter()
+                                .filter_map(|node| {
+                                    if let BodyContent::Paragraph(p) = node.as_ref() {
+                                        Some(p)
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .flat_map(|p| p.runs.iter())
+                                .flat_map(|run| &run.content)
+                                .filter_map(|content| {
+                                    if let RunContent::Field(field) = content {
+                                        Some(field)
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .collect::<Vec<_>>();
+                            if fields.len() != 1
+                                || fields[0].form() != rdocx_oxml::text::FieldForm::Complex
+                            {
+                                return Err(Error::Other(
+                                    "F385 normal reader did not produce one complex Field".into(),
+                                ));
+                            }
+                            let facts = drawing_facts(&document.document);
+                            if facts.len() != 1
+                                || facts[0].0 != anchored
+                                || facts[0].1 == 0
+                                || document.image_data(&facts[0].2).as_deref() != Some(png)
+                            {
+                                return Err(Error::Other(
+                                    "F385 real typed drawing/media graph premise failed".into(),
+                                ));
+                            }
+                            let BodyContent::Paragraph(paragraph) =
+                                document.document.body.content[0].as_ref()
+                            else {
+                                return Err(Error::Other(
+                                    "F385 modeled paragraph owner changed".into(),
+                                ));
+                            };
+                            let mut groups = Vec::new();
+                            for index in 0..paragraph.runs.len() {
+                                if let Some((coverage, fragments)) =
+                                    paragraph.field_source_run_fragments_at(index)?
+                                    && coverage > 1
+                                    && fragments.iter().flatten().any(|raw| {
+                                        std::str::from_utf8(raw)
+                                            .is_ok_and(|raw| raw.contains("<w:drawing>"))
+                                    })
+                                {
+                                    groups.push((index, coverage));
+                                }
+                            }
+                            if groups.is_empty() {
+                                return Err(Error::Other(
+                                    "F385 parsed shared Field source group is absent".into(),
+                                ));
+                            }
+                            let spans = story_content_spans(body, &bindings)?;
+                            let mut snapshots = SourceSnapshots {
+                                guard_graphs: true,
+                                story: owner.clone(),
+                                part_hash: Some(Sha256::digest(raw.as_bytes()).into()),
+                                part_len: Some(raw.len()),
+                                part_base: Some(range.start),
+                                ..Default::default()
+                            };
+                            let first = snapshots.body(
+                                &document.document,
+                                (body, &spans, &bindings),
+                                &HeldRevisions::default(),
+                            );
+                            first_snapshots.push(format!("role={role}:{first:?}"));
+                            first?;
+                            let faithful = format!("{:?}", document.document);
+                            let mut analysis = document.document.clone();
+                            normalize_drawing_relationships(&mut analysis, document, &owner)?;
+                            let normalized = drawing_facts(&analysis);
+                            if normalized.len() != 1
+                                || normalized[0].1 != 0
+                                || normalized[0].2 == facts[0].2
+                                || format!("{:?}", document.document) != faithful
+                            {
+                                return Err(Error::Other(
+                                    "F385 analysis normalization or faithful-model custody failed"
+                                        .into(),
+                                ));
+                            }
+                            shared_groups.push(groups);
+                            guards.push(
+                                guard_source_body(
+                                    &document.document,
+                                    body,
+                                    &bindings,
+                                    document,
+                                    &owner,
+                                    &options,
+                                )
+                                .map(|items| items.len())
+                                .map_err(|error| error.to_string()),
+                            );
+                        }
+                        Ok((original, edited, first_snapshots, shared_groups, guards))
+                    })();
+                    let (mut original, mut edited, first_snapshots, shared_groups, guards) =
+                        match prepared {
+                            Ok(ready) => ready,
+                            Err(error) => {
+                                eprintln!(
+                                    "F385_R1_SETUP {}",
+                                    serde_json::json!({"case":case,"error":error.to_string()})
+                                );
+                                setup_failures.push(format!("{case}: {error}"));
+                                continue;
+                            }
+                        };
+                    let original_before = original.to_bytes().unwrap();
+                    let edited_before = edited.to_bytes().unwrap();
+                    let original_revisions = format!("{:?}", original.story_revisions().unwrap());
+                    let edited_revisions = format!("{:?}", edited.story_revisions().unwrap());
+                    let public = original.compare_with_options(
+                        &edited,
+                        "F385",
+                        "2026-11-28T00:00:00Z",
+                        &options,
+                    );
+                    let public_summary = public
+                        .as_ref()
+                        .map(|diagnostics| format!("Ok({diagnostics:?})"))
+                        .unwrap_or_else(|error| format!("Err({error})"));
+                    let edited_unchanged = edited.to_bytes().unwrap() == edited_before
+                        && format!("{:?}", edited.story_revisions().unwrap()) == edited_revisions;
+                    let refusal_atomic = public.is_ok()
+                        || (original.to_bytes().unwrap() == original_before
+                            && format!("{:?}", original.story_revisions().unwrap())
+                                == original_revisions);
+                    let revisions = if public.is_ok() {
+                        Some(original.story_revisions().unwrap().len())
+                    } else {
+                        None
+                    };
+                    eprintln!(
+                        "F385_R1_CASE {}",
+                        serde_json::json!({"case":case,"first_snapshot_results":first_snapshots,"actual_shared_groups":shared_groups,"guard_results":guards.iter().map(|result| format!("{result:?}")).collect::<Vec<_>>(),"public_result":public_summary,"edited_unchanged":edited_unchanged,"refusal_atomic":refusal_atomic,"actual_revision_count":revisions})
+                    );
+                    if guards.iter().any(std::result::Result::is_err)
+                        || public.is_err()
+                        || !edited_unchanged
+                        || !refusal_atomic
+                        || revisions
+                            .is_some_and(|count| if changed { count == 0 } else { count != 0 })
+                    {
+                        failures.push(case.clone());
+                    }
+                    completed.push(case);
+                }
+            }
+        }
+        eprintln!(
+            "F385_R1_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"completed":completed,"setup_failures":setup_failures,"semantic_failures":failures})
+        );
+        assert_eq!(attempted.len(), 12);
+        assert!(
+            setup_failures.is_empty(),
+            "real input premises must qualify before semantic RED: {setup_failures:?}"
+        );
+        assert_eq!(
+            completed, attempted,
+            "every independent case must reach its deciding Results"
+        );
+        assert!(
+            failures.is_empty(),
+            "source-faithful drawing/Field guards and public comparisons must succeed: {failures:?}"
+        );
+    }
+
     // F-X298 stage 2h, review pass 5 S9: the guard inspection copy detaches
     // only a slot it writes, and nothing when formatting is not ignored.
     #[cfg(debug_assertions)]
@@ -37081,6 +41844,7 @@ mod tests {
         assert!(begin_model_clone_observation());
         super::project_source_body(
             &model,
+            &model,
             source,
             &bindings,
             &ComparisonOptions::default(),
@@ -37108,6 +41872,7 @@ mod tests {
             let source = format!("<w:p>{properties}<w:r><w:t>Anchor.</w:t></w:r></w:p>");
             let model = story_document(&source, &bindings).unwrap();
             super::project_source_body(
+                &model,
                 &model,
                 &source,
                 &bindings,
@@ -39125,6 +43890,7 @@ mod tests {
                 [None, None],
                 "body/paragraph[0]/run[0]",
                 &bindings,
+                None,
                 &mut metadata,
                 &mut Vec::new(),
             )
@@ -40041,6 +44807,7 @@ mod tests {
                         [None, None],
                         "diagnostic/body/paragraph[0]/run[0]",
                         &root_namespace_bindings(&left_source.scoped, "r", &left_source.parent)?,
+                        None,
                         &mut metadata,
                         &mut Vec::new(),
                     )?
@@ -41482,6 +46249,7 @@ mod tests {
                 Some((left_body, &left_spans, &left_scope)),
                 (right_body, &right_spans, &right_scope),
                 [&HeldRevisions::default(), &HeldRevisions::default()],
+                None,
                 &mut metadata,
                 &mut Vec::new(),
             )
@@ -41944,6 +46712,7 @@ mod tests {
                         &right_scope,
                     ),
                     [&HeldRevisions::default(), &HeldRevisions::default()],
+                    None,
                     &mut metadata,
                     &mut Vec::new(),
                 )
@@ -45870,6 +50639,7 @@ mod tests {
             [None, None],
             "cell/paired",
             &context,
+            None,
             &mut metadata,
             &mut diagnostics,
         )
@@ -45956,6 +50726,7 @@ mod tests {
             [None, None],
             "cell/paired",
             &context,
+            None,
             &mut ordinary,
             &mut ordinary_diagnostics,
         )
@@ -46070,6 +50841,7 @@ mod tests {
             [None, None],
             "body/paragraph[0]/run[0]",
             &field_context,
+            None,
             &mut field_metadata,
             &mut Vec::new(),
         )
@@ -46127,6 +50899,7 @@ mod tests {
             [None, None],
             "paired-noop",
             &noop_context,
+            None,
             &mut noop_metadata,
             &mut Vec::new(),
         )

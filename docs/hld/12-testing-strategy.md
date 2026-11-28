@@ -317,6 +317,16 @@ It never records an unperformed Word result. Existing malformed imported cache
 painting remains a local positive control beside strict outline and atomic
 rebuild refusal, including source-stamped failure freshness.
 
+## Drawing and Field source-correlation controls
+
+The drawing/complex-Field regression uses real inline/anchored image graphs, normal package admission and a drawing sharing Begin's physical run. It records the faithful first snapshot, shared source group, normalized analysis values and private guard/public Results before each required-success assertion. Unchanged public positives remain distinct from changed-input failures. Setup/compiler failures supply no semantic RED.
+
+The complete matrix also covers End/separate/nested/incomplete shells, drawing-free and VML controls, actual related owner/opposite graphs, sparse property/ignore traversal, wrong-source/late-error atomicity and both independently reopened literal destinations. Existing marked-only cleaning and guard-inspection clone controls stay exact. Related source retention and drawing-bearing root detachment have real measured cost, with no invented Field-constructor counter, free-clone or per-paragraph containing-owner claim. Installed/native/schema/Word, immutable49/seven samples and final resource evidence remain separate from local correspondence.
+
+Text-box controls bind opposite-owner graph negatives to actual qualified inner guards, rather than content-only Field alignment. Both formatting modes cover public enabled and ignored stories, literal resolved text/media and independent graph custody. The F298 inspection control keeps link-only default slots shared, while source-qualified host writes retain both mandatory source reads and independent recursive equality.
+
+The identity-only text-box regression exercises real prepared main graphs and same-current-frame source/model/role ownership. Two resolved drawing-ID value holes leave every other literal byte deciding, followed by complete temporary model equality. Source/frame/role/held/leaf, opaque/layout/format/Field, MIME/media and malformed/duplicate partners decline the optional proof. They preserve the old publisher Result rather than promise a new general formatting or equivalent-resplitting domain. Both public formatting modes retain zero-revision repeats and the existing F298 clone controls. Extra bounded XML scans, closure temporaries, media comparisons and selected nested COW copies are real work under unchanged resource limits. A genuine resolved seven/six TextBox pair must take the actual attributed rooted-borrow handoff and existing projector before a seven/seven outer-ID-only no-op. Whole-source selection, clone/owner/frame, graph and content/opaque negatives retain their actual old paths. The earlier six-run and single-direct controls remain separate, with no generic equivalent-resplitting claim. The same substantive whole-origin predicate drives the attributed handoff and its private partial, scalar, repeated, generated, multiorigin, dropped and ignored-unit controls. Complete-context negatives preserve literal output and matched frame-parent authority, separating unused inherited bindings from root closure.
+
 ## Test taxonomy
 
 Six categories. Every story's design plan picks the applicable ones and names

@@ -26507,3 +26507,151 @@ def test_checked_grid_current_context_selects_physical_owners():
     selected(document, "direct").set_cell_grid_span(0, 0, 2)
     assert len(selected(document, "direct").rows[0].cells) == 1
     print("F379 installed current fresh default paragraph PASS")
+
+
+@pytest.mark.parametrize("granularity", ["run", "word", "character"])
+def test_fx385_shared_drawing_field_public_comparison_roundtrips(granularity):
+    import xml.etree.ElementTree as ET
+    import posixpath
+    import rdocx
+
+    # These exact tuples describe this literal Before./After. fixture, not R1.
+    expected_pending = {
+        "run": [("deletion", "Before."), ("insertion", "After.")],
+        "word": [("deletion", "Before"), ("insertion", "After")],
+        "character": [
+            ("deletion", "Be"), ("insertion", "A"),
+            ("deletion", "or"), ("insertion", "t"), ("insertion", "r"),
+        ],
+    }[granularity]
+
+    def physical_facts(data, expected_text, require_shared_input=False):
+        word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        drawing = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+        art = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        relationship = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+        package_relationship = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            root = ET.fromstring(package.read("word/document.xml"))
+            assert root.tag == word + "document"
+            bodies = root.findall(word + "body")
+            assert len(bodies) == 1
+            paragraphs = bodies[0].findall(word + "p")
+            assert len(paragraphs) == 1
+            paragraph = paragraphs[0]
+            assert not list(paragraph.iter(word + "fldSimple"))
+            characters = list(paragraph.iter(word + "fldChar"))
+            assert [node.get(word + "fldCharType") for node in characters] == ["begin", "separate", "end"]
+            assert ["".join(node.itertext()).strip() for node in paragraph.iter(word + "instrText")] == ["PAGE"]
+            cache, in_result = [], False
+            for node in paragraph.iter():
+                if node.tag == word + "fldChar":
+                    in_result = node.get(word + "fldCharType") == "separate"
+                elif node.tag == word + "t" and in_result:
+                    cache.append("".join(node.itertext()))
+            assert "".join(cache) == "1"
+            assert "".join("".join(node.itertext()) for node in paragraph.iter(word + "t")) == expected_text
+            shared = [run for run in paragraph.findall(word + "r") if any(node.get(word + "fldCharType") == "begin" for node in run.findall(word + "fldChar"))]
+            assert len(shared) == 1
+            if require_shared_input:
+                assert len(list(shared[0].iter(word + "drawing"))) == 1
+            identifiers = list(paragraph.iter(drawing + "docPr"))
+            assert len(identifiers) == 1 and int(identifiers[0].attrib["id"]) > 0
+            blips = list(paragraph.iter(art + "blip"))
+            assert len(blips) == 1
+            image_id = blips[0].attrib[relationship + "embed"]
+            links = ET.fromstring(package.read("word/_rels/document.xml.rels"))
+            matching = [node for node in links.findall(package_relationship + "Relationship") if node.attrib["Id"] == image_id]
+            assert len(matching) == 1
+            link = matching[0]
+            assert link.attrib["Type"] == relationship[1:-1] + "/image"
+            assert link.get("TargetMode") in [None, "Internal"]
+            target = posixpath.normpath(posixpath.join("word", link.attrib["Target"]))
+            if link.attrib["Target"].startswith("/"):
+                target = link.attrib["Target"].lstrip("/")
+            media = package.read(target)
+            assert media == _one_pixel_png(b"\xff\x00\x00")
+            types = ET.fromstring(package.read("[Content_Types].xml"))
+            namespace = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+            overrides = [node.attrib["ContentType"] for node in types.findall(namespace + "Override") if node.attrib["PartName"].lstrip("/") == target]
+            defaults = [node.attrib["ContentType"] for node in types.findall(namespace + "Default") if node.attrib["Extension"].lower() == target.rsplit(".", 1)[1].lower()]
+            assert (overrides or defaults) == ["image/png"]
+            return image_id, link.attrib["Type"], link.attrib["Target"], link.get("TargetMode"), media
+
+    def physical_revisions(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            root = ET.fromstring(package.read("word/document.xml"))
+        word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        names = {word + "del": "deletion", word + "ins": "insertion"}
+        return [(names[node.tag], "".join(node.itertext())) for node in root.iter() if node.tag in names]
+
+    # The local installed gate supplies these exact Native-exported inputs.
+    # The ordinary full suite also has a self-contained public-factory recipe.
+    native_root = os.environ.get("F385_FIXTURE_DIR")
+    if native_root:
+        mode = granularity.capitalize()
+        prefix = os.path.join(native_root, f"anchor-false-{mode}")
+        with open(prefix + "-original.docx", "rb") as source:
+            original_bytes = source.read()
+        with open(prefix + "-edited.docx", "rb") as source:
+            edited_bytes = source.read()
+        with open(prefix + "-pending.docx", "rb") as source:
+            assert physical_revisions(source.read()) == expected_pending
+    else:
+        seed = rdocx.Document()
+        seed.add_picture(_one_pixel_png(b"\xff\x00\x00"), "f385.png", 914400, 914400)
+        with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as package:
+            parts = {name: package.read(name) for name in package.namelist()}
+        raw = parts["word/document.xml"].decode()
+        word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        root = ET.fromstring(raw)
+        assert root.tag == f"{{{word}}}document"
+        assert len(root.findall(f"{{{word}}}body")) == 1
+        bodies = list(re.finditer(r"(<w:body\b[^>]*>)(.*?)(</w:body>)", raw, re.S))
+        assert len(bodies) == 1
+        body = bodies[0]
+        drawings = re.findall(r"<w:drawing\b[^>]*>.*?</w:drawing>", body[2], re.S)
+        sections = re.findall(r"<w:sectPr\b[^>]*(?:/>|>.*?</w:sectPr>)", body[2], re.S)
+        assert len(drawings) == 1 and len(sections) <= 1
+        section = sections[0] if sections else ""
+
+        def document_bytes(text):
+            paragraph = (
+                f"<w:p><w:r><w:t>{text}</w:t></w:r>"
+                f'<w:r>{drawings[0]}<w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+            )
+            xml = raw[:body.start(2)] + paragraph + section + raw[body.end(2):]
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, "w", zipfile.ZIP_STORED) as package:
+                for name, payload in parts.items():
+                    package.writestr(name, xml.encode() if name == "word/document.xml" else payload)
+            return output.getvalue()
+
+        original_bytes, edited_bytes = document_bytes("Before."), document_bytes("After.")
+
+    original_graph = physical_facts(original_bytes, "Before.1", require_shared_input=True)
+    edited_graph = physical_facts(edited_bytes, "After.1", require_shared_input=True)
+    original = rdocx.Document.from_bytes(original_bytes)
+    edited = rdocx.Document.from_bytes(edited_bytes)
+    original_before, edited_before = original.to_bytes(), edited.to_bytes()
+    assert original.compare(edited, "F385", "2026-11-28T00:00:00Z", granularity=granularity) == ()
+    assert [(revision.kind, revision.text) for revision in original.revisions] == expected_pending
+    assert edited.to_bytes() == edited_before and edited.revisions == ()
+    pending = original.to_bytes()
+    assert physical_revisions(pending) == expected_pending
+    for accept in [False, True]:
+        output = rdocx.Document.from_bytes(pending)
+        assert [(revision.kind, revision.text) for revision in output.revisions] == expected_pending
+        assert (output.accept_all() if accept else output.reject_all()) == len(expected_pending)
+        reopened = rdocx.Document.from_bytes(output.to_bytes())
+        assert reopened.revisions == ()
+        assert [paragraph.text for paragraph in reopened.paragraphs] == ["After.1" if accept else "Before.1"]
+        wanted = edited_before if accept else original_before
+        assert physical_facts(reopened.to_bytes(), "After.1" if accept else "Before.1") == (edited_graph if accept else original_graph)
+        assert _body_images(reopened.to_bytes()) == _body_images(wanted)
+        baseline = rdocx.Document.from_bytes(wanted)
+        assert reopened.compare(baseline, "F385-repeat", "2026-11-28T00:00:00Z", granularity=granularity) == ()
+        assert reopened.revisions == ()
