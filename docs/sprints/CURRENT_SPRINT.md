@@ -8102,3 +8102,21 @@ INT corrects Q1214 to capture the actual existing events only. paired_publicatio
 ### Q1214 amendment adoption after independent current-frame closure
 
 INT adopts the exact proposed current-frame unchanged-text-box contract reviewed at worker plan4ccc584b and section1f447dd0, with independent contract report67d081af reaching zero defects, smells and nitpicks. This adoption supersedes that preserved section's proposal-only labels. Implementation is authorized only within its exact main-call forwarding, current-frame/source/model identity, strictly positive graph facts, qualified two-ID physical comparison, complete temporary-model equality, exact original publication and named fallback/error/work boundaries. No general resplit, formatting extension, Debug stripping, Field equality change, Source permission or broader publisher exception is approved. All named discriminators, full R3/R4/F298, installed/mutation/microscope/scoped/final gates remain required and unperformed for this amendment.
+
+### Q-S961-INT-1216, Correct the generated section producer fixture premise
+
+Register this S96.1 finding under F-X357 from independent Native8 pass1 D1, report5ce3a261. Actual LIB and both catalogues pass. Section BODY1 exits101 at styles.rs:7550 before writer assertions because the existing reader produces zero header references. Runtime41 manifest4b816016 and source18 manifest23697fa0 preserve the actual failure. Conditional BODY2 passes its two-item, ten-layer assertions independently.
+
+INT adopts explicitly asserting the actual empty imported header/footer vectors, then authoring real public HdrFtrRef values before the ordinary writer and observed producer comparison. Preserve the valid original input, all columns, notes, borders, parity and geometry checks and the expected one authored reference each. This qualifies the generated producer only. Do not weaken the expected emitter result or claim reader repair. Preserve Q1218 as a separate unresolved repair. No formal status change.
+
+### Q-S961-INT-1217, Match emitted section identities to existing reader slots
+
+Register this S96.1 finding under F-X357 from independent Native8 pass1 D2. The new emitted callbacks at document.rs:13383,13411,13470 assign titlePg13, textDirection14, docGrid15. Existing reader identities are textDirection13 at11493, docGrid14 at11508 and titlePg15 at11596. These metadata identities are distinct from XML ordering. BODY1 stopped before exercising these callbacks.
+
+INT adopts correcting only the new callback slots to titlePg15, textDirection13 and docGrid14, preserving ordinary XML and schema order. Add a generated control containing all three typed fields with independent expected QName-to-slot checks. Continue the existing nine-file producer lease, retaining every other unfinished F357 obligation and independent full microscope. No formal status change.
+
+### Q-S961-INT-1218, Repair imported PPr section relationship-context loss separately
+
+Register this distinct existing S96.1 reader finding under F-X357 from independent Native8 pass1 D3. paragraph_properties.rs:1105-1118 forwards full owner bindings separately, but properties.rs:543 retains only Word prefix entries. document.rs:11325 derives child prefixes from that narrowed operand and its header/footer reference lookup at11545 uses attribute_in_namespace at14238, which requires a relationship binding in that operand. The unchanged beforeimage demonstrates the same context loss. The valid local relationship binding in Native8 is not unsupported input.
+
+INT adopts a separate bounded reader repair design with explicit namespace ownership and imported-section discriminators before implementation. Q1216 and Q1217 may proceed now. They neither resolve Q1218 nor authorize changing ordinary reader behavior inside the current namespace-observation producer scope. Preserve original valid input and actual failed runtime. Reader contract closure, actual RED/GREEN and independent microscope remain pending. Do not substitute authored references for imported-reader acceptance. No formal status change.
