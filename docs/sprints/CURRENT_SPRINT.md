@@ -138,7 +138,7 @@
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | codex |
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | M | in-progress | codex |
 | F-X400 | Preserve foreign element namespaces in checked section fragments | M | in-progress | codex |
-| F-X401 | Preserve inherited namespace scope in ordinary section readers | M | pending | - |
+| F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
 
 ## Sequencing note
 

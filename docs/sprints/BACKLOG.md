@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 426 | 344 | 49 | 29 |
-| **Total** | **757** | **626** | **49** | **78** |
+| X, Cross-cutting | 426 | 344 | 50 | 28 |
+| **Total** | **757** | **626** | **50** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -998,7 +998,7 @@ HLD14 contract before adopting contributor changes.
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | S96.1 | M | in-progress |
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | S96.1 | M | in-progress |
 | F-X400 | Preserve foreign element namespaces in checked section fragments | S96.1 | M | in-progress |
-| F-X401 | Preserve inherited namespace scope in ordinary section readers | S96.1 | M | pending |
+| F-X401 | Preserve inherited namespace scope in ordinary section readers | S96.1 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
