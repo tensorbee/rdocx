@@ -80336,6 +80336,195 @@ mod tests {
         );
         assert_eq!(reopened.header_text().as_deref(), Some("retained header"));
         assert!(document.replace_section_properties_xml(1, &xml).is_err());
+
+        // This root has declarations only, so an opaque root attribute cannot
+        // carry the foreign inherited element binding into publication.
+        let mut declared_only = Document::new();
+        declared_only.add_paragraph("independent paragraph");
+        declared_only.try_set_header("owned header").unwrap();
+        let owned_id = declared_only.section(0).unwrap().properties().header_refs[0]
+            .rel_id
+            .clone();
+        let replacement = format!(
+            "<q:sectPr xmlns:q='{WORD_NAMESPACE}' xmlns:w='urn:foreign' xmlns:rel='{}' xmlns:x='urn:foreign-x'><w:headerReference w:type='default' rel:id='decoy'/><q:headerReference q:type='default' rel:id='{owned_id}'/><w:footerReference w:type='even' rel:id='decoy'/><q:pgSz q:w='12240' q:h='15840'/><x:payload keep='a&amp;b'><x:inner/></x:payload></q:sectPr>",
+            rdocx_oxml::namespace::R_NS
+        );
+        let before = declared_only.to_bytes().unwrap();
+        let invalid = replacement.replace(&format!("rel:id='{owned_id}'"), "rel:id='absent'");
+        assert!(
+            declared_only
+                .replace_section_properties_xml(0, &invalid)
+                .is_err()
+        );
+        assert_eq!(declared_only.to_bytes().unwrap(), before);
+        declared_only
+            .replace_section_properties_xml(0, &replacement)
+            .unwrap();
+        for epoch in ["replaced", "saved_reopened"] {
+            let section = declared_only.section(0).unwrap();
+            let properties = section.properties();
+            assert_eq!(
+                properties
+                    .header_refs
+                    .iter()
+                    .map(|reference| (reference.hdr_ftr_type.to_str(), reference.rel_id.as_str()))
+                    .collect::<Vec<_>>(),
+                vec![("default", owned_id.as_str())],
+                "{epoch}"
+            );
+            assert!(properties.footer_refs.is_empty(), "{epoch}");
+            assert_eq!(declared_only.header_text().as_deref(), Some("owned header"));
+            assert_eq!(
+                declared_only.paragraphs()[0].text(),
+                "independent paragraph"
+            );
+            let mut output = Vec::new();
+            properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+            let output = String::from_utf8(output).unwrap();
+            let wrapped = format!(
+                "<w:document xmlns:w='{WORD_NAMESPACE}' xmlns:r='{}'><w:body>{output}</w:body></w:document>",
+                rdocx_oxml::namespace::R_NS
+            );
+            let mut reader = NsReader::from_reader(wrapped.as_bytes());
+            let mut buffer = Vec::new();
+            let mut facts = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let name = element.local_name();
+                        if matches!(
+                            name.as_ref(),
+                            b"sectPr"
+                                | b"headerReference"
+                                | b"footerReference"
+                                | b"payload"
+                                | b"inner"
+                        ) {
+                            let uri = match reader.resolver().resolve_element(element.name()).0 {
+                                ResolveResult::Bound(namespace) => {
+                                    String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                }
+                                namespace => {
+                                    panic!("{epoch}: unbound element {element:?}: {namespace:?}")
+                                }
+                            };
+                            let mut attributes = Vec::new();
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                let key = attribute.key.as_ref();
+                                if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                    continue;
+                                }
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                let namespace = match namespace {
+                                    ResolveResult::Bound(namespace) => {
+                                        String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                    }
+                                    ResolveResult::Unbound => String::new(),
+                                    namespace => panic!(
+                                        "{epoch}: unbound attribute {attribute:?}: {namespace:?}"
+                                    ),
+                                };
+                                attributes.push((
+                                    namespace,
+                                    String::from_utf8(local.as_ref().to_vec()).unwrap(),
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                ));
+                            }
+                            attributes.sort();
+                            facts.push((
+                                uri,
+                                String::from_utf8(name.as_ref().to_vec()).unwrap(),
+                                attributes,
+                            ));
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            // Expected names, values, counts and physical order come from the
+            // literal input, independently of the published output above.
+            assert_eq!(
+                facts,
+                vec![
+                    (WORD_NAMESPACE.to_owned(), "sectPr".to_owned(), vec![]),
+                    (
+                        "urn:foreign".to_owned(),
+                        "headerReference".to_owned(),
+                        vec![
+                            (
+                                rdocx_oxml::namespace::R_NS.to_owned(),
+                                "id".to_owned(),
+                                "decoy".to_owned()
+                            ),
+                            (
+                                "urn:foreign".to_owned(),
+                                "type".to_owned(),
+                                "default".to_owned()
+                            )
+                        ]
+                    ),
+                    (
+                        WORD_NAMESPACE.to_owned(),
+                        "headerReference".to_owned(),
+                        vec![
+                            (
+                                rdocx_oxml::namespace::R_NS.to_owned(),
+                                "id".to_owned(),
+                                owned_id.clone()
+                            ),
+                            (
+                                WORD_NAMESPACE.to_owned(),
+                                "type".to_owned(),
+                                "default".to_owned()
+                            )
+                        ]
+                    ),
+                    (
+                        "urn:foreign".to_owned(),
+                        "footerReference".to_owned(),
+                        vec![
+                            (
+                                rdocx_oxml::namespace::R_NS.to_owned(),
+                                "id".to_owned(),
+                                "decoy".to_owned()
+                            ),
+                            (
+                                "urn:foreign".to_owned(),
+                                "type".to_owned(),
+                                "even".to_owned()
+                            )
+                        ]
+                    ),
+                    (
+                        "urn:foreign-x".to_owned(),
+                        "payload".to_owned(),
+                        vec![(String::new(), "keep".to_owned(), "a&b".to_owned())]
+                    ),
+                    ("urn:foreign-x".to_owned(), "inner".to_owned(), vec![]),
+                ],
+                "{epoch}: {output}"
+            );
+            assert!(
+                output.contains("keep='a&amp;b'") && output.contains("<x:inner/></x:payload>"),
+                "{epoch}: {output}"
+            );
+            if epoch == "replaced" {
+                declared_only = Document::from_bytes(&declared_only.to_bytes().unwrap()).unwrap();
+            }
+        }
+        println!(
+            "F400_NATIVE epochs=2 original_id=true header_text=true unrelated_paragraph=true atomic_refusal=true exact_foreign_refs=2 exact_word_headers=1 word_footers=0 reference_order=true opaque_payload=true"
+        );
     }
 
     #[test]

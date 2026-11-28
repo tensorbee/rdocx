@@ -106,20 +106,22 @@ Affected ordinary fragments may gain required foreign namespace declarations, in
 ## Implementation checklist
 
 - [x] Independent contract closure and approval.
-- [ ] Claim distinct worker and source/target/compiler leases.
-- [ ] Actual OLD regression and bounded adapter correction.
-- [ ] Complete focused lower and Native evidence, meaningful sensitivity.
-- [ ] Update exactly the listed HLD files as current intent.
-- [ ] Scoped checks and independent clean microscope.
-- [ ] Prepare/integrate, preserve evidence, remove clean consumed worker and target.
+- [x] Claim distinct worker and source/target/compiler leases.
+- [x] Actual OLD regression and bounded adapter correction.
+- [x] Complete focused lower and Native evidence, meaningful sensitivity.
+- [x] Update exactly the listed HLD files as current intent.
+- [x] Scoped checks and independent clean microscope.
+- [x] Write and validate the feature-local sprint-final-acceptance handoff.
+- [ ] Integrate, preserve permanent custody and remove the clean consumed worker and target.
+- [ ] Run F399 composition, installed Python Section.replace_xml, Word/schema, immutable49 hash and full sprint acceptance.
 
 ## Open questions
 
 | ID | Affected criteria | Decision | Status/source |
 |---|---|---|---|
-| Q-S961-INT-1296 | F400 A1-A5 and F399 unchanged matrix | Correct the direct checked-section adapter as a separate story using existing decoded scope | INT recommendation adopted under standing user ruling. Design closure and actual acceptance pending |
+| Q-S961-INT-1296 | F400 A1-A5 and F399 unchanged matrix | Correct the direct checked-section adapter as a separate story using existing decoded scope | INT recommendation adopted under standing user ruling. Design and local implementation qualified, final acceptance pending |
 
-No material user product choice is outstanding. Claim, actual implementation evidence and final acceptance remain pending.
+No material user product choice is outstanding. Claim, implementation and local evidence are complete. The local handoff is prepared. Integration and final acceptance remain pending.
 
 
 ## Independent contract closure
@@ -138,7 +140,7 @@ This is static current-source applicability. No generator, harness or PDF finger
 
 The first OLD lower lifecycle body builds and genuinely fails on the original extra default/decoy ordinary-reopen header. The independent lower admission/root body passes. OLD Native --no-default-features --lib does not build: eight existing unit-test calls outside F400 require render or html-import methods. This is a failed qualification configuration with no Native catalogue, body or semantic result. Preserve the actual failure and all lower evidence.
 
-Use --no-default-features --features render,html-import --lib for the existing Native fx211 carrier, based on the actual Cargo.toml feature definitions. System fonts stay disabled. No unrelated test/source correction or new feature is selected. Run only the exact planned Native test after successful identified build and catalogue. Do not rerun unaffected OLD lower evidence solely for this configuration correction. Product source remains unchanged pending actual Native OLD outcome and normal correction grant.
+Use --no-default-features --features render,html-import --lib for the existing Native fx211 carrier, based on the actual Cargo.toml feature definitions. System fonts stay disabled. No unrelated test/source correction or new feature is selected. Run only the exact planned Native test after successful identified build and catalogue. Do not rerun unaffected OLD lower evidence solely for this configuration correction. At that configuration decision, product source remained unchanged pending actual Native OLD outcome and normal correction grant. Subsequent actual implementation evidence is recorded in the local checkpoint below.
 
 
 ## Q-S961-INT-1299, exact Native foreign-child custody discriminator
@@ -148,3 +150,14 @@ INT registers this S96.1 implementation-test finding under F400 and adopts indep
 Strengthen only the existing Native test at both replacement and saved-reopened epochs. Resolve actual published section element and attribute namespaces under its real ordinary canonical parent. Require exact foreign header/footer URI, local names, independent default/even types and qualified relationship decoy IDs, one of each in the original physical order. Require the genuine Word default package-owned header and no Word footer, with exact expected physical reference ordering. Preserve foreign payload/inner presence and protected entity bytes, original owner/text/unrelated paragraph and atomic refusal checks. Do not use a URI substring, lexical prefix alone, general XML equivalence or expected facts derived from that same output. No new helper, API, module or shipping change.
 
 Run the affected Native body on a newly identified supported-feature artifact, then affected strict Native lint and formatting/prose checks. Unchanged lower, product and restored sensitivity evidence retain exact applicability. Independent changed-source microscope must follow. F399 composition and every final installed/Word/schema/hash/full gate remain pending. Next Q is1300 and next F-ID remains F-X401.
+
+
+## Local implementation checkpoint
+
+The claimed implementation changes only the existing checked Start-root binding extraction to namespace_bindings of the complete decoded prefix map. Actual OLD lower and supported Native bodies fail semantically. Fixed lower import/reopen and admission/root bodies pass, the adapter revert reproduces the original extra-decoy assertion, and exact restored source passes. Q1299 strengthens only the existing Native test and HLD12 statement. Its actual supported-feature Native body passes both epochs with exact expanded names, attributes, counts, order, original package ID/text and atomic refusal. No final application or installed evidence is inferred.
+
+Independent full working pass2, reporte7eddc64cc70895f8601f399da51674457dd2446de26513ff9bfa94fad158f07, reports zero defects, smells and nitpicks. Root's final pass accepts the complete current five-file scope. Strict lower/Native all-targets/all-features lint and affected Native lint, formatting, prose,26 generated adapters and diff checks pass against the applicable source. Prior failed configurations, test-oracle gap and all historical outcomes remain distinct.
+
+Baseline applicability is reconciled against the actual final diff: only the standalone adapter line changes production, all other Rust deltas remain in existing test modules, and generator/harness, Native editing implementation and Python wrapper production are unchanged. The independent static call-path inventory therefore remains applicable. Required opaque closure can alter affected fragment bytes intentionally. No baseline is changed and no final harness runtime result is claimed.
+
+Prepare only the sprint-final-acceptance checkpoint. The plan remains approved, shared delivery status remains in-progress and final F399 composition, installed Python Section.replace_xml, Word/schema, all49 deterministic hash observations and /verify --full remain pending. Permanent custody, integration and normal clean worker/target removal belong to the integrator after consuming the handoff.

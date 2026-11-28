@@ -11239,7 +11239,7 @@ impl CT_SectPr {
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(root) => {
                     let prefixes = word_prefixes_at(&root, &[])?;
-                    let bindings = local_namespace_overrides(&root, &prefixes)?;
+                    let bindings = namespace_bindings(&prefixes);
                     return Self::from_xml_with_prefixes_owner_bindings_and_root(
                         &mut reader,
                         &prefixes,
@@ -26905,6 +26905,187 @@ mod tests {
             .into_iter()
             .map(|(_, uri, attributes)| (uri, attributes))
             .collect()
+    }
+
+    #[test]
+    fn checked_section_fragments_preserve_foreign_names_through_ordinary_reopen() {
+        let relationships = crate::namespace::R_NS;
+        let opaque = "<x:payload keep='a&amp;b'><x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/></x:payload>";
+        let cases = [
+            (
+                "one",
+                "<q:headerReference q:type='default' rel:id='h1'/>",
+                vec![("default", "h1")],
+                vec![],
+            ),
+            ("zero", "", vec![], vec![]),
+            (
+                "many_and_shadow",
+                "<q:headerReference q:type='even' rel:id='h2'/><q:headerReference q:type='default' rel:id='h1'/><w:headerReference xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' w:type='first' rel:id='h3'/><w:headerReference w:type='first' rel:id='another-decoy'/><q:footerReference q:type='first' rel:id='f1'/>",
+                vec![("even", "h2"), ("default", "h1"), ("first", "h3")],
+                vec![("first", "f1")],
+            ),
+        ];
+        let mut observations = 0;
+        for (label, references, headers, footers) in cases {
+            let input = format!(
+                "<q:sectPr xmlns:q='{W_NS}' xmlns:w='urn:foreign' xmlns:rel='{relationships}' xmlns:x='urn:foreign-x'><w:headerReference w:type='default' rel:id='decoy'/>{references}<w:footerReference w:type='even' rel:id='decoy'/>{opaque}</q:sectPr>"
+            );
+            let foreign = section_expanded_named_facts(input.as_bytes())
+                .into_iter()
+                .filter(|(_, uri, _)| uri.starts_with("urn:"))
+                .collect::<Vec<_>>();
+            let mut section = CT_SectPr::from_xml_fragment_checked(input.as_bytes()).unwrap();
+            for epoch in ["imported", "ordinary_reopen"] {
+                assert_eq!(
+                    section
+                        .header_refs
+                        .iter()
+                        .map(|reference| (
+                            reference.hdr_ftr_type.to_str(),
+                            reference.rel_id.as_str()
+                        ))
+                        .collect::<Vec<_>>(),
+                    headers,
+                    "{label}/{epoch} headers"
+                );
+                assert_eq!(
+                    section
+                        .footer_refs
+                        .iter()
+                        .map(|reference| (
+                            reference.hdr_ftr_type.to_str(),
+                            reference.rel_id.as_str()
+                        ))
+                        .collect::<Vec<_>>(),
+                    footers,
+                    "{label}/{epoch} footers"
+                );
+                observations += 1;
+                let mut writer = Writer::new(Vec::new());
+                section.to_xml(&mut writer).unwrap();
+                let output = writer.into_inner();
+                let wrapped = format!(
+                    "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}' xmlns:rel='{relationships}'><w:body>{}</w:body></w:document>",
+                    String::from_utf8_lossy(&output)
+                );
+                if epoch == "imported" {
+                    section = CT_Document::from_xml(wrapped.as_bytes())
+                        .unwrap()
+                        .body
+                        .sect_pr
+                        .unwrap();
+                } else {
+                    let actual_foreign = section_expanded_named_facts(wrapped.as_bytes())
+                        .into_iter()
+                        .filter(|(_, uri, _)| uri.starts_with("urn:"))
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        actual_foreign, foreign,
+                        "{label} foreign names/attributes/order"
+                    );
+                    let text = String::from_utf8_lossy(&output);
+                    assert!(text.contains("keep='a&amp;b'"), "{label}: {text}");
+                    assert!(text.contains("<x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/>"), "{label}: {text}");
+                }
+            }
+        }
+        assert_eq!(observations, 6);
+        println!(
+            "F400_LOWER cases=3 epochs=2 observations=6 foreign_names=true opaque_payload=true child_shadow=true reference_order=true"
+        );
+    }
+
+    #[test]
+    fn checked_section_fragment_admission_and_root_controls_stay_strict() {
+        let relationships = crate::namespace::R_NS;
+        let valid = format!(
+            "<q:sectPr xmlns:q='{W_NS}' xmlns:rel='{relationships}'><q:headerReference q:type='default' rel:id='h1'/></q:sectPr>"
+        );
+        assert_eq!(
+            CT_SectPr::from_xml_fragment_checked(valid.as_bytes())
+                .unwrap()
+                .header_refs[0]
+                .rel_id,
+            "h1"
+        );
+        for (label, input, cause) in [
+            (
+                "missing_binding",
+                valid.replace(&format!(" xmlns:rel='{relationships}'"), ""),
+                r#"element XML: InvalidNamespace("unbound namespace prefix rel")"#,
+            ),
+            (
+                "foreign_binding",
+                valid.replace(relationships, "urn:foreign-rel"),
+                "element XML section reference has unsupported or invalid owner attributes",
+            ),
+            (
+                "unqualified_id",
+                valid.replace("rel:id=", "id="),
+                "element XML section reference has unsupported or invalid owner attributes",
+            ),
+            (
+                "invalid_type",
+                valid.replace("q:type='default'", "q:type='invalid'"),
+                "element XML section reference has unsupported or invalid owner attributes",
+            ),
+        ] {
+            let error = CT_SectPr::from_xml_fragment_checked(input.as_bytes()).unwrap_err();
+            assert!(
+                matches!(error, OxmlError::InvalidValue(ref message) if message == cause),
+                "{label}: {error}"
+            );
+        }
+        let malformed = format!("<q:sectPr xmlns:q='{W_NS}'><q:titlePg></q:sectPr>");
+        let error = CT_SectPr::from_xml_fragment_checked(malformed.as_bytes()).unwrap_err();
+        let cause = error.to_string();
+        assert!(
+            matches!(error, OxmlError::InvalidValue(_) | OxmlError::Xml(_))
+                && cause.contains("q:titlePg")
+                && cause.contains("q:sectPr"),
+            "mismatched closing tag: {cause}"
+        );
+        for xml in [
+            format!("<q:sectPr xmlns:q='{W_NS}'/>"),
+            format!("<q:sectPr xmlns:q='{W_NS}'></q:sectPr>"),
+        ] {
+            let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            assert!(section.header_refs.is_empty() && section.footer_refs.is_empty());
+        }
+        let input = format!(
+            "<q:sectPr xmlns:q='{W_NS}' xmlns:x='urn:foreign-x' x:flag='a&amp;b'><x:payload keep='exact'/></q:sectPr>"
+        );
+        let section = CT_SectPr::from_xml_fragment_checked(input.as_bytes()).unwrap();
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let wrapped = wrapped_fragment(&writer.into_inner(), &format!("xmlns:w='{W_NS}'"));
+        let facts = section_expanded_named_facts(&wrapped);
+        assert!(
+            facts
+                .iter()
+                .any(|(local, uri, attributes)| local == "sectPr"
+                    && uri == W_NS
+                    && attributes.contains(&(
+                        "urn:foreign-x".to_owned(),
+                        "flag".to_owned(),
+                        "a&b".to_owned()
+                    )))
+        );
+        assert!(
+            facts
+                .iter()
+                .any(|(local, uri, attributes)| local == "payload"
+                    && uri == "urn:foreign-x"
+                    && attributes.contains(&(
+                        String::new(),
+                        "keep".to_owned(),
+                        "exact".to_owned()
+                    )))
+        );
+        println!(
+            "F400_ADMISSION valid=1 strict_refusals=4 malformed=1 empty_roots=2 opaque_root=1"
+        );
     }
 
     #[test]
