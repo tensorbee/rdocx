@@ -159,3 +159,10 @@ F357 is locally integrated at41e66da37bcd799a056e4e167adc047b21598c3f with passi
 ## Q1292 affected closure adopted
 
 INT consumes independent current-source contract pass1, reporte6905982f7d2d413f2e836710d830f77c02ccfdb6ab667fabc3962a531bcecbf, zero defects, smells and nitpicks. The current observed six-operand call, error/observation frames and existing carriers are reconciled. The approved narrow contract is ready for normal claim after the canonical tree is clean. No F399 implementation, runtime, status completion or final evidence is inferred.
+
+
+## Q-S961-INT-1293, valid opaque section attribute loses its binding
+
+INT adopts independent OLD preservation-frontier report12c662e5eca83cb65e408e6c9153bfa14c071f98a66d95456e0ca5e433288db9. The valid original sectPr declares xmlns:x and uses x:flag in that same scope. Its first CT_Document parse fails before any writer because mandatory root-attribute capture receives only the narrowed Word prefix operand, while separately merged section bindings already contain x. This is another observable instance of the same F399 complete-scope transport deficit, not a fixture error or demonstrated writer loss.
+
+Keep the fixture and the mandatory parser checks unchanged. The already approved section-only enrichment must carry every actual effective binding, including x and relationship aliases, into the existing observed reader. Do not remove opaque attributes, waive unbound-prefix errors, broaden a global helper or add a second repair. Actual preservation/reference/reopen and three error schedules remain unvisited in this OLD body and require complete fixed qualification. Two other lower bodies establish actual missing-reference RED, and four unchanged direct/body controls pass. Native OLD outcomes remain separately pending.
