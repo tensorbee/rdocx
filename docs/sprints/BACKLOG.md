@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 428 | 345 | 51 | 28 |
-| **Total** | 759 | 627 | 51 | 77 |
+| X, Cross-cutting | 428 | 345 | 52 | 27 |
+| **Total** | 759 | 627 | 52 | 76 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1002,7 +1002,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | S96.1 | M | in-progress |
 
-| F-X403 | Correct the pending-note getter oracle in Word qualification | S96.1 | S | pending |
+| F-X403 | Correct the pending-note getter oracle in Word qualification | S96.1 | S | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 

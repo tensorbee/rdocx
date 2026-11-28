@@ -140,7 +140,7 @@
 | F-X400 | Preserve foreign element namespaces in checked section fragments | M | in-progress | codex |
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
-| F-X403 | Correct the pending-note getter oracle in Word qualification | S | pending | - |
+| F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
 
 ## Sequencing note
 
