@@ -3650,6 +3650,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X397 | Preserve local hyperlink aliases during Native publication | M |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M |
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | M |
+| F-X400 | Preserve foreign element namespaces in checked section fragments | M |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -8412,3 +8413,10 @@ Freeze the existing-aggregate test delta/inverse for independent review, then qu
 Register under S96.1 F-X379 from independent mutation contract source pass1, one recipe-construction defect, zero smells and zero nitpicks. M01 replaces span's sole ordinary_context use while retaining an unconstrained None local, so the proposed variant would stop at type inference before its intended semantic test. No variant has run and no kill is credited.
 
 INT adopts a recipe-only type-preserving false conjunction around the existing context expression, keeping the original direct guard, actual span consumer, baseline and every test assertion unchanged. Do not alter production or add storage, Source state, counter or public admission. Preserve the original20-member packet, seal the corrected literal/hash/inverse separately and obtain independent affected review before compilation. Actual diagnostics and the first reached assertion remain authoritative. M12/M13 remain current-state/owner mutations, not genuine stored-cache implementations or cache kills. All other planned scope, unsupported/survivor limits, actual campaign, unchanged controls and final gates remain. NextQ879.
+
+
+### Q-S961-INT-1296, checked section root namespace preservation
+
+Register F-X400 in S96.1 from independent F399 fixed4 review675f7ad69e281d777d637732d604a50d215a625d8a202a3943380eb8f612b470. The direct checked section reader computes complete root prefixes, then compares local declarations against that same completed scope and loses every matching owner binding. Initial typed references are correct, but a retained foreign w header becomes a Word header after ordinary write/reopen. The actual reopened header vector gains default/decoy before default/h1. This existing adapter defect is separate from F399's approved PPr-only change.
+
+INT adopts the bounded recommendation under the standing ruling. Preserve actual decoded root declarations at the direct checked entry using existing namespace helpers. Keep strict admission, typed parsing, opaque payload, ordinary writer and all existing errors unchanged. Use existing test modules only. F-X400 is M, regression, no formal dependency, pending design and unclaimed. Preserve F399's failed epoch and complete its unchanged acceptance after the separate repair composes. No fix, runtime success, dependency completion or final acceptance is claimed. Next F-ID is F-X401 and next Q is1297.

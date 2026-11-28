@@ -16911,3 +16911,30 @@ Acceptance requires actual returned Some XML and a source-aware query using the 
 Independent causal pass2 reportf2b9ede9 authenticates diagnostic source9/runtime28 and all three actual waits. Both ordinary and observed Results are InvalidValue for undeclared prefix w, cursor0, completionNone and pendingfalse, while the explicit observer snapshot correctly contains Word. The required validator consumes encoded inherited binding facts, not that separate observer snapshot. The test supplies only bare w and no local declaration. This establishes an incomplete fixture context, not a product completion defect.
 
 INT adopts TEST-ONLY actual encoded namespace_binding for w/W alongside any needed bare Word hint, and explicit per-case ordinary/observed Result premises. Matching Err cannot qualify a success case. Preserve malformed/error/IO expectations, completion/bytes/root predicates, existing decoder and source behavior. Keep original diagnostic/failure separate and public9/cache11 applicable by exact product proof. The affected completion matrix requires fresh lower LIB/exact catalogue/body after scheduled lane release. No new Source role, relaxed validation or semantic policy is approved.
+
+
+### F-X400, Preserve foreign element namespaces in checked section fragments
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md preserved namespace meaning and opaque XML, 12-testing-strategy.md discriminating regression and lifecycle checks.
+
+Preserve actual namespace declarations from the checked section root through opaque child capture and ordinary write/reopen. A foreign lexical w child must retain its foreign expanded name while generated canonical Word children remain Word. Maintain strict reference attribute admission and existing error priority. Limit the correction to the checked-fragment adapter and existing helpers, without changing shared XML policy or adding APIs. Existing Native section replacement is an affected consumer and needs focused composition evidence. Final integrated hash and Word/schema qualification remain pending.
+
+
+### Q-S961-INT-1296, checked section root namespace preservation
+
+Register F-X400 in S96.1 from independent F399 fixed4 review675f7ad69e281d777d637732d604a50d215a625d8a202a3943380eb8f612b470. The direct checked section reader computes complete root prefixes, then compares local declarations against that same completed scope and loses every matching owner binding. Initial typed references are correct, but a retained foreign w header becomes a Word header after ordinary write/reopen. The actual reopened header vector gains default/decoy before default/h1. This existing adapter defect is separate from F399's approved PPr-only change.
+
+INT adopts the bounded recommendation under the standing ruling. Preserve actual decoded root declarations at the direct checked entry using existing namespace helpers. Keep strict admission, typed parsing, opaque payload, ordinary writer and all existing errors unchanged. Use existing test modules only. F-X400 is M, regression, no formal dependency, pending design and unclaimed. Preserve F399's failed epoch and complete its unchanged acceptance after the separate repair composes. No fix, runtime success, dependency completion or final acceptance is claimed. Next F-ID is F-X401 and next Q is1297.
+
+
+### Q-S961-INT-1297 and Q-S961-INT-1298, fixed4 local test oracles
+
+Register these two S96.1 implementation-test findings under the existing F399 story. INT adopts independent report1d1e895c14cbe89e57b2a6c5b08af2b51559cc4ab6918c142af07425443d7f79, with two test-oracle defects and no shipping defect. Q1297 corrects the preservation test's complete revision oracle to include exactly the required inherited q Word declaration on the retained sectPrChange root. Construct that literal expected closure independently, preserving every other revision byte, opaque payload, attribute value, quote, child and order. Do not strip namespaces or substitute generic XML equivalence.
+
+Q1298 corrects the separate generated Style property geometry oracle. Require the actual outer StyleProperty role at slot20 for pPr or21 for rPr, exact Word QName, correct unit and child identity with strict physical containment. Existing coextensive inner Paragraph/Run roots intentionally coalesce into that outer frame. Do not admit arbitrary parents, rely solely on a production equivalence helper, duplicate roots or change shipping observation behavior. Preserve exact ordinary bytes and error checks.
+
+Only those two test expectations may change. The original matrix, all imported negatives, PPr shipping patch and Native fixture remain exact. Rebuild the two affected bodies as one lower batch and stop at any new first failure before repair. Later entity/reopen/error and run geometry assertions remain unvisited until actual execution. The matrix's separate F400 blocker remains open and must not receive retry credit from these two bodies. Other already successful controls and Native evidence remain separately applicable. Next Q is1299 and next F-ID remains F-X401.

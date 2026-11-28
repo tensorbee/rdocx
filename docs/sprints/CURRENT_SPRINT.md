@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 116 registered stories comprise 48 S, 45 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 117 registered stories comprise 48 S, 46 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -137,6 +137,7 @@
 | F-X397 | Preserve local hyperlink aliases during Native publication | M | in-progress | codex |
 | F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | codex |
 | F-X399 | Preserve relationship namespace context in imported paragraph sections | M | in-progress | codex |
+| F-X400 | Preserve foreign element namespaces in checked section fragments | M | pending | - |
 
 ## Sequencing note
 
@@ -8517,3 +8518,19 @@ INT adopts renaming only the unused bindings to _part, preserving every operatio
 Root authenticates actual Native20 runtime28 manifest ebd44ca2, with all three children waited0,0,101 and exact229 guards. Owner/frame, required reader, complete model correspondence and source geometry all succeed with no pending failure or earlier veto. At selected-copy staging five rows receive copied geometry, but selected_merge_staged turns the unit veto on. Successful outer copy/final publication retain zero roots. Its predicate requires every selected generated descendant with emitted geometry to have copy geometry. The exact untransported row family remains unprinted.
 
 The initial absent-owner/generation-failure hypothesis is not the measured cause in this repaired real path. Preserve that distinction and the first failed repair. Independent assessment of retiring only unmatched auxiliary generated rows on the fully proved unchanged-source branch is next. Changed merge paths retain their actual current generated facts. No second product repair is yet inferred from the trace, and Q1249 remains open.
+
+
+### Q-S961-INT-1296, checked section root namespace preservation
+
+Register F-X400 in S96.1 from independent F399 fixed4 review675f7ad69e281d777d637732d604a50d215a625d8a202a3943380eb8f612b470. The direct checked section reader computes complete root prefixes, then compares local declarations against that same completed scope and loses every matching owner binding. Initial typed references are correct, but a retained foreign w header becomes a Word header after ordinary write/reopen. The actual reopened header vector gains default/decoy before default/h1. This existing adapter defect is separate from F399's approved PPr-only change.
+
+INT adopts the bounded recommendation under the standing ruling. Preserve actual decoded root declarations at the direct checked entry using existing namespace helpers. Keep strict admission, typed parsing, opaque payload, ordinary writer and all existing errors unchanged. Use existing test modules only. F-X400 is M, regression, no formal dependency, pending design and unclaimed. Preserve F399's failed epoch and complete its unchanged acceptance after the separate repair composes. No fix, runtime success, dependency completion or final acceptance is claimed. Next F-ID is F-X401 and next Q is1297.
+
+
+### Q-S961-INT-1297 and Q-S961-INT-1298, fixed4 local test oracles
+
+Register these two S96.1 implementation-test findings under the existing F399 story. INT adopts independent report1d1e895c14cbe89e57b2a6c5b08af2b51559cc4ab6918c142af07425443d7f79, with two test-oracle defects and no shipping defect. Q1297 corrects the preservation test's complete revision oracle to include exactly the required inherited q Word declaration on the retained sectPrChange root. Construct that literal expected closure independently, preserving every other revision byte, opaque payload, attribute value, quote, child and order. Do not strip namespaces or substitute generic XML equivalence.
+
+Q1298 corrects the separate generated Style property geometry oracle. Require the actual outer StyleProperty role at slot20 for pPr or21 for rPr, exact Word QName, correct unit and child identity with strict physical containment. Existing coextensive inner Paragraph/Run roots intentionally coalesce into that outer frame. Do not admit arbitrary parents, rely solely on a production equivalence helper, duplicate roots or change shipping observation behavior. Preserve exact ordinary bytes and error checks.
+
+Only those two test expectations may change. The original matrix, all imported negatives, PPr shipping patch and Native fixture remain exact. Rebuild the two affected bodies as one lower batch and stop at any new first failure before repair. Later entity/reopen/error and run geometry assertions remain unvisited until actual execution. The matrix's separate F400 blocker remains open and must not receive retry credit from these two bodies. Other already successful controls and Native evidence remain separately applicable. Next Q is1299 and next F-ID remains F-X401.
