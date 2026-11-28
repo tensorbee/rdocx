@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 427 | 344 | 50 | 29 |
-| **Total** | 758 | 626 | 50 | 78 |
+| X, Cross-cutting | 428 | 344 | 50 | 30 |
+| **Total** | 759 | 626 | 50 | 79 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1001,6 +1001,8 @@ HLD14 contract before adopting contributor changes.
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | S96.1 | M | in-progress |
 
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | S96.1 | M | pending |
+
+| F-X403 | Correct the pending-note getter oracle in Word qualification | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -8045,3 +8047,10 @@ F392 first actual Word16.115.2(26112215) new-after pending-save branch opened, s
 Register separate S96.1 F-X402 from actual current Native evidence and factual intake9959a4d177ee98b4e964e3d59f04339c07ccd38b009874cfc01a8b9ea1405ed8. The exact controlled_run_clones_keep_both_physical_property_sources selector builds and catalogues successfully, then exits101 after resolution/save/reopen when repeated public comparison returns Ok with nonempty diagnostics. Four other current F386 controls pass. The exact diagnostic tuple and active row/mode/destination remain unprinted, and the later zero-revision assertion is unvisited. Historical F386 LOCAL success remains separate.
 
 INT adopts bounded ordinary classification and repair through the normal design lifecycle. Capture the actual diagnostics and branch without changing input, expected values or the assertion. Determine whether current publication violates the property/opaque contract or the oracle asserts an unjustified diagnostic policy, then fix the independently established cause. Do not weaken a test to unblock completion. F402 is M, regression, no formal dependency, pending design and unclaimed. F386 formal provider completion remains pending. Preserve F387 Q194 bridge contradiction and every Word/installed/schema/hash/full gate separately. Next F-ID is F-X403 and next Q is1302.
+
+
+### Q-S961-INT-1302, pending footnote text is distinct from resolved text
+
+Register separate S96.1 F-X403 from independent getter-contract report808820e9f689efc1586e34b9db599727029959cae3e797e55c67a4e99ef64172. Actual F392 Native open succeeds on the immutable Word output, then the new test expects inserted B text from the pending footnotes getter and fails. The existing getter walks direct lower paragraph runs, while B text remains inside a paragraph-level insertion. Existing regression51561 explicitly distinguishes the empty pending public getter from retained B XML. This is one verification-oracle defect and no established product defect. Listing and both resolution branches remain unvisited in that attempt.
+
+INT adopts only the pending before_notes expectation correction: retain normal1 with exact A text and normal2 with empty text. Preserve exact current IDs1/2, immutable input980b3b69, literal full B source XML and actual B/current-reference binding. Keep all post-Accept full B, post-Reject B absence, exact physical graphs, required Ok(4), zero revisions, atomicity limits and save/reopen assertions unchanged. Do not turn an Err or an empty getter into proof of successful resolution or missing definition. F403 is S, regression, no formal dependency, pending design and unclaimed. No product/API/Source/selection change is selected. Preserve the failed test epoch and all F392/Q144 final debt. Next F-ID is F-X404 and next Q is1303.

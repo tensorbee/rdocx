@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 119 registered stories comprise 48 S, 48 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 120 registered stories comprise 49 S, 48 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -140,6 +140,7 @@
 | F-X400 | Preserve foreign element namespaces in checked section fragments | M | in-progress | codex |
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | pending | - |
+| F-X403 | Correct the pending-note getter oracle in Word qualification | S | pending | - |
 
 ## Sequencing note
 
@@ -8581,3 +8582,10 @@ F392 first actual Word16.115.2(26112215) new-after pending-save branch opened, s
 Register separate S96.1 F-X402 from actual current Native evidence and factual intake9959a4d177ee98b4e964e3d59f04339c07ccd38b009874cfc01a8b9ea1405ed8. The exact controlled_run_clones_keep_both_physical_property_sources selector builds and catalogues successfully, then exits101 after resolution/save/reopen when repeated public comparison returns Ok with nonempty diagnostics. Four other current F386 controls pass. The exact diagnostic tuple and active row/mode/destination remain unprinted, and the later zero-revision assertion is unvisited. Historical F386 LOCAL success remains separate.
 
 INT adopts bounded ordinary classification and repair through the normal design lifecycle. Capture the actual diagnostics and branch without changing input, expected values or the assertion. Determine whether current publication violates the property/opaque contract or the oracle asserts an unjustified diagnostic policy, then fix the independently established cause. Do not weaken a test to unblock completion. F402 is M, regression, no formal dependency, pending design and unclaimed. F386 formal provider completion remains pending. Preserve F387 Q194 bridge contradiction and every Word/installed/schema/hash/full gate separately. Next F-ID is F-X403 and next Q is1302.
+
+
+### Q-S961-INT-1302, pending footnote text is distinct from resolved text
+
+Register separate S96.1 F-X403 from independent getter-contract report808820e9f689efc1586e34b9db599727029959cae3e797e55c67a4e99ef64172. Actual F392 Native open succeeds on the immutable Word output, then the new test expects inserted B text from the pending footnotes getter and fails. The existing getter walks direct lower paragraph runs, while B text remains inside a paragraph-level insertion. Existing regression51561 explicitly distinguishes the empty pending public getter from retained B XML. This is one verification-oracle defect and no established product defect. Listing and both resolution branches remain unvisited in that attempt.
+
+INT adopts only the pending before_notes expectation correction: retain normal1 with exact A text and normal2 with empty text. Preserve exact current IDs1/2, immutable input980b3b69, literal full B source XML and actual B/current-reference binding. Keep all post-Accept full B, post-Reject B absence, exact physical graphs, required Ok(4), zero revisions, atomicity limits and save/reopen assertions unchanged. Do not turn an Err or an empty getter into proof of successful resolution or missing definition. F403 is S, regression, no formal dependency, pending design and unclaimed. No product/API/Source/selection change is selected. Preserve the failed test epoch and all F392/Q144 final debt. Next F-ID is F-X404 and next Q is1303.
