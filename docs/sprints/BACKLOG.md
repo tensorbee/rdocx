@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 428 | 344 | 51 | 29 |
-| **Total** | 759 | 626 | 51 | 78 |
+| X, Cross-cutting | 428 | 344 | 52 | 28 |
+| **Total** | 759 | 626 | 52 | 77 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1000,7 +1000,7 @@ HLD14 contract before adopting contributor changes.
 | F-X400 | Preserve foreign element namespaces in checked section fragments | S96.1 | M | in-progress |
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | S96.1 | M | in-progress |
 
-| F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | S96.1 | M | pending |
+| F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | S96.1 | M | in-progress |
 
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S96.1 | S | pending |
 
