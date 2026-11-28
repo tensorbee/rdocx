@@ -1,0 +1,11 @@
+# F-X392 Word design protocol pass 2
+
+Reviewer: Root Codex, independent of protocol author /root/f359_proposal_review. Defects: 0. Smells: 0. Nitpicks: 0. Q1244 closes at prepared-evidence scope. Word/UI execution remains unperformed.
+
+Read successor HANDOVER and independently authenticated all28 payloads under manifest0742f65adaf6f6859656819c90e8bcb8ec91e798975a2148c02c10779eeb363e. All20 package bytes, twelve-action map, full manual protocol, installed-version record and existing accept/reject/membership/source facts remain exact predecessor bytes. Existing protocol1 absolute input and future execution paths are explicitly retained, with immutable frozen files and prepared records distinguished from the named future execution directory.
+
+At `.claude/scratch/F-X392-word-design-protocol2-20261128/EXPECTED-FACTS.json`, each case now has a pending graph. All twelve action keys resolve. Using a separate standard-library ZIP/ElementTree inspection of the actual frozen pending packages, independently reproduced every reference ID/order, paragraph index, text-event prefix/offset, qualified ancestry/run ownership and revision context. Independently matched definition identity/order, text and qualified internal-marker counts, plus the actual internal footnotes relationship. Reference sequences are new-after2/3, new-before3/2, swap2/3/2 and moved-sentence2/2. The graphs remain separate from revision membership and future Word outputs. This resolves the missing expected graph without weakening any action.
+
+Consume the unchanged prior protocol assessment: mandatory positive first, pristine independent inputs, actual version/About preflight, no-repair and save-completion stops, reopened physical output audit, private metadata handling and explicit historical-source boundaries remain. The source/manifest facts do not qualify Word behavior, exact current integrated source, authentic donor/reference-only swap, other modes/selectors, schema or final gates. The draft and Q144 remain unchanged. A distinct orchestrator grant is still required before native actions.
+
+Only this review file was written. No UI, Word document, product, Cargo, target, network or process operation occurred during review. Review END.
