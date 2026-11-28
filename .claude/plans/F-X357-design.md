@@ -1737,3 +1737,9 @@ Use actual bounded writers to show raw-copy IO occurs before any new producer re
 ### Q1253 INT approval
 
 Root adopts this bounded amendment after independent contract pass1 ee71457d with zero defects, smells and nitpicks. It authorizes only the concrete selected cached-table implementation described above. The additional actual reader and lifetime costs remain explicit. No Source allowance, B1 enablement or completed runtime gate is inferred. Actual implementation and discriminating local qualification remain required.
+
+### Q1258 and Q1259 implementation findings
+
+Root adopts independent implementation pass1 9533bb18. Native23 compiled only and failed with E0061 at the existing scalar-emission private Style writer call. Q1258 supplies None for its new borrowed publication-header argument, preserving that scalar fixture and predicates. No artifact or test body was produced, and all eight dependent stages remain unvisited.
+
+Q1259 restricts only the two new strict cached-root leading and trailing Text guards to XML S, namely space, tab, carriage return and line feed. The previous ASCII-whitespace predicate included form feed, which the pinned parser can deliver as Text. Add actual leading and trailing form-feed exclusion controls with unchanged ordinary literal copying, plus genuine XML S positive trivia. Old None parsing and global helpers remain unchanged. Prior failed source and runtime evidence stays immutable. The corrected coherent component still requires actual qualification and independent review, with meaningful fault and full feature gates pending.
