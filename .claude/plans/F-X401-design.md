@@ -60,9 +60,9 @@ Design product source base is the supplied canonical `sprint/s96.1` HEAD36c3766e
 
 ## Dependency readiness
 
-Formal dependencies: none. F401 is in-progress/codex in the claimed worker work/f-x401-codex, Base0aaa4961f01d1048f46ec3ffa4c094d68cfae11e. Local implementation, scoped verification and actual independent microscope pass. Preparation uses the sprint-final-acceptance checkpoint, keeps this plan approved and leaves shared delivery status unchanged. Final integrated acceptance is still pending.
+Formal dependencies: none. F401 delivery status remains in-progress/codex after reviewed local integration. The claim used work/f-x401-codex, Base0aaa4961f01d1048f46ec3ffa4c094d68cfae11e. Its clean worker and target are removed after verified permanent custody, with branch retained. Local implementation, scoped verification and actual independent microscope pass. Preparation uses the sprint-final-acceptance checkpoint, keeps this plan approved and leaves shared delivery status unchanged. Final integrated acceptance is still pending.
 
-F400's reviewed source is integrated at30618 and its worker/target was removed after archive. Reviewed does not mean formally completed. There is no invented F400 provider-completion gate and no formal F399 dependency edge. F399 remains paused, owns PPr/styles/Native integration_test.rs, and must acknowledge and test composition after F401 integration. F401 owns lower document.rs, revision.rs and existing Native document.rs tests in its isolated worker, with at most two product writers and one Rust compiler lane. It has not imported F399 or F400 worker code. Held sibling trees remain untouched and unread.
+F400's reviewed source is integrated at30618 and its worker/target was removed after archive. Reviewed does not mean formally completed. There is no invented F400 provider-completion gate and no formal F399 dependency edge. F399 remains paused, owns PPr/styles/Native integration_test.rs, and must acknowledge and test composition after F401 integration. F401 implemented lower document.rs, revision.rs and existing Native document.rs tests under its isolated source lease, which is now released. At most two product writers and one Rust compiler lane remain the sprint limits. It has not imported F399 or F400 worker code. Held sibling trees remain untouched and unread.
 
 ## Acceptance criteria
 
@@ -170,7 +170,8 @@ Before the behavior commit, bind exact applicability to actual integrated source
 - [x] Perform both separate meaningful reverts and exact restorations, then confirm restored GREEN.
 - [x] Update exactly the four HLD files before source freeze, run scoped gate and independent real microscope until0D0S0N.
 - [x] Confirm worker-local preparation readiness and preserve the sprint-final-acceptance debt in this plan and progress record.
-- [ ] Integrate through root and resume the actual unchanged complete F399 composition matrix.
+- [x] Integrate through root, preserve permanent custody and remove the clean consumed worker and target.
+- [ ] Resume the actual unchanged complete F399 composition matrix.
 - [ ] Final installed/Word/schema/hash/full acceptance and metadata reconciliation through the existing sprint record.
 
 ## Open questions
@@ -201,4 +202,9 @@ The current three Rust and four HLD files match the reviewed seven-file freeze, 
 | Independent sensitivities | Body-only f15eff0f fails body while prior passes, restored3aa767ca passes both. Prior-only0763cf74 fails admitted prior while body passes, restored2910e937 passes both. All current Rust bytes exactly match FIXED, retaining Native applicability |
 | Evidence custody | Full OLD/FIXED/frozen sources, behavior-only and full diffs, all eight copied lib-test binaries, compiler JSON, exact catalogues, per-case stdout/stderr and hash manifests remain under .claude/scratch/F-X401-evidence with the existing progress record |
 
-All applicable local implementation obligations are satisfied. The plan remains approved, F401 remains in-progress, and integration is reviewed preparation rather than delivery completion. Root still owes the complete unchanged F399 composition matrix, actual installed ordinary Python import/save/section-header smoke, actual Word16.115/schema qualification, all49 immutable deterministic hash comparisons, final integrated /verify --full and sprint review. F286 quiet campaigns retain their existing deferred disposition. No baseline was re-recorded and no zero-delta theorem is claimed from static applicability. Shared ledgers, done status and final plan completion wait for actual final acceptance.
+All applicable local implementation obligations are satisfied. The plan remains approved, F401 remains in-progress, and local integration is reviewed evidence rather than final delivery completion. Root still owes the complete unchanged F399 composition matrix, actual installed ordinary Python import/save/section-header smoke, actual Word16.115/schema qualification, all49 immutable deterministic hash comparisons, final integrated /verify --full and sprint review. F286 quiet campaigns retain their existing deferred disposition. No baseline was re-recorded and no zero-delta theorem is claimed from static applicability. Shared ledgers, done status and final plan completion wait for actual final acceptance.
+
+
+## Local integration and custody checkpoint
+
+F401 is reviewed and locally integrated atc728e4c42c0040c047036c1a99c0f620e6a26621. The plan remains approved with final acceptance pending. Post-status policy passes256 tests with2 skipped in75.333s. Permanent custody archive39bad4d8b56727041c72d8b642eb79cf200c35f13f41a9f9788a88506505404c verifies160 payloads. Every live selected payload was rechecked before normal clean worker and exact target removal, with the worker branch retained. Removed du-accounted bytes total7897018368, without an exact physical free-space claim. The source lease is released. F399 composition, installed Python, Word/schema, immutable49 hashes and full acceptance remain pending. No provider-prefix completion or final delivery is claimed.
