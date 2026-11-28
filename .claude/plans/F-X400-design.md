@@ -132,3 +132,10 @@ INT adopts contract pass1, report42a50eea1dd35a0580c13ddc206f986f85276e88cf3055e
 INT consumes independent baseline pass1 report79bd0e16e4cb847f958b95cec3ea8b1bc67f4f64c856a802db672cfee864ace2, zero defects, smells and nitpicks. The seven baseline generators do not reach the standalone checked section adapter. The actual production incoming cut is Native replacement, with existing Python Section.replace_xml as a real wrapper caller and tests outside production example paths. Current normal save/reopen/render routes do not call this editing API. The report binds the generator, harness, adapter, Native, Python, layout and manifest identities.
 
 This is static current-source applicability. No generator, harness or PDF fingerprint ran. Reconcile the final narrow behavior diff and source identities before the behavior commit, and check all49 immutable observations at the final integrated gate. No current or future zero-delta runtime result is claimed. The existing Python wrapper needs its actual installed final smoke. Native local evidence alone does not qualify Python execution.
+
+
+## Native local test configuration
+
+The first OLD lower lifecycle body builds and genuinely fails on the original extra default/decoy ordinary-reopen header. The independent lower admission/root body passes. OLD Native --no-default-features --lib does not build: eight existing unit-test calls outside F400 require render or html-import methods. This is a failed qualification configuration with no Native catalogue, body or semantic result. Preserve the actual failure and all lower evidence.
+
+Use --no-default-features --features render,html-import --lib for the existing Native fx211 carrier, based on the actual Cargo.toml feature definitions. System fonts stay disabled. No unrelated test/source correction or new feature is selected. Run only the exact planned Native test after successful identified build and catalogue. Do not rerun unaffected OLD lower evidence solely for this configuration correction. Product source remains unchanged pending actual Native OLD outcome and normal correction grant.
