@@ -8435,3 +8435,19 @@ INT authorizes one fresh LIB, six exact positive catalogues and six complete bod
 ### F-X392 actual preflight limitation
 
 Root observed About Word16.115.2 (26112215), matching installed metadata. Native control recovered an initial window error but then timed out/reset during the About-close attempt, whose completion is unverified. No test package was copied/opened, resolved or saved. All twelve document branches remain UNVISITED and all twenty frozen hashes remain exact. Sanitized version/action evidence omits account values. Fresh reliable UI state is required before resuming the bounded protocol. No native package acceptance, product finding or formal story status change follows.
+
+### Q-S961-INT-1247, Correct fixed-run reporting from preserved raw evidence
+
+Register this S96.1 controller-reporting finding under F-X391. Actual fixed-native3 waits all thirteen children with exit0 and exact current239/configuration/artifact guards. Its controller at RUNNER.py:108 doubles regular-expression escapes, causing exact_body_pass to be false even for the actual passing single-test footer. The line100 stream join uses a literal backslash-n delimiter. Separate raw stdout/stderr and direct receipts remain complete. Independent runtime review56de61ad confirms this is report-only, not a product regression or automatic false GREEN.
+
+INT adopts a separate pure-data correction over the immutable authenticated runtime117. Correct only footer matching and the stream separator, preserve original controller/report/manifest bytes and directly bind the successor report to raw stream hashes and receipts. Independently actual raw footers and complete ledgers decide acceptance. Do not import or rerun the controller, replay Cargo/bodies, alter fixtures or overwrite historical false fields. No new framework is needed. Next unused finding is Q-S961-INT-1248. No formal status change.
+
+### F-X391 first fixed component acceptance and remaining implementation
+
+Root authenticates all117 actual runtime payloads and directly verifies all six single-test passing footers. Independent source component report6dcf8b4a has zero defects, smells and nitpicks over source4 and all eight patch/inverse groups. Separate actual runtime report56de61ad qualifies all thirteen direct zero exits, primary12 including the six former RED cases, unsafe16, selector7/eight partial steps, mixed count6 with five actual retained Field publication roots and graph, both orphan votes and the existing marked consumer. The faulty report booleans remain historical and require Q1247's data correction.
+
+INT accepts this bounded fixed component. Continue the complete approved local grammar/reference/partial/failure/second-comparison matrix, meaningful fault preparation and eventual full independent microscope/scoped gate. Keep full-source and native/installed/final debt explicit. Source4 and actual GREEN remain immutable. Additional code/tests get their own coherent source freeze and affected scheduled batch, without replaying unaffected proof. No prepare, integration or completion is yet authorized.
+
+### F-X357 corrected component rerun grant
+
+Root authenticates Q1245/Q1246 successor15 manifestcdc9090b and preparation9 manifest2413d39f. Only two assertion messages and the unused import/name layout change, retaining all predicates and actual production-function behavior. INT grants the same seven sequential commands now that F391 actual END has released the lane. Preserve actual failed Native16 and successful Native15 warm lineage, exact current229/configuration and new compiler artifact joins. This is component execution, not full provider qualification. F391 source/data work continues without Rust until its next explicit batch.
