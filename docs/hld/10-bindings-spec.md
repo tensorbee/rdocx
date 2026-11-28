@@ -3416,6 +3416,17 @@ an admitted hyperlink owner. This does not promote that otherwise opaque lower
 hyperlink child into a typed Field or borrowed main-document revision handle.
 Source snapshots, CLI and Python listing/counting use the shared source scanner.
 The existing lower borrowed projection retains its modeled-only domain.
+Ordinary complete note-owner retirement uses the same selectors and actual
+per-element counts. A closed wholly tracked owner and all its actual reference
+wrappers must match the current selector. It is not a synthetic public revision
+unit. Equal numeric ids still select every physical occurrence. Unsupported or
+partial ordinary input retains its existing per-step result and error, and
+proof is rebuilt after each publication or reopen. A reference-first removing
+action may expose a complete zero-reference owner, while content-first removal
+can leave an untracked empty shell that a later action cannot retroactively own.
+Both retaining and removing destinations keep the incoming ordinary part bundle.
+These internal rules add no Native, Python, CLI or WASM signature.
+
 These eight methods are additive on `rdocx::Document`.
 `rdocx-cli revision accept|reject` exposes the all-story resolution boundary
 with mutually exclusive id, exact-author, or paired date selectors. An omitted

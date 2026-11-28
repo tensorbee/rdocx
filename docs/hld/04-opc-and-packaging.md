@@ -2286,6 +2286,25 @@ referenced notes remain. Unowned invalid and opaque records keep the part.
 With no retained normal definition or unowned record, an open original-absent
 or edited-absent vote removes the part. Otherwise imported specials remain.
 Removing a part removes its main relationship, override and own relationships.
+Ordinary whole-owner retirement uses the real relationship-resolved normal-note
+source and exact physical owner span. Its closed paragraph-mark or tracked-marker
+grammar checks every element, expanded attribute, namespace, scalar and raw gap.
+Foreign metadata, opaque payload, unsupported properties, mixed direction and
+incomplete selection decline that optional proof. Actual revision metadata and
+complete reference ancestry are distinct from comparison bookmark custody.
+Qualified references in opaque or excluded story positions block the proof too.
+
+Both retirement policies collect disjoint owner ranges from the same original
+note bytes before one publication removal, then edit in reverse order. Retained
+relationships and their shared targets survive actual owned-link cleanup. Source
+Arcs, note/reference inventory and borrowed per-part trees live only for the
+operation. Their XML/namespace/gap scans, metadata vectors, census and allocation
+costs remain real work under existing limits. No reader elision or Source credit
+is granted. Later related rendering and graph validation precede settlement.
+When ordinary removal actually occurred, incoming part, specials and settings
+remain despite an unrelated orphan absent vote. Marked-only part-removal rules
+and all-normal pending-work checks remain unchanged.
+
 Footnotes-part removal also removes the document-settings references to its
 special records, including preserved aliased Word reference roots. Numbering
 and placement policy, endnote settings and foreign or unrelated opaque children

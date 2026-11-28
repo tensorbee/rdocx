@@ -2012,6 +2012,25 @@ their existing source checks. Destructive actions needing absent owner or
 baseline proof refuse atomically under Q-S961-02. The retained final-paragraph
 rule still applies to ordinary edits of a retained note.
 
+Ordinary tracked note retirement has a separate operation-local source proof. A
+closed owner grammar requires either selected paragraph marks in every paragraph
+or one wholly tracked paragraph with its first substantive styled note marker.
+Actual normal identity, complete same-direction revision occurrences and zero or
+one selected qualified external reference decide admission. Every reference
+ancestor and a separate complete qualified-reference census remain authoritative.
+Positively bound comparison owners are excluded independently of selection.
+Unsupported or opaque owners retain the existing ordinary renderer and its final
+paragraph rule, without manufactured comparison provenance.
+
+Marked and ordinary retirement share one validated original-coordinate removal
+batch and one note publication update. Physical removed revision occurrences add
+to the actual story renderer count. Actual ordinary removal only prevents an
+unrelated orphan part-presence vote from deleting the incoming part bundle. It
+supplies no creation history or persistent baseline flag. Each later action
+reconstructs proof from its immediate input, so partial resolution orders can
+legitimately retain different shells. Staged validation and the sole final commit
+preserve immediate-input failure atomicity and earlier committed actions.
+
 Actual current reference sites and qualified normal-note revisions define a
 unit's complete selection. Partial selection refuses before publication. Whole
 definition removal requires positive current ownership, a destination-absent D

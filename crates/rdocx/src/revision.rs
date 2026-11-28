@@ -223,6 +223,22 @@ pub(crate) struct RevisionMetadata {
     pub(crate) timestamp: Option<String>,
 }
 
+type OrdinaryNoteRevisions = Vec<(Range<usize>, RevisionMetadata)>;
+
+#[derive(Debug)]
+pub(crate) enum OrdinaryNoteGrammar {
+    ParagraphMarks,
+    TrackedReference,
+}
+
+pub(crate) struct OrdinaryNoteShape {
+    pub(crate) grammar: OrdinaryNoteGrammar,
+    pub(crate) addition: bool,
+    pub(crate) revisions: OrdinaryNoteRevisions,
+}
+
+type OrdinaryNoteAttributes = Vec<(String, String, String)>;
+
 pub(crate) struct XmlElement {
     pub(crate) start: usize,
     pub(crate) open_end: usize,
@@ -611,6 +627,9 @@ impl Document {
         candidate.prepare_staged_package(None)?;
         let footnote_custody = crate::comparison::validate_footnote_custody(&candidate, &scope)?;
         let footnote_was_pending = crate::comparison::footnote_work_pending(&candidate)?;
+        // Defer discovery errors until the unchanged main renderer has run.
+        let ordinary =
+            crate::comparison::ordinary_footnote_owners(&candidate, &footnote_custody, &scope);
         if let Some(trace) = publication.as_deref_mut() {
             if candidate.footnotes_part_name.as_deref() != Some(trace.part_name.as_str()) {
                 return Err(Error::Other(
@@ -668,12 +687,15 @@ impl Document {
             candidate.package.set_part(&candidate.doc_part_name, output);
         }
 
-        let removed_note_revisions = crate::comparison::remove_selected_footnote_definitions(
-            &mut candidate,
-            &footnote_custody,
-            matches!(resolution, Resolution::Accept),
-            publication.as_deref_mut(),
-        )?;
+        let ordinary = ordinary?;
+        let (removed_note_revisions, ordinary_owner_removed) =
+            crate::comparison::remove_selected_note_definitions(
+                &mut candidate,
+                &footnote_custody,
+                &ordinary,
+                matches!(resolution, Resolution::Accept),
+                publication.as_deref_mut(),
+            )?;
         resolved = resolved
             .checked_add(removed_note_revisions)
             .ok_or_else(|| Error::Other("resolved revision count overflowed".into()))?;
@@ -781,11 +803,17 @@ impl Document {
         if resolved == 0 {
             return Ok(0);
         }
+        crate::comparison::validate_removed_ordinary_note_references(
+            &candidate,
+            &ordinary,
+            matches!(resolution, Resolution::Accept),
+        )?;
         crate::comparison::settle_footnote_custody(
             &mut candidate,
             &footnote_custody,
             matches!(resolution, Resolution::Accept),
             footnote_was_pending,
+            ordinary_owner_removed,
             publication.as_deref_mut(),
         )?;
         candidate.reconcile_comment_removal(self)?;
@@ -1597,6 +1625,445 @@ fn snapshot_field_transition_from(
 }
 
 impl<'a> XmlTree<'a> {
+    // This finite ordinary-owner policy consumes the existing admitted tree.
+    // Namespace declarations are context, not semantic owner attributes.
+    fn ordinary_note_attributes(&self, index: usize) -> Result<Option<OrdinaryNoteAttributes>> {
+        let scope = self
+            .source_scope(index)
+            .into_iter()
+            .collect::<HashMap<_, _>>();
+        let node = &self.elements[index];
+        let mut reader = Reader::from_reader(&self.source[node.start..node.open_end]);
+        let (Event::Start(start) | Event::Empty(start)) = reader.read_event().map_err(xml_error)?
+        else {
+            return Ok(None);
+        };
+        let mut output = Vec::new();
+        let mut expanded = HashSet::new();
+        for attribute in start.attributes() {
+            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+            let key = std::str::from_utf8(attribute.key.as_ref())
+                .map_err(|error| Error::Other(error.to_string()))?;
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                .map_err(|error| Error::Other(error.to_string()))?
+                .into_owned();
+            if key == "xmlns" || key.starts_with("xmlns:") {
+                continue;
+            }
+            let (namespace, local) = if let Some((prefix, local)) = key.split_once(':') {
+                let namespace = if prefix == "xml" {
+                    "http://www.w3.org/XML/1998/namespace"
+                } else if let Some(uri) = scope.get(prefix) {
+                    uri.as_str()
+                } else {
+                    return Ok(None);
+                };
+                (namespace.to_owned(), local.to_owned())
+            } else {
+                (String::new(), key.to_owned())
+            };
+            if !expanded.insert((namespace.clone(), local.clone())) {
+                return Ok(None);
+            }
+            output.push((namespace, local, value));
+        }
+        Ok(Some(output))
+    }
+
+    pub(crate) fn ordinary_note_reference_revisions(
+        &self,
+        element: Range<usize>,
+        addition: bool,
+    ) -> Result<Option<OrdinaryNoteRevisions>> {
+        let Some(reference) = self.elements.iter().position(|node| {
+            node.word
+                && node.local == "footnoteReference"
+                && node.start == element.start
+                && node.end == element.end
+        }) else {
+            return Ok(None);
+        };
+        let Some(run) = self.elements[reference]
+            .parent
+            .filter(|&parent| self.elements[parent].word && self.elements[parent].local == "r")
+        else {
+            return Ok(None);
+        };
+        let mut at = self.elements[run].parent;
+        let mut revisions = Vec::new();
+        while let Some(index) = at {
+            let node = &self.elements[index];
+            if node.word && node.local == "p" {
+                return Ok((!revisions.is_empty()).then_some(revisions));
+            }
+            if !node.word || !node.modeled || node.local != if addition { "ins" } else { "del" } {
+                return Ok(None);
+            }
+            let Some(metadata) = node.revision.as_ref() else {
+                return Ok(None);
+            };
+            if metadata.kind
+                != if addition {
+                    RevisionKind::Insertion
+                } else {
+                    RevisionKind::Deletion
+                }
+            {
+                return Ok(None);
+            }
+            let Some(attributes) = self.ordinary_note_attributes(index)? else {
+                return Ok(None);
+            };
+            if !attributes.iter().all(|(ns, key, _)| {
+                (ns == WORD_NS && matches!(key.as_str(), "id" | "author" | "date"))
+                    || (ns == "http://schemas.microsoft.com/office/word/2023/wordml/word16du"
+                        && key == "dateUtc")
+            }) {
+                return Ok(None);
+            }
+            revisions.push((node.start..node.end, metadata.clone()));
+            at = node.parent;
+        }
+        Ok(None)
+    }
+
+    pub(crate) fn ordinary_note_shape(
+        &self,
+        owner: Range<usize>,
+    ) -> Result<Option<OrdinaryNoteShape>> {
+        const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+        const W16DU: &str = "http://schemas.microsoft.com/office/word/2023/wordml/word16du";
+        let Some(root) = self.elements.iter().position(|node| {
+            node.start == owner.start
+                && node.end == owner.end
+                && node.word
+                && node.local == "footnote"
+        }) else {
+            return Ok(None);
+        };
+        let hex =
+            |value: &str| value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit());
+        let mut roles = HashMap::from([(root, "owner")]);
+        let mut paragraphs = Vec::new();
+        let mut marks = HashMap::<usize, usize>::new();
+        let mut wrappers = Vec::new();
+        let mut runs = Vec::new();
+        let mut scalars = HashMap::<usize, Vec<usize>>::new();
+        let mut marker = None;
+        let mut revisions = Vec::new();
+        let mut addition = None;
+        for (index, node) in self
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.start >= owner.start && node.end <= owner.end)
+        {
+            if !node.word {
+                return Ok(None);
+            }
+            let Some(attributes) = self.ordinary_note_attributes(index)? else {
+                return Ok(None);
+            };
+            if !node.empty && !matches!(node.local.as_str(), "t" | "delText") {
+                let mut cursor = node.open_end;
+                for &child in &node.children {
+                    let child = &self.elements[child];
+                    if !self.source[cursor..child.start]
+                        .iter()
+                        .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+                    {
+                        return Ok(None);
+                    }
+                    cursor = child.end;
+                }
+                if !self.source[cursor..node.close_start]
+                    .iter()
+                    .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+                {
+                    return Ok(None);
+                }
+            }
+            let parent_role = node.parent.and_then(|parent| roles.get(&parent)).copied();
+            let role = if index == root {
+                if !attributes.iter().all(|(ns, key, value)| {
+                    ns == WORD_NS
+                        && match key.as_str() {
+                            "id" => value.parse::<i32>().is_ok(),
+                            "type" => value == "normal",
+                            _ => false,
+                        }
+                }) || !attributes
+                    .iter()
+                    .any(|(ns, key, _)| ns == WORD_NS && key == "id")
+                {
+                    return Ok(None);
+                }
+                "owner"
+            } else {
+                match (parent_role, node.local.as_str()) {
+                    (Some("owner"), "p") => {
+                        if !attributes.iter().all(|(ns, key, value)| {
+                            hex(value)
+                                && ((ns == WORD_NS
+                                    && matches!(
+                                        key.as_str(),
+                                        "rsidR" | "rsidRDefault" | "rsidRPr"
+                                    ))
+                                    || (ns == W14 && matches!(key.as_str(), "paraId" | "textId")))
+                        }) {
+                            return Ok(None);
+                        }
+                        paragraphs.push(index);
+                        "paragraph"
+                    }
+                    (Some("paragraph"), "pPr") => {
+                        if !attributes.is_empty()
+                            || self.elements[node.parent.unwrap()].children.first() != Some(&index)
+                        {
+                            return Ok(None);
+                        }
+                        "paragraph_properties"
+                    }
+                    (Some("paragraph_properties"), "rPr") => {
+                        let parent = node.parent.unwrap();
+                        if !attributes.is_empty()
+                            || self.elements[parent].children.last() != Some(&index)
+                        {
+                            return Ok(None);
+                        }
+                        "mark_properties"
+                    }
+                    (Some("paragraph"), "ins" | "del")
+                    | (Some("mark_properties"), "ins" | "del") => {
+                        if !attributes.iter().all(|(ns, key, _)| {
+                            (ns == WORD_NS && matches!(key.as_str(), "id" | "author" | "date"))
+                                || (ns == W16DU && key == "dateUtc")
+                        }) {
+                            return Ok(None);
+                        }
+                        let Some(metadata) = node.revision.as_ref() else {
+                            return Ok(None);
+                        };
+                        let direction = match metadata.kind {
+                            RevisionKind::Insertion => true,
+                            RevisionKind::Deletion => false,
+                            _ => return Ok(None),
+                        };
+                        if addition.is_some_and(|old| old != direction) {
+                            return Ok(None);
+                        }
+                        addition = Some(direction);
+                        revisions.push((node.start..node.end, metadata.clone()));
+                        if parent_role == Some("mark_properties") {
+                            if !node.children.is_empty() {
+                                return Ok(None);
+                            }
+                            let paragraph = self.elements[node.parent.unwrap()]
+                                .parent
+                                .and_then(|p| self.elements[p].parent)
+                                .ok_or_else(|| {
+                                    Error::Other("ordinary note mark lost paragraph".into())
+                                })?;
+                            *marks.entry(paragraph).or_default() += 1;
+                            "mark"
+                        } else {
+                            wrappers.push(index);
+                            "content_revision"
+                        }
+                    }
+                    (Some("content_revision"), "r") => {
+                        if !attributes.iter().all(|(ns, key, value)| {
+                            ns == WORD_NS
+                                && matches!(key.as_str(), "rsidR" | "rsidRPr" | "rsidDel")
+                                && hex(value)
+                        }) {
+                            return Ok(None);
+                        }
+                        runs.push(index);
+                        "run"
+                    }
+                    (Some("run"), "rPr") => {
+                        if !attributes.is_empty()
+                            || self.elements[node.parent.unwrap()].children.first() != Some(&index)
+                        {
+                            return Ok(None);
+                        }
+                        "run_properties"
+                    }
+                    (Some("paragraph_properties"), "pStyle")
+                    | (Some("mark_properties" | "run_properties"), "rStyle") => {
+                        let parent = node.parent.unwrap();
+                        if self.elements[parent].children.first() != Some(&index)
+                            || attributes.len() != 1
+                            || attributes[0].0 != WORD_NS
+                            || attributes[0].1 != "val"
+                        {
+                            return Ok(None);
+                        }
+                        "style"
+                    }
+                    (Some("mark_properties" | "run_properties"), "b" | "i") => {
+                        let parent = node.parent.unwrap();
+                        if self.elements[parent]
+                            .children
+                            .iter()
+                            .filter(|&&child| self.elements[child].local == node.local)
+                            .count()
+                            != 1
+                            || !attributes.iter().all(|(ns, key, value)| {
+                                ns == WORD_NS
+                                    && key == "val"
+                                    && matches!(
+                                        value.as_str(),
+                                        "true" | "false" | "1" | "0" | "on" | "off"
+                                    )
+                            })
+                        {
+                            return Ok(None);
+                        }
+                        "toggle"
+                    }
+                    (Some("run"), "t" | "delText") => {
+                        let run = node.parent.unwrap();
+                        let wrapper = self.elements[run].parent.unwrap();
+                        if (node.local == "t") != (self.elements[wrapper].local == "ins")
+                            || !attributes.iter().all(|(ns, key, value)| {
+                                ns == "http://www.w3.org/XML/1998/namespace"
+                                    && key == "space"
+                                    && matches!(value.as_str(), "preserve" | "default")
+                            })
+                        {
+                            return Ok(None);
+                        }
+                        let mut reader =
+                            Reader::from_reader(&self.source[node.open_end..node.close_start]);
+                        loop {
+                            match reader.read_event().map_err(xml_error)? {
+                                Event::Text(_) | Event::CData(_) => {}
+                                Event::GeneralRef(reference) => {
+                                    let name = std::str::from_utf8(reference.as_ref())
+                                        .map_err(|error| Error::Other(error.to_string()))?;
+                                    quick_xml::escape::unescape(&format!("&{name};"))
+                                        .map_err(|error| Error::Other(error.to_string()))?;
+                                }
+                                Event::Eof => break,
+                                _ => return Ok(None),
+                            }
+                        }
+                        scalars.entry(run).or_default().push(index);
+                        "text"
+                    }
+                    (Some("run"), "footnoteRef" | "tab" | "br") => {
+                        if !attributes.iter().all(|(ns, key, value)| {
+                            node.local == "br"
+                                && ns == WORD_NS
+                                && match key.as_str() {
+                                    "type" => {
+                                        matches!(value.as_str(), "textWrapping" | "page" | "column")
+                                    }
+                                    "clear" => {
+                                        matches!(value.as_str(), "none" | "left" | "right" | "all")
+                                    }
+                                    _ => false,
+                                }
+                        }) {
+                            return Ok(None);
+                        }
+                        if node.local == "footnoteRef" && marker.replace(index).is_some() {
+                            return Ok(None);
+                        }
+                        scalars.entry(node.parent.unwrap()).or_default().push(index);
+                        "scalar"
+                    }
+                    _ => return Ok(None),
+                }
+            };
+            if matches!(role, "style" | "toggle" | "text" | "scalar" | "mark")
+                && !node.children.is_empty()
+            {
+                return Ok(None);
+            }
+            if matches!(role, "mark_properties" | "run_properties") {
+                let mut previous = None;
+                for &child in &node.children {
+                    let rank = match self.elements[child].local.as_str() {
+                        "rStyle" => 0,
+                        "b" => 1,
+                        "i" => 2,
+                        "ins" | "del" => 3,
+                        _ => return Ok(None),
+                    };
+                    if previous.is_some_and(|old| old >= rank) {
+                        return Ok(None);
+                    }
+                    previous = Some(rank);
+                }
+            }
+            roles.insert(index, role);
+        }
+        if paragraphs.is_empty() || addition.is_none() {
+            return Ok(None);
+        }
+        let grammar = if !marks.is_empty() {
+            if paragraphs
+                .iter()
+                .any(|paragraph| marks.get(paragraph) != Some(&1))
+            {
+                return Ok(None);
+            }
+            OrdinaryNoteGrammar::ParagraphMarks
+        } else {
+            if roles.values().any(|role| *role == "mark_properties")
+                || paragraphs.len() != 1
+                || marker.is_none()
+                || wrappers.is_empty()
+                || wrappers.iter().any(|wrapper| {
+                    !runs
+                        .iter()
+                        .filter(|&&run| self.elements[run].parent == Some(*wrapper))
+                        .any(|run| scalars.get(run).is_some_and(|items| !items.is_empty()))
+                })
+            {
+                return Ok(None);
+            }
+            OrdinaryNoteGrammar::TrackedReference
+        };
+        if let Some(marker) = marker {
+            let run = self.elements[marker].parent.unwrap();
+            let paragraph = self.elements[self.elements[run].parent.unwrap()]
+                .parent
+                .unwrap();
+            if paragraphs.first() != Some(&paragraph)
+                || scalars.get(&run).is_none_or(|items| items.len() != 1)
+            {
+                return Ok(None);
+            }
+            if matches!(grammar, OrdinaryNoteGrammar::TrackedReference)
+                && runs
+                    .iter()
+                    .find(|run| scalars.get(run).is_some_and(|items| !items.is_empty()))
+                    != Some(&run)
+            {
+                return Ok(None);
+            }
+            if self.elements[run]
+                .children
+                .iter()
+                .filter(|&&child| self.elements[child].local == "rPr")
+                .flat_map(|&properties| self.elements[properties].children.iter())
+                .any(|&child| self.elements[child].local != "rStyle")
+            {
+                return Ok(None);
+            }
+        }
+        Ok(Some(OrdinaryNoteShape {
+            grammar,
+            addition: addition.unwrap(),
+            revisions,
+        }))
+    }
+
     // Physical roots come from the same admitted story inventory as discovery.
     // Fold ordinary modeled ancestry once. Only a positively admitted child
     // story may restart that ancestry across a drawing's opaque envelope.

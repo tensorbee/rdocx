@@ -5711,56 +5711,252 @@ pub(crate) fn validate_footnote_custody(
     Ok(units)
 }
 
-/// Selected definition retirement precedes the ordinary story renderer, whose
-/// final-paragraph rule applies to retained owners, not a removed note owner.
-pub(crate) fn remove_selected_footnote_definitions(
+pub(crate) struct OrdinaryFootnoteOwner {
+    part: String,
+    id: i32,
+    source: Arc<Vec<u8>>,
+    owner: Range<usize>,
+    shape: crate::revision::OrdinaryNoteShape,
+    references: Vec<FootnoteReferenceSite>,
+    reference_revisions: Vec<(String, Range<usize>, crate::revision::RevisionMetadata)>,
+    selected: bool,
+}
+
+type OrdinaryReferenceCensus = (BTreeMap<i32, Vec<(String, Range<usize>)>>, bool);
+
+// Include actual qualified references outside admitted sites, especially note,
+// endnote and opaque positions. Omission from the renderer never proves absence.
+fn ordinary_note_reference_census(document: &Document) -> Result<OrdinaryReferenceCensus> {
+    let mut parts = vec![document.doc_part_name.clone()];
+    parts.extend(
+        revision_story_parts(document)?
+            .into_iter()
+            .map(|(_, part)| part),
+    );
+    parts.sort();
+    parts.dedup();
+    let mut references = BTreeMap::<i32, Vec<(String, Range<usize>)>>::new();
+    let mut invalid = false;
+    for part in parts {
+        let source = document
+            .package
+            .get_part(&part)
+            .ok_or_else(|| Error::Other(format!("missing reference story {part}")))?;
+        let tree = crate::revision::XmlTree::parse(source)?;
+        for (index, node) in tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.word && node.local == "footnoteReference")
+        {
+            let id = tree
+                .word_attribute(index, "id")?
+                .and_then(|value| value.parse::<i32>().ok());
+            if let Some(id) = id {
+                references
+                    .entry(id)
+                    .or_default()
+                    .push((part.clone(), node.start..node.end));
+            } else {
+                invalid = true;
+            }
+        }
+    }
+    Ok((references, invalid))
+}
+
+pub(crate) fn ordinary_footnote_owners(
+    document: &Document,
+    marked: &[FootnoteCustody],
+    scope: &crate::revision::RevisionScope<'_>,
+) -> Result<Vec<OrdinaryFootnoteOwner>> {
+    let Some(part) = FootnotePart::of(document)? else {
+        return Ok(Vec::new());
+    };
+    let source = document
+        .package
+        .parts
+        .get(&part.name)
+        .ok_or_else(|| Error::Other("ordinary note source is missing".into()))?
+        .clone();
+    let mut tree = crate::revision::XmlTree::parse(&source)?;
+    tree.qualify_note_revisions()?;
+    let sites = footnote_reference_sites(document)?;
+    let (census, invalid) = ordinary_note_reference_census(document)?;
+    if invalid {
+        return Ok(Vec::new());
+    }
+    let marked = marked
+        .iter()
+        .filter_map(|unit| unit.owner)
+        .collect::<HashSet<_>>();
+    // Each referenced part tree is borrowed from its actual package Arc once
+    // and reused across all candidate owners. No story bytes are copied here.
+    let mut reference_trees = HashMap::new();
+    for reference in &sites {
+        if !reference_trees.contains_key(&reference.part) {
+            let bytes = document
+                .package
+                .get_part(&reference.part)
+                .ok_or_else(|| Error::Other("ordinary reference part is missing".into()))?;
+            reference_trees.insert(
+                reference.part.clone(),
+                crate::revision::XmlTree::parse(bytes)?,
+            );
+        }
+    }
+    let mut owners = Vec::new();
+    for (id, owner) in part.normal() {
+        if marked.contains(&id) {
+            continue;
+        }
+        let Some(shape) = tree.ordinary_note_shape(owner.span.clone())? else {
+            continue;
+        };
+        let references = sites
+            .iter()
+            .filter(|site| site.id == id)
+            .cloned()
+            .collect::<Vec<_>>();
+        let actual = census.get(&id).map(Vec::as_slice).unwrap_or_default();
+        if references.len() > 1
+            || actual.len() != references.len()
+            || actual.iter().any(|(part, range)| {
+                !references
+                    .iter()
+                    .any(|site| site.part == *part && site.element == *range)
+            })
+        {
+            continue;
+        }
+        let mut reference_revisions = Vec::new();
+        let mut admitted = true;
+        for reference in &references {
+            let reference_tree = &reference_trees[&reference.part];
+            let Some(revisions) = reference_tree
+                .ordinary_note_reference_revisions(reference.element.clone(), shape.addition)?
+            else {
+                admitted = false;
+                break;
+            };
+            reference_revisions.extend(
+                revisions
+                    .into_iter()
+                    .map(|(range, metadata)| (reference.part.clone(), range, metadata)),
+            );
+        }
+        if !admitted {
+            continue;
+        }
+        let mut proof = OrdinaryFootnoteOwner {
+            part: part.name.clone(),
+            id,
+            source: source.clone(),
+            owner: owner.span.clone(),
+            shape,
+            references,
+            reference_revisions,
+            selected: false,
+        };
+        proof.selected = !proof.shape.revisions.is_empty()
+            && proof
+                .shape
+                .revisions
+                .iter()
+                .all(|(_, metadata)| scope.matches(metadata))
+            && proof
+                .reference_revisions
+                .iter()
+                .all(|(_, _, metadata)| scope.matches(metadata));
+        owners.push(proof);
+    }
+    Ok(owners)
+}
+
+/// Both kinds use one original-coordinate removal and one publication update.
+/// Ordinary proof never supplies comparison creation or part-presence authority.
+pub(crate) fn remove_selected_note_definitions(
     document: &mut Document,
-    units: &[FootnoteCustody],
+    marked: &[FootnoteCustody],
+    ordinary: &[OrdinaryFootnoteOwner],
     accept: bool,
     publication: Option<&mut crate::revision::NotePublication>,
-) -> Result<usize> {
+) -> Result<(usize, bool)> {
     let Some(mut part) = FootnotePart::of(document)? else {
-        return Ok(0);
+        return Ok((0, false));
     };
     let mut tree = crate::revision::XmlTree::parse(part.xml.as_bytes())?;
     tree.qualify_note_revisions()?;
     let normal = part.normal();
     let mut ranges = Vec::new();
-    let mut count = 0usize;
-    let mut removed_links = HashSet::new();
-    for unit in units
+    let mut ordinary_removed = false;
+    for unit in marked
         .iter()
         .filter(|unit| unit.selected && unit.addition.is_some_and(|addition| addition != accept))
     {
         if let Some(owner) = unit.owner.and_then(|id| normal.get(&id)) {
-            // Related reference stories have not rendered yet. The full live-
-            // reference proof is in settlement after every story renders,
-            // before the staged package can be published.
-            count = count
-                .checked_add(
-                    tree.elements
-                        .iter()
-                        .filter(|node| {
-                            node.start >= owner.inner.start
-                                && node.end <= owner.inner.end
-                                && node.revision.is_some()
-                        })
-                        .count(),
-                )
-                .ok_or_else(|| Error::Other("resolved note revision count overflowed".into()))?;
-            removed_links.extend(crate::document::xml_relationship_ids_in_order(
-                close_note_fragment(&part.xml[owner.span.clone()], &owner.bindings)?.as_bytes(),
-            )?);
             ranges.push(owner.span.clone());
         }
     }
+    for proof in ordinary
+        .iter()
+        .filter(|proof| proof.selected && proof.shape.addition != accept)
+    {
+        let same_source = document
+            .package
+            .parts
+            .get(&proof.part)
+            .is_some_and(|source| Arc::ptr_eq(source, &proof.source));
+        if proof.part != part.name
+            || !same_source
+            || proof.source.as_slice() != part.xml.as_bytes()
+            || normal
+                .get(&proof.id)
+                .is_none_or(|owner| owner.span != proof.owner)
+            || proof.references.len() > 1
+        {
+            return Err(Error::Other(format!(
+                "ordinary note {:?} removal lost its current physical owner",
+                proof.shape.grammar
+            )));
+        }
+        ranges.push(proof.owner.clone());
+        ordinary_removed = true;
+    }
     if ranges.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
+    }
+    ranges.sort_by_key(|range| range.start);
+    if ranges.windows(2).any(|pair| pair[0].end > pair[1].start) {
+        return Err(Error::Other(
+            "note removal owners overlap in original source".into(),
+        ));
+    }
+    let mut count = 0usize;
+    let mut removed_links = HashSet::new();
+    for range in &ranges {
+        let owner = normal
+            .values()
+            .find(|owner| owner.span == *range)
+            .ok_or_else(|| Error::Other("note removal owner is absent".into()))?;
+        count = count
+            .checked_add(
+                tree.elements
+                    .iter()
+                    .filter(|node| {
+                        node.start >= owner.inner.start
+                            && node.end <= owner.inner.end
+                            && node.revision.is_some()
+                    })
+                    .count(),
+            )
+            .ok_or_else(|| Error::Other("resolved note revision count overflowed".into()))?;
+        removed_links.extend(crate::document::xml_relationship_ids_in_order(
+            close_note_fragment(&part.xml[owner.span.clone()], &owner.bindings)?.as_bytes(),
+        )?);
     }
     drop(normal);
     drop(tree);
-    ranges.sort_by_key(|range| range.start);
-    ranges.dedup();
     if let Some(trace) = publication {
         trace.remove_ranges(&part.name, part.xml.as_bytes(), &ranges)?;
     }
@@ -5773,7 +5969,29 @@ pub(crate) fn remove_selected_footnote_definitions(
     removed_links.retain(|id| !retained_links.contains(id));
     crate::document::set_story_source_xml(document, &part.name, part.xml.into_bytes())?;
     remove_note_owned_relationships(document, &part.name, &removed_links)?;
-    Ok(count)
+    Ok((count, ordinary_removed))
+}
+
+pub(crate) fn validate_removed_ordinary_note_references(
+    document: &Document,
+    ordinary: &[OrdinaryFootnoteOwner],
+    accept: bool,
+) -> Result<()> {
+    let removed = ordinary
+        .iter()
+        .filter(|proof| proof.selected && proof.shape.addition != accept)
+        .map(|proof| proof.id)
+        .collect::<HashSet<_>>();
+    if removed.is_empty() {
+        return Ok(());
+    }
+    let (references, invalid) = ordinary_note_reference_census(document)?;
+    if invalid || removed.iter().any(|id| references.contains_key(id)) {
+        return Err(Error::Other(
+            "resolved ordinary note deletion retained an invalid or live reference".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Source-determined note work is independent of bookmark association. This
@@ -6281,6 +6499,7 @@ pub(crate) fn settle_footnote_custody(
     units: &[FootnoteCustody],
     accept: bool,
     was_pending: bool,
+    ordinary_owner_removed: bool,
     mut publication: Option<&mut crate::revision::NotePublication>,
 ) -> Result<()> {
     let pending = footnote_work_pending(document)?;
@@ -6329,7 +6548,8 @@ pub(crate) fn settle_footnote_custody(
     let part = FootnotePart::of(document)?.expect("installed notes");
     let pending = footnote_work_pending(document)?;
     let unowned = part.unowned_record_count()?;
-    let absent = was_pending
+    let absent = !ordinary_owner_removed
+        && was_pending
         && part.normal().is_empty()
         && unowned == 0
         && (units.iter().any(|unit| !unit.original) || units.iter().any(|unit| !unit.edited));
@@ -31526,6 +31746,1758 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn ordinary_note_selectors_preserve_immediate_input_and_partial_order() {
+        use super::*;
+        let mut attempted = Vec::new();
+        let mut completed = Vec::new();
+        let mut failures = Vec::new();
+        for accept in [false, true] {
+            for reference_first in [false, true] {
+                let case = format!("partial/accept={accept}/reference_first={reference_first}");
+                attempted.push(case.clone());
+                let actual = (|| -> Result<_> {
+                    let (mut document, part, id) =
+                        f391_ordinary_note_input("native-shaped", true, None)?;
+                    let order = if reference_first {
+                        [100, 102]
+                    } else {
+                        [102, 100]
+                    };
+                    for (step, revision) in order.into_iter().enumerate() {
+                        let count = if accept {
+                            document.accept_revision_id(revision)?
+                        } else {
+                            document.reject_revision_id(revision)?
+                        };
+                        let saved = document.to_bytes()?;
+                        document = Document::from_bytes(&saved)?;
+                        let notes = FootnotePart::of(&document)?.ok_or_else(|| {
+                            Error::Other("partial ordinary resolution lost incoming part".into())
+                        })?;
+                        let owner = notes.normal().contains_key(&id);
+                        let refs = footnote_reference_sites(&document)?
+                            .iter()
+                            .filter(|site| site.id == id)
+                            .count();
+                        let pending = document.story_revisions()?.len();
+                        let want_owner = accept || step == 0 || !reference_first;
+                        let want_refs = usize::from(accept || (step == 0 && !reference_first));
+                        let text =
+                            f391_retained_owner_text_and_styles(&notes, id)?.map(|facts| facts.0);
+                        let want_text = if !want_owner {
+                            None
+                        } else if !accept && (revision == 102 || step == 1) {
+                            Some("")
+                        } else {
+                            Some(" F391 note literal")
+                        };
+                        eprintln!(
+                            "F391_PARTIAL_STEP {}",
+                            serde_json::json!({"case":case,"step":step,"id":revision,"count":count,"owner":owner,"refs":refs,"pending":pending,"text":text,"part":part})
+                        );
+                        if count != 1
+                            || owner != want_owner
+                            || refs != want_refs
+                            || pending != 1 - step
+                            || text.as_deref() != want_text
+                        {
+                            return Err(Error::Other(format!(
+                                "partial immediate-input destination mismatch at step{step}"
+                            )));
+                        }
+                    }
+                    Ok(())
+                })();
+                if let Err(error) = actual {
+                    failures.push(format!("{case}: {error}"));
+                }
+                completed.push(case);
+            }
+        }
+        for mode in ["duplicate-id", "inclusive-date", "no-match"] {
+            let case = mode.to_owned();
+            attempted.push(case.clone());
+            let actual = (|| -> Result<_> {
+                let (mut document, part, id) =
+                    f391_ordinary_note_input("native-shaped", true, None)?;
+                if mode == "duplicate-id" {
+                    let source = document.package.get_part(&part).unwrap();
+                    let notes = std::str::from_utf8(source)
+                        .map_err(utf8_error)?
+                        .replace("w:id=\"102\"", "w:id=\"100\"");
+                    crate::document::set_story_source_xml(
+                        &mut document,
+                        &part,
+                        notes.into_bytes(),
+                    )?;
+                    document = reopen_staged(document)?;
+                }
+                let before = document.to_bytes()?;
+                let pending = document.story_revisions()?;
+                if pending.len() != 2
+                    || (mode == "duplicate-id"
+                        && pending.iter().any(|revision| revision.id() != 100))
+                {
+                    return Err(Error::Other(
+                        "selector physical revision premise failed".into(),
+                    ));
+                }
+                let count = match mode {
+                    "duplicate-id" => document.reject_revision_id(100)?,
+                    "inclusive-date" => document.reject_revisions_in_date_range(
+                        "2026-11-28T00:00:00Z",
+                        "2026-11-28T00:00:00Z",
+                    )?,
+                    _ => document.reject_revisions_by_author("F391 absent reviewer")?,
+                };
+                let saved = document.to_bytes()?;
+                let reopened = Document::from_bytes(&saved)?;
+                let notes = FootnotePart::of(&reopened)?
+                    .ok_or_else(|| Error::Other("selector removed part bundle".into()))?;
+                let owner = notes.normal().contains_key(&id);
+                let refs = footnote_reference_sites(&reopened)?
+                    .iter()
+                    .filter(|site| site.id == id)
+                    .count();
+                let remaining = reopened.story_revisions()?.len();
+                eprintln!(
+                    "F391_SELECTOR_CASE {}",
+                    serde_json::json!({"case":case,"count":count,"owner":owner,"refs":refs,"pending":remaining,"unchanged":saved==before})
+                );
+                let unmatched = mode == "no-match";
+                if count != if unmatched { 0 } else { 2 }
+                    || owner != unmatched
+                    || refs != usize::from(unmatched)
+                    || remaining != if unmatched { 2 } else { 0 }
+                    || (unmatched && saved != before)
+                {
+                    return Err(Error::Other(
+                        "selector physical count/closure mismatch".into(),
+                    ));
+                }
+                Ok(())
+            })();
+            if let Err(error) = actual {
+                failures.push(format!("{case}: {error}"));
+            }
+            completed.push(case);
+        }
+        let case = "M-selected-reference-and-content-unselected-mark".to_owned();
+        attempted.push(case.clone());
+        let actual = (|| -> Result<_> {
+            let (mut document, part, id) = f391_ordinary_note_input("M", true, None)?;
+            let ids = HashSet::from([100, 102]);
+            let scope = crate::revision::RevisionScope::Ids(&ids);
+            let pending = document.story_revisions()?;
+            let mut pending_ids = pending
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>();
+            pending_ids.sort_unstable();
+            if pending_ids != [100, 101, 102] {
+                return Err(Error::Other(
+                    "M subset needs three actual physical revisions".into(),
+                ));
+            }
+            let marked = validate_footnote_custody(&document, &scope)?;
+            let ordinary = ordinary_footnote_owners(&document, &marked, &scope)?;
+            if !marked.is_empty()
+                || ordinary.len() != 1
+                || ordinary[0].shape.revisions.len() != 2
+                || ordinary[0].reference_revisions.len() != 1
+                || !matches!(
+                    &ordinary[0].shape.grammar,
+                    crate::revision::OrdinaryNoteGrammar::ParagraphMarks
+                )
+            {
+                return Err(Error::Other(
+                    "M subset actual owner/reference proof premise differs".into(),
+                ));
+            }
+            let selected = ordinary[0].selected;
+            let notes = FootnotePart::of(&document)?.unwrap();
+            let normal = notes.normal();
+            let owner = normal.get(&id).unwrap();
+            let tree = crate::revision::XmlTree::parse(notes.xml.as_bytes())?;
+            let content = tree
+                .elements
+                .iter()
+                .find(|node| {
+                    node.revision
+                        .as_ref()
+                        .is_some_and(|revision| revision.id == 102)
+                })
+                .ok_or_else(|| Error::Other("M subset lacks actual content102".into()))?;
+            if content.start < owner.span.start || content.end > owner.span.end {
+                return Err(Error::Other(
+                    "M content is outside actual note owner".into(),
+                ));
+            }
+            let mut expected_owner = notes.xml[owner.span.clone()].to_owned();
+            expected_owner.replace_range(
+                content.start - owner.span.start..content.end - owner.span.start,
+                "",
+            );
+            let count = document.reject_revision_ids(&ids)?;
+            let immediate = document.story_revisions()?;
+            let immediate_ids = immediate
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>();
+            let saved = document.to_bytes()?;
+            let reopened = Document::from_bytes(&saved)?;
+            let remaining = reopened.story_revisions()?;
+            let remaining_ids = remaining
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>();
+            let notes = FootnotePart::of(&reopened)?
+                .ok_or_else(|| Error::Other("M subset lost incoming note part".into()))?;
+            let normal = notes.normal();
+            let owner = normal.get(&id);
+            let owner_exact =
+                owner.is_some_and(|owner| notes.xml[owner.span.clone()] == expected_owner);
+            let refs = footnote_reference_sites(&reopened)?
+                .iter()
+                .filter(|site| site.id == id)
+                .count();
+            eprintln!(
+                "F391_M_SUBSET_CASE {}",
+                serde_json::json!({"case":case,
+                "actual_input_ids":pending_ids,"selected_owner":selected,"count":count,
+                "immediate_ids":immediate_ids,"reopened_ids":remaining_ids,
+                "owner_retained":owner.is_some(),"owner_physical_exact":owner_exact,
+                "reference_count":refs,"part":part})
+            );
+            if selected
+                || count != 2
+                || immediate_ids != [101]
+                || remaining_ids != [101]
+                || !owner_exact
+                || refs != 0
+            {
+                return Err(Error::Other(
+                    "M subset selected work must not authorize unselected mark retirement".into(),
+                ));
+            }
+            Ok(())
+        })();
+        if let Err(error) = actual {
+            failures.push(format!("{case}: {error}"));
+        }
+        completed.push(case);
+        eprintln!(
+            "F391_SELECTOR_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"completed":completed,"failures":failures})
+        );
+        assert_eq!(attempted.len(), 8);
+        assert_eq!(completed, attempted);
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn ordinary_note_mixed_marked_removal_uses_one_original_coordinate_batch() {
+        use super::*;
+        let (mut document, part, id) =
+            f391_ordinary_note_input("native-shaped", false, None).unwrap();
+        let source = document.package.get_part(&document.doc_part_name).unwrap();
+        let (body, _) = main_body_source(source).unwrap();
+        let mut body = std::str::from_utf8(&source[body]).unwrap().to_owned();
+        body.push_str(r#"<w:p><w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P10B"/><w:bookmarkEnd w:id="80"/><w:del w:id="201" w:author="F391 marked"><w:r><w:footnoteReference w:id="7"/></w:r></w:del></w:p>"#);
+        let main = replace_body_inner(source, &body).unwrap();
+        let name = document.doc_part_name.clone();
+        crate::document::set_story_source_xml(&mut document, &name, main.into_bytes()).unwrap();
+        let source = std::str::from_utf8(document.package.get_part(&part).unwrap()).unwrap();
+        let extra = r#"<w:footnote w:id="7"><w:p><w:pPr><w:rPr><w:del w:id="202" w:author="F391 marked"/></w:rPr></w:pPr><w:del w:id="203" w:author="F391 marked"><w:bookmarkStart w:id="81" w:name="_rdocxCmpNoteF7P10N"/><w:bookmarkEnd w:id="81"/><w:r><w:delText>F391 marked note</w:delText></w:r></w:del></w:p></w:footnote><w:footnote w:id="42"><w:p><w:ins w:id="300" w:author="F391 retained"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:ins><w:hyperlink r:id="rIdF391Kept"><w:r><w:t>F391 shared target</w:t></w:r></w:hyperlink></w:p></w:footnote>"#;
+        let notes = source
+            .replace(
+                "<w:footnotes ",
+                &format!("<w:footnotes xmlns:r=\"{}\" ", rdocx_oxml::namespace::R_NS),
+            )
+            .replace("</w:footnotes>", &format!("{extra}</w:footnotes>"));
+        document.package.get_or_create_part_rels(&part).items.push(
+            oxml_opc::relationship::Relationship {
+                id: "rIdF391Kept".into(),
+                rel_type: rel_types::HYPERLINK.into(),
+                target: "https://example.invalid/f391".into(),
+                target_mode: Some("External".into()),
+            },
+        );
+        crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes()).unwrap();
+        let mut document = reopen_staged(document).unwrap();
+        let marked =
+            validate_footnote_custody(&document, &crate::revision::RevisionScope::All).unwrap();
+        assert_eq!(marked.len(), 1);
+        assert_eq!(marked[0].owner, Some(7));
+        assert!(marked[0].selected);
+        let ordinary =
+            ordinary_footnote_owners(&document, &marked, &crate::revision::RevisionScope::All)
+                .unwrap();
+        assert_eq!(ordinary.len(), 1);
+        assert_eq!(ordinary[0].id, id);
+        assert!(ordinary[0].selected);
+        let pending_input = document.to_bytes().unwrap();
+        let source = document.package.get_part(&part).unwrap();
+        let tree = crate::revision::XmlTree::parse(source).unwrap();
+        let owner = tree
+            .elements
+            .iter()
+            .position(|node| {
+                node.revision
+                    .as_ref()
+                    .is_some_and(|revision| revision.id == 300)
+            })
+            .unwrap();
+        let roots = tree.elements[owner]
+            .children
+            .iter()
+            .map(|&child| tree.elements[child].start..tree.elements[child].end)
+            .collect::<Vec<_>>();
+        assert_eq!(roots.len(), 5);
+        let mut publication = crate::revision::NotePublication::new(&part, 300, &roots);
+        let count = document
+            .resolve_revisions_with_note_publication(
+                crate::revision::Resolution::Accept,
+                crate::revision::RevisionScope::All,
+                Some(&mut publication),
+            )
+            .unwrap();
+        assert_eq!(count, 6);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let notes = FootnotePart::of(&reopened).unwrap().unwrap();
+        assert_eq!(notes.normal().keys().copied().collect::<Vec<_>>(), vec![42]);
+        assert!(reopened.story_revisions().unwrap().is_empty());
+        assert!(footnote_reference_sites(&reopened).unwrap().is_empty());
+        let output = publication.output.unwrap();
+        assert_eq!(output, reopened.package.get_part(&part).unwrap());
+        assert_eq!(publication.roots.len(), 5);
+        assert!(publication.roots.iter().all(Option::is_some));
+        for range in publication.roots.into_iter().flatten() {
+            let raw = std::str::from_utf8(&output[range]).unwrap();
+            assert!(raw.starts_with("<w:r") && raw.ends_with("</w:r>"), "{raw}");
+        }
+        let relationship = reopened
+            .package
+            .get_part_rels(&part)
+            .unwrap()
+            .items
+            .iter()
+            .filter(|rel| rel.id == "rIdF391Kept")
+            .collect::<Vec<_>>();
+        assert_eq!(relationship.len(), 1);
+        assert_eq!(relationship[0].target, "https://example.invalid/f391");
+        assert_eq!(relationship[0].target_mode.as_deref(), Some("External"));
+        assert!(notes.xml.contains("F391 shared target"));
+        eprintln!(
+            "F391_MIXED_PASS count={count} ordinary_removed=true marked_removed=true retained_owner=42 publication_roots=5 graph_preserved=true"
+        );
+        let mut partial = Document::from_bytes(&pending_input).unwrap();
+        let selected = std::collections::HashSet::from([100, 102, 201, 202, 203]);
+        assert_eq!(partial.accept_revision_ids(&selected).unwrap(), 5);
+        let saved = partial.to_bytes().unwrap();
+        partial = Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            partial
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>(),
+            vec![300]
+        );
+        assert!(
+            note_markers(&partial)
+                .unwrap()
+                .iter()
+                .any(|marker| marker.token == 7 && marker.family == 'B')
+        );
+        let held = FootnotePart::of(&partial).unwrap().unwrap();
+        assert_eq!(held.normal().keys().copied().collect::<Vec<_>>(), vec![42]);
+        assert_eq!(partial.accept_revision_id(300).unwrap(), 1);
+        let saved = partial.to_bytes().unwrap();
+        let completed = Document::from_bytes(&saved).unwrap();
+        assert!(completed.story_revisions().unwrap().is_empty());
+        assert!(note_markers(&completed).unwrap().is_empty());
+        assert!(completed.package.get_part(&part).is_some());
+        assert!(
+            std::str::from_utf8(completed.package.get_part(&part).unwrap())
+                .unwrap()
+                .contains("F391 shared target")
+        );
+        eprintln!(
+            "F391_MIXED_PENDING_PASS first_count=5 retained_revision=300 markers_held=true final_count=1 endpoints_retired=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_note_retirement_keeps_part_despite_unbound_orphan_votes() {
+        use super::*;
+        for vote in ["01", "10"] {
+            let (mut document, part, id) =
+                f391_ordinary_note_input("native-shaped", true, None).unwrap();
+            let source = document.package.get_part(&document.doc_part_name).unwrap();
+            let (range, _) = main_body_source(source).unwrap();
+            let body = format!(
+                "{}<w:p><w:bookmarkStart w:id=\"90\" w:name=\"_rdocxCmpNoteF9P{vote}B\"/><w:bookmarkEnd w:id=\"90\"/></w:p>",
+                std::str::from_utf8(&source[range]).unwrap()
+            );
+            let main = replace_body_inner(source, &body).unwrap();
+            let name = document.doc_part_name.clone();
+            crate::document::set_story_source_xml(&mut document, &name, main.into_bytes()).unwrap();
+            let notes = std::str::from_utf8(document.package.get_part(&part).unwrap())
+                .unwrap()
+                .replace("<!--F391 root sentinel-->", "");
+            crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes())
+                .unwrap();
+            let mut document = reopen_staged(document).unwrap();
+            let marked =
+                validate_footnote_custody(&document, &crate::revision::RevisionScope::All).unwrap();
+            assert_eq!(marked.len(), 1);
+            assert_eq!(marked[0].owner, None);
+            assert_eq!(
+                FootnotePart::of(&document)
+                    .unwrap()
+                    .unwrap()
+                    .unowned_record_count()
+                    .unwrap(),
+                0
+            );
+            assert_eq!(document.reject_all().unwrap(), 2);
+            let saved = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&saved).unwrap();
+            let notes = FootnotePart::of(&reopened).unwrap().unwrap();
+            assert!(notes.normal().is_empty());
+            assert_eq!(notes.owners.len(), 2);
+            assert!(reopened.package.get_part(&part).is_some());
+            assert_eq!(
+                reopened.package.content_types.content_type_for(&part),
+                Some(FOOTNOTE_CONTENT_TYPE)
+            );
+            assert!(
+                footnote_reference_sites(&reopened)
+                    .unwrap()
+                    .iter()
+                    .all(|site| site.id != id)
+            );
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            eprintln!(
+                "F391_ORPHAN_VOTE_PASS vote={vote} incoming_part_retained=true special_owners=2 count=2"
+            );
+        }
+    }
+
+    #[test]
+    fn ordinary_note_closed_grammar_checks_each_source_axis_without_new_admission() {
+        use super::*;
+        let mut attempted = Vec::new();
+        let mut completed = Vec::new();
+        let mut failures = Vec::new();
+        let cases = [
+            "N",
+            "M",
+            "N-delete",
+            "M-two-paragraphs",
+            "text-entity",
+            "text-cdata",
+            "text-run-formatting",
+            "owner-attribute",
+            "owner-comment",
+            "outside-cdata",
+            "untracked-empty-run",
+            "foreign-paragraph-attribute",
+            "invalid-hex",
+            "unsupported-pPr",
+            "relationship-property",
+            "run-attribute",
+            "format-order",
+            "unknown-scalar",
+            "nested-revision",
+            "mixed-direction",
+            "empty-wrapper",
+            "N-empty-mark-properties",
+            "second-paragraph",
+            "foreign-marker",
+            "marker-late",
+            "duplicate-marker",
+            "empty-type",
+            "special-type",
+        ];
+        for case in cases {
+            attempted.push(case.to_owned());
+            let actual = (|| -> Result<_> {
+                let marked = case.starts_with('M');
+                let addition = case != "N-delete";
+                let (document, part, id) = f391_ordinary_note_input(
+                    if marked { "M" } else { "native-shaped" },
+                    addition,
+                    None,
+                )?;
+                let notes = FootnotePart::of(&document)?.unwrap();
+                let normal = notes.normal();
+                let owner = normal.get(&id).unwrap();
+                let raw = &notes.xml[owner.span.clone()];
+                let paragraph = &notes.xml[owner.inner.clone()];
+                let changed=match case{
+                    "M-two-paragraphs" => {
+                        let marker="<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>";
+                        let second=paragraph.replace(marker,"");
+                        if second==paragraph {return Err(Error::Other("second marked paragraph marker was not identified".into()));}
+                        raw.replacen(paragraph,&format!("{paragraph}{second}"),1)
+                    },
+                    "text-entity"=>raw.replace("F391 note literal","F391 note &#108;iteral"),
+                    "text-cdata"=>raw.replace("F391 note literal","<![CDATA[F391 note literal]]>"),
+                    "text-run-formatting"=>raw.replace("<w:r w:rsidRPr=\"0000000A\">","<w:r w:rsidRPr=\"0000000A\"><w:rPr><w:b w:val=\"1\"/><w:i w:val=\"false\"/></w:rPr>"),
+                    "owner-attribute"=>raw.replacen("<w:footnote ","<w:footnote x:extra=\"opaque\" ",1),
+                    "owner-comment"=>raw.replacen("<w:p ","<!--retained--><w:p ",1),
+                    "outside-cdata"=>raw.replacen("<w:p ","<![CDATA[retained]]><w:p ",1),
+                    "untracked-empty-run"=>raw.replacen("</w:pPr>","</w:pPr><w:r/>",1),
+                    "foreign-paragraph-attribute"=>raw.replacen("<w:p ","<w:p x:keep=\"opaque\" ",1),
+                    "invalid-hex"=>raw.replace("12345678","1234567Z"),
+                    "unsupported-pPr"=>raw.replacen("</w:pPr>","<w:keepNext/></w:pPr>",1),
+                    "relationship-property"=>raw.replacen("<w:pStyle ",&format!("<w:pStyle xmlns:r=\"{}\" r:id=\"opaque\" ",rdocx_oxml::namespace::R_NS),1),
+                    "run-attribute"=>raw.replace("w:rsidRPr=\"0000000A\"","w:rsidRPr=\"0000000A\" x:keep=\"opaque\""),
+                    "format-order"=>raw.replace("<w:r w:rsidRPr=\"0000000A\">","<w:r w:rsidRPr=\"0000000A\"><w:rPr><w:i/><w:b/></w:rPr>"),
+                    "unknown-scalar"=>raw.replace("F391 note literal</w:t>","F391 note literal</w:t><w:object/>"),
+                    "nested-revision"=>raw.replace("<w:r w:rsidRPr=\"0000000A\">","<w:ins w:id=\"103\" w:author=\"Nested\"><w:r w:rsidRPr=\"0000000A\">").replace("</w:r></w:ins>","</w:r></w:ins></w:ins>"),
+                    "mixed-direction"=>raw.replace("</w:p>","<w:del w:id=\"104\" w:author=\"Other\"><w:r><w:delText>other</w:delText></w:r></w:del></w:p>"),
+                    "empty-wrapper"=>raw.replace("</w:p>","<w:ins w:id=\"104\" w:author=\"Other\"/></w:p>"),
+                    "N-empty-mark-properties"=>raw.replace("</w:pPr>","<w:rPr/></w:pPr>"),
+                    "second-paragraph"=>raw.replace("</w:footnote>","<w:p/></w:footnote>"),
+                    "foreign-marker"=>raw.replace("<w:footnoteRef/>","<x:footnoteRef/>"),
+                    "marker-late"=>{
+                        let marker="<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>";
+                        raw.replace(marker,"").replace("</w:ins>",&format!("{marker}</w:ins>"))
+                    }
+                    "duplicate-marker"=>raw.replace("<w:footnoteRef/>","<w:footnoteRef/><w:footnoteRef/>"),
+                    "empty-type"=>raw.replacen("<w:footnote ","<w:footnote w:type=\"\" ",1),
+                    "special-type"=>raw.replacen("<w:footnote ","<w:footnote w:type=\"separator\" ",1),
+                    _=>raw.to_owned(),
+                };
+                if !matches!(case, "N" | "M" | "N-delete") && changed == *raw {
+                    return Err(Error::Other(
+                        "named private source mutation did not occur".into(),
+                    ));
+                }
+                let mut source = notes.xml.clone();
+                source.replace_range(owner.span.clone(), &changed);
+                let parsed = FootnotePart::parse(part, source)?;
+                let mut tree = crate::revision::XmlTree::parse(parsed.xml.as_bytes())?;
+                tree.qualify_note_revisions()?;
+                let span = parsed
+                    .owners
+                    .iter()
+                    .find(|owner| owner.id == Some(id))
+                    .unwrap()
+                    .span
+                    .clone();
+                let shape = tree.ordinary_note_shape(span)?;
+                let wanted = matches!(
+                    case,
+                    "N" | "M"
+                        | "N-delete"
+                        | "M-two-paragraphs"
+                        | "text-entity"
+                        | "text-cdata"
+                        | "text-run-formatting"
+                );
+                let revisions = shape.as_ref().map(|shape| shape.revisions.len());
+                eprintln!(
+                    "F391_GRAMMAR_CASE {}",
+                    serde_json::json!({"case":case,"qualified":shape.is_some(),"wanted":wanted,"revision_occurrences":revisions,"private_qualifier_input_only":true,"original_input_unchanged":document.package.get_part(&notes.name).unwrap()==notes.xml.as_bytes()})
+                );
+                if shape.is_some() != wanted || (case == "M-two-paragraphs" && revisions != Some(4))
+                {
+                    return Err(Error::Other("closed grammar discriminator mismatch".into()));
+                }
+                Ok(())
+            })();
+            if let Err(error) = actual {
+                failures.push(format!("{case}: {error}"));
+            }
+            completed.push(case.to_owned());
+        }
+        eprintln!(
+            "F391_GRAMMAR_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"completed":completed,"failures":failures})
+        );
+        assert_eq!(attempted.len(), 28);
+        assert_eq!(completed, attempted);
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn ordinary_note_signed_alias_and_reference_domains_preserve_actual_owners() {
+        use super::*;
+        let cases = [
+            "zero-reference",
+            "negative-id",
+            "explicit-normal-alias",
+            "opaque-header-reference",
+            "unwrapped-reference",
+            "opposite-outer-wrapper",
+        ];
+        let mut attempted = Vec::new();
+        let mut completed = Vec::new();
+        let mut failures = Vec::new();
+        for case in cases {
+            attempted.push(case.to_owned());
+            let actual = (|| -> Result<_> {
+                let (mut document, part, id) =
+                    f391_ordinary_note_input("native-shaped", true, None)?;
+                let main_name = document.doc_part_name.clone();
+                let mut main = std::str::from_utf8(document.package.get_part(&main_name).unwrap())
+                    .map_err(utf8_error)?
+                    .to_owned();
+                let mut notes = std::str::from_utf8(document.package.get_part(&part).unwrap())
+                    .map_err(utf8_error)?
+                    .to_owned();
+                let mut target = id;
+                match case{
+                    "zero-reference" => {
+                        let tree=crate::revision::XmlTree::parse(main.as_bytes())?;
+                        let wrapper=tree.elements.iter().find(|node|node.revision.as_ref().is_some_and(|revision|revision.id==100)).ok_or_else(||Error::Other("zero-reference fixture lost actual wrapper".into()))?;
+                        let range=wrapper.start..wrapper.end;drop(tree);main.replace_range(range,"");
+                    }
+
+                    "negative-id"=>{target = -7;main=main.replace(&format!("w:id=\"{id}\""),"w:id=\"-7\"");notes=notes.replace(&format!("<w:footnote w:id=\"{id}\""),"<w:footnote w:id=\"-7\"");}
+                    "explicit-normal-alias"=>{
+                        notes=notes.replace(&format!("<w:footnote w:id=\"{id}\""),&format!("<w:footnote w:type=\"normal\" w:id=\"{id}\""));
+                        main=main.replace("w:","z:").replace("xmlns:w=","xmlns:z=");notes=notes.replace("w:","z:").replace("xmlns:w=","xmlns:z=");
+                    }
+                    "unwrapped-reference"=>main=main.replace("<w:ins w:id=\"100\" w:author=\"F391 reviewer\" w:date=\"2026-11-28T00:00:00Z\">","").replace("</w:ins>",""),
+                    "opposite-outer-wrapper"=>main=main.replace("<w:ins w:id=\"100\"","<w:del w:id=\"200\" w:author=\"Outer\"><w:ins w:id=\"100\"").replace("</w:ins>","</w:ins></w:del>"),
+                    _=>{}
+                }
+                crate::document::set_story_source_xml(
+                    &mut document,
+                    &main_name,
+                    main.into_bytes(),
+                )?;
+                crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes())?;
+                if case == "opaque-header-reference" {
+                    document.set_header("F391 header seed");
+                    let header = revision_story_parts(&document)?
+                        .into_iter()
+                        .find(|(kind, _)| *kind == StoryKind::Header)
+                        .unwrap()
+                        .1;
+                    crate::document::set_story_source_xml(&mut document,&header,format!("<w:hdr xmlns:w=\"{W_NS}\" xmlns:x=\"urn:f391:opaque\"><x:keep><w:r><w:footnoteReference w:id=\"{id}\"/></w:r></x:keep></w:hdr>").into_bytes())?;
+                }
+                let mut document = reopen_staged(document)?;
+                let pending = document.story_revisions()?.len();
+                let units =
+                    validate_footnote_custody(&document, &crate::revision::RevisionScope::All)?;
+                let proof = ordinary_footnote_owners(
+                    &document,
+                    &units,
+                    &crate::revision::RevisionScope::All,
+                )?;
+                let removable = matches!(
+                    case,
+                    "zero-reference" | "negative-id" | "explicit-normal-alias"
+                );
+                if proof.iter().any(|owner| owner.id == target) != removable {
+                    return Err(Error::Other(
+                        "current source/reference admission mismatch".into(),
+                    ));
+                }
+                let count = document.reject_all()?;
+                let saved = document.to_bytes()?;
+                let reopened = Document::from_bytes(&saved)?;
+                let notes = FootnotePart::of(&reopened)?.unwrap();
+                let retained = notes.normal().contains_key(&target);
+                let (all_refs, _) = ordinary_note_reference_census(&reopened)?;
+                let raw_refs = all_refs.get(&target).map_or(0, Vec::len);
+                eprintln!(
+                    "F391_REFERENCE_CASE {}",
+                    serde_json::json!({"case":case,"target":target,"input_pending":pending,"count":count,"owner_retained":retained,"raw_references":raw_refs,"proof_available":removable,"part_present":reopened.package.get_part(&part).is_some()})
+                );
+                if count != pending
+                    || retained == removable
+                    || !reopened.story_revisions()?.is_empty()
+                    || (removable && raw_refs != 0)
+                    || (case == "opaque-header-reference" && raw_refs != 1)
+                    || (case == "unwrapped-reference" && raw_refs != 1)
+                {
+                    return Err(Error::Other("reference-domain destination mismatch".into()));
+                }
+                Ok(())
+            })();
+            if let Err(error) = actual {
+                failures.push(format!("{case}: {error}"));
+            }
+            completed.push(case.to_owned());
+        }
+        eprintln!(
+            "F391_REFERENCE_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"completed":completed,"failures":failures})
+        );
+        assert_eq!(attempted.len(), 6);
+        assert_eq!(completed, attempted);
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn ordinary_note_ancestry_requires_every_actual_reference_wrapper() {
+        use super::*;
+        let cases = [
+            "all-wrappers",
+            "outer-author-unselected",
+            "outer-date-unselected",
+        ];
+        let mut failures = Vec::new();
+        let mut completed = Vec::new();
+        for case in cases {
+            let result = (|| -> Result<_> {
+                let (mut document, _part, id) =
+                    f391_ordinary_note_input("native-shaped", true, None)?;
+                let name = document.doc_part_name.clone();
+                let main = std::str::from_utf8(document.package.get_part(&name).unwrap())
+                    .map_err(utf8_error)?;
+                let author = if case == "outer-author-unselected" {
+                    "Other"
+                } else {
+                    "F391 reviewer"
+                };
+                let date = if case == "outer-date-unselected" {
+                    "2026-11-29T00:00:00Z"
+                } else {
+                    "2026-11-28T00:00:00Z"
+                };
+                let main=main.replace("<w:ins w:id=\"100\"",&format!("<w:ins w:id=\"200\" w:author=\"{author}\" w:date=\"{date}\"><w:ins w:id=\"100\"")).replace("</w:ins>","</w:ins></w:ins>");
+                crate::document::set_story_source_xml(&mut document, &name, main.into_bytes())?;
+                let mut document = reopen_staged(document)?;
+                let marked =
+                    validate_footnote_custody(&document, &crate::revision::RevisionScope::All)?;
+                let all = ordinary_footnote_owners(
+                    &document,
+                    &marked,
+                    &crate::revision::RevisionScope::All,
+                )?;
+                if all.len() != 1 || all[0].reference_revisions.len() != 2 || !all[0].selected {
+                    return Err(Error::Other(
+                        "complete actual wrapper premise failed".into(),
+                    ));
+                }
+                let count = if case == "outer-author-unselected" {
+                    let proof = ordinary_footnote_owners(
+                        &document,
+                        &marked,
+                        &crate::revision::RevisionScope::Author("F391 reviewer"),
+                    )?;
+                    if proof[0].selected {
+                        return Err(Error::Other("outer author omitted from selection".into()));
+                    }
+                    document.reject_revisions_by_author("F391 reviewer")?
+                } else if case == "outer-date-unselected" {
+                    let ids = std::collections::HashSet::from([100, 102]);
+                    let proof = ordinary_footnote_owners(
+                        &document,
+                        &marked,
+                        &crate::revision::RevisionScope::Ids(&ids),
+                    )?;
+                    if proof[0].selected {
+                        return Err(Error::Other("outer physical occurrence omitted".into()));
+                    }
+                    document.reject_revisions_in_date_range(
+                        "2026-11-28T00:00:00Z",
+                        "2026-11-28T00:00:00Z",
+                    )?
+                } else {
+                    document.reject_all()?
+                };
+                let saved = document.to_bytes()?;
+                let reopened = Document::from_bytes(&saved)?;
+                let notes = FootnotePart::of(&reopened)?.unwrap();
+                let retained = notes.normal().contains_key(&id);
+                let remaining = reopened.story_revisions()?;
+                let partial = case != "all-wrappers";
+                eprintln!(
+                    "F391_ANCESTRY_CASE {}",
+                    serde_json::json!({"case":case,"count":count,"owner":retained,"remaining_ids":remaining.iter().map(|revision|revision.id()).collect::<Vec<_>>() })
+                );
+                if count != if partial { 2 } else { 3 }
+                    || retained != partial
+                    || remaining.len() != usize::from(partial)
+                    || (partial && remaining[0].id() != 200)
+                {
+                    return Err(Error::Other(
+                        "actual ancestor/partial destination differs".into(),
+                    ));
+                }
+                Ok(())
+            })();
+            if let Err(error) = result {
+                failures.push(format!("{case}: {error}"));
+            }
+            completed.push(case);
+        }
+        eprintln!(
+            "F391_ANCESTRY_LEDGER {}",
+            serde_json::json!({"completed":completed,"failures":failures})
+        );
+        assert_eq!(completed.len(), 3);
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn ordinary_note_later_story_error_keeps_prior_success_and_immediate_bytes() {
+        use super::*;
+        let (mut document, _part, id) =
+            f391_ordinary_note_input("native-shaped", true, None).unwrap();
+        document.set_header("F391 header seed");
+        let header = revision_story_parts(&document)
+            .unwrap()
+            .into_iter()
+            .find(|(kind, _)| *kind == StoryKind::Header)
+            .unwrap()
+            .1;
+        let raw = format!(
+            "<w:hdr xmlns:w=\"{W_NS}\"><w:p><w:pPr><w:rPr><w:ins w:id=\"501\" w:author=\"F391 later\"/></w:rPr></w:pPr><w:r><w:t>F391 retained header</w:t></w:r></w:p></w:hdr>"
+        );
+        crate::document::set_story_source_xml(&mut document, &header, raw.into_bytes()).unwrap();
+        let mut document = reopen_staged(document).unwrap();
+        assert_eq!(document.reject_revision_id(100).unwrap(), 1);
+        let before = document.to_bytes().unwrap();
+        document = Document::from_bytes(&before).unwrap();
+        let mut pending = document
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>();
+        pending.sort();
+        assert_eq!(pending, vec![102, 501]);
+        assert!(
+            footnote_reference_sites(&document)
+                .unwrap()
+                .iter()
+                .all(|reference| reference.id != id)
+        );
+        let error = document.reject_all().unwrap_err().to_string();
+        assert!(
+            error.contains("cannot remove the final paragraph mark")
+                || error.contains("paragraph mark removal requires an adjacent paragraph"),
+            "{error}"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let reopened = Document::from_bytes(&before).unwrap();
+        let notes = FootnotePart::of(&reopened).unwrap().unwrap();
+        assert!(notes.normal().contains_key(&id));
+        assert!(notes.xml.contains("F391 note literal"));
+        assert!(
+            footnote_reference_sites(&reopened)
+                .unwrap()
+                .iter()
+                .all(|reference| reference.id != id)
+        );
+        eprintln!(
+            "F391_LATE_ERROR_PASS prior_count=1 remaining=102,501 actual_error={error:?} immediate_bytes_exact=true prior_removal_preserved=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_note_unselected_n_lost_v1_owner_stays_outside_ordinary_domain() {
+        use super::*;
+        let (mut document, part, id) =
+            f391_ordinary_note_input("native-shaped", true, None).unwrap();
+        let topology = NoteTopology {
+            original: false,
+            edited: true,
+            provenance: id,
+        };
+        let marker = note_marker_identity(7, false, true, 'B', Some(&topology));
+        let name = document.doc_part_name.clone();
+        let source = std::str::from_utf8(document.package.get_part(&name).unwrap()).unwrap();
+        let reference = format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>");
+        let replacement = format!(
+            "<w:bookmarkStart w:id=\"80\" w:name=\"{marker}\"/>{reference}<w:bookmarkEnd w:id=\"80\"/>"
+        );
+        let main = source.replace(&reference, &replacement);
+        assert_ne!(main, source);
+        crate::document::set_story_source_xml(&mut document, &name, main.into_bytes()).unwrap();
+        let mut document = reopen_staged(document).unwrap();
+        let scope = crate::revision::RevisionScope::Author("F391 absent");
+        let marked = validate_footnote_custody(&document, &scope).unwrap();
+        assert_eq!(marked.len(), 1);
+        assert_eq!(marked[0].owner, Some(id));
+        assert!(marked[0].note.is_none());
+        assert!(!marked[0].selected);
+        let notes = FootnotePart::of(&document).unwrap().unwrap();
+        let owner = notes.normal()[&id].span.clone();
+        let mut tree = crate::revision::XmlTree::parse(notes.xml.as_bytes()).unwrap();
+        tree.qualify_note_revisions().unwrap();
+        assert!(tree.ordinary_note_shape(owner).unwrap().is_some());
+        assert!(
+            ordinary_footnote_owners(&document, &marked, &scope)
+                .unwrap()
+                .is_empty()
+        );
+        let before = document.to_bytes().unwrap();
+        assert_eq!(
+            document.reject_revisions_by_author("F391 absent").unwrap(),
+            0
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert!(document.package.get_part(&part).is_some());
+        eprintln!(
+            "F391_N_LOST_EXCLUSION_PASS actual_bound_owner={id} note_marker_absent=true actual_shape_some=true marked_selected=false ordinary_excluded=true no_match_unchanged=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_note_retirement_preserves_unknown_settings_and_endnote_companions() {
+        use super::*;
+        let (mut document, part, id) =
+            f391_ordinary_note_input("native-shaped", true, None).unwrap();
+        let unknown = r#"<w:footnote w:type="opaqueProducer" w:id="88"><w:p><w:r><w:t>F391 unknown retained</w:t></w:r></w:p></w:footnote>"#;
+        let empty = r#"<w:footnote w:type="" w:id="89"><w:p><w:r><w:t>F391 empty type retained</w:t></w:r></w:p></w:footnote>"#;
+        let source = std::str::from_utf8(document.package.get_part(&part).unwrap()).unwrap();
+        let notes = source.replace("</w:footnotes>", &format!("{unknown}{empty}</w:footnotes>"));
+        crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes()).unwrap();
+        let end_part = "/word/f391-endnotes.xml";
+        let settings_part = "/word/f391-settings.xml";
+        let end_xml = format!(
+            "<w:endnotes xmlns:w=\"{W_NS}\"><w:endnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:endnote><w:endnote w:id=\"22\"><w:p><w:r><w:t>F391 endnote companion</w:t></w:r></w:p></w:endnote></w:endnotes>"
+        );
+        let settings_xml = format!(
+            "<w:settings xmlns:w=\"{W_NS}\" xmlns:x=\"urn:f391:settings\"><w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr><x:keep value=\"F391 settings sentinel\"/></w:settings>"
+        );
+        for (name, kind, mime, xml) in [
+            (
+                end_part,
+                rel_types::ENDNOTES,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+                end_xml,
+            ),
+            (
+                settings_part,
+                rel_types::SETTINGS,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+                settings_xml.clone(),
+            ),
+        ] {
+            let links = document
+                .package
+                .get_or_create_part_rels(&document.doc_part_name);
+            links.items.retain(|link| link.rel_type != kind);
+            links.items.push(oxml_opc::relationship::Relationship {
+                id: format!(
+                    "rIdF391{}",
+                    if kind == rel_types::ENDNOTES {
+                        "End"
+                    } else {
+                        "Settings"
+                    }
+                ),
+                rel_type: kind.into(),
+                target: name.into(),
+                target_mode: None,
+            });
+            document.package.content_types.add_override(name, mime);
+            document.package.set_part(name, xml.into_bytes());
+        }
+        let source = document.package.get_part(&document.doc_part_name).unwrap();
+        let (range, _) = main_body_source(source).unwrap();
+        let body = format!(
+            "{}<w:p><w:r><w:endnoteReference w:id=\"22\"/></w:r></w:p>",
+            std::str::from_utf8(&source[range]).unwrap()
+        );
+        let main = replace_body_inner(source, &body).unwrap();
+        let name = document.doc_part_name.clone();
+        crate::document::set_story_source_xml(&mut document, &name, main.into_bytes()).unwrap();
+        // This is a constructed package input. Import it through the normal
+        // reader before any Document serializer can use the seed's old caches.
+        let mut zip = std::io::Cursor::new(Vec::new());
+        document.package.write_to_buffer(&mut zip).unwrap();
+        let mut document = Document::from_bytes(&zip.into_inner()).unwrap();
+        let before_end = document.package.get_part(end_part).unwrap().to_vec();
+        let before_settings = document.package.get_part(settings_part).unwrap().to_vec();
+        assert!(
+            std::str::from_utf8(&before_settings)
+                .unwrap()
+                .contains("F391 settings sentinel")
+        );
+        assert_eq!(document.reject_all().unwrap(), 2);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let notes = FootnotePart::of(&reopened).unwrap().unwrap();
+        assert!(!notes.normal().contains_key(&id));
+        assert!(notes.xml.contains(unknown));
+        assert!(notes.xml.contains(empty));
+        assert_eq!(reopened.package.get_part(end_part).unwrap(), before_end);
+        assert_eq!(
+            reopened.package.get_part(settings_part).unwrap(),
+            before_settings
+        );
+        assert!(
+            std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+                .unwrap()
+                .contains("endnoteReference")
+        );
+        for (kind, name) in [
+            (rel_types::FOOTNOTES, part.as_str()),
+            (rel_types::ENDNOTES, end_part),
+            (rel_types::SETTINGS, settings_part),
+        ] {
+            let links = reopened
+                .package
+                .get_part_rels(&reopened.doc_part_name)
+                .unwrap()
+                .items
+                .iter()
+                .filter(|link| link.rel_type == kind)
+                .collect::<Vec<_>>();
+            assert_eq!(links.len(), 1);
+            assert_eq!(
+                OpcPackage::resolve_rel_target(&reopened.doc_part_name, &links[0].target),
+                name
+            );
+        }
+        eprintln!(
+            "F391_COMPANIONS_PASS normal_removed=true unknown_empty_exact=true settings_exact=true endnote_exact=true actual_relationships_preserved=true"
+        );
+    }
+
+    fn f391_independent_resolved_destination(retain: bool) -> crate::Result<crate::Document> {
+        use super::*;
+        let mut document = Document::new();
+        document.add_paragraph("independent seed");
+        let id = document.add_footnote("independent note seed");
+        let part = FootnotePart::of(&document)?.unwrap().name;
+        let reference = if retain {
+            format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>")
+        } else {
+            String::new()
+        };
+        let body = format!(
+            "<w:p><w:r><w:t>F391 body before</w:t></w:r>{reference}<w:r><w:t>F391 body after</w:t></w:r></w:p>"
+        );
+        let main = replace_body_inner(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            &body,
+        )?;
+        let name = document.doc_part_name.clone();
+        crate::document::set_story_source_xml(&mut document, &name, main.into_bytes())?;
+        let owner = if retain {
+            format!(
+                "<w:footnote w:id=\"{id}\"><w:p w14:paraId=\"12345678\" w14:textId=\"87654321\" w:rsidR=\"0000000A\" w:rsidRDefault=\"0000000B\"><w:pPr><w:pStyle w:val=\"FootnoteText\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r><w:r w:rsidRPr=\"0000000A\"><w:t>F391 note literal</w:t></w:r></w:p></w:footnote>"
+            )
+        } else {
+            String::new()
+        };
+        let notes = format!(
+            "<w:footnotes xmlns:w=\"{W_NS}\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:w16du=\"http://schemas.microsoft.com/office/word/2023/wordml/word16du\" xmlns:x=\"urn:f391:opaque\"><!--F391 root sentinel--><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{owner}</w:footnotes>"
+        );
+        crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes())?;
+        reopen_staged(document)
+    }
+
+    #[test]
+    fn ordinary_note_resolved_destinations_enter_real_second_comparisons_and_resolutions() {
+        use super::*;
+        let mut attempted = Vec::new();
+        let mut failures = Vec::new();
+        for addition in [false, true] {
+            for accept in [false, true] {
+                let case = format!("addition={addition}/accept={accept}");
+                attempted.push(case.clone());
+                let actual = (|| -> Result<_> {
+                    let (mut document, part, id) =
+                        f391_ordinary_note_input("native-shaped", addition, None)?;
+                    let count = if accept {
+                        document.accept_all()?
+                    } else {
+                        document.reject_all()?
+                    };
+                    if count != 2 {
+                        return Err(Error::Other(
+                            "first physical resolution count differs".into(),
+                        ));
+                    }
+                    let saved = document.to_bytes()?;
+                    let mut output = Document::from_bytes(&saved)?;
+                    let retain = addition == accept;
+                    let mut expected = f391_independent_resolved_destination(retain)?;
+                    let expected_old = expected.to_bytes()?;
+                    output.compare(&expected, "F391 same-destination", "2026-11-28T01:00:00Z")?;
+                    if !output.story_revisions()?.is_empty() {
+                        return Err(Error::Other(
+                            "independent literal destination real compare is nonempty".into(),
+                        ));
+                    }
+                    {
+                        let mut paragraph = expected.paragraph_mut(0).unwrap();
+                        let mut run = paragraph.run_mut(0).ok_or_else(|| {
+                            Error::Other("independent first text run unavailable".into())
+                        })?;
+                        run.set_text("F391 independently changed");
+                    }
+                    let expected_new = expected.to_bytes()?;
+                    let edited = Document::from_bytes(&expected_new)?;
+                    output.compare(&edited, "F391 real-second-change", "2026-11-28T02:00:00Z")?;
+                    let pending = output.story_revisions()?;
+                    if pending.len() != 2
+                        || pending
+                            .iter()
+                            .filter(|revision| {
+                                revision.kind() == crate::revision::RevisionKind::Insertion
+                            })
+                            .count()
+                            != 1
+                        || pending
+                            .iter()
+                            .filter(|revision| {
+                                revision.kind() == crate::revision::RevisionKind::Deletion
+                            })
+                            .count()
+                            != 1
+                    {
+                        return Err(Error::Other(format!(
+                            "second actual revision count/kinds differ: {}",
+                            pending.len()
+                        )));
+                    }
+                    let pending_bytes = output.to_bytes()?;
+                    for second_accept in [false, true] {
+                        let mut resolved = Document::from_bytes(&pending_bytes)?;
+                        let count = if second_accept {
+                            resolved.accept_all()?
+                        } else {
+                            resolved.reject_all()?
+                        };
+                        if count != 2 {
+                            return Err(Error::Other(
+                                "second physical resolution count differs".into(),
+                            ));
+                        }
+                        let saved = resolved.to_bytes()?;
+                        let mut reopened = Document::from_bytes(&saved)?;
+                        let baseline = Document::from_bytes(if second_accept {
+                            &expected_new
+                        } else {
+                            &expected_old
+                        })?;
+                        let notes = FootnotePart::of(&reopened)?.unwrap();
+                        let owner = notes.normal().contains_key(&id);
+                        let refs = footnote_reference_sites(&reopened)?
+                            .iter()
+                            .filter(|site| site.id == id)
+                            .count();
+                        if owner != retain
+                            || refs != usize::from(retain)
+                            || (retain
+                                && f391_retained_owner_text_and_styles(&notes, id)?
+                                    .map(|facts| facts.0)
+                                    != Some(" F391 note literal".into()))
+                            || reopened.package.get_part(&part).is_none()
+                        {
+                            return Err(Error::Other(
+                                "second resolution lost literal owner/reference custody".into(),
+                            ));
+                        }
+                        reopened.compare(
+                            &baseline,
+                            "F391 second-repeat",
+                            "2026-11-28T03:00:00Z",
+                        )?;
+                        if !reopened.story_revisions()?.is_empty() {
+                            return Err(Error::Other(
+                                "second resolved real comparison is not empty".into(),
+                            ));
+                        }
+                        eprintln!(
+                            "F391_SECOND_DEST {}",
+                            serde_json::json!({"case":case,"second_accept":second_accept,"count":count,"owner":owner,"refs":refs,"actual_repeat_revisions":0})
+                        );
+                    }
+                    Ok(())
+                })();
+                if let Err(error) = actual {
+                    failures.push(format!("{case}: {error}"));
+                }
+            }
+        }
+        eprintln!(
+            "F391_SECOND_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"failures":failures})
+        );
+        assert_eq!(attempted.len(), 4);
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn ordinary_note_legacy_orphan_never_binds_retained_baseline_payload() {
+        use super::*;
+        let (mut document, _part, id) =
+            f391_ordinary_note_input("native-shaped", true, Some("untracked-run")).unwrap();
+        let name = document.doc_part_name.clone();
+        let source = document.package.get_part(&name).unwrap();
+        let (range, _) = main_body_source(source).unwrap();
+        let body=std::str::from_utf8(&source[range]).unwrap().replacen("<w:ins w:id=\"100\"","<w:bookmarkStart w:id=\"90\" w:name=\"_rdocxCmpNoteF9P01B\"/><w:bookmarkEnd w:id=\"90\"/><w:ins w:id=\"100\"",1);
+        let main = replace_body_inner(source, &body).unwrap();
+        crate::document::set_story_source_xml(&mut document, &name, main.into_bytes()).unwrap();
+        let mut document = reopen_staged(document).unwrap();
+        let marked =
+            validate_footnote_custody(&document, &crate::revision::RevisionScope::All).unwrap();
+        assert_eq!(marked.len(), 1);
+        assert_eq!(marked[0].owner, None);
+        assert_eq!(marked[0].body.reference, Some(id));
+        assert!(
+            ordinary_footnote_owners(&document, &marked, &crate::revision::RevisionScope::All)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(document.reject_all().unwrap(), 2);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let notes = FootnotePart::of(&reopened).unwrap().unwrap();
+        assert!(notes.normal().contains_key(&id));
+        assert!(notes.xml.contains("F391 baseline payload"));
+        assert!(reopened.story_revisions().unwrap().is_empty());
+        eprintln!(
+            "F391_ORPHAN_BASELINE_PASS actual_neighbor_reference={id} owner_none=true whole_proof_none=true count=2 baseline_payload_retained=true"
+        );
+    }
+
+    // Constructed ordinary-input policy fixtures, not contributor or native output.
+    fn f391_ordinary_note_input(
+        shape: &str,
+        addition: bool,
+        twin: Option<&str>,
+    ) -> crate::Result<(crate::Document, String, i32)> {
+        use super::*;
+        let mut document = Document::new();
+        document.add_paragraph("F391 body seed");
+        let id = document.add_footnote("F391 note seed");
+        let part = FootnotePart::of(&document)?
+            .ok_or_else(|| Error::Other("F391 seed has no real notes part".into()))?
+            .name;
+        let tag = if addition { "ins" } else { "del" };
+        let scalar = if addition { "t" } else { "delText" };
+        let date = "2026-11-28T00:00:00Z";
+        let producer = if shape == "native-shaped" {
+            r#" w16du:dateUtc="2026-11-28T00:00:00Z""#
+        } else {
+            ""
+        };
+        let marker =
+            "<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>";
+        let text = format!(
+            "<w:r><w:{scalar} xml:space=\"preserve\"> </w:{scalar}></w:r><w:r w:rsidRPr=\"0000000A\"><w:{scalar}>F391 note literal</w:{scalar}></w:r>"
+        );
+        let mut payload = format!("{marker}{text}");
+        match twin {
+            Some("second-marker") => payload.push_str(marker),
+            Some("marker-late") => payload = format!("{text}{marker}"),
+            Some("foreign-marker") => {
+                payload = payload.replace("<w:footnoteRef/>", "<x:footnoteRef/>")
+            }
+            _ => {}
+        }
+        let mark = if shape == "M" {
+            format!(
+                "<w:rPr><w:{tag} w:id=\"101\" w:author=\"F391 reviewer\" w:date=\"{date}\"/></w:rPr>"
+            )
+        } else {
+            String::new()
+        };
+        let untracked = if twin == Some("untracked-run") {
+            "<w:r><w:t>F391 baseline payload</w:t></w:r>"
+        } else {
+            ""
+        };
+        let owner_attribute = if twin == Some("owner-attribute") {
+            " x:keep=\"F391 opaque owner\""
+        } else {
+            ""
+        };
+        let owner_comment = if twin == Some("owner-comment") {
+            "<!--F391 retained owner comment-->"
+        } else {
+            ""
+        };
+        let notes = format!(
+            r#"<w:footnotes xmlns:w="{W_NS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w16du="http://schemas.microsoft.com/office/word/2023/wordml/word16du" xmlns:x="urn:f391:opaque"><!--F391 root sentinel--><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="{id}"{owner_attribute}>{owner_comment}<w:p w14:paraId="12345678" w14:textId="87654321" w:rsidR="0000000A" w:rsidRDefault="0000000B"><w:pPr><w:pStyle w:val="FootnoteText"/>{mark}</w:pPr>{untracked}<w:{tag} w:id="102" w:author="F391 reviewer" w:date="{date}"{producer}>{payload}</w:{tag}></w:p></w:footnote></w:footnotes>"#
+        );
+        let reference_tag = if twin == Some("opposite-reference") {
+            if addition { "del" } else { "ins" }
+        } else {
+            tag
+        };
+        let extra_reference = if twin == Some("shared-reference") {
+            format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>")
+        } else {
+            String::new()
+        };
+        let body = format!(
+            "<w:p><w:r><w:t>F391 body before</w:t></w:r><w:{reference_tag} w:id=\"100\" w:author=\"F391 reviewer\" w:date=\"{date}\"><w:r><w:footnoteReference w:id=\"{id}\"/></w:r>{extra_reference}</w:{reference_tag}><w:r><w:t>F391 body after</w:t></w:r></w:p>"
+        );
+        let main = replace_body_inner(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            &body,
+        )?;
+        let main_name = document.doc_part_name.clone();
+        crate::document::set_story_source_xml(&mut document, &main_name, main.into_bytes())?;
+        crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes())?;
+        Ok((reopen_staged(document)?, part, id))
+    }
+
+    fn f391_retained_owner_text_and_styles(
+        notes: &super::FootnotePart,
+        id: i32,
+    ) -> crate::Result<Option<(String, usize, bool, bool)>> {
+        use super::*;
+        let normal = notes.normal();
+        let Some(owner) = normal.get(&id) else {
+            return Ok(None);
+        };
+        let tree = crate::revision::XmlTree::parse(notes.xml.as_bytes())?;
+        let owner_index = tree
+            .elements
+            .iter()
+            .position(|node| {
+                node.word
+                    && node.local == "footnote"
+                    && node.start == owner.span.start
+                    && node.end == owner.span.end
+            })
+            .ok_or_else(|| Error::Other("F391 retained owner source span mismatch".into()))?;
+        let mut text = String::new();
+        let mut markers = Vec::new();
+        for (index, node) in tree.elements.iter().enumerate() {
+            if node.start < owner.span.start || node.end > owner.span.end || !node.word {
+                continue;
+            }
+            if node.local == "t" {
+                if !node.children.is_empty() {
+                    return Err(Error::Other(
+                        "F391 retained text has element children".into(),
+                    ));
+                }
+                let raw = &notes.xml[node.open_end..node.close_start];
+                text.push_str(
+                    &quick_xml::escape::unescape(raw)
+                        .map_err(|error| Error::Other(error.to_string()))?,
+                );
+            }
+            if node.local == "footnoteRef" {
+                markers.push(index);
+            }
+        }
+        let paragraphs = tree.elements[owner_index]
+            .children
+            .iter()
+            .copied()
+            .filter(|&index| tree.elements[index].word && tree.elements[index].local == "p")
+            .collect::<Vec<_>>();
+        let mut paragraph_style = false;
+        if let [paragraph] = paragraphs.as_slice() {
+            let properties = tree.elements[*paragraph]
+                .children
+                .iter()
+                .copied()
+                .filter(|&index| tree.elements[index].word && tree.elements[index].local == "pPr")
+                .collect::<Vec<_>>();
+            if let [properties] = properties.as_slice() {
+                let styles = tree.elements[*properties]
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|&index| {
+                        tree.elements[index].word && tree.elements[index].local == "pStyle"
+                    })
+                    .collect::<Vec<_>>();
+                if let [style] = styles.as_slice() {
+                    paragraph_style =
+                        tree.word_attribute(*style, "val")?.as_deref() == Some("FootnoteText");
+                }
+            }
+        }
+        let mut marker_style = false;
+        if let [marker] = markers.as_slice()
+            && let Some(run) = tree.elements[*marker].parent
+            && tree.elements[run].word
+            && tree.elements[run].local == "r"
+            && tree.elements[run]
+                .parent
+                .is_some_and(|parent| paragraphs.contains(&parent))
+        {
+            let properties = tree.elements[run]
+                .children
+                .iter()
+                .copied()
+                .filter(|&index| tree.elements[index].word && tree.elements[index].local == "rPr")
+                .collect::<Vec<_>>();
+            if let [properties] = properties.as_slice() {
+                let styles = tree.elements[*properties]
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|&index| {
+                        tree.elements[index].word && tree.elements[index].local == "rStyle"
+                    })
+                    .collect::<Vec<_>>();
+                if let [style] = styles.as_slice() {
+                    marker_style =
+                        tree.word_attribute(*style, "val")?.as_deref() == Some("FootnoteReference");
+                }
+            }
+        }
+        Ok(Some((text, markers.len(), paragraph_style, marker_style)))
+    }
+
+    #[test]
+    fn ordinary_note_whole_owner_resolution_preserves_physical_counts_and_part_presence() {
+        use super::*;
+        let mut attempted = Vec::new();
+        let mut completed = Vec::new();
+        let mut setup_failures = Vec::new();
+        let mut failures = Vec::new();
+        for shape in ["M", "N", "native-shaped"] {
+            for addition in [false, true] {
+                for accept in [false, true] {
+                    let case = format!("{shape}/addition={addition}/accept={accept}");
+                    attempted.push(case.clone());
+                    let setup = (|| -> Result<_> {
+                        let (mut document, part, id) =
+                            f391_ordinary_note_input(shape, addition, None)?;
+                        let saved = document.to_bytes()?;
+                        let document = Document::from_bytes(&saved)?;
+                        let note = FootnotePart::of(&document)?
+                            .ok_or_else(|| Error::Other("F391 missing note part".into()))?;
+                        let main = document.package.get_part(&document.doc_part_name).unwrap();
+                        let tree = crate::revision::XmlTree::parse(note.xml.as_bytes())?;
+                        let marks = tree
+                            .elements
+                            .iter()
+                            .filter(|node| node.word && node.local == "rPr")
+                            .flat_map(|node| node.children.iter())
+                            .filter(|&&child| tree.elements[child].revision.is_some())
+                            .count();
+                        let refs = footnote_reference_sites(&document)?;
+                        let pending = document.story_revisions()?;
+                        let expected = if shape == "M" { 3 } else { 2 };
+                        if pending.len() != expected
+                            || marks != usize::from(shape == "M")
+                            || refs.len() != 1
+                            || refs[0].id != id
+                            || note.normal().len() != 1
+                            || !validate_footnote_custody(
+                                &document,
+                                &crate::revision::RevisionScope::All,
+                            )?
+                            .is_empty()
+                            || note.xml.contains("_rdocxCmpNote")
+                            || !std::str::from_utf8(main)
+                                .unwrap()
+                                .contains("F391 body before")
+                        {
+                            return Err(Error::Other(format!(
+                                "F391 physical input premise failed count={} marks={marks} refs={} expected={expected}",
+                                pending.len(),
+                                refs.len()
+                            )));
+                        }
+                        let specials = note
+                            .owners
+                            .iter()
+                            .filter(|owner| owner.id != Some(id))
+                            .map(|owner| note.xml[owner.span.clone()].to_owned())
+                            .collect::<Vec<_>>();
+                        Ok((document, part, id, saved, expected, specials))
+                    })();
+                    let (mut document, part, id, before, expected, specials) = match setup {
+                        Ok(value) => value,
+                        Err(error) => {
+                            setup_failures.push(format!("{case}: {error}"));
+                            continue;
+                        }
+                    };
+                    eprintln!(
+                        "F391_ORDINARY_PREMISE {}",
+                        serde_json::json!({"case":case,"physical_revision_count":expected,"normal_owner":id,"external_references":1,"marked_units":0,"paragraph_marks":usize::from(shape=="M"),"constructed_native_shape_only":shape=="native-shaped"})
+                    );
+                    let result = if accept {
+                        document.accept_all()
+                    } else {
+                        document.reject_all()
+                    };
+                    let summary = result
+                        .as_ref()
+                        .map(|value| *value)
+                        .map_err(ToString::to_string);
+                    let mut facts =
+                        serde_json::json!({"case":case,"result":format!("{summary:?}")});
+                    let failure_count = failures.len();
+                    match result {
+                        Err(error) => {
+                            let atomic = document
+                                .to_bytes()
+                                .map(|after| after == before)
+                                .unwrap_or(false);
+                            facts["atomic"] = atomic.into();
+                            failures.push(format!(
+                                "{case}: required success returned {error}, atomic={atomic}"
+                            ));
+                        }
+                        Ok(count) => {
+                            let checked = (|| -> Result<_> {
+                                let saved = document.to_bytes()?;
+                                let reopened = Document::from_bytes(&saved)?;
+                                let notes = FootnotePart::of(&reopened)?.ok_or_else(|| {
+                                    Error::Other(
+                                        "F391 ordinary removal lost incoming part bundle".into(),
+                                    )
+                                })?;
+                                let retained = notes.normal().contains_key(&id);
+                                let refs = footnote_reference_sites(&reopened)?
+                                    .iter()
+                                    .filter(|site| site.id == id)
+                                    .count();
+                                let pending = reopened.story_revisions()?.len();
+                                let raw_specials = notes
+                                    .owners
+                                    .iter()
+                                    .filter(|owner| owner.id != Some(id))
+                                    .map(|owner| notes.xml[owner.span.clone()].to_owned())
+                                    .collect::<Vec<_>>();
+                                let main = std::str::from_utf8(
+                                    reopened.package.get_part(&reopened.doc_part_name).unwrap(),
+                                )
+                                .unwrap();
+                                let owner_facts = f391_retained_owner_text_and_styles(&notes, id)?;
+                                let literal = match &owner_facts {
+                                    None => !retained,
+                                    Some((text, markers, paragraph_style, marker_style)) => {
+                                        retained
+                                            && text == " F391 note literal"
+                                            && *markers == 1
+                                            && *paragraph_style
+                                            && *marker_style
+                                    }
+                                };
+                                Ok((
+                                    retained,
+                                    refs,
+                                    pending,
+                                    raw_specials == specials,
+                                    notes.xml.contains("<!--F391 root sentinel-->"),
+                                    (literal, owner_facts),
+                                    main.contains("F391 body before")
+                                        && main.contains("F391 body after"),
+                                    reopened.package.get_part(&part).is_some(),
+                                ))
+                            })();
+                            match checked {
+                                Err(error) => {
+                                    failures.push(format!("{case}: destination {error}"));
+                                }
+                                Ok((
+                                    retained,
+                                    refs,
+                                    pending,
+                                    specials_exact,
+                                    root_exact,
+                                    (literal, owner_facts),
+                                    body_exact,
+                                    part_present,
+                                )) => {
+                                    let want_retained = addition == accept;
+                                    let bad = count != expected
+                                        || retained != want_retained
+                                        || refs != usize::from(want_retained)
+                                        || pending != 0
+                                        || !specials_exact
+                                        || !root_exact
+                                        || !literal
+                                        || !body_exact
+                                        || !part_present;
+                                    facts["destination"] = serde_json::json!({"count":count,"owner_retained":retained,"reference_count":refs,"pending":pending,"specials_exact":specials_exact,"root_exact":root_exact,"literal":literal,"owner_text_and_styles":owner_facts,"body_exact":body_exact,"part_present":part_present});
+                                    if bad {
+                                        failures.push(format!("{case}: {facts}"));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    facts["semantic_failure"] = (failures.len() != failure_count).into();
+                    eprintln!("F391_ORDINARY_CASE {facts}");
+                    completed.push(case);
+                }
+            }
+        }
+        eprintln!(
+            "F391_ORDINARY_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"completed":completed,"setup_failures":setup_failures,"semantic_failures":failures})
+        );
+        assert!(
+            setup_failures.is_empty(),
+            "actual input setup must qualify: {setup_failures:?}"
+        );
+        assert_eq!(attempted.len(), 12);
+        assert_eq!(completed, attempted);
+        assert!(
+            failures.is_empty(),
+            "ordinary complete owner removal must succeed: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn ordinary_note_source_grammar_near_twins_keep_existing_owners() {
+        use super::*;
+        let twins = [
+            "untracked-run",
+            "owner-attribute",
+            "owner-comment",
+            "second-marker",
+            "marker-late",
+            "foreign-marker",
+            "opposite-reference",
+            "shared-reference",
+        ];
+        let mut attempted = Vec::new();
+        let mut completed = Vec::new();
+        let mut setup_failures = Vec::new();
+        let mut failures = Vec::new();
+        for twin in twins {
+            for accept in [false, true] {
+                let case = format!("{twin}/accept={accept}");
+                attempted.push(case.clone());
+                let setup = (|| -> Result<_> {
+                    let (mut document, part, id) =
+                        f391_ordinary_note_input("native-shaped", true, Some(twin))?;
+                    let bytes = document.to_bytes()?;
+                    let document = Document::from_bytes(&bytes)?;
+                    let pending = document.story_revisions()?.len();
+                    let actual = FootnotePart::of(&document)?.unwrap();
+                    let raw = &actual.xml;
+                    let references = footnote_reference_sites(&document)?;
+                    let twin_present = match twin {
+                        "untracked-run" => raw.contains("F391 baseline payload"),
+                        "owner-attribute" => raw.contains("x:keep=\"F391 opaque owner\""),
+                        "owner-comment" => raw.contains("<!--F391 retained owner comment-->"),
+                        "second-marker" => raw.matches("<w:footnoteRef").count() == 2,
+                        "marker-late" => raw.find("F391 note literal") < raw.find("<w:footnoteRef"),
+                        "foreign-marker" => {
+                            raw.contains("<x:footnoteRef") && !raw.contains("<w:footnoteRef")
+                        }
+                        "opposite-reference" => {
+                            let main = std::str::from_utf8(
+                                document.package.get_part(&document.doc_part_name).unwrap(),
+                            )
+                            .unwrap();
+                            main.contains("<w:del ") && raw.contains("<w:ins ")
+                        }
+                        "shared-reference" => {
+                            references.iter().filter(|site| site.id == id).count() == 2
+                        }
+                        _ => false,
+                    };
+                    if !twin_present {
+                        return Err(Error::Other(format!(
+                            "F391 actual physical twin missing: {twin}"
+                        )));
+                    }
+
+                    if pending != 2
+                        || FootnotePart::of(&document)?.unwrap().normal().len() != 1
+                        || !validate_footnote_custody(
+                            &document,
+                            &crate::revision::RevisionScope::All,
+                        )?
+                        .is_empty()
+                    {
+                        return Err(Error::Other(format!("F391 twin premise pending={pending}")));
+                    }
+                    Ok((document, part, id, bytes))
+                })();
+                let (mut document, part, id, before) = match setup {
+                    Ok(value) => value,
+                    Err(error) => {
+                        setup_failures.push(format!("{case}: {error}"));
+                        continue;
+                    }
+                };
+                let result = if accept {
+                    document.accept_all()
+                } else {
+                    document.reject_all()
+                };
+                let summary = result
+                    .as_ref()
+                    .map(|count| *count)
+                    .map_err(ToString::to_string);
+                let mut facts = serde_json::json!({"case":case,"result":format!("{summary:?}")});
+                match result {
+                    Err(error) => {
+                        let atomic = document
+                            .to_bytes()
+                            .map(|after| after == before)
+                            .unwrap_or(false);
+                        facts["atomic"] = atomic.into();
+                        failures.push(format!(
+                            "{case}: baseline requires Ok(2), actual refusal {error}, atomic={atomic}"
+                        ));
+                    }
+                    Ok(count) => {
+                        let checked = (|| -> Result<_> {
+                            let saved = document.to_bytes()?;
+                            let reopened = Document::from_bytes(&saved)?;
+                            let notes = FootnotePart::of(&reopened)?.ok_or_else(|| {
+                                Error::Other("F391 twin lost notes bundle".into())
+                            })?;
+                            Ok((
+                                notes.normal().contains_key(&id),
+                                reopened.story_revisions()?.len(),
+                                notes.xml.contains("<!--F391 root sentinel-->"),
+                                reopened.package.get_part(&part).is_some(),
+                                notes.xml.contains("F391 baseline payload"),
+                                notes.xml.contains("F391 opaque owner"),
+                                notes.xml.contains("<!--F391 retained owner comment-->"),
+                            ))
+                        })();
+                        match checked {
+                            Err(error) => failures.push(format!("{case}: {error}")),
+                            Ok((owner, pending, root, part, baseline, attribute, comment)) => {
+                                facts["destination"] = serde_json::json!({"count":count,"owner":owner,"pending":pending,"root_exact":root,"part_present":part,"baseline_retained":baseline,"attribute_retained":attribute,"comment_retained":comment});
+                                if count != 2
+                                    || !owner
+                                    || pending != 0
+                                    || !root
+                                    || !part
+                                    || (twin == "untracked-run" && !baseline)
+                                    || (twin == "owner-attribute" && !attribute)
+                                    || (twin == "owner-comment" && !comment)
+                                {
+                                    failures.push(format!("{case}: {facts}"));
+                                }
+                            }
+                        }
+                    }
+                }
+                eprintln!("F391_UNSAFE_CASE {facts}");
+                completed.push(case);
+            }
+        }
+        eprintln!(
+            "F391_UNSAFE_LEDGER {}",
+            serde_json::json!({"attempted":attempted,"completed":completed,"setup_failures":setup_failures,"semantic_failures":failures})
+        );
+        assert!(
+            setup_failures.is_empty(),
+            "actual unsafe input premises: {setup_failures:?}"
+        );
+        assert_eq!(attempted.len(), 16);
+        assert_eq!(completed, attempted);
+        assert!(
+            failures.is_empty(),
+            "unsafe owners keep existing ordinary behavior: {failures:?}"
+        );
+    }
     #[test]
     fn whole_namespace_dependencies_keep_qname_tokens_shadows_and_absence() {
         use super::*;

@@ -327,6 +327,33 @@ Text-box controls bind opposite-owner graph negatives to actual qualified inner 
 
 The identity-only text-box regression exercises real prepared main graphs and same-current-frame source/model/role ownership. Two resolved drawing-ID value holes leave every other literal byte deciding, followed by complete temporary model equality. Source/frame/role/held/leaf, opaque/layout/format/Field, MIME/media and malformed/duplicate partners decline the optional proof. They preserve the old publisher Result rather than promise a new general formatting or equivalent-resplitting domain. Both public formatting modes retain zero-revision repeats and the existing F298 clone controls. Extra bounded XML scans, closure temporaries, media comparisons and selected nested COW copies are real work under unchanged resource limits. A genuine resolved seven/six TextBox pair must take the actual attributed rooted-borrow handoff and existing projector before a seven/seven outer-ID-only no-op. Whole-source selection, clone/owner/frame, graph and content/opaque negatives retain their actual old paths. The earlier six-run and single-direct controls remain separate, with no generic equivalent-resplitting claim. The same substantive whole-origin predicate drives the attributed handoff and its private partial, scalar, repeated, generated, multiorigin, dropped and ignored-unit controls. Complete-context negatives preserve literal output and matched frame-parent authority, separating unused inherited bindings from root closure.
 
+## Ordinary tracked note ownership controls
+
+Constructed M/N inputs retain real note relationships and normal package reads.
+Their physical revision counts distinguish mark, content and reference wrappers,
+with exact owner-local leading-space text, styled marker and paragraph style in
+retained destinations. Removing choices must retire the whole proven owner,
+while unsupported source twins keep the existing ordinary owner and exact raw
+payload. Every independent case records setup, actual Result and immediate-input
+atomicity, without treating compilation or a wrapper exit as semantic RED.
+
+Partial selectors, duplicate ids, inclusive dates, both action orders and no-match
+byte equality cover the real public resolver. Mixed marked/ordinary removal
+protects original-coordinate publication roots and retained graphs. Special-only
+incoming parts with orphan P01/P10 votes distinguish actual removal from part
+creation authority. Controlled Root-shaped metadata never replaces the original
+contributor input, a native deletion observation or repaired library/Word output.
+Closed-grammar controls distinguish private unsupported XML from actual package
+admission, with exact source mutations and positive counterparts. Signed and
+aliased normal owners, zero/shared/opaque references, every outer wrapper and
+unselected N-lost marked ownership exercise physical identity independently of
+metadata selection. Later related-story refusal preserves an earlier committed
+action. Independent literal destinations enter real changed comparisons and both
+fresh resolutions, rather than an empty diagnostic substitute. Unknown records,
+settings and endnote companions retain actual package relationships and bytes.
+Original F287 controls, installed public consumers, schema/Word, immutable hashes
+and source-bound resource qualification remain separate final obligations.
+
 ## Test taxonomy
 
 Six categories. Every story's design plan picks the applicable ones and names

@@ -260,16 +260,16 @@ Expected unchanged. The49 recorded entries are immutable under the standing ruli
 
 ## Implementation checklist
 
-- [x] Independently review closed M/N grammar, shared physical-coordinate removal batch and actual-removal-only part policy before approval. Retain original contributor/native deletion qualification debt.
-- [x] Independent complete contract review, zero defects/smells and Root approval. Normal claim readiness follows the S96.1 approved-story implementation ruling and exclusive source availability.
-- [ ] Preserve current marked-only source semantics and actual original contract controls.
-- [ ] Add ordinary source-bound proof and real staged retirement without synthetic custody.
-- [ ] Add actual no-mark Native source discriminator, partial/graph/public/error controls and second comparison.
-- [ ] Preserve actual counts, resource waits and first error ordering, source unchanged on refusal.
-- [ ] Run authentic RED/GREEN and compiling targeted mutants, record identified artifacts.
-- [ ] Update all five HLD files before scoped freeze and handoff.
-- [ ] Independent microscope to zero, scoped verification, prepare, integrate and checkpoint through Root.
-- [ ] Keep all native/installed/performance/full/final debts explicit until actually qualified.
+- [x] Independently review and approve the closed M/N grammar and shared physical-coordinate removal contract.
+- [x] Implement ordinary source-bound proof and real staged retirement while preserving independent marked-owner exclusion.
+- [x] Qualify local OLD six-regression RED and reduced native-shaped insertion/deletion, partial, graph, owner, physical-count and actual second-comparison controls.
+- [x] Preserve actual immediate refusal bytes and prior committed success in the genuine later-header error control.
+- [x] Qualify ten named product policy sensitivities and separate M11 consumer/harness sensitivity. Preserve the original M03 survivor and actual discriminator refinement.
+- [x] Update all five approved HLD files and reconcile current implementation intent before local verification.
+- [x] Complete independent working microscope passes through pass4 and scoped format/strict lint, preserving failed epochs and lint-only applicability.
+- [x] Preserve named original/native/installed/full/final obligations without claiming their acceptance.
+- [ ] Root integrates the reviewed source and performs the integrated metadata/status checkpoint.
+- [ ] Final acceptance qualifies original contributor and native deletion, repaired Word/SDK, installed Python/CLI, original F287 controls and final hash/resource/compatibility/CI union.
 
 ## Open questions
 
@@ -283,3 +283,44 @@ Expected unchanged. The49 recorded entries are immutable under the standing ruli
 | Q-S961-INT-1257 | F-X391 marker grammar | Collapse the nested marker conditional while preserving short-circuit evaluation and the actual marker replace call. | ADOPTED after actual scoped static1 diagnostic, no parser policy change. |
 
 No unresolved question is treated as approved by the user's standing recommendation rule. Root may adopt a concrete recommendation without asking the absent user, but cannot replace missing source/native facts with assumed evidence. Q28, Q29 and Q-S961-02 remain independently answered with their existing narrow scope. Q28's native positive remains unobserved, not passed.
+
+## Current implementation checkpoint
+
+Claimed Base970c4d4e6de524191af0191af0ee66369a282961 contains integrated F385 source/analysis policies. Independent OLD-native2 report93e42dde and Root canonical91744d3c adopt six genuine removing-choice regressions with all28 premises complete, six retaining choices and sixteen unsafe controls GREEN. Source1/Q1242 oracle and actual first compile/Q1243 diagnostic failures remain preserved, not relabeled.
+
+The existing comparison/revision implementation now contains the closed M/N grammar, owner-local namespaces/attributes/scalars/gaps, same-direction actual reference ancestry, complete qualified reference census, independent marked-owner exclusion, whole current selector coverage, shared disjoint original-coordinate removal and actual physical counts. Discovery Result consumption follows the unchanged main render. Actual ordinary removal alone gates incoming bundle retention. Post-related-render qualified references are checked before settlement and the existing sole staged commit. No Native document.rs, lower Field, public API or F357 source change occurs.
+
+The grammar and complete inventories have actual XML/attribute/namespace/range scans and allocations. Per-reference-part trees borrow actual package bytes and are reused across candidate owners. The note proof retains the existing immutable Arc and physical range, without another whole-story proof copy. None of this grants Source or work budget credit. All five HLD intent files are implemented before this source freeze, without claiming pending execution passed.
+
+First fixed batch should share one fresh LIB and the two baseline tests, new partial-selector/order, mixed publication/graph and orphan-vote tests, plus the existing marked-only preservation control. Further full M/N admission/unsafe dimensions, all original F287 controls, new meaningful faults, independent microscope/scoped and binding/original/native/final acceptance still remain due. This checkpoint is not feature completion or an execution grant.
+
+## Historical prepared LOCAL discriminator cohort
+
+Root canonicald8868727 adopts the clean source4 component and actual fixed13 result. Twelve primary, sixteen unsafe, seven selector/order cases, the mixed publication/graph, P01/P10 and existing marked control are actually qualified. That is bounded implementation evidence, not a whole-feature microscope or completion. The reporting-escape diagnosis was withdrawn after actual AST/JSON examination. Original runtime reporting fields were already correct, and no functional reporting repair is claimed.
+
+The next cohort changes tests only. Production comparison prefix and revision.rs remain byte-exact to source4. The mixed fixture adds a separate still-pending revision300 arm, so that one body is affected. The other previously qualified bodies remain applicable without duplicate replay.
+
+| Acceptance | Prepared actual consumer or discriminator | Current state |
+| --- | --- | --- |
+| A1/A2/A3/A9 | Closed grammar28 private source axes, including multi-paragraph physical occurrences and unsafe attribute/property/gap/scalar/marker boundaries | Qualified grammar28 private axes in Native4. No public/native admission credit |
+| A1/A2/A9 | Real zero-reference N, signed omitted id, explicit normal with aliases, opaque-header and unwrapped references, opposite outer direction | Qualified six cases in Native4 |
+| A4/A7 | Every physical outer reference wrapper participates in author/date selection | Qualified three cases in Native4 |
+| A6/A12 | Positively bound N-lost V1 owner is excluded independently of selection, while a legacy orphan cannot bind neighboring baseline payload | N-lost qualified in Native4 and corrected legacy qualified in Native5 |
+| A5/A6/A9 | Unknown/empty note records, incoming settings/specials, endnote companion and real relationship targets remain exact | Qualified companion custody in Native4 |
+| A10 | A committed first reference resolution survives an actual later header final-mark failure, with immediate-input byte equality | Qualified real later-header refusal in Native4 |
+| A11 | Four independently constructed literal destinations enter actual same/changed comparisons and both independent resolutions, requiring real kinds/counts and empty repeats | Qualified four cases/eight second destinations in Native4 |
+| A6/A12 | Mixed owner retirement retains unrelated revision300 and custody endpoints until the last real pending action completes | Qualified expanded mixed body in Native4 |
+
+Meaningful named-fault preparation remains a separate source-bound campaign after this cohort qualifies. It must cover real cardinality, direction, complete selection, orphan binding, P votes, retained-owner final guard, all-story census, opaque gaps, physical counts, publication transport and actual subsequent comparison. No operator is credited from source prediction, setup error or mere101. Source4 and actual OLD/fixed epochs stay immutable.
+
+Full working microscope, scoped fmt/strict and actual installed/CLI observations remain pending. Original contributor, native deletion and repaired Word/SDK qualification, original F287 controls and all final hash/resource/compatibility/CI gates remain separate debt. No new Source, parser, reader receipt, resource allowance or public API is introduced.
+
+## Local preparation checkpoint
+
+This is sprint-final-acceptance preparation, not delivery completion. The plan remains approved and the feature remains in-progress. Root owns integration and all shared ledgers/status. Base970c4d4e6de524191af0191af0ee66369a282961 remains the actual claim base.
+
+Actual evidence is retained in the existing worker scratch packets. OLD native2 qualifies six genuine removal regressions with complete twelve primary/sixteen unsafe premises. First fixed Native3 has thirteen actual zero exits. Remaining Native4 has eight passing bodies and the separately preserved legacy setup failure, corrected and qualified by Native5. Unsafe16 now requires the actual baseline Ok2, with refusal diagnostics retained and always failed. Fault57 qualifies nine product detections and separate M11 harness sensitivity, while preserving actual M03 survival. Q1254 finite9 adds a genuine three-revision M case, qualifies GOOD8 cases, exposes M03 count3/owner loss versus GOOD count2/exact retained owner/pending101 and restores GOOD. Thus ten product sensitivities are qualified across distinct actual epochs, never relabeled as one fresh campaign.
+
+Working passes1-4 and the incremental lint applicability apply to final source. Scoped static1 format passes and strict lint fails with three retained diagnostics. Lint-only Source9 preserves behavior, and actual scoped static2 format and strict changed-crate lint both pass. No functional replay occurs merely for syntax or plan-row reconciliation. Final cheap prose and generated-adapter checks apply to final metadata.
+
+Hash harness remains deferred to the integrated final gate, expected unchanged. No49 entry is rerecorded. Original contributor/native deletion, repaired Word/SDK, installed Python/CLI and held/fresh projections, original F287 gates, complete workspace/installed tests, deterministic rendering/hash, seven source-bound samples/resource waits, SemVer/publication/WASM/no-default-features and CI/three-host final riders remain pending according to the governing plan. Reduced structural fixtures and local Native results do not supply those final authorities.
