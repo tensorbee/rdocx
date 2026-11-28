@@ -113,7 +113,8 @@ Affected ordinary fragments may gain required foreign namespace declarations, in
 - [x] Scoped checks and independent clean microscope.
 - [x] Write and validate the feature-local sprint-final-acceptance handoff.
 - [x] Integrate, preserve permanent custody and remove the clean consumed worker and target.
-- [ ] Run F399 composition, installed Python Section.replace_xml, Word/schema, immutable49 hash and full sprint acceptance.
+- [x] Run the unchanged complete F399 matrix and Native package composition on the integrated provider union.
+- [ ] Run installed Python Section.replace_xml, Word/schema, immutable49 hash and full sprint acceptance.
 
 ## Open questions
 
@@ -166,3 +167,8 @@ Prepare only the sprint-final-acceptance checkpoint. The plan remains approved, 
 ## Local integration checkpoint
 
 F400 is locally integrated at30618fd839d1e6c26a405ed6070eb61ac7805740 and reviewed, with approved plan and final debt retained. Post-status policy passes256 tests with2 skipped in80.461s. Permanent custody archive211de57ab22a064cf95e5784716b68fb64bd15c8d3c7cfdc3ad3236923e80f13 reopens and verifies all223 payloads. Every live selected payload was rechecked before normal clean worktree and exact standalone target removal. The worker branch remains. The removed du-accounted bytes total9433489408, without an exact physical free-space claim. F399 composition, installed Python Section.replace_xml, Word/schema,49 deterministic hashes and full sprint acceptance remain pending. This is not formal dependency completion or final delivery.
+
+
+## Actual F399 composition checkpoint
+
+The current integrated union at149960bf completes the unchanged F399 matrix, preservation, geometry and four direct/body controls, plus the original Native package lifecycle. The matrix actually reaches50 logical cells,45 typed cells,5 strict refusals,95 observations and2 separate Style admission controls. Exact adopted F400/F401 provider files were authenticated before execution and match the integrated result. F399 full microscope42f707b3 is clean. Earlier pending-composition statements describe their historical checkpoint. Current installed Section.replace_xml, Word/schema,49 immutable hashes and full sprint acceptance remain pending.

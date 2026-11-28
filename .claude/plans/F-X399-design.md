@@ -125,7 +125,8 @@ This intentionally recognizes previously omitted imported references. Outputs co
 - [x] Run all discriminators and actual Native owner lifecycle.
 - [x] Update listed HLD current intent and hash applicability inventory.
 - [x] Independent full microscope, meaningful sensitivity and scoped gate.
-- [ ] Prepare, integrate and retain all final riders.
+- [x] Prepare, integrate, preserve verified custody and remove the clean worker and unique target.
+- [ ] Satisfy retained final hash, installed consumer, Word/schema and full sprint riders.
 
 ## Open questions
 
@@ -259,3 +260,12 @@ Current harness0d968b4bc9bbe931df6ba3a7a2192d048b5731b8584254206d67a96cf179adac,
 - [ ] Final integrated sprint review and actual acceptance before delivery completion.
 
 Prepare only the sprint-final-acceptance checkpoint. Root still owns integration and final acceptance, and the final checklist item remains unticked. No local pass is a final oracle or successful feature-completion claim.
+
+
+## Local integration and resource checkpoint
+
+F399 is reviewed and locally integrated at149960bf. All ten integrated source and HLD files equal the independently reviewed worker exactly. Reversing the reviewed incremental seven-file patch recovers the prior canonical source exactly. The sole merge conflict concerned preparation metadata. All current contract bytes were retained, with six local checklist ticks and the reviewed preparation addendum adopted. No product reconciliation or repeated product gate was required.
+
+Post-status policy passes256 tests with2 skipped in81.048s. Archive13f80f42f7c481a409884b9a6ee08b4e16a26909e8f2faba2664f11e2d67fb9d reopens and verifies364 payloads, with four additional earlier review sidecars completing all367 inventory payloads and the inventory itself. Every live payload was rechecked before normal clean worker and exact unique target removal. Branch work/f-x399-codex remains at5e061443. Removed du-accounted bytes total9019047936, without an exact physical free-space claim. Permanent custody is s961-f399-codex-integration-20261128 under the existing custody root.
+
+The unchanged full F399 matrix and Native package lifecycle now supply actual F400/F401 composition evidence. This plan remains approved, delivery status remains in-progress and all final hash, installed consumer, Word/schema, full verification and sprint acceptance obligations remain pending. Historical failed epochs, missing original OLD byte snapshots and the equivalent sensitivity survivor retain their stated limits. No provider-prefix completion, delivery ledger, push or tag follows.
