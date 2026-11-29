@@ -115,7 +115,7 @@
 | F-X375 | Preserve row boundary XML through span and omission edits | M | in-progress | codex |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M | done | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
-| F-X378 | Remap note and comment references in copied fragment stories | M | in-progress | codex |
+| F-X378 | Remap note and comment references in copied fragment stories | M | done | - |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | in-progress | codex |
 | F-X380 | Keep selected fragment story styles and numbering owned | M | pending | - |
 | F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
@@ -8864,3 +8864,8 @@ Actual Source7 formatting passes and changed-crate strict lint stops101 on four 
 ## Q-S961-INT-1356, F-X378 integration append and duplicate test blocks
 
 The normal squash integration reports a Python test append conflict and auto-merges duplicate already integrated F359 and F390 test blocks into field.rs and document.rs. Root preserves the entire existing Python file as an exact prefix and resolves to the already reviewed Source10 append. Each exact old F359/F390 block occurs once in original Root and tested Source10, twice in the automatic candidate. Removing only the redundant copy recovers each complete tested file byte for byte, retaining every existing test exactly once. All355 resulting crate inputs now equal tested Source10. Root adopts this bounded reconciliation, preserving conflict/automatic before-images and requiring independent integration review before commit. No new production behavior, source authority, test oracle or final acceptance is claimed. The existing S96.1 F-X378 story owns this integration finding.
+
+
+## Q-S961-INT-1357, F-X387 simple Field control residual partition
+
+Q1350 source closure finds that the lower residual interpreter has no fldSimple/sdt owned route, so a direct control inside a simple Field is one opaque legacy fact including its content. Four payload-site indexes alone cannot safely partition the mandatory simple-field literals. Root adopts an explicitly source-qualified alternate typed-control decomposition with strict remainder and full opaque contexts, used only with the actual supported display/source proof. Preserve the legacy view for unsupported or unproved input, every nonpayload fact and current error priority. Retain the existing lower interpretation rather than guessing sites from residual strings or discarding a whole opaque fact. Any necessary additional bounded interpretation must disclose its real traversal, namespace, allocation and timing costs, without a hidden whole-story scan or new Source authority. Concrete parser/node ownership and both consumer joins require different independent contract review before code. The existing S96.1 F-X387 story owns this source finding.

@@ -204,7 +204,7 @@ Expected unchanged for all49existing baselines. Intentional selected companion g
 - [x] Qualify current Source10 full32 and added controls, meaningful restored sensitivities, fmt/changed-crate strict lint and feature-local prose/adapter/diff scope.
 - [x] Complete five owned HLD intent hunks at canonical f334566e and independent cumulative working pass3 with zero defects and smells.
 - [x] Commit the tested worker source and validating final-acceptance handoff, then integrate reviewed source without carried HLD/provider regressions.
-- [ ] Record actual integrated ancestry and Root-authorized genuine LOCAL provider-prefix checkpoint before dependent implementation.
+- [x] Record actual integrated ancestry and Root-authorized genuine LOCAL provider-prefix checkpoint before dependent implementation.
 - [ ] Execute actual installed Python, exact same-package Native qualification and all named final acceptance at the scheduled boundary. No final completion from prefix.
 
 ## Open questions
@@ -573,3 +573,10 @@ Actual Source9 Native leaf BODY2 stops101 at document.rs:63502 after genuine rel
 ## Q-S961-INT-1356, F-X378 integration append and duplicate test blocks
 
 The normal squash integration reports a Python test append conflict and auto-merges duplicate already integrated F359 and F390 test blocks into field.rs and document.rs. Root preserves the entire existing Python file as an exact prefix and resolves to the already reviewed Source10 append. Each exact old F359/F390 block occurs once in original Root and tested Source10, twice in the automatic candidate. Removing only the redundant copy recovers each complete tested file byte for byte, retaining every existing test exactly once. All355 resulting crate inputs now equal tested Source10. Root adopts this bounded reconciliation, preserving conflict/automatic before-images and requiring independent integration review before commit. No new production behavior, source authority, test oracle or final acceptance is claimed. The existing S96.1 F-X378 story owns this integration finding.
+
+
+## Genuine LOCAL provider implementation checkpoint
+
+Root records provider implementation completion after integrated source 0b79dc04480bf7919bfd0290cc531d7f16d4796a exactly matches all355 Source10 crate inputs. Full working pass3 and actual integration reconciliation are clean. Native LOCAL32, leaf4, exact first causes and atomicity, real comments-work4, active opaque correspondence, strict uncoupled controls, meaningful source-restored sensitivities and applicable scoped strict/prose/adapter checks pass under their retained actual source identities. Reviewed-state policy passes256 tests with2 skipped. This is the explicitly approved Native provider gate for F374/F380/F381, not final feature acceptance.
+
+The plan remains approved. Actual installed Python and exact same-package Native, original General/Python/rich/template composition, typing, SDK/schema, Word, Source/resource/F286, immutable49 hashes, packaging/WASM/CLI, hosted CI, three-host SemVer, full verification and sprint review remain pending. The unobserved public absent-program-source origin is not manufactured or waived. No AS_BUILT or SPRINT_TRACKER delivery entry is written. Consumers remain unclaimed at this record and must inherit the actual integration commit as an ancestor of their recorded Base before implementation. Five dirty carried worker HLD files and the worker branch remain preserved.

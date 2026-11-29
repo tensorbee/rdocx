@@ -971,7 +971,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.1 | S | pending |
 
-| F-X378 | Remap note and comment references in copied fragment stories | S96.1 | M | in-progress |
+| F-X378 | Remap note and comment references in copied fragment stories | S96.1 | M | done |
 
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | S96.1 | M | in-progress |
 
