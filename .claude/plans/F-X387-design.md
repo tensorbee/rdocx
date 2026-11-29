@@ -3185,3 +3185,24 @@ Automatic approval review rejected a proposed attribute-handback shell edit befo
 ### Q1480 explicit executing-event ranges adopted
 
 Different affected alternative contract review reports zero defects, smells and nitpicks for proposal611142dc and manifestb91363e6. Root adopts its explicit actual-event lexical key/value ranges, existing iterator ordinal correspondence and real piece-push operands for both simple/complex piece consumers and both instruction calls. The existing legacy selected-range producer may return that same successful range to its two actual consumers and existing unit control. Preserve actual old writer/error/resource order, Generated material and inactive None behavior, with all metadata work charged. No pointer-derived origin, rejected-script retry, new public API or Source allowance is approved. Actual changed-source assessment and affected execution remain required after implementation.
+
+
+## Q-S961-INT-1482, actual nested-owner edit still lacks its complete writer receipt
+
+Actual checkpoint20 focused BODY12 fails at text.rs40027 after the genuine public nested-owner edit because its complete observed owner receipt is absent. Root adopts locating and completing the actual typed-owner writer handback, with real opening/body/closing operands and existing current frames. Preserve old output, held/source state, all independent qualified output assertions and strict generic-cut refusal. No fabricated endpoint, equality, QName, pointer-derived origin, added Source credit or weakened receipt predicate is approved. The thirteen healthy bodies and this actual first frontier remain preserved. Qualify the repaired supported caller and independently assess any materially new boundary proof.
+
+## Q-S961-INT-1483, legacy-form control reaches an old malformed-owner refusal
+
+Actual checkpoint20 focused BODY15 reaches text.rs40291 and receives InvalidValue malformed legacy form owner before its planned selected-range assertions. Root adopts primary-source reconciliation of the exact constructed form, ordinary reader support, existing successful mutator requirements and unchanged predecessor path before changing code or an oracle. Determine whether this is an unsupported fixture premise or a regression in the actual producer. Use a genuinely supported old owner to exercise the intended actual caller, preserving selected/missing branch coverage, encoded bytes, old errors and all later fixed predicates. Do not classify the early refusal as semantic RED or extend old legacy support silently. Preserve the original receipt and independently assess any corrected test material before execution.
+
+
+### Q1482 and Q1483 affected candidate adopted
+
+Different affected source pass0f47a61c closes candidate7fc758e7 at zero defects, smells and nitpicks. Root adopts deriving the paragraph parent route from the actual owner field_slot route, stripping exactly its terminal Paragraph because the substantive paragraph emitter supplies that step. The refreshed result root with route Paragraph still yields an empty parent. Missing or incompatible slots invalidate metadata only. Keep the existing typed SDT complete opening/content/closing emitter and strict generic-cut rejection unchanged. No new boundary token, input inference, Source, allowance or old Result change is selected.
+
+The complete legacy parser is byte-identical to the claim Base and requires sizeAuto or size before checked. Root adopts only adding sizeAuto to the shared checkbox test beforeimage, retaining both selected/missing-value branches and all later fixed predicates. The malformed original fixture and its actual early refusal remain preserved, with no semantic RED or support expansion. Actual restored execution remains required after the separate application phase.
+
+
+### Actual checkpoint21 affected lower qualification
+
+Fresh lib build and fifteen exact positive catalogues precede fifteen actual passing bodies at checkpoint21. All7109 source guards remain exact and no compiler warning occurs. The source-derived result-slot parent correction reaches the actual complete nested-owner receipt, and the admitted checkbox fixture reaches both selected/missing legacy range branches with all old predicates unchanged. The old missing-receipt failure and malformed-fixture refusal retain their distinct meanings. This closes those affected observations only. Complete caller/work closure, real upper/revision union, full27/all2134/A1-A12, LOCAL, installed and all original final riders remain pending.
