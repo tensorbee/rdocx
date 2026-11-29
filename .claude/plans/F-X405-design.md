@@ -50,6 +50,7 @@ fn package_template_body_fragment(
     xml: &[u8],
     generated_body: std::ops::Range<usize>,
     generated_payload: std::ops::Range<usize>,
+    retained_contribution: bool,
 ) -> Result<Option<Vec<u8>>>;
 
 fn package_template_body_source(
@@ -57,14 +58,15 @@ fn package_template_body_source(
     source: &rdocx_oxml::document::ScopedWordSource,
     generated_body: std::ops::Range<usize>,
     generated_payload: std::ops::Range<usize>,
+    retained_contribution: bool,
 ) -> Result<Option<rdocx_oxml::document::ScopedWordSource>>;
 ```
 
-These are proposed signatures from Q517/Q520. Neither exists on this checkpoint. Both retain actual owner scan, direct-Item selection and all earlier errors. For actual selected nonempty Items, return Some with the unchanged general copy/namespace behavior. Return None only for an exact generated physical main Body association whose actual payload and retained contribution are witnessed zero after successful import, correspondence validation, recursive replay, splice, wrapper composition and existing scans. A missing owner, unknown geometry, failed parse/copy, nonzero retained contribution or filtered Item is never evidence for None. No empty ScopedWordSource is constructed. For a qualified nonzero no-element gap, return Some with the complete actual lexical gap bytes or existing same-operation source composition, preserving its incurred work and errors.
+These are proposed signatures from Q517/Q520, completed by the explicit retained-contribution operand selected in the current-source closure below. Neither exists on this checkpoint. Both retain actual owner scan, direct-Item selection and all earlier errors. For actual selected nonempty Items, return Some with the unchanged general copy/namespace behavior. Return None only for an exact generated physical main Body association whose actual payload and retained contribution are witnessed zero after successful import, correspondence validation, recursive replay, splice, wrapper composition and existing scans. A missing owner, unknown geometry, failed parse/copy, nonzero retained contribution or filtered Item is never evidence for None. No empty ScopedWordSource is constructed. For a qualified nonzero no-element gap, return Some with the complete actual lexical gap bytes or existing same-operation source composition, preserving its incurred work and errors.
 
 `TemplateProgram` at template.rs40 currently has no generated-payload association. Extend that existing struct with the already selected private optional physical Body/payload geometry and actual physical-Body eligibility. The three current initializer sites are physical-owner inventory at Native document20783, block-control grammar at20816 and table-row grammar at20946. All three initialize the generated association to None. Only the actual successful Body fragment factories at55955/55985 may subsequently attach Some, using its literal generated-wrapper length and closed-payload length after its old closure/compose/inventory/unique-program checks. Table-row/block-control roles remain ineligible, even when StoryId is Body. Fresh package inventory stays None. Clone copies only actual owned geometry, never a new association. No byte/header equality, pointer, story name or text inference supplies association.
 
-Keep TemplateReplay's actual scoped/unscoped distinction and real Source ownership. Current enum variants at template1674 contain only Source or Vec and cannot store the proposed extra facts unchanged. Exact representation and constructor/pattern migration for optional retained-contribution/output-length facts is a Q517 approval blocker, not an existing helper or an implicit new carrier. The closed representation must transport these facts through every existing construction/fold/splice site with checked geometry. Item append is positive even for text-empty, opaque, reference-only or section-bearing content. Nonzero gaps and Some copies are positive. A None copy appends nothing. Required-cell repairs, rows, unknown aliases and unproved transformations stay conservative and execute the old extractor/error policy. Snapshot output length and retained facts before moving raw output. On successful splice, rebase only actual intersections of known payload with prefix/output/suffix. Uncertain association cannot authorize None. No dummy paragraph, speculative render pass or whole-text flattening is selected.
+Keep TemplateReplay's actual scoped/unscoped distinction and real Source ownership. Current enum variants at template1674 contain only Source or Vec and cannot store the proposed extra facts unchanged. The proposed exact representation and constructor/pattern migration for optional retained-contribution/output-length facts is specified in the current-source closure below. It is not an existing helper or compiled carrier. The closed representation must transport these facts through every existing construction/fold/splice site with checked geometry. Item append is positive even for text-empty, opaque, reference-only or section-bearing content. Nonzero gaps and Some copies are positive. A None copy appends nothing. Required-cell repairs, rows, unknown aliases and unproved transformations stay conservative and execute the old extractor/error policy. Snapshot output length and retained facts before moving raw output. On successful splice, rebase only actual intersections of known payload with prefix/output/suffix. Uncertain association cannot authorize None. No dummy paragraph, speculative render pass or whole-text flattening is selected.
 
 Q520 uses a bounded numeric observation in the existing physical Body/direct-Item scan. No second Reader, event tape or lexical validator is introduced. Any actual Start or Empty event, including direct sectPr before filtering, blocks gap eligibility. Text/CData perform their old decoding and Field handling first, then allow only XML S (space, tab, LF, CR). GeneralRef executes old resolution/push before the selected numeric-character-reference XML-S check. Unknown, invalid or non-S content blocks the new gap branch without replacing an earlier old error. Comments and PI use the already selected parser-yielded policy A. This intentionally retains that parser's tolerated miscellaneous lexical forms, not complete XML lexical validation. Decl, DocType, interior End, wrong owner and uncovered payload ranges cannot qualify. Preserve lexical bytes without trim or regeneration.
 
@@ -85,7 +87,7 @@ Full and frame document writers, standalone Body, item writers, rich merge assem
 
 Wrapper-independent shared child/section writing must serve glossary publication. `glossary.rs:2061-2072` currently strips exactly `<w:body>` and uses content offset8. A public CT_DocPart.body assignment may contain a genuine main Body clone with Some. Preserve actual docPartBody wrapper/source metadata authority and copy current assigned children/section through the substantive shared core. Do not transplant main Body attrs onto the wrapper, add a temporary cloned Body, or retain fixed-offset/bare-prefix assumptions. The raw namespace closure of genuine assigned children must use the actual effective input context and satisfy Q493, including the previously failed glossary reopen.
 
-The adopted F362 contextual Body direction remains an operand to provide, not an available callable: no `ParagraphStartContext` exists in current lower text.rs and Body has no root_start method. Current private `push_root_attribute_record_in` and `merge_root_attributes` each take five inputs, not the selected future six-input explicit contextual core. Before approval, close the exact existing-file/private callable shape, optional borrowed parent context, root/Body omission policy, lifetimes and owner of its preparation. Keep context fields private, real caller-owned binding/frame/opening lifetimes and Some-versus-None frame policy. The provider must not depend on F362's unimplemented terminal or invent a public context API. F362 continues to own text-terminal optimization and its separate LOCAL.
+The adopted F362 contextual Body direction remains an operand to provide, not an available callable: no `ParagraphStartContext` exists in current lower text.rs and Body has no root_start method. Current private `push_root_attribute_record_in` and `merge_root_attributes` each take five inputs, not the selected future six-input explicit contextual core. The current-source closure below selects the exact existing-file/private callable shape, optional borrowed parent context, root/Body omission policy, lifetimes and preparation owner. These are proposed methods, not current availability. Keep context fields private, real caller-owned binding/frame/opening lifetimes and Some-versus-None frame policy. The provider must not depend on F362's unimplemented terminal or invent a public context API. F362 continues to own text-terminal optimization and its separate LOCAL.
 
 ### First-error and accounting contract
 
@@ -272,12 +274,12 @@ Actual successful nested-empty outputs and Body metadata retention are intention
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
 |---|---|---|---|
 | Q-S961-INT-1308 | F405 whole component, F352/F362/F338 | Adopt complete current provider, never partial whole-F352 completion or dependency waiver | Answered at registration/adopted causal crosswalk. No implementation/provider completion |
-| Q-S961-INT-460 | F405 A3/A10, F362 operand | Keep selected hidden public field and source-break cost. Close exact current private Body opening/context and common merge callable/lifetimes without depending on F362 terminal | Selected storage policy answered. Exact source/API closure BLOCKING draft approval: current has no Body root_start or ParagraphStartContext, five-input merger differs from prospective six-input description |
+| Q-S961-INT-460 | F405 A3/A10, F362 operand | Keep selected hidden public field and source-break cost. Close exact current private Body opening/context and common merge callable/lifetimes without depending on F362 terminal | Selected storage policy answered. Concrete proposed private opening/context/six-input merger selected in current-source closure. Not implemented. Glossary content-loop input/destination handoff remains joined to Q493 before approval |
 | Q-S961-INT-492 | F405 A7/A11 | Mandatory root capture and staged exact interpretation, old error priority and six historical rows retained | Selected policy answered. Current producer/census primitive/error mapping and literal priority fixtures still require source-addressed closure |
 | Q-S961-INT-493 | F405 A8/A10/A11 | Genuine effective namespace handoff and preallocation exact closure demand, body-like wrapper authority distinct | Selected policy answered. Exact current callee/dispatch/demand/facts transport and failed glossary row's complete fixed/reopen proof remain LOCAL, not historical completion |
 | Q-S961-INT-497 | F405 A10/A12 | Ordered canonical conflict classifier, no blanket Body guard/whitelist, root/nested/optimization guards unchanged | Selected policy answered, actual implementation/cost/Native tests not earned |
 | Q-S961-INT-504 | F405 A8/A11 and downstream users | Genuine simultaneous numeric capture folds, existing census traversal/physical dispatch, no proxy/late allocation check/Source invention | BLOCKING exact current integration/operation-accounting closure. Do not reopen stopped private Source-origin preparations. Finite ordinary next proof is a read-only current-callee table mapping each actual natural main Body, typed DrawingML text-box and overlapping raw capture to existing admission-before-allocation, namespace/default-fact and copy/clone/publication calls with their actual signatures/errors. Any genuinely unavailable operation returns to normal design disposition, not a fictional callable |
-| Q-S961-INT-517 and Q-S961-INT-520 | F405 A1-A8 | Exact generated association/geometry and parser-yielded gap policy, conservative unknown fallback | Selected policy answered. Candidate signatures above prospective. Current enum representation for new facts, complete initializer/replay/splice mutation inventory, all literal source/grammar/error fixtures and no-element census mapping still need full design closure before approval |
+| Q-S961-INT-517 and Q-S961-INT-520 | F405 A1-A8 | Exact generated association/geometry and parser-yielded gap policy, conservative unknown fallback | Selected policy answered. Candidate signatures above prospective. Concrete proposed named variants/facts and initializer/replay/splice mutation inventory selected below, including fourth retained-contribution helper operand. Full literal source/grammar/error fixtures and no-element census mapping still need closure before approval |
 
 No new question ID is allocated. Existing selected policy is not reopened for user confirmation. INT recommendation is to complete these finite ordinary current-source facts and independently review the full draft, preserving every accepted obligation. If closure reveals a truly missing public API, storage carrier or unselected helper/module, stop the design at the precise missing operand for Root disposition instead of bypassing it.
 
@@ -307,4 +309,146 @@ Current source facts are read-only. No Cargo, target, controller, private protot
 
 Causal proposal647d763c and independent reviewff1df5c4 supply bounded ownership adoption only. Owner-boundary76bcc8e3 and independent review1aceeefa preserve C/S1/S2 classification. The complete old records remain in the existing F352 support packet and sole plan. Final runtime evidence must authenticate exact current frozen inputs/configuration/build artifacts and actual results, not derive expectations from future output.
 
-**Draft is not approval-ready.** Generated optional signatures and selected metadata semantics are stated, but current contextual builder/API, exact simultaneous census/accounting integration, exact replay-fact representation/mutation inventory, complete literal fixture inventory and executable LOCAL command/selector closure remain factual gaps under their existing IDs. These are current LOCAL/design prerequisites, not moved final debt. Actual full/provider/source readiness, formal dependency completion and final native/installed/Word/schema/three-host/hash/resource/full gates remain unearned.
+**Draft is not approval-ready.** Current-source closure below specifies proposed contextual opening/merger and replay-fact/mutation interfaces. The actual glossary input/destination handoff, exact simultaneous attempted/final capture census/accounting integration, complete literal priority/work fixture inventory and final executable LOCAL selector closure remain factual gaps under their existing IDs. These are current LOCAL/design prerequisites, not moved final debt. Actual full/provider/source readiness, formal dependency completion and final native/installed/Word/schema/three-host/hash/resource/full gates remain unearned.
+
+
+## Current-source closure revision, 2026-11-29
+
+This normal draft continuation replaces no current product implementation. The incoming sole draft is6d1eaa8b0fb0ab0d00c2bcbe859c90c6575ce37c366f4e76b9d2a69e2fd2abc1. Current canonical checkpoint at the start of this pass is cf0efa7f0f370ff2d596a4d3fab890ecc79a2b62. The existing source pins above remain exact for the inspected product. No private candidate, stopped investigation or held tree is consumed. All A1-A12, T1-T12 and the original F352 A1-A9 LOCAL/composed obligations remain mandatory.
+
+### Q460 concrete proposed owner and context route
+
+Current lower text.rs:1519 merge_root_attributes and:1483 push_root_attribute_record_in have five operands. ParagraphStartContext and CT_Body::root_start do not exist. The following are selected proposed changes, not claims that the current source already offers them. Reuse the F362-selected concrete grouping while making F405's Body producer independent of F362's terminal implementation:
+
+```rust
+struct ParagraphStartContext<'ctx> {
+    destination: &'ctx EmittedBindingSnapshot,
+    omission_guarantees: u8,
+    late_w14: bool,
+}
+
+fn push_root_attribute_record_in(
+    target: &mut BytesStart<'_>, raw: &[u8],
+    replaced: Option<(&str, &str)>, role: XmlWriteRole,
+    emission: Option<&FieldXmlEmission>, context: &ParagraphStartContext<'_>,
+) -> Result<()>;
+
+fn merge_root_attributes(
+    target: &mut BytesStart<'_>, input: &RootMergeInput<'_>,
+    replaced: Option<(&str, &str)>, role: XmlWriteRole,
+    emission: Option<&FieldXmlEmission>, context: &ParagraphStartContext<'_>,
+) -> Result<()>;
+
+impl CT_Body {
+    pub(crate) fn root_start<'em>(
+        &self, role: XmlWriteRole,
+        parent: Option<&EmittedBindingSnapshot>,
+        emission: Option<&'em FieldXmlEmission>,
+    ) -> Result<FieldXmlStart<'em, 'static>>;
+
+    pub(crate) fn write_marked<W: std::io::Write>(
+        &self, writer: &mut Writer<W>, mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
+        work: Option<&mut WordOperationWork>,
+        parent: Option<&EmittedBindingSnapshot>,
+    ) -> Result<()>;
+
+    pub(crate) fn write_contents_marked<W: std::io::Write>(
+        &self, writer: &mut Writer<W>, mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
+        work: Option<&mut WordOperationWork>,
+    ) -> Result<()>;
+}
+```
+
+ParagraphStartContext and root_start's substantive implementation live in existing text.rs, so its fields and snapshot internals stay private. No public context carrier or builder is introduced. root_start creates the actual w:body event, parses/merges the current record, applies the existing Source versus Publication QName policy and prepares the emitted opening. It directly constructs the context from the borrowed actual parent. None uses a local empty EmittedBindingSnapshot with omission0 and late_w14=false, never ambient parent guesses. Some uses the actual caller-owned snapshot, its real nearest-frame omission policy and effective canonical r/mc/wp bindings, with the existing foreign-binding restrictions. Read existing snapshot Rc frames, not document history or a Source identity. late_w14 is the actual inherited fallback flag, not unconditional true. Resolve explicit w14 binding versus fallback only at the existing lazy merger leaf. The merger consumes context.destination at that leaf and context.omission_guarantees where it currently reads ROOT_BINDINGS. Source's early attribute-preserving branch remains before Publication rewriting.
+
+No reference escapes root_start. Its FieldXmlStart owns the static QName/opening storage and borrows only emission for 'em. The parent snapshot owns the existing Rc chain and outlives the synchronous call. The record is neither stored in CT_Body nor returned as a Source/permission. Existing FieldXmlStart::root_record and RootAttributePlan::merge_run_root keep their substantive parse/resolver/canonical-piece bodies, construct context directly at their real current writer adapter and pass it to the same six-input merger. They do not introduce a second ambient merger. Existing paragraph writing still owns its actual Source reset, opening and paragraph_frame. F362's future prepare_xml_start_at and text-terminal work are not introduced here.
+
+CT_Body::write_marked remains the substantive wrapper owner, adding the explicit sixth operand parent above. Current to_xml at15114 passes None, the actual CT_Document call at15631 passes Some of its actual writer snapshot, and the glossary call at2042 is replaced by the content-loop call. These are all three current call sites. After its old model admission, it snapshots the actual emitted parent when invoked under the document root, prepares the Body start, installs the actual emitted Body scope for children and final sectPr, then restores it with the existing guard on every exit. Standalone CT_Body::to_xml establishes no unrelated parent before this operation and passes None. CT_Document full/frame writers and per-item/model Source writers prepare Some from their actual current document-root/ancestor scope, adding the current Body opening scope at the same physical layer before child serialization. The frame omission policy remains separate from resolved omission guarantees. Frame omission of children does not omit the current Body opening or final section.
+
+write_contents_marked is the extracted substantive child/final-section loop, with two actual consumers: Body's own wrapper writer and glossary's actual docPartBody publication. Its generic Writer is used by the existing Vec writer and tracked template output writer. It performs existing model admission, whole/frame marking, current child writing and final section order. It does not write, strip or clone a Body envelope. Glossary serialize_doc_part_body at:2031 preserves expanded_root_wrapper(source)'s actual wrapper and source mapping, enters that wrapper's actual scope and invokes this content core. It never transfers main Body root_attributes to docPartBody. Remove the fixed <w:body>/offset8 detour at:2061-2072. Parsed text-box/docPartBody/root-unavailable readers still use None.
+
+The exact construction/pattern table above remains the exhaustive current inventory. The glossary assigned-main-Body child-scope handoff is still a Q493 prerequisite: wrapper destination scope and the assigned Body's actual input declaration context must both reach child closure without emitting main Body metadata on docPartBody. The proposed content-loop shape alone does not prove that handoff. Its eventual context operand and the actual write_body_content adapter must be closed together with the capture accounting, rather than using the wrapper scope as the input scope. In particular Native11943/11954 and40810/40821 swap and restore content, sect_pr AND root_attributes. Native13027's exhaustive match compares the actual field with shell.body.root_attributes, retaining all later-child checks even after mismatch. Native field.rs:5428 clones the actual candidate Body record into each real rich section. Synthetic comparison/layout/test bodies use None. Existing struct-update literals retain their actual base field. Debug Clone charges the actual optional record length before and after its successful clone through the existing note_model_clone interface, rather than zero. These source changes are part of the same current component, never a compile-only `..` migration.
+
+### Q517 concrete proposed replay facts and mutation census
+
+A geometry-only optional extractor cannot establish the promised retained-contribution condition. Select the fourth private bool operand in the two proposed template-only helpers above. It is an actual caller witness, not an option that bypasses ordinary extraction. Unknown proof never calls the optional route. Both current general extractors retain their existing three/four current operands and nonempty error behavior unchanged.
+
+In existing template.rs, use the concrete private fields below. They are new proposals, not current types:
+
+```rust
+#[derive(Clone)]
+pub(crate) struct GeneratedBodyReplay {
+    pub(crate) body: std::ops::Range<usize>,
+    pub(crate) payload: std::ops::Range<usize>,
+}
+
+#[derive(Clone)]
+struct ReplayFacts {
+    generated: Option<GeneratedBodyReplay>,
+    retained: Option<bool>,
+}
+
+enum TemplateReplay {
+    Scoped {
+        source: rdocx_oxml::document::ScopedWordSource,
+        facts: ReplayFacts,
+    },
+    Unscoped { bytes: Vec<u8>, facts: ReplayFacts },
+}
+```
+
+TemplateProgram gains crate-private optional generated: Option<GeneratedBodyReplay>, because the real constructors are in Native document.rs. The three current physical inventory/grammar constructors in Native20783/20816/20946 initialize None. Only existing successful template_fragment_program and template_fragment_program_from_source factories at55955/55985 attach Some for their actual Body wrapper, after unchanged namespace closure, composition, inventory and unique-program checks. Compute physical body/payload coordinates from the literal generated wrapper lengths and actual closed-payload length, checked before moving storage. TemplateProgram.raw and its retained Source are Body-owner-relative after inventory, so subtract that actual owner range start from whole-wrapper coordinates. In the current factory this is body0..(8+closed.len+9), payload8..(8+closed.len), with the exact generated <w:body> and </w:body> lengths. Check correspondence to that actual factory result, not a later equal header. The surrounding document wrapper is not part of program.raw. StoryId::Body alone never authorizes this. Fresh package inventory, rows and block-control owners stay None. Clone copies actual associated geometry but cannot create membership or renew any Source fact.
+
+retained None means unknown. Some(false) means this actual replay appended no selected Item or retained payload byte. Some(true) means at least one actual Item, nonzero gap or successful Some copy contributes. The owner wrapper itself is excluded from this payload statement. It is independent of text content, so an empty-text paragraph, reference, opaque Item or section-bearing Item is positive. Output lengths come from actual returned bytes before moving them, not a second render or materialization. No retained fact substitutes for direct physical owner/payload census at extraction.
+
+| Current mutation/pattern sites | Proposed fact handling |
+|---|---|
+| bytes/into_bytes at1680/1687, including test construction/patterns at6371,6703,6836-6898 | Match named variant payloads. Borrowed bytes unchanged. into_bytes finishes the same real scoped source exactly once. Snapshot needed facts before consuming it, keep its current Vec return, and discard facts when a caller intentionally crosses into an unknown byte-only boundary. Test callers that lack a real generated factory supply generated None, retained None, never fake proof |
+| replay_program_blocks initial output and Item source construction1745/1751 | Empty actual expansion starts retained Some(false), generated None. Item-selection source/raw copies preserve old effects. Do not declare retained until its actual successful append. Every actual Item append makes retained Some(true), even if its text is empty |
+| Child composition/splice1836-1858 and scalar formatting1863-1921 | Keep actual Source versus bytes storage. Transform known geometry only for checked exact containment in the one changed payload. Otherwise clear generated and use retained None. Scalar publication is positive Item content. No equality-based preservation after parse/write |
+| Gap append1935-1948 | Nonzero actual gap is retained Some(true), regardless of text projection. Zero gap does not alter accumulated known facts. Existing gap stale/error and source-copy work execute before facts update |
+| Repeat import, correspondence and replay2018-2060 | No shortcut based on future emptiness. Existing copy/import/first-name/effects occur before recursion. Only the returned replay facts describe that actual result. Immediate copy.is_empty and row paths keep their current policy |
+| Row trim2070-2089 | Existing checked trim and actual storage stay unchanged. Clear generated, retain only known facts justified by its real selected row output. It does not use the Body None route |
+| Body wrapper/optional extraction2093-2123 | Add actual wrapper-prefix length to known body/payload coordinates with checked arithmetic. Supply retained bool only when Some and actual physical Body eligibility is preserved. General extractor remains fallback for every unknown. Append None as nothing, Some bytes/source as positive, using existing real compose/closure/copy operations |
+| replay_program_blocks final fold2128-2140 | Compose/move the same pieces once, snapshot actual length before moves, fold retained OR only if all constituent facts are known. Do not create a generated Body association for a fragment fold |
+| restore_paired_copy_root2150-2180 | Existing original opening restoration and Source/byte behavior remain. If the entire changed opening precedes a known payload with proved owner geometry, rebase by exact new-opening-minus-old-opening length. Otherwise clear generated/retained proof and preserve general behavior. Never infer from equal headers |
+| replay_program early repeat2227/2229 | Retain old repeat/copy. Copy generated only from the real current program. A known nonzero payload is positive, zero payload is not enough without the witnessed copy state. Required-cell repair remains conservative |
+| canonical_root_base2454 and final replay splice2260-2283 | A newly inventoried root begins None. Preserve association only when its exact generated owner is still the actual base, not matching bytes. For known payload P and replaced W contained in P, P.start is unchanged and P.end becomes checked P.end-W.len+output.len. Add actual retained prefix/suffix intersections with P, not envelope bytes, to the output retained fact. Body.end shifts by the same exact delta. Any crossing/unknown owner loses proof and uses the old path. Required-cell repair clears generated eligibility |
+| publish matches3061/3159/3224 | Move the same final Source or bytes into existing publisher once. No new output, enrollment, credit, repeat or finish is introduced merely to consume facts |
+
+The optional helpers repeat existing owner/direct-Item scans and ordinary nonempty behavior on that same actual candidate. They return None only when retained_contribution=false, exact known generated payload is zero and the actual complete scan proves no hidden direct element or retained contribution. Nonzero eligible lexical gaps return Some with exact actual bytes or same-operation source. Start/Empty including filtered sectPr, non-S content, malformed or uncovered owner/payload cannot become None. Q520 parser-yielded comment/PI policy and old Text/CData/GeneralRef first errors remain unchanged. No empty ScopedWordSource, error catch or Source reconstruction is authorized.
+
+### Q493/Q504 actual joins and the remaining precise design gap
+
+The current primitives are source-addressed, but they do not yet prove a complete simultaneous attempted/final-capture fold. The following is the finite current call table, not a claim that a new planner exists:
+
+| Actual callable | Physical dispatch and allocation/accounting join |
+|---|---|
+| lower document.rs:8953 plan_original_capture_records(WordXmlInput, prefixes, root_owner, consumed_owner, &mut CaptureDeclarations) -> WordSourceResult<(ConstructorFailures, OriginalCaptureWork)> | Calls inherited_capture_declarations then existing seven-input plan_capture_with_context at8972. Its first step qualify_constructor_failures at4109 records real constructor outcomes. The subsequent existing event walk pools declarations and numeric work. No new whole-input traversal is selected |
+| plan_capture_with_context at9074-9158 | classify_original_capture currently grants run/hyperlink owners, with nearest owner.last_mut. A typed drawing capture uses open_raw and captured declaration sets. This is not a simultaneous new typed Body closure planner and cannot be relabeled as one |
+| admit_original_capture_records at9300 | OriginalCaptureWork::admit at8921 executes BEFORE recursive typed construction. Current current_bytes uses actual attribute byte facts plus pooled namespace facts, and retained_owner_work supplies the existing allowance. New exact demand must join here before any expanded record allocation, not after a constructor has allocated it |
+| actual drawing.rs:1930-1970 text-box read | capture_ns_element first copies the actual subtree. Real cursor.field_input may associate its actual span. It then executes input.close_namespaces or text::raw_with_external_bindings, constructs an actual Reader over the result and calls CT_Body::from_xml_with_prefixes_and_owner_bindings_until. Main Body metadata remains None for this txbxContent wrapper. This capture can exist without an enclosing SDT and can overlap an enclosing raw capture |
+| text.rs:31868 raw_with_root_bindings_and_map_in(raw, bindings, source_values, emission, source_map) | Already computes exact emitted lexical framing, declaration key/value bytes and checked total before reserve_inner_xml and Vec::with_capacity. Mandatory primitive/error semantics live here. The new simultaneous sizing fold must reproduce this actual per-output demand without an extra input scan, not use owner depth as bytes |
+| Native scoped composition and copies | Existing compose_sources, close_source_namespaces, repeat_source and finish_source remain actual operation calls, with membership, sticky failure and paid copy/allocation unchanged. Optional extraction does not refund prior work or skip any reached closure |
+
+An independent literal demand can already be fixed for the NEW main Body record:22 framing bytes plus each decoded nonnamespace attribute's name.len+4+escaped-value length, plus each physically retained local/required declaration exactly once in that record. A declaration costs9+escaped-URI length for default, or10+prefix length+escaped-URI length for named. For k:b="&amp;" with local xmlns:k="urn:k", demand is22+12+16=50. Declaration-only xmlns:k="urn:k" is38, declaration-only xmlns="urn:d" is36. None with no captured declarations/attributes is0. Physical repeated records each incur their whole demand. Namespace pool deduplicates facts only, never physical demand. Explicit default absence is a real pooled (empty,empty) fact where the existing closure needs it. Arithmetic/pool/iterator/namespace errors stay real.
+
+**Remaining blocker is narrower than an unspecified accounting API**: current ConstructorFailures and its consumer do not expose an ordered inventory of every actually attempted typed txbxContent capture/closure/reparse under a late-failing drawing constructor, independently of its final raw fallback. That inventory must be proved against the actual drawing reader's stop/skip/first-only branches before choosing its concrete field shape or a shared dispatch factor. Nearest-owner open_raw and weighted admission copy_depth do not establish attempted multiplicity. Adding an unproved Vec of spans or trusting Word-looking names would fabricate the missing physical correspondence. Existing source shows the independent actual capture call above, but this pass has not proven every late-error/first-only branch needed to name a safe shared predicate. Do not implement Q493/Q504 or approve F405 from this partial table.
+
+The next bounded normal source-design step is to enumerate actual drawing capture calls and constructor stop/skip branches against qualify_constructor_failures's corresponding DrawingContainer/DrawingWalk/DrawingConsumed states, then select one existing-file private dispatch/attempt record used by the real constructor qualifier and numeric fold. Specify each root span, input effective scope, actual attempted multiplicity and final retained multiplicity. If it requires changing drawing.rs, explicitly add that existing file and substantive shared producer policy to this same draft, replacing the earlier no-drawing-product-edit limitation only after the exact source proof. No new module, public API, generic, quota, Source role or runtime probe is implied. Current LOCAL cannot be replaced by final resource tests.
+
+### Literal fixture and command closure status
+
+The exact original core fixtures are retained at .claude/scratch/F-X352-current-boundary-source-prep-20261121/TEST-ADDITION.rs, and C/S1/S2 at .claude/scratch/F-X352-section-boundary-source-prep-20261121/TEST-ADDITION.rs. Their literal source and hashes are frozen in this pass's scratch bindings. Use the source literals, not their old diagnostic helpers or observational-return oracles. Current core is the five paragraph lines outer-for, inner-for, item scalar, inner-end, outer-end. Data groups=[{name:A,items:[]},{name:B,items:[b1]}] and reversed groups require count1/text b1. Insert group.name before inner-for for outer3 A/B/b1. C's direct selected sectPr retains the exact correspondence error. S1's final direct section remains outside the repeat. S2's paragraph Continuous and final13001/17003 geometry remain exact, with both qualified R/B retained. No optional flag enables filtered section removal.
+
+T6 main-record numeric literals50/38/36 above are new independent record-size expectations, not measured future output. T7 directly replaces/deletes/malforms actual current storage and verifies equality/frame/cache/swap/rollback. T11 uses first custom binding then conflicting canonical binding, not first-only classification. T2/T3/T9 require explicit source literals for unknown geometry, gap event variants and all six inherited root-priority rows before approval. T10 additionally needs the unresolved physical attempt inventory above. Its full fixed literal/work vector cannot honestly be declared closed now. Existing malformed controls retain their exact old first cause, not arbitrary Err.
+
+Supported future compiler configurations are fixed: pinned Rust1.97.1-aarch64-apple-darwin PATH, RUST_MIN_STACK=8388608, locked/offline/jobs2 and one exclusive claimed-tree target. Existing regression_test and integration_test each use cargo test -p rdocx --no-default-features --test <carrier> --no-run --locked --offline --jobs 2 --message-format=json. Existing lower libtest uses cargo test -p rdocx-oxml --all-features --lib --no-run with the same locked/offline/jobs2/JSON suffix. Native private libtest uses -p rdocx --all-features --lib --no-run with that same suffix. These are supported existing artifact shapes, not launches. Select successful actual manifest_path/target/profile.test executable and positive exact catalogue before each body, preserve copied artifact hashes and stop at actual first unexpected frontier. No pkgid suffix assumption or stale fallback.
+
+The A1-A12 fx405 names remain the exact proposed body names, with actual module prefix determined from the existing enclosing module at authoring and positively discovered in the built catalogue. Root-level carrier names receive no invented ::tests prefix. Full command/selector closure still needs the literal T2/T3/T9/T10 cohort to choose exact lower/private body locations and names. Do not call an uncompiled name an existing callable or spend a compile solely to discover basic source placement. All current LOCAL conjuncts remain before approval/provider completion, including the original future composed obligations retained in the ownership crosswalk.
+
+### Disposition
+
+Q460 now has concrete proposed context/merger/opening signatures and lifetimes, with every current construction/pattern disposition retained. The content-loop entry has a proposed shape, but its glossary input/destination handoff still requires Q493 closure. Q517 has a concrete proposed named-variant fact carrier, explicit missing retained-contribution operand and finite construction/mutation/consumer table. These selections need independent semantic review and eventual compiler proof, not self-approval. Q493/Q504 attempted-capture correspondence and the dependent literal/error-priority/command closure remain precise unmet draft prerequisites. The sole plan stays draft. No implementation, Source credit, provider completion, gate waiver or user confirmation is claimed.
