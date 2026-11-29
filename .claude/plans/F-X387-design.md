@@ -3118,3 +3118,8 @@ Actual checkpoint5 scoped all-target check exits101 with E0277 at text.rs35441 b
 ## Q-S961-INT-1448, test work-counter size expression has an extra closing bracket
 
 Actual checkpoint6 scoped all-target check exits101 because the cfg(test) counter expression at text.rs3583 to3586 has an extra closing bracket after FieldProducerPiece. Root adopts removing only that bracket so the existing size_of call and identical arithmetic operands typecheck. Preserve the fixed work-accounting expectation and complete failed epochd6e7f579/all7109 exact inputs. No product representation, Source allowance, derive, suppression or test expectation changes. Compiler failure supplies no semantic RED. Continue the approved lower implementation and run the next applicable scoped check after a coherent frozen checkpoint.
+
+
+## Q-S961-INT-1449, inline constructor inventory name is shadowed by an old scalar
+
+Actual checkpoint7 scoped all-target check exits101 with two E0608 errors at text.rs17782 and17783. A new inline component inventory array named before is shadowed by the existing comment-branch scalar. Root adopts renaming only the new inventory array and its new indexed references in inline_field_paragraph_from_facts to producer_before. Preserve the old scalar values, component ordering, actual operands and every fixed oracle. No algorithm, product representation, Source policy, allowance or error-priority change. The complete failed epochbc63fdc7/all7109 exact inputs remain immutable, and compiler failure earns no semantic RED. Continue approved lower work and check the next coherent frozen checkpoint.
