@@ -2935,6 +2935,10 @@ An actual copied producer is completed before suffix discovery, including when
 the suffix is empty. This producer work is separate from suffix publication and
 uses the existing operation, lineage and limits without replaying allocators.
 
+Changed scoped comment references use the actual selected typed owner and the same operation's model writer. Edits are derived again in that emitted frame, then an actual scoped read supplies the replacement Field origins. One complete current-comments emission and scalar publication/read updates the current physical Arc and reader source before scoped preparation. General, Bytes and unchanged comments retain their existing paths. Actual writer, census, read and publication costs consume the same operation limits.
+
+Checked owner inventory distinguishes valid package-internal hyperlinks from explicit external URL queries. The actual owner and first relationship ID determine type, exact target mode and internal target membership. Internal inventory keeps the relationship ID, anchor and text with no external URL. Python construction, lazy owner authority, current publication and cached pieces share this policy. Explicit external URL getters remain external-only, and hyperlink ownership supplies no Source authority.
+
 Earlier main/note reference scalars use a bounded original-occurrence handoff
 when a newly selected owner defines their target. The original occurrence,
 actual completed A map and current physical field carrier distinguish an
@@ -2950,8 +2954,9 @@ production and the complete final related-part frame for publication. Current
 part bytes check publication state and never create Source authority. Native
 `insert_document` retains its body-only exclusion, with no new companion
 inventory, parsing or Source work. Its future companion/cardinality policy is
-owned separately by F-X374. Header/footer-only style and list dependency repair, including implicit
-styling, remains F-X380. Modern comment scope remains F-X381.
+owned separately by F-X374. Selected header/footer explicit style and list
+dependencies use the shared importer while implicit styling retains its existing
+consumer policy. Modern comment scope remains F-X381.
 
 Import closes only dependencies reachable from selected XML and its required
 note and comment companions. Style and numbering references reach a fixpoint

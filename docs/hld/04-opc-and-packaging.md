@@ -2693,6 +2693,10 @@ publisher checks actual current destination bytes before installing that
 produced Source. Missing original ingress is an unqualified callability
 boundary, not authority supplied by equal bytes, a new input role or fallback.
 All additional work consumes the existing operation budgets.
+
+A changed scoped selected comment is emitted through the real current model writer before its reference edits. The final edit coordinates belong to that actual Source frame, and its same-operation comments reader registers the new Field origins. After all selected owners are replaced, one complete current-comments writer and scalar publication/read refresh the physical part and reader source together before scoped preparation. Unrelated comments and opaque root data stay in the full model. Ordinary and no-edit paths gain no such scoped publication. Failed writer/read attempts remain real work and errors.
+
+Hyperlink inventory validates the first relationship with the requested ID in its actual owner part. Absent or Internal target mode requires the existing owner-relative normalized target and case-equivalent package membership. External mode retains its target URL. Wrong type, unknown mode, absent scope/ID and missing internal targets refuse. Inventory reads no target payload. Cache eligibility uses the same validation in one first-ID pass, while explicit URL getters keep their external-only contract. Retargeting inspects the first ID before external in-place eligibility, preserves shared old edges and keeps internal target bytes after an unshared edge is removed.
 Successful appended normal-note publication returns the existing allocation
 record with its actual kind, original part/id and destination part/id. Template
 program preparation binds the complete returned batch before replaying copied

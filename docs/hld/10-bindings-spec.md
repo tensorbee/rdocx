@@ -2070,9 +2070,12 @@ trims trailing whitespace. A style named `R&D` keeps that name after a reopen
 and is found by it.
 `Document::set_hyperlink_url` and `remove_hyperlink` edit the link at one
 position of a story's `story_links` list in any story, through the relationship
-set of that story's part. A relationship that only this link references is
-retargeted in place. A shared one stays with its other references and the link
-gets a new relationship. An anchor link becomes external and loses its anchor.
+set of that story's part. Only an eligible external relationship referenced by
+this link alone is retargeted in place, after selecting the authoritative first
+relationship ID. A shared edge stays with its other references and the link
+gets a fresh external relationship. An internal link also receives a fresh
+external edge, with an unused old edge removed and its internal target part
+preserved. An anchor link becomes external and loses its anchor.
 Removal keeps the link's runs in place and clears the built-in Hyperlink and
 FollowedHyperlink character styles, as Word's Remove Hyperlink does. Both remove
 a hyperlink relationship that nothing references any more. Only links that
@@ -5540,6 +5543,10 @@ associations, including completion needed before a later same-operation factory.
 None/Bytes acquires no scoped authority. A complete empty suffix adds no suffix
 publication or read, while actual missing producer completion remains charged.
 Existing signatures, source-owned numbering and staged failure atomicity remain.
+
+A changed scoped selected comment obtains its replacement from a genuine current model writer, actual-frame reference edits and the same operation's comments reader. One complete current-comments scalar publication/read precedes scoped preparation. It updates the real current Arc and reader source without inventing Source from equal bytes. General, Bytes and unchanged-owner behavior stay on their existing paths, with all extra real work and errors retained.
+
+Python Document construction and lazy/current owner inventories admit valid internal hyperlink relationships through the same Native owner/first-ID/target predicate as cached pieces. LinkInfo and the frozen Python Hyperlink keep the actual relationship_id, anchor and text. Their external URL projection is None for a validated internal target. Explicit checked external URL getters still refuse internal mode. Missing or stale owners, missing IDs, wrong types, unsupported modes and dangling internal targets do not gain admission. Captured handles keep existing stale-owner rules, reconstructed or foreign records gain no authority, and snapshots remain immutable. Retargeting to an external URL uses the existing transaction and authoritative first-ID eligibility, preserves shared edges, removes only an unshared obsolete edge and retains the original internal target part. No target property or new public signature is added. Read inventory and mutation admission remain distinct. The existing staged whole-package relationship preflight rejects duplicate IDs before hyperlink edit lookup, even with already linked styles. A first-ID read never bypasses that inherited atomic mutation refusal.
 
 Rich merge keeps its existing prohibition on external companion edges. Legacy
 and versioned template callers retain grammar, formatter order, occurrence

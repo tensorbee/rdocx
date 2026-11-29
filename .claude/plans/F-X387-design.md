@@ -2964,3 +2964,22 @@ Different independent contract pass1 reports0 defects,0 smells and0 nitpicks at7
 ## Q-S961-INT-1428, intermediate lower check must use finalized holder and stable APIs
 
 Actual checkpoint2 all-targets check exits101 with three concrete compilation causes: one remaining direct constructor field_inputs access bypasses the completed holder, a properties node mutation overlaps an existing borrowed parent_local, and six cfg(test) LocalKey Cell update calls require an unstable API on pinned1.97.1. Root adopts reading the finalized holder, narrowing the borrow without changing old parse/error order, and the existing stable with/get/set counter idiom. Preserve all failed compiler receipts and exact before/after source authentication. No test body ran and no semantic RED, Native27 or LOCAL is earned. Resume normal lower-only remediation and the unfinished producer chain, without suppression or upper-source edits. The approved semantic contract is unchanged.
+
+
+## Q-S961-INT-1435, ordinary paragraph complex ingress needs explicit ownership and cost closure
+
+Actual constructor investigation finds that ordinary CT_P readers are called with no external producer, while complex Fields are assembled after the event loop and after earlier control/revision aliases can exist. A late new arena cannot update those aliases. Root requests a source-addressed bounded clarification of any actual containing-reader arena, initial input bounds/registration and real per-reader cost including zero-Field paragraphs. Preserve existing None wrappers, unrelated semantic/drawing routes, old Result/resource order and no new ScopedSource authority. Do not apply a new ingress representation until different contract assessment and Root adoption. Continue independent approved producer/recipe work with this frontier explicit.
+
+
+## Q-S961-INT-1437, observed table routes must preserve their actual incoming producer context
+
+Independent Q1435 ingress contract pass1 finds that replacing ordinary calls alone leaves actual SDT/table/row/cell continuations without the shared parent mode, coordinates, holder and consumed bitmap. Root adopts complete source-addressed transitive handoff closure through existing substantive readers and writers, preserving legacy inactive entries and old Results. No fresh Initial arena below an actual Observed context is allowed. Keep the ingress amendment unapplied until different revised contract assessment and explicit adoption.
+
+## Q-S961-INT-1438, fragment wrappers cannot infer ordinary provenance for synthetic inputs
+
+The same independent pass identifies existing Field-cache, comment projection and annotation probe callers of from_xml_fragment. Promoting that wrapper globally would grant origin to synthetic roles. Root adopts explicit actual caller classification and uniformly inactive legacy fragment/consumed paths, with separate substantive ordinary initial entry and exact directed positives/exclusions. Preserve every original required public/standalone criterion or justify a genuine unsupported recipe correction explicitly, without silently narrowing coverage. No new Source authority, public API or quota follows this registration. Revised proposal2 requires different full contract closure.
+
+
+## Q-S961-INT-1441, ordinary related factories need actual initial-origin disposition
+
+Independent ingress contract pass2 closes the earlier transitive and synthetic-wrapper defects but finds that real footnote/endnote, ordinary comment and header/footer paragraph readers still enter inactive contexts after removal of the simple None fallback. Root adopts a complete actual ordinary-factory census and precise initial/observed/inactive disposition, preserving related-story A8, normalization, all27/A1-A12 and genuine standalone criteria without assuming every compatibility wrapper is synthetic. Escalate this repeated design closure to the actual f401 author and f405 independent reviewer under integrator ownership. Keep new ingress unapplied until revised full contract closure and explicit adoption, with all real per-reader costs and old errors retained. Independent approved producer/recipe work continues.
