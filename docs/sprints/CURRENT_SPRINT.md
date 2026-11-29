@@ -8935,3 +8935,13 @@ Root finds the generated backlog summary still reports761 features and627 done a
 ## F-X391 genuine LOCAL provider checkpoint
 
 Root explicitly adopts the complete bounded closed-owner LOCAL and records provider implementation completion after source-applicable regression, restored sensitivity, independent working review and scoped proof. Integrated source e452d879 and consumed handoff095db14f remain actual ancestors. The prescribed completed-state policy passed256 tests with2 skipped in77.125 seconds. Plan approved and every original contributor/native deletion, Word/SDK, installed and final rider remain pending, with no delivery ledger or full-donor claim. F406 still requires the separate F404 provider checkpoint and both source ancestors on its actual claim Base.
+
+
+## Q-S961-INT-1368, F-X404 Private Word fixture tests need explicit selection
+
+INT preflight finds that all four private Word tests at revision.rs:7987,8193,10581,10939 are ordinary nonignored tests that require external F404_WORD inputs. The ordinary all-test CI entry at ci.yml:407 supplies neither private fixture. Root adopts explicit ignored external-fixture markers for these four cases and mandatory exact --ignored local execution, with missing input still an error. Keep both main-component LOCAL successes required, record both whole-donor frontiers honestly and require their eventual full success through F406/F392. Preserve every test body, input hash, expected graph and production byte. Prove the cold ordinary selection previously fails without private inputs, then excludes exactly these four while explicit main-component execution actually passes. Default omission never supplies native or LOCAL credit. Requalify the changed carrier and update the prepared handoff before integration, without committing private documents. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1369, F-X387 Normalization parser needs its completed producer observation
+
+Independent Q1366 material contract pass1 D1 finds that parse_ordered_field_result_observed receives only a constructor and scalar produced-frame index, while actual completed intervals and control overlays remain in a separate recorder receipt. Root adopts one explicit immutable completed observation operand or a concrete caller-side conversion into constructor inputs. Every actual parser call must receive the real frame and overlays after output completion, without a recorder lock held across parsing, inferred output authority or a new source scan. Preserve all prior actual constructor, sink, error, resource and strict-control contracts. A different affected review must close the corrected callable chain before code. The existing S96.1 F-X387 story owns this finding.
