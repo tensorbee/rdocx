@@ -2983,3 +2983,128 @@ The same independent pass identifies existing Field-cache, comment projection an
 ## Q-S961-INT-1441, ordinary related factories need actual initial-origin disposition
 
 Independent ingress contract pass2 closes the earlier transitive and synthetic-wrapper defects but finds that real footnote/endnote, ordinary comment and header/footer paragraph readers still enter inactive contexts after removal of the simple None fallback. Root adopts a complete actual ordinary-factory census and precise initial/observed/inactive disposition, preserving related-story A8, normalization, all27/A1-A12 and genuine standalone criteria without assuming every compatibility wrapper is synthetic. Escalate this repeated design closure to the actual f401 author and f405 independent reviewer under integrator ownership. Keep new ingress unapplied until revised full contract closure and explicit adoption, with all real per-reader costs and old errors retained. Independent approved producer/recipe work continues.
+
+
+# Q1435 ingress revision3, complete factory routing
+
+NONAUTHORITATIVE replacement for proposals1/2, preserving both immutable packets. Two affected contract passes found routing gaps. Root escalated this third image to a complete factory/caller census and different reviewer f405. No earlier clean sub-scope substitutes for this pass. No ordinary ingress change is applied. The exact current canonical plan is pinned in SOURCE-PINS.json and remains the full unchanged prefix. This is the bounded proposal split, not full author END. All original27/A1-A12, old Result/resource/namespace/Source rules and final riders remain.
+
+## Decisions replacing the affected proposal1 clauses
+
+Keep the substantive initial paragraph/control entries and real A cost, including F0. Close transitive table routing through actual parser operands. Withdraw the proposed promotion of ALL existing standalone and consumed-opening wrappers. They remain uniformly inactive, for both ordinary and synthetic callers. Genuine initial positives use the actual ordinary document/story factories. No caller infers provenance from equal input values or a public wrapper name. This does not waive their existing read/preserve/error contract or make an unbound constructor qualified.
+
+Use one private block-reader operand in existing text.rs:
+
+```rust
+pub(crate) enum FieldProducerIngress<'a> {
+    Inactive,
+    Initial,
+    Observed(FieldProducerRead<'a>),
+}
+```
+
+These are three actual routes: legacy semantic/drawing reads, ordinary document/story construction, and the existing initial/completed/incomplete containing context. This is a parser operand, not a Source role, model provenance/history field, numerical credit or test flag. Initial carries no origin or arena. It asks a named actual paragraph/control constructor to create its arena at that read. Observed always preserves its exact incoming mode/holder/bitmap/input and coordinates. Inactive never creates an arena. No Source map decides the variant.
+
+## Exact transitive migration
+
+1. Document CT_Body private from_xml_with_read_output at document14879 gains one final FieldProducerIngress operand. Its existing compatibility caller from_xml_with_property_output at14868 passes Inactive, preserving the public consumed body and drawing until-reader route. The ordinary CT_Document constructor call at15417 passes Initial. The ordinary document/story paragraph branch14908 uses the new substantive CT_P initial entry ONLY for Initial. Inactive calls the old generic core with producer=None. Observed supplies a reborrowed context with actual body-content route and physical event ordinal, without any new arena. Initial table children14944 forward Initial, rather than prematurely allocating one paragraph arena. Initial direct controls14998 use the initial CT_Sdt entry.
+
+2. The three existing table/row/cell seven-operand functions at table3679,4136,4683 remain compatibility entries selecting Inactive. Each old body moves into a concrete observed core with the SAME seven operands followed by FieldProducerIngress. Name that substantive core from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps_observed on CT_Tc, CT_Row and CT_Tbl. No public signature changes.
+
+3. Cell nested table3778, row cell4196 and table row4745 forward the actual variant. In Observed they create only a short reborrow, retaining the same reader coordinate base/prefix and parent consumption state. In Initial they forward Initial without an arena. Inactive stays Inactive. Existing checked table reader4552 and compatibility calls3668/4125/4672 remain Inactive. Their admission, root-retention and resource Results are unchanged.
+
+4. At cell paragraph3731, Initial selects the substantive CT_P initial entry and owns one actual paragraph arena. Observed passes the reborrowed Some to the existing CT_P read core. Inactive passes None to that core. Thus a dropped Some cannot silently renew as Initial. Cell/row/table direct controls3820/4238/4786 select the initial CT_Sdt entry only for Initial. Observed calls the existing observed control core with the actual context. Inactive keeps the legacy None wrapper.
+
+5. Active CT_Sdt table/row/cell branches at content_control3377/3410/3438 pass Observed when they already hold Some, and Inactive when they hold None. They NEVER select Initial from None. Their direct paragraph3313 follows the same rule. The new explicit initial CT_Sdt entry used by the ordinary factories already supplies Initial Some for the whole captured raw root, so nested block paragraphs/tables share that arena. No second local arena is allocated below it.
+
+6. Root table/control/paragraph event loops append actual physical element ordinals before descending. Table rows use typed Row(index), row cells Cell(index), cell content Content(index), and SDT content Content(index) routes. Add private Table, Row(usize), Cell(usize) route steps and use Paragraph at each real paragraph boundary consistently in read and actual writer dispatch. These logical steps are distinct from physical child ordinals, which count every actual Start/Empty child including properties and opaque siblings. Read/writer table/row/cell loops carry the same real route through the existing WordOperationWork. Source coordinates are not guessed from typed indices.
+
+The same-reader table handoffs keep the parent's input, base and reader_prefix. A captured-root handoff uses the existing exact capture producer geometry and selected bounds, including any generated gaps, not an assumed contiguous byte base. Initial/Completed/Incomplete are propagated without conversion. The existing deferred revision continuation and one parent bitmap are reused. Some table grammar is real: content_control3377/3410/3438 and table3778/4196/4745 are actual typed branches. This proposal makes no claim that an inline Field result admits a block table merely because SdtOwner::Body does.
+
+## Exact inactive fragment and Field-call routing
+
+Leave CT_P::from_xml_fragment, from_xml_fragment_admitted and from_xml_fragment_with_properties uniformly inactive. Do not change the shared final reader call to the initial entry. The same applies to from_xml_with_word_input, from_xml_with_revision_facts and from_xml_with_prefixes_and_root compatibility paths. This preserves drawing/semantic and consumed-opening roles without a new source-origin branch. Public XML parsing still performs exactly the same admission and namespace/error checks.
+
+The current worker's four production fragment calls are text8520 Field cache validation,8596 checked cached-comment parsing,20305 comment_projection_paragraph and21157 marker-removal annotation projection. Every one retains the inactive public fragment path, including models returned for later semantic work. Their expected namespace, cached values, model/error and held-state assertions stay. Document8374 uses the inactive property fragment companion as before. Related-story initial factories are explicitly migrated below, rather than using this inactive companion. Upper field and every other existing fragment caller remain unchanged because the wrapper itself remains inactive. CALLERS.json records the finite lower source census.
+
+Also remove the intermediate automatic fresh-arena fallback from parse_simple_field_with_summary_observed when its incoming producer is None. None means no new origin all the way through descendants. Keep old parse_simple_field and parse_simple_field_with_summary compatibility entries inactive. The actual ordinary document/story initial entries supply Some to those same substantive parsing bodies. Initial Field constructors reserve their actual slot before old aliases, and install the token only after successful typed construction. Existing lower positive controls currently using the private standalone parser must instead use the genuine ordinary document constructor with the SAME literal Field payload. Strengthen that real positive with token/recipe assertions. It is not replaced by a fabricated hook or a private arena-only positive.
+
+Synthetic parse_ordered_field_result None stays inactive. Both actual initial Field-result reads must receive their actual Some from the selected ordinary construction, while actual normalized and refreshed reads keep Completed/Incomplete. No lower wrapper renews an absent mode. Missing observation is still pending only after the unchanged old pipeline, never an earlier new parsing error.
+
+## Arena, bounds and ordering retained
+
+The CT_P initial entry remains substantive and takes the old five operands. It is selected only by the Initial branch above. Root Start/End positions determine its exact containing paragraph interval. Record actual successful draft adoptions and slot reservations before aliases, but publish no provisional Input. Private InitialParagraph draft mode establishes no origin until the final actual bounds and whole old read/complex assembly/identity/registry/root-retention success. Promote only those recorded successful draft slots, never an Incomplete or inactive node. Then take the holder out, seal once and set once. Err/None drops empty tokens with the original Result.
+
+The initial CT_Sdt entry uses its actual captured raw0..len and existing Initial mode. Complete only after the old observed constructor succeeds, including its current resource and source-map publication checks. It retains all child Some contexts through the transitive table chain. No new typed parse or whole-model clone occurs. Generic control wrappers keep None.
+
+Inputs name the actual containing reader owner and its exact byte region. They are not the selected Field raw buffer by default. The approved Native join must bind them to its already proved containing owner/Field occurrence and current source geometry. Existing source-copy/capture and actual component-transcript obligations are not relaxed. No numeric base addition, equal XML, pointer or lone ordinal becomes origin authority. This proposal does not declare that existing upper frozen code implements the new association.
+
+## Work, scope and directed controls
+
+A counts each actual named paragraph/control initial arena, even F0. For an ordinary table with two F0 paragraphs under Initial, A=2. For one initial block control containing that table, its children receive Observed and A=1 for the control, with no renewed paragraph arenas. For an existing Completed/Incomplete parent, added initial A=0 through all table/row/cell descendants. Inactive synthetic fragment, drawing and semantic routes allocate no new initial arena. Existing ordinary empty-root bypass remains A0. Count real allocation payload/capacity, draft event/path/input/slot visits, Arc/holder operations, clones and failed attempts, separately from old Source reads/work. No quota/allowance changes.
+
+Add real initial document/body-control/table/cell Field cases with an earlier revision/control alias, opaque/properties siblings and nonzero offsets. Observe one shared holder and exact bounds/routes. Produce an actual block-control/table/cell XML output through the existing typed writer, then reparse that real output with Completed and with Incomplete. Require the same parent bitmap, no new initial arenas, actual complete origin in the supported case and no renewed origin in the incomplete case. Do not pretend this establishes a new inline Field-table grammar.
+
+Add genuine document initial positive beside actual Field cache validation, checked-comment, comment-projection and annotation-probe calls. Their returned/reached descendant Fields must have no newly originating tokens. Preserve every old literal/result. A default source-policy no-op is not proof of reaching them.
+
+A sensitivity dropping only the observed row-to-cell or cell-to-paragraph handoff must fail the real child-origin/consumption assertion after successful old support premises. A separate omission of the named ordinary initial entry must fail the real document positive. Restore exact source and earn affected GREEN. No compile/setup failure, arbitrary Err or private token-only pass is a kill or positive.
+
+Implementation scope after adoption is the existing four lower files plus document.rs, table.rs, footnotes.rs, comments.rs and header_footer.rs only for these exact parser operands/routes/ordinary entry selections and required real lower tests. drawing.rs is read-only and its existing inactive route stays unchanged. No upper/source/provider/HLD changes follow. No new public API, Source capability, flag, module, file, numerical allowance or model provenance field is introduced. The private enum is the actual parser operation state, not a hidden Source selector. All full Native27, actual OLD/FIXED, complete lower chain, independent source/working reviews, strict/static, installed and final riders remain required.
+
+
+## Q1441 complete ordinary factory closure
+
+Prior pass2 f83623d2 closed the table and synthetic-fragment defects but found three actual related-story factories omitted. Those omissions were defects, not final-only debt. This successor retains every rev2 mechanism and adds the actual missing calls. Removing the intermediate simple-parser None fallback is authorized only together with ALL ordinary factory selections below. No partial application may silently narrow A8, normalization2134, the27 controls or A1-A12.
+
+The production factory matrix is:
+
+| Actual factory | Exact new operand and entry | Parent bounds, modes and aliases |
+| --- | --- | --- |
+| Main document CT_Document -> CT_Body, document15417 ->14908 | Body ingress Initial. Paragraph selects CT_P initial entry | Actual p opening/closing region, one local empty holder, actual slot tokens before existing aliases, set only after old full p read/assembly/registry/root-retention success |
+| Ordinary body tables, document14944 -> table rows/cells | Initial forwards through the three substantive table cores to each actual paragraph/control constructor | No speculative table arena. Each initial paragraph owns its real arena. Source/read maps do not choose Initial |
+| Body/cell/row/table controls, document14998 and table3820/4238/4786 | Initial selects the substantive CT_Sdt initial entry | Exact captured control raw0..len. Its Some reborrow flows through nested tables/rows/cells/paragraphs and revisions, with one holder and no renewal |
+| Footnotes AND endnotes, footnotes parse_footnote_content320 | Replace the direct generic CT_P read call with the SAME five-operand CT_P initial entry | Both actual root kinds share this function. Keep the current note ID/type/root/prefix and admission checks before p parsing, same controls and outputs, p bounds from this live reader, separate arena per actual Start p |
+| Comments, comments parse_comment309 | Same initial CT_P entry, same existing ReadOutput fields | Preserve comment_attributes and paraId/w14 checks before parsing and pending maps/paragraph order afterward. No author/date values enter evidence |
+| Headers AND footers, header_footer276 | Replace only the from_xml_with_revision_facts call with initial CT_P entry using equivalent ReadOutput: source_facts=None, controls=Some existing controls, other outputs None | Same actual p root, prefixes and reader. Preserve root declaration/attribute/watermark parsing, root kind, extra raw children and positions. Both kinds use the same ordinary factory |
+| Ordinary Empty p in each factory | Existing from_empty_root call, unchanged | No descendants or Field aliases exist. A0, no invented arena or origin |
+| Incoming Observed Initial/Completed/Incomplete under any control/table chain | Existing observed cores and exact reborrows, NEVER an initial entry | Same parent arena/holder/input/base/prefix and bitmap through every typed route and deferred revision phase. Incomplete is monotone and cannot renew |
+
+Footnotes320, comments309 and header_footer276 are current pinned source lines. They are direct factories, not CT_Body delegates. The earlier assumption that all stories reused the body reader was wrong. Headers/footers share their parser, and both note kinds share parse_footnote_content. These facts are static source facts, not fresh runtime qualification.
+
+Each related factory currently models paragraph children. Other children retain their existing skip/raw behavior. This amendment does not turn a raw table/control preserved outside a related story paragraph into a newly typed Field. A table/control ALREADY typed below an observed SDT uses the full Some chain specified above. No unsupported grammar is claimed positive.
+
+## Full inactive and incoming-context census disposition
+
+COMPLETE-LOWER-CALLERS.json records every matching lower-file occurrence, including declarations and tests, without hiding any caller behind an assumed test cutoff. SOURCE-PINS and BEFORE bind all ten relevant files. The production classes below exhaust the real ingress choices:
+
+- Ordinary document body uses Initial only at the CT_Document call. CT_Body compatibility/property/until wrappers remain Inactive. drawing.rs1966 calls that compatibility until-reader, so drawing/semantic body parsing does not inherit the document's Initial marker. No XML tag/end-name comparison selects Initial.
+- Ordinary footnotes/endnotes/comments/header/footer direct paragraph calls use the initial entry exactly as the matrix states. Their whole old public constructor/read/namespace/error contract remains. An existing Source-aware option is not the discriminator.
+- All old table/row/cell compatibility wrappers and checked-table reconstruction4552 remain Inactive. The explicit ordinary body Initial marker and real incoming Some are the only new active operands. This preserves current synthetic/legacy parser callers without classifying them by equal bytes.
+- content_control append_modeled_content_child3313 and its table/row/cell branches forward the actual incoming context. Generic None stays Inactive, while the explicit ordinary initial control factory supplies Some. These are the same actual shared-parser methods, not a hypothetical model-table path.
+- revision.rs accepted and physical paragraph readers forward only their actual supplied context. Immediate/deferred normalizer and refresh reads remain Completed/Incomplete. Legacy revision wrappers and semantic/drawing traversal which actually pass None stay None. No parsing of an ID creates a context.
+- text parse_ordered_field_result's old compatibility entry remains inactive. Its two actual initial Field-result constructors receive Some from the actual ordinary construction, while the emitted normalization read takes its real frozen completed output. No wrapper allocates an arena from an absent observation.
+- Every existing CT_P fragment wrapper stays inactive, including admitted/with-properties and checked consumers. In particular actual Field-cache validation8520, cached-comment check8596, comment projection20305 and annotation probe21157 remain no-origin. Upper fragment callers need no edits, because the shared wrapper is not promoted. Public standalone fragment input therefore retains its existing unbound comparison domain. This preserves that read API rather than silently treating every public parser call as a provenance admission.
+- from_xml_with_word_input, from_xml_with_revision_facts and from_xml_with_prefixes_and_root remain inactive compatibility roles. No consumed-root assumption is strengthened. Public and internal synthetic users of these same wrappers therefore remain in the same no-origin domain.
+- parse_simple_field, parse_simple_field_with_summary and observed-core None remain inactive in this routing. Remove the intermediate fresh-arena fallback and use only actual supplied contexts. Direct lower positive tests migrate to the real ordinary document/related factory, with the same literal payload and stronger receipt/alias assertions. No private hook is positive support. Authored Field::new and direct Field::parsed do not acquire an origin.
+- Field/CT_P/CT_Sdt clone, equality and Debug retain the already adopted rules. No implicit model history or Source cache is consulted. Actual source-replacing/mutation and writer recipes remain the separately required full-chain work, not qualified by this census.
+
+No complete Native caller implementation is claimed. The upper comparison fcc88369 stays frozen and its later adoption must use this actual construction geometry with the approved source-aware physical association. Missing association remains pending after the full old pipeline. A parser token, same slot, equal XML, story label or pointer alone does not satisfy it.
+
+## Directed all-story and exclusion gate
+
+Retain every rev2 table, alias, draft-bounds, error and omission control. Extend the real lower initial-source fixture to main body, table-cell, footnote, endnote, comment, header and footer, each with the SAME independently fixed eligible complex/SDT Field shape and existing namespace/opaque restrictions. Each must prove old constructor support before asserting actual source receipt, its literal physical control path/range and namespace/attribute/order custody. Separate same-bytes parts/kinds must have distinct real arenas, while actual construction aliases within each arena share the one holder. No author/date/PI values are printed.
+
+Use actual main and related public ordinary constructors and the existing mandatory normalization2134 and27 Native controls. The initial related-factory positives cannot be replaced by private token manipulation or a broad public-fragment promotion. Genuine controls must preserve all original graph/destination/error expectations. A missing factory is not converted into final rider debt.
+
+For F0, parse one Start/End empty paragraph through each ordinary factory and count the real A allocation/finalization even with zero Fields. Empty-element p stays the old A0 bypass. Count discarded candidate attempts and actual metadata capacities. Table Initial with two paragraph children has two local arenas. One initial block SDT containing those children has one shared arena. A Completed/Incomplete table descent adds zero initial arenas and keeps the parent's real bitmap. No Source-read absence is called zero total typed/metadata work.
+
+Actual synthetic Field-cache, cached-comment, comment projection, annotation probe and drawing-body callers must retain no newly originating descendant tokens and the exact old results. Source/Root namespace and generic None controls stay. Add the field payload before each real call so a no-op source-policy branch cannot substitute for reaching the synthetic path.
+
+Meaningful omissions separately drop one related factory's initial selection and one observed table handoff, then fail the actual supported child-origin assertion after constructor success. Exact restoration and affected GREEN are mandatory. Final all-story plus full27/2134, runtime and independent working proof remain unperformed. No compile/setup failure or generic Err is semantic RED or a kill.
+
+END bounded revision3 proposal. Initial ingress source remains unapplied pending different complete pass3 and Root adoption. Independent approved recipes can continue.
+
+
+## Root approved ordinary ingress revision3 implementation scope
+
+Different full contract pass3 report764c7614904ff11a590056fb586c30d9add2980b3587b17de3eacd09b05c79e0 reaches zero defects, smells and nitpicks. Root adopts the complete proposal above for normal implementation in the nine named existing lower files. Existing caller matrix, inactive synthetic wrappers, observed table transport, exact ordinary related factories, old errors, actual arena work, all27, normalization2134 and all-story obligations remain binding. This approves the design and file scope only. It supplies no source, compilation, runtime, LOCAL or final acceptance. Carried upper comparison context remains frozen until its separate real-union reconciliation.
