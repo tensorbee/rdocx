@@ -8176,3 +8176,18 @@ The first actual Product2 run passes all private donor premises and independent 
 ## Q-S961-INT-1392, F-X406 publication graph must retain the independent cobalt paragraph
 
 Actual Product2 publication cases pass count9, held state, all five complete root mappings, real later-error atomicity, save/reopen and note definitions, then fail frozen comparison.rs.after:64183. The expected main literal omits the fixture cobalt paragraph. The immutable input builder inserts cobalt between source and destination arms, so its independent complete destinations retain amber/cobalt/moved/jade for Accept and amber/moved/cobalt/jade for Reject. The reference is in paragraph2 for Accept and1 for Reject at the unchanged offset17. Root adopts those source-derived full literals and action-specific reference indices, preserving every existing count, root, property, note, special, relationship, atomicity and lifecycle assertion. This corrects the fixture oracle, not product output or donor identity, and cannot be learned merely from failed output. Preserve the failed attempt and independently preflight the exact correction before affected runtime. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1393, F-X380 ZIP member controls must unwrap the actual fallible name iterator
+
+Actual Source9 all-targets check ends101. Its ZIP-name checks at template.rs:7839 and7843 treat file_names items as strings, but the actual iterator yields Result<Cow<str>,ZipError>. Root adopts collecting the actual fallible iterator with propagated or explicit test setup errors, then comparing genuine member names. Do not filter errors away, weaken case or exact member checks, change the ZIP API or count compilation failure as semantic evidence. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1394, F-X380 paragraph controls must use the actual properties field
+
+Actual Source9 check reports E0609 at template.rs:7857 and8055 because CT_P exposes properties rather than ppr. Root adopts only the actual existing field access at both fixture observations, preserving the typed prior/current section and nonmain projection assertions. No lower model change or visibility expansion is authorized. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1395, F-X380 atomicity controls must respect private model backing
+
+Actual Source9 check reports E0616 at template.rs:8708 and8721 because DocumentModel.value is private to its defining module. Root adopts using an existing accessible model/backing comparison if available, or a concrete supported public receiver and held-state snapshot that preserves the promised atomicity without exposing private storage. Do not widen fields, add a forwarding test API, infer Arc identity from equal values or silently remove an ownership assertion. Independently close the exact replacement against the real promised criterion before runtime. The existing S96.1 F-X380 story owns this finding.
