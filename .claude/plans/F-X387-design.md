@@ -3108,3 +3108,13 @@ END bounded revision3 proposal. Initial ingress source remains unapplied pending
 ## Root approved ordinary ingress revision3 implementation scope
 
 Different full contract pass3 report764c7614904ff11a590056fb586c30d9add2980b3587b17de3eacd09b05c79e0 reaches zero defects, smells and nitpicks. Root adopts the complete proposal above for normal implementation in the nine named existing lower files. Existing caller matrix, inactive synthetic wrappers, observed table transport, exact ordinary related factories, old errors, actual arena work, all27, normalization2134 and all-story obligations remain binding. This approves the design and file scope only. It supplies no source, compilation, runtime, LOCAL or final acceptance. Carried upper comparison context remains frozen until its separate real-union reconciliation.
+
+
+## Q-S961-INT-1446, directed route-vector assertion must not demand a product Debug derive
+
+Actual checkpoint5 scoped all-target check exits101 with E0277 at text.rs35441 because the new assert_eq route-vector assertion requires Debug on private FieldProducerRoute. Root adopts the smallest test-only correction: compare the same complete literal route vector with assert and a fixed useful message. Preserve exact expected vector, actual route construction and all criterion sensitivity. No product derive, suppression, API or representation change. Failed compiler epoch850a46c5 and all7109 exact inputs remain immutable. Run the next applicable scoped check after the corrected coherent source freeze, without counting compiler failure as semantic RED.
+
+
+## Q-S961-INT-1448, test work-counter size expression has an extra closing bracket
+
+Actual checkpoint6 scoped all-target check exits101 because the cfg(test) counter expression at text.rs3583 to3586 has an extra closing bracket after FieldProducerPiece. Root adopts removing only that bracket so the existing size_of call and identical arithmetic operands typecheck. Preserve the fixed work-accounting expectation and complete failed epochd6e7f579/all7109 exact inputs. No product representation, Source allowance, derive, suppression or test expectation changes. Compiler failure supplies no semantic RED. Continue the approved lower implementation and run the next applicable scoped check after a coherent frozen checkpoint.
