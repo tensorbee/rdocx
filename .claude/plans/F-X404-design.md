@@ -257,3 +257,13 @@ Actual Source5 remaining BODY8 and BODY9 stop101 at revision.rs:10456 and10805 o
 ## Q-S961-INT-1351, F-X404 foreign payload census namespace
 
 Actual Source6 affected BODY1 passes every explicit grammar/legacy decision and qualified alias case, then fails at revision.rs:9408 with two foreign keep elements versus one. The new default-shadow payload census matches every non-Word keep, including the independently retained x:keep sentinel in amber. Root adopts an actual expanded-name census of only the selected source/destination-default payload, while separately requiring the unrelated sentinel to remain exact once. Preserve both payloads, their scope/bytes/comments/PI, count4, production and all prior grammar expectations. Do not delete the sentinel or merely change the global count to two. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1353, F-X404 Native guard row input forms
+
+The first Source7 strict-check launcher stops before any Cargo command because its Native24 check assumes every row has structured bytes and sha256 fields. The frozen inventory has existing SHA-string rows and one structured Source7 row. Root adopts explicit authentication of both actual input forms, retaining the primary tracked7123 and config30 checks and exact source contents. Preserve the failed setup and immutable source packet. No source, test, guard coverage or pass criterion is relaxed, and no formatting or lint result follows the stopped launcher. The existing S96.1 F-X404 story owns this operational finding.
+
+
+## Q-S961-INT-1355, F-X404 singleton Range test containers
+
+Actual Source7 formatting passes and changed-crate strict lint stops101 on four single_range_in_vec_init diagnostics at revision.rs:10234,10251,10270,10402. These tests intentionally pass one Range value, including the invalid empty 0..0 range, rather than a sequence of scalar indices. Root adopts equivalent one-item iterator collection for the two Vec values and slice::from_ref for the two borrowed arguments. Preserve every exact range bound, container cardinality, invalid-setup Result and downstream assertion. Do not apply scalar-collection or empty-array suggestions, suppress the lint or change production. Preserve the failed strict epoch. Different affected review, fresh strict checks and affected local cases remain required. The existing S96.1 F-X404 story owns this source finding.
