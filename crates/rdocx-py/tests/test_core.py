@@ -26918,3 +26918,872 @@ def test_fragment_selected_story_companion_maps(footer, rename, insertion):
     check(reopened.to_bytes())
     assert reopened.paragraphs[0].text == "F378-source"
     assert source.to_bytes() == source_before
+
+
+def test_fragment_selected_story_styles_and_numbering():
+    """F380 strict installed General pairs use independently fixed wire graphs."""
+    import base64
+    import csv
+    import hashlib
+    import importlib.machinery
+    import importlib.metadata
+    import io
+    import json
+    import os
+    import posixpath
+    from pathlib import Path
+    import sys
+    import sysconfig
+    import xml.etree.ElementTree as ET
+    import zipfile
+    import rdocx
+    import rdocx._rdocx as extension
+
+    image_sha = "25e03f65b04f3526033b8d96f6eddaeee05422f2fbfc396492ea14bbe6d8c3a1"
+    input_sha = "40e066a46f94f963250019a4034cadbca165d4bdc5244235d0001d5aae3d9342"
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    cases = (
+        ("G-H", "default", False, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("G-H", "reuse", False, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("G-F", "default", True, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("G-F", "reuse", True, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("C-EQUIV", "reuse", False, ("GpMerge1", "Gr", "Gt"), "7", "40"),
+        ("C-RENAME", "rename", False, ("GpMerge1", "GrMerge1", "GtMerge1"), "8", "41"),
+    )
+    refusals = (
+        ("E-OLD-FIRST", "document fragment bookmark ownership is incomplete or ambiguous"),
+        ("E-OPAQUE", "document fragment part /word/f380-story-target.xml embeds renamed target f380-child.xml; opaque payload cannot be rewritten safely"),
+        ("E-LATE", "rich mail merge relationship allocation failed for /word/document.xml: relationship id range is exhausted"),
+    )
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    fixtures = Path(os.environ["F380_PY_FIXTURE_DIR"]).resolve(strict=True)
+    input_bytes = Path(os.environ["F380_PY_INPUT_MANIFEST"]).read_bytes()
+    assert digest(input_bytes) == input_sha
+    inputs = json.loads(input_bytes)
+    assert len(inputs["fixtures"]) == 70
+    output = Path(os.environ["F380_PY_EVIDENCE_DIR"]).resolve(strict=True)
+    native = Path(os.environ["F380_PY_NATIVE_OUTPUT_DIR"]).resolve(strict=True)
+    native_manifest_bytes = Path(os.environ["F380_PY_NATIVE_OUTPUT_MANIFEST"]).read_bytes()
+    assert digest(native_manifest_bytes) == os.environ["F380_PY_NATIVE_OUTPUT_MANIFEST_SHA256"]
+    native_manifest = json.loads(native_manifest_bytes)
+    assert native_manifest["kind"] == "F380_STRICT_NATIVE_6_3"
+    assert native_manifest["expected_image_sha256"] == image_sha
+    assert native_manifest["inputs_manifest_sha256"] == input_sha
+    assert native_manifest["body_exit_code"] == 0
+    assert native_manifest["successes"] == [f"{row[0]}/{row[1]}" for row in cases]
+    assert native_manifest["refusals"] == [f"{label}/reuse" for label, _ in refusals]
+    expected_native_files = {f"{label}-{option}-{phase}.docx" for label, option, *_ in cases for phase in ("saved", "reopened")}
+    assert set(native_manifest["outputs"]) == expected_native_files
+
+    # Installed package and native member must belong to the actual recorded
+    # wheel. These are artifact identities, never a semantic output oracle.
+    assert sys.version_info[:3] == (3, 12, 13)
+    assert pytest.__version__ == "9.1.1"
+    assert not os.environ.get("PYTHONPATH")
+    wheel_path = Path(os.environ["F380_WHEEL_PATH"]).resolve(strict=True)
+    wheel_bytes = wheel_path.read_bytes()
+    assert digest(wheel_bytes) == os.environ["F380_WHEEL_SHA256"]
+    dist = importlib.metadata.distribution("rdocx")
+    extension_path = Path(extension.__file__).resolve(strict=True)
+    assert extension_path.is_relative_to(Path(sys.prefix).resolve())
+    with zipfile.ZipFile(io.BytesIO(wheel_bytes)) as wheel:
+        extensions = [name for name in wheel.namelist() if name.startswith("rdocx/_rdocx") and any(name.endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)]
+        assert len(extensions) == 1
+        assert extension_path == Path(dist.locate_file(extensions[0])).resolve(strict=True)
+        assert digest(extension_path.read_bytes()) == digest(wheel.read(extensions[0])) == os.environ["F380_INSTALLED_EXTENSION_SHA256"]
+        assert Path(rdocx.__file__).resolve(strict=True) == Path(dist.locate_file("rdocx/__init__.py")).resolve(strict=True)
+        assert digest(Path(rdocx.__file__).read_bytes()) == digest(wheel.read("rdocx/__init__.py"))
+        metadata_name = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = wheel.read(metadata_name).decode()
+        assert f"Version: {dist.version}\n" in metadata
+        record = next(name for name in wheel.namelist() if name.endswith(".dist-info/RECORD"))
+        for name, recorded, length in csv.reader(io.StringIO(wheel.read(record).decode())):
+            if recorded:
+                algorithm, expected = recorded.split("=", 1)
+                assert algorithm == "sha256"
+                installed = Path(dist.locate_file(name)).read_bytes()
+                assert len(installed) == int(length)
+                assert base64.urlsafe_b64encode(hashlib.sha256(installed).digest()).rstrip(b"=").decode() == expected
+    print("F380 STRICT_PY_IDENTITY", json.dumps({"interpreter": sys.executable, "version": sys.version, "soabi": sysconfig.get_config_var("SOABI"), "distribution_version": dist.version, "extension": str(extension_path), "extension_sha256": digest(extension_path.read_bytes()), "wheel_sha256": digest(wheel_bytes)}, sort_keys=True))
+
+    def parts(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {"/" + name: archive.read(name) for name in archive.namelist()}
+
+    def read(name):
+        data = (fixtures / name).read_bytes()
+        assert digest(data) == inputs["fixtures"][name]["sha256"]
+        assert len(data) == inputs["fixtures"][name]["bytes"]
+        return data
+
+    def read_native(name):
+        data = (native / name).read_bytes()
+        assert digest(data) == native_manifest["outputs"][name]["sha256"]
+        assert len(data) == native_manifest["outputs"][name]["bytes"]
+        return data
+
+    def values(root, local, attr="val", ns=w):
+        return [node.attrib[f"{{{ns}}}{attr}"] for node in root.iter(f"{{{w}}}{local}") if f"{{{ns}}}{attr}" in node.attrib]
+
+    def relation(data, owner, identity, kind):
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        matches = [node for node in ET.fromstring(data[sidecar]) if node.tag == f"{{{pr}}}Relationship" and node.get("Id") == identity]
+        assert len(matches) == 1
+        edge = matches[0]
+        assert edge.get("Type") == f"{r}/{kind}"
+        assert edge.get("TargetMode") is None
+        return posixpath.normpath(posixpath.join(posixpath.dirname(owner), edge.get("Target")))
+
+    def canonical(node):
+        return (node.tag, tuple(sorted(node.attrib.items())), node.text, tuple(canonical(child) for child in node))
+
+    def defaults(data):
+        styles = ET.fromstring(data["/word/styles.xml"])
+        assert styles.find(f"{{{w}}}docDefaults") is None
+        main = ET.fromstring(data["/word/document.xml"])
+        assert values(main, "rFonts", "ascii") == []
+        assert values(main, "rFonts", "hAnsi") == []
+        assert values(main, "sz") == []
+
+    def graph(wire, original, label, option, footer, selected_styles, num_id, abstract_id):
+        data = parts(wire)
+        defaults(data)
+        main = ET.fromstring(data["/word/document.xml"])
+        kind = "footer" if footer else "header"
+        selected = [(node.get(f"{{{r}}}id"), relation(data, "/word/document.xml", node.get(f"{{{r}}}id"), kind)) for node in main.iter(f"{{{w}}}{kind}Reference")]
+        selected = [pair for pair in selected if pair[1] != "/word/excluded.xml"]
+        target = f"/word/{kind}1-merge-1.xml"
+        assert selected == [("rId0", target)]
+        assert values(main, "pStyle") == ["NormalMerge1"]
+        assert values(main, "hyperlink", "id", r) == ["rId1", "rIdSame"]
+        for identity, wanted, payload in (("rId1", "/word/f380-main-target-merge-1.xml", b"<target owner='F380-main'/>"), ("rIdSame", "/word/f380-main-target.xml", b"<target owner='F380-host-main'/>")):
+            assert relation(data, "/word/document.xml", identity, "hyperlink") == wanted
+            assert data[wanted] == payload
+        story = ET.fromstring(data[target])
+        assert (values(story, "pStyle"), values(story, "rStyle"), values(story, "tblStyle"), values(story, "numId")) == ([selected_styles[0]], [selected_styles[1]], [selected_styles[2]], [num_id])
+        assert values(story, "hyperlink", "id", r) == ["rIdSame"]
+        story_target = "/word/f380-story-target-merge-1.xml" if option == "rename" else "/word/f380-story-target.xml"
+        assert relation(data, target, "rIdSame", "hyperlink") == story_target
+        assert data[story_target] == b"<target owner='F380-story'/>"
+        assert b'<x:keep x:val="raw&amp;story"/>' in data[target]
+        assert data[f"/word/{kind}1.xml"] == original[f"/word/{kind}1.xml"]
+        assert data["/word/excluded.xml"] == original["/word/excluded.xml"]
+        styles = {node.get(f"{{{w}}}styleId"): node for node in ET.fromstring(data["/word/styles.xml"]) if node.tag == f"{{{w}}}style"}
+        old_styles = {node.get(f"{{{w}}}styleId"): node for node in ET.fromstring(original["/word/styles.xml"]) if node.tag == f"{{{w}}}style"}
+        assert all(canonical(styles[key]) == canonical(node) for key, node in old_styles.items())
+        assert styles["Normal"].get(f"{{{w}}}default") == "1"
+        assert styles["Normal"].find(f"{{{w}}}basedOn") is None
+        assert styles["NormalMerge1"].get(f"{{{w}}}default") in (None, "0", "false")
+        assert styles["NormalMerge1"].find(f"{{{w}}}basedOn") is None
+        p, char, table = (styles[name] for name in selected_styles)
+        assert p.find(f"{{{w}}}basedOn").get(f"{{{w}}}val") == "NormalMerge1"
+        if label in ("C-EQUIV", "C-RENAME"):
+            assert styles["Gp"].find(f"{{{w}}}basedOn").get(f"{{{w}}}val") == "Normal"
+        for style in (p, char, table):
+            assert style.get(f"{{{w}}}default") in (None, "0", "false")
+        bold = p.find(f"{{{w}}}rPr/{{{w}}}b")
+        assert bold is not None and bold.get(f"{{{w}}}val") in (None, "1", "true", "on")
+        assert p.find(f"{{{w}}}rPr/{{{w}}}color").get(f"{{{w}}}val") == "112233"
+        italic = char.find(f"{{{w}}}rPr/{{{w}}}i")
+        assert italic is not None and italic.get(f"{{{w}}}val") in (None, "1", "true", "on")
+        assert table.find(f"{{{w}}}rPr/{{{w}}}color").get(f"{{{w}}}val") == "445566"
+        numbering = ET.fromstring(data["/word/numbering.xml"])
+        old_numbering = ET.fromstring(original["/word/numbering.xml"])
+        for old in old_numbering:
+            if old.tag in (f"{{{w}}}num", f"{{{w}}}abstractNum"):
+                identity_key = f"{{{w}}}numId" if old.tag == f"{{{w}}}num" else f"{{{w}}}abstractNumId"
+                retained = [node for node in numbering if node.tag == old.tag and node.get(identity_key) == old.get(identity_key)]
+                assert len(retained) == 1 and canonical(retained[0]) == canonical(old)
+        nums = [node for node in numbering if node.tag == f"{{{w}}}num" and node.get(f"{{{w}}}numId") == num_id]
+        assert len(nums) == 1
+        assert nums[0].find(f"{{{w}}}abstractNumId").get(f"{{{w}}}val") == abstract_id
+        abstracts = [node for node in numbering if node.tag == f"{{{w}}}abstractNum" and node.get(f"{{{w}}}abstractNumId") == abstract_id]
+        assert len(abstracts) == 1
+        assert abstracts[0].find(f"{{{w}}}lvl/{{{w}}}lvlText").get(f"{{{w}}}val") == "H.%1"
+        assert nums[0].find(f"{{{w}}}lvlOverride/{{{w}}}startOverride").get(f"{{{w}}}val") == "3"
+        return {"selected": selected, "styles": selected_styles, "num": num_id, "abstract": abstract_id, "main_style": values(main, "pStyle"), "story_target": story_target, "owned_styles": tuple((name, canonical(styles[name])) for name in ("Normal", "NormalMerge1", *selected_styles)), "numbering": (canonical(nums[0]), canonical(abstracts[0]))}
+
+    def style_snapshot(document):
+        return tuple((style.style_id, style.name, style.based_on, style.style_type, style.is_default) for style in document.styles)
+
+    completed, refused = [], []
+    for label, option, footer, selected_styles, num_id, abstract_id in cases:
+        print(f"F380 STRICT_PY {label}/{option} BEGIN_SETUP")
+        host = rdocx.Document.from_bytes(read(f"{label}-host.docx"))
+        source = rdocx.Document.from_bytes(read(f"{label}-fragment.docx"))
+        before, source_before = host.to_bytes(), source.to_bytes()
+        original = parts(before)
+        defaults(original)
+        defaults(parts(source_before))
+        assert len(host.paragraphs) == 2 and len(source.paragraphs) == 1
+        held_host, held_source = host.paragraphs[0], source.paragraphs[0]
+        held_run, source_run = held_host.runs[0], held_source.runs[0]
+        old_text, old_run = held_host.text, held_run.text
+        source_text, source_run_text = held_source.text, source_run.text
+        held_styles = host.styles
+        styles_before = style_snapshot(host)
+        source_styles = style_snapshot(source)
+        old_numbering, source_numbering = held_host.numbering, held_source.numbering
+        assert host.insert_document(rdocx.Document(), at=0) is None
+        assert host.to_bytes() == before and held_host.text == old_text and held_run.text == old_run
+        for boolean in (False, True):
+            with pytest.raises(TypeError) as error:
+                host.insert_document(source, at=boolean)
+            assert str(error.value) == "at must be a physical body index, not bool"
+            assert host.to_bytes() == before and source.to_bytes() == source_before
+            assert held_host.text == old_text and held_run.text == old_run
+        print(f"F380 STRICT_PY {label}/{option} ADMITTED_BODY0_END_FALSE")
+        if option == "default":
+            result = host.insert_document(source, at=0)
+        else:
+            policy = rdocx.FragmentConflictPolicy.reuse_equivalent() if option == "reuse" else rdocx.FragmentConflictPolicy.rename_all()
+            result = host.insert_document(source, at=0, policy=policy)
+        assert result is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_host.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_run.text
+        assert source.to_bytes() == source_before
+        assert held_source.text == source_text and source_run.text == source_run_text
+        assert held_source.numbering == source_numbering and style_snapshot(source) == source_styles
+        assert tuple((style.style_id, style.name, style.based_on, style.style_type, style.is_default) for style in held_styles) == styles_before
+        assert len(host.paragraphs) == 3
+        assert host.paragraphs[0].text == source_text and host.paragraphs[0].runs[0].text == source_run_text
+        assert host.paragraphs[0].style == "NormalMerge1"
+        assert host.paragraphs[1].text == old_text and host.paragraphs[1].numbering == old_numbering
+        fresh = {style.style_id: style for style in host.styles}
+        assert fresh["Normal"].is_default and not fresh["NormalMerge1"].is_default
+        assert fresh[selected_styles[0]].based_on == "NormalMerge1"
+        path = output / f"{label}-{option}-python-saved.docx"
+        assert not path.exists()
+        assert host.save(path) is None
+        saved = path.read_bytes()
+        reopened = rdocx.Document.open(path)
+        reopened_wire = reopened.to_bytes()
+        second = output / f"{label}-{option}-python-reopened.docx"
+        with second.open("xb") as stream:
+            stream.write(reopened_wire)
+        for phase, wire in (("saved", saved), ("reopened", reopened_wire)):
+            actual_graph = graph(wire, original, label, option, footer, selected_styles, num_id, abstract_id)
+            native_graph = graph(read_native(f"{label}-{option}-{phase}.docx"), original, label, option, footer, selected_styles, num_id, abstract_id)
+            assert actual_graph == native_graph
+            assert host.paragraphs[0].style == reopened.paragraphs[0].style == "NormalMerge1"
+            assert reopened.paragraphs[0].text == source_text
+        assert source.to_bytes() == source_before and held_source.text == source_text
+        completed.append(f"{label}/{option}")
+        print(f"F380 STRICT_PY {label}/{option} COMPLETE independent_graph=true native_pair=true source_held=true")
+    for label, message in refusals:
+        print(f"F380 STRICT_PY {label}/reuse BEGIN_SETUP")
+        host = rdocx.Document.from_bytes(read(f"{label}-host.docx"))
+        source = rdocx.Document.from_bytes(read(f"{label}-fragment.docx"))
+        before, source_before = host.to_bytes(), source.to_bytes()
+        held_host, held_source = host.paragraphs[0], source.paragraphs[0]
+        held_run, source_run = held_host.runs[0], held_source.runs[0]
+        old_text, old_run = held_host.text, held_run.text
+        source_text, source_run_text = held_source.text, source_run.text
+        old_styles, old_numbering = style_snapshot(host), held_host.numbering
+        with pytest.raises(rdocx.RdocxError) as error:
+            host.insert_document(source, at=0, policy=rdocx.FragmentConflictPolicy.reuse_equivalent())
+        assert type(error.value) is rdocx.RdocxError and str(error.value) == message
+        assert host.to_bytes() == before and parts(host.to_bytes()) == parts(before)
+        assert source.to_bytes() == source_before and parts(source.to_bytes()) == parts(source_before)
+        assert held_host.text == host.paragraphs[0].text == old_text
+        assert held_run.text == old_run and held_host.numbering == old_numbering
+        assert style_snapshot(host) == old_styles
+        assert held_source.text == source_text and source_run.text == source_run_text
+        refused.append(f"{label}/reuse")
+        print(f"F380 STRICT_PY {label}/reuse EXACT_REFUSAL_COMPLETE receiver_held=true source_held=true")
+    assert completed == [f"{row[0]}/{row[1]}" for row in cases]
+    assert refused == [f"{label}/reuse" for label, _ in refusals]
+    ledger = {"kind": "F380_STRICT_INSTALLED_6_3", "expected_image_sha256": image_sha, "inputs_manifest_sha256": input_sha, "successes": completed, "refusals": refused, "wheel_sha256": digest(wheel_bytes), "extension_sha256": digest(extension_path.read_bytes())}
+    with (output / "STRICT-PYTHON-LEDGER.json").open("x") as stream:
+        json.dump(ledger, stream, sort_keys=True, indent=2)
+    print("F380 STRICT_PYTHON_COMPLETE success6 refusal3 image=25e03f65")
+
+
+def test_f380_internal_hyperlink_inventory_views_and_edits():
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    target_bytes = b"<target keep='exact&amp;opaque'/>"
+
+    def fixture(mode=None, shared=False, duplicate=False, kind=None, target=True):
+        seed = rdocx.Document()
+        seed.add_paragraph("sentinel")
+        link = '<w:hyperlink r:id="rIdInventory" w:anchor="destination"><w:r><w:t>here</w:t></w:r></w:hyperlink>'
+        xml = f'<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p><w:r><w:t>sentinel</w:t></w:r>{link}{link if shared else ""}</w:p></w:body></w:document>'.encode()
+        with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as archive:
+            parts = {name: archive.read(name) for name in archive.namelist()}
+        parts["word/document.xml"] = xml
+        rels = ET.fromstring(parts["word/_rels/document.xml.rels"])
+        attributes = {"Id": "rIdInventory", "Type": kind or f"{r}/hyperlink", "Target": "inventory-target.xml"}
+        if mode is not None:
+            attributes["TargetMode"] = mode
+        ET.SubElement(rels, f"{{{pr}}}Relationship", attributes)
+        if duplicate:
+            ET.SubElement(rels, f"{{{pr}}}Relationship", {"Id": "rIdInventory", "Type": f"{r}/hyperlink", "Target": "https://later/", "TargetMode": "External"})
+        parts["word/_rels/document.xml.rels"] = ET.tostring(rels)
+        if target:
+            parts["word/inventory-target.xml"] = target_bytes
+        result = io.BytesIO()
+        with zipfile.ZipFile(result, "w") as archive:
+            for name, data in parts.items():
+                archive.writestr(name, data)
+        return result.getvalue()
+
+    def saved_parts(document):
+        with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def content_types(parts):
+        namespace = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+        entries = ET.fromstring(parts["[Content_Types].xml"])
+        mapping = tuple(sorted((item.tag, tuple(sorted(item.attrib.items()))) for item in entries))
+        defaults = {item.get("Extension"): item.get("ContentType") for item in entries if item.tag == namespace + "Default"}
+        overrides = {item.get("PartName"): item.get("ContentType") for item in entries if item.tag == namespace + "Override"}
+        assert defaults["xml"] == "application/xml"
+        assert overrides.get("/word/inventory-target.xml", defaults["xml"]) == "application/xml"
+        return mapping
+
+    # Constructor, cached inventory, paragraph/run handles and both publication
+    # epochs must preserve the actual internal reference, not expose it as URL.
+    for mode in [None, "Internal"]:
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=before-fixture")
+        document = rdocx.Document.from_bytes(fixture(mode))
+        paragraph = document.paragraphs[0]
+        run = paragraph.runs[0]
+        before = saved_parts(document)
+        original_types = content_types(before)
+        held = document.hyperlinks[0]
+        assert (held.text, held.url, held.anchor, held.relationship_id) == ("here", None, "destination", "rIdInventory")
+        assert paragraph.text == "sentinelhere" and run.text == "sentinel"
+        assert saved_parts(document) == before
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert [(item.url, item.anchor, item.relationship_id) for item in reopened.hyperlinks] == [(None, "destination", "rIdInventory")]
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=before-setter")
+        document.set_hyperlink_url(held, "https://new/")
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=setter-ok")
+        assert (held.url, held.anchor, held.relationship_id) == (None, "destination", "rIdInventory")
+        fresh = document.hyperlinks[0]
+        assert fresh.url == "https://new/" and fresh.anchor is None
+        assert fresh.relationship_id != "rIdInventory"
+        assert paragraph.text == "sentinelhere" and run.text == "sentinel"
+        parts = saved_parts(document)
+        assert parts["word/inventory-target.xml"] == target_bytes
+        assert content_types(parts) == original_types
+        rels = ET.fromstring(parts["word/_rels/document.xml.rels"])
+        assert not any(item.get("Id") == "rIdInventory" for item in rels)
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert content_types(saved_parts(document)) == original_types
+        assert content_types(saved_parts(reopened)) == original_types
+        assert reopened.hyperlinks[0].url == "https://new/"
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=complete-saved-reopened-graph")
+
+    # Actual captured ordinal/owner disambiguates equal public fields. A
+    # reconstructed record cannot grant that authority by equal text or IDs.
+    document = rdocx.Document.from_bytes(fixture(shared=True))
+    held = document.hyperlinks
+    assert len(held) == 2 and held[0].text == held[1].text
+    reconstructed = rdocx.Hyperlink(story=held[0].story, index_path=held[0].index_path, text=held[0].text, url=held[0].url, anchor=held[0].anchor, relationship_id=held[0].relationship_id)
+    before = saved_parts(document)
+    original_types = content_types(before)
+    with pytest.raises(rdocx.RdocxError, match="re-fetch"):
+        document.set_hyperlink_url(reconstructed, "https://ambiguous/")
+    assert saved_parts(document) == before
+    print("F380_EDIT case=E1-shared-internal stage=before-setter")
+    document.set_hyperlink_url(held[0], "https://selected/")
+    print("F380_EDIT case=E1-shared-internal stage=setter-ok")
+    assert [(item.url, item.relationship_id) for item in document.hyperlinks] == [("https://selected/", document.hyperlinks[0].relationship_id), (None, "rIdInventory")]
+    assert held[0].url is None and held[1].url is None
+    assert saved_parts(document)["word/inventory-target.xml"] == target_bytes
+    assert content_types(saved_parts(document)) == original_types
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert content_types(saved_parts(document)) == original_types
+    assert content_types(saved_parts(reopened)) == original_types
+    print("F380_EDIT case=E1-shared-internal stage=complete-saved-reopened-graph")
+
+    print("F380_EDIT case=E2-shared-then-final-removal stage=before-fixture")
+    document = rdocx.Document.from_bytes(fixture(shared=True))
+    original_types = content_types(saved_parts(document))
+    held = document.hyperlinks
+    foreign = rdocx.Document.from_bytes(fixture(shared=True))
+    foreign_before = saved_parts(foreign)
+    with pytest.raises(ValueError, match="hyperlink belongs to a different document"):
+        foreign.set_hyperlink_url(held[0], "https://foreign/")
+    assert saved_parts(foreign) == foreign_before
+    print("F380_EDIT case=E2-shared-then-final-removal stage=before-first-remove")
+    document.remove_hyperlink(held[0])
+    print("F380_EDIT case=E2-shared-then-final-removal stage=first-remove-ok")
+    assert content_types(saved_parts(document)) == original_types
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert content_types(saved_parts(document)) == original_types
+    assert content_types(saved_parts(reopened)) == original_types
+    assert len(document.hyperlinks) == 1
+    assert document.hyperlinks[0].relationship_id == "rIdInventory"
+    assert any(item.get("Id") == "rIdInventory" for item in ET.fromstring(saved_parts(document)["word/_rels/document.xml.rels"]))
+    before = saved_parts(document)
+    with pytest.raises(rdocx.StaleElementError, match="Document.remove_hyperlink"):
+        document.set_hyperlink_url(held[0], "https://stale/")
+    assert saved_parts(document) == before
+    print("F380_EDIT case=E2-shared-then-final-removal stage=before-final-remove")
+    document.remove_hyperlink(document.hyperlinks[0])
+    print("F380_EDIT case=E2-shared-then-final-removal stage=final-remove-ok")
+    assert document.hyperlinks == ()
+    parts = saved_parts(document)
+    assert parts["word/inventory-target.xml"] == target_bytes
+    assert not any(item.get("Id") == "rIdInventory" for item in ET.fromstring(parts["word/_rels/document.xml.rels"]))
+    assert content_types(parts) == original_types
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert content_types(saved_parts(document)) == original_types
+    assert content_types(saved_parts(reopened)) == original_types
+    assert reopened.hyperlinks == ()
+    assert document.paragraphs[0].text == "sentinelherehere"
+    print("F380_EDIT case=E2-shared-then-final-removal stage=complete-saved-reopened-graph")
+
+    # D0: serialized duplicate IDs fail OPC admission before a Python document
+    # or hyperlink owner can exist. Native D0 separately tests its live injected
+    # duplicate graph after valid construction, without serializing it.
+    print("F380_EDIT case=D0-valid-first-duplicate stage=before-fixture")
+    duplicate_wire = fixture(duplicate=True)
+    import hashlib
+    before_input = hashlib.sha256(duplicate_wire).digest()
+    unrelated = rdocx.Document()
+    unrelated.add_paragraph("unrelated duplicate-admission sentinel")
+    held_paragraph = unrelated.paragraphs[0]
+    held_run = held_paragraph.runs[0]
+    before_receiver = saved_parts(unrelated)
+    print("F380_EDIT case=D0-valid-first-duplicate stage=before-constructor")
+    with pytest.raises(rdocx.PackageError, match="^OPC package error: invalid relationship XML$"):
+        rdocx.Document.from_bytes(duplicate_wire)
+    print("F380_EDIT case=D0-valid-first-duplicate stage=expected-package-error-observed")
+    assert hashlib.sha256(duplicate_wire).digest() == before_input
+    assert saved_parts(unrelated) == before_receiver
+    assert held_paragraph.text == "unrelated duplicate-admission sentinel"
+    assert held_run.text == "unrelated duplicate-admission sentinel"
+    assert unrelated.hyperlinks == ()
+    print("F380_EDIT case=D0-valid-first-duplicate stage=input-and-unrelated-receiver-preserved")
+    for mode, kind, target, cause in [
+        ("internal", None, True, "story relationship rIdInventory is not an external hyperlink"),
+        (None, "urn:wrong", True, "story relationship rIdInventory is not an external hyperlink"),
+        (None, None, False, "story relationship rIdInventory targets missing part /word/inventory-target.xml"),
+    ]:
+        with pytest.raises(rdocx.RdocxError, match=re.escape(cause)):
+            rdocx.Document.from_bytes(fixture(mode=mode, kind=kind, target=target))
+
+
+def test_f380_numbering_derivatives_and_level_run_styles_same_input(tmp_path):
+    """Seven fixed public General graphs, never inferred from Native outputs."""
+    import base64
+    import csv
+    import hashlib
+    import importlib.machinery
+    import importlib.metadata
+    import sys
+    import sysconfig
+    import json
+    import os
+    import posixpath
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+    import rdocx
+    import rdocx._rdocx as extension
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    roles = (
+        ("PAIR-NUM-H-canonical", False, "7", ""),
+        ("PAIR-NUM-H-leading-zero", False, "07", ""),
+        ("PAIR-NUM-F-canonical", True, "7", ""),
+        ("PAIR-NUM-F-leading-zero", True, "07", ""),
+        ("PAIR-RSTYLE-S-header", False, "7", "S"),
+        ("PAIR-RSTYLE-P-main", False, "7", "P"),
+        ("PAIR-RSTYLE-DELTA-note", False, "7", "DELTA"),
+    )
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    root = Path(os.environ["F380_NUMBERING_PAIR_DIR"]).resolve(strict=True)
+    manifest_wire = Path(os.environ["F380_NUMBERING_PAIR_MANIFEST"]).read_bytes()
+    assert digest(manifest_wire) == os.environ["F380_NUMBERING_PAIR_MANIFEST_SHA256"]
+    manifest = json.loads(manifest_wire)
+    assert manifest["kind"] == "F380_NUMBERING_DERIVATIVE_SAME_INPUT_7"
+    assert manifest["roles"] == [row[0] for row in roles]
+    assert manifest["native_body_exit"] == 0
+    assert manifest["native_completed"] == [row[0] for row in roles]
+    names = {f"{label}-{phase}.docx" for label, *_ in roles for phase in ("host", "donor", "saved", "reopened")}
+    assert set(manifest["files"]) == names
+
+    assert sys.version_info[:3] == (3, 12, 13)
+    assert pytest.__version__ == "9.1.1"
+    assert not os.environ.get("PYTHONPATH")
+    wheel_path = Path(os.environ["F380_WHEEL_PATH"]).resolve(strict=True)
+    wheel_bytes = wheel_path.read_bytes()
+    assert digest(wheel_bytes) == os.environ["F380_WHEEL_SHA256"]
+    dist = importlib.metadata.distribution("rdocx")
+    extension_path = Path(extension.__file__).resolve(strict=True)
+    assert extension_path.is_relative_to(Path(sys.prefix).resolve())
+    with zipfile.ZipFile(io.BytesIO(wheel_bytes)) as wheel:
+        extensions = [name for name in wheel.namelist() if name.startswith("rdocx/_rdocx") and any(name.endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)]
+        assert len(extensions) == 1
+        assert extension_path == Path(dist.locate_file(extensions[0])).resolve(strict=True)
+        assert digest(extension_path.read_bytes()) == digest(wheel.read(extensions[0])) == os.environ["F380_INSTALLED_EXTENSION_SHA256"]
+        assert Path(rdocx.__file__).resolve(strict=True) == Path(dist.locate_file("rdocx/__init__.py")).resolve(strict=True)
+        assert digest(Path(rdocx.__file__).read_bytes()) == digest(wheel.read("rdocx/__init__.py"))
+        metadata_name = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = wheel.read(metadata_name).decode()
+        assert f"Version: {dist.version}\n" in metadata
+        record = next(name for name in wheel.namelist() if name.endswith(".dist-info/RECORD"))
+        for name, recorded, length in csv.reader(io.StringIO(wheel.read(record).decode())):
+            if recorded:
+                algorithm, expected = recorded.split("=", 1)
+                assert algorithm == "sha256"
+                installed = Path(dist.locate_file(name)).read_bytes()
+                assert len(installed) == int(length)
+                assert base64.urlsafe_b64encode(hashlib.sha256(installed).digest()).rstrip(b"=").decode() == expected
+    print("F380 NUMBERING_PY_IDENTITY", json.dumps({"interpreter": sys.executable, "version": sys.version, "soabi": sysconfig.get_config_var("SOABI"), "distribution_version": dist.version, "extension": str(extension_path), "extension_sha256": digest(extension_path.read_bytes()), "wheel_sha256": digest(wheel_bytes)}, sort_keys=True))
+
+
+    def read(name):
+        wire = (root / name).read_bytes()
+        assert digest(wire) == manifest["files"][name]["sha256"]
+        assert len(wire) == manifest["files"][name]["bytes"]
+        return wire
+
+    def parts(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {"/" + name: archive.read(name) for name in archive.namelist()}
+
+    def values(node, local, attr="val", namespace=w):
+        return [item.attrib[f"{{{namespace}}}{attr}"] for item in node.iter(f"{{{w}}}{local}") if f"{{{namespace}}}{attr}" in item.attrib]
+
+    def canonical(node):
+        return node.tag, tuple(sorted(node.attrib.items())), node.text, tuple(canonical(child) for child in node)
+
+    def styles(data):
+        return {item.get(f"{{{w}}}styleId"): item for item in ET.fromstring(data["/word/styles.xml"]) if item.tag == f"{{{w}}}style"}
+
+    def relation(data, identity, kind):
+        matches = [item for item in ET.fromstring(data["/word/_rels/document.xml.rels"]) if item.tag == f"{{{pr}}}Relationship" and item.get("Id") == identity]
+        assert len(matches) == 1
+        item = matches[0]
+        assert item.get("Type") == f"{r}/{kind}" and item.get("TargetMode") in (None, "Internal")
+        return posixpath.normpath(posixpath.join("/word", item.get("Target")))
+
+    def linked_graph(wire, original, donor_parts, selected, footer, style_route):
+        data = parts(wire)
+        main = ET.fromstring(data["/word/document.xml"])
+        assert ET.fromstring(data["/word/styles.xml"]).find(f"{{{w}}}docDefaults") is None
+        assert values(main, "rFonts", "ascii") == values(main, "rFonts", "hAnsi") == values(main, "sz") == []
+        kind = "footer" if footer else "header"
+        owners = [relation(data, item.get(f"{{{r}}}id"), kind) for item in main.iter(f"{{{w}}}{kind}Reference")]
+        imported = [owner for owner in owners if owner not in (selected, "/word/excluded.xml")]
+        assert len(imported) == 1 and imported[0] == f"/word/{kind}1-merge-1.xml"
+        assert data[selected] == original[selected]
+        assert data["/word/excluded.xml"] == original["/word/excluded.xml"]
+        story = ET.fromstring(data[imported[0]])
+        assert values(story, "hyperlink", "id", r) == ["rIdSame"]
+        owner = imported[0]
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        edges = [item for item in ET.fromstring(data[sidecar]) if item.get("Id") == "rIdSame"]
+        assert len(edges) == 1 and edges[0].get("Type") == f"{r}/hyperlink"
+        assert edges[0].get("TargetMode") in (None, "Internal")
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(owner), edges[0].get("Target")))
+        assert target == "/word/f380-story-target.xml"
+        assert data[target] == b"<target owner='F380-story'/>"
+        assert data["/word/f380-main-target.xml"] == original["/word/f380-main-target.xml"]
+        assert b'<x:keep x:val="raw&amp;story"/>' in data[imported[0]]
+        if style_route == "DELTA":
+            refs = values(story, "footnoteReference", "id")
+            assert len(refs) == 1
+            notes = ET.fromstring(data[relation(data, next(item.get("Id") for item in ET.fromstring(data["/word/_rels/document.xml.rels"]) if item.get("Type") == f"{r}/footnotes"), "footnotes")])
+            normal = [note for note in notes if note.tag == f"{{{w}}}footnote" and note.get(f"{{{w}}}id") == refs[0] and note.get(f"{{{w}}}type") is None]
+            assert len(normal) == 1 and values(normal[0], "numId") == ["1"]
+            assert [item.text for item in normal[0].iter(f"{{{w}}}t")] == ["F380 delta numbering"]
+            assert len(list(normal[0].iter(f"{{{w}}}footnoteRef"))) == 1
+            # Q1462: selected normal2 is allocated3. This empty host owns no
+            # specials, and unselected donor specials are not imported owners.
+            assert refs == ["3"]
+            assert len(list(notes)) == 1
+            only = list(notes)[0]
+            assert only.tag == f"{{{w}}}footnote"
+            assert only.get(f"{{{w}}}id") == "3"
+            assert only.get(f"{{{w}}}type") is None
+            assert values(story, "numId") == []
+        else:
+            assert values(story, "numId") == ["1"]
+        numbering = ET.fromstring(data["/word/numbering.xml"])
+        nums = [item for item in numbering if item.tag == f"{{{w}}}num" and item.get(f"{{{w}}}numId") == "1"]
+        abstracts = [item for item in numbering if item.tag == f"{{{w}}}abstractNum" and item.get(f"{{{w}}}abstractNumId") == "0"]
+        assert len(nums) == len(abstracts) == 1
+        assert values(nums[0], "abstractNumId") == ["0"]
+        assert values(abstracts[0], "lvlText") == ["H.%1"]
+        assert values(nums[0], "startOverride") == ["3"]
+        actual_styles, old_styles = styles(data), styles(original)
+        assert all(canonical(actual_styles[key]) == canonical(value) for key, value in old_styles.items())
+        if style_route:
+            assert values(abstracts[0], "rStyle") == ["RMerge1"]
+            assert values(actual_styles["RMerge1"], "color") == ["FF0000"]
+            assert values(actual_styles["R"], "color") == ["0000FF"]
+            assert values(main, "rStyle") == ["R"]
+        return (tuple(imported), canonical(nums[0]), canonical(abstracts[0]), tuple(sorted((key, canonical(value)) for key, value in actual_styles.items())), canonical(story))
+
+    complete = []
+    for label, footer, raw_number, style_route in roles:
+        print(f"F380_PAIRED_NUMBERING_PY {label} stage=before-pinned-inputs")
+        host_wire, donor_wire = read(f"{label}-host.docx"), read(f"{label}-donor.docx")
+        original, donor_parts = parts(host_wire), parts(donor_wire)
+        selected = "/word/footer1.xml" if footer else "/word/header1.xml"
+        source_story = ET.fromstring(donor_parts[selected])
+        assert values(source_story, "numId") == ([] if style_route == "DELTA" else [raw_number])
+        source_numbers = ET.fromstring(donor_parts["/word/numbering.xml"])
+        assert [item.get(f"{{{w}}}numId") for item in source_numbers if item.tag == f"{{{w}}}num"] == ["7"]
+        assert values(source_numbers, "abstractNumId") == ["40"]
+        assert not list(ET.fromstring(original["/word/numbering.xml"]))
+        if style_route:
+            assert "RMerge1" not in styles(original)
+            assert values(styles(original)["R"], "color") == ["0000FF"]
+            assert values(styles(donor_parts)["R"], "color") == ["FF0000"]
+            assert values(source_numbers, "rStyle") == ["R"]
+        main_input = ET.fromstring(donor_parts["/word/document.xml"])
+        assert values(main_input, "numId") == (["7"] if style_route == "P" else [])
+        if style_route == "DELTA":
+            assert values(main_input, "footnoteReference", "id") == []
+            assert values(source_story, "footnoteReference", "id") == ["2"]
+        host, source = rdocx.Document.from_bytes(host_wire), rdocx.Document.from_bytes(donor_wire)
+        assert len(host.paragraphs) == 2 and len(source.paragraphs) == 1
+        held_host, held_source = host.paragraphs[0], source.paragraphs[0]
+        held_run, source_run = held_host.runs[0], held_source.runs[0]
+        host_text, source_text = held_host.text, held_source.text
+        host_run_text, source_run_text = held_run.text, source_run.text
+        source_before = source.to_bytes()
+        source_styles = tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in source.styles)
+        source_numbering = held_source.numbering
+        old_numbering = held_host.numbering
+        held_styles = host.styles
+        style_fields = lambda items: tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in items)
+        old_style_fields = style_fields(held_styles)
+        print(f"F380_PAIRED_NUMBERING_PY {label} stage=public-default-General-insert")
+        assert host.insert_document(source, at=0) is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_host.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_run.text
+        assert source.to_bytes() == source_before and held_source.text == source_text and source_run.text == source_run_text
+        assert held_source.numbering == source_numbering
+        assert tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in source.styles) == source_styles
+        assert style_fields(held_styles) == old_style_fields
+        assert len(host.paragraphs) == 3
+        assert host.paragraphs[0].text == source_text and host.paragraphs[1].text == host_text
+        assert host.paragraphs[1].runs[0].text == host_run_text
+        assert host.paragraphs[1].numbering == old_numbering
+        path = tmp_path / f"{label}-saved.docx"
+        assert not path.exists()
+        assert host.save(path) is None
+        reopened = rdocx.Document.open(path)
+        for phase, wire in (("saved", path.read_bytes()), ("reopened", reopened.to_bytes())):
+            actual = linked_graph(wire, original, donor_parts, selected, footer, style_route)
+            native = linked_graph(read(f"{label}-{phase}.docx"), original, donor_parts, selected, footer, style_route)
+            assert actual == native
+            assert reopened.paragraphs[0].text == source_text and reopened.paragraphs[1].text == host_text
+        assert source.to_bytes() == source_before and held_source.text == source_text
+        complete.append(label)
+        print(f"F380_PAIRED_NUMBERING_PY {label} stage=complete-two-epochs-donor-held")
+    assert complete == [row[0] for row in roles]
+    print("F380_PAIRED_NUMBERING_PY_COMPLETE seven=7 fixed_graphs=14")
+
+
+def test_f380_old_prefix_numeric_note_comment_owners_same_input(tmp_path):
+    import base64
+    import csv
+    import hashlib
+    import importlib.machinery
+    import importlib.metadata
+    import sys
+    import sysconfig
+    import json
+    import os
+    import posixpath
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+    import rdocx
+    import rdocx._rdocx as extension
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    roles = [(f"OLDP-{owner}-{'identity' if identity else 'rename'}-{raw}", owner, raw, identity, False) for owner in ("footnote", "endnote", "comment") for raw in ("7", "07") for identity in (False, True)]
+    roles += [(f"OLDP-comment-extended-{'identity' if identity else 'rename'}-07", "comment", "07", identity, True) for identity in (False, True)]
+    digest = lambda wire: hashlib.sha256(wire).hexdigest()
+    root = Path(os.environ["F380_OLDP_NUMBERING_DIR"]).resolve(strict=True)
+    manifest_wire = Path(os.environ["F380_OLDP_NUMBERING_MANIFEST"]).read_bytes()
+    assert digest(manifest_wire) == os.environ["F380_OLDP_NUMBERING_MANIFEST_SHA256"]
+    manifest = json.loads(manifest_wire)
+    assert manifest["kind"] == "F380_OLDP_NUMBERING_SAME_INPUT_14"
+    assert manifest["native_body_exit"] == 0
+    assert manifest["completed"] == [row[0] for row in roles]
+    assert set(manifest["files"]) == {f"{label}-{phase}.docx" for label, *_ in roles for phase in ("host", "donor", "saved", "reopened")}
+
+    assert sys.version_info[:3] == (3, 12, 13)
+    assert pytest.__version__ == "9.1.1"
+    assert not os.environ.get("PYTHONPATH")
+    wheel_path = Path(os.environ["F380_WHEEL_PATH"]).resolve(strict=True)
+    wheel_bytes = wheel_path.read_bytes()
+    assert digest(wheel_bytes) == os.environ["F380_WHEEL_SHA256"]
+    dist = importlib.metadata.distribution("rdocx")
+    extension_path = Path(extension.__file__).resolve(strict=True)
+    assert extension_path.is_relative_to(Path(sys.prefix).resolve())
+    with zipfile.ZipFile(io.BytesIO(wheel_bytes)) as wheel:
+        extensions = [name for name in wheel.namelist() if name.startswith("rdocx/_rdocx") and any(name.endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)]
+        assert len(extensions) == 1
+        assert extension_path == Path(dist.locate_file(extensions[0])).resolve(strict=True)
+        assert digest(extension_path.read_bytes()) == digest(wheel.read(extensions[0])) == os.environ["F380_INSTALLED_EXTENSION_SHA256"]
+        assert Path(rdocx.__file__).resolve(strict=True) == Path(dist.locate_file("rdocx/__init__.py")).resolve(strict=True)
+        assert digest(Path(rdocx.__file__).read_bytes()) == digest(wheel.read("rdocx/__init__.py"))
+        metadata_name = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = wheel.read(metadata_name).decode()
+        assert f"Version: {dist.version}\n" in metadata
+        record = next(name for name in wheel.namelist() if name.endswith(".dist-info/RECORD"))
+        for name, recorded, length in csv.reader(io.StringIO(wheel.read(record).decode())):
+            if recorded:
+                algorithm, expected = recorded.split("=", 1)
+                assert algorithm == "sha256"
+                installed = Path(dist.locate_file(name)).read_bytes()
+                assert len(installed) == int(length)
+                assert base64.urlsafe_b64encode(hashlib.sha256(installed).digest()).rstrip(b"=").decode() == expected
+    print("F380 OLDP_PY_IDENTITY", json.dumps({"interpreter": sys.executable, "version": sys.version, "soabi": sysconfig.get_config_var("SOABI"), "distribution_version": dist.version, "extension": str(extension_path), "extension_sha256": digest(extension_path.read_bytes()), "wheel_sha256": digest(wheel_bytes)}, sort_keys=True))
+
+
+    def read(name):
+        wire = (root / name).read_bytes()
+        assert digest(wire) == manifest["files"][name]["sha256"]
+        assert len(wire) == manifest["files"][name]["bytes"]
+        return wire
+
+    def parts(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {"/" + name: archive.read(name) for name in archive.namelist()}
+
+    def values(xml, local, attr="val"):
+        node = ET.fromstring(xml) if isinstance(xml, bytes) else xml
+        return [item.get(f"{{{w}}}{attr}") for item in node.iter(f"{{{w}}}{local}") if f"{{{w}}}{attr}" in item.attrib]
+
+    def canonical(node):
+        return node.tag, tuple(sorted(node.attrib.items())), node.text, tuple(canonical(child) for child in node)
+
+    def graph(wire, original, owner, raw, identity, extended):
+        data = parts(wire)
+        main = ET.fromstring(data["/word/document.xml"])
+        ids = values(main, f"{owner}Reference", "id")
+        assert len(ids) == 1
+        kind = "comments" if owner == "comment" else f"{owner}s"
+        edges = [item for item in ET.fromstring(data["/word/_rels/document.xml.rels"]) if item.tag == f"{{{pr}}}Relationship" and item.get("Type") == f"{r}/{kind}"]
+        assert len(edges) == 1 and edges[0].get("TargetMode") in (None, "Internal")
+        target = posixpath.normpath(posixpath.join("/word", edges[0].get("Target")))
+        payload = data[target]
+        definitions = ET.fromstring(payload)
+        matches = [item for item in definitions if item.tag == f"{{{w}}}{owner}" and item.get(f"{{{w}}}id") == ids[0]]
+        assert len(matches) == 1 and matches[0].get(f"{{{w}}}type") is None
+        number, abstract = ("7", "40") if identity else ("1", "0")
+        scanner_before = "7" if owner == "comment" and not extended else raw
+        expected_raw = scanner_before if identity else "1"
+        assert values(matches[0], "numId") == [expected_raw]
+        declaration = ' xmlns:np="urn:F380:retained-producer"' if extended else ""
+        assert f'<w:numId w:val="{expected_raw}"{declaration}/>'.encode() in payload
+        assert [item.text for item in matches[0].iter(f"{{{w}}}t")] == ["F380 oldP owner payload"]
+        assert b'raw&amp;owner' in payload and b'<x:numId x:val="07"/>' in payload
+        if owner != "comment":
+            assert len(list(definitions)) == 3
+            for special, kind, marker in (("-1", "separator", "separator"), ("0", "continuationSeparator", "continuationSeparator")):
+                items = [item for item in definitions if item.get(f"{{{w}}}id") == special]
+                assert len(items) == 1 and items[0].get(f"{{{w}}}type") == kind
+                assert len(list(items[0].iter(f"{{{w}}}{marker}"))) == 1
+            old_definition_root = ET.fromstring(original[f"/word/{owner}s.xml"])
+            assert len(list(old_definition_root)) == 2
+            assert all(item.get(f"{{{w}}}type") in ("separator", "continuationSeparator") for item in old_definition_root)
+            for special in old_definition_root:
+                assert any(canonical(item) == canonical(special) for item in definitions)
+            for kind in ("separator", "continuationSeparator"):
+                marker = "old-separator" if kind == "separator" else "old-continuation"
+                retained = f'<w:{owner} w:type="{kind}" w:id="{-1 if kind == "separator" else 0}"><w:p><w:r><w:{kind}/></w:r><x:keep x:val="{marker}"/></w:p></w:{owner}>'.encode()
+                assert retained in original[f"/word/{owner}s.xml"] and retained in payload
+        else:
+            assert len(list(definitions)) == 1
+        numbering = ET.fromstring(data["/word/numbering.xml"])
+        nums = [item for item in numbering if item.tag == f"{{{w}}}num" and item.get(f"{{{w}}}numId") == number]
+        abstracts = [item for item in numbering if item.tag == f"{{{w}}}abstractNum" and item.get(f"{{{w}}}abstractNumId") == abstract]
+        assert len(nums) == len(abstracts) == 1 and values(nums[0], "abstractNumId") == [abstract]
+        assert values(abstracts[0], "lvlText") == ["H.%1"]
+        assert values(nums[0], "startOverride") == ["3"]
+        assert values(main, "numId") == (["7"] if identity else [])
+        assert data["/word/header1.xml"] == original["/word/header1.xml"]
+        assert data["/word/excluded.xml"] == original["/word/excluded.xml"]
+        old_numbers = ET.fromstring(original["/word/numbering.xml"])
+        for item in old_numbers:
+            assert any(canonical(candidate) == canonical(item) for candidate in numbering)
+        old_styles = ET.fromstring(original["/word/styles.xml"])
+        all_styles = ET.fromstring(data["/word/styles.xml"])
+        for item in old_styles:
+            assert any(canonical(candidate) == canonical(item) for candidate in all_styles)
+        return canonical(main), canonical(definitions), canonical(numbering), canonical(all_styles), target
+
+    def style_snapshot(items):
+        return tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in items)
+
+    complete = []
+    for label, owner, raw, identity, extended in roles:
+        print(f"F380_OLDP_PY {label} stage=before-frozen-inputs")
+        host_wire, donor_wire = read(f"{label}-host.docx"), read(f"{label}-donor.docx")
+        original, donor_parts = parts(host_wire), parts(donor_wire)
+        assert values(donor_parts["/word/document.xml"], f"{owner}Reference", "id") == (["0"] if owner == "comment" else ["2"])
+        assert values(donor_parts[f"/word/{'comments' if owner == 'comment' else owner + 's'}.xml"], "numId") == [raw]
+        assert values(donor_parts["/word/header1.xml"], "numId") == []
+        if extended:
+            source_owner = donor_parts["/word/comments.xml"]
+            assert b'<w:numId w:val="07" xmlns:np="urn:F380:retained-producer"/>' in source_owner
+
+        host, donor = rdocx.Document.from_bytes(host_wire), rdocx.Document.from_bytes(donor_wire)
+        assert len(host.paragraphs) == 2 and len(donor.paragraphs) == 1
+        held_host, held_tail, held_donor = host.paragraphs[0], host.paragraphs[1], donor.paragraphs[0]
+        held_run = held_host.runs[0]
+        old_text, tail_text, old_run_text = held_host.text, held_tail.text, held_run.text
+        donor_text = held_donor.text
+        donor_before = donor.to_bytes()
+        old_numbering, donor_numbering = held_host.numbering, held_donor.numbering
+        held_styles = host.styles
+        old_styles, donor_styles = style_snapshot(held_styles), style_snapshot(donor.styles)
+        print(f"F380_OLDP_PY {label} stage=public-General-import")
+        if identity:
+            assert host.insert_document(donor, at=0, policy=rdocx.FragmentConflictPolicy.reuse_equivalent()) is None
+        else:
+            assert host.insert_document(donor, at=0) is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_host.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_run.text
+        assert style_snapshot(held_styles) == old_styles
+        assert donor.to_bytes() == donor_before and held_donor.text == donor_text
+        assert held_donor.numbering == donor_numbering and style_snapshot(donor.styles) == donor_styles
+        assert len(host.paragraphs) == 3
+        assert host.paragraphs[0].text == donor_text
+        assert host.paragraphs[1].text == old_text and host.paragraphs[2].text == tail_text
+        assert host.paragraphs[1].runs[0].text == old_run_text and host.paragraphs[1].numbering == old_numbering
+        path = tmp_path / f"{label}-saved.docx"
+        assert not path.exists() and host.save(path) is None
+        reopened = rdocx.Document.open(path)
+        for phase, wire in (("saved", path.read_bytes()), ("reopened", reopened.to_bytes())):
+            actual = graph(wire, original, owner, raw, identity, extended)
+            native = graph(read(f"{label}-{phase}.docx"), original, owner, raw, identity, extended)
+            assert actual == native
+            assert reopened.paragraphs[1].text == old_text and reopened.paragraphs[2].text == tail_text
+            print(f"F380_OLDP_PY {label} phase={phase} complete-fixed-graph")
+        assert donor.to_bytes() == donor_before and held_donor.text == donor_text
+        complete.append(label)
+    assert complete == [row[0] for row in roles]
+    print("F380_OLDP_PY_COMPLETE fourteen=14 fixed_graphs=28")

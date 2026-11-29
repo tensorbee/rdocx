@@ -602,18 +602,23 @@ impl<'a> TemplateWordLineage<'a> {
         name: &str,
         bytes: &std::sync::Arc<Vec<u8>>,
     ) -> Result<Option<rdocx_oxml::document::ScopedWordSource>> {
-        let Some((name, frozen)) = self
-            .original_parts
-            .iter()
-            .find(|(part, original)| *part == name && std::sync::Arc::ptr_eq(original, bytes))
-        else {
+        let Some((name, frozen)) = self.original_parts.iter().find(|(part, original)| {
+            #[cfg(test)]
+            crate::field::note_f380_suffix_work(|work| work.original_part_checks += 1);
+            part.eq_ignore_ascii_case(name) && std::sync::Arc::ptr_eq(original, bytes)
+        }) else {
             return Ok(None);
         };
-        Ok(Some(operation.source_part(
-            name,
-            0..frozen.len(),
-            &Default::default(),
-        )?))
+        #[cfg(test)]
+        crate::field::note_f380_suffix_work(|work| {
+            work.original_source_names.push((*name).to_owned())
+        });
+        let source = operation.source_part(name, 0..frozen.len(), &Default::default())?;
+        #[cfg(test)]
+        crate::field::note_f380_suffix_work(|work| {
+            work.original_source_completed.push((*name).to_owned())
+        });
+        Ok(Some(source))
     }
 
     pub(crate) fn initial_main_part(&self) -> Option<(&'a str, usize)> {
@@ -7719,4 +7724,1435 @@ fn replay_actual_namespace_parser_failure_keeps_first_error_and_caller() {
         corresponding[0], corresponding[1],
         "observer disabled/enabled retain exact first Result, original callback and caller state"
     );
+}
+
+#[cfg(test)]
+#[test]
+fn f380_projected_header_factory_keeps_actual_arcs_and_resolved_wires() {
+    use crate::StyleBuilder;
+    use crate::document::DocumentFragment;
+    use crate::field::F380_SUFFIX_OBSERVATIONS;
+    use oxml_opc::OpcPackage;
+    use oxml_opc::relationship::rel_types;
+    use rdocx_oxml::namespace::{R_NS, W_NS};
+    use rdocx_oxml::revision::RevisionContent;
+
+    for (mode, mixed) in [
+        ("prior", false),
+        ("prior", true),
+        ("current", true),
+        ("nonmain", true),
+    ] {
+        println!("F380 S-SOME FACTORY {mode} mixed={mixed} BEGIN_SETUP");
+        let mut seed = Document::new();
+        seed.add_style(StyleBuilder::paragraph("HeaderOnly", "HeaderOnly"))
+            .unwrap();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let prior = |id: &str| {
+            format!(
+                r#"<w:sectPr><w:sectPrChange w:id="41" w:author="F380"><w:sectPr><w:headerReference w:type="default" r:id="{id}"/></w:sectPr></w:sectPrChange></w:sectPr>"#
+            )
+        };
+        let selected_section = if mode == "current" {
+            r#"<w:sectPr><w:headerReference w:type="default" r:id="rPrior"/><w:headerReference w:type="even" r:id="rAlias"/></w:sectPr>"#.to_owned()
+        } else {
+            prior("rPrior").replacen(
+                "</w:sectPr></w:sectPrChange>",
+                r#"<w:headerReference w:type="even" r:id="rAlias"/></w:sectPr></w:sectPrChange>"#,
+                1,
+            )
+        };
+        let body = format!(
+            r#"<w:p><w:pPr>{selected_section}</w:pPr><w:r><w:t>F380 selected paragraph</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rActive"/></w:sectPr></w:pPr><w:r><w:t>F380 active old user</w:t></w:r></w:p><w:p><w:pPr>{}</w:pPr><w:r><w:t>F380 unselected prior</w:t></w:r></w:p>{}"#,
+            prior("rUnselectedBad"),
+            prior("rFinalBad")
+        );
+        package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body>{body}</w:body></w:document>"#).into_bytes());
+        let stored = if mixed {
+            "/word/Header2.XML"
+        } else {
+            "/word/header2.xml"
+        };
+        assert!(package.get_part_shared(stored).is_none());
+        package.set_part(stored, format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:pPr><w:pStyle w:val="HeaderOnly"/></w:pPr><w:r><w:t>F380 selected H2</w:t></w:r></w:p></w:hdr>"#).into_bytes());
+        let active_section = if mode == "nonmain" {
+            prior("rPrior")
+        } else {
+            String::new()
+        };
+        package.set_part("/word/header1.xml", format!(r#"<w:hdr xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:p><w:pPr>{active_section}</w:pPr><w:r><w:t>F380 active H1</w:t></w:r></w:p></w:hdr>"#).into_bytes());
+        for part in [
+            stored,
+            "/word/header1.xml",
+            "/word/header3.xml",
+            "/word/header4.xml",
+            "/word/header5.xml",
+        ] {
+            package.content_types.add_override(
+                part,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            );
+        }
+        for part in [
+            "/word/header3.xml",
+            "/word/header4.xml",
+            "/word/header5.xml",
+        ] {
+            package.set_part(
+                part,
+                format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p></w:hdr>"#).into_bytes(),
+            );
+        }
+        let main = package.get_or_create_part_rels("/word/document.xml");
+        main.add_with_id("rActive", rel_types::HEADER, "header1.xml");
+        main.add_with_id(
+            "rPrior",
+            rel_types::HEADER,
+            if mode == "nonmain" {
+                "header5.xml"
+            } else {
+                "header2.xml"
+            },
+        );
+        main.add_with_id(
+            "rAlias",
+            rel_types::HEADER,
+            if mode == "nonmain" {
+                "HEADER5.XML"
+            } else {
+                "HEADER2.XML"
+            },
+        );
+        main.add_with_id("rUnselectedBad", rel_types::HEADER, "header4.xml");
+        main.add_with_id("rFinalBad", rel_types::HEADER, "header3.xml");
+        if mode == "nonmain" {
+            package
+                .get_or_create_part_rels("/word/header1.xml")
+                .add_with_id("rPrior", rel_types::HEADER, "header2.xml");
+        }
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut cursor).unwrap();
+        let frozen = cursor.into_inner();
+        let zip = zip::ZipArchive::new(std::io::Cursor::new(&frozen)).unwrap();
+        let members = zip
+            .file_names()
+            .map(|name| name.map(|name| name.into_owned()))
+            .collect::<std::result::Result<Vec<String>, _>>()
+            .expect("every actual ZIP member name must decode");
+        assert!(
+            members
+                .iter()
+                .any(|name| name == stored.trim_start_matches('/'))
+        );
+        assert_eq!(
+            members
+                .iter()
+                .filter(|member| member.eq_ignore_ascii_case("word/header2.xml"))
+                .count(),
+            1
+        );
+        let document = Document::from_bytes(&frozen).expect(
+            "ordinary package must admit the prepared prior shape before Source qualification",
+        );
+        if mode != "current" {
+            let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
+                document.document.body.content[0].as_ref()
+            else {
+                panic!("actual paragraph required");
+            };
+            let change = paragraph
+                .properties
+                .as_ref()
+                .unwrap()
+                .sect_pr
+                .as_ref()
+                .unwrap()
+                .change
+                .as_ref()
+                .expect("genuine admitted typed section change");
+            assert!(
+                matches!(change.content(), RevisionContent::PriorSectionProperties(properties) if properties.header_refs.len() == 2)
+            );
+        }
+        let data = Value::Null;
+        let records = document.template_word_record_inputs();
+        let mut current_paragraphs = Vec::new();
+        crate::document::visit_body_paragraphs(
+            &document.document.body.content,
+            false,
+            &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            },
+        );
+        for note in &document.footnotes.footnotes {
+            for paragraph in &note.paragraphs {
+                crate::document::visit_paragraph(paragraph, false, &mut |paragraph| {
+                    current_paragraphs.push(paragraph);
+                });
+            }
+        }
+        if let Some(glossary) = &document.glossary {
+            for part in &glossary.doc_parts {
+                crate::document::visit_body_paragraphs(
+                    &part.body.content,
+                    false,
+                    &mut |paragraph| {
+                        current_paragraphs.push(paragraph);
+                    },
+                );
+            }
+        }
+        if let Some(comments) = &document.comments {
+            for comment in &comments.comments {
+                current_paragraphs.extend(comment.paragraphs.iter());
+            }
+        }
+        let mut current_bodies = vec![&document.document.body];
+        let mut current_word_sources = Vec::new();
+        if let Some(glossary) = &document.glossary {
+            current_word_sources.push(glossary.retained_xml());
+            for part in &glossary.doc_parts {
+                current_bodies.push(&part.body);
+                current_word_sources.push(part.retained_xml());
+            }
+        }
+        if let Some(comments) = &document.comments {
+            current_word_sources.extend(comments.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+            for comment in &comments.comments {
+                current_word_sources
+                    .extend(comment.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+            }
+        }
+        current_word_sources.extend(records.records());
+        let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+            document
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            current_paragraphs,
+            current_bodies,
+            Vec::new(),
+            Vec::new(),
+            current_word_sources,
+            &data,
+        )
+        .unwrap();
+        let (mut working, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
+        lineage.records = Some(&records);
+        let sources = crate::document::TemplateMainSources::default();
+        let mut evaluation = TemplateEvaluation {
+            data: &data,
+            operation,
+            lineage,
+            sources,
+            versioned: true,
+            occurrence: 0,
+            callback_locations: None,
+            identity_state: None,
+            formatter: None,
+        };
+        let originals = working
+            .template_programs_scoped(
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )
+            .unwrap();
+        working
+            .prepare_staged_template_package(
+                &mut evaluation.operation,
+                &mut evaluation.lineage,
+                &mut evaluation.sources,
+            )
+            .unwrap();
+        let mut programs = working
+            .template_programs_scoped(
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )
+            .unwrap();
+        assert_eq!(
+            originals.len(),
+            programs.len(),
+            "actual normalized root correspondence"
+        );
+        for (original, current) in originals.iter().zip(&mut programs) {
+            retain_original_template_locations(original, current).unwrap();
+        }
+        let program = programs
+            .iter()
+            .find(|program| {
+                if mode == "nonmain" {
+                    program.part.eq_ignore_ascii_case("/word/header1.xml")
+                } else {
+                    program.story.kind() == crate::StoryKind::Body
+                }
+            })
+            .expect("actual existing program source");
+        let item = program.items.first().expect("actual selected item");
+        let selected = evaluation
+            .operation
+            .compose_sources(&[(
+                Some(
+                    program
+                        .source
+                        .as_ref()
+                        .expect("actual program Source")
+                        .as_ref(),
+                ),
+                item.range.start - program.ranges[0].start
+                    ..item.range.end - program.ranges[0].start,
+                &[],
+            )])
+            .unwrap();
+        let selected = evaluation
+            .operation
+            .close_source_namespaces(selected, &item.scope)
+            .unwrap();
+        let input_arc = Arc::clone(
+            working
+                .package
+                .get_part_shared("/word/header2.xml")
+                .unwrap(),
+        );
+        if mode != "current" {
+            assert!(
+                Arc::ptr_eq(
+                    &input_arc,
+                    document.package.get_part_shared(stored).unwrap()
+                ),
+                "projection ingress uses the actual preserved prepared candidate Arc"
+            );
+        }
+        F380_SUFFIX_OBSERVATIONS
+            .with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+        let (fragment, input) = DocumentFragment::from_part_source(
+            &mut working,
+            &program.part,
+            selected,
+            &mut evaluation,
+        )
+        .expect("actual Some factory admission");
+        assert!(!fragment.contains_section_properties());
+        let target_arc = Arc::clone(
+            working
+                .package
+                .get_part_shared("/word/header2.xml")
+                .unwrap(),
+        );
+        if mode != "current" {
+            assert!(
+                Arc::ptr_eq(&target_arc, &input_arc),
+                "the newly selected cold dependency keeps its actual frozen Arc through factory preparation/projection"
+            );
+        }
+
+        let observation = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+        assert_eq!(observation.len(), 1);
+        let work = &observation[0];
+        assert_eq!(work.phase, "factory");
+        assert!(
+            work.factory_body_bytes > 0
+                && work.relationship_scan_bytes > 0
+                && work.factory_id_bytes > 0
+        );
+        assert!(
+            work.factory_completed
+                .iter()
+                .any(|part| part.eq_ignore_ascii_case("/word/header2.xml"))
+        );
+        for excluded in [
+            "/word/header3.xml",
+            "/word/header4.xml",
+            "/word/header5.xml",
+        ] {
+            assert!(
+                !work
+                    .factory_acquisitions
+                    .iter()
+                    .any(|part| part.eq_ignore_ascii_case(excluded)),
+                "unselected/final/old nonmain-ID targets are not newly acquired"
+            );
+        }
+        let wire = input
+            .related
+            .get("/word/header2.xml")
+            .expect("actual resolved-spelling wire entry");
+        if mode != "nonmain" {
+            assert!(Arc::ptr_eq(
+                wire,
+                input
+                    .related
+                    .get("/word/HEADER2.XML")
+                    .expect("second actual resolved alias wire entry")
+            ));
+        }
+        assert_eq!(wire.as_bytes(), target_arc.as_slice());
+        assert!(
+            evaluation
+                .sources
+                .related_source("/word/HEADER2.XML", &target_arc)
+                .is_some()
+        );
+        if mode == "prior" {
+            assert_eq!(
+                work.original_source_names
+                    .iter()
+                    .filter(|part| part.eq_ignore_ascii_case(stored))
+                    .map(String::as_str)
+                    .collect::<Vec<_>>(),
+                [stored],
+                "cold alias acquisition mints with the actual frozen stored key exactly once"
+            );
+        }
+        let parsed = evaluation
+            .operation
+            .source_document(&input.main)
+            .expect("real scoped main reader consumes projected factory output");
+        let rdocx_oxml::document::BodyContent::Paragraph(p) = parsed.body.content[0].as_ref()
+        else {
+            panic!("projected paragraph required");
+        };
+        let section = p.properties.as_ref().unwrap().sect_pr.as_ref().unwrap();
+        let refs = if let Some(change) = &section.change {
+            let RevisionContent::PriorSectionProperties(properties) = change.content() else {
+                panic!("typed prior result required");
+            };
+            &properties.header_refs
+        } else {
+            &section.header_refs
+        };
+        assert!(!refs.is_empty());
+        if mode == "nonmain" {
+            assert_ne!(
+                refs[0].rel_id, "rPrior",
+                "real projection remaps the conflicting nonmain source ID"
+            );
+        } else {
+            assert_eq!(refs[0].rel_id, "rPrior");
+        }
+        let foreign = Arc::new(target_arc.as_ref().clone());
+        assert!(!Arc::ptr_eq(&foreign, &target_arc));
+        for alias in ["/word/header2.xml", "/word/HEADER2.XML"] {
+            assert!(
+                evaluation
+                    .lineage
+                    .original_part_source(&mut evaluation.operation, alias, &foreign)
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(evaluation.sources.related_source(alias, &foreign).is_none());
+        }
+        for wrong_identity in ["/word/header1.xml", "/word/never-an-original.xml"] {
+            assert!(
+                evaluation
+                    .lineage
+                    .original_part_source(
+                        &mut evaluation.operation,
+                        wrong_identity,
+                        document.package.get_part_shared(stored).unwrap()
+                    )
+                    .unwrap()
+                    .is_none(),
+                "a genuine frozen Arc cannot acquire Source under an unrelated identity"
+            );
+        }
+        {
+            let mut writer = crate::document::TemplateMainWriter {
+                operation: &mut evaluation.operation,
+                lineage: &evaluation.lineage,
+                sources: &mut evaluation.sources,
+            };
+            assert!(
+                writer
+                    .take_related_source("/word/HEADER2.XML", &foreign)
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        assert!(
+            evaluation
+                .sources
+                .related_source("/word/header2.xml", &target_arc)
+                .is_none(),
+            "mismatching current Arc invalidates the old cache entry"
+        );
+        println!(
+            "F380 S-SOME FACTORY {mode} mixed={mixed} actual_scoped_main_read=true actual_wire=true foreign_equal_arc_refused=true work={work:?}"
+        );
+        drop(evaluation);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
+    use crate::StyleBuilder;
+    use crate::document::TemplateFragmentSelection;
+    use crate::field::{F378_IMPORT_OBSERVATIONS, F380_SUFFIX_OBSERVATIONS};
+    use oxml_opc::{OpcPackage, relationship::rel_types};
+    use rdocx_oxml::namespace::{R_NS, W_NS};
+    fn values(xml: &[u8], tag: &[u8], namespace: &str, attribute: &[u8]) -> Vec<String> {
+        use quick_xml::{
+            XmlVersion,
+            name::{Namespace, ResolveResult},
+            reader::NsReader,
+        };
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut output = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buffer).unwrap() {
+                Event::Start(node) | Event::Empty(node)
+                    if node.local_name().as_ref() == tag
+                        && matches!(reader.resolver().resolve_element(node.name()).0, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()) =>
+                {
+                    for value in node.attributes() {
+                        let value = value.unwrap();
+                        if value.key.local_name().as_ref() == attribute
+                            && matches!(reader.resolver().resolve_attribute(value.key).0, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes())
+                        {
+                            output.push(
+                                value
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned(),
+                            );
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        output
+    }
+    let mut seed = Document::new();
+    seed.add_style(StyleBuilder::paragraph("HeaderOnly", "HeaderOnly"))
+        .unwrap();
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let prior = |revision: u32, id: &str| {
+        format!(
+            r#"<w:sectPr><w:sectPrChange w:id="{revision}" w:author="F380"><w:sectPr><w:headerReference w:type="default" r:id="{id}"/></w:sectPr></w:sectPrChange></w:sectPr>"#
+        )
+    };
+    package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:pPr><w:pStyle w:val="HeaderOnly"/>{}</w:pPr><w:bookmarkStart w:id="17" w:name="BodyMark"/><w:r><w:t>F380 first selected paragraph</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:p><w:pPr>{}</w:pPr><w:r><w:t>F380 second selected paragraph</w:t></w:r></w:p><w:p><w:pPr>{}</w:pPr><w:r><w:t>F380 retained old prior user</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#, prior(41,"rSelected"), prior(42,"rSelected"), prior(43,"rOld")).into_bytes());
+    let original_header = format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:pPr><w:pStyle w:val="HeaderOnly"/></w:pPr><w:bookmarkStart w:id="31" w:name="H"/><w:fldSimple w:instr=" REF H "><w:r><w:t>F380 own H cache</w:t></w:r></w:fldSimple><w:fldSimple w:instr=" REF BodyMark "><w:r><w:t>F380 body cache</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="31"/></w:p></w:hdr>"#).into_bytes();
+    package.set_part("/word/header1.xml", original_header.clone());
+    package.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .add_with_id("rSelected", rel_types::HEADER, "header1.xml");
+    package
+        .get_or_create_part_rels("/word/document.xml")
+        .add_with_id("rOld", rel_types::HEADER, "HEADER1.XML");
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut cursor).unwrap();
+    let input = cursor.into_inner();
+    let document = Document::from_bytes(&input).unwrap();
+    assert!(
+        document.package.parts.values().all(|bytes| !bytes
+            .windows(b"MailMerge".len())
+            .any(|window| window == b"MailMerge")),
+        "literal allocator prerequisites precede actual operation"
+    );
+    assert!(
+        document
+            .package
+            .get_part_shared("/word/header1-merge-1.xml")
+            .is_none()
+    );
+    assert!(
+        document
+            .package
+            .get_part_shared("/word/HEADER1-MERGE-1-merge-1.XML")
+            .is_none()
+    );
+    let records = document.template_word_record_inputs();
+    let data = Value::Null;
+    let mut current_paragraphs = Vec::new();
+    crate::document::visit_body_paragraphs(
+        &document.document.body.content,
+        false,
+        &mut |paragraph| {
+            current_paragraphs.push(paragraph);
+        },
+    );
+    for note in &document.footnotes.footnotes {
+        for paragraph in &note.paragraphs {
+            crate::document::visit_paragraph(paragraph, false, &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            });
+        }
+    }
+    if let Some(glossary) = &document.glossary {
+        for part in &glossary.doc_parts {
+            crate::document::visit_body_paragraphs(&part.body.content, false, &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            });
+        }
+    }
+    if let Some(comments) = &document.comments {
+        for comment in &comments.comments {
+            current_paragraphs.extend(comment.paragraphs.iter());
+        }
+    }
+    let mut current_bodies = vec![&document.document.body];
+    let mut current_word_sources = Vec::new();
+    if let Some(glossary) = &document.glossary {
+        current_word_sources.push(glossary.retained_xml());
+        for part in &glossary.doc_parts {
+            current_bodies.push(&part.body);
+            current_word_sources.push(part.retained_xml());
+        }
+    }
+    if let Some(comments) = &document.comments {
+        current_word_sources.extend(comments.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+        for comment in &comments.comments {
+            current_word_sources.extend(comment.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+        }
+    }
+    current_word_sources.extend(records.records());
+    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        document
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect(),
+        current_paragraphs,
+        current_bodies,
+        Vec::new(),
+        Vec::new(),
+        current_word_sources,
+        &data,
+    )
+    .unwrap();
+    let (mut working, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
+    lineage.records = Some(&records);
+    let mut evaluation = TemplateEvaluation {
+        data: &data,
+        operation,
+        lineage,
+        sources: Default::default(),
+        versioned: true,
+        occurrence: 0,
+        callback_locations: None,
+        identity_state: None,
+        formatter: None,
+    };
+    let originals = working
+        .template_programs_scoped(
+            &mut evaluation.operation,
+            &evaluation.lineage,
+            &mut evaluation.sources,
+        )
+        .unwrap();
+    working
+        .prepare_staged_template_package(
+            &mut evaluation.operation,
+            &mut evaluation.lineage,
+            &mut evaluation.sources,
+        )
+        .unwrap();
+    let mut programs = working
+        .template_programs_scoped(
+            &mut evaluation.operation,
+            &evaluation.lineage,
+            &mut evaluation.sources,
+        )
+        .unwrap();
+    assert_eq!(
+        originals.len(),
+        programs.len(),
+        "actual normalized root correspondence"
+    );
+    for (original, current) in originals.iter().zip(&mut programs) {
+        retain_original_template_locations(original, current).unwrap();
+    }
+    let mut copied_frame = None;
+    for pass in 0..3 {
+        println!("F380 S-SOME SAME_OPERATION pass={pass} BEGIN_ACTUAL_PRODUCER");
+        if pass == 2 {
+            working
+                .set_style(StyleBuilder::paragraph("HeaderOnly", "HeaderOnly").bold(true))
+                .unwrap();
+            assert_eq!(
+                working
+                    .styles
+                    .get_by_id("HeaderOnly")
+                    .unwrap()
+                    .rpr
+                    .as_ref()
+                    .unwrap()
+                    .bold,
+                Some(true)
+            );
+            assert!(working.styles.get_by_id("HeaderOnlyMerge1").is_none());
+            // Change only the OPC target's lexical case. Its physical target
+            // and actual produced Arc remain the same, with no cache injection.
+            let relationships = working
+                .package
+                .get_or_create_part_rels("/word/document.xml");
+            for relation in &mut relationships.items {
+                if relation.rel_type == rel_types::HEADER
+                    && relation.target.eq_ignore_ascii_case("header1-merge-1.xml")
+                {
+                    relation.target = "HEADER1-MERGE-1.XML".into();
+                }
+            }
+            let current = working
+                .package
+                .get_part_shared("/word/HEADER1-MERGE-1.XML")
+                .unwrap();
+            assert!(Arc::ptr_eq(current, copied_frame.as_ref().unwrap()));
+            assert!(
+                evaluation
+                    .sources
+                    .related_source("/word/HEADER1-MERGE-1.XML", current)
+                    .is_some()
+            );
+            assert!(
+                evaluation
+                    .lineage
+                    .original_part_source(
+                        &mut evaluation.operation,
+                        "/word/HEADER1-MERGE-1.XML",
+                        current
+                    )
+                    .unwrap()
+                    .is_none(),
+                "fresh producer cannot masquerade as an original frozen part"
+            );
+        }
+        if pass > 0 {
+            programs = working
+                .template_programs_scoped(
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                )
+                .unwrap();
+        }
+        let body = programs
+            .iter()
+            .find(|program| program.story.kind() == crate::StoryKind::Body)
+            .unwrap();
+        let first = usize::from(pass == 2);
+        let count = if pass == 2 { 1 } else { 2 };
+        let selected_start = body.items[first].range.start - body.ranges[0].start;
+        let selected_end = body.items[first + count - 1].range.end - body.ranges[0].start;
+        let selected = evaluation
+            .operation
+            .compose_sources(&[(
+                Some(body.source.as_ref().unwrap().as_ref()),
+                selected_start..selected_end,
+                &[],
+            )])
+            .unwrap();
+        let selected = evaluation
+            .operation
+            .close_source_namespaces(selected, &body.items[first].scope)
+            .unwrap();
+        F378_IMPORT_OBSERVATIONS
+            .with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+        F380_SUFFIX_OBSERVATIONS
+            .with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+        let mut allocations = Vec::new();
+        let mut pending_drawings = HashSet::new();
+        let prior_current_bytes: Option<Vec<u8>> =
+            copied_frame.as_ref().map(|frame| frame.as_slice().to_vec());
+        let result = working.template_import_repeated_blocks(
+            body,
+            TemplateFragmentSelection::Source(Box::new(selected)),
+            pass == 0,
+            &mut allocations,
+            &mut pending_drawings,
+            &mut evaluation,
+        );
+        let observations = F378_IMPORT_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+        let phase_work = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+        println!(
+            "F380 S-SOME SAME_OPERATION pass={pass} actual_result={} phase_work={phase_work:?}",
+            result
+                .as_ref()
+                .map(|program| program.items.len())
+                .map_err(ToString::to_string)
+                .map_or_else(|error| error, |count| count.to_string())
+        );
+        let imported =
+            result.expect("genuine first/fresh/current import must succeed before source credit");
+        assert_eq!(imported.items.len(), count);
+        assert!(imported.source.is_some());
+        assert_eq!(observations.len(), 1);
+        assert!(observations[0].missing_original_header_sources.is_empty());
+        assert_eq!(
+            observations[0]
+                .owners
+                .iter()
+                .filter(|owner| owner.story.kind() == crate::StoryKind::Header)
+                .count(),
+            1
+        );
+        assert!(
+            observations[0]
+                .owners
+                .iter()
+                .filter(|owner| owner.story.kind() == crate::StoryKind::Header)
+                .all(|owner| owner.source_parent.is_some())
+        );
+        let producer = phase_work
+            .iter()
+            .find(|work| work.phase == "producer")
+            .unwrap();
+        let suffix = phase_work
+            .iter()
+            .find(|work| work.phase == "suffix")
+            .unwrap();
+        let factory = phase_work
+            .iter()
+            .find(|work| work.phase == "factory")
+            .unwrap();
+        assert_eq!(producer.source_attempts, producer.source_completed);
+        assert_eq!(suffix.source_attempts, suffix.source_completed);
+        if pass < 2 {
+            assert_eq!(suffix.companion_publications, 0);
+            assert_eq!(suffix.source_attempts, [0; 5]);
+        }
+        if pass == 0 {
+            assert_eq!(producer.producer_completions, 1);
+            assert_eq!(producer.producer_cache_hits, 0);
+            assert_eq!(producer.producer_batches, 0);
+            assert_eq!(
+                producer.source_attempts,
+                [0, 0, 0, 1, 0],
+                "unchanged raw copy registers its actual new Arc without Source compose/repeat/finish/read"
+            );
+            assert_eq!(observations[0].scoped_header_publications, 0);
+        }
+        if pass == 1 {
+            assert_eq!(producer.producer_completions, 1);
+            assert_eq!(producer.producer_cache_hits, 0);
+            assert_eq!(producer.source_attempts[3], 1);
+            assert_eq!(producer.source_attempts[4], 0);
+            assert_eq!(observations[0].scoped_header_publications, 0);
+            assert!(producer.producer_batches > 0);
+            assert!(
+                producer.source_attempts[0] > 0
+                    && producer.source_attempts[1] > 0
+                    && producer.source_attempts[2] > 0
+            );
+            let current = Arc::clone(
+                working
+                    .package
+                    .get_part_shared("/word/header1-merge-1.xml")
+                    .expect("actual first fresh part from the occupied original stem"),
+            );
+            assert_ne!(current.as_slice(), original_header);
+            assert!(
+                evaluation
+                    .sources
+                    .related_source("/word/header1-merge-1.xml", &current)
+                    .is_some()
+            );
+            assert_eq!(
+                values(&current, b"bookmarkStart", W_NS, b"name"),
+                ["MailMerge2"]
+            );
+            assert_eq!(
+                values(&current, b"fldSimple", W_NS, b"instr")
+                    .iter()
+                    .map(|text| text.split_whitespace().collect::<Vec<_>>())
+                    .collect::<Vec<_>>(),
+                [vec!["REF", "MailMerge2"], vec!["REF", "MailMerge1"]]
+            );
+            copied_frame = Some(current);
+        }
+        if pass == 2 {
+            assert!(
+                factory
+                    .factory_completed
+                    .iter()
+                    .any(|part| part == "/word/HEADER1-MERGE-1.XML")
+            );
+            assert!(
+                !factory
+                    .original_source_names
+                    .iter()
+                    .any(|part| part.eq_ignore_ascii_case("/word/header1-merge-1.xml"))
+            );
+            assert_eq!(producer.producer_cache_hits, 0);
+            assert_eq!(producer.producer_completions, 1);
+            assert_eq!(producer.producer_batches, 0);
+            assert_eq!(producer.source_attempts, [0, 0, 0, 1, 0]);
+            assert_eq!(
+                producer.source_input_bytes[3],
+                copied_frame.as_ref().unwrap().len()
+            );
+            assert_eq!(
+                observations[0].initial_leaf_reuses,
+                [(
+                    "/word/HEADER1-MERGE-1.XML".to_owned(),
+                    "/word/header1-merge-1.xml".to_owned()
+                )]
+            );
+            assert!(observations[0].late_owner_updates.is_empty());
+            assert_eq!(observations[0].scoped_header_publications, 0);
+            assert_eq!(suffix.fresh_owners, 1);
+            assert_eq!(suffix.companion_publications, 1);
+            assert_eq!(
+                values(
+                    working
+                        .package
+                        .get_part("/word/HEADER1-MERGE-1-merge-1.XML")
+                        .unwrap(),
+                    b"bookmarkStart",
+                    W_NS,
+                    b"name"
+                ),
+                ["MailMerge3"]
+            );
+            assert_eq!(
+                values(
+                    working
+                        .package
+                        .get_part("/word/HEADER1-MERGE-1-merge-1.XML")
+                        .unwrap(),
+                    b"fldSimple",
+                    W_NS,
+                    b"instr"
+                )
+                .iter()
+                .map(|text| text.split_whitespace().collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
+                [vec!["REF", "MailMerge3"], vec!["REF", "MailMerge1"]]
+            );
+            assert_eq!(
+                values(
+                    working
+                        .package
+                        .get_part("/word/HEADER1-MERGE-1-merge-1.XML")
+                        .unwrap(),
+                    b"pStyle",
+                    W_NS,
+                    b"val"
+                ),
+                ["HeaderOnlyMerge1"]
+            );
+            let held = copied_frame.as_ref().unwrap();
+            let before_bytes = prior_current_bytes.as_deref().unwrap();
+            let replacement = working
+                .package
+                .get_part_shared("/word/header1-merge-1.xml")
+                .unwrap();
+            assert!(!Arc::ptr_eq(replacement, held));
+            assert_eq!(held.as_slice(), before_bytes);
+            assert_eq!(replacement.as_slice(), before_bytes);
+            let current_source = evaluation
+                .sources
+                .related_source("/word/header1-merge-1.xml", replacement)
+                .expect("actual producer registered this replacement Arc with its current Source");
+            assert_eq!(current_source.as_bytes(), replacement.as_slice());
+            assert!(
+                evaluation
+                    .sources
+                    .related_source("/word/header1-merge-1.xml", held)
+                    .is_none(),
+                "equal held bytes do not certify the replacement Arc cache association"
+            );
+            assert_eq!(
+                values(replacement, b"bookmarkStart", W_NS, b"name"),
+                ["MailMerge2"]
+            );
+            assert_eq!(
+                values(replacement, b"fldSimple", W_NS, b"instr")
+                    .iter()
+                    .map(|text| text.split_whitespace().collect::<Vec<_>>())
+                    .collect::<Vec<_>>(),
+                [vec!["REF", "MailMerge2"], vec!["REF", "MailMerge1"]]
+            );
+            assert_eq!(values(replacement, b"pStyle", W_NS, b"val"), ["HeaderOnly"]);
+        }
+        let parent = imported.source.as_ref().unwrap();
+        let begin = imported.items[0].range.start - imported.ranges[0].start;
+        let end = imported.items[count - 1].range.end - imported.ranges[0].start;
+        let middle = evaluation
+            .operation
+            .compose_sources(&[(Some(parent.as_ref()), begin..end, &[])])
+            .unwrap();
+        let middle = evaluation
+            .operation
+            .close_source_namespaces(middle, &imported.items[0].scope)
+            .unwrap();
+        let fresh =
+            canonical_root_base(&mut working, body, &pending_drawings, &mut evaluation).unwrap();
+        let begin = fresh.items[first].range.start - fresh.ranges[0].start;
+        let end = fresh.items[first + count - 1].range.end - fresh.ranges[0].start;
+        let root = fresh.source.as_ref().unwrap();
+        let produced = evaluation
+            .operation
+            .compose_sources(&[
+                (Some(root.as_ref()), 0..begin, &[]),
+                (Some(&middle), 0..middle.as_bytes().len(), &[]),
+                (Some(root.as_ref()), end..root.as_bytes().len(), &[]),
+            ])
+            .unwrap();
+        working
+            .template_publish_program_source(
+                &fresh,
+                produced,
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )
+            .unwrap();
+        assert_eq!(
+            working.package.get_part("/word/header1.xml").unwrap(),
+            original_header
+        );
+        if pass == 2 {
+            let ids = values(
+                working.package.get_part("/word/document.xml").unwrap(),
+                b"headerReference",
+                R_NS,
+                b"id",
+            );
+            let targets = ids
+                .iter()
+                .map(|id| {
+                    let relation = working
+                        .package
+                        .get_part_rels("/word/document.xml")
+                        .unwrap()
+                        .get_by_id(id)
+                        .unwrap();
+                    OpcPackage::resolve_rel_target("/word/document.xml", &relation.target)
+                        .to_ascii_lowercase()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                targets,
+                [
+                    "/word/header1-merge-1.xml",
+                    "/word/header1-merge-1-merge-1.xml",
+                    "/word/header1.xml"
+                ]
+            );
+        }
+    }
+    let prepared = working.prepare_and_reopen_staged().unwrap();
+    drop(evaluation);
+    let mut final_document = prepared;
+    let saved = final_document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(
+        reopened.package.get_part("/word/header1.xml").unwrap(),
+        original_header
+    );
+    assert_eq!(
+        values(
+            reopened
+                .package
+                .get_part("/word/HEADER1-MERGE-1-merge-1.XML")
+                .unwrap(),
+            b"bookmarkStart",
+            W_NS,
+            b"name"
+        ),
+        ["MailMerge3"]
+    );
+    println!(
+        "F380 S-SOME SAME_OPERATION completed=3 real_empty_S_producer=true later_factory_current_Arc=true saved_reopened=true"
+    );
+    // Independent all-empty raw-copy counterpart. Its real own relationship
+    // prevents leaf reuse, while no identity/reference/style value changes.
+    let mut empty_seed = Document::new();
+    empty_seed
+        .add_style(StyleBuilder::paragraph("HeaderOnly", "HeaderOnly"))
+        .unwrap();
+    let mut empty_package =
+        OpcPackage::from_reader(std::io::Cursor::new(empty_seed.to_bytes().unwrap())).unwrap();
+    empty_package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:pPr><w:pStyle w:val="HeaderOnly"/>{}</w:pPr><w:r><w:t>F380 empty-recipe selected</w:t></w:r></w:p><w:p><w:r><w:t>F380 empty-recipe retained</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#, prior(51,"rHeader")).into_bytes());
+    let empty_header = format!(r#"<w:hdr xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:p><w:pPr><w:pStyle w:val="HeaderOnly"/></w:pPr><w:hyperlink r:id="rKeep"><w:r><w:t>F380 same raw copy</w:t></w:r></w:hyperlink></w:p></w:hdr>"#).into_bytes();
+    empty_package.set_part("/word/header1.xml", empty_header.clone());
+    empty_package.set_part(
+        "/word/f380-target.xml",
+        b"<target custody='F380'/>".to_vec(),
+    );
+    empty_package.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    empty_package
+        .content_types
+        .add_override("/word/f380-target.xml", "application/xml");
+    empty_package
+        .get_or_create_part_rels("/word/document.xml")
+        .add_with_id("rHeader", rel_types::HEADER, "header1.xml");
+    empty_package
+        .get_or_create_part_rels("/word/header1.xml")
+        .add_with_id("rKeep", rel_types::HYPERLINK, "f380-target.xml");
+    let mut empty_bytes = std::io::Cursor::new(Vec::new());
+    empty_package.write_to(&mut empty_bytes).unwrap();
+    let mut empty_document = Document::from_bytes(&empty_bytes.into_inner()).unwrap();
+    assert!(
+        empty_document
+            .package
+            .get_part_shared("/word/header1-merge-1.xml")
+            .is_none()
+    );
+    F380_SUFFIX_OBSERVATIONS.with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+    let result = f378_publish_repeated_selected_story_fixture(&mut empty_document, true);
+    let phases = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+    println!("F380 S-SOME ALL_EMPTY_RECIPE actual_result={result:?} phases={phases:?}");
+    result.expect("real all-empty copied producer must succeed before registration credit");
+    let producer = phases.iter().find(|work| work.phase == "producer").unwrap();
+    let suffix = phases.iter().find(|work| work.phase == "suffix").unwrap();
+    assert_eq!(producer.producer_completions, 1);
+    assert_eq!(producer.producer_batches, 0);
+    assert_eq!(
+        producer.source_attempts,
+        [0, 0, 0, 1, 0],
+        "only actual cache registration, without Source compose/repeat/finish/read"
+    );
+    assert_eq!(producer.source_attempts, producer.source_completed);
+    assert_eq!(suffix.companion_publications, 0);
+    assert_eq!(suffix.source_attempts, [0; 5]);
+    assert_eq!(
+        empty_document
+            .package
+            .get_part("/word/header1.xml")
+            .unwrap(),
+        empty_header
+    );
+    assert_eq!(
+        empty_document
+            .package
+            .get_part("/word/header1-merge-1.xml")
+            .unwrap(),
+        empty_header
+    );
+    let relation = empty_document
+        .package
+        .get_part_rels("/word/header1-merge-1.xml")
+        .unwrap()
+        .get_by_id("rKeep")
+        .unwrap();
+    assert_eq!(relation.rel_type, rel_types::HYPERLINK);
+    assert_eq!(
+        OpcPackage::resolve_rel_target("/word/header1-merge-1.xml", &relation.target),
+        "/word/f380-target.xml"
+    );
+    assert_eq!(
+        empty_document
+            .package
+            .get_part("/word/f380-target.xml")
+            .unwrap(),
+        b"<target custody='F380'/>"
+    );
+
+    // An actual late P header publisher registers the current Arc before the
+    // producer guard. A header-only comment dependency supplies that delta.
+    let mut cache_seed = Document::new();
+    let mut cache_package =
+        OpcPackage::from_reader(std::io::Cursor::new(cache_seed.to_bytes().unwrap())).unwrap();
+    cache_package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:pPr>{}</w:pPr><w:r><w:t>F380 cache selected</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rOld"/></w:sectPr></w:pPr><w:r><w:t>F380 cache retained old user</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#, prior(61,"rSelected")).into_bytes());
+    let cache_header = format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>F380 cache selected comment</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p></w:hdr>"#).into_bytes();
+    cache_package.set_part("/word/header1.xml", cache_header.clone());
+    cache_package.set_part("/word/comments.xml", format!(r#"<w:comments xmlns:w="{W_NS}"><w:comment w:id="0" w:author="F380"><w:p><w:r><w:t>F380 cache comment definition</w:t></w:r></w:p></w:comment></w:comments>"#).into_bytes());
+    cache_package.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    cache_package.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    let main_rels = cache_package.get_or_create_part_rels("/word/document.xml");
+    main_rels.add_with_id("rSelected", rel_types::HEADER, "header1.xml");
+    main_rels.add_with_id("rOld", rel_types::HEADER, "header1.xml");
+    main_rels.add_with_id("rComments", rel_types::COMMENTS, "comments.xml");
+    assert!(cache_package.get_part_rels("/word/header1.xml").is_none());
+    let mut cache_wire = std::io::Cursor::new(Vec::new());
+    cache_package.write_to(&mut cache_wire).unwrap();
+    let mut cache_document = Document::from_bytes(&cache_wire.into_inner()).unwrap();
+    assert_eq!(cache_document.comments.as_ref().unwrap().comments.len(), 1);
+    assert_eq!(cache_document.comments.as_ref().unwrap().comments[0].id, 0);
+    assert!(
+        cache_document
+            .package
+            .get_part_shared("/word/header1-merge-1.xml")
+            .is_none()
+    );
+    F378_IMPORT_OBSERVATIONS.with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+    F380_SUFFIX_OBSERVATIONS.with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+    let result = f378_publish_repeated_selected_story_fixture(&mut cache_document, true);
+    let imports = F378_IMPORT_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+    let phases = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+    println!("F380 S-SOME REAL_PUBLISHER_CACHE_HIT actual_result={result:?} phases={phases:?}");
+    result.expect("actual late P publisher must precede cache-hit credit");
+    assert_eq!(imports.len(), 1);
+    let import = &imports[0];
+    assert!(import.phase_a_comments.is_empty());
+    assert_eq!(
+        import.comment_ids,
+        BTreeMap::from([("0".into(), "1".into())])
+    );
+    assert_eq!(
+        import.initial_leaf_reuses,
+        [("/word/header1.xml".into(), "/word/header1.xml".into())]
+    );
+    assert_eq!(
+        import.late_owner_updates,
+        [(
+            "/word/header1.xml".into(),
+            "/word/header1.xml".into(),
+            false,
+            "/word/header1-merge-1.xml".into()
+        )]
+    );
+    assert_eq!(import.scoped_header_publications, 1);
+    assert!(import.missing_original_header_sources.is_empty());
+    assert!(
+        import
+            .owners
+            .iter()
+            .filter(|owner| owner.story.kind() == crate::StoryKind::Header)
+            .all(|owner| owner.source_parent.is_some())
+    );
+    let producer = phases.iter().find(|work| work.phase == "producer").unwrap();
+    let suffix = phases.iter().find(|work| work.phase == "suffix").unwrap();
+    assert_eq!(producer.producer_cache_hits, 1);
+    assert_eq!(producer.producer_completions, 0);
+    assert_eq!(producer.producer_batches, 0);
+    assert_eq!(producer.source_attempts, [0; 5]);
+    assert_eq!(producer.source_completed, [0; 5]);
+    assert_eq!(suffix.companion_publications, 0);
+    assert_eq!(suffix.source_attempts, [0; 5]);
+    assert_eq!(suffix.source_completed, [0; 5]);
+    let saved = cache_document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&saved).unwrap();
+    for bytes in [&saved, &reopened.to_bytes().unwrap()] {
+        let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        assert_eq!(package.get_part("/word/header1.xml").unwrap(), cache_header);
+        let main = package.get_part("/word/document.xml").unwrap();
+        let references = values(main, b"headerReference", R_NS, b"id");
+        assert_eq!(references.len(), 2);
+        let targets = references
+            .iter()
+            .map(|id| {
+                let edge = package
+                    .get_part_rels("/word/document.xml")
+                    .unwrap()
+                    .get_by_id(id)
+                    .unwrap();
+                assert_eq!(edge.rel_type, rel_types::HEADER);
+                assert!(edge.target_mode.is_none());
+                OpcPackage::resolve_rel_target("/word/document.xml", &edge.target)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(targets, ["/word/header1-merge-1.xml", "/word/header1.xml"]);
+        let fresh = package.get_part("/word/header1-merge-1.xml").unwrap();
+        for tag in [
+            b"commentRangeStart".as_slice(),
+            b"commentRangeEnd",
+            b"commentReference",
+        ] {
+            assert_eq!(values(fresh, tag, W_NS, b"id"), ["1"]);
+        }
+        let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+            package.get_part("/word/comments.xml").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            comments
+                .comments
+                .iter()
+                .map(|comment| comment.id)
+                .collect::<Vec<_>>(),
+            [0, 1]
+        );
+        assert!(
+            comments
+                .comments
+                .iter()
+                .all(|comment| comment.author.as_deref() == Some("F380"))
+        );
+        for comment in &comments.comments {
+            assert_eq!(
+                comment
+                    .paragraphs
+                    .iter()
+                    .map(CT_P::text)
+                    .collect::<Vec<_>>(),
+                ["F380 cache comment definition"]
+            );
+        }
+    }
+    println!(
+        "F380 S-SOME REAL_PUBLISHER_CACHE_HIT actual_P_publications=1 producer_hit=1 no_extra_producer_source_work=true saved_reopened=true"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn f380_factory_errors_keep_actual_ingress_and_old_p_priority() {
+    use crate::field::F380_SUFFIX_OBSERVATIONS;
+    use oxml_opc::{OpcPackage, relationship::rel_types};
+    use rdocx_oxml::namespace::{R_NS, W_NS};
+    for fault in [
+        "projection-before-census",
+        "new-prior-source",
+        "old-P-after-ingress",
+    ] {
+        println!("F380 E-OLD-FIRST SOURCE_PHASE fault={fault} BEGIN_SETUP");
+        let mut seed = Document::new();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let addition = match fault {
+            "projection-before-census" => {
+                r#"<x:keep r:id="rMissing"/><x:bad r:id="&F380Unknown;"/>"#
+            }
+            "old-P-after-ingress" => r#"<x:keep r:id="rMissing"/>"#,
+            _ => "",
+        };
+        package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}" xmlns:x="urn:F380:opaque"><w:body><w:p><w:pPr><w:sectPr><w:sectPrChange w:id="41" w:author="F380"><w:sectPr><w:headerReference w:type="default" r:id="rPrior"/></w:sectPr></w:sectPrChange></w:sectPr></w:pPr><w:r><w:t>F380 selected first-error input</w:t></w:r>{addition}</w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rActive"/></w:sectPr></w:pPr><w:r><w:t>F380 retained old user</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes());
+        let healthy = format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>F380 healthy header</w:t></w:r></w:p></w:hdr>"#).into_bytes();
+        let malformed = format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p></w:hdr>"#).into_bytes();
+        package.set_part("/word/header1.xml", healthy.clone());
+        package.set_part(
+            "/word/header2.xml",
+            if fault == "new-prior-source" {
+                malformed.clone()
+            } else {
+                healthy
+            },
+        );
+        for part in ["/word/header1.xml", "/word/header2.xml"] {
+            package.content_types.add_override(
+                part,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            );
+        }
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id("rActive", rel_types::HEADER, "header1.xml");
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id("rPrior", rel_types::HEADER, "header2.xml");
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut cursor).unwrap();
+        let mut document = Document::from_bytes(&cursor.into_inner()).expect(
+            "ordinary constructor must admit the intentional lazy target/opaque error input",
+        );
+        let parts = document.package.parts.clone();
+        let model = document.document.clone();
+        let identifiers = Arc::clone(&document.identifiers);
+        F380_SUFFIX_OBSERVATIONS
+            .with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
+        let result = f378_publish_repeated_selected_story_fixture(&mut document, true);
+        let work = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
+        println!(
+            "F380 E-OLD-FIRST SOURCE_PHASE fault={fault} actual_result={result:?} work={work:?}"
+        );
+        let error = result.expect_err(
+            "fixed literal malformed/old-missing inputs must reach their actual existing error",
+        );
+        assert_eq!(document.package.parts, parts);
+        assert!(std::ptr::eq(&*document.document, &*model));
+        assert!(Arc::ptr_eq(&document.identifiers, &identifiers));
+        if fault == "projection-before-census" {
+            let expected = format!(
+                "invalid story relationship id: {}",
+                quick_xml::escape::unescape("&F380Unknown;").unwrap_err()
+            );
+            assert_eq!(error.to_string(), expected);
+            assert!(
+                work.is_empty(),
+                "ordinary story validation refuses before the actual factory observation scope"
+            );
+            println!(
+                "F380 E-OLD-FIRST SOURCE_PHASE fault={fault} actual_first_error_verified=true atomic_receiver=true"
+            );
+            continue;
+        }
+        assert_eq!(
+            work.len(),
+            1,
+            "actual factory scope entered, before post-P producer completion and S"
+        );
+        let factory = &work[0];
+        assert_eq!(factory.phase, "factory");
+        match fault {
+            "new-prior-source" => {
+                assert!(factory.factory_body_bytes > 0 && factory.relationship_scan_bytes > 0);
+                assert!(
+                    factory
+                        .factory_acquisitions
+                        .iter()
+                        .any(|part| part == "/word/header2.xml")
+                );
+                assert!(
+                    factory
+                        .original_source_names
+                        .iter()
+                        .any(|part| part == "/word/header2.xml")
+                );
+                assert!(
+                    !factory
+                        .original_source_completed
+                        .iter()
+                        .any(|part| part == "/word/header2.xml")
+                );
+                let mut parser = quick_xml::Reader::from_reader(malformed.as_slice());
+                let mut buffer = Vec::new();
+                let expected_xml_error = loop {
+                    match parser.read_event_into(&mut buffer) {
+                        Err(error) => break error,
+                        Ok(Event::Eof) => panic!("literal mismatched target must be malformed"),
+                        _ => {}
+                    }
+                    buffer.clear();
+                };
+                assert!(matches!(&error, Error::Oxml(rdocx_oxml::OxmlError::Xml(_))));
+                assert_eq!(
+                    error.to_string(),
+                    format!("OXML parsing error: XML error: {expected_xml_error}")
+                );
+            }
+            "old-P-after-ingress" => {
+                assert_eq!(
+                    error.to_string(),
+                    "rich mail merge fragment relationship rMissing is missing"
+                );
+                assert!(factory.factory_body_bytes > 0);
+                assert!(
+                    factory
+                        .factory_completed
+                        .iter()
+                        .any(|part| part == "/word/header2.xml")
+                );
+                assert_eq!(
+                    factory.original_source_names,
+                    factory.original_source_completed
+                );
+            }
+            _ => unreachable!(),
+        }
+        println!(
+            "F380 E-OLD-FIRST SOURCE_PHASE fault={fault} actual_first_error_verified=true atomic_receiver=true"
+        );
+    }
 }
