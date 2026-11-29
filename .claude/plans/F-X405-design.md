@@ -1,6 +1,6 @@
 # F-X405, Preserve current Body ownership through empty nested template results
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X329, F-X331, F-X372
@@ -481,3 +481,7757 @@ Independent full contract pass3 D5 finds that for_document and field_body_work c
 ## Q-S961-INT-1354, F-X405 actual detached Table layout entry
 
 Independent full contract pass4 closes prior Native/layout, renderer-lifetime and glossary findings at proposed-policy level but finds the public table::layout_table entry accepts a real borrowed CT_Tbl independently of LayoutInput. The proposed for_layout factory has no detached Table operand or concrete TableBlock finalizer. Root adopts actual borrowed-table acquisition with current input forest, owner/slot deduplication, concrete standalone creator and otherwise-successful TableBlock acceptance, plus unchanged inherited traversal and old Result policy. Do not clone a BodyContent wrapper, acquire per-cell roots, borrow unrelated document storage or leave the shipping path outside the selected parent policy. Add independently summed detached/in-forest repeated-owner acquisition, admitted ordered Field/raw/context and healthy layout controls. Disclose the exact factory/context/API/caller/work/compatibility change before approval. F-X405 remains draft until the new finding is independently closed, with all prior controls and final debt retained.
+
+
+## NONAUTHORITATIVE complete proposal7 reconciliation
+
+The following support is a proposed successor only. It preserves the sole canonical draft above verbatim. Accounting7 and proposal7 supersede prior6's incomplete public factory and accepting-parent assertions, including the false layout preflight edge. Recursive publication5 retains Q1325 uniform current None and Q1326 actual map/foreign/consumed receipt. Actual proposed concrete callables are unavailable until approved implementation. No old LOCAL/future/final gate is waived. Different full pass4 and Root adoption are required.
+
+# Preserved source census and reconciled private projection signatures
+
+NONAUTHORITATIVE support. Current facts below are retained from proposal4. Only its three conflicting owner/refusal paragraphs are replaced with proposal5 decisions. No source/runtime result or approval.
+
+## Source facts closing the suspected unbounded selection chain
+
+Citations are current lower text.rs unless another file is named.
+
+| Actual function | Exact observation and selected disposition |
+|---|---|
+| accepted_run_paths19320 -> accepted_paragraph_run_paths18435/append18442 | Enumerates already modeled runs, controls and revisions. BoundaryOwner::Wrapper explicitly continues at18464. No raw-wrapper paragraph parse |
+| accepted_run19326/accepted_run_segments19330 | Resolves indices into stored runs/controls/revisions. No parser or mutable materialization |
+| CT_Sdt accepted paths/segments, content_control1906-1969 | Traverses stored inline Run/nested control/accepted revision. Paragraph/Table/Row/Cell/RawXml variants are explicitly not accepted-run path entries. No parse |
+| CT_Revision accepted paths/segments, revision908-930 | Only insertion/moveTo and already present content_paragraph.as_deref. It does not call physical_content_paragraph_mut or materialize a missing paragraph |
+| nested_effective_segments8785-8913 | Ordered branch always returns Some(segments), even empty. Uses the preceding stored path/borrow functions and recurses through actual child Field.effective_display_field_segments. Flat-cache and cached_fields branches use current stored content/ranges. No raw-wrapper parser |
+| effective_display8665 and effective_display_field_segments8691 | Preserve their actual override precedence. A Field with ordered_result cannot fall through nested_effective_segments to cached_display_field_segments. Therefore its ordered nested_cached_projection reparse branch is not newly reachable through this path |
+| cached_display_field_segments8416 | Its possible nested_cached_projection call at8455 only matters to this effective-selection fallback when ordered_result=None. Under that premise nested_cached_projection8075 uses cached_run_display or direct stored string/range replacement, never its ordered field_result_paragraph_text branch |
+| cached_run_display9220/field_result_content_text9211 | Stored scalar/Field cache/BREAK projections, no XML parser. Current ranges, special-character rules, properties and parent override remain unchanged |
+| append_accepted_control_runs18497 and append_accepted_revision_runs18944 | Stored model traversal and content_paragraph borrow. They do not use accepted_view_projection or materialize a revision |
+| accepted_view_projection19158 and append_accepted_inline_revision18790 | DIFFERENT clone/layout projection path. The latter may call physical_content_paragraph_mut. It is not called by the preceding accepted-run/effective-display chain. Do not import this layout mode into Field text projection or treat it as evidence that accepted_run reparses |
+
+Thus no new fallible Field effective-display API or copy of its selection policy is needed. The actual text-wrapper parse edges are finite: append_accepted_text's BoundaryOwner::Wrapper at18155, append_current_run_text's simple_field_source branch at18190, and run_wrapper_paragraph_in's actual CT_P call17959. Keep the second branch even when common fields take the earlier simple-form branch. Field::form7665 can promote a retained simple source to Complex when the effective instruction contains nested operands, so declaring the fallback globally unreachable would be false.
+
+Physical cached_result_physical_runs7608 still does no parse. cached_result_owner_projection6919 can normalize/reparse and later prepare semantic revision models, covered below. The independently unfallible accepted_view/raw-wrapper public getters retain their existing contexts and return semantics, with no upgraded Source authority.
+
+## Concrete private projection signatures, two real consumers
+
+Change the existing substantive text walkers rather than introduce a forwarding hierarchy:
+
+```rust
+fn append_accepted_text(
+    paragraph: &CT_P,
+    output: &mut String,
+    field_result: bool,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<()>;
+
+fn append_current_run_text(
+    run: &CT_R,
+    output: &mut String,
+    field_result: bool,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<()>;
+
+fn field_result_paragraph_text(
+    paragraph: &CT_P,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<String>;
+```
+
+Initial parse and checked normalization are the two actual mandatory consumers of this fallible private text path. Every recursive wrapper forwards its supplied account. Ordinary wrapper input Err retains its existing absent-result conversion. The separate Body state records new refusal independently. Preserve the current old resource checks and caught-Err/fallback order, then enforce Body state at its selected output, real publication or otherwise-successful root. Do not promote it into the old resource sink or force it ahead of an actual old escaping Result. This supersedes proposal4's immediate-propagation paragraph.
+
+The existing private normalize_cached_result_owner_in and paragraph/control/revision normalizers receive the actual mandatory parent on the active path. True independent MODEL adapters acquire their own held entry forest once as proposal5 specifies. A supplied WordOperationWork never creates another account or capacity. Legacy unaccounted walkers remain None, while every active initial/normalization caller supplies Some(parent). Raw-wrapper calls forward the same parent beside independent optional map/work. Constructor/provenance None never erases it.
+
+Existing public CT_P::accepted_text19044 and the separately source-proved new_result_runs7648 keep their narrow legacy policies. The previous nested_cached_projection None claim is withdrawn. Its actual ordered branch, direct cached view, refresh and both source/writer consumers now use Q1339 mandatory-parent Result bodies. The no-capture branch continues to invoke the existing run_wrapper_paragraph adapter, whose `.ok().flatten()` is current behavior. This branch never creates a capture account or Source role and never claims scoped evidence. Within these modified walkers the None branch cannot yield the newly introduced capture refusal, because it has no account and ordinary wrapper errors are converted to None at the same old location. The legacy boundary consumes only this specifically guaranteed no-account Result, rather than accepting arbitrary Err from an active scoped call. Existing signatures and panic behavior are retained. The public opaque/contextual Rust bridge is explicitly added by Q1339, not hidden as a private change.
+
+For Some(capture), extend the existing substantive run_wrapper_paragraph_in reader by that exact borrow. Its current wrapper_resource_failure checks before/after closure remain unchanged and keep their existing old checker inputs. New selected closure growth performs Body admission before allocation. An ordinary Err-to-Ok(None) conversion remains in its old location, including a caught new Body refusal. Body sticky state prevents next selected output and otherwise-successful actual root/publication. Account does not supply a map or scoped Source. Do not add a new Body check to the old resource checker.
+
+The walker does not change boundary_owners ordering, accepted controls/revisions, hyperlinks, Field effective-display override precedence, BREAK/specials or physical property selection. It does not use accepted_view, clone controls, flatten a Field or infer ownership from text. No second fallible EFFECTIVE selection engine is needed. That proof does not extend to direct cached selectors or refresh. Their one substantive contextual Result body follows Q1339.
+
+
+
+Q1339-Q1348-Q1349-PROPOSAL7 and OWNED-CLOSURE7 replace the omitted direct/Native routes. This retained effective-selection proof is deliberately narrow. END reconciliation6.
+
+
+Proposal7 is controlling for the complete current Native validator/layout/rendering/glossary factory and accepting-owner topology. All selected None/current metadata and map/foreign/receipt mechanisms, old error ordering, namespace units and original acceptance below remain unchanged. No Source authority follows from new numeric endpoints. END reconciliation7.
+
+
+# F405 Q1330, Q1331 and Q1339 controlling accounting proposal7
+
+NONAUTHORITATIVE scratch design remediation. Proposal5 numeric/channel policy is retained. Q1339-Q1348-Q1349-PROPOSAL7 and OWNED-CLOSURE7 provide the material direct projection/root/Native bridge correction. Previous images remain immutable. No independent approval is claimed.
+
+## Decisions and distinct units
+
+Retain F352's normative MODEL envelope exactly: N <= checked K*B_model, K=W_NS.len()+64. B_model is the actual held raw XML and stored namespace-context slots in the genuine entry forest, counted once per actual immutable owner/storage slot. It excludes normalization allowances, output lengths, historical counters, scalar replacement text, generated candidate records, maps and Source receipts. A child or derived reparse never acquires another forest. No existing normalization allowance is used as capture_limit. NormalizedOutputWork remains wholly unchanged, including allowance, emitted and refused. WordOperationWork::resource_refused at text.rs4522 retains its exact inputs and statement order.
+
+Retain the selected independent XML-root domain separately. Its already accepted OriginalCaptureWork needed and actual capture allowance are retained at their genuine producer, document.rs8921/9300, without another scan. Scoped roots use their existing actually registered union and prospective commit relation. No MODEL acquisition silently replaces an XML-root baseline. Checked wrappers retain only their actually selected legacy numeric ceiling, without claiming the reconstructed wrapper is Original input. An inherited constructor or generated reparse has no authority to become a root in any domain.
+
+Keep two distinct demands. Initial main Body opaque-record framing/attributes/local declarations join the existing initial capture fold, before their reached allocations. The independently derived50/38/36 record sizes remain actual capture observations. They are not charged a second time as namespace insertion. The old record/raw/copy/model/normalization/output guards retain their units and checks. The new cumulative N counts actual selected namespace chunks at reached Body closure outputs, including the five inherited CommonBody routes and the approved new contextual raw-publication bridge's physical declaration insertions. The latter is the already proposed recursive writer scope, not an input-credit extension. Its27/25 example remains52 namespace bytes, distinct from old normalized emitted increments44/69. Repeated, overwritten and failed reached physical closures retain their N charge. Unvisited closures contribute nothing. No refund or cancellation by a retained model count.
+
+Every actual new main Body record producer must retain its preallocation record admission. The record writer must not reuse a namespace-only N invoice as proof that its framing, attribute metadata or raw payload is admitted. Conversely an old record admission is not proof that a newly inserted declaration was covered. Numeric observers report both components independently. This corrects proposal4's unqualified full-record debit against the namespace scalar.
+
+## Concrete separate state and synchronous borrow
+
+Use this retained private state in existing document.rs. The public opaque owner-or-borrow representation, factories and contextual methods are defined exactly in Q1339-Q1348-Q1349-PROPOSAL7 below. No current callable is claimed:
+
+```rust
+pub(crate) struct ParseCaptureState {
+    capture_baseline: usize,
+    capture_limit: usize,
+    namespace_spent: usize,
+    refused: bool,
+}
+pub(crate) struct WordParseContext<'account, 'src> {
+    pub(crate) cursor: Option<ControlSourceCursor<'src>>,
+    pub(crate) capture: &'account ParseCaptureWork<'account>,
+}
+```
+
+All state fields are private. MODEL seeds baseline0, limit checked K*B_model, spent0/refusedfalse. XML roots seed their actual accepted baseline and limit. Genuine independent Scoped registration updates only its prospective checked baseline/limit after old checks and successful old commit, retaining spent/refused. The explicit proposal7 inherited-MODEL constructor instead retains its actual original MODEL Body state without a Scoped capacity update, while all old Source registration checks remain independent. It never renews N on read/reclassification/repeat/finish. The mutex is a separate Body channel, not the normalized-output mutex or Field origin registry. An opaque work owns the independent stack Mutex, privately borrows an initial-XML Mutex, or retains the existing scoped identity Arc as Q1339 specifies. No separate account Arc allocation, work-derived capacity, Cell behind a released lock or self-reference is selected.
+
+admit locks only to inspect poison/sticky state, calculate checked baseline+spent+additional against capture_limit and commit spent or refusal. Drop the lock before returning an error, invoking a registry, allocating XML, interpreting another owner or recursing. Successful additional0 still checks poison/refusal before the selected output copy/borrowed publication. On arithmetic or limit refusal set only this Body refused field. A poisoned mutex never yields trusted counters and cannot be recovered by clearing poison. Both admit and finish return the selected direct diagnostics: InvalidValue("Body raw namespace output exceeds admitted source work") or InvalidValue("Body raw namespace accounting state unavailable"). Do not record either in the old Field source-resource sink. Poison does not require an Error payload cache, state reset, second flag in old work or text-based classifier.
+
+finish checks this same channel without changing counters. It is called at an independent accepting root or actual publication boundary, never at every inherited return. A consumed map receipt finish remains a DIFFERENT existing output-ledger operation with its selected mapping cause. Neither finish substitutes for the other.
+
+## Held-input acquisition, exact storage and visibility
+
+Extend the existing document.rs WordOwner neighborhood with one separate concrete borrowed storage walk. Do not change WordOwner::resource_children, its old depth arithmetic or its old error order. That walk omits raw/property/math storage and allocates temporary child vectors, so it cannot be relabeled as B_model.
+
+The proposed substantive entry is `acquire_model_capture(input: &[HeldModelInput<'_>]) -> Result<Mutex<ParseCaptureState>>`. HeldModelInput is a finite borrowed enum for WordOwner, CT_Document, CT_GlossaryDocument, CT_DocPart, CT_Comments, CT_Footnotes, CT_HdrFtr, instruction argument/switch slices and supplied Run slices. WordOwner covers Body/Paragraph/Run/Control/Table/Row/Cell/Field/Revision/Drawing/Anchor. No emitted bytes or scalar replacement string is an input variant. Initializers use fixed borrowed arrays where possible, not a cloned forest. Empty supplied runs still retain the original Field root. FieldInstruction construction uses its actual argument and switch slices before moving them, not a future Field that does not yet exist.
+
+The complete raw/context classification is the existing F352 model-byte-slots CONTRACT plus model-leaf-math-slots CONTRACT, revalidated against the current declarations in SOURCE-BINDINGS5.json. Select their finite mixed-bag rule: count name.len()+value.len only when the stored name is exactly xmlns or starts with xmlns:. This is lexical stored-slot measurement, including malformed-looking xmlns: and xmlns:a:b, not validation, resolution or namespace authority. Do not count XMLNS:x, x:xmlns, xmlnsfoo or ordinary attributes. Dedicated context String/prefix-URI slots count their actual stored byte lengths, without unescaping or normalizing them. Raw Vec lengths count current payload length, not capacity or future serialized size.
+
+Exact families and successors:
+
+- Field current instruction nested arguments/switches, all cached_fields, simple/typed/parsed cached runs and every current/comment/source alternative. The shared FieldSource New/Parsed variants include original nested programs, cached runs/segment properties, Parsed raw_xml and actual word_prefixes. Ordered result visits actual shared paragraph plus its independently shared normalized_xml blob once. The shared FieldRunSpan visits every held run, not just its emitted selected interval. Scalar instruction/cache/default strings, checked source-size summaries, pending_payload_source_bytes, maps, source/owner IDs and receipts give zero capacity.
+- Run extra_xml, properties, actual Field and Drawing children and all alt_drawings. Paragraph extra_xml, properties, runs, controls, revisions, equations, ruby and hyperlink extra_xml/lexical namespace bags. Body proposed root_attributes and RawXml plus every held typed child and final section. Count separately retained typed/raw/layout alternatives even when a later writer chooses one.
+- Control private RootSlot::Raw, raw content, both prefix vectors, inline source raw/original runs, both pending-edit buffers, property raw slots/type children/context, namespace-spelled mixed bags and every typed content/revision. Revision raw_xml/parse_word_prefixes, stored runs, shared paragraph, nested revisions and all prior run/paragraph/table/section property alternatives. Revision read_context/maps/Weak registry confer no MODEL storage credit.
+- Table/Row/Cell raw children, grid-change and property-exception records, all properties/grids/controls/children. Run/paragraph/table/section properties visit every raw/revision/numbering record and actual context, borders, shading, font/color/language namespace bags, fit-text/EastAsian/frame/numbering leaves, revisions and their prior properties. Section visits both note-property raw vectors, page-number raw_xml, page borders, line numbering, paper source, document grid and change. Border source_xml and lexical xmlns bags count. Scalar rel IDs and page-number insertion-name/reserved-prefix byte caches do not.
+- Drawing inline and anchor raw_xml, anchor source_namespace_bindings, both shape.text and shape.text_body alternatives. Ruby and RubyPr raw_xml, ruby runs and properties. Pure scalar drawing IDs/labels, formatting values, border colors and note/reference values give zero capacity and never cause external part traversal.
+- OfficeMath visits every private Preservation raw_children/property_raw_children and modeled-child raw/bindings, inherited_bindings and lexical xmlns attribute entries. All13 MathExpression variants and every stored argument remain included: Run/properties, Fraction numerator/denominator, Subscript/Superscript, SubSuperscript/PreSubSuperscript, Radical degree/base even hidden, Matrix properties/rows/cells, Lower/UpperLimit, Nary base/sub/sup even hidden, Delimiter every argument and Accent base. MathArgument, MathParagraphProperties, MathRunProperties and each concrete expression's own Preservation are visited. ParsedElement and emission Property recipes are transient and excluded. No global math-settings edge is invented.
+- Genuine document/part roots include only their actual held raw/context slots and contained owners. A Body root does not acquire CT_Document root attributes, settings, glossary or other package parts by name. Glossary root visits its actual raw_xml, each current and original Body, actual wrapper/property retained storage and children once. Notes/comments/header/footer roots visit their actually held raw/context and bodies. A single-part root never traverses relationships for credit.
+
+Deduplicate by concrete owner kind plus address of the actual immutable borrowed owner. Raw slots use that owner plus member discriminator/index, not Vec data pointer or byte equality. Dedicated context strings use their actual storage slot. Enter shared FieldSource and span Arc allocations once. Independently shared normalized_xml uses its OWN Arc<Vec<u8>> identity, not its enclosing Field/paragraph key. Equal separate allocations count separately. Empty slots count0 without relying on a dangling buffer pointer. Active versus completed owners distinguish a genuine back-edge from a repeated completed shared owner. An active cycle is a new acquisition failure at the selected frontier, not a fabricated old depth error.
+
+Use an iterative Enter/Finish stack and fallible reserve BEFORE every new stack/set entry. The same owner table covers private storage nodes. No infallible resource_children Vec, semantic getter, XML parser, normalized projection, model clone, output serializer or extra whole-input scan is called to acquire capacity. Costs are O(V+E+S) observations and O(V+S) metadata with actual maximum frontier, where S is actual storage slots. Every visited entry, reserved metadata, raw/context sum and overflow is observable in LOCAL. Metadata failure grants no capacity and occurs at this selected new acquisition frontier. Checked sum/multiply overflow returns the selected Body resource diagnostic. Fallible metadata growth or a detected active storage back-edge returns the selected Body state-unavailable diagnostic, not a fabricated old depth/source error. No old sink is updated. On success drop ALL visited tables/frontier/forest borrows and retain only the numeric mutex state. Candidate allocation and mutation can then proceed without retaining old input borrows.
+
+Private visibility is explicit. Proposed HeldModelAcquisition::enqueue(HeldModelNode), raw_slot(owner,member,index,&[u8]) and context_slot(owner,member,index,&str) do substantive checked deduplication/scheduling/summation. HeldModelNode is a finite borrowed enum for the listed concrete owner/property/storage states, not a trait/generic visitor. Text owns substantive private collect_held_input implementations for Field/FieldSource/FieldRunSpan and cached-segment properties. FieldSource and FieldRunSpan become crate-private only as needed to name their borrowed node variants, with private fields unchanged. Control and Revision implement their private-storage collection in their existing files. Public property/border/ruby fields are observed by the central fold without editing borders.rs or ruby.rs.
+
+Math is the real scope delta: its private Preservation has no byte-storage accessor. Add one crate-private substantive math::collect_held_input<'a>(node: MathHeldNode<'a>, acquisition: &mut HeldModelAcquisition<'a>) -> Result<()> in EXISTING math.rs. MathHeldNode is the finite borrowed enum for OfficeMath, CT_OMath, CT_OMathPara, MathExpression, MathArgument, MathRunProperties, MathParagraphProperties and MathMatrixRow. The substantive match reads each actual private Preservation, records its slots and queues actual typed successors onto the SAME central iterative frontier. No recursive math call or second visited ledger is used. It schedules all thirteen expression variants and shares acquisition owner/slot accounting. It does not serialize or reparse math. Both Inline and Display plus their real nested variants use it. This adds math.rs to the prior fourteen-file lower union, making FIFTEEN existing lower files. The earlier fourteen-file assertion is superseded only for this necessary storage proof. No new product file/module/public API/trait/generic/flag. This material private scope expansion requires full review and Root adoption, not silent implementation.
+
+## Exact private acquisition protocol
+
+The following proposed signatures close the earlier visibility and fallible-child-enumeration interface. They are implemented only after separate approval, in the existing document/text/math/control/revision/glossary files. No currently available method is implied.
+
+```rust
+pub(crate) enum HeldModelStep<'a> {
+    Enter(HeldModelNode<'a>),
+    Finish((u16, usize)),
+}
+pub(crate) struct HeldModelAcquisition<'a> {
+    pending: Vec<HeldModelStep<'a>>,
+    owners: std::collections::HashMap<(u16, usize), bool>,
+    slots: std::collections::HashSet<((u16, usize), u16, usize)>,
+    bytes: usize,
+}
+impl<'a> HeldModelAcquisition<'a> {
+    pub(crate) fn enqueue(&mut self, node: HeldModelNode<'a>) -> Result<()>;
+    pub(crate) fn raw_slot(
+        &mut self, owner: (u16, usize), member: u16, index: usize, raw: &[u8],
+    ) -> Result<()>;
+    pub(crate) fn context_slot(
+        &mut self, owner: (u16, usize), member: u16, index: usize, text: &str,
+    ) -> Result<()>;
+}
+```
+
+owners uses false for Active and true for Complete. Enter checks existing state, fallibly reserves/inserts Active and schedules Finish BEFORE its actual child's enqueue operations. Thus queued siblings are not prematurely Active. Finish marks Complete. Both slot methods reserve before inserting a previously unseen concrete member/index and checked-add its actual length only on first insertion. The methods do not resolve semantic names. Local member discriminants distinguish raw/context slots and every concrete vector family. SharedRaw is a concrete node holding the actual Arc<Vec<u8>> borrow, with its owner key taken from Arc::as_ptr and one raw slot. No independent blob credit is inferred from a scalar size or source range.
+
+HeldModelNode is finite: WordOwner, actual Document/Glossary/DocPart/Comments/Footnotes/HdrFtr roots, instruction argument/switch slice, supplied Run slice, text's FieldHeldNode for actual FieldSource/FieldRunSpan, actual run/paragraph/section/table/row/cell property records and public border/shading/frame/ruby/hyperlink leaves, SharedRaw, and math::MathHeldNode. Include every leaf family listed above, rather than a generic serializer callback. text::collect_field_held_input handles its actual private source/span/node storage and queues real instruction/run/property/shared paragraph/blob successors. Control/Revision/Glossary root collection is substantive inside their actual privacy boundary. Public property leaves can be read centrally. Math's one concrete dispatcher is required because its private preservation is inaccessible centrally. No trait, dyn callback or generic type parameter is added.
+
+All collection method borrows tie the input node lifetime to HeldModelAcquisition's pending lifetime, explicitly `<'a>(node: Node<'a>, acquisition: &mut HeldModelAcquisition<'a>)`. They never enqueue a local temporary or returned normalized projection. Immutable input forest owns every queued reference until acquisition finishes and all metadata drops. Mutable work/candidate creation occurs only afterward. Fallible scheduling does not call an old semantic getter to build a child Vec. These are real mandatory consumers of raw/context observation, not a wrapper which only forwards. Existing old admission checks remain separate.
+
+## Root creators, earliest acquisition and finalization
+
+A WordOperationWork is not an accounting owner. A private `_in` called under a parent receives that parent's mandatory borrow, even with cursor=None, map=None, constructors=None, scoped=false or no emission. No helper chooses a budget from an available work handle. Retain only the narrowly source-proved legacy String/Option paths. Direct public cached-display views and unit refresh follow the explicit Q1339 whole-Field creator/fallback policy. Their contextual Result bodies and actual Native/HTML consumers share the real parent. None legacy never upgrades to Scoped or MODEL authority. All independent MODEL serializers and checked edits that reach the new publication mechanism, however, acquire their genuine entry forest, rather than using the old proposal2 blanket public-serializer capture=None rule.
+
+| Actual entry/caller | Selected creator/frontier and complete same-owner route |
+|---|---|
+| Field::from_instruction text6670 and FieldInstruction::new8965 | Acquire once from actual instruction argument/switch Fields AND supplied cached runs before the first nested attachment validation. Current new validates nested Fields BEFORE validate_authored_instruction_parts, so acquisition is before those unvisited guards, as the normative policy permits. A private substantive new_in body receives parent. Field constructor uses it rather than reseeding via public new. Simple-form check, cached validation, source construction and all old Results retain their order. Finish before returned Field/Instruction |
+| from_legacy_form6713 | Preserve actual authoring validation and parts extraction first. Actual supplied operands are scalar-only here, so the new forest has no fabricated generated-run bytes. One zero-capacity owner passes through private instruction/Field construction and final attachment validation. Generated candidate fields/runs do not renew it. Finish before return |
+| set_cached_runs6734 and checked replacement6741 | Preserve locked guard. At actual cached-run validation-root scope, acquire original Field PLUS every supplied Run once, even empty. Existing validator becomes `(runs, root: Option<&Field>, parent: Option<&ParseCaptureWork>) -> Result<(usize, Option<ParseCaptureWork<'static>>)>`: genuine setter rootSome/parentNone acquires, inherited rootNone/parentSome does not. Constructor already has parent. Retain all five actual validation callers. Move returned state, after scope/borrows drop, into outer stack owner with spent/refused unchanged. Old model_field creation remains later. All writers, generated CT_P parse and normalization inherit. Finish before actual self install |
+| comment-range setter6805 | Keep range validation, empty delegation, old work and ordered locked check in their actual order. Nonempty actual validator acquires original Field+runs at its correct scope. Nonordered checked replacement inherits that root, never acquires twice. Empty ranges delegate once. Both actual install routes finish after old Results |
+| validate_for_attachment7686 | Keep old admit_word_model and normalization_work_budget prefix. Acquire whole held Field before first nested attachment validation. A substantive private validate_for_attachment_in(parent) keeps all recursive child/cache validations on the same owner. No public adapter recursion |
+| cached_result_owner_projection6919 | Absent ordered_result returns its old None. Preserve model/work budget/old work prefix. Acquire whole held Field before plan predicate, candidate normalization/copy and semantic revision prepare. Finalize after actual old Result and before returned projection |
+| normalize_cached_result_owner6971 and ordered_normalization_plan6998 | Preserve absent ordered owner, admit_word_model then normalization_work_budget exactly. At THAT existing plan seam acquire MODEL capacity from whole original Field before display predicate/validation, using no work allowance. Proposed plan signature `ordered_normalization_plan(parent: Option<&ParseCaptureWork>) -> Result<(Option<OrderedNormalizationPlan>, Option<ParseCaptureWork<'static>>)>` returns owned state independently of optional plan. Plan's existing work field remains its old normalization bound. No new capture field/allowance is stored in NormalizedOutputWork. No-plan finishes before pending=false. Plan path preserves later old model_field position, borrows moved root state across normalized_from_plan, finishes before self install. Inherited path returns no new owner and never finalizes the parent |
+| source_replacement8545, detached_source8568 and legacy setter8622 | Preserve nonparsed/no-span/validation/missing-form guards respectively. Acquire actual whole Field once before first charged publication/candidate. Scalar value gives no bytes. Forward existing parent through substantive source/write/span paths. Finish after old Result before Some/no-op success or install |
+| CT_P whole/content writers and standalone CT_R writer | Acquire whole Paragraph/Run at true public adapter after its already reached old prefix, before substantive emission. Nested validator/control/table writers invoke contextual cores directly, not independent facades. Seven-input run writer replaces its actual capture operand with the substantive existing-capture plus Body-parent context. Seven-input paragraph cores group role/original/emission/capture in PropertyReplayContext. Old work remains separate mutable operand. No eighth argument |
+| Table/Row/Cell/Control standalone writers | Actual entire held owner, not writer_field_roots alone. Keep old work/depth/root/resource checks in order. Child `_in` receives same parent. Root finalizes actual writer Result. Arbitrary external Writer may contain partial old bytes on failure, with no rollback promise |
+| public inline control field projections/setter | Whole held control once at public projection/edit boundary, preserving preflight and false/no-op guards. Private inline_runs_as_paragraph_in/normalizers/write adapters inherit. Candidate-only mutation is not caller publication. Finalize before root Vec/true/false success or self install, preserving reached old Err |
+| Revision edit/refresh | Whole held original Revision plus any explicitly supplied replacement runs before callback/first charged work. Preserve kind/namespace guards. Arbitrary callback-captured data supplies no credit. Pass parent through actual edit context, refresh, contextual physical materializer and semantic prepare regardless of scoped flag. Candidate changes remain local. Finalize before outer install, not only late refresh work creation |
+| Paragraph replacement and detached-spans batch | Whole held Paragraph once before first span writer, not per field_span. Private detached span has no independent seed. Keep actual source-scope/slot errors. Caller-visible output pushes after Body refusal are withheld, while existing local candidate replacements/count needed by old validation continue. Old later Err is retained. Prior completed pushes are not rolled back. Finish at true root success |
+| CT_Document/Body/Glossary/Comments/Footnotes/HdrFtr standalone serialization | Actual entire selected held root forest, including its stored raw/context alternatives and current Body record. Root scope/depth/physical owner checks remain in order. Nested part/body/item/section/property writers share parent. Tracked Native/scoped callers supply their real parent and never re-enter independent facade acquisition. No relationship-based forest extension |
+| Initial XML roots and child readers | Retain admitted baseline/limit exactly at OriginalCaptureWork producer. Start/Empty main Body record fold before allocation. WordParseContext forwards through simple/complex Field, revision, drawing/textbox, table/SDT/hyperlink and part readers. Specialized old local admission remains but creates no independent owner |
+| Scoped operation read/repeat/copy/finish | Existing identity allocation becomes WordOperationIdentity containing the separate Body mutex. ScopedWordSource operation Arc and actual Field/template Weak anchors migrate consistently from unit identity to this same concrete identity. Ptr equality remains its old membership test, not capacity. Clone ONLY this existing Arc into a local before mutable operation/work call, then borrow its Body state synchronously. No new Arc backing ledger or borrow into mutable self |
+
+Standalone plan tuple is a necessary change from proposal4's plan.capture choice. It keeps state alive even with None plan, without creating a lifetime dependent on mutable work or renewing it at model_field. All recursive normalizers receive mandatory parent explicitly. The existing public signatures remain, with the explicitly material Q1339 Rust work/contextual-method API additions and unchanged selected Body field source break. Scalar instruction/order validation and every old local check remain independently required.
+
+## Separate Body channel, old-result priority and publication
+
+Do NOT insert new Body checks before existing old resource_refused, registry checks or optional fallback dispatches. At a reached selected writer, admit before that output grows. Its direct Err can follow the existing call's ordinary ? or catch path. An optional parser's existing Err->raw/None fallback remains exactly where it is. The new Body refusal may therefore be swallowed there, but its actual owner remains sticky. Do not convert that refusal into old Field resource_refused or force immediate propagation before an old escaping Result that the selected policy retains. No branch classifies an Error by message.
+
+The genuine independent root stores its real result. If it is Err(old), return that actual reached error unchanged without invoking a success finalizer that could replace it. If it is Ok(value), drop active writers/receipts/borrows, finish the separate Body state, then return value or its selected Body error. This is an inline boundary schema, not a new generic wrapper API. Result<Option/bool> preserves ordinary None/false and old errors when no Body refusal exists, but otherwise-successful acceptance may not escape a pending Body refusal. Legacy public no-account String projection remains unchanged and is not used as an accounted shortcut.
+
+Any subsequent SELECTED Body output, including zero-insertion/borrowed output, checks the same sticky state and refuses before its affected allocation/publication. Old validation/cleanup and nonselected allocations may still occur under old guards. No blanket no-later-allocation claim or transaction rollback is made. A caught constructor input error alone never poisons Body state. Missing correspondence/old resource errors keep actual prior sinks and causes, not Body classification.
+
+Mutable install gates are before actual caller-visible Field/control/revision/Body assignment, scoped Source/read-map/extra-fact publication, template splice/receiver/package commit and any external replacement-vector append. Preserve old local candidate work and its Results before each otherwise-successful boundary. A root may not invent Ok, None or false just because an install was withheld. Existing mutation is not globally rolled back. Callback side effects already performed are not retrospectively atomic. Direct arbitrary Writer APIs still may leave old partial output and return Err. Semantic candidate edits and internal buffers needed for later old checking remain local and real. Only genuine external publication is gated.
+
+Poison handling is independent even on retry. A poisoned Body owner returns its selected unavailable cause at a selected output or successful finalizer without reading poisoned counters. An old escaping Err still wins if already reached through its old path. The old output/registry owner is neither poisoned nor reset by Body poison. A separate fresh independent operation gets its own real acquisition, not a reset of the failed operation's owner. Shared scoped retry retains the same poison/refusal and cannot renew capacity by Source cloning or reclassification.
+
+## All reached parser/emission joins
+
+Retain proposal4's source-proved stored-only accepted_run/effective-segment census. No new fallible EFFECTIVE-display getter is selected. The distinct DIRECT cached selector and refresh receive the substantive contextual Result bodies in Q1339. Existing append_accepted_text, append_current_run_text and field_result_paragraph_text gain the explicit optional borrowed account in their substantive bodies. Active parse/normalization callers supply Some. Only the specifically retained legacy adapters supply None and keep their old .ok/.flatten semantics. Direct cached views, unit refresh and every inherited active caller use their actual Q1339 parent. The DIFFERENCE from proposal4 is that a caught accounted wrapper Err is not forcibly promoted before the selected old fallback/old Result. The sticky owner, next selected output and true success/publication finalizers enforce refusal.
+
+Run wrapper actual parse, SDT optional projection, Drawing alternate-content/final constructor and revision optional semantic projection retain each existing stored Result, old checker and fallback order. No catch swallows an old namespace/parser/attribute/arithmetic/Source error that currently escapes. No new refusal diagnostic is passed into WordFieldInput resource registry. Initial reader, checked Field normalization and actual parented publication are real mandatory consumers. Child contexts may replace/rebind cursor/map but never replace their account.
+
+All substantive physical producers remain covered: main root record and foreign-alias second record. Raw namespace declaration closure, foreign Word override and retained-root closure. actual simple-result/revision/wrapper/hyperlink/SDT/textbox parse. typed Body/Paragraph/Run/Control/Table/Cell/Row/property/section/revision/raw publication. tracked Glossary raw/map output. Context None never erases a supplied Body account. Mapped transport and newly inserted generated intervals follow Q1326's returned maps and consumed receipts exactly. Initial record admission, old normalized output and new namespace invoices remain three separate units.
+
+The same current14 lower files from publication proposal2 are retained: document,text,drawing,revision,content_control,table,comments,footnotes,header_footer,placeholder,glossary,properties,paragraph_properties,run_properties. Add only math.rs for complete held storage, giving15. The old Native/template/field/comparison/layout/construction/test/HLD worklist remains, with no unrelated product change. Explicit CT_Body constructors/patterns, Clone/Eq/frame swaps/proved-document cache/rollback/rich merge must still include current metadata. None/Some/replacement/deletion, genuine wrapper versus main owner and original versus destination scope all retain Q1325/Q1326's exact rules.
+
+## Finite channel/capacity controls and qualification
+
+All literals are prospective independently fixed inputs. Record actual enum/cause and first frontier, never classify101 automatically. The existing21 selectors/configurations remain the finite carrier list. Add the following rows INSIDE its existing document capture-demand, text raw-publication, Native first-errors and source-work/sticky bodies, not another binary or invented selector.
+
+| Row | Exact independent result and observations |
+|---|---|
+| Held MODEL storage arithmetic | Separate owned raw `<x:a/>` and `<x:b/>` slots each6, dedicated context prefix a plus URI urn:k gives6, B18 and K124 gives2232. A same shared blob referenced twice contributes6 once. Two separately owned equal6-byte vectors contribute12. Nonnamespace bag x:note ignored. xmlns:a=urn:k contributes7+5=12. Scalar replacement and normalization allowance changes contribute0. These scalar slot fixtures validate only the acquisition primitive, not public support |
+| Real original Field plus replacement forest | Actual retained FieldSource raw/context, all typed/source cached alternatives, ordered paragraph, normalized Arc blob, shared span, replacement runs and their property revision/math slots each appear in actual acquisition ledger once. Independently sum literal storage before operation. Empty replacement retains original Field storage. Never derive B from later output or work allowance |
+| Math/mixed/retired alternatives | Real nested fraction/radical/matrix and preserved raw+typed children, hidden arguments and mixed namespace bags. Original and changed scalar text do not change B. Duplicated raw/context slots do. malformed xmlns-looking stored name is counted lexically then still encounters its exact old writer error. Actual owner/slot visits and fallible metadata allocations are observed |
+| Capacity distinction | Keep MODEL raw/context entry bytes fixed while independently changing cached scalar text/normalization allowance. B/limit remain unchanged. Conversely change held raw/context with same old output allowance and verify selected limit follows actual B. Actual N below/equal/above bound has exact success/refusal with no output credit. Private limit lowering is only a mechanical admission sensitivity, never a default-budget public RED |
+| Distinct zero capacity | Genuine scalar-only model forest has B0 and accepts zero new namespace demand. Actual positive namespace demand refuses before affected growth. It receives no generated-run/output credit. All old scalar/model guards still execute in their old order |
+| New refusal versus old escaping Result | Reach actual selected Body reservation refusal inside optional constructor, keep its existing catch/fallback, then reach an independently frozen later old malformed extent/namespace/Field result. Return exact old escaping enum/cause. Body remains refused. Record old resource_refused and all old sink inputs before/after unchanged |
+| Swallowed refusal then otherwise successful root | Same actual catch with no later old error. Root finalizer returns selected Body diagnostic before accepted model/read-map/Source/edit publication. The optional None/raw result itself does not claim an escaping Body error |
+| Ordinary optional input Err | Old parser error with no Body reservation failure keeps its original fallback and root behavior. Body spent/refused unchanged. Do not classify ordinary InvalidValue as Resource |
+| Next selected output after refusal | Same owner attempts a zero-insertion closure and a positive declaration closure. Both refuse before their affected output growth, counters not renewed. Old cleanup/nonselected allocation observations remain honest |
+| Body poison versus old sink | Poison only actual private Body mutex through an ordinary test panic/catch inside existing module. New output/otherwise-Ok finish returns unavailable cause, no poisoned counters trusted. Existing work.resource_refused and origin/output ledger poison state remain unchanged. A reached old Err retains priority. No production poison recovery |
+| Mutation boundary | Field/control/revision candidate and template scoped import each encounter real swallowed Body refusal. Preserve actual old later Result/callback order, withhold receiver/install/Source/read-map publication. Later old Err remains exact. Previously completed old side effects are observed separately, not declared whole atomic |
+| Fresh and shared retry | Fresh independent real root reacquires its own forest and valid operation succeeds. Same scoped owner retry, derived/reclassified Source and repeated output remain sticky without new capacity. Capacity and identity counter are not fabricated from equal bytes |
+| Plan/no-plan | Actual standalone normalization owns acquired state before its first display predicate, returns it even with None plan and checks before pending=false. Real candidate/work creation stays later. Inherited branch charges the actual supplied parent, not a default view over work. Parent old output allowance changes cannot reset new spent |
+| Drawing attempts and late errors | Keep T raw37/closed108/new namespace71, two reached attempts74/216/142/calls2 and B raw80/closed151 with exact integer cause. Constructor Unknown/failure leaves typed outcomes truthful. Initial admission still precedes dispatch. Physical overwritten/failed captures remain charged. Unvisited future Body receives no demand |
+| Main record and output separation | Main record50/38/36, actual alias second record and actual namespace expansion each observed in their proper admitted component, not double-debited as N. Real corresponding producer must refuse before growth when its own actual bound fails. Declaration-only Some is nonzero record capture |
+| Raw map/channel union | Preserve actual Word map and genuine admitted Original-map controls, per-raw foreign27 then retained25, exact offsets/returned maps and old emitted44/69. Body refusal cannot mutate old output allowance/refused. Wrong sink/map/consumed receipt retains its owning error. Body finish cannot substitute for mapped receipt finish |
+
+Freeze actual complete constructed XML, storage-slot input ledger, independent sums and expected old callable results before the implementation OLD run. Current source-derived T metrics and illustrative storage arithmetic are not runtime evidence. Real setup/admission failure stops that row before any support claim. Do not invoke a discarded historical controller or force a Source. Original core/C/S1/S2, T1-T12/A1-A12, original18 plus3 selectors and all current LOCAL remain mandatory. Original F352A1-A9/futureF339A6, F338A3 and F362 provider/terminal gates remain separate, never shifted to final acceptance to break a causal loop.
+
+Every old physical reader/value/attribute iterator/pool/namespace/model/copy/normalization/strict/Source/map/currentness/registration/repeat/finish error retains its actual order. New acquisition itself is a disclosed early Resource boundary at its selected real entry frontier. New closure refusal is at its actual preallocation frontier and can be caught by old optional flow. There is no promise of complete early prediction or chronological precedence of every new refusal over every later old error. Full LOCAL requires these distinctions, actual storage/dispatch/allocation/map/work counters and meaningful sensitivities/restoration. Full implementation microscope, strict/static/HLD/integration and all installed/native/Word/schema/hash49/resource/RSS/SemVer/release-facing source-break/full riders remain unearned. END proposal5.
+
+
+
+
+# F405 proposal7, actual accepting parents and held forests
+
+NONAUTHORITATIVE normal scratch design remediation. This author wrote full contract pass3, not proposals2 through6. This is now authoring, not independent assessment. Pass3 remains unchanged. A different full pass4 and Root adoption must precede source application. No implementation or runtime is claimed.
+
+This contract supersedes proposal6's incomplete Native preflight/layout table, preparation-only rendering root and for_document operands. It preserves the selected numeric/channel, Body currentness, None/map and all original/local/final contracts. Concrete interfaces below are proposed, not current APIs. Earlier images remain immutable. The complete proposed image preserves the latest sole canonical draft byte-for-byte as its prefix.
+
+## Controlling invariants retained
+
+B_model is actual held raw XML and stored namespace-context storage in the genuine input forest, once per actual owner and storage slot. K remains W_NS.len()+64. New cumulative namespace output N remains bounded by checked K*B_model, with no scalar/output/normalization allowance/history credit. MODEL, genuine independent XML and independent Scoped entry domains retain their selected different initializers. A derived reparse or child operation cannot become another independent root. Old admission/model/depth/copy/normalization/output/source/map/registration limits remain independent.
+
+Body owns its separate short-lock sticky state. Neither NormalizedOutputWork nor the old Field sink gains a new input. Ordinary catches and actual old escaping Results stay in order. An otherwise-successful real acceptance and every subsequent selected output, including zero-insertion output, check the same Body owner. No poison recovery, reset, error-text classifier, guessed parent, TLS, Source grant, generated enrollment or new numeric quota is selected. Public legacy effective-display/accepted-text paths retain their narrowly proved policies. Direct cached views and unit refresh retain their selected whole-empty/no-coupled-update compatibility frontiers.
+
+## Exact owned work and public factory operands
+
+Retain the opaque owner-or-borrow ParseCaptureWork representation from6: Owned(Mutex<State>), Borrowed(&Mutex<State>) and Scoped(Arc<WordOperationIdentity>). Its fields remain private. No Clone/Default/reset/admission/limit setter becomes public. The unchanged seven substantive Field contextual methods continue taking a mandatory work borrow. finish reads the same sticky channel without refund or renewal.
+
+Replace the proposed for_document signature with this concrete five-input factory, in existing lower document.rs:
+
+```rust
+pub fn for_document(
+    document: &CT_Document,
+    footnotes: Option<&CT_Footnotes>,
+    comments: Option<&CT_Comments>,
+    glossary: Option<&CT_GlossaryDocument>,
+    story_parts: &[&std::sync::Arc<Vec<u8>>],
+) -> Result<ParseCaptureWork<'static>>;
+```
+
+Every actual typed glossary root, each docPart current/original Body, its retained wrapper/property/source alternatives and Math/raw/context leaves enter the existing finite acquisition on the SAME ledger as document/notes/comments. A separately held actual OPC payload may be another real storage slot. It is not a substitute for current typed storage or permission to serialize a model for capacity. No absent glossary is guessed from a part name. Actual shared Source/span/paragraph/normalized blob allocation identity and per-owner slots still deduplicate. Equal separately owned storage still counts separately.
+
+Add one concrete public lower factory for standalone layout, measurement/sequence and actual public detached-table layout:
+
+```rust
+pub fn for_layout(
+    document: &CT_Document,
+    notes: [Option<&CT_Footnotes>; 2],
+    headers_footers: &[&CT_HdrFtr],
+    story_bodies: &[&CT_Body],
+    detached_paragraph: Option<&CT_P>,
+    detached_content: Option<&BodyContent>,
+    detached_table: Option<&CT_Tbl>,
+) -> Result<ParseCaptureWork<'static>>;
+```
+
+The actual LayoutInput forest has document, both note streams, every actual stored header/footer projection and every current story_bodies value. Its owned raw/typed alternatives are real held slots even where a later branch chooses one. A standalone layout_paragraph or measure_content also supplies the actual detached owner if it is not already in that forest. Public table::layout_table additionally supplies its actual borrowed detached CT_Tbl through the seventh factory operand as selected by Q1354 proposal8. Owner/slot deduplication handles the same physical owner supplied twice. Detached current content is an explicit real borrowed operand, never reconstructed from a width/path or output. Scalar layout values, images, chart/font data, computed sequence snapshots, result fragments and prepared clones supply0 Body capacity. The private finite acquisition gains an actual borrowed BodyContent node for detached content: dispatch its actual Paragraph/Table/Control/RawXml variant, record a raw slot only from that actual RawXml member and enqueue typed owners on the same frontier. No temporary Body wrapper or cloned child is constructed. No new public LayoutInput field or lifetime parameter is selected.
+
+Both factories call the substantive fallible acquisition, not serializers/getters. Their borrowed arrays/vectors reserve metadata fallibly. All immutable acquisition borrows and scheduling state drop before candidate mutation. Existing fifteen lower files, including math's private Preservation dispatcher and all13 variants, remain the storage/read/write union. No file/module/trait/feature is added to lower.
+
+## Native forest selection and validator ownership
+
+Native field_body_work becomes the genuine document operation factory with explicit private `scope: NativeBodyInputScope`, and includes self.glossary.as_deref. The concrete private enum is `FieldStories`, `Staging` and `Template`, selected by the three actual named root families below, never by map/work/model presence. Only this creator uses it. An inherited Some parent cannot use scope to change its limit. It borrows current document, footnotes, comments and glossary, plus actual existing OPC Arc slots selected by the particular old consumer. Normal field/evaluation uses field_story_parts/referenced_header_footer_parts selections. Staging/save uses the existing selected Word part/source inventory consumed by staging, not an invented whole-package traversal. Template render includes the actual held XML source-part slots passed to its existing template input constructor and the same typed roots. Non-XML binary media/data is excluded from MODEL raw-XML measurement. These selections are made from the actual current package/member operands and existing semantic part classification, with fallible metadata growth and no XML parse/namespace inference. No relationship name itself earns bytes. No copied Vec or regenerated record earns a new slot. FORESTS7.json specifies the independent input families and discriminator.
+
+The old Native validator is not layout_for_options. The actual call is validate_model_resource_limits -> preflight_current_field at document29730. Keep its old typed resource checks in their actual order, including main document, note paragraphs, comments and glossary. Already typed old root validation remains before acquisition. At the exact old seam before its first semantic Field preflight, acquire the whole genuine Native forest only if no parent was supplied. Do not run the semantic preflight as an unaccounted old prefix.
+
+Move the existing substantive validator body to this private shape:
+
+```rust
+fn validate_model_resource_limits_in(
+    &self, parent: Option<&ParseCaptureWork<'_>>, scope: NativeBodyInputScope,
+) -> Result<Option<ParseCaptureWork<'static>>>;
+```
+
+Continuing field/evaluation/REF/TOC/layout roots select FieldStories, save/staged package/element edit roots select Staging, and the real template2710 root selects Template. The existing independent validator oracle selects Staging with its actual current typed input and current staged-word part set. None means this is a true independent Native entry: after those reached old resource guards create its owner, invoke every preflight with Some(&owner), and return that owned state after successful semantic validation. Some means inherited: run the same old guards, use that exact parent and return None. No child acquisition/finalization. An actual escaping Result returns immediately, never replaced by a Body success finalizer. The existing no-argument method remains only the compatibility independent validation facade and test oracle. It runs the substantive body and finishes returned ownership before Ok. Production continuing into staging/render/edit MUST call the in body and retain ownership through its actual output/install, never call the compatibility facade then start another owner.
+
+The actual continuing callers are frozen in CALLERS7.json. They include to_bytes_as31969, save32744, debug saves_as reference32794, staged_current_output32977, to_encrypted_bytes33066, replace_paragraph/run/table/cell/section41197/41239/41296/41363/41435, staged_output_package48723, updated_main_field_source4592 and template render2710. Their public signatures stay. Each substantive continuing body receives/inherits one work through existing nested methods or creates it at that validation seam. Redundant public save -> staged output validations remain at their old positions but inner calls use Some. Candidate clones and source checks give no new forest. Every old early false/no-op/None/Ok branch checks the retained account before actual acceptance. Two independent inputs of saves_as have separate actual entry forests in the same left-before-right order, not one document funding the other. Its debug reference path remains separately identified compatibility checking, never an implementation accounting bypass.
+
+The actual lower preflight and prepared_current_field bodies retain their proposal6 Result shapes and original raw-equality bypass, nested/current cache order, old KeepStored catch and later old escaping Result priority. Production supplies the true parent. The correct actual layout path is layout_for_options -> cached normal/deterministic or build_layout_input -> engine, with no fictional preflight call at32689.
+
+## Template boundary before the Scoped constructor
+
+There is real selected semantic validation before Native template2710 constructs its Scoped operation at2755. Do not silently renew after it. This needs an explicitly material numeric-parent accepting constructor seam, not a hidden attachment/reset operation.
+
+Add the following opaque concrete argument grouping and one public overload of the existing template-input constructor in existing lower document.rs:
+
+```rust
+pub struct TemplateBodyInput<'a> {
+    pub data: &'a serde_json::Value,
+    pub work: ParseCaptureWork<'static>,
+}
+impl<'a> ScopedWordOperation<'a> {
+    pub fn with_template_word_inputs_with_body_work(
+        original_parts: Vec<(&'a str, &'a [u8])>,
+        current_paragraphs: Vec<&'a CT_P>,
+        current_bodies: Vec<&'a CT_Body>,
+        current_texts: Vec<&'a CT_Text>,
+        current_fields: Vec<&'a Field>,
+        current_word_sources: Vec<&'a [u8]>,
+        template: TemplateBodyInput<'a>,
+    ) -> Result<Self>;
+}
+```
+
+This is a proposed API addition for approval, not a currently available constructor or a new Source-producing primitive. The overload moves the EXISTING constructor's substantive body into its common internal implementation. It executes every old input admission/membership/current-field/model freeze/registration/check in the same order and supplies no broader input eligibility. Existing public constructor signatures remain independent adapters with their original selected independent Scoped seed. No arbitrary callback/generic/dyn abstraction is introduced. The grouping avoids an eighth operand and has no builder.
+
+Only an independent Owned MODEL work may be consumed by this overload. The validator's acquisition borrows have ended. Move its actual Mutex<State>, never copy its counters or reacquire its forest, into the operation's already selected WordOperationIdentity allocation before any selected constructor capture. The old registry and Field/template Weak receipts bind this actual operation identity under unchanged Source rules. Scope initialization/registration cannot overwrite or extend this INHERITED MODEL Body limit, baseline, spent, refusal or poison. Its ordinary Source/Original/old work accounting still performs its original prospective commits independently. An actual independent Scoped root continues its previously selected Body union commit rule. Keep this distinction in the private operation's concrete Body seed disposition, `IndependentScoped` versus `InheritedModel`, not in Source/map authority or a caller-supplied public numeric flag. No old quota changes.
+
+A Borrowed or already Scoped work cannot be moved as a new independent template owner. The overload rejects that new contradictory private use with the Body state-unavailable cause before publishing an operation. Inherited template work inside an already live Scoped operation keeps that existing operation and exporter, never calls this new overload. It is not an attach/reset method and cannot replace the Body state of an established operation.
+
+Native render uses the validator's returned Owned state in TemplateBodyInput. On successful constructor, take one existing body_capture_work exporter view, retain it through actual replay/splice/preparation/package commit and final return. The same Mutex has moved once into the existing identity. Namespace spent/refusal never resets. On constructor old Err, return that reached Err and publish no operation. This consumes no borrowed model and adds no account backing Arc separate from the existing operation identity. Existing zero/gap/copy/registration/source rules and generated association are unchanged. This additional constructor surface is a material choice requiring independent assessment and Root adoption.
+
+## Public numeric reader/writer seams needed by Native
+
+The seven Field methods cannot pass a private WordParseContext through a Native call to lower public from_xml/to_xml. Add only the substantive concrete contextual endpoints in API7.json. They move the existing reader/writer bodies into a shared internal parent-taking core and preserve old public independent adapters. Native active paths use them on the same actual bytes, Reader state or Writer, not a serialization roundtrip. They receive mandatory work, grant no Source/map/origin and never initialize/finalize a root themselves.
+
+The reader endpoints are from_xml_with_body_work on CT_Document, CT_Comments, CT_Footnotes, CT_HdrFtr and CT_GlossaryDocument. CT_P additionally has from_xml_fragment_with_body_work, from_xml_fragment_checked_with_body_work and from_xml_after_start_with_body_work for the ACTUAL `quick_xml::Reader<&[u8]>` used by parse_dynamic_toc_field11979. The latter preserves the same already consumed Start and reader cursor, not a new first-root search. It does not invent the source-root declarations that the old Reader lacked. The two fragment forms preserve their distinct current checks. Mandatory parse context forwards Some(work) into all nested lower readers while cursor/map/provenance remain independently Some/None. Generated internal reopen uses these endpoints and the actual parent, never true public open admission as a new Body root.
+
+The contextual writers are to_xml_with_body_work on CT_Document, CT_Comments and CT_GlossaryDocument, to_xml_footnotes_with_body_work/to_xml_endnotes_with_body_work, to_xml_header_with_body_work/to_xml_footer_with_body_work, and CT_P::to_xml_with_body_work<W:Write>(writer,work). CT_P's generic Writer is the existing one with actual Vec and tracked Word output consumers, not speculative generic extensibility. It preserves actual maps/emission/capture of its existing substantive core. Vec-returning methods retain their existing output allocation. They do not append a new copy to emulate a borrowed writer. No context method uses Source role to fix a Publication problem. Existing old independent adapters own/finalize as selected previously.
+
+Native active build_layout_input, layout_story_body, physical legacy story paragraphs, REF/TOC/generated story parsing, current source writes, staging/reopen and template paragraph replay call these exact endpoints wherever their actual selected root is already available. CALLERS7 records their source sites. Scalar settings/numbering/style serialization that cannot reach the selected Body mechanism retains its own old policy, no fictitious new parent credit. Current old byte/source/map scopes remain separate operands. If an actual typed writer requires an existing mapped emission, do not substitute a no-map contextual Vec path. Use its existing mapped core and same account.
+
+## Layout contexts and true roots
+
+Keep public LayoutInput storage unchanged. It has no persistent work handle and no lifetime parameter. No Engine field stores an operation account between calls. Add a crate-private concrete `LayoutReadContext<'a> { pub(crate) input: &'a LayoutInput, pub(crate) work: &'a ParseCaptureWork<'a> }` in existing engine.rs. It groups real immutable model selection with the required account. Its type and two fields are pub(crate) because actual table.rs and lib.rs consumers must name/reborrow them. It is never public API. It has no forwarding methods, Deref, factory inference or separate algorithm. Existing substantive internal methods receive this context in PLACE of their input parameter where that call subtree reaches selected work. Pure layout-only leaves may borrow context.input as today. No extra argument is added to the existing long paragraph/table signatures.
+
+A prepared Cow<LayoutInput> is a derived view, not another acquisition. Construct a short reborrowed context against that exact prepared view and the SAME work after its mutation. Do not retain an immutable context borrow across Cow::to_mut. Split immutable scope before mutation, then reborrow. Actual table/header/footer/textbox adapters carry the same work even where they select another current view or no SourceRegistry.
+
+Add a second private concrete `CachedFieldReadContext<'a> { view: RevisionView, input: Option<&'a LayoutInput>, work: &'a ParseCaptureWork<'a> }`. The existing seven-input stored_note_cache_runs becomes six inputs: field, inherited properties, source, inherited_locked, cached_child and this context, replacing view plus optional input. Recursive cached children use this same context. append_cached_note_contents/content_note_references/paragraph_note_references replace their old view parameter with this concrete context. body_note_references and note_labels receive the LayoutReadContext. A missing LayoutInput or source never erases work. This closes the actual None-input note path at4435 as well as the placed path13073.
+
+SourceRegistry::for_input/for_body receive the actual context. collect_story_body/table/cell/control/register_fields/register_text_boxes and their nested remember helper receive the same work while retaining actual node/story/path/old preparation_error behavior. At764 use source_replacement_with_body_work, preserving its old Ok(Some) catch rather than assigning all ignored old Err to preparation_error. A new swallowed Body refusal stays sticky. stored_note_cache_runs4241 uses contextual owner projection. Ordinary preparation12999/13013 uses contextual validate/normalize. All actual note/ref/navigation/sequence/shape registries, including late textbox for_body15819, remain in this account. Equal input or cached source stamps supply no new root.
+
+Actual prepared_semantic_layout_input and prepare_layout_body/paragraph/run/control/table/row/cell_projection also forward work to revisions. Add the public substantive `CT_Revision::physical_content_paragraph_mut_with_body_work(&mut self, work: &ParseCaptureWork<'_>) -> Result<Option<&mut CT_P>>` in existing revision.rs. It uses the already proposed private physical materializer with this mandatory parent and the old optional cursor/scoped flags independently. Same parent through actual semantic recursion, including drawing shape.text and shape.text_body. Legacy nonfallible accepted-view getters retain their separately selected narrow policy and are not claimed as accounted readers.
+
+At true standalone layout/sequence/measurement and public detached-table entries, preserve already reached old resource/view/width/font guards, acquire from the actual original LayoutInput/detached operands with for_layout before the first selected closure, and hold that state through the entire returned result/cache acceptance. Helpers called under a parent acquire/finalize nowhere. API7 lists the three cross-crate accepting hooks and two navigation setters. Existing standalone public APIs retain signatures and healthy values, but new acquisition/refusal/poison returns the existing Result channel with the selected Body cause mapped at its existing error-type boundary. Ordinary optional catches remain at their actual old locations. Never classify a message to distinguish new failure.
+
+The new public hooks are layout_document_with_reusable_engine_with_body_work(engine,input,work), engine::evaluate_sequence_fields_with_body_work(input,work), measure_content_deterministic_with_body_work(input,content,width,scope,work), and WordSequenceSnapshot setters with_body_work. The setters include exclusions and failure. They preserve old duplicate/path/stamp validation and finish the channel before assigning navigation_document/part/failure/exclusions/owners. The old failure setter's call into exclusions uses the same inherited parent. There is no fresh root for attaching a fallback diagnostic.
+
+## Native layout, cache and sequence acceptors
+
+Native layout_for_options/cached_layout/cached_deterministic_layout and caller-font/bundled paths become substantive internal parent-taking bodies with their public independent adapters unchanged. Acquiring Native input happens BEFORE build_layout_input's first selected part parse, not after a derived LayoutInput exists. A genuinely inherited field/update/TOC/generated-table caller passes its actual work. Standalone layout acquires its original Document forest once. The old accepted-view cache hit/currentness test remains where it is. A cache hit under a supplied refused/poisoned account cannot publish success: check at that actual return. Do not infer account identity from a cached result or cache key.
+
+build_layout_input/build_layout_input_with_fonts/layout_story_body/navigation_exclusions_for_input receive the same parent. Header/footer/note original OPC reads and generated document wrappers use the contextual reader seams. The actual navigation catch58770 retains its Err-to-navigation-failure conversion, using set_navigation_failure_with_body_work on that same owner. Its final otherwise-successful LayoutInput acceptance checks work. Parent state is not a navigation failure string.
+
+All eight current Native reusable-engine calls32579/32644/32713/32721/57516/57556/57598/57706 use the new hook. All six production sequence calls in field3089/3205/12793/16341/37934/38663 use evaluate_sequence_fields_with_body_work. Their enclosing navigation/evaluate/discover/deterministic-TOC/authority/generated-source helpers receive the existing current root. Field page_field_updates, text_box_page_field_updates, Evaluator layout reads, both staging passes of rebuild_generated_tables and actual save-with-updates retain the same parent. The true Native measure_content root acquires before its source-wrapper parse and passes its original root through derived block selection and the contextual measurement hook. Its literal positive-width/source-owner/currentness checks remain ordered as before.
+
+Engine's existing layout transaction already stages pending paragraph/table/header-footer caches. Preserve actual old layout/ref projection/note convergence Results before final cache publication. After pending queues are detached and old cleanup runs at5170, turn only an otherwise-Ok result into the mapped Body Err before the `if result.is_ok()` publishing block5181. Pending queues are dropped on refusal. Do not publish their entries, media registry, retained source snapshots or success result. An actual old Err remains unchanged and the existing error cleanup still runs. The note-sensitive retain predicate inside that success block can itself perform selected note projection: run its actual checked predicate work while retaining the old catch behavior BEFORE the final successful publication gate, retaining the same keep/drop decisions for healthy input. No new parent or flag is obtained from the cache key paragraph. Charge those real calls, and a swallowed refusal blocks the block's final installation.
+
+layout_with_provenance checks after actual old successful inner result before assigning last_field_source_xml/last_text_box_owner_indices and returning nodes. measure_content checks its same owner before its existing result.is_ok media-stage publication. Reusable Engine restoration/error clearing remains as currently implemented. Native layout cache assignment/cache-return and actual package/model/output installation check their parent after reached old success. Already completed unrelated font/cache/old callback side effects are not declared globally rolled back. No blanket no-later-allocation promise is made.
+
+## HTML and Markdown, root through actual output
+
+Preparation is no longer an independent production root. The genuine independent root is each outer public conversion on its actual HtmlInput. Acquire for_document(input.document,None,None,None,[]) before selected preparation, and retain this account through the entire HTML or Markdown String acceptance. HtmlInput's styles/numbering/media/scalars provide no new Body credit. Existing aliases to_html_document/fragment and with_charts invoke substantive internal bodies on this same work rather than creating another root. No input type field or public rendering signature changes.
+
+The selected new compatibility frontier for these nonfallible String surfaces is whole empty String on genuine acquisition failure or otherwise-successful final Body refusal/poison. No partial markup prefix, empty-body document scaffold or scalar fallback may claim successful rendering after that state. Legitimate empty output remains indistinguishable. This material outcome must be documented in HLD10 and actual method docs, and tested independently for document/fragment/Markdown. Ordinary old preparation/projection errors still follow their old scalar/bool/Option fallbacks when Body is healthy. No arbitrary old Err is classified as a new Body failure.
+
+prepare_field_display_in(field,work) is the existing substantive optional preparation body. It neither creates nor finishes an account. Its returned owned Field is a derived candidate and never seeds another root. The existing no-account-signature private prepare_field_display remains only the genuine independent test/internal compatibility entry: acquire original Field, invoke the substantive body, finish before Some. All shipping calls use in and an actual conversion work. The current effective-display/path/depth checks, one clone, child order, refresh then normalization and healthy value checks stay unchanged.
+
+Extend the existing private FieldContext with optional work reference beside prepared/properties/enclosing_link. The only None callers are actual scalar/nonfield output contexts that cannot reach prepared Field processing. On a shipping Field branch work is mandatory from its enclosing conversion. Missing work at such a new contradictory private call fails local prepared selection without constructing a default owner and cannot provide conversion acceptance. emit_prepared_field uses cached_result_owner_projection_with_body_work. Its prepared=true recursive children pass the SAME context/work to emit_run, including hyperlinks and local property overlays. The actual optional error-to-false behavior remains. Its local emitted string and root output are not returned as a successful prefix after refusal. The outer root finalizer discards all staged output.
+
+Markdown's emit_markdown/emit_paragraph/emit_table/collect_cell_text/collect_paragraph_text/collect_paragraph_segments/collect_run_segments/collect_field_segments/collect_run_pieces receive the same immutable work through their existing substantive recursion. Group it with the existing inherited marks/following field context instead of adding an eighth argument. The grouped concrete private `MarkdownFieldContext<'a>` contains actual work, inherited marks, following text and prepared state. It is a data context, not a parallel formatter or callback engine. Existing literal whitespace/link/special/mark/layout decisions stay where they are. collect_field_segments1176 uses the contextual projection and passes work through recursive prepared paragraph/table content. The selected original and prepared Field are kept separate, with fallback content still from the actual original operand. Neither preparation nor accepted owner CT_P is a capacity source.
+
+Existing pure scalar/raw accepted-view getter policies remain their explicit legacy routes, not scoped evidence or permission to drop an available account at a selected Result call. Actual body/paragraph/control/table traversal keeps all source and formatting semantics. The outer public conversion finalizer returns whole empty only for its separate Body state, regardless of which old Option catch swallowed its new refusal. Two truly independent public calls each acquire their own actual original HtmlInput forest. A public caller-supplied unrelated prepared copy is a new actual held input, but recursive private reuse inside one conversion is not.
+
+## Error, ownership and work closure
+
+The common ownership law starts with immutable input during fallible acquisition, then drops those borrows and retains one Owned work or existing Scoped identity. Every derived model/writer/parser gets a synchronous borrow. Preserve actual old Result and gate real success/install before dropping the owner after its root. No returned Field/model/sequence/layout value borrows the account. Contexts reborrow into local overlays only. Lock is never held over recursion, output, parser, callbacks or mutable operation use.
+
+For Result roots return actual Err without replacing it by finish. For otherwise-Ok roots finish then accept. At optional/internal caught parse/projection Err, preserve the old fallback and let the same sticky Body state decide next selected output/true success. Unit refresh still gates coupled assignment only on Some. Standalone None still finalizes, inherited None is local Ok. Private earlier scalar/child changes and update-then-save intermediate commit remain honest partial effects. Scoped/exported retry remains same state. Fresh genuine root acquires independently. No Source/map receipt is satisfied by Body finish.
+
+Measure actual new borrowed-array metadata, owner/slot visits, context reborrows/retained copied fields, raw/context bytes and real output invoices. No per-child full acquisition, new whole-document clone, semantic projection for capacity or extra input XML census is permitted. Public contextual readers do not rescan to manufacture input admission. Their old specialized local checks remain, while their Body root is inherited. Public contextual writers retain actual source/map/emission operands and preallocation admissions. Test observers go at real factory/move/loop/debit/finalizer/copy/install sites, never fixed failure-derived constants.
+
+## Material interface and scope decision
+
+API7.json is the exact proposed public addition/change inventory. for_document is an amendment to an unimplemented proposed API, not a shipped signature change. for_layout, the numeric template-parent overload/grouping, concrete contextual readers/writers, one Revision materializer, three layout/sequence/measurement hooks and two navigation setters and rendering whole-empty frontier are material choices requiring different full assessment and Root adoption. There is no new Source/map/role constructor, numeric setter, trait, feature, file/module, LayoutInput field/lifetime or persistent Engine account. The template overload reuses actual existing Source admission rather than creating a bypass.
+
+New EXISTING consumer files beyond6 are rdocx-layout/src/lib.rs and engine.rs, plus rdocx-html/src/lib.rs and markdown.rs. Existing rdocx-layout/src/table.rs now has actual product context forwarding beyond its old literal-only migration, explicitly part of this material scope. input.rs is read-only applicability and its public LayoutInput remains unchanged. Existing Native document/field/template and all previous lower/test/HLD migrations remain. Existing fifteen lower files suffice for the added endpoints. Math remains storage-only. Future compile/source review may reveal another current callable, which must be reconciled as an actual design delta before approval, not silently called covered.
+
+Update HLD03 ownership, HLD04 capture/publication/namespace/Source separation, HLD10 actual API and whole-empty/no-update frontiers, HLD12 evidence/changed consumer checks and HLD14 current component scope before implementation verification. Rust public API docs, SemVer/F321, installed/package/WASM/binding compile applicability include every material surface. No new Python argument/method is selected. Actual behavior changes retain intentional hash49 delta review and deterministic-font rules, no worker baseline rerecord.
+
+## Literal controls and authority remaining
+
+LITERALS7.json and CREATOR-ACCEPTORS7.md specify independently fixed creator/input/consumer/frontier controls. Extend the existing21 F405 selectors, preserving exact command file and four configurations. Changed HTML/layout crates additionally require their already existing affected tests and scoped check/strict Clippy carriers under a separate future grant. No test is currently compiled or run. New controls use actual parser-created ordered fixtures, real current glossary/raw/context/Math storage and current Native paths, not private invented ordered state or Source.
+
+Retain record50/38/36, namespace27/25/52 versus old output44/69, original T2/T3/T8/T9/A10, Q1325 uniform current None and Q1326 maps/foreign/consumed receipt exactly. Retain all A1-A12/T1-T12/current LOCAL, every original F352 A1-A9 and future F339 A6 composed LOCAL, F338 checked textbox A3 and F362 actual integrated provider plus terminal. No provider is completed by this proposal. Existing installed/native/Word/schema/hash49/resource/RSS/SemVer/full debt and actual OLD/FIXED/sensitivity/restoration/source/scoped/HLD/full-microscope/integration gates remain pending.
+
+Different full pass4 must assess this complete effective contract, including new public surfaces and any rejection frontier, before Root approval. No self-approval, execution grant, implementation lease, canonical/status change or runtime credit. END proposal7.
+
+
+# F405 owned closure7
+
+NONAUTHORITATIVE complete transport table. All new operands are proposed. This table supersedes OWNED-CLOSURE6. Source lines bind SOURCE-BINDINGS7.json. CALLERS7.json is the complete lexical discovery inventory including tests, while the production routes below and proposal7 are controlling.
+
+| Existing source/call chain | Concrete proposed account flow and acceptance |
+|---|---|
+| lower text8068 unit refresh ->8075 nested projection ->8077 paragraph text | Public held-Field factory once. New substantive Result body receives &work. Some check before coupled assignment. None local Ok. Public final check |
+| lower text8407 pair getter ->8416 triple getter ->8455 nested projection | One whole-Field root owned by triple facade. New private/contextual triple body receives &work. Pair maps returned triples, creates no root |
+| triple recursion8427/8472/8497 | Same &work into contextual selector. All borrowed output lifetimes belong to self. No child public facade |
+| effective selection8713/nested_effective_segments8785 | Retain source-proved stored-only ordered early Some. Do not claim this proves direct selector or refresh |
+| lower text24955 and26394 cache/source tests | Actual enclosing contextual writer/source account goes to nested_cached_projection_in. No factory from serialized paragraph or synthetic run |
+| lower text15573 parse_complex_field ->cached_display_segments | Replace public getter use with contextual triple body and existing pair mapping under actual WordParseContext.capture. Same initial XML/parent owner |
+| lower nested projection ->field_result_paragraph_text ->append accepted/current run ->run_wrapper_paragraph_in | Forward Some(actual work) into old optional wrapper parse. Retain caught ordinary Err/None and sticky Body channel separately |
+| lower public Field validate/source replacement/projection/normalizer/setter | Existing independent creator/finish plus contextual substantive body. Absent owner/no-op old checks retain order. Inherited bodies acquire/finalize nowhere |
+| Native field18083 preflight_current_field | `(field, parent: Option<&ParseCaptureWork>) -> Result<bool>`. Actual production Some. Standalone test/internal None owns whole Field. Contextual validate then contextual source_replacement in the same actual Err/raw-equality branch |
+| Native field18099 prepared_current_field ->nested normalize | `(field, parent: Option<&ParseCaptureWork>) -> Result<Field>`. Production Some. Preserve preflight-before-clone. Same parent through argument/switch/cache children and contextual normalization. Standalone original Field factory only for real independent None |
+| Native field18130 collect_ref_cached_note_references ->18159 preparation | Add `work: &ParseCaptureWork` to collector and nested collect. Preparation Some(work), then contextual owner projection for every reached Field. Used4346 and20121 |
+| Native field19008 ref_comment_replacement_ids ->19019 synthetic one-Field run ->19308 append | Add mandatory work to both functions. Temporary cloned Field/run gives no new acquisition or bytes |
+| Native field19308 append_ref_cached_run ->19320 preparation/19323 owner projection/19358 direct cached view | Fifth operand work. Existing already_prepared branch unchanged. Use contextual projection and triple-to-pair mapping, not independently rooted public cached getter. Recursion19338 retains same work |
+| Native field19392 append_ref_target_paragraph ->19405 append | Fifth operand work. Retain start/end positions and actual accepted-run selection |
+| Native field19494 ref_bookmark_runs ->19535/19607 target paragraphs | Third operand work. Existing main/related story selection/error/result unchanged. No owner from parsed temporary paragraph |
+| Native field19636 Evaluator ->20065 prepared-current ->20121 note references | Evaluator<'doc,'work> stores actual `&'work ParseCaptureWork<'work>`. new/for_mail_merge gain final work borrow. Keep KeepStored fallback and message, true outer Result finalizer checks sticky state |
+| Evaluator19764 refresh_main_bookmark_sequence_text ->19817 update projection | Use self.body_work. Temporary projection cloning provides0 bytes. Candidate/private partial effects retain their old scope |
+| Native field22701/22730/22743 apply paragraph/run/Field | Four-input helper bodies with final mandatory work. Propagate same parent through all child calls, setter22776, refresh22786 and normalize22788. Preserve old index and assignment order |
+| Native field3603 text_box_page_field_updates ->3685 paragraph updates | Existing helper gains final work borrow. Physical source paragraph parser/writer/replacements forward it. Input is held current source, generated patch is not a root |
+| Native field4437 apply_cached_physical_field_updates ->4474 textbox update | Existing method final work borrow, then contextual apply_cached_field_updates and patch publication check |
+| Native field4506 apply_cached_field_updates ->4532 related update | Final work borrow. Keep XML-character prefix, updated==0 branch, source inventory and invalidated-signature errors. Gate actual part/model install after reached old successful work. No private whole rollback fiction |
+| Native field updated_main_field_source ->4714 paragraph update | Final work borrow. Main source capture/write/reparse keep actual original context and same account. Generated output gives0 capacity |
+| Native field3193 evaluate_fields_with_policy ->Evaluator3199/3202 | Final work borrow. Public evaluate_fields owns entry forest once before first selected preparation, returns actual old escaping Err or otherwise finalizes before evaluations |
+| Native field4182 update_fields_with_policy ->4189 evaluation ->4417 candidate setter ->4427 physical updates | Final work borrow. All helpers use it. Candidate setter uses contextual method. Existing count/note/comment source/copy errors and publication order remain |
+| Native public3418 update_fields | Acquire on genuine input before first selected phase. Candidate flush/preparation/body uses work. Existing prepare_and_reopen_staged internal contextual path uses same work. Check before commit |
+| Native public3430 update_all_fields | One owner, contextual evaluation/ordinary/layout methods. Their public facades are NOT called inside this path. No renewal in inner staged clones/reopen |
+| Native public3483 layout fields and3473 page mapping | Public layout owns input once. Existing substantive update-layout body takes work for update_all reuse. Page count maps existing report without a second owner |
+| Native field3721 rebuild_toc ->3755 parse_dynamic_toc_fields11904 ->Evaluator11919 | Rebuild root work forwarded through TOC helper, current paragraph preparation and generated XML parsing. Raw TOC input belongs to already held part root. No root from synthesized wrapper |
+| Native field12782 discover_toc_sources ->Evaluator12832 | Existing helper gains final work. All actual rebuild callers forward their root. Keep numbering/bookmark/sequence checks |
+| Native field5273 mail_merge ->5293 update_fields_with_policy | Per independent record output owns actual input forest, passes same work through update and existing prepare/reopen, checks before push. Composed sections/rich path inherits its selected outer/scoped input account, no re-entry to independent facades |
+| Native document32816 prepare_current_field_models ->32850 preflight/32866 and32869 preparation | Final work borrow beside actual template tuple. Real template caller exports same operation identity once before mutable operation use. Plain staging owns actual Native root. All fallback branches Some(work) |
+| Native document33162 prepare_staged_package_in ->33171 current fields | Existing staging context carries mandatory parent through field preparation, lower part writers and internal reopen. Native true public open retains its original initial XML admission. Internal generated reopen does not reseed |
+| Native document29705 validator and actual layout_for_options32685 | Actual validator creator before semantic preflight, retained through Native continuation. Layout follows cached normal/deterministic or build_layout_input, no nonexistent preflight edge. New layout/sequence hooks inherit mandatory work |
+| HTML emitter19 preparation and emitter532/Markdown1176 actual projection | One outer conversion owns original HtmlInput.document. Private preparation and recursive prepared projection inherit through final whole output acceptance. No root from prepared Field |
+| Native field38028 rebuild_generated_tables ->38041 generated_table_owners ->38233 cached display | One genuine document root before prepare_staged_package. Add fifth work operand to generated_table_owners and pass into parse_dynamic_toc_field. Use contextual triple selector plus unchanged pair/Hyperlink predicate. Preserve early owners-empty Ok(report), collation diagnostics and final commit gating |
+| Native field5437 save_with_field_updates /5447 to_bytes_with_field_updates | One work through contextual update and actual save/bytes driver. Preserve current update commit BEFORE save, so later old save Err does not falsely roll back earlier update. Gate each actual acceptance with the same sticky owner |
+| Native run319 cached-display pair adapter | Existing mapping only. Lower facade owns exactly once. No account member in Run, no lifetime/handle invalidation change |
+| Layout engine41112 and Native/lower test-only direct methods | Genuine standalone compatibility controls, not production parent edges. Do not fabricate a parent to hide account acquisition |
+| Native continuing validation sites | document31969/32744/32794/32977/33066/41197/41239/41296/41363/41435/48723, field4592 and template2710 retain the returned owner or supply their actual parent. Standalone compatibility validator finishes only when it truly ends validation |
+| Native template2755 existing constructor | New seven-input numeric-parent overload consumes Owned MODEL state after semantic validation, moves same Mutex into existing operation identity, retains unchanged capacity/spent/refusal and old Source admission. Existing independent constructor unchanged |
+| Native current glossary32955 to staged preparation33171 | for_document includes actual typed glossary before validation/mutation, plus each true selected held raw slot. No per-glossary/Field renewal |
+| Native reusable-engine calls32579/32644/32713/32721/57516/57556/57598/57706 | All use contextual reusable-engine hook with actual parent. Derived LayoutInput/Cow/reusable Engine supplies0 new capacity |
+| Native sequence calls field3089/3205/12793/16341/37934/38663 | All use contextual sequence hook. Navigation exclusions/failure setters and their SourceRegistry validation inherit the same work |
+| Native build_layout_input58260 and catch58770 | Same work before selected part parse. Contextual readers, navigation old catch and same-parent failure setter. Check before otherwise successful input acceptance |
+| Layout SourceRegistry for_input449/for_body247 and remember764 | Contextual source replacement, actual scoped story/path/node collection and old optional catch. No account from SourceRegistry/Field/None source |
+| Layout stored_note_cache_runs4197 and old None-input call4435 | CachedFieldReadContext mandatory work independent of optional LayoutInput. Contextual owner projection4241 and actual placed call13073 share it |
+| Layout projected ordinary Field12999/13013 | Mandatory contextual attachment validation and normalization before actual stored-cache production. Old LayoutError mapping retained |
+| Layout prepared_semantic_layout_input14892 and seven typed prepare helpers15063 to15220 | Contextual Revision physical materializer, same work through drawing/control/table/row/cell/body and prepared Cow view. No public independent revision adapter |
+| Layout transaction5170/5181/5216 | Preserve old Results/cleanup and note-retain predicate work, then check Body before staged cache/media publication. Source snapshots4908 and measurement4826 also gated |
+| Layout lib standalone entry facades610/615/652/688/723/737/749 plus Engine/layout_paragraph and public table::layout_table410 | Public signatures unchanged. for_layout now accepts actual detached CT_Tbl as its seventh operand, with one whole input+table acquisition and final otherwise-successful TableBlock gate. Inherited Engine measurement4876 uses existing layout_table_with_provenance and same context instead of re-entering public table |
+| HTML public document/fragment/Markdown aliases88 to134 | Same root into substantive converter. Finish before whole String acceptance. New dedicated failure produces whole empty, not partial output/scaffold |
+| HTML recursive emit_run/emit_prepared_field and Markdown collect recursion | Existing context carries mandatory work for Field paths. Actual projection uses contextual method. Old ordinary catches/fallback retained, Body finalizer forbids refused prefix |
+| Native lower contextual part/P reader-writer endpoints | Generated source/staging/reopen, dynamic TOC already-consumed Reader, template P replay and current source serialization forward numeric parent alongside actual old map/source/emission. No new root/input enrollment |
+
+## Concrete private body shapes retained
+
+Evaluator remains `Evaluator<'doc,'work>` with `&'work ParseCaptureWork<'work>`, independent of its immutable document/context lifetime. Constructors new/for_mail_merge receive the actual operation borrow. apply_updates_to_paragraph/run/Field retain their four-input bodies with final work. append_ref_cached_run and append_ref_target_paragraph retain their existing five-input signatures from6. RefBookmarkCache owns no account.
+
+The Native validator returns optional owned state independently of its ordinary result so a continuing successful operation cannot discard the account. Native continuing methods use existing substantive `_in` bodies and explicit mandatory work. Existing public independent adapters create/finalize once. Scope fallback, map/cursor/source absence, candidate clone and no-plan result cannot create/erase a parent. Template consumes an owned root only at the specified numeric-parent constructor overload, moving its actual Mutex into existing identity without renewal.
+
+All private contexts reborrow synchronously. No returned model/reference borrows account. LayoutReadContext replaces an input argument rather than adding another long-arity parameter. CachedFieldReadContext replaces view plus optional input. MarkdownFieldContext groups existing marks/following/prepared state with actual work. HTML FieldContext adds work, with no new formatter algorithm or wrapper that forwards methods.
+
+Affected lower contextual readers/writers remain actual substantive old bodies. Normal whole-Field public facades retain healthy and new compatibility semantics. Actual old Result/catches and partial effects remain. No Source/map proof follows from numeric work.
+
+END owned closure7.
+
+
+## Q1354 detached Table continuation
+
+The exact public nine-argument Table entry, same-owner factory/acceptor, existing provenance/nested/intrinsic call census, old Result/side-effect policy and actual independent Table storage/ordered-Field controls are Q1354-PROPOSAL8 and TABLE-LITERALS8. No other proposal7 transport row changes. All inherited table paths remain on their current parent, including trials with sources=None. END owned closure8.
+
+
+# F405 Q1354 D6 bounded proposal8
+
+NONAUTHORITATIVE normal authoring after complete full pass4. This author wrote proposal7 and cannot independently review this amendment. Full pass4 reports1D0S0N and closes prior D3/D4/D5 at contract level. Only the detached Table factory/creator/acceptor gap is revised. Different affected pass5 and Root adoption must precede application. No product code or runtime is changed.
+
+## Actual current entry and selected minimum
+
+Existing public table::layout_table at table.rs410 accepts a genuine `&CT_Tbl` independently of `&LayoutInput`. Its public module is exported at lib.rs13. Existing layout_with_styles2412 creates an empty input.document.body and passes its separately borrowed table at2459. The nested-table test has another real empty-input call2733. The input need not contain that table. This is a supported actual operand shape, not invalid geometry or a reason to use another document's capacity.
+
+The table path calls the existing substantive layout_table_inner471, which makes its existing resolved_table clone498 and descends cells into engine::layout_paragraph_with_source_in_table1739. The selected ordinary Field path validates/normalizes12999/13013 and then projects actual stored fields. Autofit intrinsic measurement1511 may reach the same cell at multiple trial widths before final layout755. All reached selected outputs remain paid, even with source=None. Nested table/control paths1776/1913 call the same substantive inner function. None of these is a new root.
+
+## Concrete factory amendment
+
+Append one actual detached-table operand to the UNIMPLEMENTED proposed public for_layout factory. Its seven inputs become:
+
+```rust
+pub fn for_layout(
+    document: &CT_Document,
+    notes: [Option<&CT_Footnotes>; 2],
+    headers_footers: &[&CT_HdrFtr],
+    story_bodies: &[&CT_Body],
+    detached_paragraph: Option<&CT_P>,
+    detached_content: Option<&BodyContent>,
+    detached_table: Option<&CT_Tbl>,
+) -> Result<ParseCaptureWork<'static>>;
+```
+
+This is an amendment to proposal7's six-input factory, not a shipped signature change or an additional factory/overload. API8 records the exact difference. Every already selected standalone whole-layout/sequence/navigation primitive supplies None in this seventh position. Standalone layout_paragraph supplies its actual detached Paragraph and table=None. Standalone measurement supplies its actual detached BodyContent and table=None, because it already owns that actual content. The public detached table creator supplies paragraph=None, content=None, table=Some(tbl). Never build a BodyContent wrapper or clone a table for acquisition.
+
+Inside lower document.rs, enqueue `HeldModelInput::WordOwner(WordOwner::Table(tbl))` from the actual optional borrow on the SAME acquisition frontier/owner/slot ledgers as the other factory inputs. WordOwner::Table is already the concrete actual enum variant at document1548. No new HeldModelNode variant, type/module, trait, generic, Source role or XML parser is needed. The substantive current Table/Row/Cell/property/control/Field/private-source/raw/context/Math successors remain those already selected in proposal7's fifteen lower files.
+
+Deduplicate by the same concrete owner-kind/address key and actual member/index storage slots. If tbl is the exact Table borrowed from one input.document/body/story BodyContent, its earlier reached Table owner key and this explicit operand are identical and count once. A reference to that actual Table and a reference to its enclosing real BodyContent do not create two Table owners. Actual repeated shared FieldSource/paragraph/normalized blob allocations also count once. An equal separate CT_Tbl is not the same owner, and its owned raw/context slots count separately, while genuinely shared Arc allocations still deduplicate. No pointer/text/byte match grants Source authority. Active cycles retain the selected new acquisition error. All scheduling/dedup metadata remains fallible.
+
+## Public signature and exact creator/acceptor
+
+Keep the existing nine-argument public layout_table signature byte-for-byte: tbl, available_width, styles, input, media, mutable FontManager, mutable NumberingState, mutable diagnostics, optional doc_grid. No extra public table argument, generic or table-work API is added. All existing source callers retain this signature.
+
+At this genuine independent entry, collect actual existing LayoutInput document/note/header/footer/story-body references and the ACTUAL tbl borrow, call amended for_layout once, and drop acquisition frontier and immutable scheduling borrows before the old layout_table_inner body makes its already existing resolved clone. There is no reached old table/body resource prefix before this call today. Do not insert a fictional model validation or arbitrary width error as an old prerequisite. New acquisition is the explicitly selected new frontier before the first selected closure and before that existing clone. It may precede an unvisited old error, as the MODEL policy permits. Existing old internal checks and their relative order remain unchanged.
+
+Construct the existing proposal7 crate-private LayoutReadContext from this actual input and the local owned work. Call the SAME table core, then retain its actual Result. If Err, return that exact reached LayoutError and cause unchanged without success finalization. If Ok((block,semantics)), perform the old public block selection, finish the same Body work at this actual outer TableBlock acceptance, map only its new cause through the already selected LayoutError boundary, then return the owned block. An empty otherwise-successful table also finalizes. Do not return an empty/fake TableBlock, partial successful prefix or alternate plain-cell output on refusal.
+
+The account owns only numeric state. Its 'static result does not borrow tbl/input/styles/media/fonts/numbering/diagnostics. The caller retains its ordinary immutable tbl/input borrows through the synchronous core. No acquisition table reference survives in the returned state. LayoutReadContext reborrows input/work only for this call. TableBlock, TableSemantics, cell blocks and text/paint results remain their current owned values and borrow neither account nor original table. No mutable table API or persistent Engine account is added.
+
+Existing FontManager/NumberingState/diagnostics may have their old partial changes before a reached error. Preserve these side effects honestly. Withholding the final TableBlock is not a new all-state rollback promise. Earlier unrelated font work is not refunded or called Body input. Source registries, physical paint scopes and maps remain separate.
+
+## Inherited callers and concrete context migration
+
+Use the existing substantive table::layout_table_with_provenance and layout_table_inner paths with proposal7 LayoutReadContext replacing their old input parameter. Preserve their existing12/13 operands and all old sources/story/path/doc_grid/top_level values. Existing layout_cell_content, layout_control_cell_content, intrinsic-width and cell-trial functions forward that exact context in place of input. They do not call public standalone layout_table or acquire a new table/paragraph/cell/Field account. No forwarding-only table helper is introduced.
+
+The actual Engine measurement call at4876 currently re-enters public layout_table. Migrate THIS one to existing crate-private layout_table_with_provenance, using the same actual tbl/width/styles/media/font/numbering/diagnostics/doc_grid and inherited context, sources=None, story=WordStory::Document, path=&[]. Select its .0 TableBlock before total_height exactly as the old public adapter did. Its top_level remains true. This avoids a second factory during an already active measurement and adds no public table-work API or new wrapper.
+
+The actual four other engine::table provenance calls7299/7356/15869/16954 keep their current sources, story and physical path, just forward the same actual context. The two local nested-table calls1776/1913 stay in layout_table_inner with top_level=false. Public table.rs tests2459/2733 keep their genuine standalone public calls. CALLERS8 binds this exact census and the two distinct intrinsic/final cell passes755/1511.
+
+Intrinsic autofit trials retain their old cloned local numbering/diagnostic state and their actual number/order of measure calls. Rotated cells take their old single trial and ordinary cells their old minimum/maximum trials. Same work across all trials and final production. Each actually repeated namespace output pays its real invoice, even if a later trial overwrites or discards a local block. No per-trial reserve renewal or logical-final-table-count proxy. A trial that is never reached pays nothing. Old declared nested-grid shortcut still avoids its existing work and does not invent a paid call.
+
+## Old Results, optional catches and finalization
+
+Existing table/paragraph/model/resource/namespace/ref/note errors propagate or remain caught exactly where the current code does so. A real Body refusal may be caught by an existing optional lower projection, remains sticky in this table's SAME owner and prevents the next selected output or final otherwise-successful public TableBlock. An ACTUAL old escaping Result retains priority. The public adapter never overwrites Err with a new finish error or classifies messages. No old Field or normalized-output sink input changes.
+
+Inherited table methods are local producers. They neither acquire nor finish the outer owner merely because they return an internal TableBlock. Existing Engine layout/measurement/cache/media/root acceptance gates remain the proposal7 gates. No unvisited later old error is promised chronological priority over a real new selected-output refusal. No swallowed new refusal is permitted to become a public successful block. Fresh independent calls acquire fresh real input. Inherited/scoped retry never renews the supplied owner.
+
+## Independently fixed controls
+
+TABLE-LITERALS8.json freezes complete actual Table XML and scalar/storage operands. Keep proposal7's parser-produced ordered Field fixture and Body-reentry anchor unchanged. The table literal has fixed grid4680, layout fixed, one actual row/cell and the real ordered Field in its paragraph, plus retained foreign raw/context. Parse through actual CT_Tbl::from_xml_fragment_checked4531, with a real complete namespace root. Assert actual ordered Field/source setup through the existing test-owning boundaries, not private mutation. Empty LayoutInput with sect_pr=None is the exact existing layout_with_styles operand shape. Public healthy layout must complete with correct stored text/order and real nested/control counterparts, preserving old layout geometry/paint observations independently frozen before implementation. Positive finite dimensions are supplementary, never sufficient alone. Use actual FontManager::new_deterministic() as already used by Engine::new_deterministic, so no new baseline relies on system font discovery.
+
+Use a separate concrete new-model storage control to fix arithmetic without parser output as an oracle. Empty genuine input and a new table with one plain scalar paragraph have B0 in this selected raw/context domain. Put the literal22-byte raw `<x:a xmlns:x="urn:k"/>` in the actual table.extra_xml slot and add the real CT_RPr.language_extra_attributes stored pair (`xmlns:x`,`urn:k`) on that plain Run, leaving other raw/context empty. The stored mixed-bag rule contributes12. Independently expect B34 and K124*34=4216. These slots are real held storage, not generated output. Validate ordinary layout separately using the actual namespace-complete positive. The declared namespace bag is not a QName validator or credit for a scalar property. BODY/default fields and retained alternative contexts are initialized explicitly so no hidden record is assumed empty.
+
+For the admitted parsed ordered-Field table, independently enumerate every literal retained raw/context/member/Arc slot using the already selected reference storage classification BEFORE the factory. Add the actual Table/Row/Cell/property slots to that Field/source ledger exactly once. The expected total is the checked sum of those actual literal-owned slots, not a serializer length, a future output/counter or B34 transplanted onto a parsed table. Table-specific slot additions/removals have exact22/12/34 deltas with every other actual stored alternative held unchanged. Preserve old record/source/checker work separately.
+
+The in-forest partner borrows the SAME actual CT_Tbl from its existing BodyContent::Table in the same input, and supplies that borrow as detached_table. Expected total and Table/slot ledger counts equal forest-only acquisition, not double. Its enclosing real BodyContent plus Table path also remains once. An independently equal table partner contributes its separate owned22/12 slots again, but shared ordered FieldSource/paragraph/blob storage stays once. No table is copied merely to obtain the in-forest borrow. Existing old resolved clone is not part of acquisition. The lifetime control acquires in a lexical scope, ends all scheduling borrows, mutates/drops the original afterward and confirms numeric state has no retained borrow or model reference. Separate compile-level borrowing checks must verify output references never mention work.
+
+For new refusal retain the proposal7 fixed8192 shared-source default-bound discriminator, placed in this actual detached table's current cell under the same empty input. All shared identities, old admission/setup, reached selected Body dispatch, independent complete B sum and actual new namespace demand must qualify first. It is not an automatic guarantee of default refusal. If setup or the default-bound premise fails, preserve an unqualified result and return to Root design disposition without changing the count/literal. Lower-only private limit/poison controls remain mechanical tests in the owning lower module, not an external test API. No cfg(test) dependency hook, new feature, quota setter or generated Source is invented. A healthy fixed-table counterpart must pass before public failure credit.
+
+Place the new exact factory/dedup arithmetic rows inside the existing lower document::tests::fx405_capture_demand_and_priority body, and public detached-table healthy/default-bound/error counterparts inside existing integration fx405_source_work_and_sticky. Existing layout table::tests::nested_tables_remain_recursive_cell_blocks and intrinsic-width tests are additional affected existing carriers for local context/acceptor/trial observations, not new F405 selectors or a new binary. Instrument each owner in its actually compiled local test crate. A lower dependency does not acquire cfg(test) counters merely because an integration/layout test is active, so do not assume cross-crate private access or add a public observer. Combine independently actual lower primitive observations with actual local transport/gate observations and public outcomes. All affected checks require separate Root grants.
+
+Observe one real for_layout creator, zero per-cell/Field/trial creator calls, actual borrow-selected Table visits/slots and same account at ordinary Field validation/normalization/projection, trial passes and final TableBlock gate. Test source omission, per-cell renewal, measurement reentry to public table, in-forest double count and omitted final finish as independent sensitivities. A genuine old later error after optional Body work retains its actual exact baseline cause. Otherwise identical old-success must refuse TableBlock. Font/numbering/diagnostic partial effects remain observed, not globally declared unchanged.
+
+## Material surface, preserved contract and remaining authority
+
+for_layout's added Option<&CT_Tbl> is the sole public proposed callable shape change from7. Existing public layout_table and LayoutInput remain unchanged. Existing private table/engine context forwarding is necessary implementation work in already selected files. No new source file/module/trait/generic/API Source constructor, allowance, BodyContent wrapper or public per-table account flag is selected. Include the revised factory and table new resource frontier in API docs/HLD10/SemVer/F321/installed/WASM/three-host applicability. Changed table/engine/lower document private checks are in the existing source scope.
+
+All proposal7 clean material remains byte-exact except the strictly necessary factory signature and standalone creator inventory amendments. The appendix is controlling only for D6/Q1354. Prior Native validator/template/Scoped ownership, actual glossary, all public contextual reader/writer/Revision/layout/navigation surfaces, HTML/Markdown whole output, MODEL K*B and separate Body channel remain. Keep fifteen lower files, Q1325/Q1326/T2/T3/T8/T9/A10 literals, all21 selectors/four configurations, every A1-A12/current LOCAL/original F352 A1-A9/future F339 A6/F338 A3/F362 provider-terminal and final riders unchanged.
+
+This amendment requires a different affected pass5 by the fresh full pass4 reviewer, then Root disposition before application. It supplies no independent approval, code lease or compiler/runtime grant. Actual parser/setup/old/fixed/sensitivity/restoration, strict/scoped/static/HLD/full implementation microscope/integration/provider ancestry and installed/native/Word/schema/hash49/resource/RSS/API/SemVer/full remain due. END proposal8.
+
+
+## Exact reached emission joins
+
+The actual primitive table below is part of the proposed implementation worklist, not already available APIs. Source line references bind SOURCE-BINDINGS5.
+
+| Current physical join | Proposed account operand and error order |
+|---|---|
+| document original capture admit9300 and reader-specific9345/9440 | Return actual accepted baseline and limit beside existing constructor facts. Do not recompute from later work tuple or wrapper bytes. Old Result first |
+| document CT_Document main Body15409/15458 and CT_Body14881 | WordParseContext forwards parent. Actual main Start/Empty fold admits retained root record before record growth, after reached old root/admission order. Wrapper body roots never create main metadata |
+| text RootAttributePlan write_record1118 and foreign alias1184 | Preserve old record admission and actual per-piece error order. New main record exact framing/attributes/declarations are funded by initial fold. No full-record debit masquerades as namespace N |
+| text raw_with_external_bindings_and_map31545 | Current mandatory discovery first. Forward per-raw map and separate parent. Actual insertion helper charges its independently checked declaration sum before Vec growth. No binding insertion still checks sticky Body state before selected copy |
+| text raw_with_root_bindings_and_map_in31868 | Keep read/checked escaped length and existing emission.reserve_inner_xml order. Body admit exact selected chunks after old reached reservations, before Vec::with_capacity. Map transform remains actual producer's geometry |
+| foreign raw_with_root_word_binding_in32063 | Actual27-byte insertion producer transforms current map and charges same separate account after old checks. Returned map feeds second closure. No clone of unshifted input map |
+| text emit_retained_roots_mapped_in31258 and final transport31394 | Actual plan/current destination controls closure. Same parent pays exact physical expansion, including25-byte second stage. Transport consumes returned map/receipt, finishes actual mapped range, then root Body finalizer remains separate |
+| Drawing text_box_body1957 | Real reached capture, closure and CT_Body use same parent. Earlier invalid extent or constructor failure leaves future Body unvisited. Late failures retain already spent closures. No attempted-capture inventory allocation |
+| simple result parse12046/12110/12189, ordered parse and run12250 | Initial root account persists through genuine WordFieldInput producer/cursor changes. Synthetic paragraph cannot create another owner |
+| revision parse_revision_content_with_facts2120 and accepted parse2021 | Parent beside cursor/map. Old scope/admission remains. Public physical getter stays legacy, private physical_content_paragraph_mut_in receives account for real active materialization |
+| revision refresh1287/1394/1410 and semantic prepare1847-2004 | Same parent independent of scoped flag. Old checker/fallback/escaping Result remain. Local candidate can change, real outer receiver install is gated |
+| control optional reader2514 and Body SDT14881-15012 | Preserve old projection/measurement early None and Err-to-raw fallback. Body state separate. Returned read facts/source-map/model installation requires successful outer finalizer, not a fabricated parser success |
+| run_wrapper_paragraph_in17896/17959/17988 and placeholder wrapper2037 | Preserve old resource checks and ordinary optional fallback. Active account flows into actual closure/CT_P and all generated reparse. Legacy None retains old surface |
+| Body/Paragraph/Run/Table/Row/Cell/Control/property/revision/raw writers | PropertyReplayContext and BodyPublicationContext carry one shared parent, actual original scope and separate per-raw maps. New MODEL root adapters acquire once. Recursive ordinary writers do not call standalone facades |
+
+Initial admission, staged actual dispatch, old Field checked reads, caught optional Result and external publication remain separate observations. Source/model/emission/map presence never certifies accounting identity. No map or allowance is generated to fill a missing parent. END support.
+
+
+Q1339 adds direct ordered projection, standalone view/unit creators and the complete Native/HTML accepting path listed in OWNED-CLOSURE7. Existing emission primitives and their debit/error order above remain exact. No work is retroactively funded by later normalization. END joins6.
+
+
+Proposal7 is controlling for the complete current Native validator/layout/rendering/glossary factory and accepting-owner topology. All selected None/current metadata and map/foreign/receipt mechanisms, old error ordering, namespace units and original acceptance below remain unchanged. No Source authority follows from new numeric endpoints. END reconciliation7.
+
+
+# F405 recursive publication account reconciliation3
+
+NONAUTHORITATIVE account-only reconciliation of f401's recursive publication proposal2. Current canonical draft11c6748d567ae996b73117861005977beb5ca66c6f8b2bfff98b8ec222cdfd84 stays untouched. Underlying Q1325 uniform None and Q1326 raw/map/receipt mechanism remain attributed to f401. I authored accounting proposal4 and its Q1330/Q1331 remediation5, and changed only the repeated account/root/control statements here. The prior bounded accounting review is historical and does not approve proposal5. This is not independent review or a second live plan.
+
+## Selected minimum and actual scope cost
+
+Select explicit original-input propagation through the existing substantive Publication writers, together with the existing retained-root planner at physical raw emission. Generated Word names remain destination-owned. Keep Source behavior independent and unchanged. Do not choose Source for glossary publication, localize an invented emitted Body frame, clone/reparse a whole Body to obtain scope, add a TLS original-context slot or use historical document XML after a current Body mutation.
+
+The glossary content-loop extraction alone cannot solve this. The necessary additional existing lower writer files are text.rs, document.rs, glossary.rs, table.rs, content_control.rs, properties.rs, paragraph_properties.rs, run_properties.rs and revision.rs. Any property leaf implementation those files already delegate to must forward the same existing context at its actual call site, with no new parser grammar. This expands the previous nine-file storage scope and composes with all ten proposal5 parser migrations. It is a material private writer change, not merely passing an unused argument. No new module, file, feature flag or Source role is proposed. Existing public signatures stay, but Q1339 expressly adds the opaque work bridge and contextual Rust methods.
+
+## Actual source facts and obligations
+
+| Current source | Consequence for the selected change |
+|---|---|
+| lower document.rs15117-15194 | Body writes bare wrapper and its item adapter supplies None to Publication, ordinary public to_xml or raw write_all. Both Body wrapper and glossary wrapper must reach one substantive content core, with separate original and actual destination operands |
+| glossary.rs2031-2072 | Actual docPartBody source scope surrounds a temporary Body serialization, then exact bare opening/closing stripping and offset8. Remove that intermediate envelope and fixed offset, retain actual expanded_root_wrapper opening/closing and mapping policy |
+| text.rs922-958 generated_word_start_in | Publication ignores source_context when choosing generated QName, then overlays actual emitted start declarations. Preserve that destination policy. Original input cannot be smuggled into an emitted snapshot |
+| text.rs23089 paragraph content_context and23294 run_source_context | Publication drops original input before descendant/property/Field writers. Retain a separate original overlay under the selected contextual route |
+| text.rs23113-23146 | Complete paragraph source frames already supply actual original property input. That actual complete frame overrides inherited input, not the emitted renamed frame |
+| text.rs23305-23425 | Field raw/shared/result/mixed publishers already have distinct publication_scope and source_context operands. The former is destination, the latter original. Keep them distinct and forward the original through every applicable branch |
+| table.rs3965 and4943 | Cell/table derive source_context from already rewritten emitted local declarations, then discard it for Publication. Instead overlay original retained root declarations before rewriting, separately from destination scope |
+| table.rs215-252 and raw property writes | write_extras_at/write_boundary and several property raw loops write direct bytes. They require actual retained-root closure under a known original context, not only a child method argument |
+| content_control.rs2868-2998 | Root/content scopes, stored word_prefixes and content_word_prefixes exist, but write_content drops Publication original input and write_owned_raw_in accepts only its stored prefix list. Forward the inherited original input and overlay the actual owner-local stored scope |
+| text.rs734-781 PropertyReplayContext | Already separates original from current emitted destination. check_raw only verifies meaning and write_raw only prepares foreign-Word policy. Neither injects missing declarations. Retained-root planning/emission belongs before its final meaning check and physical write |
+| properties.rs291-314 and run_properties.rs1874-1978 | Scoped property naming currently depends on Source or ambient paragraph-frame state. A genuine explicit Publication original context must select that existing qualified/property-check path too. A fake paragraph-frame/TLS flag is not the operand |
+| text.rs1048-1158 and1483-1555 | Actual root-record read/merger owns qualified attribute interpretation and producer-prefix rewriting. Extend that substantive merger with the explicit input layer. Do not decode/reinterpret every record in a preliminary separate reader |
+| text.rs31117-31365 | retained_binding_plan and emit_retained_roots_mapped_in already plan exact per-root insertions, reject an unbound original prefix acquiring a destination binding and preserve generated insertion map pieces. Reuse them at actual raw producer sites |
+
+All citations refer to the pinned canonical source image in BINDINGS, not a source prototype. Proposed operations below do not exist yet.
+
+## Original and destination domains, lifetime and private interfaces
+
+The existing source_context slice becomes a genuine original-input argument on contextual Publication calls as well as Source calls. It never becomes the generated-name source. Avoid introducing another wrapper around every writer. Preserve current public methods and existing substantive private writer methods, changing their context forwarding and owned local overlays in place.
+
+The extracted existing-file Body interface uses the concrete BodyPublicationContext defined below: write_contents_marked receives writer, mode, mark, optional existing work and a shared context. The substantive write_body_content adapter receives item, writer, optional work and that same context. There is one selected signature, not an alternate independent original/destination overload.
+
+The actual current Body record parser selected in Q460/Q492 returns its decoded declaration layer beside its already interpreted current record. Parse once at that selected mandatory boundary, with the same old iterator/decode/duplicate/error ordering. Its owned strings live in the caller across child and final-section emission. A Some record's actual declarations override only an explicitly real ancestor input. A missing ancestor is not inferred from a destination or historical document bytes. Actual complete child source records remain their own independent input and can close inherited facts unavailable at Body level.
+
+For EVERY current Body with None, use the uniform existing LEGACY wrapper behavior. Do not supply an asserted Body original layer from docPartBody history. This includes parsed-then-mutated None and independently assigned equal None values. The actual wrapper remains the emitted destination, so raw bytes without child-owned input retain that actual legacy interpretation. Some supplies only its current main Body record declarations. Clearing Some to None stops that old record propagation immediately. Actual child-owned complete captures remain their own input in either case. No original_body equality, model address, mutation history, new provenance field or optional-work selector distinguishes equal None values. Wrapper readers still store None under the main-Body-only metadata contract.
+
+Body's own writer emits its prepared current opening, enters its actual emitted scope and snapshots that destination. Glossary emits its actual expanded_root_wrapper opening, enters that actual scope, snapshots it and calls only write_contents_marked. The wrapper keeps its QName, attributes and wrapper-local declarations. Main Body data-owner/other attributes never migrate to it. Closing and marking semantics, final sectPr order and all scope restoration guards remain exact. Tracked output offsets use actual writer positions, never fixed8 or a new whole-output parse.
+
+For typed descendants, retain existing writer signatures that already accept source_context. Their local original overlay is constructed from the parent original slice and CURRENT retained input declarations before any Publication root merge/rename. Later actual input declarations win. Generated or rewritten emitted declarations update only destination. Borrowed views into these owned local overlays last through the synchronous child writes. Nothing escapes into a model/cache, no old root record array is authority after replacement/deletion, and no immutable borrow of work spans a mutable work call.
+
+Extend the selected ParagraphStartContext with `original: Option<&[(&str,&str)]>` and `capture: Option<&ParseCaptureWork<'_>>` in addition to its actual destination, omission and lazy-w14 facts. Its synchronous lifetime is the same reborrowed lifetime as the new PropertyReplayContext. Both actual root-record and run-root merger consumers forward that exact shared capture into proposal5's reached writer-site charges. Its two existing substantive adapters remain FieldXmlStart::root_record and RootAttributePlan::merge_run_root, plus the new Body root producer. The merger's existing record resolver receives actual input ancestor bindings before reading that record's local declarations. Local declarations override them. Capture the original local overlay while the existing record iterator is reached, before Publication rewriting. No eager second metadata interpretation or whole-record serialization is introduced. Source's early preserve-input branch and ordinary None callers retain their previous behavior.
+
+A new contextual argument is not permission to change prefixes by text search. The merger retains actual expanded attribute names, supported QName-value policy, original opaque values and its existing producer conflict rules. A generated Word root must use a nonconflicting destination prefix after any declarations actually emitted on that root. Never bind its generated Word name to an original foreign w. A missing actual original fact retains the owning existing refusal/unknown policy. It does not authorize a new guessed binding.
+
+## Exact metadata preparation and output operand decision
+
+Do not leave the original child overlay as an unnamed side effect. Extend the EXISTING RootAttributePlan with a substantive complete Body-record parser in text.rs, used by Body's own opening and by glossary's assigned-Body input preparation. The selected proposed signatures are:
+
+```rust
+impl RootAttributePlan {
+    pub(crate) fn read_body_record(
+        raw: &[u8],
+    ) -> Result<(Self, Vec<(String, String)>)>;
+}
+impl CT_Body {
+    pub(crate) fn root_start<'em>(
+        &self, plan: Option<&RootAttributePlan>, role: XmlWriteRole,
+        parent: Option<&EmittedBindingSnapshot>,
+        emission: Option<&'em FieldXmlEmission>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<FieldXmlStart<'em, 'static>>;
+}
+```
+
+read_body_record is the mandatory complete selected current-record interpretation, not a getter that forwards another parser. It checks one exact internal Empty root record and EOF, validates current attribute/name/expanded duplicates under the selected Body policy and builds the already selected plan plus actual decoded namespace declarations in one pass. Namespace-only records remain Some. Its Vec is real owned metadata work. It is not invoked on None or arbitrary descendant raw. Body's writer prepares this once after old model admission and before its opening. Glossary prepares the assigned Some record once after its existing owner/model checks, then uses only the returned declaration layer. It never emits that plan's main Body attributes. root_start consumes a borrowed prepared plan rather than reparsing self.root_attributes. This deliberately replaces the prior proposed four-operand root_start shape, which is not currently implemented. The selected six-input merge direction is retained. root_start forwards capture to the actual prepared-plan writer. read_body_record preserves reached decoder/plan storage checks and does not pre-invoice a future emission or count an existing stored record as a new physical capture. Proposal4's exact framing/attribute/declaration writer invoices stay at their actual reached growth sites. No namespace scalar pretends to measure every metadata allocation.
+
+For contextual typed Publication root records, change the EXISTING substantive merge_root_attributes and push_root_attribute_record_in result to `Result<Option<Vec<(String,String)>>>`. The optional result is the actual decoded source declaration layer from that existing record/plan interpretation, before Publication producer rewriting. FieldXmlStart::root_record and RootAttributePlan::merge_run_root forward that concrete result to their owning typed writer, where it is overlaid on the explicit parent input before child emission. The merger still does the actual attribute/resolver/rewrite work, so this is not another parser or a forwarding-only construct. Source and old context-None callers keep None result, their old operation order and no new overlay allocation. Actual contextual Publication callers consume Some, including an empty local declaration layer that leaves the parent unchanged. The result is not a Source token and is not cached.
+
+The existing RootMergeInput::Record resolver is initialized with the actual supplied input ancestor before the current record events. Actual local declarations then shadow it. Plan input already has its actual resolver and uses the same merge policy. Do not initialize this resolver with destination bindings. Interpret later source-local values only at the old reached merge stage, after prior iterator/namespace/root errors. Root/plan declaration output is collected during that same reached interpretation, not through an eager duplicate whole-record reader. Any necessary metadata ownership/byte allocations are charged at their actual sites, including short-circuit/error paths. Generated destination declarations do not enter the returned original overlay.
+
+This is the complete proposed operand bridge. The exact source types remain unavailable until normal approved implementation. It does not rely on an unpublished F362 terminal method, a Source role, an ambient original-scope slot or a zero-cost metadata claim.
+
+## Complete recursive forwarding dispositions
+
+| Writer boundary | Original overlay and output rule |
+|---|---|
+| Body child/final sectPr | Convert actual decoded Body input to borrowed views once. Same layer reaches Paragraph, Table, Control, raw direct child and final section. Model admission stays before publication. Work=None creates only the same genuine model-field writer work required by each ordinary current entry, not an account from output |
+| CT_P::write_xml_core_in | Read its existing complete paragraph namespace frame and original root record in current order. Complete actual source frame dominates the inherited layer. Otherwise local original declarations shadow parent. Keep original context for Publication content instead of :23089's Source-only gate. Empty paragraph remains generated destination-owned and does not fabricate retained payload |
+| Paragraph content/boundaries | Properties, ordinary runs, equations, comment/bookmark ranges, empty/preserved hyperlinks, controls, revisions, ruby and extra_xml all receive the current original overlay at their actual invocation. Existing physical boundary order and source-map alignment remain unchanged |
+| Hyperlink | Extra_attributes declarations overlay original input for the enclosed runs. Its generated Word and relationship names use the actual destination and existing safe_hyperlink_name policy. Unmodeled retained names/values retain their actual input interpretation. Closing preserves the actual opening plan |
+| Run and properties | Overlay actual retained run-root/property declarations before writing descendants. A contextual Publication chooses the existing dynamic qualified property naming/check path explicitly. Do not toggle Source or synthesize paragraph-frame state. PropertyReplayContext retains original meanings independently of generated names |
+| Field/shared raw and mixed runs | Keep actual Field-owned scope/occurrence/capture context and original run scope distinct. The Field's own complete actual capture wins for its retained raw roots. Parent original input supplies only missing true inherited context. publication_scope remains the actual emitted destination. No extra effective getter, cached owner projection, normalization, Source creation or checked read is used to recover bindings |
+| CT_Revision | Actual retained parse_word_prefixes/raw source remains the revision's own input. Overlay only truly inherited parent gaps, not destination bindings. Existing source/semantic parsing and first errors remain. Do not strip revisions or use a whole-raw replacement to avoid the scoped writer |
+| Table/Row/Cell | Overlay each actual original root record before merge, retain that layer through child/property/boundary recursion in Publication. Remove only the context-drop gates, not their role-specific QName/model rules. write_boundary/write_extras_at and raw property loops receive role, original and existing emission rather than unconditional write_all |
+| CT_Sdt root/content/type | Root extra_attributes/word_prefixes and content_attributes/content_word_prefixes define separate original layers. write_content forwards the actual content layer to all seven SdtContent variants and physical revisions. write_owned_raw_in uses borrowed original bindings, not only a conventional prefix list. Its old source behavior remains separate |
+| Property leaf helpers | Existing source_context/PropertyReplayContext propagates through typed pPr/rPr/table/control properties. Replace actual raw write_all loops with the same contextual retained-root writer path. Generated known names/values stay modeled. Foreign/opaque raw retains exact nondeclaration bytes and local shadows. Style/default/legacy callers with None stay on their current path |
+
+No typed child is assumed self-contained merely because current parsed examples often close namespaces. Independently cover authored/mutated raw content and current root metadata replacement. The forwarding inventory includes every bypass above. Root's independent review must assess the expanded private scope before it can be applied.
+
+## Q1326 concrete shared account and mapped raw boundary
+
+ParseCaptureWork is the shared borrowed separate Body admission view from proposal5, not an independently approved mechanism. It borrows the genuine independent/scoped Body mutex, never NormalizedOutputWork. PropertyReplayContext remains Copy-compatible and stores only borrowed references/options and policy values. No account borrow escapes into a model, FieldXmlEmission or persistent map. MODEL capacity is actual held input acquired once, not old output allowance.
+
+Replace this proposal's earlier independent original/destination arguments at Body/content boundaries with one concrete synchronous grouping in existing text.rs. Both actual wrapper owners and the raw/typed content adapter consume it:
+
+```rust
+#[derive(Clone, Copy)]
+pub(crate) struct BodyPublicationContext<'a> {
+    pub(crate) original: Option<&'a [(String, String)]>,
+    pub(crate) destination: &'a EmittedBindingSnapshot,
+    pub(crate) capture: Option<&'a ParseCaptureWork<'a>>,
+}
+#[derive(Clone, Copy)]
+pub(crate) struct PropertyReplayContext<'a> {
+    pub(crate) role: XmlWriteRole,
+    pub(crate) original: Option<&'a [(&'a str, &'a str)]>,
+    pub(crate) foreign_word_namespace: Option<&'a str>,
+    pub(crate) emission: Option<&'a FieldXmlEmission>,
+    pub(crate) capture: Option<&'a ParseCaptureWork<'a>>,
+}
+```
+
+write_contents_marked becomes `(writer, mode, mark, work, context: &BodyPublicationContext<'_>) -> Result<()>`. write_body_content becomes `(item, writer, work, context: &BodyPublicationContext<'_>) -> Result<()>`. These are existing-file substantive producers, not forwarding wrappers. The grouping avoids an independent eighth operand. Original declaration storage, destination snapshot and account owner outlive the synchronous call. Child contexts reborrow their actual original overlay and forward the SAME capture reference. They do not need a mutable account borrow across mutable work calls.
+
+Change existing private CT_P::write_xml_core_in to `(writer, para_id, context: &PropertyReplayContext<'_>, work: &mut WordOperationWork) -> Result<()>`. Its content/mapped-content producers retain the actual extra_maps operand while receiving this context instead of separate role/source/emission operands. CT_Tbl/CT_Tr/CT_Tc and CT_Sdt::write_xml_role_in similarly receive `(writer, context, work)`. Their substantive bodies, admission, child order and existing Source versus Publication policies remain. Public to_xml/other public signatures do not change. Existing private property/section/revision methods that already receive PropertyReplayContext forward its capture. Other existing property entry seams replace their role/source/emission tuple with that context where needed, with real accounted parents forwarding Some and legacy nonaccounted adapters constructing capture=None. This is a finite private migration within the same fourteen recursive-publication files plus proposal5's concrete math storage addition.
+
+An incidental WordOperationWork or FieldXmlEmission does not prove an active account. Genuine checked MODEL entries acquire their actual held forest once at proposal5's old-prefix frontier. Standalone normalize carries owned state beside Option<plan>, including no-plan finalization. Independent MODEL public serializers reaching the new mechanism acquire their whole actual entry forest. Initial/scoped roots retain their genuine separate capacity. Legacy nonaccounted getters retain None and old surfaces. A supplied parent can never be erased or replaced by work, map, original context or output-derived authority.
+
+### Substantive mapped receipt owner and complete current caller migration
+
+Move the existing body of WordOperationWork::mapped_source_record at current text.rs5056-5082 onto FieldXmlEmission, whose actual output Arc at text.rs5504 is the same ledger. Remove the old private method and migrate all callers, rather than adding a forwarding-only wrapper. The selected proposed signature is:
+
+```rust
+impl FieldXmlEmission {
+    pub(crate) fn mapped_source_record<'raw>(
+        &self, raw: &'raw [u8], map: WordSourceMap,
+    ) -> Result<MappedFieldTransport<'raw>>;
+}
+impl MappedFieldTransport<'_> {
+    pub(crate) fn finish(self) -> Result<()>;
+}
+```
+
+The moved method performs the actual pointer-range checked arithmetic, replaces MappedFieldRange on self.output, retains the previous range and returns the existing guard holding an Arc to that SAME output ledger and a borrow of the actual raw allocation. Its guard lifetime depends on raw, not &self. A temporary emission handle therefore may return this guard safely, with no temporary account borrow. It adds no new Arc backing allocation or Source receipt. Legacy guard Drop keeps its existing restore-previous behavior. No allowance, emitted counter, input registration or capture limit is reset.
+
+finish is a substantive synchronous consumption check used by the NEW raw bridge and mapped final retained-piece transport. It validates that the active actual range end and consumed length equal this guard's exact raw extent after writing, then Drop restores previous state. A mapped write into an ordinary Vec which never consumed that ledger range cannot silently claim mapped output. Its selected private cause is InvalidValue("mapped raw publication did not consume its actual output range"). This adds an owning refusal only to a contradictory new mapped bridge, not a public valid-input policy or an automatic legacy no-account error. Existing unrelated legacy RAII clients retain their prior Drop semantics. The new bridge cannot use successful Drop alone as evidence.
+
+The complete current moved-method call census is13 sites,11 production and2 existing tests. Resolve an existing actual emission where present, or derive the same metadata-only emission handle from the already genuine work without creating another ledger:
+
+| Current text/caller | Exact migration |
+|---|---|
+| text.rs5019,5053 | Existing mapped_field_transport/mapped_inline_field_transport association remains exact. Call self.field_xml_emission().mapped_source_record with the already selected actual raw/map. Guard outlives that temporary handle through its output Arc |
+| text.rs23974,24000,24016 | Actual Field raw, no-plan and produced-map branches use their existing emission. The produced branch uses ONLY the actual returned produced_map, never the original map after insertion |
+| text.rs24860 | Recipe-updated record keeps its actual existing computed source_map and direct-source condition. Use actual emission metadata. Avoid a second live old-map guard around a transformed record |
+| text.rs30663 | ParagraphBoundary gets its actual aligned extra_maps entry and new context. Contextual raw closure passes it into the NEW bridge, which owns the resulting mapped guard. Legacy unchanged transport uses its actual emission without fabricating a map |
+| text.rs31394 | Existing write_retained_roots_final_transport uses its already supplied emission and actual per-piece map.slice(...).word_only. Drop the redundant work from its map operand, so it becomes Option<&WordSourceMap>. Each actual transported piece owns its mapped guard through write and finish. Generated declaration pieces have no copied input map |
+| revision.rs1467,1502 | Source retains its actual read-context map. Publication consumes emit_retained_roots_mapped_in's returned mapped value. Same work output Arc and existing retained-revision/prepaid scope, no new Source role |
+| content_control.rs1856 | Actual inline retained-run publication uses returned mapped output and its genuine work emission, including the present helper call which supplies emission=None for buffer production. Buffer-production None does not mean absent receipt owner at final transport |
+| text.rs33334,33353 | Existing nested sink coordinate test uses the same actual emission ledger. Preserve its current text/event/offset/output-demand expectations |
+
+Glossary has no current mapped_source_record call. Its tracked serialize_doc_part_body at glossary.rs2039 uses template_word_record_output, and GlossaryXml::append/append_slice/append_retained at :50/:64/:98 carry its actual map/events. The NEW Body raw bridge runs inside that SAME tracked output. Its consumed map and events emerge from into_word_parts and enter the existing GlossaryXml unchanged. It does not replace the whole result with a generated map or discard returned coordinates.
+
+### Exact per-raw map and transformation signatures
+
+Do not store one map on a reusable property context. The raw operand's actual map is passed per invocation:
+
+```rust
+impl PropertyReplayContext<'_> {
+    pub(crate) fn write_raw<W: std::io::Write>(
+        &self, writer: &mut Writer<W>, raw: &[u8],
+        raw_map: Option<&WordSourceMap>,
+    ) -> Result<()>;
+}
+pub(crate) fn prepare_raw_with_word_override_in<'raw>(
+    raw: &'raw [u8], foreign_word_namespace: Option<&str>,
+    emission: Option<&FieldXmlEmission>,
+    raw_map: Option<&WordSourceMap>,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<(Cow<'raw, [u8]>, bool, Option<WordSourceMap>)>;
+fn raw_with_root_word_binding_in<'raw>(
+    raw: &'raw [u8], namespace: &str,
+    emission: Option<&FieldXmlEmission>,
+    raw_map: Option<&WordSourceMap>,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<(Cow<'raw, [u8]>, bool, Option<WordSourceMap>)>;
+pub(crate) fn emit_retained_roots_mapped_in<'raw>(
+    raw: &'raw [u8], plan: RetainedRootPlan<'_>,
+    emission: Option<&FieldXmlEmission>, raw_map: Option<&WordSourceMap>,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<(Cow<'raw, [u8]>, bool, Option<WordSourceMap>)>;
+```
+
+These are proposed changes to existing substantive functions, not currently callable signatures. The foreign helper already computes actual insertion at current text.rs32063 and length at32065. If no foreign override is needed, preserve Cow::Borrowed and forward only that unchanged raw map with the existing per-consumer word_only policy. If insertion is needed, require raw_map.len==raw.len when provided. Construct its actual output map as input.slice(0..at), generated(exact inserted length), input.slice(at..raw.len), using the same actual at/escaped-length producer. Preserve current word_only stripping where that consumer already requires it. The exact original transport ranges and Word metadata remain, while inserted declarations are Generated. No equal new buffer acquires original authority. Do not call the old two-result helper and clone the unshifted map afterward.
+
+The new map transform is the same concrete piece operation already used by current raw_with_root_bindings_and_map_in at text.rs31930-31975 and emit_retained_roots_mapped_in at31258. It is performed at the real foreign insertion producer, not a second parser or guessed output-difference transform. Existing Reader/checked-length/old emission reservation errors stay in their reached order. Account actual inserted namespace bytes through shared capture AFTER those old reached checks and BEFORE Vec growth. Return the map for the actual produced allocation. EOF/no-root/no-change retains exact old policy and sticky checks. Invalid supplied map uses the existing owning map-length/error path before map slicing/expanded allocation, never a fabricated all-generated replacement.
+
+The retained-root emitter similarly finishes a supplied sticky account at entry, preserves existing map/plan validation and old emission reserve order, admits the exact actual declaration expansion before allocating its output, and returns the third transformed map. A roots-empty path has zero inserted bytes and no new buffer, but checks sticky state before map cloning/return. It does not count a whole raw length as namespace expansion or reset earlier foreign insertion demand. Repeated physical buffers each pay their own actual expansion. No Source registry, read, reparse or quota is created by either helper.
+
+write_raw performs the old foreign preparation under this explicit account/map, then plans the contextual original-versus-actual-destination closure on those actual produced bytes. It passes the FIRST returned map into the retained-root emitter and uses ONLY the SECOND returned map for final transport. With a supplied map but no actual emission receipt owner it refuses with InvalidValue("mapped raw publication requires its actual output writer"). It installs mapped_source_record on the final actual Cow allocation, enters only that final buffer's actual prepaid receipt when supplied, performs the physical write, then calls mapped_guard.finish. The allocation and borrowed map/guard remain alive until synchronous write/finish completes. A genuine helper/prepaid result cannot prepay an unrelated buffer. Earlier separately allocated intermediate buffers remain actual demand, with no refund or transferred credit.
+
+When no original context exists, preserve uniform legacy raw interpretation, but still forward an active account and actual map through any already required foreign preparation/transport. original=None is not capture=None or permission to discard map. With no supplied map, the bridge produces no invented one. Existing writer capture may observe actual registered raw ranges in its normal way. Missing mandatory upstream correspondence remains its existing owning failure, never generated Source enrollment.
+
+### Finite signature and context constructor closure
+
+The only current direct callers of prepare_raw_with_word_override_in are PropertyReplayContext::write_raw and write_raw_with_word_override_in at text.rs761/30931. The latter becomes the same substantive legacy/Source adapter with explicit optional map/account operands and final returned-map consumption. Its current callers text.rs11729,24024 and revision.rs1518 forward actual parent context/map. genuine no-account legacy entries pass None. Root-bindings foreign tests at text.rs37673/37681/37691 preserve the exact old no-account byte and reservation assertions with the two new None operands and third result.
+
+Current mapped retained-root emitter callers are revision.rs1491, content_control.rs1849, text.rs24008 and its no-map adapter at31254. All receive the same supplied capture. Current no-map adapters keep their genuine legacy None behavior and may not be used internally to erase an active parent. New contextual raw callers go through write_raw or the streaming final transport, not a separate engine. Map call sites remain glossary/revision/control/text. Table/property/body raw clients that have no stored map pass None explicitly. if their actual existing work capture returns a genuine per-raw map, pass that exact returned map, not a new fabricated original or old unrelated map. Actual tracked positives must show nonempty borrowed input metadata, not map.is_some alone.
+
+There are12 current PropertyReplayContext initializers: paragraph_properties.rs2112/2329/3002/3131/3179, document.rs12793/13602/13744/13909 and run_properties.rs1838/1860/3005. Active paths forward the same separate Body capture beside original/emission. True independent MODEL serialization creates its owner before these contextual constructors. Legacy nonaccounted paths retain None. Original/map presence never chooses accounting. No output-ledger view replaces a parent.
+
+Standalone ordered_normalization_plan(None) preserves absent owner, model admission and normalization-work prefix, then acquires actual held MODEL capacity before the display predicate. It returns optional plan AND optional owned separate mutex. None plan still checks before pending=false. normalized_from_plan reborrows that same owner through child normalization/writer/reparse. Old model_field creation remains later. Inherited paths return no new owner and never finish or replace the parent's account.
+
+## Q1325 paired current-value and deletion controls
+
+Use a parsed glossary wrapper `<q:docPartBody xmlns:q="W" xmlns:a="urn:F405:destination" data-owner="glossary">`, substituting actual W. Begin with two independently parsed entries with identical wrapper bytes and identical original_body values. Change the first entry's public current body in place to content RawXml(`<a:keep a:k="v"/>`), root_attributes=None and sect_pr=None. Assign the second entry an independently constructed equal CT_Body with exactly those current values, including sect_pr=None. Assert current Body equality before serialization. Both must emit the SAME actual legacy wrapper interpretation, element/qualified attribute URI urn:F405:destination. Neither may assert the wrapper as an original Body record or choose from mutation history. No None path is required to invent local closure when no true child original exists.
+
+For each ordinary/tracked wrapper Start/Empty form, set current Some record `<rdocxRootAttributes xmlns:a="urn:F405:input"/>`. The child must resolve to urn:F405:input through actual emitted local closure, while wrapper remains q/Word, data-owner glossary and destination a. Replace Some with `<rdocxRootAttributes xmlns:a="urn:F405:replacement"/>` and require replacement, not the old input. Clear Some to None and require destination again. Compare this cleared value against an independently assigned equal None value in another identically parsed entry. Outputs and expanded meanings must match regardless of earlier histories. Keep the raw child unclosed in this discriminator, so child self-containment cannot mask the Body selection.
+
+Repeat with child-local `xmlns:a="urn:F405:leaf"` and with a genuinely parsed complete paragraph input frame carrying a=urn:F405:leaf. Those actual child-owned complete captures remain leaf under None, Some, replacement and deletion. Do not strip them to force the parent rule. No main Body data-owner or root attributes leak onto docPartBody. Wrapper readers continue to return None even when their own wrapper has attributes. Existing Body default section behavior is not silently changed: the equality pair sets sect_pr=None explicitly on both values. Include default/Clone/Eq/current replacement, deletion and independent fresh reopen. Expected expanded meanings are these fixed literals, never a future serializer projection.
+
+## Q1326 actual map and shared-account literal controls
+
+Two existing genuine tracking routes are separate controls. First, follow the existing text.rs33265-33366 test's actual current/frozen CT_Text pair, WordOperationWork::template_word_source_output, inner new_source_record_output and returned into_mapped_parts. Freeze the actual raw wrapper as `<w:smartTag x:note="v"><w:r><w:t>A&amp;B</w:t></w:r></w:smartTag>` with original w=W,x=urn:F405:input and destination w=W,x=urn:F405:destination. The typed text is current `A&B` paired with its distinct actual frozen text, not a text search that asserts owner identity. The emitted inner map must contain the actual Word event with decoded range0..3, encoded exact7-byte A&amp;B range. A generated map alone, map.is_some or entirely_original=false is insufficient. The contextual closure inserts literal ` xmlns:x="urn:F405:input"`, exactly25 bytes. Freeze the original lexical A&amp;B start from the explicit fixture before execution. Its final event shifts by25, its decoded range and literal frozen owner remain exact, and inserted declaration positions have no copied Original authority.
+
+Second, in existing document.rs tests call the ACTUAL private admit_word_input(WordXmlInput::Contiguous(raw), prefixes, None, None) at document.rs9489 on this same frozen raw input with real inherited w/x declarations. Consume its returned AdmittedWordSource.source_map, the ordinary admitted input map at document.rs10212. Both are already accessible inside document::tests without a new getter. Assert nonempty original_pieces BEFORE closure from that returned actual map, not by calling WordSourceMap::original on a constructed string. This is the same admitted map supplied to current readers, not a fabricated cursor or Source enrollment. Carry that same returned map through the new transform and real mapped writer. Preserve transport slices where current policy permits, while any required existing word_only conversion strips Original deliberately. Assert that declared generated insertions have no Original interval, final map length equals final bytes and actual consumed mapped receipt is complete. This control distinguishes genuine returned input from Word-only metadata. It creates no Source object or permission from bytes. The admitted whole fixture has initial Original range0..raw.len, fixed from the literal input before execution. Rejected admission is a setup frontier and cannot earn map-preservation credit. If its actual consumer already strips Original, preserve that policy and assert nonempty Original on its genuine input, plus actual retained Word/output custody after stripping, rather than weakening or bypassing word_only to satisfy an assertion.
+
+A separate foreign preparation fixture is raw `<w:keep x:k="v"/>`, foreign w=urn:F405:foreign and original x=urn:F405:input against canonical destination w=W,x=urn:F405:destination. Existing foreign preparation inserts literal ` xmlns:w="urn:F405:foreign"` before the Empty close, exactly27 bytes. The subsequent retained-root stage inserts literal ` xmlns:x="urn:F405:input"` using the first returned map. Independently freeze both literal lengths and actual insertion offsets in the literal bindings. Assert both intermediate/final exact bytes, expanded foreign element/x attribute, order and each stage's returned map pieces. The second stage may not reuse a clone of the pre-foreign map. For this exact two-stage fixture, namespace-expansion increments are27 then25, cumulative27 then52. Under an actually enabled existing emission with both prepaid results true, existing normalized emitted-byte increments remain44 then69, cumulative44 then113, separately from capture_spent. Assert those real setup predicates first. A disabled/failed setup is not support RED. Repeated emission pays each physically produced expansion, even when bytes or bindings repeat. No two-stage bytes become an input Source receipt.
+
+Account controls use genuine independent MODEL/XML and shared scoped Body owners. Held input fixes MODEL capacity independently of old normalization allowance. No-plan state and real mutation finalizers are observed. Supplied parent remains active despite a larger old output allowance. Scoped roots borrow the existing identity's separate Body mutex under short locks. No old refused input changes. Legacy None retains its old permitted surface without becoming Source authority. Proposal5's separate-channel, capacity and old-result vectors replace proposal4's conflicting observations.
+
+For deterministic refusal an existing-module private test may lower ONLY its actual test-owned separate Body capture_limit to one byte below independent namespace demand, without changing baseline/spent or old normalized allowance. This is a preallocation sensitivity, not default-budget public RED or a new quota. Observe prevented growth, exact parent identity, sticky zero-insertion behavior and no renewal between actual foreign/retained stages. Existing old normalized reservation controls remain separate and unchanged.
+
+Additional strict controls: actual map-length mismatch retains the existing map-length cause before expanded allocation. Supplied map without an actual emission owner gets the selected owning refusal. Supplied map written into a plain Vec does not consume the real output ledger and finish must refuse. Same logical bytes from a different unregistered allocation do not gain a valid range. A valid actual mapped sink must pass and preserve literal event offsets and demand. These negatives are new contradictory private bridge cases, never constructor/setup credit or a waiver of old valid legacy behavior. All assertions use actual returned maps/receipts, actual root/attribute order and pre-fixed lexical bytes. No map is reconstructed by inspecting final output.
+
+## Complete literal T2 and T3 cohorts
+
+Use W=http://schemas.openxmlformats.org/wordprocessingml/2006/main and the literal factory envelope `<w:document xmlns:w="W"><w:body>` + payload + `</w:body></w:document>`. Substitute W before freezing bytes. The real existing generated factories establish owner/payload geometry. Do not assign a fake association to an imported string. Each positive must run both byte and scoped routes, using actual delivered retained-contribution facts.
+
+T2 cases: zero payload from a genuine zero replay returns None and appends nothing. Independent initial package inventory of the identical lexical envelope remains unknown and uses the old empty error. Missing owner uses the existing no-main-body error. Wrong root/namespace, a body range shifted one byte, payload crossing its close, wrong containing owner and reused geometry after an unrelated splice use the old route/error, never None. A nonempty `<w:p/>` payload returns Some of that exact selected item. Adding direct `<w:sectPr/>` blocks zero/gap proof before the existing selector filters it. It retains the current ordinary section policy. No include_final_section_properties flag is changed.
+
+T3 positive no-element payload literals are ` `, `\t\r\n`, `<![CDATA[ \t]]>`, `&#32;&#x9;&#xA;&#13;`, `<!--F405 gap-->`, `<?f405 gap?>` and their ordered concatenation. Their full selected bytes return Some exactly, including numeric spelling and parser-yielded miscellaneous events. This is Q520's disclosed parser-fidelity policy, not a new XML validator. Zero payload alone returns None. Retained contribution is derived from actual successful gap/copy append, not initialized false for the test.
+
+T3 negative literals are `X`, `<![CDATA[X]]>`, `&#65;`, `&unknown;`, `&#160;`, `<w:p/>`, `<w:sectPr/>`, `<x:keep xmlns:x="urn:F405:opaque"/>` and `<w:footnoteReference w:id="1"/>`. Any physical Start/Empty prevents gap-only success before section/Item filtering. Numeric non-S, unknown references, non-S Text/CData and uncertain coverage preserve the actual existing selected scanner/owner/error route. A malformed close `</bad>` retains the actual reader error. It is not converted to None. Freeze original current error Result for each refusing literal independently before mutation, not a broad is_err assertion. If an element is actually an ordinary selectable Item, assert that exact nonempty existing route instead of inventing a refusal.
+
+## Complete T8 and T9 namespace/error cohorts
+
+Use two actual objects: main Body input `<w:body xmlns:w="W" xmlns:a="urn:F405:input" data-owner="main">`, and destination `<q:docPartBody xmlns:q="W" xmlns:a="urn:F405:destination" data-owner="glossary">`. Input raw `<a:keep a:k="v"/>` must remain expanded input URI at its element/attribute after actual glossary serialize/reopen. Wrapper stays q/Word and data-owner glossary. No nested Body or main attribute graft. Repeat ordinary/tracked, Start/Empty wrapper and assigned-current-record replacement/deletion. Empty wrapper expansion is actual wrapper policy, not a generated Body envelope.
+
+Repeat with local child `xmlns:a="urn:F405:leaf"`, explicit default input/destination conflict using `<keep plain="a:literal"/>`, child `xmlns=""`, foreign `<a:sectPr a:id="raw"/>`, and originally unbound `<z:keep/>` with only destination z. The last retains the existing planner cause `retained raw XML unbound prefix would acquire a namespace`. Every successful leaf asserts actual expanded URI, unqualified attribute semantics, exact opaque value/order/entity bytes and ordinary reopen. Do not infer QName authority from the arbitrary value a:literal.
+
+Place the same opaque atom independently inside actual Word paragraph, run/property, table cell, block control and complex cached Field result. Add two differently bound sibling owners, a nested local shadow and a real supported child mutation, preserving the exact Field instruction/cached semantics and current content order. Include retained `mc:Ignorable="a"` and known qualified-name attribute values under real declared mc, not a custom attribute guessed to be QName-valued. These distinguish actual original propagation from raw-body-only repair and generated-prefix coincidence.
+
+T9 six historical root/Body value rows are root bad+Body bad, root bad+Body good and root good+Body bad, each with Start and Empty Body. Fix root attr `root="&rootBad;"`, Body attr `body="&bodyBad;"`, good values `ok`. After unchanged old admission, root bad must retain the actual original root-owned error in both bad-root cases. Only root-good/Body-bad reaches the new actual Body-owned error. Body census defers only its selected new value interpretation, never an earlier iterator/namespace/pool/arithmetic/resource error. The actual mandatory Body parser supplies its own Result, not a stored census Err or string classifier.
+
+Additional T9 controls: duplicate expanded Body attribute using a/b bound the same URI, unbound qualified Body attribute, valid root/Body followed by originally unbound raw z gaining a glossary destination z, earlier bad root with that later raw competitor, and earlier real capture refusal with that later competitor. A good earlier prefix must actually reach the late owning error. Preserve exact old enum/cause by separately frozen direct old callable baseline for old errors. New Body-only errors use its selected mandatory root-record interpreter. A failed constructor/setup cannot earn semantic RED. All callbacks/held receiver/package/model/current-root and scope-guard snapshots remain unchanged on actual failure, and a separate independent valid retry must work without a reset hack.
+
+## Joined A10 and finite command/source closure
+
+A10 includes all recursive metadata/namespace planning above plus proposal5's attempted/final capture vectors, not merely Body root bytes. Required instrumentation is at actual primitive/loop/allocation sites: original-overlay entries/bytes, raw input visits, root insertion count/bytes, actual source-map piece transport, typed text-box dispatch/result, root record growth, alias second record, namespace_spent/capture_limit/refused, old model/copy/callback counts and unvisited later branches. Repeated physical emissions pay repeatedly. No constant fake counter, one selected model owner or final-byte-length proxy proves work. Actual build-bound timing/RSS remains final debt.
+
+Add these finite tests in existing modules, as proposed bodies only:
+
+- Native document::tests::fx405_generated_body_optional_boundary_keeps_unknown_owner_errors, T2 byte/scoped.
+- Native document::tests::fx405_generated_body_gap_events_preserve_exact_payload, T3 byte/scoped.
+- Lower document::tests::fx405_body_opening_preserves_root_and_late_error_order, T9 six plus genuine late competitors.
+- Lower glossary::tests::fx405_glossary_keeps_assigned_body_input_separate_from_wrapper, T8 raw/typed/replacement/ordinary/tracked.
+- Lower text::tests::fx405_recursive_publication_preserves_original_namespace_domains, property/run/Field/raw and map custody.
+- Lower document::tests::fx405_capture_dispatch_accounts_attempted_and_final_records, joined proposal5/A10 vectors.
+- Lower glossary::tests::fx405_equal_none_and_current_some_body_policy, paired current None/Some/deletion values.
+- Lower text::tests::fx405_raw_publication_forwards_maps_and_shared_accounts, actual Word map receipts and independent/scoped/legacy-None controls.
+- Lower document::tests::fx405_actual_input_map_survives_raw_publication, genuine existing admitted input map and final receipt, no synthetic Original grant.
+
+These module enclosures exist at Native document.rs61253, lower document.rs15944, text.rs32674 and glossary.rs2146. No root test receives a fictional module prefix. Preserve the sole plan's original fx405 A1-A12 names and all existing requirement mappings. Existing regression_test and integration_test remain carriers for their originally planned public/template/callback/package tests, not replaced by these private groups.
+
+Commands are prospective, never execution permission. Pin /Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo only after reauthenticating the actual installed pinned path at grant time. Require RUST_MIN_STACK=8388608, --locked --offline --jobs 2 and one unique claimed F405 target. The lower batch is `cargo test -p rdocx-oxml --all-features --lib --no-run --message-format=json`. Native private batch is `cargo test -p rdocx --all-features --lib --no-run --message-format=json`. Existing public carriers use `cargo test -p rdocx --no-default-features --test regression_test --no-run --message-format=json` and the corresponding `--test integration_test`, matching the current sole draft. Append the same locked/offline/jobs flags to each. These configurations still require actual successful build proof, not static availability claims.
+
+For each actual artifact, authenticate claimed manifest path, kind/name, test profile, actual features, successful build-finished and executable. Copy/hash before use or overwrite. Every exact selector needs a sole positive catalogue from that copied executable before its body, with --exact --list and --exact --nocapture --test-threads=1 respectively. Catalogue/build/setup abnormality stops dependent bodies. Record every individual T2/T3/T9/A10 row and first frontier. Native supported-feature failures must be classified, never treated as product RED. No whole-workspace/Word/hash/installed oracle per worker.
+
+## Reconciliation and remaining acceptance
+
+The proposed compound amendment is this recursive publication mechanism plus proposal5, retaining all A1-A12/T1-T12 and ten parser migrations. Complete private held storage adds existing math.rs, giving fifteen lower files instead of fourteen. The public Body field source break, all construction/currentness/frame/swap/rollback migrations and private six-input merger remain. Future F362 terminal is not a callable dependency.
+
+This is not implementation or approval. Different full review must assess canonical draft, reconciled publication and proposal5 together. Account-only reconciliation here is mine, while f401 authored the underlying Q1325/Q1326 publication remedy. Prior bounded reports do not approve this union. All genuine LOCAL, actual OLD/FIXED/sensitivity/restoration, scoped/HLD/microscope/integration and inherited/future/final installed/native/Word/schema/hash49/resource/SemVer/full riders remain unearned. END proposal3.
+
+
+## Q1339 direct projection and actual accepting seam
+
+The exact work representation, same scoped identity exporter and Native/HTML borrowing are in Q1339-Q1348-Q1349-PROPOSAL7 and OWNED-CLOSURE7. They supersede any private-only/no-public-context assertion in prior support. Original/destination contexts, Q1325 current None policy, Q1326 map transforms/receipts and all literal/command/source duties above are unchanged. A cursor/map None cannot remove this account. Generated internal reopen inherits, never renews capacity. END publication4.
+
+
+Proposal7 is controlling for the complete current Native validator/layout/rendering/glossary factory and accepting-owner topology. All selected None/current metadata and map/foreign/receipt mechanisms, old error ordering, namespace units and original acceptance below remain unchanged. No Source authority follows from new numeric endpoints. END reconciliation7.
+
+
+# F405 proposal7 creator and acceptor controls
+
+All controls are prospective, UNCOMPILED/UNRUN. Extend the existing21 F405 bodies/four configurations and separately run the existing affected HTML/layout carriers when Root grants. No controller or compiler runs in this authoring phase. LITERALS7 supplies exact lexical/storage operands and preconditions. CALLERS7 is discovery evidence, not runtime coverage.
+
+| Cohort | Actual creator/input and continuation | Independent acceptance discriminator |
+|---|---|---|
+| Native validator only | Actual main document/notes/comments/glossary plus selected held Word XML slots, after old typed-resource prefix | Old direct standalone validator Result preserved, one acquisition, every real preflight gets that work, finish before independent Ok |
+| Continuing staging/save | Validator returns owner rather than discarding it, before candidate creation and all current-field preparation | One identity through validator, candidate, glossary, mapped/current writes, generated reopen and actual output/cache/package commit. A child factory call is a sensitivity failure |
+| Native template | Same actual input MODELed before semantic preflight, then consume Owned Mutex in seven-input numeric-parent constructor overload | Observe one actual move, unchanged capacity/spent/refusal/poison, original admission/identity checks unchanged, same operation Arc after export. Original registration does not enlarge inherited MODEL Body capacity |
+| Scoped independent counterpart | Original existing standalone Scoped constructor | Genuine existing union/baseline prospective commit unchanged. No forced MODEL replacement, no Source created from numeric work |
+| Illegal handoff | Already Scoped view or private borrowed view in new overload | New owning state-unavailable Err, no operation or receiver publication, no numeric reset. This is a contradictory new API use, not public support RED |
+| Native layout cache miss | Original Native document forest before build_layout_input, actual lower contextual readers and engine hook | Same parent through actual registry/ordinary Field/notes/semantic Revision/late textboxes and final Native/Engine caches |
+| Native layout cache hit | Same currentness test and actual cached layout | Healthy same cached Arc. Supplied refusal/poison cannot return cached success. No acquisition from cache keys/source stamps |
+| Sequence/navigation | Actual input plus work through real sequence hook and exclusions/failure setters | Healthy exact current stamp/paths and old failure text. Real optional catch remains, same owner refuses otherwise-successful input/result installation |
+| Standalone LayoutInput | Actual doc, both notes, current headers/footers/story_bodies, explicit detached owner where applicable | One for_layout acquisition before preparation, not per Field. Current pure scalar styles/font/media do not change B. Repeated prepared Cow/output contributes0 |
+| Layout private note None route | stored_note_cache_runs via append_cached_note_contents with optional input=None | Mandatory work remains present, actual projection charged to parent. Missing source/paint context cannot renew/erase account |
+| Engine old failure | Actual existing view/model/namespace/late note-convergence cause after optional Body work | Exact actual old Result wins, no success finalizer replaces it. Existing cleanup remains. Swallowed new refusal with otherwise old-success refuses cache/media/result publication |
+| Native glossary | Current typed glossary with separate raw/context/Math/shared alternatives | Exact with/without independently summed B difference, source-owned current record mutation/deletion changes actual contribution. Same staging parent visits real glossary Fields |
+| HTML document/fragment | Actual HtmlInput.document root, one output-local String | Healthy bytes/marks/links exact. One owner through prepare and prepared projection/recursive children. New failure returns whole empty, no scaffold/prefix or scalar success |
+| Markdown | Same original HtmlInput root through collect recursion | Healthy literal whitespace/specials/links exact. Owner reaches actual1176 projection and prepared paragraph recursion. New refusal gives whole empty |
+| Native update then save | Existing public sequence with one parent through both real acceptors | Earlier update commit remains on later old save Err. New refusal gates the actual next installation, no fictitious private/global rollback |
+
+## Literal/currentness protocol
+
+Use original parser-created ordered fixture from FIXTURE-CONTROLS6, including actual child, source and owner assertions. Retain the actual simple/complex/ordered distinction. Observe old direct healthy values and actual callable errors independently before implementation. The child override `after` and outer override `Z` remain their distinct source-fixed tests. Do not edit private ordered_result to force a carrier.
+
+For the additional Body-reentry literal, embed the complete frozen DrawingML anchor T fixture in an actual retained SDT wrapper inside that parser-created ordered Field. Assert actual ordered owner and actual reached run-wrapper/TextBox dispatch BEFORE claiming accounting coverage. Its T raw37/new namespace71/closed108 remains a physical primitive vector, not the operation total. Old constructor/setup failure stops the row. The BAD B sibling literal reaches its independently frozen page-size integer cause when the earlier path is healthy. An early old malformed marker/root/namespace competitor still wins at its real reached location.
+
+Use the shared-source amplification plan in LITERALS7 as a proposed DEFAULT-limit refusal discriminator only after independently measuring all actual held owner/storage slots from the literal graph. Fixed8192 actual Field clones are fixed input, not a retry loop. Source/ordered paragraph/normalized blob shared identities must actually agree, and owned copied raw/context slots must still be counted. If default demand does not exceed actual bound or real setup fails, preserve that observation and return the control to design disposition. Do not lower a public limit, change the count or call setup101 a semantic kill. This protocol does not claim that default-budget refusal has already been proved or that all entry paths have the same work frontier.
+
+Dedicated lower cfg(test) limit/poison controls remain lower mechanical sensitivities. State is private in dependency builds, so external HTML/layout tests may NOT assume access to a lower cfg(test) setter or poison hook. No new feature/public test constructor is added. Cross-crate healthy identity/call-site tests use ordinary interfaces. Cross-crate new refusal uses a genuinely qualified real default-limit input, and poison mechanics stay at the actual lower owning module. Distinguish these controls in evidence.
+
+The whole-string empty compatibility tests independently retain the original actual full healthy HTML/Markdown values and a later actual scalar/table suffix. A failure during a nested prepared Field must not return the earlier accumulated output or append that suffix as a partial success. Ordinary healthy-Body old preparation None still follows its established fallback. Result/counter observation comes from the actual parent state and actual copy/install sites, never error text or candidate output.
+
+## Sensitivities and restoration
+
+Isolate: drop only glossary from factory input, call one public Field facade inside engine, lose work only on the None-input note route, finalize/drop after HTML preparation, omit only Markdown projection work, renew at generated reopen, replace the inherited MODEL limit during Scoped registration, publish pending caches before Body gate, or ignore final refusal in document/fragment/Markdown. Each must be killed by its specific independent creator/consumer/currentness/acceptance assertion. Mutation/source/known restoration and compiler/runtime authority remain separate Root grants. No test expectation changes to manufacture a kill.
+
+Preserve every original literal, current/local/future acceptance and final rider. Actual frozen source/API/consumer preflight, original semantic OLD, independent fixed GREEN, real default and mechanical distinctions, restored sensitivities, changed-crate strict/scoped checks and full different implementation microscope remain unearned. END.
+
+
+## Operative complete design selection and historical-stage reconciliation
+
+This section is the current complete design contract selected by the INT under the standing understanding ruling, using independent full contract pass4 plus affected pass5. It changes no product behavior by itself. Root's eventual first Status line approved means DESIGN APPROVAL ONLY with zero remaining contract findings in those assessments. It does not mean implementation, compiled API availability, semantic test success, full LOCAL, provider completion, integration or final acceptance. Root alone applies the owned status metadata after the separate F378 clean integration boundary and actual policy check. Until that action the real canonical plan remains draft.
+
+The complete reviewed image6 above is preserved byte-for-byte before this section. Its sole original canonical prefix and every historical Q disposition remain intact. This reconciliation selects the already independently assessed combined mechanism, API8 and forests/table amendments. It does not change its numeric/error/source/compatibility choices or claim another independent review. All current material contracts are embedded below in this SAME canonical-plan candidate. No temporary directory, scratch packet, private worktree or external author file is required as an operative signature, fixture, selector, creator/acceptor or remaining-duty authority. Earlier such paths retain provenance/evidence attribution only. Actual repository source and normative canonical plans remain primary sources, not generated APIs.
+
+### Explicit precedence over proposal-stage statements
+
+| Earlier wording or contract stage retained above | Current operative meaning |
+|---|---|
+| Status draft, Draft is not approval-ready, Q460/Q493/Q504 BLOCKS/BLOCKING approval and still-unclosed caller statements | Historical stage at that passage's recorded epoch. Full pass4 closed prior D3/D4/D5, affected pass5 closed D6/Q1354 with0D0S0N. Those are no longer unresolved DESIGN findings. Every associated actual source/LOCAL/final obligation remains unearned |
+| NONAUTHORITATIVE, proposed, unimplemented, not currently callable, different pass4/pass5 required | Historical authorship/approval status. The INT selects these mechanisms as the design after the actual reviews. Unimplemented/not callable remains factually true of current product until source is written and compiled. No further unchanged confirmation review is invented |
+| No public API beyond Body field, private-only/no-public-context bridge assertions | Earlier superseded mechanism choices. The exact public Rust interfaces and compatibility below are operative, including opaque work, contextual reader/writer/Field/Revision/layout/navigation interfaces and the numeric-parent template constructor |
+| Earlier four-operand Body root_start or six-operand for_layout without detached Table | Superseded shapes. The latest reviewed prepared RootAttributePlan/root_start and BodyPublicationContext/PropertyReplayContext clauses control the private Body writer. The seven-operand for_layout definition below includes actual Option<&CT_Tbl> |
+| Earlier borrowed-only work view, old normalized allowance/refused reuse or immediate-propagation choices | Historical rejected alternatives. Operative work owns/borrows/retains the separate Body mutex, MODEL uses actual held storage and optional old fallback/actual old escaping Result priority remains. No old checker input changes |
+| Earlier narrow nine/fourteen-file work list or table test-literal-only/no layout product statement | Superseded by fifteen existing lower files and the actual Native/layout/table/HTML/Markdown transport/acceptance work list below. No unrelated layout algorithm, new module or dependency edge is added |
+| No new public Source API | Remains a prohibition on new Source production/registration/permission primitives. Public numeric-context APIs and the existing-constructor overload are explicit additions with unchanged genuine Source admission. A work handle creates no Source/map/role/lineage authority |
+| Old narrower implicit parsed/assigned None selector | Rejected. All current None values have one uniform legacy policy, without assignment history. Some/current replacement/deletion and complete child captures are the selected observable distinctions |
+| Earlier canonical/scratch hash, old failure, survivor or unvisited tail | Remains evidence only of its exact original epoch. Design approval does not relabel it, repair a failed outcome, qualify unvisited tails or produce provider readiness |
+
+Repeated old signatures are historical where this table identifies their replacement. Use the exact current public interface section and selected latest private prepared-plan/context blocks, not an older shorter list. API8's embedded inventory is a mechanically checked index of those same choices. Any newly discovered incompatible real caller after the actual Base changes requires normal explicit reconciliation before source adoption, never an invented API or error suppression.
+
+### Current storage, source domains, budgets and acceptance
+
+The new CT_Body root_attributes is the existing opaque internal attribute-record representation, not a transcript or Source token. Genuine main Body Start/Empty captures its own current root metadata including declaration-only presence, with mandatory qualified attribute interpretation and exact preallocation record admission. New/default/root-unavailable and docPartBody/txbxContent wrappers keep None. Current Some is meaningful even when redundant. Replacement/deletion/current equality/Clone/frame/cache/swap/rollback all include the actual field. The Rust exhaustive-literal/pattern source break is intentional and must be migrated/documented, with SemVer/F321/installed union debt retained.
+
+Every current None uses the same existing legacy wrapper behavior. Some supplies only its actual current main Body input declarations. Complete real child captures keep their own input scope regardless of parent None/Some. Original input interpretation and actual destination naming remain distinct through every typed/raw/property/table/control/Field/revision/section publisher. Generated Word names are destination-owned. Main Body attributes never migrate to docPartBody or txbxContent. No historical document bytes, equal byte/text match, output map or namespace spelling supplies source ownership.
+
+Keep MODEL N <= checked K*B_model, K=W_NS.len()+64=124. B_model counts actual held raw XML and stored namespace-context slots once per real owner/member, including actual current glossary and detached Table where selected. Scalars, generated/prepared/reparsed output, old normalization allowances/counters and Source/map receipts supply0. Genuine initial XML and independent Scoped roots retain their separately selected producer baseline/limits. The Owned MODEL-to-inherited-Scoped move preserves its actual capacity/spent/refused/poison and cannot gain Body capacity from later Source registration. Source registration still performs its original independent checks.
+
+The separate Body state never alters NormalizedOutputWork or the old Field sink. Real optional catches stay where they are. A genuinely reached old escaping Result retains its actual cause. Subsequent selected outputs, even zero-insertion, and otherwise-successful real publication/mutation/root acceptance check the same sticky owner. No poison reset, trusted poisoned counters, implicit TLS parent, quota increase, generated Original enrollment or new Source authority is selected. Declared record50/38/36, namespace27/25/52 and old output44/69 are distinct actual units. Raw22 plus stored namespace12 gives B34/limit4216 only for the specified new-model Table control, never a substitute for a parsed retained-owner ledger.
+
+Actual current field/property/control/revision/package updates retain existing old validation order and honest partial effects. Unit refresh gates its coupled cache assignments on Some and new failure gives no update. Independent None still finalizes, inherited None remains local. Public Field views' dedicated failure is whole empty. Public HTML/Markdown own the original input until whole-string acceptance and return whole empty on new failure, including no document scaffold or partial prefix. Old healthy-Body ordinary fallback remains distinct. Public detached table layout owns actual input plus borrowed CT_Tbl once and gates final TableBlock, without a cloned BodyContent or per-cell/trial roots. Existing font/numbering/diagnostic/callback side effects are not globally rolled back.
+
+### Authoritative public Rust interface definitions
+
+These are design signatures with implementation bodies omitted. They add no callable to current source by themselves. Within the lower block Result is rdocx_oxml::Result. Existing ordinary signatures remain unless the current Body public field is explicitly added. All numeric handles are opaque. Names in this block control over historical shorter or private-only statements.
+
+```rust
+pub struct CT_Body {
+    pub content: Vec<std::sync::Arc<BodyContent>>,
+    pub sect_pr: Option<CT_SectPr>,
+    #[doc(hidden)]
+    pub root_attributes: Option<Vec<u8>>,
+}
+
+pub struct ParseCaptureWork<'a> { owner: ParseCaptureOwner<'a> }
+// Private representation, not publicly constructible or inspectable.
+enum ParseCaptureOwner<'a> {
+    Owned(std::sync::Mutex<ParseCaptureState>),
+    Borrowed(&'a std::sync::Mutex<ParseCaptureState>),
+    Scoped(std::sync::Arc<WordOperationIdentity>),
+}
+impl ParseCaptureWork<'static> {
+    pub fn for_field(field: &Field) -> Result<Self>;
+    pub fn for_document(
+        document: &CT_Document,
+        footnotes: Option<&CT_Footnotes>,
+        comments: Option<&CT_Comments>,
+        glossary: Option<&CT_GlossaryDocument>,
+        story_parts: &[&std::sync::Arc<Vec<u8>>],
+    ) -> Result<Self>;
+    pub fn for_layout(
+        document: &CT_Document,
+        notes: [Option<&CT_Footnotes>; 2],
+        headers_footers: &[&CT_HdrFtr],
+        story_bodies: &[&CT_Body],
+        detached_paragraph: Option<&CT_P>,
+        detached_content: Option<&BodyContent>,
+        detached_table: Option<&CT_Tbl>,
+    ) -> Result<Self>;
+}
+impl ParseCaptureWork<'_> {
+    pub fn finish(&self) -> Result<()>;
+}
+pub struct TemplateBodyInput<'a> {
+    pub data: &'a serde_json::Value,
+    pub work: ParseCaptureWork<'static>,
+}
+impl<'a> ScopedWordOperation<'a> {
+    pub fn body_capture_work(&self) -> ParseCaptureWork<'static>;
+    pub fn with_template_word_inputs_with_body_work(
+        original_parts: Vec<(&'a str, &'a [u8])>,
+        current_paragraphs: Vec<&'a CT_P>,
+        current_bodies: Vec<&'a CT_Body>,
+        current_texts: Vec<&'a CT_Text>,
+        current_fields: Vec<&'a Field>,
+        current_word_sources: Vec<&'a [u8]>,
+        template: TemplateBodyInput<'a>,
+    ) -> Result<Self>;
+}
+impl Field {
+    pub fn cached_display_field_segments_with_body_work<'s>(
+        &'s self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<(&'s str, Option<&'s CT_RPr>, &'s Field)>>;
+    pub fn refresh_cached_field_projection_with_body_work(
+        &mut self, work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+    pub fn normalize_cached_result_owner_with_body_work(
+        &mut self, work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+    pub fn cached_result_owner_projection_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Option<CT_P>>;
+    pub fn validate_for_attachment_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+    pub fn source_replacement_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Option<(&[u8], Vec<u8>)>>;
+    pub fn set_cached_runs_with_comment_ranges_with_body_work(
+        &mut self, runs: Vec<CT_R>, ranges: Vec<CommentRangeMarker>,
+        work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+}
+impl CT_Revision {
+    pub fn physical_content_paragraph_mut_with_body_work(
+        &mut self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Option<&mut CT_P>>;
+}
+```
+
+The CT_Body block above denotes the field inventory only. Retain existing derives, actual debug/release Clone implementation, type attributes and current visibility of content/sect_pr. The shown doc(hidden) belongs only to the new field. This is a Rust exhaustive-literal/pattern source break despite field hiding. Default/new/root-unavailable and docPartBody/txbxContent stay None. Genuine current main Body Some, including declaration-only presence, propagates through current equality/Clone/frame/cache/swap/rollback. No new binding field is exposed.
+
+The following concrete lower reader/writer extensions have the same Result/error alias and mandatory work borrow. Their substantive core preserves the corresponding old parser or writer and actual Reader/Writer/map/provenance behavior. They do not acquire/finalize another root:
+
+```rust
+impl CT_Document {
+    pub fn from_xml_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+}
+```
+
+```rust
+impl CT_Comments {
+    pub fn from_xml_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+}
+```
+
+```rust
+impl CT_Footnotes {
+    pub fn from_xml_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+}
+```
+
+```rust
+impl CT_HdrFtr {
+    pub fn from_xml_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+}
+```
+
+```rust
+impl CT_GlossaryDocument {
+    pub fn from_xml_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+}
+```
+
+```rust
+impl CT_P {
+    pub fn from_xml_fragment_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+    pub fn from_xml_fragment_checked_with_body_work(
+        xml: &[u8], work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+    pub fn from_xml_after_start_with_body_work(
+        reader: &mut quick_xml::Reader<&[u8]>, work: &ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+    pub fn to_xml_with_body_work<W: std::io::Write>(
+        &self, writer: &mut quick_xml::Writer<W>, work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+}
+```
+
+```rust
+impl CT_Document {
+    pub fn to_xml_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+}
+```
+
+```rust
+impl CT_Comments {
+    pub fn to_xml_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+}
+```
+
+```rust
+impl CT_GlossaryDocument {
+    pub fn to_xml_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+}
+```
+
+```rust
+impl CT_Footnotes {
+    pub fn to_xml_footnotes_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+    pub fn to_xml_endnotes_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+}
+```
+
+```rust
+impl CT_HdrFtr {
+    pub fn to_xml_header_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+    pub fn to_xml_footer_with_body_work(
+        &self, work: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>>;
+}
+```
+
+The existing CT_P Writer generic already has concrete Vec and tracked Word-output consumers. No new generic family or trait is selected. Paragraph-after-start consumes the actual already reached Reader state. Neither reader nor writer context supplies Source membership or a map.
+
+Within the following layout block Result is oxml_layout::Result and the existing layout types retain their modules. The inherited hooks never acquire another owner:
+
+```rust
+pub fn layout_document_with_reusable_engine_with_body_work(
+    engine: &mut engine::Engine, input: &LayoutInput, work: &ParseCaptureWork<'_>,
+) -> Result<WordLayoutResult>;
+pub fn measure_content_deterministic_with_body_work(
+    input: &LayoutInput, content: &std::sync::Arc<BodyContent>,
+    available_width: f64, related_story_scope: Option<&str>,
+    work: &ParseCaptureWork<'_>,
+) -> Result<(f64, Vec<Diagnostic>)>;
+// Defined in the existing engine module.
+pub fn evaluate_sequence_fields_with_body_work(
+    input: &LayoutInput, work: &ParseCaptureWork<'_>,
+) -> Result<WordSequenceSnapshot>;
+impl WordSequenceSnapshot {
+    pub fn set_navigation_exclusions_with_body_work(
+        &mut self, input: &LayoutInput,
+        exclusions: Vec<(WordSourcePath, Vec<usize>)>,
+        work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+    pub fn set_navigation_failure_with_body_work(
+        &mut self, input: &LayoutInput, message: String,
+        work: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+}
+// Existing public table signature, unchanged, in the existing table module.
+pub fn layout_table(
+    tbl: &CT_Tbl, available_width: f64, styles: &CT_Styles,
+    input: &LayoutInput, media: &MediaRegistry, fm: &mut FontManager,
+    num_state: &mut NumberingState, diagnostics: &mut Vec<Diagnostic>,
+    doc_grid: Option<&CT_DocGrid>,
+) -> Result<TableBlock>;
+```
+
+Existing public render signatures remain String-returning to_html_document, to_html_document_with_charts, to_html_fragment, to_html_fragment_with_charts, to_markdown and to_markdown_with_charts, with their current HtmlInput/HtmlOptions/chart operands. New dedicated acquisition/refusal/poison yields whole empty String, including document conversion, never a partial prefix or empty scaffold. Ordinary healthy-Body old fallback remains. Existing nonfallible Field views yield whole empty only at their selected dedicated new failure frontier. Existing public unit refresh gives no coupled cache update at its dedicated failure frontier. Native public signatures, HtmlInput, LayoutInput and Python argument/default/method surfaces remain unchanged.
+
+### Actual implementation file and HLD work list
+
+The registered story remains S96.1, size M, regression gate, depending only on actual completed F329/F331/F372. No new source file, crate, module, trait, feature or type-generic family is selected. Existing Writer generic use has actual Vec and tracked Word-output consumers. The explicit current product/test scope is:
+
+| Existing files | Current selected work |
+|---|---|
+| crates/rdocx-oxml/src/document.rs, text.rs, drawing.rs, revision.rs, content_control.rs, table.rs, comments.rs, footnotes.rs, header_footer.rs, placeholder.rs, glossary.rs, properties.rs, paragraph_properties.rs, run_properties.rs, math.rs | The complete15-file lower union: current Body storage/read/write/Clone/Eq, explicit original/destination private contexts and raw/map bridge, same-parent reader/writer/Field/Revision/Scoped interfaces, fallible held storage including all13 Math variants and private Preservation |
+| crates/rdocx/src/document.rs, field.rs, template.rs | Actual validator creator/continuation, Native forest/glossary, template numeric-parent handoff/replay geometry/retained contribution, current Field/REF/TOC/generated tables, layout/staging/save/reopen and real receiver/package/cache/output acceptors |
+| crates/rdocx/src/comparison.rs | Current Body synthetic construction migration and preserved comparison ownership/equality only, no unrelated mechanism redesign |
+| crates/rdocx-layout/src/lib.rs, engine.rs, table.rs | Actual whole-layout/sequence/navigation/measurement/paragraph/Table roots and inherited contexts, source registry/semantic Revision/ordinary and stored Fields, trials/nested tables, current cache/media/result gating. input.rs is a read/applicability source with no new persistent field/lifetime |
+| crates/rdocx-html/src/lib.rs, emitter.rs, markdown.rs | Outer conversion ownership, actual preparation and recursively prepared projection, same-parent optional fallback and whole output acceptance. HtmlInput/public existing signatures stay |
+| crates/rdocx/tests/regression_test.rs, integration_test.rs and existing tests in the named lower/Native/layout/HTML files | Exact current construction/pattern migration and discriminators under existing carriers. No new test file/module/binary. All21 F405 selectors/four configs below remain exact, with additional affected existing layout/HTML carriers |
+| docs/hld/03-architecture.md, 04-opc-and-packaging.md, 10-bindings-spec.md, 12-testing-strategy.md, 14-development-backlog.md | Actual owner/source/API/current Body/error/work/compatibility/local and final gate intent, all required before implementation verification. No changelog or unearned future completion |
+
+The original exhaustive CT_Body construction/pattern/frame/swap inventory above stays mandatory and must be rechecked at actual worker Base. New actual callers are not silently excluded because old source line numbers changed. Existing source maps/provenance/currentness and physical schema order retain their own checks.
+
+### Design validation checklist, completed as author reconciliation
+
+This table records normal approval-readiness authoring, not an independent review or runtime qualification. Independent authority is only the actual full pass4 and affected pass5 cited below.
+
+| Canonical /design check | Concrete design selection/evidence | Implementation or final duty still due |
+|---|---|---|
+| Story metadata/spec and formal dependency status | Registered F405 size M/regression/F329,F331,F372, actual canonical spec clauses retained. Current BACKLOG/CURRENT done, Root state completed and actual integration/LOCAL ancestors recorded below | Root recheck actual apply/claim policy and Base, no new completion |
+| Public contract, compatibility and lifetimes | Complete exact public Rust definitions, API8, whole-empty/no-update frontiers, actual typed Body field break and unchanged Python/Native surface. Owned versus borrowed/scoped return lifetimes and real partial effects explicit | Source/API/docs/installed/WASM/SemVer/F321 and actual call qualification |
+| Numeric behavior | Exact held-slot K124 domain, independent initial/Scoped domains, checked sums, repeated/failed physical work, separate record/namespace/output examples and zero/refusal/poison policy | Actual primitive/copy/loop/factory/finalizer observations and real bound controls. No new user-facing numeric unit/rounding/boolean conversion is introduced |
+| XML placement and operations | Main Body versus docPartBody/textbox authority, generated exact-zero/gap versus real Items/sections, ordered child/control/table/paragraph boundaries and qualified source/destination declarations. Copy/clone/repeat/splice/replace/delete/unwrap/marker/currentness obligations retained under their actual A/T criteria | Real valid/invalid placement, opaque/namespace/presence/currentness and actual save/reopen/schema/Word controls |
+| Raw XML checks and first errors | Selected actual reader/attribute-expanded-name policy, old lexical/namespace/iterator/pool/arithmetic/resource order, exact new-value deferral only where selected, six root/Body error rows and real later competitors | Independent old callable baselines and reached actual causes, no event-parser-as-schema claim or error-text classifier |
+| Whole A-ID/consumer/evidence map | Every A1-A12/T1-T12 and original F352/future composed contract retained, actual Native/lower/layout/Table/HTML/Markdown/glossary publishers and acceptors embedded | All current LOCAL, held/fresh/edit/assign/clear/callback/reopen composition, no missing native case reduced away |
+| Qualification/risk | Regression is the sole story gate. Actual artifact/catalogue/first-frontier rules and21 selectors/four configurations embedded. Default-limit8192 input is prospective with setup/bound proof, private lowered limit/poison remains mechanical | Genuine OLD/FIXED, restored sensitivities, scoped/strict/static/HLD/full implementation microscope, integration/provider ancestry and final riders |
+| Contract closure1 operations/callables | Reviewed full image, full public definitions, latest private contexts, actual lexical/current Table inventory, factory/creator/acceptor and fallback/return/installation choices below | Exact source/caller migration and no fictional current API |
+| Contract closure2 supported kinds/publishers | Main and wrapper bodies, typed/raw/control/revision/drawing/Field/Math/Table paths, late attempts and no-source/None/empty cases retain their finite substantive dispatch | Positive aliases/parents and strict negative/inverse/error controls |
+| Contract closure3 repeated signatures/bindings | This operative public section and API8 control historical private-only/shorter forms. Seven-operand for_layout and real Table route replace the only remaining D6 shape. Existing Python API unchanged | Binding compile/install/release union rather than invented Python methods |
+| Contract closure4 imported variants and current values | Actual Some/None/replacement/deletion and child-complete captures, current cache overrides/ordered/simple/complex source alternatives, standalone versus inherited behavior explicit | Held/fresh/current assignment/clearing/reopen and exact old-source applicability |
+| Contract closure5 current source and history | Preapproval source/authority snapshot, current Root HEAD, complete review hashes and dependency ancestors embedded. No worker owns F405 yet. Historical failures/survivors/private results retain their epochs | Actual worker acknowledges adopted plan/instruction revisions before source. Any F378 integration change gets an affected Base/caller rebind before Root action |
+| Contract closure6 performance/work | Literal finite workload and deterministic N/record/slot/trial/copy metrics, actual allocation boundaries and artifact-bound future measurements are selected. No timing/RSS or native parity claimed from counters | Pin real timed workload/profile/sampling/threshold under the existing resource/RSS final rider before measurement, keep correctness and independent native/oracle gates |
+
+No unanswered product question is submitted to the user. All design recommendations use the INT's adopted understanding ruling and reviewed choices. A discovered source incompatibility is a normal design/source gate, never permission to bypass a refusal or grant new Source/credit.
+
+### Current risk routing and exact pending riders
+
+Layout context/cache/acceptance changes require HLD08 and deterministic font baselines, including the actual deterministic detached-table constructor. Parser/serializer and raw/relocation changes require HLD04/06 qualified names, schema sequence, complete unmodelled custody and real roundtrips. Public Rust APIs/current field break require HLD10, SemVer/F321/three-host, installed and final publish-dry-run/.crate size applicability. Existing WASM/PyO3 compile coverage and full-test binding exclusions remain. Cached/empty/grammar/shared behavior requires actual held/fresh/edit/current/reopened same-input consumer controls and atomicity/partial-effect distinctions. External oracle/native claims require pinned real versions and independent artifacts. Completion/evidence metadata changes require actual Root policy checks, without rerunning unchanged product evidence. No new unit conversion, asset/licence/version script, trait/feature/crate or dependency edge is selected.
+
+The final hash49 corpus is mandatory and immutable, with intentional nested-empty/Body metadata deltas separately labelled/reviewed if applicable. Deterministic fonts remain required, no worker rerecord. All installed/exact-package/native/Python/WASM/API/Word/schema/resource/RSS/SemVer/F321/full/release-facing riders remain pending at their original integrated boundary, never used to replace current LOCAL or to complete a provider from design approval.
+
+### Local contract navigation
+
+The complete creator/acceptor table is the section headed F405 proposal7 creator and acceptor controls above, with the operative Q1354 D6 bounded proposal8 Table continuation. The exact Native/lower/layout/HTML/Markdown transport table is F405 owned closure7 plus Q1354 detached Table continuation. Actual private root/Body merges and raw/source/map signatures are the latest prepared-plan and recursive publication sections above. Their full content is retained in this plan, not imported dynamically from a scratch path. The embedded API/forest/caller/literal/command data below supplies their complete external inventories.
+
+Current obsolete stage-specific references such as HANDOVER4/5/6, SOURCE-BINDINGS5/6/7/8, API7 or a proposed packet path are provenance, not additional operative definitions. Use the embedded current signatures/data and actual repository source. The current source hashes below are a preapproval snapshot, not a self-referential required SHA of this newly approved plan or a promise that future worker Base never changes.
+
+### Complete material API8 inventory
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "proposed material API inventory only, unimplemented, no Source/map/role grant",
+  "retained_from6": {
+    "ParseCaptureWork": [
+      "for_field(&Field) -> Result<ParseCaptureWork<static>>",
+      "finish(&self) -> Result<()>"
+    ],
+    "Field": [
+      "cached_display_field_segments_with_body_work",
+      "refresh_cached_field_projection_with_body_work",
+      "normalize_cached_result_owner_with_body_work",
+      "cached_result_owner_projection_with_body_work",
+      "validate_for_attachment_with_body_work",
+      "source_replacement_with_body_work",
+      "set_cached_runs_with_comment_ranges_with_body_work"
+    ],
+    "ScopedWordOperation": [
+      "body_capture_work(&self) -> ParseCaptureWork<static>"
+    ]
+  },
+  "amended_unimplemented_factory": {
+    "ParseCaptureWork::for_document": "(document: &CT_Document, footnotes: Option<&CT_Footnotes>, comments: Option<&CT_Comments>, glossary: Option<&CT_GlossaryDocument>, story_parts: &[&Arc<Vec<u8>>]) -> Result<ParseCaptureWork<static>>"
+  },
+  "new_factories": {
+    "ParseCaptureWork::for_layout": "(document: &CT_Document, notes: [Option<&CT_Footnotes>;2], headers_footers: &[&CT_HdrFtr], story_bodies: &[&CT_Body], detached_paragraph: Option<&CT_P>, detached_content: Option<&BodyContent>, detached_table: Option<&CT_Tbl>) -> Result<ParseCaptureWork<static>>"
+  },
+  "new_grouping": {
+    "TemplateBodyInput<a>": "public data: &a serde_json::Value, public work: ParseCaptureWork<static>, no builder/reset/admission method"
+  },
+  "new_constructor_overload": {
+    "ScopedWordOperation::with_template_word_inputs_with_body_work": "(original_parts: Vec<(&a str,&a [u8])>, current_paragraphs: Vec<&a CT_P>, current_bodies: Vec<&a CT_Body>, current_texts: Vec<&a CT_Text>, current_fields: Vec<&a Field>, current_word_sources: Vec<&a [u8]>, template: TemplateBodyInput<a>) -> Result<Self>"
+  },
+  "new_reader_endpoints": {
+    "CT_Document::from_xml_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_Comments::from_xml_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_Footnotes::from_xml_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_HdrFtr::from_xml_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_GlossaryDocument::from_xml_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_P::from_xml_fragment_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_P::from_xml_fragment_checked_with_body_work": "(xml: &[u8], work: &ParseCaptureWork) -> Result<Self>",
+    "CT_P::from_xml_after_start_with_body_work": "(reader: &mut quick_xml::Reader<&[u8]>, work: &ParseCaptureWork) -> Result<Self>, same already consumed Start and cursor"
+  },
+  "new_writer_endpoints": {
+    "CT_Document::to_xml_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_Comments::to_xml_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_GlossaryDocument::to_xml_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_Footnotes::to_xml_footnotes_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_Footnotes::to_xml_endnotes_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_HdrFtr::to_xml_header_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_HdrFtr::to_xml_footer_with_body_work": "(&self, work: &ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_P::to_xml_with_body_work<W:Write>": "(&self, writer: &mut quick_xml::Writer<W>, work: &ParseCaptureWork) -> Result<()>"
+  },
+  "new_revision_endpoint": {
+    "CT_Revision::physical_content_paragraph_mut_with_body_work": "(&mut self, work: &ParseCaptureWork) -> Result<Option<&mut CT_P>>, return borrows only self"
+  },
+  "new_layout_hooks": {
+    "layout_document_with_reusable_engine_with_body_work": "(engine: &mut Engine, input: &LayoutInput, work: &ParseCaptureWork) -> Result<WordLayoutResult>",
+    "engine::evaluate_sequence_fields_with_body_work": "(input: &LayoutInput, work: &ParseCaptureWork) -> Result<WordSequenceSnapshot>",
+    "measure_content_deterministic_with_body_work": "(input: &LayoutInput, content: &Arc<BodyContent>, available_width: f64, related_story_scope: Option<&str>, work: &ParseCaptureWork) -> Result<(f64,Vec<Diagnostic>)>",
+    "WordSequenceSnapshot::set_navigation_exclusions_with_body_work": "(&mut self, input: &LayoutInput, exclusions: Vec<(WordSourcePath,Vec<usize>)>, work: &ParseCaptureWork) -> Result<()>",
+    "WordSequenceSnapshot::set_navigation_failure_with_body_work": "(&mut self, input: &LayoutInput, message: String, work: &ParseCaptureWork) -> Result<()>"
+  },
+  "unchanged_public_storage": [
+    "LayoutInput",
+    "HtmlInput",
+    "Engine operation lifetime",
+    "Native public method signatures"
+  ],
+  "changed_compatibility": [
+    "existing CT_Body root_attributes public Rust source break retained",
+    "public nonfallible HTML document/fragment/Markdown return whole empty String on new acquisition or final Body failure",
+    "original dedicated standalone Field view empty and unit no-update rules retained"
+  ],
+  "prohibited": [
+    "new Source primitive/registration permission",
+    "new public quota/reset/admission",
+    "persistent account in LayoutInput/Engine/Field",
+    "new generic/trait/feature/module/file"
+  ],
+  "generic_justification": "CT_P contextual writer uses existing W:Write, with current Vec and tracked Word-record writer consumers. No new generic parameter family."
+}
+```
+
+### Complete held forest selection
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "actual held operand families and prospective independent sums",
+  "Native_FIELD": [
+    "current CT_Document",
+    "current typed CT_Footnotes",
+    "current typed CT_Comments Some/None",
+    "current typed CT_GlossaryDocument Some/None",
+    "actual selected header/footer/footnotes/endnotes/comments OPC Arc slots from current field story consumer"
+  ],
+  "Native_STAGING": [
+    "same current typed four families including all glossary current/original docParts",
+    "actual current Word XML OPC slots selected by existing serialization/source readers, before copied Vec creation"
+  ],
+  "Native_TEMPLATE": [
+    "same current typed four families",
+    "actual held XML source-part Arc slots passed by existing template input constructor, excluding non-XML binary media",
+    "MODEL input acquired before semantic validator, inherited unchanged by numeric-parent constructor overload"
+  ],
+  "Layout_STANDALONE": [
+    "actual LayoutInput.document",
+    "actual footnotes and endnotes",
+    "actual headers and footers",
+    "actual story_bodies values including current raw/context alternatives",
+    "explicit actual detached paragraph/content for public standalone primitive when supplied",
+    "explicit actual borrowed detached CT_Tbl for table::layout_table, None for other roots, same existing owner/slot ledger"
+  ],
+  "HTML_MARKDOWN": [
+    "actual HtmlInput.document only",
+    "styles/numbering/media/charts/scalar strings supply zero new Body capacity"
+  ],
+  "zero_credit": [
+    "prepared Fields/CT_P",
+    "cloned/reparsed LayoutInput",
+    "generated serialized XML/wrappers",
+    "normalized allowances/output counts",
+    "map/Source names/history/relationship IDs"
+  ],
+  "glossary_literal": {
+    "raw": "<x:a xmlns:x=\"urn:k\"/>",
+    "raw_bytes": 22,
+    "setup": "existing parsed real glossary/docPart, clear default sect_pr on both value counterparts, append one separately owned RawXml slot only to actual current Body, no source getter/serialization",
+    "independent_increment": "B_with - B_without is exact raw_bytes when every other held storage slot is unchanged; K increment is124*raw_bytes",
+    "other_cases": [
+      "same shared FieldSource/ordered paragraph/blob repeated across current and original docPart paths counted once",
+      "separate equal raw Vec slots count twice",
+      "current Body replacement/deletion changes actual slots without historical package fallback",
+      "nested real Math preservation/context raw slots included once"
+    ]
+  },
+  "root_mode": "MODEL inherited by child Scoped does not receive Scoped Original registration capacity changes. True independent Scoped roots retain their genuine existing union policy."
+}
+```
+
+### Complete actual Table creator/caller inventory
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "actual current lexical Table callable sites, including declaration/test locations, with concrete production dispositions in proposal8",
+  "sites": [
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 410,
+      "source": "pub fn layout_table("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 421,
+      "source": "layout_table_inner("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 439,
+      "source": "pub(crate) fn layout_table_with_provenance("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 453,
+      "source": "layout_table_inner("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 471,
+      "source": "fn layout_table_inner("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 755,
+      "source": "layout_cell_content("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 1511,
+      "source": "let (blocks, _) = layout_cell_content("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 1710,
+      "source": "fn layout_cell_content("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 1776,
+      "source": "let (nested, nested_semantics) = layout_table_inner("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 1913,
+      "source": "let (nested, nested_semantics) = layout_table_inner("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 2459,
+      "source": "layout_table("
+    },
+    {
+      "path": "crates/rdocx-layout/src/table.rs",
+      "line": 2733,
+      "source": "let result = layout_table("
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 4876,
+      "source": "BodyContent::Table(table) => crate::table::layout_table("
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 7299,
+      "source": "return table::layout_table_with_provenance("
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 7356,
+      "source": "let block_result = table::layout_table_with_provenance("
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 15869,
+      "source": "table::layout_table_with_provenance("
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 16954,
+      "source": "let (table, semantics) = table::layout_table_with_provenance("
+    }
+  ],
+  "production_public_call_to_migrate": {
+    "path": "crates/rdocx-layout/src/engine.rs",
+    "line": 4876,
+    "selected": "existing layout_table_with_provenance, same inherited context, sources=None, Document, empty path, top_level=true, select .0"
+  },
+  "existing_provenance_engine_calls": [
+    7299,
+    7356,
+    15869,
+    16954
+  ],
+  "local_nested_calls": [
+    1776,
+    1913
+  ],
+  "standalone_test_calls": [
+    2459,
+    2733
+  ],
+  "cell_final_and_intrinsic_calls": [
+    755,
+    1511
+  ],
+  "no_product_execution": true
+}
+```
+
+### Complete detached Table literals and acceptance controls
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "prospective literal/setup/independent-storage protocol, UNCOMPILED/UNRUN",
+  "table_xml": "<w:tbl xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:F405:table\"><w:tblPr><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"4680\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:fldSimple w:instr=\" OUTER \"><w:r><w:t>before</w:t></w:r><w:ins w:id=\"7\" w:author=\"producer\"><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> INNER </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>inside</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:ins></w:fldSimple></w:p></w:tc></w:tr><x:keep x:value=\"literal&amp;table\"/></w:tbl>",
+  "table_xml_sha256": "5fe78c9dc70e5f3c4246f13417b108db869b2ee3a2b32602e10add7ec9a11f0c",
+  "table_reentry_xml": "<w:tbl xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:F405:table\"><w:tblPr><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"4680\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:fldSimple w:instr=\" OUTER \"><w:r><w:t>before</w:t></w:r><w:ins w:id=\"7\" w:author=\"producer\"><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> INNER </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wp:anchor><wp:extent cx=\"10\" cy=\"20\"/><wp:docPr id=\"9\"/><wps:wsp><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr><wps:txbx><w:txbxContent><w:p/></w:txbxContent></wps:txbx></wps:wsp></wp:anchor></w:drawing></w:r></w:p></w:sdtContent></w:sdt><w:r><w:t>inside</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:ins></w:fldSimple></w:p></w:tc></w:tr><x:keep x:value=\"literal&amp;table\"/></w:tbl>",
+  "table_reentry_xml_sha256": "01915a6062cf43190d06c520b0ae11834f2843a17ff2c3244aad558aea8395eb",
+  "parser": "actual CT_Tbl::from_xml_fragment_checked at table.rs4531",
+  "actual_input": "existing layout_with_styles empty body content, sect_pr=None, new root_attributes=None migration, no headers/footers/note/story bodies",
+  "font_mode": "actual FontManager::new_deterministic(), no system font baseline",
+  "width_points": 234.0,
+  "healthy_expected_stored_text": "beforeinside",
+  "healthy_shape": "one row, one cell, actual ordered Field paragraph. Existing fixed grid/layout semantics, actual text/paint/order and independent OLD geometry baseline, not merely is_ok or positive dimensions",
+  "factory_operands": [
+    "&input.document",
+    "[input.footnotes.as_ref(), input.endnotes.as_ref()]",
+    "actual borrowed headers and footers",
+    "actual borrowed story_bodies",
+    "None detached paragraph",
+    "None detached content",
+    "Some(actual original &CT_Tbl)"
+  ],
+  "new_model_exact_storage": {
+    "base": "new concrete table with one plain scalar paragraph, all other raw/context slots explicitly empty, actual empty LayoutInput",
+    "raw_slot": "CT_Tbl.extra_xml member at insertion0",
+    "raw": "<x:a xmlns:x=\"urn:k\"/>",
+    "raw_bytes": 22,
+    "context_slot": "actual first plain Run.properties.language_extra_attributes",
+    "context_pair": [
+      "xmlns:x",
+      "urn:k"
+    ],
+    "stored_namespace_bytes": 12,
+    "B_model": 34,
+    "K": 124,
+    "capture_limit": 4216,
+    "measurement_policy": "raw length and exact stored xmlns name/value lengths before semantic interpretation, no serializer/counter/output reference"
+  },
+  "parsed_ordered_storage": "B is independently enumerated actual table,row,cell,property,paragraph,Field/source/context/shared-blob storage before factory using retained finite classification. Do not transplant34 from the authored slot control. Addition/deletion of controlled raw22/context12 slot preserves all other captured alternatives for exact deltas.",
+  "dedup_partners": [
+    "same actual Table borrowed from existing input BodyContent::Table with detached Some, equal forest-only B/owner/slot visits",
+    "same actual owner also reachable through actual enclosing BodyContent, no second Table invoice",
+    "separate equal table has separate owned raw/context slots while actual FieldSource/ordered-paragraph/blob shared allocations remain deduplicated"
+  ],
+  "lifetimes": [
+    "factory returns numeric static state after all acquisition borrows/frontier drop",
+    "normal core takes immutable original table and local LayoutReadContext until return, no persistent model/account reference",
+    "mutate/drop original after acquisition lexical scope and retain numeric state, output TableBlock owns values, no work lifetime in result"
+  ],
+  "refusal": {
+    "fixed_shared_clones": 8192,
+    "placement": "proposal7 unchanged shared-source reentry control in actual detached current cell under empty input",
+    "preconditions": [
+      "genuine parser/ordered Field/source setup",
+      "actual raw/context/shared-slot independent B",
+      "actual selected text-box dispatch and physical invoices",
+      "default demand actually exceeds fixed actual bound"
+    ],
+    "stop": "any setup/default-bound failure is unqualified. Do not change count/literal or borrow unrelated input. Lower private limit/poison controls remain separate owning-module mechanics, unavailable cross-crate."
+  },
+  "trial_partner": "same original table except actual fixed->autofit property choice, count real rotated one-trial or ordinary min/max and final calls at actual sites on same work. Preserve existing declared-grid shortcut and old Results.",
+  "old_error_policy": "actual escaping old LayoutError/cause wins, caught optional Body refusal stays sticky and otherwise-successful TableBlock refuses, no fake empty block or global FontManager/NumberingState/diagnostics rollback",
+  "all_runtime_results": "unvisited by this authoring"
+}
+```
+
+### Complete retained Field/channel and rendering literal protocol
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "fixed prospective operands only, no observation of new code",
+  "inherited_ordered_fixture": {
+    "role": "prospective literal protocol, uncompiled/unrun",
+    "original_ordered_fixture": {
+      "source": "crates/rdocx-oxml/src/text.rs:53148 normalization_affine_summary_matches_current_model_and_shared_occurrences",
+      "xml_children": "<w:fldSimple w:instr=\" OUTER \"><w:r><w:t>before</w:t></w:r><w:ins w:id=\"7\" w:author=\"producer\"><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> INNER </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>inside</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:ins></w:fldSimple>",
+      "xml_sha256": "cf6900da46cba113384d7809a2421cc343e5951c7f54a92ae5881d9448d68df4",
+      "setup": "existing parse_paragraph and parsed_field, assert real ordered_result Some before observations",
+      "healthy_text": "beforeinside",
+      "override": "Z",
+      "override_expected": {
+        "segments": [
+          [
+            "Z",
+            null
+          ]
+        ],
+        "owner": "actual outer Field identity"
+      },
+      "child_override": "after",
+      "refresh_expected": "beforeafter"
+    },
+    "rows": [
+      {
+        "id": "DIRECT_STORED",
+        "expect": "old stored triples, same descendants and formatting, one root"
+      },
+      {
+        "id": "DIRECT_OVERRIDE",
+        "expect": "literal Z pair and actual outer owner, same held account through reached ordered helper"
+      },
+      {
+        "id": "WHOLE_EMPTY",
+        "expect": "genuine acquisition failure or real same-owner refusal/poison yields whole empty, no prefix"
+      },
+      {
+        "id": "UNIT_SOME",
+        "expect": "beforeafter, then derived cache same, exact assignment order"
+      },
+      {
+        "id": "UNIT_NONE",
+        "expect": "actual original no-projection counterpart unchanged pair, independent finish still required"
+      },
+      {
+        "id": "UNIT_REFUSED",
+        "expect": "original pair unchanged, prior unrelated edits remain"
+      },
+      {
+        "id": "NATIVE_CHECKED",
+        "expect": "actual Err, original staging receiver unchanged, private partial candidate honestly observed"
+      },
+      {
+        "id": "PREPARATION_CATCH",
+        "expect": "old KeepStored conversion remains, otherwise successful outer root reports Body cause"
+      },
+      {
+        "id": "OLD_ERROR",
+        "expect": "independent old escaping cause wins after actual optional catch"
+      },
+      {
+        "id": "ONE_OWNER",
+        "expect": "update-all/REF/TOC/generated-tables/save/HTML share actual input owner; no generated bytes credited"
+      },
+      {
+        "id": "SCOPED",
+        "expect": "same actual operation identity, sticky retry, no new capacity/Source"
+      },
+      {
+        "id": "BODY_REENTRY",
+        "expect": "use unchanged T10 captured textbox literal under an actual retained wrapper, setup must prove real ordered owner and reached Body dispatch before claiming accounting coverage"
+      }
+    ],
+    "mechanical_failure_policy": "real cfg(test) private channel limit/poison only, no default-budget support RED credit",
+    "existing_vectors_preserved": [
+      "record framing50/38/36",
+      "raw/context B18 K124 limit2232",
+      "same shared raw6 once/separate equal raw6 twice",
+      "Q1326 foreign27+retained25 namespace52, old output44+69 separate",
+      "Q1325 all current None same legacy policy"
+    ],
+    "selector_count": 21,
+    "build_configurations": 4
+  },
+  "inherited_channel_literals": {
+    "status": "SOURCE/LITERAL DERIVED ONLY, NOT RUNTIME",
+    "W": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+    "K": 124,
+    "literals": {
+      "T": {
+        "xml_or_slot": "<w:txbxContent><w:p/></w:txbxContent>",
+        "utf8_bytes": 37,
+        "sha256": "111be1ff4bd43b787d3354b157e5d0f25df20e69c2974733669eba21d85e1360"
+      },
+      "B": {
+        "xml_or_slot": "<w:txbxContent><w:sectPr><w:pgSz w:w=\"not-a-number\"/></w:sectPr></w:txbxContent>",
+        "utf8_bytes": 80,
+        "sha256": "0af31d40b2f31816ba86a391fcaad31dcbe2a4cccc14fd4ba43e8cd72699f71b"
+      },
+      "held_raw_a": {
+        "xml_or_slot": "<x:a/>",
+        "utf8_bytes": 6,
+        "sha256": "d42d44fe50e271f62c6e38aaa80ae017387b9111072b11157154c04e1631f096"
+      },
+      "held_raw_b": {
+        "xml_or_slot": "<x:b/>",
+        "utf8_bytes": 6,
+        "sha256": "d6bf0bd06c65a11c4d3bd106d08ddb943950eeefd031abf368a534c3ff69faba"
+      },
+      "mixed_namespace_name": {
+        "xml_or_slot": "xmlns:a",
+        "utf8_bytes": 7,
+        "sha256": "fcd9add0e4da33cac29dfd134a29a8af433ed233b5d0c95b86c1b286b5c9b1f6"
+      },
+      "mixed_namespace_value": {
+        "xml_or_slot": "urn:k",
+        "utf8_bytes": 5,
+        "sha256": "3191d5a3b6711ee4a70971ff44183552b415094491ddd17b810506c7ca23137a"
+      },
+      "non_namespace_bag_name": {
+        "xml_or_slot": "x:note",
+        "utf8_bytes": 6,
+        "sha256": "f8aa54331a41bf23fa7cec07877d6abb4a5b9a12d041bd7ca235d2e58e0326ac"
+      },
+      "non_namespace_bag_value": {
+        "xml_or_slot": "v",
+        "utf8_bytes": 1,
+        "sha256": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080"
+      },
+      "retained_property_model": {
+        "xml_or_slot": "<w:rPr xmlns:q=\"urn:F405:model\"><w:i/><q:keep/></w:rPr>",
+        "utf8_bytes": 55,
+        "sha256": "a6affb324c42a634667fbac38753baf9dace9c70ade56a3a7910d1ef422be63f"
+      },
+      "recursive_math": {
+        "xml_or_slot": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:x=\"urn:F405:model\"><m:f><m:num><m:r><m:t>A</m:t><x:keep/></m:r></m:num><m:den><m:rad><m:deg/><m:e><m:r><m:t>B</m:t></m:r></m:e></m:rad></m:den></m:f></m:oMath>",
+        "utf8_bytes": 243,
+        "sha256": "8336d8a932b42bf127530c7e3841b176446f0ff416c86d47f22365951cd66b15"
+      },
+      "valid_anchor_T": {
+        "xml_or_slot": "<w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wp:anchor><wp:extent cx=\"10\" cy=\"20\"/><wp:docPr id=\"9\"/><wps:wsp><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr><wps:txbx><w:txbxContent><w:p/></w:txbxContent></wps:txbx></wps:wsp></wp:anchor></w:drawing>",
+        "utf8_bytes": 510,
+        "sha256": "716d8e7adf61c4c6177fd97224f138e81d5742a86f7823d75a5ad7e84381b94b"
+      },
+      "optional_sdt_anchor_T": {
+        "xml_or_slot": "<w:sdt xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:sdtPr/><w:sdtContent><w:p><w:r><w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wp:anchor><wp:extent cx=\"10\" cy=\"20\"/><wp:docPr id=\"9\"/><wps:wsp><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr><wps:txbx><w:txbxContent><w:p/></w:txbxContent></wps:txbx></wps:wsp></wp:anchor></w:drawing></w:r></w:p></w:sdtContent></w:sdt>",
+        "utf8_bytes": 657,
+        "sha256": "1f4e0b1ad7f14345330658d60697e33c0dfca46db27dffd99b6d1f8c34ff8255"
+      },
+      "late_bad_section": {
+        "xml_or_slot": "<w:sectPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:pgSz w:w=\"not-a-number\"/></w:sectPr>",
+        "utf8_bytes": 120,
+        "sha256": "8f5a920f38fbd0cec03ec213e0ae5765c8ee8adde91bb8ecf26f64c9af3901f3"
+      }
+    },
+    "independent_vectors": {
+      "simple_slots": {
+        "raw_a": 6,
+        "raw_b": 6,
+        "dedicated_prefix_uri": 6,
+        "B_model": 18,
+        "capacity": 2232
+      },
+      "shared_one_blob_two_edges": 6,
+      "two_independent_equal_raw_blobs": 12,
+      "mixed_namespace_pair": 12,
+      "non_namespace_pair": 0,
+      "T": {
+        "raw": 37,
+        "namespace_expansion": 71,
+        "closed": 108
+      },
+      "T_two_reached": {
+        "raw": 74,
+        "namespace_expansion": 142,
+        "closed": 216,
+        "attempts": 2
+      },
+      "B": {
+        "raw": 80,
+        "namespace_expansion": 71,
+        "closed": 151,
+        "expected_owning_payload": "w:pgSz/@w:w \"not-a-number\" is not an integer measurement"
+      }
+    },
+    "finite_required_rows": [
+      "genuine original Field plus replacement roots, every held alternative/slot",
+      "equal MODEL bytes with different old normalized allowances",
+      "different MODEL bytes with fixed old allowance",
+      "zero raw/context capacity and zero/positive demand",
+      "actual caught Body refusal followed by reached old escaping error",
+      "same caught refusal with otherwise successful root",
+      "ordinary caught parser Err without Body refusal",
+      "same-owner next zero/positive output after refusal",
+      "actual private Body mutex poison independent of old sink",
+      "candidate-local edits versus real receiver/read-map/Source publication",
+      "fresh root retry versus same scoped identity retry",
+      "standalone Some/None plan state and inherited parent",
+      "actual reached failed/overwritten Drawing Body attempts",
+      "separate initial main record and namespace demands",
+      "Q1326 actual foreign/retained maps and consumed receipts"
+    ],
+    "literal_join_rule": "All exact new literals are frozen here. Existing canonical T2/T3/T9/core/C/S1/S2 and Q1326 LITERALS2 remain immutable inputs. Channel private two-call discriminator uses genuine admitted context and reached existing parsers, not a guessed full-root runtime path. Full public counterparts preserve actual first frontier, never inherit its result by analogy.",
+    "measurement": "Observe actual held-slot collector before it discards borrow metadata, real namespace admit and allocation sites, old resource_refused inputs/sink, true optional fallback, exact reached old Result and final publication. Lowered limit is only a private mechanical negative. No fake spent invoice or Source enrollment.",
+    "all_unexecuted": true,
+    "channel_call_protocol": {
+      "carrier": "existing document::tests::fx405_capture_demand_and_priority and Native first-errors body, no new selector",
+      "setup": "Ordinary genuine admit_word_input on exact fully declared SDT literal. Require its real admitted map/constructor context, not a synthetic Original map. Independently establish actual old no-account optional constructor result from same literal. Failed admission/old constructor is a setup frontier, not Body evidence.",
+      "account": "Use actual separately initialized XML-root Body owner after that real admission. A private mechanical negative lowers ONLY its test-owned capture_limit to its accepted baseline before calling the same existing optional CT_Sdt constructor with the active parent. Exact Word/Field cursor/map eligibility is unchanged. No output/candidate establishes capacity.",
+      "optional": "Run the actual existing optional constructor and its real internal old fallback. Assert Body state becomes refused at a reached selected closure and its affected allocation is prevented. Record returned Option/typed/raw outcome, do not require it to fabricate a root Result or predict which already optional internal projection consumes the failure. Existing old checker inputs remain exact.",
+      "old_error": "After this real optional call, invoke the current actual CT_SectPr::from_xml_with_prefixes_owner_bindings_and_root reader on exact late_bad_section using its real Reader Start event and local W binding. Its direct old baseline is InvalidValue payload w:pgSz/@w:w \"not-a-number\" is not an integer measurement. Same caller-owned real result returns that reached old Err, not pending Body refusal. This private two-call channel discriminator is not advertised as a full public Native semantic result.",
+      "otherwise_success": "Repeat optional call under separate genuine admitted owner with the same lowered limit but omit the old failing section reader. Actual otherwise-Ok root finalizer must return the selected Body diagnostic and withhold accepted publication. Do not infer full public atomicity.",
+      "public_counterpart": "Existing Native first-error/Source work body also runs the whole corresponding valid-root document and actual mutation/import route, preserving first frontier. No old public Err is counted as support. Its actual returned branch is distinct evidence from this private controlled channel pair."
+    }
+  },
+  "reentry_ordered_xml_children": "<w:fldSimple w:instr=\" OUTER \"><w:r><w:t>before</w:t></w:r><w:ins w:id=\"7\" w:author=\"producer\"><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> INNER </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:drawing xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wp:anchor><wp:extent cx=\"10\" cy=\"20\"/><wp:docPr id=\"9\"/><wps:wsp><wps:spPr><a:prstGeom prst=\"rect\"/></wps:spPr><wps:txbx><w:txbxContent><w:p/></w:txbxContent></wps:txbx></wps:wsp></wp:anchor></w:drawing></w:r></w:p></w:sdtContent></w:sdt><w:r><w:t>inside</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:ins></w:fldSimple>",
+  "reentry_xml_sha256": "4f3ea40a4e5dd12483966c62adb9842792426c20c5950e386ed4c078dfbbcd48",
+  "outer_current_override": "Z",
+  "child_current_override": "after",
+  "actual_setup": [
+    "parse with existing real paragraph/Field fixture helpers",
+    "assert ordered_result exists through actual existing owning test boundary",
+    "assert genuine wrapper parse reaches actual selected text-box dispatch before channel coverage",
+    "same initial source/ordered paragraph/normalized raw Arc identities before cloned amplification",
+    "keep all actual old graph/resource/namespace errors and optional catches"
+  ],
+  "shared_amplification": {
+    "fixed_clones": 8192,
+    "source": "one actually parser-produced ordered Field with retained SDT/anchor T, current scalar override Z, shared FieldSource and ordered paragraph/normalized blob",
+    "input": "8192 actual RunContent::Field entries in the original held document, no pre-serialization",
+    "independent_bound": "derive B from the exact held-slot ledger before operation. Shared source/blob once, every actually owned cloned raw/context slot separately. Scalar caches/clone count supply0 capacity",
+    "namespace_demand": "measure each actually reached physical T71 and all real other closure invoices under same owner, no per-Field root",
+    "stop": "a setup failure, old error or unmet default bound is UNQUALIFIED, not semantic kill. Fixed count/literals remain unchanged pending Root design disposition"
+  },
+  "glossary_raw": {
+    "xml": "<x:a xmlns:x=\"urn:k\"/>",
+    "bytes": 22,
+    "with_without_delta": 22,
+    "K_delta": 2728
+  },
+  "old_error_literals": {
+    "root": "root=\"&rootBad;\"",
+    "body": "body=\"&bodyBad;\"",
+    "valid": "ok",
+    "retained_unbound": "<z:keep/>",
+    "old_integer_cause": "w:pgSz/@w:w \"not-a-number\" is not an integer measurement"
+  },
+  "render_suffix": "F405 literal suffix after nested Field",
+  "result_status": "All new controls UNCOMPILED/UNRUN. Exact old healthy output and first causes must be qualified independently before new implementation. No lower cfg(test) access assumed in dependency crates."
+}
+```
+
+### Exact21 selectors and four build configurations
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "proposed finite authoring/execution specification only, no runtime grant",
+  "future_target": "/private/tmp/rdocx-s961-f405-target",
+  "env": {
+    "RUST_MIN_STACK": "8388608",
+    "CARGO_TARGET_DIR": "/private/tmp/rdocx-s961-f405-target"
+  },
+  "cargo_existing_path": "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+  "builds": [
+    {
+      "cohort": "lower",
+      "argv": [
+        "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "rdocx-oxml",
+        "--lib",
+        "--all-features",
+        "--no-run",
+        "--locked",
+        "--offline",
+        "--jobs",
+        "2",
+        "--message-format=json"
+      ],
+      "proposed_selectors_not_existing_tests": [
+        "document::tests::fx405_body_metadata_lifecycle",
+        "document::tests::fx405_capture_demand_and_priority",
+        "document::tests::fx405_body_opening_preserves_root_and_late_error_order",
+        "document::tests::fx405_capture_dispatch_accounts_attempted_and_final_records",
+        "glossary::tests::fx405_glossary_keeps_assigned_body_input_separate_from_wrapper",
+        "text::tests::fx405_recursive_publication_preserves_original_namespace_domains",
+        "glossary::tests::fx405_equal_none_and_current_some_body_policy",
+        "text::tests::fx405_raw_publication_forwards_maps_and_shared_accounts",
+        "document::tests::fx405_actual_input_map_survives_raw_publication"
+      ],
+      "positive_exact_catalogue_per_selector": true,
+      "individual_rows_required": true
+    },
+    {
+      "cohort": "native",
+      "argv": [
+        "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "rdocx",
+        "--lib",
+        "--all-features",
+        "--no-run",
+        "--locked",
+        "--offline",
+        "--jobs",
+        "2",
+        "--message-format=json"
+      ],
+      "proposed_selectors_not_existing_tests": [
+        "document::tests::fx405_first_errors_and_retry",
+        "document::tests::fx405_fresh_reopen_and_controls",
+        "document::tests::fx405_current_body_namespace_guard",
+        "document::tests::fx405_generated_body_optional_boundary_keeps_unknown_owner_errors",
+        "document::tests::fx405_generated_body_gap_events_preserve_exact_payload"
+      ],
+      "positive_exact_catalogue_per_selector": true,
+      "individual_rows_required": true
+    },
+    {
+      "cohort": "regression",
+      "argv": [
+        "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "rdocx",
+        "--test",
+        "regression_test",
+        "--no-default-features",
+        "--no-run",
+        "--locked",
+        "--offline",
+        "--jobs",
+        "2",
+        "--message-format=json"
+      ],
+      "proposed_selectors_not_existing_tests": [
+        "fx405_nested_empty_body_keeps_later_copy",
+        "fx405_empty_cardinality_and_callbacks",
+        "fx405_section_and_owner_boundaries",
+        "fx405_placement_modes_keep_policy"
+      ],
+      "positive_exact_catalogue_per_selector": true,
+      "individual_rows_required": true
+    },
+    {
+      "cohort": "integration",
+      "argv": [
+        "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "rdocx",
+        "--test",
+        "integration_test",
+        "--no-default-features",
+        "--no-run",
+        "--locked",
+        "--offline",
+        "--jobs",
+        "2",
+        "--message-format=json"
+      ],
+      "proposed_selectors_not_existing_tests": [
+        "fx405_formatter_order_and_atomicity",
+        "fx405_current_import_effects",
+        "fx405_source_work_and_sticky"
+      ],
+      "positive_exact_catalogue_per_selector": true,
+      "individual_rows_required": true
+    }
+  ],
+  "artifact_proof": [
+    "exact claimed manifest_path",
+    "lib/test kind/name",
+    "profile.test",
+    "actual features",
+    "successful build-finished",
+    "actual executable copied/hash before calls"
+  ],
+  "catalogue_args": [
+    "--exact",
+    "--list"
+  ],
+  "body_args": [
+    "--exact",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "stop": "build/catalogue/setup abnormality before dependent bodies, preserve first actual frontier, no automatic semantic RED from101",
+  "configuration_revision": "public carriers now explicitly match current canonical no-default-features specification, earlier commands1 remains immutable history",
+  "new_proposed_selectors": 3,
+  "total_proposed_selectors": 21,
+  "commands_are_unexecuted": true,
+  "pinned_toolchain_bin": "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin",
+  "environment_instruction": "At a separate future grant prepend pinned_toolchain_bin to PATH while preserving inherited PATH, authenticate rustc/cargo then. No current target access.",
+  "channel_rows": "Q1330/Q1331 rows added within existing21 bodies only. Same configs and artifact safeguards, no extra binary/selector."
+}
+```
+
+### Exact D6 amendment preservation and authority ledger
+
+The following is embedded contract data. Paths inside it identify provenance or actual repository source, not a requirement to retain an author scratch artifact. The definitions and literal bytes are present here in full.
+
+```json
+{
+  "authority": "bounded necessary D6 amendment only",
+  "exact_text_replacements": [
+    {
+      "before": "    detached_content: Option<&BodyContent>,\n) -> Result<ParseCaptureWork<'static>>;",
+      "after": "    detached_content: Option<&BodyContent>,\n    detached_table: Option<&CT_Tbl>,\n) -> Result<ParseCaptureWork<'static>>;"
+    },
+    {
+      "before": "Add one concrete public lower factory with two real consumers, standalone layout and standalone measurement/sequence:",
+      "after": "Add one concrete public lower factory for standalone layout, measurement/sequence and actual public detached-table layout:"
+    },
+    {
+      "before": "A standalone layout_paragraph or measure_content also supplies the actual detached owner if it is not already in that forest.",
+      "after": "A standalone layout_paragraph or measure_content also supplies the actual detached owner if it is not already in that forest. Public table::layout_table additionally supplies its actual borrowed detached CT_Tbl through the seventh factory operand as selected by Q1354 proposal8."
+    },
+    {
+      "before": "At true standalone layout/sequence/measurement entries,",
+      "after": "At true standalone layout/sequence/measurement and public detached-table entries,"
+    }
+  ],
+  "only_API7_change": "append detached_table: Option<&CT_Tbl> to unimplemented for_layout, seventh input",
+  "only_FORESTS7_change": "append actual detached-table root family",
+  "OWNED7_change": "one standalone creator row amended plus bounded table continuation",
+  "byte_exact_clean_components": {
+    "PRESERVED-PROJECTION-CLOSURE7.md": {
+      "bytes": 8382,
+      "sha256": "82aaeb7cb0abc3d5ef5c07c8531a74d4734fcd9a653a9ada8a00b046a5292224"
+    },
+    "EMISSION-JOINS7.md": {
+      "bytes": 4798,
+      "sha256": "4f04d99e365de1244e5fd0351165702c84f207c0b1fb1f9806c53f0d344ff1e6"
+    },
+    "Q460-RECURSIVE-PUBLICATION-PROPOSAL5.md": {
+      "bytes": 54271,
+      "sha256": "c7a8779db81a2362a7ac95446dd07fe138cc0a794215fe0acf582a4b891d1cff"
+    },
+    "CREATOR-ACCEPTORS7.md": {
+      "bytes": 8377,
+      "sha256": "30d61d75826b9287ce0b21d0851f9ebe76cf1ab64eacff65df21480e174e7f3b"
+    },
+    "LITERALS7.json": {
+      "bytes": 15874,
+      "sha256": "557f639d41525355fa3384c4ae884a771df5f7b0d2a097f2afc91fbddf66a8ca"
+    },
+    "Q460-CLOSURE-COMMANDS5.json": {
+      "bytes": 5070,
+      "sha256": "a338c327aa598355a251b20643afbfdb9c727b8724d137c50da17eed8b0475e2"
+    }
+  },
+  "canonical_prefix": {
+    "bytes": 86863,
+    "sha256": "db57a9337c9116737780d519bf07bee81c9c94dbc9ac60fd4c32aecdb782dc7a"
+  },
+  "no_self_review_or_execution": true
+}
+```
+
+### Complete reviewed actual lexical caller discovery inventory
+
+This is the unchanged complete CALLERS7 discovery record, including tests/declarations. Its explicit production dispositions are the reviewed OWNED-CLOSURE8/current operative routes above. It is not an inference that every lexical hit is shipping or already migrated. Actual Base updates require affected rebind.
+
+```json
+{
+  "authority": "complete lexical occurrence census, including tests and declarations. Production dispositions are explicit in OWNED-CLOSURE7 and proposal7, not inferred from this regex inventory.",
+  "groups": {
+    "selected_field_methods": [
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 2502,
+        "source": "match field.cached_result_owner_projection() {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 18569,
+        "source": "field.validate_for_attachment()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 18582,
+        "source": "if let Some(owner) = field.cached_result_owner_projection()? {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74837,
+        "source": ".source_replacement()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74951,
+        "source": ".source_replacement()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82549,
+        "source": "let (original, replacement) = field.source_replacement().unwrap().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82580,
+        "source": "let pair = field.source_replacement().unwrap().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82598,
+        "source": "let pair = field.source_replacement().unwrap().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 85569,
+        "source": "field.cached_result_owner_projection().unwrap().is_some(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97407,
+        "source": "assert!(field.cached_result_owner_projection().unwrap().is_some());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97411,
+        "source": "let error = field.cached_result_owner_projection().unwrap_err();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109302,
+        "source": ".cached_display_segments()"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 653,
+        "source": ".validate_for_attachment()"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 1353,
+        "source": "let Some((raw, _)) = field.source_replacement()? else {"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3382,
+        "source": ".source_replacement()"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3651,
+        "source": ".source_replacement()"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4417,
+        "source": "candidate.set_cached_runs_with_comment_ranges(runs.clone(), comment_ranges.clone())?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 18084,
+        "source": "if let Err(error) = field.validate_for_attachment() {"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 18086,
+        "source": ".source_replacement()?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 18119,
+        "source": "field.normalize_cached_result_owner()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 18135,
+        "source": "let prepared = field.cached_result_owner_projection()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 19323,
+        "source": "let prepared = field.cached_result_owner_projection()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 19358,
+        "source": "let segments = field.cached_display_segments();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 22383,
+        "source": "&& let Some((source, replacement)) = field.source_replacement()?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 22776,
+        "source": "field.set_cached_runs_with_comment_ranges("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 22786,
+        "source": "field.refresh_cached_field_projection();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 22788,
+        "source": "field.normalize_cached_result_owner()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 38233,
+        "source": ".cached_display_segments()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 764,
+        "source": "if retain_raw && let Ok(Some((_, source_xml))) = field.source_replacement() {"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 4241,
+        "source": "let prepared = field.cached_result_owner_projection().map_err(|error| {"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 12999,
+        "source": ".validate_for_attachment()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 13013,
+        "source": ".normalize_cached_result_owner()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41109,
+        "source": "parent.cached_result_owner_projection().unwrap().is_some()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41112,
+        "source": "parent.refresh_cached_field_projection();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 483,
+        "source": "assert!(field.source_replacement().unwrap().is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 486,
+        "source": ".cached_result_owner_projection()"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 620,
+        "source": "assert!(field.cached_result_owner_projection().unwrap().is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 701,
+        "source": "assert!(field.cached_result_owner_projection().unwrap().is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 751,
+        "source": "let owner = owners[0].cached_result_owner_projection().unwrap().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 878,
+        "source": ".cached_result_owner_projection()"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1060,
+        "source": "field.cached_result_owner_projection().unwrap().is_some(),"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1172,
+        "source": "prepared.cached_result_owner_projection().unwrap().is_some(),"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1528,
+        "source": "assert!(field.cached_result_owner_projection().unwrap().is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1535,
+        "source": ".cached_result_owner_projection()"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1573,
+        "source": ".normalize_cached_result_owner()"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1694,
+        "source": "assert!(field.cached_result_owner_projection().unwrap().is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2273,
+        "source": "assert!(field.source_replacement().unwrap().is_none());"
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 51,
+        "source": "node.refresh_cached_field_projection();"
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 59,
+        "source": "node.normalize_cached_result_owner().ok()?;"
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 532,
+        "source": "let owner = match field.cached_result_owner_projection() {"
+      },
+      {
+        "path": "crates/rdocx-html/src/markdown.rs",
+        "line": 1176,
+        "source": "match field.cached_result_owner_projection() {"
+      }
+    ],
+    "native_validator": [
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 29705,
+        "source": "pub(crate) fn validate_model_resource_limits(&self) -> Result<()> {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 31969,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32744,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32794,
+        "source": "document.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32977,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33066,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41197,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41239,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41296,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41363,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41435,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 48723,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80171,
+        "source": "assert!(document.validate_model_resource_limits().is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105348,
+        "source": "let admitted = document.validate_model_resource_limits().unwrap_err();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105358,
+        "source": "document.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105365,
+        "source": "left.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105366,
+        "source": "right.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105989,
+        "source": "let left_limit = left.validate_model_resource_limits().unwrap_err();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105990,
+        "source": "let right_limit = right.validate_model_resource_limits().unwrap_err();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106050,
+        "source": "left.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106054,
+        "source": "right.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4592,
+        "source": "self.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 2710,
+        "source": "document.validate_model_resource_limits()?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 4050,
+        "source": ".validate_model_resource_limits()"
+      }
+    ],
+    "layout_crossings": [
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32579,
+        "source": "let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32644,
+        "source": "let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32713,
+        "source": "rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32721,
+        "source": "rdocx_layout::layout_document_with_reusable_engine(engine, &input)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57516,
+        "source": "let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57556,
+        "source": "let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57598,
+        "source": "let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57706,
+        "source": "let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 58774,
+        "source": "snapshot.set_navigation_failure(&input, error.to_string())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65887,
+        "source": "rdocx_layout::measure_content_deterministic(&input, &alias, 468.0, None).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112251,
+        "source": ".set_navigation_exclusions(&input, vec![(path.clone(), vec![99])])"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112255,
+        "source": ".set_navigation_exclusions(&input, vec![(path.clone(), vec![0])])"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112258,
+        "source": "let current = rdocx_layout::engine::evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112266,
+        "source": "assert!(rdocx_layout::engine::evaluate_sequence_fields(&input).is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112294,
+        "source": ".set_navigation_exclusions(&input, vec![(path, vec![0])])"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112317,
+        "source": ".set_navigation_failure(&input, String::new())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112321,
+        "source": ".set_navigation_failure(&input, \"ambiguous generated owner\".into())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112324,
+        "source": "let sequences = rdocx_layout::engine::evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112345,
+        "source": "assert!(rdocx_layout::engine::evaluate_sequence_fields(&input).is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3089,
+        "source": "let mut snapshot = rdocx_layout::engine::evaluate_sequence_fields(input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3166,
+        "source": "snapshot.set_navigation_exclusions(input, exclusions)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3205,
+        "source": "let snapshot = rdocx_layout::engine::evaluate_sequence_fields(&input)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 12793,
+        "source": "rdocx_layout::engine::evaluate_sequence_fields(&document.build_layout_input()?).map_err("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 16341,
+        "source": "let snapshot = rdocx_layout::engine::evaluate_sequence_fields(&input)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 37934,
+        "source": "let snapshot = rdocx_layout::engine::evaluate_sequence_fields(&document.build_layout_input()?)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 38663,
+        "source": "let snapshot = rdocx_layout::engine::evaluate_sequence_fields(&document.build_layout_input()?)"
+      },
+      {
+        "path": "crates/rdocx-layout/src/lib.rs",
+        "line": 131,
+        "source": "pub fn set_navigation_exclusions("
+      },
+      {
+        "path": "crates/rdocx-layout/src/lib.rs",
+        "line": 164,
+        "source": "pub fn set_navigation_failure(&mut self, input: &LayoutInput, message: String) -> Result<()> {"
+      },
+      {
+        "path": "crates/rdocx-layout/src/lib.rs",
+        "line": 168,
+        "source": "self.set_navigation_exclusions(input, Vec::new())?;"
+      },
+      {
+        "path": "crates/rdocx-layout/src/lib.rs",
+        "line": 652,
+        "source": "pub fn layout_document_with_reusable_engine("
+      },
+      {
+        "path": "crates/rdocx-layout/src/lib.rs",
+        "line": 734,
+        "source": "pub fn measure_content_deterministic("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 1654,
+        "source": "pub fn evaluate_sequence_fields(input: &LayoutInput) -> Result<crate::WordSequenceSnapshot> {"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20659,
+        "source": "crate::measure_content_deterministic(&input, &content, 468.0, None).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20712,
+        "source": "crate::layout_document_with_reusable_engine(engine, input)"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20819,
+        "source": "let missing = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20828,
+        "source": "crate::layout_document_with_reusable_engine(&mut engine, &clean)"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20859,
+        "source": "let snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20934,
+        "source": "let snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21088,
+        "source": "let snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21155,
+        "source": "let old = Arc::new(evaluate_sequence_fields(&input).unwrap());"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21184,
+        "source": "let equivalent = Arc::new(evaluate_sequence_fields(&input).unwrap());"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21187,
+        "source": "Arc::new(evaluate_sequence_fields(&input).unwrap())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21198,
+        "source": "assert!(evaluate_sequence_fields(&input).is_err());"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21232,
+        "source": "let snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21263,
+        "source": "let unchanged = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21273,
+        "source": "let changed = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21303,
+        "source": "let snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21356,
+        "source": "let snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21405,
+        "source": "let revised = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37767,
+        "source": "let held = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37802,
+        "source": "crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39027,
+        "source": "let after = crate::layout_document_with_reusable_engine(&mut engine, &plain_input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39415,
+        "source": "crate::layout_document_with_reusable_engine(&mut engine, &input)"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39527,
+        "source": "let warm = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39556,
+        "source": "crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39588,
+        "source": "let warm = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39619,
+        "source": "let center = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39636,
+        "source": "let warm = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39825,
+        "source": "crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39826,
+        "source": "let warm = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39870,
+        "source": "let mut snapshot = evaluate_sequence_fields(&input).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39872,
+        "source": ".set_navigation_exclusions(&input, Vec::new())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41141,
+        "source": "let context_snapshot = evaluate_sequence_fields(&input).unwrap();"
+      }
+    ],
+    "render_preparation_projection": [
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 492,
+        "source": "assert!(crate::emitter::prepare_field_display(field).is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 566,
+        "source": "assert!(crate::emitter::prepare_field_display(field).is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 624,
+        "source": "assert!(crate::emitter::prepare_field_display(&field).is_none());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 762,
+        "source": "assert!(crate::emitter::prepare_field_display(owners[0]).is_some());"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 875,
+        "source": "let prepared = crate::emitter::prepare_field_display(field).expect(name);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1151,
+        "source": "let prepared = crate::emitter::prepare_field_display(field);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1406,
+        "source": "let prepared = crate::emitter::prepare_field_display(&field).expect(&name);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1494,
+        "source": "let prepared = crate::emitter::prepare_field_display(&field).expect(name);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1580,
+        "source": "crate::emitter::prepare_field_display(&field).is_none(),"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1632,
+        "source": "let prepared = crate::emitter::prepare_field_display(&field).expect(&name);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1700,
+        "source": "assert!(crate::emitter::prepare_field_display(&field).is_none());"
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 19,
+        "source": "pub(crate) fn prepare_field_display(field: &Field) -> Option<Field> {"
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 377,
+        "source": ".then(|| prepare_field_display(field))"
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 390,
+        "source": "emit_prepared_field("
+      },
+      {
+        "path": "crates/rdocx-html/src/emitter.rs",
+        "line": 523,
+        "source": "fn emit_prepared_field("
+      },
+      {
+        "path": "crates/rdocx-html/src/markdown.rs",
+        "line": 1136,
+        "source": ".then(|| crate::emitter::prepare_field_display(field))"
+      },
+      {
+        "path": "crates/rdocx-html/src/markdown.rs",
+        "line": 1143,
+        "source": "let mut current = collect_field_segments("
+      }
+    ],
+    "selected_public_readers_writers": [
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 5397,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 9573,
+        "source": "/// `document.to_xml()` at open. Later reuse must serialize to these bytes."
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 9627,
+        "source": "CT_Document::from_xml(xml).ok().map(DocumentModel::unproved)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10326,
+        "source": "let fresh = source.and_then(|xml| CT_Document::from_xml(xml).ok());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10381,
+        "source": "&& document.document.to_xml().ok() == full.document.to_xml().ok(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10555,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10561,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10567,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10573,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10579,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10677,
+        "source": "left.to_xml(&mut left_xml).is_ok()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10678,
+        "source": "&& right.to_xml(&mut right_xml).is_ok()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10694,
+        "source": "left.to_xml(&mut left_xml).is_ok()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 10695,
+        "source": "&& right.to_xml(&mut right_xml).is_ok()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 11049,
+        "source": "let parsed = CT_P::from_xml_fragment(xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 11651,
+        "source": "if source_frame.to_xml().ok() != normal_frame.to_xml().ok() {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 12336,
+        "source": "let frame = CT_Document::from_xml(&shell).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 12828,
+        "source": "frame.to_xml()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 13913,
+        "source": "let mut parsed = CT_Document::from_xml(&xml).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 13924,
+        "source": "let actual = parsed.to_xml().ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 13933,
+        "source": "let expected = frame.to_xml().ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 13983,
+        "source": "let parsed = CT_Document::from_xml(&shell).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 13987,
+        "source": "(parsed.to_xml().ok().as_deref() == Some(shell.as_slice())).then_some(parsed)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 13998,
+        "source": "let mut parsed = CT_Document::from_xml(&xml).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 14058,
+        "source": "let mut parsed = CT_Document::from_xml(&xml).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 14077,
+        "source": "let shell = CT_Document::from_xml(&shell_xml).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 14082,
+        "source": "let emptied = parsed.to_xml().ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 14085,
+        "source": "let expected_shell = shell.to_xml().ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 15137,
+        "source": "let document = CT_Document::from_xml(&retained)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 16292,
+        "source": "match CT_P::from_xml_fragment_checked(&paragraph) {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 17832,
+        "source": "let document = CT_Document::from_xml(&wrapped)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 17852,
+        "source": "let xml = document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19050,
+        "source": "CT_Document::from_xml(&xml)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19058,
+        "source": "let whole = CT_Document::from_xml(&xml).expect(\"proved source parses whole\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19061,
+        "source": "parsed.to_xml().ok(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19062,
+        "source": "whole.to_xml().ok(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19101,
+        "source": "rdocx_oxml::comments::CT_Comments::from_xml(&xml)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19115,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(&xml)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19121,
+        "source": "rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(&xml)?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19320,
+        "source": "StoryKind::Footnote => notes.to_xml_footnotes()?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 19321,
+        "source": "StoryKind::Endnote => notes.to_xml_endnotes()?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 20449,
+        "source": "CT_Document::from_xml(&wrapped)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 20485,
+        "source": "CT_P::from_xml_fragment(&closed)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 29349,
+        "source": "if let Err(current) = inline.to_xml(&mut writer).map_err(Error::from) {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 29359,
+        "source": "if let Err(current) = anchor.to_xml(&mut writer).map_err(Error::from) {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 29944,
+        "source": "crate::field::patch_bookmark_ids(&self.document.to_xml()?, &remap)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 29946,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 29960,
+        "source": "|| read.to_xml(&mut quick_xml::Writer::new(&mut xml)).is_err()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 30029,
+        "source": "let xml = self.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 30032,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 30205,
+        "source": "let fresh = CT_Document::from_xml(source).ok();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 30218,
+        "source": "CT_Document::from_xml(source).ok().as_ref() == Some(&*self.document);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 30305,
+        "source": "let xml = document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 30691,
+        "source": "CT_Document::from_xml(xml).ok().as_ref() == Some(&*self.document)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 31189,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 31382,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32128,
+        "source": "None => CT_Document::from_xml(doc_xml)?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32327,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).unwrap_or_default()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 32352,
+        "source": "rdocx_oxml::comments::CT_Comments::from_xml(xml)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33121,
+        "source": "&& let Ok(notes) = rdocx_oxml::footnotes::CT_Footnotes::from_xml(source)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33283,
+        "source": ".and_then(|xml| rdocx_oxml::comments::CT_Comments::from_xml(xml).ok())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33818,
+        "source": "CT_Document::from_xml(&[head.as_slice(), record.tail.as_slice()].concat()).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33821,
+        "source": "|| shell.to_xml().ok()? != canonical_shell.to_xml().ok()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33876,
+        "source": "let frame = CT_Document::from_xml(&[head.as_slice(), tail.as_slice()].concat()).ok()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 33878,
+        "source": "|| frame.to_xml().ok()? != normal.frame.get()?.as_ref()?.to_xml().ok()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34153,
+        "source": "CT_Document::from_xml(source).ok().as_ref() == Some(&*self.document)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34218,
+        "source": "let Ok(xml) = self.document.to_xml() else {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34226,
+        "source": "if parsed.to_xml().ok().as_ref() != Some(&xml) {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34658,
+        "source": "self.package.set_part(part_name, settings.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34705,
+        "source": "self.package.set_part(part_name, web_settings.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34720,
+        "source": "theme.to_xml().map_err(|error| {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34735,
+        "source": "self.package.set_part(part_name, table.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34784,
+        "source": "self.package.set_part(&part_name, comments.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34807,
+        "source": "self.package.set_part(part_name, glossary.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 34935,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(existing_xml)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35025,
+        "source": "footnotes.to_xml_footnotes()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35078,
+        "source": "(comments.to_xml()?, None)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35133,
+        "source": "let fresh = existing_document_xml.and_then(|xml| CT_Document::from_xml(xml).ok());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35148,
+        "source": "let fresh = existing_document_xml.and_then(|xml| CT_Document::from_xml(xml).ok());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35162,
+        "source": "let parsed = existing_document_xml.and_then(|xml| CT_Document::from_xml(xml).ok());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35386,
+        "source": "self.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35389,
+        "source": "self.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35405,
+        "source": "rdocx_oxml::comments::CT_Comments::from_xml(xml)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35774,
+        "source": "candidate.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35816,
+        "source": "self.theme.as_deref()?.to_xml().ok()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 35834,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 36375,
+        "source": "let ids = drawing_ids_in_xml(&glossary.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 36672,
+        "source": "let mut paragraph = CT_P::from_xml_fragment(&closed)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 36782,
+        "source": "Ok(CT_P::from_xml_fragment(&closed)?)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 37938,
+        "source": "let text = CT_P::from_xml_fragment(&xml)?.accepted_text();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 37968,
+        "source": "self.document.to_xml()?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 38082,
+        "source": "let canonical = self.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 38730,
+        "source": "let original_paragraph = CT_P::from_xml_fragment(snapshot.xml())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 39301,
+        "source": "let paragraph = CT_P::from_xml_fragment(&item.xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 39729,
+        "source": "let paragraph = CT_P::from_xml_fragment(&closed)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40478,
+        "source": "let document = CT_Document::from_xml(&wrapped)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40556,
+        "source": "let paragraph = CT_P::from_xml_fragment(snapshot.xml())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40561,
+        "source": "run.to_xml(&mut Writer::new(&mut bytes))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40629,
+        "source": "CT_P::from_xml_fragment(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40654,
+        "source": "let paragraph = CT_P::from_xml_fragment(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40659,
+        "source": "run.to_xml(&mut Writer::new(&mut bytes))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 40755,
+        "source": "let parsed = CT_P::from_xml_fragment(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41186,
+        "source": "section.properties().to_xml(&mut Writer::new(&mut bytes))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41209,
+        "source": "let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41241,
+        "source": "let mut paragraph = CT_P::from_xml_fragment(snapshot.xml())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41260,
+        "source": "current.to_xml(&mut Writer::new(&mut current_xml))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41471,
+        "source": "current.properties().to_xml(&mut Writer::new(&mut bytes))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 41519,
+        "source": "let mut parsed = CT_Document::from_xml(&wrapped)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 42005,
+        "source": "let parsed = CT_Document::from_xml(&wrapped)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 42194,
+        "source": "let parsed = CT_Document::from_xml(&wrapped)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 42385,
+        "source": "let paragraph = CT_P::from_xml_fragment(snapshot.xml())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 42531,
+        "source": "let mut paragraph = CT_P::from_xml_fragment(snapshot.xml())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 42593,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 43481,
+        "source": "None => rdocx_oxml::footnotes::CT_Footnotes::new().to_xml_endnotes()?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 43483,
+        "source": "let existing = rdocx_oxml::footnotes::CT_Footnotes::from_xml(&source)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 43680,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::new().to_xml_footnotes()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 43682,
+        "source": "None => rdocx_oxml::footnotes::CT_Footnotes::new().to_xml_endnotes()?,"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 43684,
+        "source": "let parsed = rdocx_oxml::footnotes::CT_Footnotes::from_xml(&source)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 44162,
+        "source": "self.comments = Some(Arc::new(rdocx_oxml::comments::CT_Comments::from_xml("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 44221,
+        "source": "notes.to_xml_footnotes()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 44223,
+        "source": "notes.to_xml_endnotes()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 44329,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(&updated)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 44388,
+        "source": "endnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 44594,
+        "source": "Some(Cow::Owned(self.document.to_xml()?))"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 45142,
+        "source": ".to_xml(&mut Writer::new(&mut xml))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 45163,
+        "source": "let mut content = CT_Document::from_xml(&wrapped)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 45600,
+        "source": "let xml = candidate.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 45916,
+        "source": "let xml = candidate.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46060,
+        "source": "stored.to_xml(&mut Writer::new(&mut stored_xml))?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46061,
+        "source": "let incoming = CT_P::from_xml_fragment_checked(xml.as_bytes())?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46120,
+        "source": "let referenced_before = xml_attribute_values(&candidate.document.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46122,
+        "source": "let referenced_after = xml_attribute_values(&candidate.document.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46154,
+        "source": "let referenced_before = xml_attribute_values(&candidate.document.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46158,
+        "source": "let referenced_after = xml_attribute_values(&candidate.document.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46304,
+        "source": "let source = self.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46390,
+        "source": "let references = word_chart_references(&self.document.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 46501,
+        "source": "candidate.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 47016,
+        "source": "resize_story_pictures(&candidate.document.to_xml()?, rel_id, cx, cy)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 47508,
+        "source": "CT_Drawing::anchor(anchor).to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 47865,
+        "source": "let empty_header = CT_HdrFtr::new().to_xml_header()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 48328,
+        "source": "hdr_ftr.to_xml_header()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 48330,
+        "source": "hdr_ftr.to_xml_footer()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 50504,
+        "source": "|| xml_references_style(&self.document.to_xml()?, style_id)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 52747,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 53171,
+        "source": ".to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 53397,
+        "source": ".to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55005,
+        "source": "let xml = candidate.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55309,
+        "source": "let written = CT_Document::from_xml(xml)?.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55312,
+        "source": "Ok(CT_Document::from_xml(&written)?)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55315,
+        "source": "let current = self.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55338,
+        "source": "let written = model.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55922,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(bytes)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 55925,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(bytes)?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 56621,
+        "source": "self.document.to_xml()?"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 56897,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&changed)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 56913,
+        "source": "Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(&changed)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 56994,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(doc_xml)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57069,
+        "source": "self.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(&xml)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57120,
+        "source": "CT_HdrFtr::from_xml(xml).ok()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57166,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(doc_xml)?);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 57363,
+        "source": "let mut parsed = CT_Document::from_xml(&wrapped)?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 58257,
+        "source": "Ok(rdocx_oxml::document::CT_Document::from_xml(&projected)?.body)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 58330,
+        "source": "&& let Ok(hf) = CT_HdrFtr::from_xml(xml)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 58351,
+        "source": "&& let Ok(hf) = CT_HdrFtr::from_xml(xml)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 58411,
+        "source": "footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 58429,
+        "source": "endnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml).ok();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 59312,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 59334,
+        "source": ".and_then(|validated| validated.to_xml())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 61556,
+        "source": "let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 61864,
+        "source": "let body_model = rdocx_oxml::document::CT_Document::from_xml(body).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 61923,
+        "source": "let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 62103,
+        "source": "let comments = rdocx_oxml::comments::CT_Comments::from_xml("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 62524,
+        "source": "let comments = rdocx_oxml::comments::CT_Comments::from_xml("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 62660,
+        "source": "let temporary = rdocx_oxml::comments::CT_Comments::from_xml(&before).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 62755,
+        "source": "let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 62866,
+        "source": "let temporary = rdocx_oxml::comments::CT_Comments::from_xml(before).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 64242,
+        "source": "let paragraph = CT_P::from_xml_fragment("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 64970,
+        "source": "let paragraph = CT_P::from_xml_fragment("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65599,
+        "source": "let before = legacy.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65616,
+        "source": "assert_eq!(legacy.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65644,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65696,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65769,
+        "source": "let before = document.settings.as_deref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65772,
+        "source": "document.settings.as_deref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 65967,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66019,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66031,
+        "source": "let before_xml = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66043,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66096,
+        "source": "let expected = CT_Document::from_xml(&wrapped).unwrap_err();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66101,
+        "source": "let before_xml = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66114,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66374,
+        "source": "opened.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66375,
+        "source": "ordinary.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 66880,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(source).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 67124,
+        "source": "CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 67260,
+        "source": "invalid.to_xml().is_err(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 67619,
+        "source": "retain_styles_root_attributes(source, &document.styles.to_xml().unwrap()).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68216,
+        "source": "let writer_error = Error::from(writer.styles.to_xml().unwrap_err()).to_string();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68286,
+        "source": "let xml = document.document.to_xml().expect(\"full bytes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68299,
+        "source": "let xml = document.document.to_xml().expect(\"writer bytes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68395,
+        "source": "let full = document.document.to_xml().map_err(Error::from).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68484,
+        "source": "let oracle = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68494,
+        "source": "assert_eq!(warm_a, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68497,
+        "source": "assert_eq!(warm_b, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68502,
+        "source": "assert_eq!(sample_a, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68507,
+        "source": "assert_eq!(sample_b, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68526,
+        "source": "let field = CT_Document::from_xml(field.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68534,
+        "source": "let tab = CT_Document::from_xml(tab.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68542,
+        "source": "let mark = CT_Document::from_xml(mark.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68556,
+        "source": "document.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68568,
+        "source": "assert_eq!(again, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68579,
+        "source": "document.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68609,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68643,
+        "source": "let parsed = CT_Document::from_xml(&written).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68645,
+        "source": "assert_eq!(written, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68661,
+        "source": "assert_eq!(empty_xml, empty.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68670,
+        "source": "document.document.body.content[0] = CT_Document::from_xml(field.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68699,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68713,
+        "source": "CT_Document::from_xml(xml)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68714,
+        "source": ".map(|parsed| parsed.to_xml().ok())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68804,
+        "source": "let old_xml = document.document.to_xml().expect(\"old writer\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 68819,
+        "source": "CT_Document::from_xml(&written).expect(\"old parser\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 69193,
+        "source": "let parsed = CT_Document::from_xml(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 69930,
+        "source": "assert_eq!(first, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 69951,
+        "source": "assert_eq!(changed, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 70051,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 70052,
+        "source": "reference.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 70119,
+        "source": "assert_eq!(parsed, CT_Document::from_xml(&original).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 70193,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 70194,
+        "source": "reference.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 71000,
+        "source": "let model = seed.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 71012,
+        "source": "assert_eq!(borrowed.document.to_xml().unwrap(), model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 71024,
+        "source": "assert_eq!(seed.document.to_xml().unwrap(), model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 71280,
+        "source": "borrowed.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 71281,
+        "source": "changed.0.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 72499,
+        "source": "let model = CT_Document::from_xml(raw.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 72786,
+        "source": "let actual = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 72797,
+        "source": "let before = CT_Document::from_xml(format!(\"<w:document xmlns:w=\\\"{W_NS}\\\" probe=\\\"old\\\"><w:body><w:p><w:r><w:t>old</w:t></w:r></w:p><w:p><w:r><w:t>stable</w:t></w:r></w:p></w:body></w:document>\").as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 72929,
+        "source": "private_fallback.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 72930,
+        "source": "private_model.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 72937,
+        "source": "let mut parsed = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73125,
+        "source": "assert!(CT_Document::from_xml(&source).is_ok());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73135,
+        "source": "assert!(CT_Document::from_xml(&alias).is_ok());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73199,
+        "source": "CT_Document::from_xml(&source).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73266,
+        "source": "CT_Document::from_xml(&source).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73833,
+        "source": "let expected = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73890,
+        "source": "let expected = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73906,
+        "source": "let expected = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73920,
+        "source": "let expected = fresh.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73937,
+        "source": "let expected = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 73993,
+        "source": "let expected = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74039,
+        "source": "let direct_xml = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74226,
+        "source": "let xml = candidate.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74509,
+        "source": "let xml = staged.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74587,
+        "source": "let writer: Error = document.document.to_xml().unwrap_err().into();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74641,
+        "source": "let source = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74654,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74670,
+        "source": "seed.document = DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74737,
+        "source": "let xml = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74801,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74813,
+        "source": "document.document = DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 74915,
+        "source": "DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75047,
+        "source": "let old_xml = old.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75048,
+        "source": "let current_xml = current.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75122,
+        "source": "assert_eq!(old.document.to_xml().unwrap(), old_xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75123,
+        "source": "assert_eq!(current.document.to_xml().unwrap(), current_xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75505,
+        "source": "package.package_rels.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75506,
+        "source": "before.package_rels.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75627,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75628,
+        "source": "reopened.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 75732,
+        "source": "let source_bytes = document.document.to_xml().unwrap().len();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76190,
+        "source": "reopened.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76191,
+        "source": "document.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76292,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76293,
+        "source": "reference.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76401,
+        "source": "Some(&CT_Document::from_xml(source).unwrap())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76432,
+        "source": "let old_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76439,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), old_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76573,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76574,
+        "source": "reference.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 76670,
+        "source": "format!(\"{:?}\", CT_Document::from_xml(&expected).unwrap())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77028,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77029,
+        "source": "reference.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77080,
+        "source": "let expected = CT_Document::from_xml(&source).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77121,
+        "source": "let whole = CT_Document::from_xml(&source).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77135,
+        "source": "assert_eq!(written, whole.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77147,
+        "source": "let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77148,
+        "source": "let canonical = parsed.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77149,
+        "source": "let shell = CT_Document::from_xml(&canonical).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77216,
+        "source": "CT_Document::from_xml(xml.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77298,
+        "source": "let mut changed = live.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77320,
+        "source": "String::from_utf8(document.document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77352,
+        "source": "document.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77353,
+        "source": "reference.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77367,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77383,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77394,
+        "source": "let expected = CT_Document::from_xml(&removed).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77470,
+        "source": "actual.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77471,
+        "source": "reference.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77511,
+        "source": "assert_eq!(first, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77528,
+        "source": "assert_eq!(changed, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77650,
+        "source": "assert_eq!(renamed, document.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 77884,
+        "source": "let xml = document.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78092,
+        "source": "let xml = document.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78462,
+        "source": "let xml = document.document.to_xml().expect(\"multi root bytes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78505,
+        "source": "let xml = document.document.to_xml().expect(\"split bytes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78549,
+        "source": "let xml = document.document.to_xml().expect(\"large head bytes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78573,
+        "source": "let xml = broken.document.to_xml().expect(\"broken bytes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78659,
+        "source": "let controlled = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78740,
+        "source": "let before = document.document.to_xml().expect(\"before\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78766,
+        "source": "let after = document.document.to_xml().expect(\"after\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78792,
+        "source": "CT_Document::from_xml(alias.as_bytes()).expect(\"alias\"),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78799,
+        "source": "CT_Document::from_xml(defaults.as_bytes()).expect(\"defaults\"),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78855,
+        "source": "let xml = opened.document.to_xml().expect(\"carried xml\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78869,
+        "source": "let xml = opened.document.to_xml().expect(\"sample xml\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78883,
+        "source": "let xml = opened.document.to_xml().expect(\"sample xml\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78904,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78917,
+        "source": "let model = opened.document.to_xml().expect(\"model\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78920,
+        "source": "assert_eq!(reopened.document.to_xml().expect(\"reopened model\"), model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78925,
+        "source": "let xml = reopened.document.to_xml().expect(\"second xml\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 78984,
+        "source": "let xml = match document.document.to_xml() {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79063,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79388,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79392,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79500,
+        "source": "let xml = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79541,
+        "source": "CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79584,
+        "source": "CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 79802,
+        "source": "let source_bytes = document.document.to_xml().unwrap().len();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80070,
+        "source": "let mut model = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80105,
+        "source": "rdocx_oxml::comments::CT_Comments::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80114,
+        "source": "rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(source.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80206,
+        "source": "run.to_xml(&mut writer).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80360,
+        "source": "let serialized = String::from_utf8(twice.document.to_xml().unwrap()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80622,
+        "source": ".to_xml(&mut Writer::new(&mut output))"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 80682,
+        "source": "properties.to_xml(&mut Writer::new(&mut output)).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81018,
+        "source": "let typed = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81057,
+        "source": "let typed = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81096,
+        "source": "let typed = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81184,
+        "source": "CT_Document::from_xml(&changed)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81213,
+        "source": "CT_Document::from_xml(xml.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81736,
+        "source": "let parsed = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81746,
+        "source": "let xml = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81748,
+        "source": "let reopened = CT_Document::from_xml(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81803,
+        "source": "CT_P::from_xml_fragment_checked(snapshot.xml()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 81818,
+        "source": "CT_Document::from_xml(raw).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82195,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82279,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82526,
+        "source": "let mut source_owner = CT_P::from_xml_fragment_checked(&current).unwrap_or_else(|error| {"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82775,
+        "source": "let parsed = CT_P::from_xml_fragment_checked(unqualified.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 82984,
+        "source": "let publication = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 83003,
+        "source": "CT_Document::from_xml(&publication).is_ok(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 83006,
+        "source": "let again = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 83016,
+        "source": "let reopened_publication = reopened.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 83287,
+        "source": "String::from_utf8(document.document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 84166,
+        "source": "let numbering_before = document.numbering.as_deref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 84180,
+        "source": "document.numbering.as_deref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 84292,
+        "source": "let canonical = document.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 84590,
+        "source": "restored.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 85523,
+        "source": ".set_part(&numbering_part, CT_Numbering::new().to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 85555,
+        "source": "let paragraph = CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:fldSimple w:instr=\" DOCPROPERTY Title \"><w:ins w:id=\"41\" w:author=\"Prior\"><w:r><w:t>old</w:t></w:r></w:ins></w:fldSimple></w:p>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 87701,
+        "source": "let original_relationships = document.package.package_rels.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 87710,
+        "source": "document.package.package_rels.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 87719,
+        "source": "document.package.package_rels.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 87858,
+        "source": "let revised = CT_P::from_xml_fragment(revision_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 87876,
+        "source": "let source_before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 87983,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), source_before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 88497,
+        "source": "CT_Document::from_xml(document_xml.as_bytes()).expect(\"document parses\"),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 90362,
+        "source": "let bytes = theme.to_xml().expect(\"serialize custom theme\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 91658,
+        "source": "let refusing = CT_Document::from_xml(format!("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 92009,
+        "source": "expected.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 93141,
+        "source": ".to_xml(&mut quick_xml::Writer::new(&mut xml))"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 93177,
+        "source": "let mut paragraph = CT_P::from_xml_fragment(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 93258,
+        "source": "CT_Document::from_xml(source.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 93818,
+        "source": "let before_xml = doc.document.to_xml().expect(\"serialize before render\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 93828,
+        "source": "doc.document.to_xml().expect(\"serialize after rejection\"),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 94161,
+        "source": "let before_numbering = document.numbering.as_deref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 94167,
+        "source": "paragraph.to_xml(&mut writer).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 94206,
+        "source": "document.numbering.as_deref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 94488,
+        "source": "paragraph.to_xml(&mut Writer::new(&mut content)).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 94959,
+        "source": "field.document=crate::document::DocumentModel::unproved(CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"{WORD_NAMESPACE}\"><w:body><w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> IF 1 = 1 </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r></w:p><w:p><w:r><w:t>{{% if include %}}</w:t></w:r></w:p><w:p><w:r><w:t>{{% endif %}}</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p></w:body></w:document>\"#).as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 95515,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 95524,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 95534,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 95540,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 95724,
+        "source": "let mut control_document = CT_Document::from_xml(control_xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96041,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96048,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96057,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96064,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96086,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96093,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96106,
+        "source": "let before = nested.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96112,
+        "source": "assert_eq!(nested.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96124,
+        "source": "let before = nested_scope.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96132,
+        "source": "assert_eq!(nested_scope.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96140,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(xml).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96194,
+        "source": "let mut parsed = CT_Document::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96238,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96241,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96259,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96266,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96392,
+        "source": "later_header.to_xml_header().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96426,
+        "source": "let before_document = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 96449,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_document);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97402,
+        "source": "let document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:fldSimple w:instr=\" IF \"><w:ins w:id=\"4\" w:author=\"Ada\"><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:noBreakHyphen/></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:ins></w:fldSimple></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97432,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97442,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97445,
+        "source": "let edited_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97451,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), edited_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97466,
+        "source": "rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97491,
+        "source": "rdocx_oxml::document::CT_Document::from_xml(shifted.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97533,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97536,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97565,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97568,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97862,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97871,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model, \"{label}\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97940,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97959,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97990,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 97999,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 98070,
+        "source": "break CT_P::from_xml(&mut reader).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 98662,
+        "source": "let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 100101,
+        "source": "let before = numbering.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 100115,
+        "source": "let after = document.numbering.as_deref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 100597,
+        "source": "let remapped = CT_Numbering::from_xml(&remapped.to_xml().unwrap()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101108,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101118,
+        "source": "let parsed = CT_Document::from_xml(&old);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101223,
+        "source": "let old = document.document.to_xml().expect(\"closed parent writes\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101228,
+        "source": "CT_Document::from_xml(&old).expect(\"closed parent parses\");"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101779,
+        "source": "let plain_paths = CT_P::from_xml_fragment(&plain)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101792,
+        "source": "let complex_paths = CT_P::from_xml_fragment(&complex)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 101887,
+        "source": "let parsed = CT_P::from_xml_fragment(&expected).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 102110,
+        "source": "CT_P::from_xml_fragment(&document.direct_body_paragraph_xml(20).unwrap().unwrap())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 102490,
+        "source": "assert!(rdocx_oxml::text::CT_P::from_xml_fragment_checked(xml).is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 102541,
+        "source": "document.document.to_xml().ok(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 102542,
+        "source": "full.document.to_xml().ok(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 102605,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 102609,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 103425,
+        "source": "let baseline = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 103438,
+        "source": "let current = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 103599,
+        "source": "CT_P::from_xml_fragment(replacement_xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 103699,
+        "source": "let expected = CT_P::from_xml_fragment(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 103779,
+        "source": "let expected = CT_P::from_xml_fragment(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104088,
+        "source": "let expected = CT_P::from_xml_fragment(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104098,
+        "source": "CT_P::from_xml_fragment(&bad).map_err(|error| Error::from(error).to_string());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104156,
+        "source": "let expected_unknown = CT_P::from_xml_fragment(&unknown_entity)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104170,
+        "source": "let expected = CT_P::from_xml_fragment(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104304,
+        "source": "let private = CT_P::from_xml_fragment(&private_xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104368,
+        "source": "let scopes = document_namespace_scopes(&document.document.to_xml().unwrap()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104438,
+        "source": "CT_P::from_xml_fragment(xml).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104466,
+        "source": "CT_P::from_xml_fragment(xml).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104538,
+        "source": "let expected = CT_P::from_xml_fragment(changed.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104698,
+        "source": "let expected = CT_P::from_xml_fragment(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 104755,
+        "source": "assert_eq!(CT_Document::from_xml(&bytes).unwrap().body.content.len(), 2);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105122,
+        "source": "let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105236,
+        "source": "let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105330,
+        "source": "let template_document = CT_Document::from_xml(template_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105345,
+        "source": "assert!(document.document.to_xml().is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105482,
+        "source": "reopened.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105483,
+        "source": "document.document.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105597,
+        "source": "let model_before = subject.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105634,
+        "source": "assert_eq!(subject.document.to_xml().unwrap(), model_before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105824,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105954,
+        "source": "let control_document = CT_Document::from_xml(control_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105975,
+        "source": "let table_document = CT_Document::from_xml(table_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105991,
+        "source": "assert!(left.document.to_xml().is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 105992,
+        "source": "assert!(right.document.to_xml().is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106141,
+        "source": "assert!(rdocx_oxml::comments::CT_Comments::from_xml(rejected).is_err());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106169,
+        "source": "CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106400,
+        "source": "let source = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106479,
+        "source": "let reference = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106482,
+        "source": "let first = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106483,
+        "source": "let second = (copies == 2).then(|| CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106502,
+        "source": "let expected = CT_Document::from_xml(malformed).unwrap_err().to_string();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106504,
+        "source": "let actual = CT_Document::from_xml(malformed);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 106510,
+        "source": "let styles = rdocx_oxml::styles::CT_Styles::new().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 107344,
+        "source": "appended.to_xml(&mut ordinary).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 107539,
+        "source": "assert_eq!(invalid.to_xml().unwrap_err().to_string(), required);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 107592,
+        "source": "assert_eq!(parsed.to_xml().unwrap_err().to_string(), required);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 108275,
+        "source": "history_package.package_rels.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 108276,
+        "source": "direct_package.package_rels.to_xml().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 108282,
+        "source": ".map(|(owner, relationships)| (owner.clone(), relationships.to_xml().unwrap()))"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109152,
+        "source": "CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109210,
+        "source": "std::str::from_utf8(&current.document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109249,
+        "source": "preserved.document = crate::document::DocumentModel::unproved(CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"{}\"><w:body><w:p>{unsupported}</w:p></w:body></w:document>\"#, rdocx_oxml::namespace::W_NS).as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109265,
+        "source": "CT_Document::from_xml(xml).expect(\"document parses\"),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109294,
+        "source": "CT_Document::from_xml(xml).expect(\"document parses\"),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109707,
+        "source": "let before = table.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109712,
+        "source": "document.font_table.as_deref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109736,
+        "source": "document.font_table.as_deref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 109771,
+        "source": "document.font_table.as_deref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 110150,
+        "source": "let raw = document.settings.as_deref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 110330,
+        "source": "let canonical = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 110583,
+        "source": "let source = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 110597,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112185,
+        "source": "let before = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112192,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112201,
+        "source": "let original = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112210,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), original);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112219,
+        "source": "let original = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 112225,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), original);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113024,
+        "source": "let frozen = CT_Document::from_xml(canonical.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113109,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113139,
+        "source": "let xml = String::from_utf8(current.document.to_xml().unwrap()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113236,
+        "source": "expected.to_xml_endnotes()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113238,
+        "source": "expected.to_xml_footnotes()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113310,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(old.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 113945,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 114063,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 114155,
+        "source": "rdocx_oxml::comments::CT_Comments::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 114307,
+        "source": "let ordinary_bytes = loaded.comments.as_deref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 114410,
+        "source": "let expected = ordinary.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 114812,
+        "source": "let replacement = CT_P::from_xml_fragment("
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 115572,
+        "source": "let actual = CT_Document::from_xml(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 115575,
+        "source": "let frame = CT_Document::from_xml(&shell).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 115685,
+        "source": "CT_Document::from_xml(&replayed).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 115686,
+        "source": "CT_Document::from_xml(xml.as_bytes()).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 115784,
+        "source": "CT_Document::from_xml(&replayed).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 115785,
+        "source": "CT_Document::from_xml(PLAIN).unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117038,
+        "source": "document.document = DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117179,
+        "source": "let held_xml = held.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117210,
+        "source": "held.document.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117227,
+        "source": "let xml = current.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117234,
+        "source": "assert_eq!(current.document.to_xml().unwrap(), xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117272,
+        "source": "let xml = current.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117286,
+        "source": "assert_eq!(current.document.to_xml().unwrap(), xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117291,
+        "source": "assert_eq!(held.document.to_xml().unwrap(), xml);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117426,
+        "source": "let before = current.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117449,
+        "source": "assert_eq!(current.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117812,
+        "source": "let before_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117854,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), before_model);"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 117986,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(final_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118462,
+        "source": "let model = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118463,
+        "source": "let raw = model.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118471,
+        "source": "let masked_raw = masked.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118693,
+        "source": "let model = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118694,
+        "source": "let raw = model.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118742,
+        "source": "let duplicate_model = CT_Document::from_xml(duplicate_source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118751,
+        "source": "relationship_query_source_contexts(&duplicate_model.to_xml().unwrap(), &duplicate_owners)"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118761,
+        "source": "relationship_query_source_contexts(&duplicate_current.to_xml().unwrap(), &owners).is_err(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118765,
+        "source": "let two = CT_Document::from_xml(two_source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118766,
+        "source": "let two_raw = two.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118783,
+        "source": "&masked.to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118804,
+        "source": "let plain = CT_Document::from_xml(plain_source.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 118806,
+        "source": ".to_xml()"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 119376,
+        "source": "let model = CT_Document::from_xml(source.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 119377,
+        "source": "let raw = model.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/document.rs",
+        "line": 119383,
+        "source": "let masked_raw = masked.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3078,
+        "source": "let xml = input.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3730,
+        "source": "CT_Document::from_xml(&converted)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 3951,
+        "source": "CT_Document::from_xml(&renamed_xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4001,
+        "source": "CT_Document::from_xml(&provisional_xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4109,
+        "source": "CT_Document::from_xml(&staged_xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4159,
+        "source": "CT_Document::from_xml(&final_xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4276,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&canonical)?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4538,
+        "source": "CT_HdrFtr::from_xml(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4541,
+        "source": "CT_Footnotes::from_xml(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4544,
+        "source": "CT_Comments::from_xml(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4547,
+        "source": "CT_Document::from_xml(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4565,
+        "source": "self.footnotes = Arc::new(CT_Footnotes::from_xml(&xml)?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 4569,
+        "source": "self.comments = Some(Arc::new(CT_Comments::from_xml(&xml)?));"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 5008,
+        "source": ".map(|settings| inspect_merge_xml(&settings.to_xml()?))"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 5135,
+        "source": "let inspection = inspect_merge_xml(&settings.to_xml()?)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 5223,
+        "source": "let graph = inspect_merge_xml(&settings.to_xml()?)?.graph;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6061,
+        "source": "fragment_xml = fragment.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6120,
+        "source": "fragment.document.to_xml()?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6394,
+        "source": "CT_Footnotes::from_xml(bytes)?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6397,
+        "source": "CT_Footnotes::from_xml(document.package.get_part(&destination_note_part).ok_or_else(|| Error::Other(format!(\"document fragment destination note part {destination_note_part} is missing\")))?)?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6414,
+        "source": "CT_Footnotes::from_xml(source_bytes)?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6525,
+        "source": "*comments = CT_Comments::from_xml(&patch_fragment_note_ids("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6526,
+        "source": "&comments.to_xml()?,"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6872,
+        "source": "let comments_xml = comments.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6874,
+        "source": "*comments = CT_Comments::from_xml(&replace_fragment_store_id("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 6921,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&fragment_xml)?)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7005,
+        "source": "Ok(CT_Comments::from_xml(&freshen_fragment_marker_ids("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7055,
+        "source": "(fragment.document.to_xml()?, None)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7075,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7114,
+        "source": "crate::document::DocumentModel::unproved(CT_Document::from_xml(&fragment_xml)?)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7150,
+        "source": "let mut xml = selected.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7165,
+        "source": "*comment = CT_Comments::from_xml(&xml)?.comments.remove(0);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7358,
+        "source": "word_value_attributes(&retained_styles.to_xml()?, &[b\"numId\"])?"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7376,
+        "source": "&retained_numbering.to_xml()?,"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7439,
+        "source": "style.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7664,
+        "source": "let mut xml = numbering.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7733,
+        "source": "let mut xml = comments.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7739,
+        "source": "*comments = CT_Comments::from_xml(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7756,
+        "source": ".set_part(&styles_part, fragment.styles.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7775,
+        "source": ".set_part(&numbering_part, numbering.to_xml()?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7815,
+        "source": "let xml = occurrence.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7921,
+        "source": "let xml = occurrence.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 7960,
+        "source": "comment_entries = Some(rich_companion_entries(&all.to_xml()?)?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 8045,
+        "source": "let xml = selected.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 8053,
+        "source": "let patched = CT_Comments::from_xml(&patched)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 10142,
+        "source": "let Ok(document) = CT_Document::from_xml(&candidate) else {"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 10850,
+        "source": "CT_P::from_xml_fragment(&paragraph)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 11979,
+        "source": "return Ok(CT_P::from_xml(&mut reader)?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 11991,
+        "source": "CT_P::from_xml_fragment(&source)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 16436,
+        "source": "let xml = document.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 16695,
+        "source": "let xml = document.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 16744,
+        "source": "count(body_identity_values(&document.document.to_xml()?)?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 16843,
+        "source": "remap_fragment_xml_identities(&document.document.to_xml()?, identifiers, state, true)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 16844,
+        "source": "document.document = crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 19072,
+        "source": "let notes = CT_Footnotes::from_xml("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 19570,
+        "source": "let paragraph = CT_P::from_xml_fragment(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 21561,
+        "source": "CT_P::from_xml_fragment(xml)?,"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 24548,
+        "source": "Ok(inspect_merge_xml(&settings.to_xml()?)?.graph.recipient_id)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 24759,
+        "source": ".to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 24923,
+        "source": ".to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 26177,
+        "source": "let fresh = document.document.to_xml()?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 27678,
+        "source": "let document = rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 27868,
+        "source": "let document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 28350,
+        "source": "let model_a = CT_Document::from_xml(a.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 28351,
+        "source": "let model_b = CT_Document::from_xml(b.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 30719,
+        "source": "let document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 31387,
+        "source": "let parsed = CT_Document::from_xml(&xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 32772,
+        "source": "rdocx_oxml::footnotes::CT_Footnotes::from_xml(owner_bytes).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 32792,
+        "source": "let definitions = CT_Comments::from_xml(owner_bytes).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 33935,
+        "source": "CT_Document::from_xml(xml.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 34451,
+        "source": "CT_Document::from_xml(xml)"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35322,
+        "source": "CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35349,
+        "source": "document.document = crate::document::DocumentModel::unproved(CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"{W_NS}\"><w:body><w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr>{}</w:p><w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>REAL</w:t></w:r></w:p></w:body></w:document>\"#, owner.repeat(OWNERS)).as_bytes()).unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35423,
+        "source": "let before = source.styles.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35436,
+        "source": "assert_eq!(source.styles.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35457,
+        "source": "let xml = String::from_utf8(changed.styles.to_xml().unwrap()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35567,
+        "source": "break CT_P::from_xml(&mut reader).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35611,
+        "source": "let public = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 35677,
+        "source": "let public = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 37252,
+        "source": "let table_paragraph = CT_P::from_xml(&mut reader).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 38134,
+        "source": "let mut parsed = CT_Document::from_xml(&xml)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 39256,
+        "source": "paragraph.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 39703,
+        "source": "let paragraph = CT_P::from_xml_fragment(&fragment)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 40685,
+        "source": ".to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 40774,
+        "source": "run.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 40785,
+        "source": "paragraph.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 40788,
+        "source": "table.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 40867,
+        "source": "let previous = CT_P::from_xml_fragment(&paragraph)?;"
+      },
+      {
+        "path": "crates/rdocx/src/field.rs",
+        "line": 40889,
+        "source": "run.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 1113,
+        "source": "let paragraph = CT_P::from_xml_fragment(&closed)?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 1515,
+        "source": "CT_P::from_xml_fragment(&closed)?"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 1629,
+        "source": "paragraph.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 1634,
+        "source": "CT_P::from_xml_fragment_checked(&closed)?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 1901,
+        "source": "let mut paragraph = CT_P::from_xml_fragment(&closed)?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 1920,
+        "source": "paragraph.to_xml(&mut writer)?;"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 4846,
+        "source": "let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5139,
+        "source": "candidate.document.to_xml().unwrap().as_slice()"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5252,
+        "source": "CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5284,
+        "source": "let paragraph = CT_P::from_xml_fragment("
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5292,
+        "source": "let held_model = document.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5321,
+        "source": "assert_eq!(document.document.to_xml().unwrap(), held_model);"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5382,
+        "source": "assert_eq!(source.as_bytes(), candidate.document.to_xml().unwrap());"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5497,
+        "source": "current.footnotes.to_xml_footnotes().unwrap()"
+      },
+      {
+        "path": "crates/rdocx/src/template.rs",
+        "line": 5663,
+        "source": "rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 1196,
+        "source": "section.to_xml(&mut writer).ok()?;"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 3927,
+        "source": "let mut identity = document.to_xml().ok()?;"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 8072,
+        "source": "let Ok(document) = CT_Document::from_xml(&document_xml) else {"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 16728,
+        "source": "HeaderFooterStoryKind::Header => part.to_xml_header(),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 16729,
+        "source": "HeaderFooterStoryKind::Footer => part.to_xml_footer(),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 18968,
+        "source": "let document = rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 18997,
+        "source": "let original_xml = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 19125,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), original_xml);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 19150,
+        "source": "let wrapping_xml = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 19193,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), wrapping_xml);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 19202,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), original_xml);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 19698,
+        "source": "field.document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20843,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:del w:id=\"0\" w:author=\"A\"><w:fldSimple w:instr=\"SEQ Figure\"><w:r><w:delText>DELETED-OLD</w:delText></w:r></w:fldSimple></w:del><w:ins w:id=\"1\" w:author=\"A\"><w:fldSimple w:instr=\"SEQ Figure\"><w:r><w:t>REVISION-OLD</w:t></w:r></w:fldSimple></w:ins><w:fldSimple w:instr=\"SEQ Figure\"><w:r><w:t>REGISTERED-OLD</w:t></w:r></w:fldSimple></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20844,
+        "source": "let original_xml = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 20860,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), original_xml);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21070,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21206,
+        "source": "input.document = CT_Document::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21480,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21536,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21560,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"control document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21591,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"section document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21627,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21656,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"field document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21669,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21688,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21710,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21767,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21782,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21828,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21867,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21896,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21920,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21933,
+        "source": "rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21940,
+        "source": "let serialized = String::from_utf8(document.to_xml().expect(\"document serializes\"))"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21973,
+        "source": "rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 21992,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22019,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22054,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22161,
+        "source": "rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22254,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22287,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml)"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22334,
+        "source": "let header = CT_HdrFtr::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22351,
+        "source": "let changed_note = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22392,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22402,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 22595,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:tbl><w:tblPr><w:tblW w:w=\"1440\" w:type=\"dxa\"/><w:tblInd w:w=\"0\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w=\"1440\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Left</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 23002,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"field document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 23517,
+        "source": "rdocx_oxml::header_footer::CT_HdrFtr::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 23820,
+        "source": "let foreign_wrapper = rdocx_oxml::header_footer::CT_HdrFtr::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 23833,
+        "source": "let rebound_word_prefix = rdocx_oxml::header_footer::CT_HdrFtr::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 24272,
+        "source": "rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).expect(\"stored field XML parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 24499,
+        "source": "let source = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 24583,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 25566,
+        "source": "let contextual = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 25727,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 26268,
+        "source": "let styleref = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 26453,
+        "source": "let field = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 26483,
+        "source": "let parsed = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 26534,
+        "source": "let note_document = CT_Document::from_xml(note_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 26737,
+        "source": "early.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 26979,
+        "source": "let owned_body = CT_P::from_xml_fragment("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 27633,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 28505,
+        "source": "let aliased = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 28624,
+        "source": "let mut document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 29809,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30450,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"revision XML parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30500,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30518,
+        "source": "let bytes = document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30560,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30579,
+        "source": ".to_xml(&mut quick_xml::Writer::new(&mut image_xml))"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30602,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30611,
+        "source": "let bytes = document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30785,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 30806,
+        "source": "let document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"complex field parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31517,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:sym w:font=\"Wingdings\" w:char=\"F0FF\"/></w:r></w:p><w:p><w:r><w:sym w:font=\"Wingdings\" w:char=\"F0FF\"/></w:r></w:p><w:p><w:r><w:sym w:font=\"Wingdings\" w:char=\"F0A7\"/></w:r><w:r><w:sym w:font=\"Symbol\" w:char=\"F0B7\"/></w:r></w:p><w:p><w:r><w:rPr><w:rFonts w:ascii=\"Arial\"/></w:rPr><w:t>&#xF0FF;</w:t></w:r></w:p><w:p><w:r><w:rPr><w:vanish/></w:rPr><w:sym w:font=\"Symbol\" w:char=\"F0FF\"/></w:r></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31518,
+        "source": "let source = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31536,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31558,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>Actual listed text</w:t></w:r></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31560,
+        "source": "let source = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31561,
+        "source": "let numbering = input.numbering.as_ref().unwrap().to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31574,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31576,
+        "source": "input.numbering.as_ref().unwrap().to_xml().unwrap(),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31615,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31664,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31699,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31749,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31821,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31855,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>Square item</w:t></w:r></w:p><w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr></w:pPr><w:r><w:t>Unmapped item</w:t></w:r></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31884,
+        "source": "sym_input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:sym w:font=\"Wingdings 2\" w:char=\"F0A1\"/></w:r><w:r><w:sym w:font=\"Wingdings 2\" w:char=\"F0A7\"/></w:r></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31926,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 31980,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:pPr><w:pStyle w:val=\"BaseInd\"/></w:pPr><w:r><w:t>Case0</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"Derived\"/></w:pPr><w:r><w:t>Case1</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"BaseInd\"/><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr><w:r><w:t>Case2</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"DerivedH\"/></w:pPr><w:r><w:t>Case3</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"HangOver\"/></w:pPr><w:r><w:t>Case4</w:t></w:r></w:p><w:p><w:pPr><w:ind w:left=\"720\" w:firstLine=\"360\" w:hanging=\"720\"/></w:pPr><w:r><w:t>CaseBoth</w:t></w:r></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32009,
+        "source": "input.document = CT_Document::from_xml(format!("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32109,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32185,
+        "source": "input.document = CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><w:body><w:p><w:pPr><w:pStyle w:val=\"Policy\"/>{policy}</w:pPr>{run}{anchor}</w:p><w:sectPr><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:body></w:document>\"#).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32223,
+        "source": "input.document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Body Requested\" w:hAnsi=\"Body Requested\"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font=\"Symbol Requested\" w:char=\"0041\"/></w:r><w:fldSimple w:instr=\"FOO\"><w:r><w:rPr><w:rFonts w:ascii=\"Field Requested\" w:hAnsi=\"Field Requested\"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Ruby Requested\" w:hAnsi=\"Ruby Requested\"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Base Requested\" w:hAnsi=\"Base Requested\"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32369,
+        "source": "input.document = CT_Document::from_xml(isolated.as_bytes()).expect(\"section XML\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32393,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).expect(\"mixed section XML\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 32482,
+        "source": "let mut plain = CT_P::from_xml_fragment(format!(r#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{ppr}</w:p>\"#).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 33219,
+        "source": "let mut note=CT_P::from_xml_fragment(format!(r#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"240\"/></w:tabs><w:ind w:left=\"240\" w:hanging=\"240\"/></w:pPr><w:r><w:{marker}/></w:r><w:r><w:tab/></w:r></w:p>\"#).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 33429,
+        "source": "let mut note = CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:r><w:footnoteRef/></w:r></w:p>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 33569,
+        "source": "paragraphs: vec![CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:r><w:continuationSeparator/></w:r></w:p>\"#).unwrap()],"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 33577,
+        "source": "let mut p = if index==0 {CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:r><w:footnoteRef/></w:r></w:p>\"#).unwrap()}else{CT_P::new()};"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 33805,
+        "source": "CT_P::from_xml_fragment(format!(r#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/></w:pPr><w:r><w:t>{label}</w:t></w:r></w:p>\"#, height * 20).as_bytes()).unwrap()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 34080,
+        "source": "let bytes = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 34081,
+        "source": "input.document = rdocx_oxml::document::CT_Document::from_xml(&bytes).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 34082,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35493,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35494,
+        "source": "let before = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35498,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35503,
+        "source": "let field_document = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35544,
+        "source": "let before = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35557,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35568,
+        "source": "let field_document = rdocx_oxml::CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35775,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"field document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35785,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"field document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 35811,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml).expect(\"field document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 36263,
+        "source": "let source = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 36290,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 36984,
+        "source": "input.document = CT_Document::from_xml(xml).expect(\"document parses\");"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37073,
+        "source": "let part = CT_HdrFtr::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37077,
+        "source": "let body = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37117,
+        "source": "let mut doc=CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{story}</w:body></w:document>\"#).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37126,
+        "source": "paragraph.to_xml(&mut writer).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37145,
+        "source": "pending.extend(CT_P::from_xml_fragment(raw.as_bytes()).unwrap().runs);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37149,
+        "source": "paragraph.to_xml(&mut writer).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37817,
+        "source": "part.to_xml_footer().unwrap()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37819,
+        "source": "part.to_xml_header().unwrap()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37821,
+        "source": "let parsed = rdocx_oxml::header_footer::CT_HdrFtr::from_xml(&bytes).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 37831,
+        "source": "CT_Document::from_xml(&document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38107,
+        "source": "CT_P::from_xml_fragment(format!(r#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">{xml}</w:p>\"#).as_bytes()).unwrap()"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38109,
+        "source": "let body = CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{}<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"exact\"/></w:pPr><w:r><w:t>NOTE_REFERENCE</w:t></w:r><w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p></w:body></w:document>\"#,p(\"BODY_MARK\")).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38115,
+        "source": "let doc=CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{}</w:body></w:document>\"#,p(&format!(\"NOTE_{i:03}\"))).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38584,
+        "source": "let source = threshold_input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38605,
+        "source": "assert_eq!(threshold_input.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38620,
+        "source": "let heading = CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>AVATAR To</w:t></w:r></w:p>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38667,
+        "source": "let source = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38707,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), source);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 38721,
+        "source": "repeated_input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39326,
+        "source": "CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"exact\"/></w:pPr><w:r><w:t>BODY_MARK</w:t></w:r></w:p>\"#).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39410,
+        "source": "CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39483,
+        "source": "Box::new(CT_P::from_xml_fragment(xml.as_bytes()).unwrap()),"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39511,
+        "source": "let paragraph = CT_P::from_xml_fragment(br#\"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"exact\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/></w:rPr><w:t>BODY_MARK</w:t></w:r></w:p>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39715,
+        "source": "input.document.body.content = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39782,
+        "source": "input.document = CT_Document::from_xml(format!(r#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}</w:body></w:document>\"#).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39823,
+        "source": "input.document = CT_Document::from_xml(xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39901,
+        "source": "input.document = rdocx_oxml::document::CT_Document::from_xml(format!("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39905,
+        "source": "let xml = String::from_utf8(input.document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 39908,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40114,
+        "source": "let document = rdocx_oxml::document::CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:sectPr><w:pgNumType w:fmt=\"lowerRoman\"/><w:pgNumType w:fmt=\"decimal\"/><w:sectPrChange w:id=\"3\" w:author=\"A\"><w:sectPr><w:pgNumType w:fmt=\"upperLetter\"/></w:sectPr></w:sectPrChange></w:sectPr></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40239,
+        "source": "let bytes = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40252,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40366,
+        "source": "let bytes = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40368,
+        "source": "reopened.document = CT_Document::from_xml(&bytes).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40402,
+        "source": "CT_Document::from_xml(xml.replace(\"upperRoman\", fmt).as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40531,
+        "source": "let xml = String::from_utf8(input.document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40534,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40557,
+        "source": "input.document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40558,
+        "source": "String::from_utf8(input.document.to_xml().unwrap())"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40791,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 40918,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41044,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41134,
+        "source": "let bytes = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41231,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41264,
+        "source": "input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41293,
+        "source": "let bytes = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-layout/src/engine.rs",
+        "line": 41395,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 472,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 556,
+        "source": "let document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 614,
+        "source": "let document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 690,
+        "source": "let parsed = CT_Document::from_xml(field_xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 713,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 844,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1018,
+        "source": "let original = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1213,
+        "source": "let snapshot_serialization = model.to_xml();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1218,
+        "source": "let live_serialization = input.document.to_xml();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1223,
+        "source": "let original_serialization = original.to_xml();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1238,
+        "source": "let reopened = CT_Document::from_xml(&before_xml).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1429,
+        "source": "let source = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1441,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), source, \"{name}\");"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1520,
+        "source": "let document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1688,
+        "source": "let document = CT_Document::from_xml(br#\"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:fldSimple w:instr=\" IF \"><w:ins w:id=\"4\" w:author=\"Ada\"><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:noBreakHyphen/></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:ins></w:fldSimple></w:p></w:body></w:document>\"#).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1768,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1769,
+        "source": "let before = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1787,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1795,
+        "source": "let document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 1868,
+        "source": "let document = CT_Document::from_xml("
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2038,
+        "source": "document: CT_Document::from_xml(xml.as_bytes()).unwrap(),"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2044,
+        "source": "let before = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2061,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), before);"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2114,
+        "source": "input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2223,
+        "source": "let bytes = input.document.to_xml().unwrap();"
+      },
+      {
+        "path": "crates/rdocx-html/src/lib.rs",
+        "line": 2389,
+        "source": "assert_eq!(input.document.to_xml().unwrap(), bytes);"
+      }
+    ]
+  }
+}
+```
+
+### Independent design assessment and dependency snapshot
+
+Full contract pass4 is a fresh independent full assessment with1D0S0N, prior D3/D4/D5 closed and only D6 open. Affected pass5 is0D0S0N, independently closes D6/Q1354 and preserves the clean full4 material. No new unchanged confirmation pass is required or claimed. These are design assessments, not an implementation microscope or actual API success. Their exact durable canonical report hashes are:
+
+```json
+{
+  ".claude/reviews/F-X405-contract-pass-1.md": {
+    "bytes": 9379,
+    "sha256": "d65a2bca186596af062965f8a779dce5a66a6182d575f13c48d8e3c231643d17"
+  },
+  ".claude/reviews/F-X405-contract-pass-2.md": {
+    "bytes": 7832,
+    "sha256": "01e5d52232d2096f3b73c33733872cbc4b467c7931c65618f6ffe4619b4723cd"
+  },
+  ".claude/reviews/F-X405-contract-pass-3.md": {
+    "bytes": 14708,
+    "sha256": "95c77a2ff8afdcc1530c2978d29996a1aa3fcadbc9c3e3ef9898902144e941da"
+  },
+  ".claude/reviews/F-X405-contract-pass-4.md": {
+    "bytes": 10394,
+    "sha256": "033764e85277ef3b59e451939757f0a90f1624ca5108f0e17ec6b9791848ac91"
+  },
+  ".claude/reviews/F-X405-contract-pass-5.md": {
+    "bytes": 7682,
+    "sha256": "4ccd815aebcdb82468fd58f83bea8c9222071bf20aa5d95613dc92ce999e54f1"
+  }
+}
+```
+
+Actual existing dependency records and read-only ancestor checks follow. Every integration/LOCAL is an ancestor of the recorded Root HEAD. F329 retains its preexisting completed owner string, which this proposal does not clean up. Root must rerun its actual changed-metadata policy at adoption. No F405 source Base or implementation claim exists:
+
+```json
+{
+  "authority": "read-only existing status/ancestry, no new work or completion",
+  "Root_HEAD": "c6480e2657c1166a3601a82ff5e4231ae691c2d2",
+  "features": {
+    "F-X329": {
+      "Root_state": {
+        "base": "87e1958ceb446de6f6a15864405f176817077d03",
+        "branch": "work/f-x329-claude",
+        "handoff": "consumed",
+        "head": "049434cbf8c5e0c93c1db85924eec8093e5ee4a5",
+        "integration_commit": "615790ca",
+        "notes": [
+          "2026-11-13 registered under Q-S961-INT-39"
+        ],
+        "owner": "claude",
+        "size": "M",
+        "state": "completed",
+        "title": "Give template range copies their own header pictures and references",
+        "worktree": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x329-claude"
+      },
+      "BACKLOG_done": true,
+      "CURRENT_done": true,
+      "plan_status": "approved",
+      "ancestry": {
+        "integration": {
+          "commit": "615790caa7686479ee9f1e3c3be48e424b553eec",
+          "ancestor_exit": 0
+        },
+        "LOCAL": {
+          "commit": "9eeeec646bc350e1f0ca80a1b05f11d2efcd6f80",
+          "ancestor_exit": 0
+        }
+      }
+    },
+    "F-X331": {
+      "Root_state": {
+        "base": "aee9805920781706ad4b2cf860160edac21dfdab",
+        "branch": "work/f-x331-codex",
+        "handoff": "consumed",
+        "head": "eb8061e1aa289fb0d5f3e1cd7179f37e71714233",
+        "integration_commit": "71b2cb7d",
+        "notes": [
+          "2026-11-13 registered under Q-S961-INT-41"
+        ],
+        "owner": null,
+        "size": "S",
+        "state": "completed",
+        "title": "Keep references from outside a template range resolving to its repeated bookmarks",
+        "wave": 18,
+        "worktree": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x331-codex"
+      },
+      "BACKLOG_done": true,
+      "CURRENT_done": true,
+      "plan_status": "approved",
+      "ancestry": {
+        "integration": {
+          "commit": "71b2cb7d",
+          "ancestor_exit": 0
+        },
+        "LOCAL": {
+          "commit": "891151dac2a92dbace0c6641192fa4652d2ef3f8",
+          "ancestor_exit": 0
+        }
+      }
+    },
+    "F-X372": {
+      "Root_state": {
+        "base": "c0f1db58c31ad478c2d190c508b717ea077cb584",
+        "branch": "work/f-x372-codex",
+        "handoff": "consumed",
+        "head": "b1515833ca966adb31a57d2539a62a99732459c8",
+        "integration_commit": "9b95019952002e5186a81976b1edab067ab1a0aa",
+        "owner": null,
+        "size": "S",
+        "state": "completed",
+        "title": "Align template callback aggregate expectations with original owners",
+        "worktree": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x372-codex"
+      },
+      "BACKLOG_done": true,
+      "CURRENT_done": true,
+      "plan_status": "approved",
+      "ancestry": {
+        "integration": {
+          "commit": "9b95019952002e5186a81976b1edab067ab1a0aa",
+          "ancestor_exit": 0
+        },
+        "LOCAL": {
+          "commit": "ebaa730eedd0889d8b811a869187d3f61e70659c",
+          "ancestor_exit": 0
+        }
+      }
+    }
+  },
+  "F-X405_current": {
+    "owner": null,
+    "size": "M",
+    "state": "draft",
+    "title": "Preserve current Body ownership through empty nested template results"
+  }
+}
+```
+
+### Preapproval primary-source and authority snapshot
+
+These read identities distinguish the actual reviewed source/API facts from proposed callables. Root must recheck actual post-F378 boundary applicability before applying metadata or starting F405.
+
+```json
+{
+  "authority": "preapproval read-only snapshot, not self-authorizing state",
+  "Root_HEAD": "c6480e2657c1166a3601a82ff5e4231ae691c2d2",
+  "files": {
+    "crates/rdocx-oxml/src/document.rs": {
+      "bytes": 1543162,
+      "sha256": "05b310c80bf75078136dcf463375ef958cba03d878821a8ab7e44a5470e4440c"
+    },
+    "crates/rdocx-oxml/src/text.rs": {
+      "bytes": 2304347,
+      "sha256": "558c79bbf65cfecd54078bdc00c4ded850126a9eece325d6ce47264c28c3fb51"
+    },
+    "crates/rdocx-oxml/src/drawing.rs": {
+      "bytes": 165318,
+      "sha256": "acc5a69b643925ac82e72a179b013fcd9a34e5298860cf7330b321445050c53d"
+    },
+    "crates/rdocx-oxml/src/revision.rs": {
+      "bytes": 203887,
+      "sha256": "17d0f08ca3f78a9acd36ea323c24b589f4e61df9353f655e0ed3008f6b87b543"
+    },
+    "crates/rdocx-oxml/src/content_control.rs": {
+      "bytes": 216878,
+      "sha256": "0b03fa178123a06f1a7c65acaec802056336c27f873617edf48506655f011b85"
+    },
+    "crates/rdocx-oxml/src/table.rs": {
+      "bytes": 295619,
+      "sha256": "30d040dd74bec49bdc97c790e1cf4a38c35aa6bf3909236c4b7d1a5c505d6ef7"
+    },
+    "crates/rdocx-oxml/src/comments.rs": {
+      "bytes": 59802,
+      "sha256": "941249062a1ea55bda1b8be358122ceb94cecfc78b17ee6317533254c9ad60d4"
+    },
+    "crates/rdocx-oxml/src/footnotes.rs": {
+      "bytes": 28105,
+      "sha256": "097ff0800ba28f91a06f8edfae20e803a6b2bf0f091c553605982d20c26b1100"
+    },
+    "crates/rdocx-oxml/src/header_footer.rs": {
+      "bytes": 81453,
+      "sha256": "69bfb0cc32ee3a659dfe5f1b88b2c709294290a5abcdbe3e5c93599ecb3b72c0"
+    },
+    "crates/rdocx-oxml/src/placeholder.rs": {
+      "bytes": 309433,
+      "sha256": "4156eb334a405163e44b96564627599bc2948a913396c7abb4465808197e51d1"
+    },
+    "crates/rdocx-oxml/src/glossary.rs": {
+      "bytes": 118264,
+      "sha256": "75e1627df37b7e8a5d7adc490b67be154d4ebec9b57c5c1363713761683dee88"
+    },
+    "crates/rdocx-oxml/src/properties.rs": {
+      "bytes": 78985,
+      "sha256": "6a6830c098f8e8ceb4521dfaba605c98610abe4f616ba357789f2debb4f47dc1"
+    },
+    "crates/rdocx-oxml/src/paragraph_properties.rs": {
+      "bytes": 267539,
+      "sha256": "f5684a8509c93b7ef1d41b86778cc2776dc719fd13e309d5cce1cb2f1805b738"
+    },
+    "crates/rdocx-oxml/src/run_properties.rs": {
+      "bytes": 216233,
+      "sha256": "3784fa75d8bf66aee32ff74e0312c10e3fe5dc0d50a2e78aec60983c175a2637"
+    },
+    "crates/rdocx/src/document.rs": {
+      "bytes": 5131789,
+      "sha256": "24f25134078ff237da47a9a60c7c2a0a6cd836213bf5963074a0710f50daf28c"
+    },
+    "crates/rdocx/src/template.rs": {
+      "bytes": 294654,
+      "sha256": "8b5f105d4a4a8ed815089d9ecaed8b305705411d719f3cbc8b5ab9c1e10956fa"
+    },
+    "crates/rdocx/src/field.rs": {
+      "bytes": 1946792,
+      "sha256": "6ab4926016047f3851c32f2593be839d72ac46017e20f3237112a63073d05405"
+    },
+    "crates/rdocx/src/comparison.rs": {
+      "bytes": 2696003,
+      "sha256": "31c31b7401800e40278c8be80a4a65840cde048f600703f47a2676f0df46ecc4"
+    },
+    "crates/rdocx-layout/src/table.rs": {
+      "bytes": 114200,
+      "sha256": "5895a7acbc929ac4f2b84318a224928604875e0f791d260bfcf3b447f4f035a4"
+    },
+    "crates/rdocx/tests/integration_test.rs": {
+      "bytes": 2443749,
+      "sha256": "329c7af117dd34e998a830c20eae1b8f6de19f3acb134807cd960fcb70f3a826"
+    },
+    "crates/rdocx/tests/regression_test.rs": {
+      "bytes": 45413343,
+      "sha256": "58e3b0e7588c275da7e1bd623fdd6a9a8ae48ab50bfa455ab53393380d073bd0"
+    },
+    "rust-toolchain.toml": {
+      "bytes": 103,
+      "sha256": "c51c8084b6d455abcfbd2723cb3aaa55a2abfd8cba4a0deae629582d295c46c9"
+    },
+    "crates/rdocx-oxml/src/math.rs": {
+      "bytes": 174638,
+      "sha256": "3c9cac7941b05ee13468a24a7c73a15c332fa867969e3ec3d7b226c129966fe5"
+    },
+    "crates/rdocx-oxml/src/borders.rs": {
+      "bytes": 62765,
+      "sha256": "465106f21495849fece5fe3f289a4ff0bacd616ba93ff730070cbc0786dc0b88"
+    },
+    "crates/rdocx-oxml/src/ruby.rs": {
+      "bytes": 36043,
+      "sha256": "5b8e46db8906c8a40b99fbb4c4a759a56867ae43ffb5ba534ef820d4ad6a2e21"
+    },
+    ".claude/plans/F-X405-design.md": {
+      "bytes": 86863,
+      "sha256": "db57a9337c9116737780d519bf07bee81c9c94dbc9ac60fd4c32aecdb782dc7a"
+    },
+    ".claude/plans/F-X352-design.md": {
+      "bytes": 292159,
+      "sha256": "b64cf12b9714602fbbdd44e2288420b4872a3443b3573446d07d0d5edd24eb52"
+    },
+    ".claude/reviews/F-X405-contract-pass-1.md": {
+      "bytes": 9379,
+      "sha256": "d65a2bca186596af062965f8a779dce5a66a6182d575f13c48d8e3c231643d17"
+    },
+    ".claude/scratch/F-X352-q504-model-byte-slots-20261122/CONTRACT.md": {
+      "bytes": 19897,
+      "sha256": "1f561455429ed821cb34abcdfb654f3a45d2268e0647754abab617c9515df71b"
+    },
+    ".claude/scratch/F-X352-q504-model-leaf-math-slots-20261122/CONTRACT.md": {
+      "bytes": 22522,
+      "sha256": "7461857392d6f006317f8f267a841318c35d3bafab9358130b240a8d0c39ca0f"
+    },
+    ".claude/scratch/F-X352-q537-q538-model-root-routing-revision2-20261122/LEDGER.md": {
+      "bytes": 23827,
+      "sha256": "a409804b49d0b6f1fd243f7475ecd1cc6a7baf1c89eb6c1cd2eafe065c393ea6"
+    },
+    "crates/rdocx/src/run.rs": {
+      "bytes": 76165,
+      "sha256": "73d631cabd37b8a05b35aaafc7afe34da93f9cf0c0e47a2ad9c6d0843a319fd9"
+    },
+    "crates/rdocx-html/src/emitter.rs": {
+      "bytes": 29184,
+      "sha256": "192a41f85e63e3b6d40a906706db9209983dfc3710cfe5a5a03eadd04e89cc84"
+    },
+    "crates/rdocx-layout/src/engine.rs": {
+      "bytes": 1731410,
+      "sha256": "ddb00d85f5e3f9bba4545599ea896e60824bdebcb1211b699e363dc5f6cc8210"
+    },
+    "crates/oxml-opc/src/package.rs": {
+      "bytes": 270834,
+      "sha256": "ef62a59206f09973ff89dfce86666042122eaafe360811ee99153a62cee6df47"
+    },
+    ".claude/reviews/F-X405-contract-pass-2.md": {
+      "bytes": 7832,
+      "sha256": "01e5d52232d2096f3b73c33733872cbc4b467c7931c65618f6ffe4619b4723cd"
+    },
+    "CLAUDE.md": {
+      "bytes": 8699,
+      "sha256": "c2d984bafcc891cb0cd0170209152173202c783c622e9349141f056f4380f5ca"
+    },
+    ".claude/WORKFLOW.md": {
+      "bytes": 29009,
+      "sha256": "7f2f842efb930e4e8330bd2260ab8e1427c7a434a64dde887a6b16e2f5db98b8"
+    },
+    ".claude/commands/design.md": {
+      "bytes": 16978,
+      "sha256": "4200a5757cddf34660e649d3cf88c6e16f509324eed75745dfca30208becccd4"
+    },
+    "crates/rdocx-layout/src/lib.rs": {
+      "bytes": 30144,
+      "sha256": "fba9321e03583cbfd023a91fcf5573e0bd10638c72ad6c70bca5e51f43b8c47d"
+    },
+    "crates/rdocx-layout/src/input.rs": {
+      "bytes": 17895,
+      "sha256": "739317e6a6ff66a60d14d0f12314a80ebe46ff4fc1228add6835d82e5ebb346c"
+    },
+    "crates/rdocx-layout/Cargo.toml": {
+      "bytes": 787,
+      "sha256": "ef71e13977d0a07693acae3b764abfc7927fdb504a75a46b5e7ae68b4a68137a"
+    },
+    "crates/rdocx-html/src/lib.rs": {
+      "bytes": 112180,
+      "sha256": "6510432b7ae46ca59e94b605df6f95d7d7498febd04d79b4d208b077e94375ab"
+    },
+    "crates/rdocx-html/src/markdown.rs": {
+      "bytes": 77537,
+      "sha256": "2bf6331679feb229257edb612603acc2620ba8180137522c638593b3fc59042c"
+    },
+    "crates/rdocx-html/Cargo.toml": {
+      "bytes": 483,
+      "sha256": "889f24505358f1d9ac124a836ac17b86776c8b1837b64d9cab93f0f09d87761c"
+    },
+    ".claude/plans/F-X339-design.md": {
+      "bytes": 64785,
+      "sha256": "167c5d960b3f854f18c6af2e324fc8f035245e550b3f136e23735cd29e1715de"
+    },
+    ".claude/plans/F-X362-design.md": {
+      "bytes": 315331,
+      "sha256": "d3d18ac5f2ec62a040f368bbe6564fc2bd647c7a279cb8fa7e471ff79b017fbe"
+    },
+    ".claude/reviews/F-X405-contract-pass-3.md": {
+      "bytes": 14708,
+      "sha256": "95c77a2ff8afdcc1530c2978d29996a1aa3fcadbc9c3e3ef9898902144e941da"
+    },
+    "docs/hld/03-architecture.md": {
+      "bytes": 325995,
+      "sha256": "6c69d9e42c08e482afd327d9ca8b96570fcfbd52c3a7c205f1026f775b94ce21"
+    },
+    "docs/hld/04-opc-and-packaging.md": {
+      "bytes": 269614,
+      "sha256": "59502afcb88205b40d9d31a28a2f177ee6d71de5a1e1018be6cfd2bdd8a3d588"
+    },
+    "docs/hld/10-bindings-spec.md": {
+      "bytes": 438116,
+      "sha256": "e28c254d5cb29e7afc1f668978c0f9b051e11b738969bd002c04571c02e7ca5b"
+    },
+    "docs/hld/12-testing-strategy.md": {
+      "bytes": 478629,
+      "sha256": "360da70a3f3f609ac78965749ae911a07fc7557fc8ced2716558cbc7ef16f9a1"
+    },
+    "docs/hld/14-development-backlog.md": {
+      "bytes": 2057165,
+      "sha256": "c885004397373e7cfd6127aaf6628336fe2cbcd1e9f8db72059bb0c10a2caf98"
+    },
+    ".claude/scratch/F-X378-owned-HLD-currentRoot-adoption-20261129/ADOPTION.json": {
+      "bytes": 1972,
+      "sha256": "79f2aaf1025e81ab95514ffdba4e8cb133cf2a33c88dacee8a018dfdcbadc0eb"
+    },
+    ".claude/reviews/F-X405-contract-pass-4.md": {
+      "bytes": 10394,
+      "sha256": "033764e85277ef3b59e451939757f0a90f1624ca5108f0e17ec6b9791848ac91"
+    },
+    "docs/sprints/CURRENT_SPRINT.md": {
+      "bytes": 1676964,
+      "sha256": "2e62653edb05726e5d31908ebe797f3d4078438411b44ef8cca9287fb541b814"
+    },
+    "docs/sprints/BACKLOG.md": {
+      "bytes": 1430362,
+      "sha256": "bba212b4887550a52e5392b19a37423cdaa1e646ff089e21703cbc9bf00d9a5d"
+    },
+    "crates/oxml-layout/src/font.rs": {
+      "bytes": 379184,
+      "sha256": "890a7537a21c888e0943fa27eeddae800970af76eacd466cc9283d3e00a11470"
+    },
+    ".claude/skills/risk-routing.md": {
+      "bytes": 8123,
+      "sha256": "37e07da7e72a9c4f32195f290ffb12a2db7b11450e8229b4261fbe129b730f2e"
+    },
+    ".claude/scratch/S96.1-run.json": {
+      "bytes": 2867598,
+      "sha256": "e92e0b9a9a8b3d01247c5f087797246197e523cf26e21d5e95bc3933a6efd36d"
+    },
+    ".claude/plans/F-X329-design.md": {
+      "bytes": 48243,
+      "sha256": "2ffa7d601fe278c671956ae6f554951da05711ae3bd9e1fdc8daae4ce6e033f5"
+    },
+    ".claude/plans/F-X331-design.md": {
+      "bytes": 60721,
+      "sha256": "bc25030943d6b59a02b016d90f6ce2e4c058e9ab54e8381f8800fa455fb054b4"
+    },
+    ".claude/plans/F-X372-design.md": {
+      "bytes": 28953,
+      "sha256": "f54c68dacab639044a2969214d3a8e93dcb665855c4ea5ea9258330971f44468"
+    }
+  },
+  "review_records": {
+    ".claude/reviews/F-X405-contract-pass-1.md": {
+      "bytes": 9379,
+      "sha256": "d65a2bca186596af062965f8a779dce5a66a6182d575f13c48d8e3c231643d17"
+    },
+    ".claude/reviews/F-X405-contract-pass-2.md": {
+      "bytes": 7832,
+      "sha256": "01e5d52232d2096f3b73c33733872cbc4b467c7931c65618f6ffe4619b4723cd"
+    },
+    ".claude/reviews/F-X405-contract-pass-3.md": {
+      "bytes": 14708,
+      "sha256": "95c77a2ff8afdcc1530c2978d29996a1aa3fcadbc9c3e3ef9898902144e941da"
+    },
+    ".claude/reviews/F-X405-contract-pass-4.md": {
+      "bytes": 10394,
+      "sha256": "033764e85277ef3b59e451939757f0a90f1624ca5108f0e17ec6b9791848ac91"
+    },
+    ".claude/reviews/F-X405-contract-pass-5.md": {
+      "bytes": 7682,
+      "sha256": "4ccd815aebcdb82468fd58f83bea8c9222071bf20aa5d95613dc92ce999e54f1"
+    }
+  },
+  "reviewed_image6": {
+    "bytes": 272593,
+    "sha256": "04cddbeb877c227e26d685b6ca490fdcfc76a56233538d860f396a19b466cfb8"
+  },
+  "reviewed_manifest6": {
+    "bytes": 3398,
+    "sha256": "3289e8543f9e2d8f8a0b6c57c5fd628b7a44f23ac4f6ff6ef2cd19428a496b97"
+  },
+  "changed_from_reviewed_source_bindings8": [
+    "crates/rdocx/src/document.rs",
+    "crates/rdocx/src/template.rs",
+    "crates/rdocx/src/field.rs"
+  ],
+  "dependencies_observed": {
+    "authority": "read-only existing status/ancestry, no new work or completion",
+    "Root_HEAD": "c6480e2657c1166a3601a82ff5e4231ae691c2d2",
+    "features": {
+      "F-X329": {
+        "Root_state": {
+          "base": "87e1958ceb446de6f6a15864405f176817077d03",
+          "branch": "work/f-x329-claude",
+          "handoff": "consumed",
+          "head": "049434cbf8c5e0c93c1db85924eec8093e5ee4a5",
+          "integration_commit": "615790ca",
+          "notes": [
+            "2026-11-13 registered under Q-S961-INT-39"
+          ],
+          "owner": "claude",
+          "size": "M",
+          "state": "completed",
+          "title": "Give template range copies their own header pictures and references",
+          "worktree": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x329-claude"
+        },
+        "BACKLOG_done": true,
+        "CURRENT_done": true,
+        "plan_status": "approved",
+        "ancestry": {
+          "integration": {
+            "commit": "615790caa7686479ee9f1e3c3be48e424b553eec",
+            "ancestor_exit": 0
+          },
+          "LOCAL": {
+            "commit": "9eeeec646bc350e1f0ca80a1b05f11d2efcd6f80",
+            "ancestor_exit": 0
+          }
+        }
+      },
+      "F-X331": {
+        "Root_state": {
+          "base": "aee9805920781706ad4b2cf860160edac21dfdab",
+          "branch": "work/f-x331-codex",
+          "handoff": "consumed",
+          "head": "eb8061e1aa289fb0d5f3e1cd7179f37e71714233",
+          "integration_commit": "71b2cb7d",
+          "notes": [
+            "2026-11-13 registered under Q-S961-INT-41"
+          ],
+          "owner": null,
+          "size": "S",
+          "state": "completed",
+          "title": "Keep references from outside a template range resolving to its repeated bookmarks",
+          "wave": 18,
+          "worktree": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x331-codex"
+        },
+        "BACKLOG_done": true,
+        "CURRENT_done": true,
+        "plan_status": "approved",
+        "ancestry": {
+          "integration": {
+            "commit": "71b2cb7d",
+            "ancestor_exit": 0
+          },
+          "LOCAL": {
+            "commit": "891151dac2a92dbace0c6641192fa4652d2ef3f8",
+            "ancestor_exit": 0
+          }
+        }
+      },
+      "F-X372": {
+        "Root_state": {
+          "base": "c0f1db58c31ad478c2d190c508b717ea077cb584",
+          "branch": "work/f-x372-codex",
+          "handoff": "consumed",
+          "head": "b1515833ca966adb31a57d2539a62a99732459c8",
+          "integration_commit": "9b95019952002e5186a81976b1edab067ab1a0aa",
+          "owner": null,
+          "size": "S",
+          "state": "completed",
+          "title": "Align template callback aggregate expectations with original owners",
+          "worktree": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x372-codex"
+        },
+        "BACKLOG_done": true,
+        "CURRENT_done": true,
+        "plan_status": "approved",
+        "ancestry": {
+          "integration": {
+            "commit": "9b95019952002e5186a81976b1edab067ab1a0aa",
+            "ancestor_exit": 0
+          },
+          "LOCAL": {
+            "commit": "ebaa730eedd0889d8b811a869187d3f61e70659c",
+            "ancestor_exit": 0
+          }
+        }
+      }
+    },
+    "F-X405_current": {
+      "owner": null,
+      "size": "M",
+      "state": "draft",
+      "title": "Preserve current Body ownership through empty nested template results"
+    }
+  },
+  "Root_boundary": "Root must recheck exact actual code/caller applicability and status-policy inputs after the separate F378 integration clean boundary before adoption. No F405 claim/Base or source ancestry is manufactured."
+}
+```
+
+### Current Source identity rebind during Root integration
+
+This normal author comparison binds the actual current F378-staged bytes separately from the reviewed source epoch. The selected production function regions listed are byte-exact, while the added validator call is explicitly test-only and follows the existing same-parent fixture migration. This is not a new independent review, clean integration claim or implementation success. Root must recheck after its clean boundary.
+
+```json
+{
+  "authority": "normal author current-source applicability rebind, not an independent implementation review",
+  "reviewed_Root_commit": "c6480e2657c1166a3601a82ff5e4231ae691c2d2",
+  "current_Root_HEAD": "c6480e2657c1166a3601a82ff5e4231ae691c2d2",
+  "files": {
+    "crates/rdocx/src/document.rs": {
+      "before_sha256": "4b9b30ee7cbdcf93f44ba8106b52a1b0fedfcdaaf3b99d03e0931822e7120322",
+      "current_sha256": "24f25134078ff237da47a9a60c7c2a0a6cd836213bf5963074a0710f50daf28c",
+      "selected_function_regions": {
+        "validate_model_resource_limits": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "prepare_current_field_models": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "staged_current_output": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "prepare_staged_package_in": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "layout_for_options": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "build_layout_input": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "cached_layout": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "cached_deterministic_layout": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        }
+      }
+    },
+    "crates/rdocx/src/field.rs": {
+      "before_sha256": "18dbb9201e2f4c4edaa155dee64a9a32cc3db5d4a94a697e8a493011548f5491",
+      "current_sha256": "6ab4926016047f3851c32f2593be839d72ac46017e20f3237112a63073d05405",
+      "selected_function_regions": {
+        "field_story_parts": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "preflight_current_field": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "prepared_current_field": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "apply_updates_to_field": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        },
+        "evaluate_fields_with_policy": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        }
+      }
+    },
+    "crates/rdocx/src/template.rs": {
+      "before_sha256": "04d99262701706c250c4106c9fe7aab27f86d90fb5aa2c7ac9b272245b52d36a",
+      "current_sha256": "8b5f105d4a4a8ed815089d9ecaed8b305705411d719f3cbc8b5ab9c1e10956fa",
+      "selected_function_regions": {
+        "render_grammar": {
+          "found_before": true,
+          "found_after": true,
+          "exact_region_equal": true
+        }
+      }
+    }
+  },
+  "new_selected_call": "template.rs6102 is under explicit cfg(test) f378_publish_repeated_selected_story_fixture, not an additional shipping preflight edge",
+  "requirement": "actual Root clean-boundary recheck before adoption, unchanged design-only status",
+  "integration_state": "Current source bytes observed during Root-owned F378 canonical staging, HEAD still records its pre-integration metadata commit. This is not an integrated-F378 ancestry claim. Root clean boundary/recheck remains mandatory.",
+  "new_test_helper_migration": "When implementing F405, the newly present cfg(test) f378_publish_repeated_selected_story_fixture uses the already selected independent validator-owned state and consuming numeric-parent template-constructor pattern, without a new API, mechanism or Source permission."
+}
+```
+
+### Remaining implementation, LOCAL and final inventory
+
+Every implementation/test/current LOCAL/final checkbox remains unticked. No historical test result is promoted by approval. Root may mark only design status under actual policy. The following are still work to perform:
+
+- [ ] Rebind actual worker Base/source/config/callers and acknowledge the adopted canonical contract/instructions before claim/start and source edits.
+- [ ] Freeze actual OLD test-only inputs/config/diffs and independently qualify real parser/setup/semantic first frontiers on genuine current public/helper routes.
+- [ ] Implement current Body field, every real construction/pattern/Clone/Eq/frame/cache/swap/rollback, root capture/merge/source scope and wrapper content publication without lost metadata.
+- [ ] Implement generated geometry/retained contribution/zero/gap paths with actual import/replay/splice/copy/registration/errors unchanged.
+- [ ] Implement15-file lower acquisition/parser/writer/context/Math work, separate Body channel, every public contextual surface and actual map/foreign/consumed receipt path.
+- [ ] Implement actual Native validator/template/Scoped/glossary/Field/REF/TOC/generated tables/layout/staging/save/reopen roots and their real creator/acceptor lifetimes.
+- [ ] Implement whole HTML/Markdown conversion acceptance and detached public Table root, inherited measurement/provenance/nested/trial forwarding, all exact compatibility/docs and work observations.
+- [ ] Pass every A1-A12/T1-T12/current LOCAL conjunct, all21 selectors/four configs and affected existing layout/HTML controls with exact artifacts/catalogues/individual actual rows.
+- [ ] Qualify default versus mechanical refusal separately, preserve old escaping causes and partial effects, and run independently reviewed isolated sensitivities with exact restored affected GREEN.
+- [ ] Complete scoped/strict/static/HLD checks, full different independent implementation microscope and actual integration/source ancestry/provider checkpoint under workflow.
+- [ ] Earn original F352 A1-A9 and future F339 A6 composed LOCAL, F338 actual checked textbox A3 and F362 actual provider/terminal obligations at their own real boundaries.
+- [ ] Pass final integrated installed/native/Python/WASM/API/Word/schema/hash49/resource/RSS/SemVer/F321/full/release-facing union before final completion/delivery.
+
+All earlier pending final riders and known unrelated debt remain named above, including the original Q865/F355 attribution. No existing direct Source/raw/schema/owner/refusal restriction is removed. No new Source/public quota/TLS/allowance/refund/generated-input credit is created.
+
+
+## Q-S961-INT-1360, F-X405 prepared plan trailing blank line
+
+The prepared complete approval candidate passes prose and adapter checks but git diff check finds one new blank line at EOF. Root adopts removal of only trailing blank lines, preserving one final newline and every contract byte before that suffix. The canonical plan retains its complete independently reviewed mechanism and design-only approval. No source, acceptance or runtime claim changes. The existing S96.1 F-X405 story owns this formatting finding.

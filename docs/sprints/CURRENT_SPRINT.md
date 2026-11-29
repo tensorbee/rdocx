@@ -8869,3 +8869,28 @@ The normal squash integration reports a Python test append conflict and auto-mer
 ## Q-S961-INT-1357, F-X387 simple Field control residual partition
 
 Q1350 source closure finds that the lower residual interpreter has no fldSimple/sdt owned route, so a direct control inside a simple Field is one opaque legacy fact including its content. Four payload-site indexes alone cannot safely partition the mandatory simple-field literals. Root adopts an explicitly source-qualified alternate typed-control decomposition with strict remainder and full opaque contexts, used only with the actual supported display/source proof. Preserve the legacy view for unsupported or unproved input, every nonpayload fact and current error priority. Retain the existing lower interpretation rather than guessing sites from residual strings or discarding a whole opaque fact. Any necessary additional bounded interpretation must disclose its real traversal, namespace, allocation and timing costs, without a hidden whole-story scan or new Source authority. Concrete parser/node ownership and both consumer joins require different independent contract review before code. The existing S96.1 F-X387 story owns this source finding.
+
+
+## Q-S961-INT-1358, F-X380 reuse the integrated dependency map carrier
+
+Current F378 source at field.rs:5992 already supplies FragmentDependencyMaps with style, abstract-numbering and numbering maps, and document.rs:54281 has the substantive seeded allocator. Root adopts reuse of this concrete carrier and helper instead of the older F380 proposed FragmentNumberingImport result. Preserve existing callers, physical allocation order, Q124 literal prefixes and all original identity checks. The complete current-provider amendment and a different independent contract assessment are required before code. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1359, F-X380 completed prefix transport and suffix scheduling
+
+Actual integrated F378 completes selected H/F publication at field.rs:8123 to8325 using original-key edits from final_fragment_owner_edits at8737. The approved F380 contract requires complete successful P before new S and original-key simultaneous mapping on the actual current owner. Root adopts an operation-local retained P transport handoff with actual source owner, chosen destination and parent association, current Source and checked original-coordinate edit receipt. Finish old P unchanged before S discovery or failures, preserve completed maps and owners, and translate only genuinely new S-required slots into current coordinates. Do not cascade current generated identifiers, rerun the P allocator or restore a whole original owner over P edits. Reuse checked fresh-copy and narrow repoint machinery where an old reused owner must diverge. Exact fields, lifetimes, error order, budgets and discriminating controls require an independently assessed complete amendment before code. Preserve the approved actual installed SAME-INPUT Python LOCAL gate before F374 dependency unblocking. The existing S96.1 F-X380 story owns this finding.
+
+
+## F-X405 complete contract approval checkpoint
+
+Root adopts the complete self-contained current Body and shared metadata contract after independent full contract pass4 and changed-material pass5 close every design finding at zero defects, smells and nitpicks. Actual post-F378 applicability confirms the selected source regions, completed F329/F331/F372 prerequisites and six ancestor edges. The plan is approved for its complete material API, numeric owner, caller, forest, creator and finalizer contract. Design approval provides no implementation, test, LOCAL provider completion or final acceptance credit. All source work, actual controls, HLD impact, independent implementation microscope and named final riders remain required. Claim and source leases remain separate.
+
+
+## Q-S961-INT-1360, F-X405 prepared plan trailing blank line
+
+The prepared complete approval candidate passes prose and adapter checks but git diff check finds one new blank line at EOF. Root adopts removal of only trailing blank lines, preserving one final newline and every contract byte before that suffix. The canonical plan retains its complete independently reviewed mechanism and design-only approval. No source, acceptance or runtime claim changes. The existing S96.1 F-X405 story owns this formatting finding.
+
+
+## Q-S961-INT-1361, F-X387 metadata projection ownership chain
+
+Independent material contract pass1 D1 finds that proposed field_source_metadata receives an immutable optional FieldMetadataProjection while its two mandated source_child_observed calls require mutable recording. The same proposal ambiguously makes the projection own XML while source_without helpers also return owned String under a no-full-text-clone requirement. Root adopts one concrete coherent sparse-sidecar or owned-result ownership chain, with explicit mutable access, returned XML transfer, child call sites and copy-out. Preserve actual-source custody, strict residual remainder, complete dual consumer policy, G/P/error/work semantics and all controls. No code may implement this affected mechanism until a different independent assessment closes the amendment. The existing S96.1 F-X387 story owns this finding.
