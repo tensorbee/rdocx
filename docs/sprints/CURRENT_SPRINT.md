@@ -124,7 +124,7 @@
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | in-progress | codex |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M | done | - |
-| F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
+| F-X387 | Track supported run formatting changes within protected owners | L | in-progress | codex |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M | done | |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | done | - |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | in-progress | codex |
