@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X339
+**Depends on**: F-X339, F-X405
 **Test gate**: regression
 
 Normal design by Codex INT. No per-story custody HANDOVER exists. Read the completed F339 contract pass1 and current F339 revision2 draft as retained evidence. The private draft phase made no source, prototype, Cargo, target or canonical status write. The INT now adopts this canonical draft, without approval. This is an incomplete design contract, with concrete acceptance and a named unresolved replay boundary. A different actual agent must independently review it.
@@ -1594,3 +1594,22 @@ The observed readiness loop F352→F339→F333→F353→F362→F352 Body cannot 
 
 
 INT bounded adoption, 2026-11-29: adopt the preceding C/S1/S2 and ordinary outcome amendment after independent affected contract pass1 SHA1aceeefac87d07cbc2e266956e4c834138f3e429b509c13dfb852c906f1498bc reached zero defects, smells and nitpicks. C retains its actual earlier atomic correspondence refusal. S1/S2/root/Body metadata remain positive requirements. This is bounded design closure only. The sole plan remains draft and the semantic dependency loop still requires explicit component causality and executable LOCAL-gate reconciliation. No source grant, completed prefix, formal readiness or final acceptance follows.
+
+
+## Adopted current provider ownership, 2026-11-29
+
+Root adopts causal separation647d763c after independent bounded reviewff1df5c4. F405 owns the current generated-body/Body-metadata component with its complete genuine LOCAL. F352 remains the full composed story after F339 and F405. Every original A1-A9 and all A6 LOCAL remain required. Earlier F352 ownership language for the shared current Body/Q460/Q492/Q493/Q497/Q504 and Q517/Q520 foundation now identifies the F405 provider contract, not an implemented API or completed F352 prefix. Existing signature, compatibility, namespace, parser-fidelity, work/error, storage/copy/guard and actual qualification duties transfer without deletion. The sole plan remains draft.
+
+| Original F352 obligation | F405 complete current-component LOCAL | Mandatory later composed LOCAL owner |
+|---|---|---|
+| A1 minimal groups first-empty/later-b1 and reverse | Real current OLD failure, then actual b1/count1, no markers and save/reopen | Whole F352 after F339 retains original minimal fixture applicability and outcome. F338's actual qualified textbox A3 is independently re-earned on its own caller |
+| A2 zero outer/all-inner/empty-between,0/1/3, empty scalar | Exact actual count/order and formatter distinction, no dummy content | Whole F352 with future composition. Any new F339-context interaction is F339/F352 LOCAL, never final-only |
+| A3 retained outer scalar/plain/opaque/section/reference and Q460 | Current outer3 control, C refusal, S1/S2/root/Body positive ownership and all shared metadata/namespace/source controls | Whole F352 repeats affected composition and keeps real late companion payloads. New F339 context behavior does not retroactively replace core owner proof |
+| A4 versioned/legacy/formatter/loop-only, body/row/cell and admitted discovery | Actual current direct-zero versus nested placement and old malformed cross-owner controls. Do not assume text-box coordinate repair is shipping | F338 owns its introduced checked textbox caller's nested-empty/legacy/formatter completion. F339/F352 retain actual newly introduced related/companion composition LOCAL |
+| A5 formatter payload/path/location/order/count and atomic failure | Exact current callbacks, no callback for zero iteration, one for present-empty scalar, no dry-run | F338 caller context and F339 late note/context callbacks remain their LOCAL, plus whole F352 A5 |
+| A6 actual approved F339 notes/endnotes/late contexts/retained originals | Preserve actual current copy/import effects, do not invent future policy or count | Entire original F352 A6 stays mandatory LOCAL under whole F352 after actual F339. F339's own drain/context gate also remains LOCAL |
+| A7 malformed markers/types/keys/body/source | Named current first errors and actual unchanged package/model/held state, no Err-as-empty | F339/F352 actual new-context errors and immediate-input atomicity remain LOCAL |
+| A8 scoped/unscoped, generated/raw/foreign/sticky Field Source, accounting | All existing source/copy/work/sticky/registration/publication rules at real reached operations, zero as well as nonempty/retained-gap outcomes. No allowance increase, credit/refund/renewal | F353/F339 own future producer/context semantics and their LOCAL composition. Whole F352 keeps A8 on the introduced union |
+| A9 fresh/retry/reopen and approved unrelated vectors | Actual repeated independent render/retry, no leaked flag/context and positive metadata reopen | Whole F352 preserves affected composition. Existing final Python/Word/schema/three-host/hash/resource riders stay where originally final, not a substitute for LOCAL |
+
+No original LOCAL is moved to final. Actual provider closure, approval, implementation and integrated completion precede dependent use. All whole-F352 future-composition and final gates remain due.

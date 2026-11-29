@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 429 | 345 | 53 | 27 |
-| **Total** | 760 | 627 | 53 | 76 |
+| X, Cross-cutting | 430 | 345 | 53 | 28 |
+| **Total** | 761 | 627 | 53 | 77 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1005,6 +1005,8 @@ HLD14 contract before adopting contributor changes.
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S96.1 | S | in-progress |
 
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | S96.1 | M | pending |
+
+| F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

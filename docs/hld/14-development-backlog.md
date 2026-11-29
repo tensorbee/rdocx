@@ -9803,7 +9803,7 @@ Word Markdown conversion writes a line break inside a heading or a table cell as
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X339
+**Depends on**: F-X339, F-X405
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
@@ -9993,7 +9993,7 @@ Validate all original edit ranges, ordering and overlaps before filtering exact 
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X331, F-X363, F-X393
+**Depends on**: F-X331, F-X363, F-X393, F-X405
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md bounded Source publication and authority, 10-bindings-spec.md checked template owners, source coordinates, original formatter locations and staged publication.
 
@@ -17012,3 +17012,18 @@ INT adopts only the pending before_notes expectation correction: retain normal1 
 Q-S961-INT-1306 requires the ordinary renderer to handle a selected native moved paragraph and its positively paired range endpoint without treating that endpoint as an unrelated adjacent paragraph. Preserve actual paragraph-shell identity, retained neighbors and namespace context. Explicitly qualify complete removal versus justified merging, selected/unselected endpoint pairing and completed marker retirement. Unknown, mismatched, crossing, opaque, table and observed-leaf/publication cases retain their actual owned policy and error order. A blanket nonparagraph skip or deletion of the existing adjacency guard is not the repair.
 
 The genuine Word donor and an independently literal no-note counterpart provide distinct controls, with mirrored MoveTo/Reject observations required. Full note retirement remains under F391 and F392 contracts. A successful main-render boundary must not be relabeled as complete donor resolution or comparison-producer safety. Existing public APIs, incoming documents and actual partial-selection behavior remain preserved, with focused regression, meaningful sensitivity, independent microscope and final native/installed/schema/hash/full acceptance. No new public API is selected.
+
+
+### F-X405, Preserve current Body ownership through empty nested template results
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X329, F-X331, F-X372
+**Test gate**: regression
+**Spec reference**: 03-architecture.md current physical owner and staged Source lifetime, 04-opc-and-packaging.md preserved Body metadata and namespace ownership, 10-bindings-spec.md template empty-result/callback/error contracts, 12-testing-strategy.md genuine current LOCAL and composed qualification.
+
+Q-S961-INT-1308 assigns the current generated-empty and retained-payload boundary plus its shared Body metadata foundation to one complete provider. The existing nonempty general extractors keep their contract. The template-local outcome distinguishes actual nonempty content, genuinely witnessed zero and qualified retained no-element payload after the real importer/replay/splice, retaining all incurred work, identities and errors. C retains its actual earlier correspondence refusal, while S1/S2 and root/Body metadata are positive owner requirements. No caught error, missing owner, filtered section or flattened text becomes empty success.
+
+The provider inherits Q460/Q492/Q493/Q497/Q504 and Q517/Q520 current storage/read/clone/equality/write/context/Native guard/census/source-work obligations and their explicit public storage compatibility cost. Exact current signatures, existing-file migration inventory, available operations and full executable LOCAL require normal independent design closure before claim. No new public Source operation or allowance is selected by registration. Private prototype results are not shipping provider evidence.
+
+F362 consumes the actual completed F405 Body operand. Whole F352 retains F339 plus F405 and all original A1-A9, including every A6 composed LOCAL. Carried F338 requires the actual integrated core capability and true adoption into its original checked textbox caller, preserving claim history and every remaining acceptance. This sequencing avoids a semantic readiness loop without partial whole-F352 completion or a moved final-only gate. Focused current component and later consumer composition, scoped review, independent microscope and final native/installed/schema/hash/resource/full evidence remain required.

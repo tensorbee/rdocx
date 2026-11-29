@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X331, F-X363, F-X393
+**Depends on**: F-X331, F-X363, F-X393, F-X405
 **Test gate**: regression
 
 This canonical plan remains draft. The current read-context amendment below governs new public API proposals and supersedes historical Native-only/no-lower-API claims. All earlier composed evidence remains historical at its named source, not current shipping qualification.
@@ -1941,3 +1941,8 @@ Literal-empty discovery still constructs and traverses its actual mapped walker 
 INT fully read Body read-output contract925a8b4f and independent pass1 with zero defects, smells and nitpicks. Adopt its zero-new-carrier route for this header semantic use. The natural Body capture producer creates an internal metadata record. Current CT_Body stores that record and the substantive root merger reads it directly to generate the Body opening. It is not a literal retained XML transcript and needs no invented raw map, returned-read slot or enrollment in frozen Word inputs. Keep existing ReturnedWordRead, WordBlockSourceMaps, Q496 preparation and actual raw registration signatures and inputs unchanged. Adding metadata to frozen membership would change source eligibility and is not selected.
 
 Current replacement, deletion, redundant presence, malformed records and equal but separately owned clone storage still reach current semantic interpretation with their actual errors and frame policy. Preserve held original record and installation facts. Real capture, allocation, clone, parser and namespace work still require their actual accounting. This resolves the earlier read-transport design question for this narrow header route. Genuine Body field, initializer, Clone, equality, natural Start/Empty capture and explicit builder migration remain required, with F352 Q493/Q504 and Native qualification still blocking source integration. No SourceReady, funding, provider or formal completion follows.
+
+
+## Adopted current Body provider readiness, 2026-11-29
+
+Root adopts the separately registered F405 current Body provider after independent bounded component reviewff1df5c4. Keep F331/F363/F393 and require actual completed/integrated F405 for the current Body operand formerly referred to as the F352 shared foundation. This changes sequencing ownership, not the selected Body/currentness/clone/accounting contract. No absent field or private candidate becomes callable. Full F405 design and genuine LOCAL must qualify before migration. F362 still owes its own terminal/Source/work/caller and all final gates. Whole F352 keeps F339 and every original LOCAL. This plan remains draft.

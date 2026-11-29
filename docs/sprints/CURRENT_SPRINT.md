@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 121 registered stories comprise 49 S, 49 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 122 registered stories comprise 49 S, 50 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -142,6 +142,7 @@
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | pending | - |
+| F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
 
 ## Sequencing note
 
@@ -8632,3 +8633,10 @@ INT adopts a distinct bounded renderer design with the unchanged donor and a lit
 ## Q-S961-INT-1307, F-X387 actual test module placement
 
 The first OLD build exits0 but reports seven cannot-test-inner-items and seven unused-function warnings. All seven new functions were inside the existing final root test, because the file closing brace was mistaken for the earlier comparison::tests module close. No catalogue or body ran, and no semantic RED/GREEN exists. Register this setup finding under existing F-X387 and adopt relocation of the exact function block into the actual existing test module, preserving all fixtures, predicates, Q1305 checks and production bytes. Preserve failed placement, build diagnostics and copied artifact. Independent affected placement review and actual positive discovery precede renewed execution. Static preflight reports remain historical and are not rewritten.
+
+
+## Q-S961-INT-1308, current empty Body provider ownership
+
+INT adopts the new component/dependency proposal647d763c after actual independent bounded ownership reviewff1df5c4 reached zero defects, smells and nitpicks. Register F-X405, M, regression, with already-completed F329/F331/F372 prerequisites. It owns the current generated-empty/retained-payload boundary and shared Body metadata foundation, including all actual Q460/Q492/Q493/Q497/Q504 work and compatibility costs. Its complete own LOCAL gate, actual source/API closure and independent full design approval are required before claim or provider completion. No design-only field, partial F352 prefix or old private pass qualifies it.
+
+F362 keeps F331/F363/F393 and takes the actual completed F405 Body operand. Whole F352 keeps F339 and adds F405, retaining every original A1-A9, including all A6 and future-composition LOCAL. Carried F338 retains its original claim Base/history and formal providers, while its discovered nested-empty A3 requirement follows the actual integrated F405 core capability plus real source adoption/caller qualification. This removes the semantic sequencing loop without waiving a LOCAL or moving it to final. F338 remains blocked until the provider and its remaining work genuinely qualify. Capacity becomes122 stories. No source, API approval, status completion, baseline, ledger, push or tag is supplied.
