@@ -261,3 +261,28 @@ Root finds the generated backlog summary still reports761 features and627 done a
 ## Actual provider-ready preparation, 2026-11-29
 
 F391 now has its explicit genuine LOCAL completion at e021e908, preserving integrated source e452d879 and consumption095db14f. F404 exact Source9 integrates at68431352 and its approved renderer-only LOCAL is recorded completed after reviewed-state policy256/2 skipped and completed-state policy256/2 skipped in117.906 seconds. Root has checked all four source/checkpoint ancestors. Historical readiness paragraphs retain their original authoring context. Both formal execution cells are now done. F406 is still approved and unclaimed, with no tests or product implementation. The actual claim must bind its fresh Base and caller/configuration inventory. Renderer completion supplies no whole-donor A2 or F392 producer result. All original LOCAL, independent destination, sensitivity, review and final obligations remain.
+
+
+## Q-S961-INT-1377, F-X406 private donor prerequisites must precede either action
+
+Independent initial test-source pass1 D1 finds that the private case checks public revision count8 without exact story/kind/id membership and omits read/list receiver and paragraph immutability plus pending save/reopen/list prerequisites. It also fully checks the Reject comparand only after the first action. Root adopts complete privacy-safe independent public membership, read/list/pending lifecycle and both full literal comparand qualifications before either resolver branch. Preserve raw3 hashes, Native2/1 identities, empty public versus full raw text and every later graph/count/second-comparison obligation. Setup failures remain distinct from semantic RED. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1378, F-X406 publication roots need distinct exact payload mapping
+
+Independent initial test-source pass1 D2 finds that returned publication handles are checked only for run opening and closing bytes. Duplicate or swapped marker/text ranges can pass despite correct package output. Root adopts distinct ordered in-bounds ranges selecting their corresponding actual qualified marker and text runs, exact controlled content and preserved properties, derived independently from original selected roots and retained payload facts. Preserve retirement and full note graph assertions, without copying expected spans from the mapper under test. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1379, F-X406 atomicity snapshots must include typed notes
+
+Independent initial test-source pass1 D3 finds that failure and held snapshots cover package/main/styles/numbering but omit actual typed footnote ownership, content and public note views. A typed note mutation with unchanged package bytes can pass. Root adopts a complete immediate-input snapshot of actual typed notes and applicable public paragraph/note views plus existing held Arc/source associations, retaining every previous model/package check. Compare private snapshots through boolean-only assertions without disclosing their values or deriving expected state after failure. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1380, F-X406 unsafe note tests must respect each action and owner
+
+Independent unsafe-owner oracle pass1 D1 confirms that exclusions introduced only in source note1 do not invalidate the unchanged main paragraph pair or the healthy closed insertion note2. Current OLD terminal failure without the new extractor is distinct from a legitimate fixed Reject that removes note2 and retains note1. Root adopts directed per-owner/action expectations, symmetric removed-owner negatives and exact retained payload graphs. Keep main untracked-run grammar decline as a separate case. Place the retained plain run after pPr and qualify its legal prepared shape rather than testing accidental schema order. Do not force a blanket whole-input refusal or infer fixed success before actual qualification. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1381, F-X406 referenced special owner keeps its early refusal
+
+Independent unsafe-owner oracle pass1 D2 confirms that a qualified reference to separator owner1 triggers the existing exact special-owner validation error before ordinary discovery or main rendering for both actions. The authored Accept count6 and Reject terminal-error expectations cannot describe that public route. Root adopts the exact early refusal and immediate-input preservation for both actions, plus a separate unreferenced special-owner preservation partner with independently fixed census, counts and raw bytes. Do not move special validation later, treat setup failure as semantic RED or grant ordinary movement proof to special notes. The existing S96.1 F-X406 story owns this finding.
