@@ -1084,3 +1084,13 @@ The fresh aggregate actual run visits all24 rows and passes22. The new S-SOME ch
 ## Q-S961-INT-1419, external descendant graph needs exact failure disposition
 
 The same aggregate run stops E-EXTERNAL at SEMANTIC_GENERAL_EXTERNAL_GRAPH in its descendant subcase. Preserve its actual assertion and held output, then independently determine whether the fixture expectation or product graph is wrong. All unvisited stages stay pending. Do not weaken an expected graph from observed output alone. Both findings remain owned by the existing S96.1 F-X380 implementation.
+
+
+## Q-S961-INT-1421, focused installed collection needs its declared test dependency
+
+Actual isolated wheel build, exact offline installation and imported wheel member checks pass. Focused collection exits4 because the existing test module imports docx before collecting the selected function. No test body runs and this is not product RED. Root adopts inspecting declared test dependency pins and preparing the minimal cached offline tooling dependency plus an owned pytest cache path. Preserve the exact wheel, extension, source and failed collection receipts. A separate actual successful positive collection must precede its body, and no source or expectation may change under this tooling disposition.
+
+
+## Q-S961-INT-1425, installed reader stops before the first General operation
+
+The fresh focused installed body exits1 at its first G-H/default host Document.from_bytes call, reporting story relationship rIdSame is not an external hyperlink. Artifact checks pass, but no donor read, public insert, strict graph or later row is reached. Preserve the exact wheel, input and reached assertion. Independently trace binding admission versus the frozen ordinary Native reader and the adopted fixture contract before selecting a product or fixture correction. No Python semantic GREEN or LOCAL follows successful build, install or collection. Keep all later stages UNVISITED and do not relax the graph from the observed error.
