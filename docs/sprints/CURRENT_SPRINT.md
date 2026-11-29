@@ -143,7 +143,7 @@
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | done | - |
 | F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
-| F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | pending | - |
+| F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | in-progress | codex |
 
 ## Sequencing note
 

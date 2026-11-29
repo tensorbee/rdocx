@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 431 | 348 | 52 | 27 |
-| **Total** | 762 | 630 | 52 | 76 |
+| X, Cross-cutting | 431 | 348 | 53 | 26 |
+| **Total** | 762 | 630 | 53 | 75 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1007,7 +1007,7 @@ HLD14 contract before adopting contributor changes.
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | S96.1 | M | done |
 
 | F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | pending |
-| F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | pending |
+| F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
