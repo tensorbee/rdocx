@@ -350,6 +350,13 @@ The identity-only text-box regression exercises real prepared main graphs and sa
 
 ## Paired paragraph move qualification
 
+The four private Word fixture tests are explicitly ignored in ordinary suites.
+Their mandatory LOCAL invocations select each main-component Accept and Reject
+case with --ignored and authenticate its frozen private input. A default ignored
+result supplies no LOCAL or native credit. Missing configured input remains a
+qualification error. The two whole-donor frontiers retain their actual terminal
+failures until complete donor success is qualified through F406 and F392.
+
 Genuine Word main-component input and controlled no-note literals qualify
 different boundaries. Both Accept and Reject require actual selected counts,
 retained own shells, exact neighbors, four completed endpoint retirements,
