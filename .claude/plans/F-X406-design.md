@@ -236,11 +236,12 @@ Only the final authorized workflow handles merges/tags/publication. F406 cannot 
 ## Implementation checklist
 
 - [x] Root completes registration and canonical ownership/readiness reconciliation, then authenticates actual registration fields.
-- [ ] Different independent full contract review, Root adoption/approval and actual completed provider-prefix/ancestor checks.
-- [ ] Claim/start normally, freeze concrete test source/fixtures/configuration/commands and genuine provider-ready OLD premises.
-- [ ] Actual OLD semantic RED and baseline controls, then only the approved private proof extension.
-- [ ] Actual fixed positives/old controls, source-restored meaningful sensitivities and all HLD impact.
-- [ ] Scoped checks and independent working microscope until clean, prepare/integrate/checkpoint under the workflow.
+- [x] Different independent full contract review, Root adoption/approval and actual completed provider-prefix/ancestor checks.
+- [x] Claim/start normally, freeze concrete test source/fixtures/configuration/commands and genuine provider-ready OLD premises.
+- [x] Actual OLD semantic RED and baseline controls, then only the approved private proof extension.
+- [x] Actual fixed positives/old controls, source-restored meaningful sensitivities and all HLD impact.
+- [x] Scoped checks and independent working microscope until clean.
+- [ ] Prepare/integrate/checkpoint under the workflow.
 - [ ] Grant later F392 diagnostic separately and retain every named final acceptance debt.
 
 ## Open questions and contract state
@@ -532,3 +533,17 @@ Different actual runtime pass6 reports0 defects,0 smells and0 nitpicks, SHA9bc78
 Different sensitivity source pass1 reports0/0/0, SHA9c7762d02ae6e2cd54e2a61262fbc864690cc7463f645c55939fdffb10ad7436. Affected rebase pass2 also reports0/0/0, SHA8d561b4dabc50d6c26444bc92e3f36c0df3432df6380bcc33c1ba64a82bce930. Root adopts the exact five proposals under successor manifest381d8493, all based on the qualified7268/590 pair with the direction witness preserved. Separate Root execution grants must bind each exact mutation, actual compiled artifact and completed positive catalogue, then classify the specific reached assertion. Compiler, setup, unrelated assertion or aggregate101 alone is no kill. Authenticate full exact restoration before any next mutation, then obtain restored healthy evidence.
 
 The five current HLD impact files are independently reviewed clean at4f0868277033722daaf4e2f182d77a8589aaca6816b451922c3f03703e07d959. They describe current intent and retain full pending feature/final gates. Scoped verification, actual independent working microscope and normal preparation/integration remain required.
+
+
+## Q-S961-INT-1411, F-X406 partial-note test must remove its single-element loop
+
+Actual scoped all-features Clippy fails with clippy::single_element_loop at comparison.rs:65057 for for accept in [note == 1]. Formatting passes and all product source remains unchanged. Root adopts replacing only that redundant loop with the same lexical block and a local accept = note == 1 binding. Preserve all four existing partial-note cases, labels, selections, literal Results, graphs and lifecycle assertions. Add no lint suppression or new test. Complete the active independent working review before remediation, then rerun affected formatting, strict Clippy and actual work-body qualification. Prior136 and five-mutation/restored64 evidence retain exact source applicability. The existing S96.1 F-X406 story owns this scoped gate finding.
+
+
+## Actual local acceptance and pending final sprint checkpoint
+
+The genuine donor LOCAL and controlled implementation evidence passed on the actual F406 worker. Full136 cases under manifestb50eabaa are independently clean at9bc78f49. Five compiled semantic sensitivities and exact restoration, followed by fresh healthy64, are independently clean at41fa65ad. Q1411 then changes only an equivalent test loop form, with complete inverse, unchanged release production and unchanged other five test bodies. Currentaf4e8e3f/590b5635 passes actual format and strict all-target/all-feature Clippy under scope19749d7c and fresh affected64 under runtimec1646fa8. Working microscope pass2 cfd019b5 reports0 defects,0 smells and0 nitpicks, carrying the complete prior aspect review forward. All five listed HLD impact files are current and independently clean at4f086827.
+
+F404 source68431352 and F391 source095db14f are actual ancestors of claimed Base109fa850, and both shared provider rows are done. Root verified these ancestor checks again before preparation. Local implementation is ready for the normal sprint-final-acceptance handoff and batch integration. Formal provider completion still requires recording the actual integrated source and the normal prefix checkpoint. No F392 diagnostic is granted here.
+
+Keep this plan approved. Every named requirement in Hash harness and final acceptance remains pending at the final integrated union, including both Word families and F391/F392 original donor/producer debt, SDK, installed consumers/typing/CLI/WASM/package, immutable49 hashes and deterministic rendering, Source/composition/resource riders, F286 final campaigns, SemVer, F321 and the single hosted CI gate. Do not append delivery ledgers or claim final acceptance at this local checkpoint.
