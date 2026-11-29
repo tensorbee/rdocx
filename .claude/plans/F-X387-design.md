@@ -3206,3 +3206,26 @@ The complete legacy parser is byte-identical to the claim Base and requires size
 ### Actual checkpoint21 affected lower qualification
 
 Fresh lib build and fifteen exact positive catalogues precede fifteen actual passing bodies at checkpoint21. All7109 source guards remain exact and no compiler warning occurs. The source-derived result-slot parent correction reaches the actual complete nested-owner receipt, and the admitted checkbox fixture reaches both selected/missing legacy range branches with all old predicates unchanged. The old missing-receipt failure and malformed-fixture refusal retain their distinct meanings. This closes those affected observations only. Complete caller/work closure, real upper/revision union, full27/all2134/A1-A12, LOCAL, installed and all original final riders remain pending.
+
+
+## Q-S961-INT-1484, final constructor route and input indexes need complete real-work observation
+
+The actual lower census at text.rs3950 to3980 identifies final route/input index construction not fully represented by current capacity and visit counters. Root adopts observing its actual traversals, entries, lookup attempts and retained capacity at the executing sites under the existing A/F/C/O and real-work contract. Preserve old bytes, Results, source authority and every existing numerical allowance. Do not substitute fixed markers, hide inactive storage, or adjust old literals from a measured output. Any genuinely changed source-derived counter expectation needs separate explicit material review before adoption.
+
+## Q-S961-INT-1485, completed bitmap construction needs complete real-work observation
+
+The actual lower census at text.rs4030 identifies completed bitmap work not fully represented by current observation. Root adopts recording actual construction visits and allocated/retained capacity, including reached early paths, through the existing counters. Preserve actual parent bitmap transport, completed/incomplete modes, synthetic None behavior and all old numerical limits. This is closure of the approved measurement obligation, not a new Source allowance, constant zero claim or permission to weaken an acceptance predicate.
+
+
+## Q-S961-INT-1486, unrun related-factory slot literal omits its ordered-result root
+
+Independent INT material pass1 records the immutable checkpoint21 text.rs39200 expectation1 against two actual field_binding calls at16406 and16415. Root adopts only changing that unrun field-case expectation to2, one actual Field token plus one actual ordered-result O-root token. This agrees with the already approved two-constructor tuple2,4,2,2. Preserve all five related factories, actual control origin, arena/set/empty partners, inputs and every other literal. No runtime failure or measured output supplied the corrected operand. The new nested-fixture expectation3 remains prospective until its exact material and actual execution qualify. Different checkpoint22 affected assessment must confirm this precise correction and all retained predicates.
+
+
+### Actual checkpoint22 nineteen-control lower qualification
+
+Different affected source and actual runtime assessments both reach zero defects, smells and nitpicks. Root adopts checkpoint22 finite nineteen GREEN under manifest37b2a3d442bc92a0ba987f8982b72826f413514a1000e05e8bd190f82b4d8405. Scoped check0 and fresh lib build0 have no compiler warnings. Nineteen exact positive catalogues precede nineteen actual passing bodies, with all7109 guards exact around every child.
+
+The previously unrun related-factory and block/table controls now pass. Actual all-story lower refresh preserves original control custody and held aliases across main, footnote, endnote, comment, header and footer, with two genuine nested changes and independently fixed reopened semantics. The reached index/bitmap work control also passes its Empty, F0, allocation, repeated-begin and short-circuit predicates. These actual finite outcomes do not establish complete resource bounds.
+
+Prepared omission operators remain unexecuted and need a separate grant, meaningful first-frontier classification, exact restoration and healthy requalification. Full27/all2134/A1-A12, complete lower caller/work closure, current Root upper comparison/revision union, full working microscope, installed and every original final rider remain pending. Earlier failed epochs and their unvisited tails remain unchanged. No LOCAL/provider or status transition follows.
