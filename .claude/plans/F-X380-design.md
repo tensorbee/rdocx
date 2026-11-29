@@ -1007,3 +1007,18 @@ Root may apply these two disjoint exact reviewed test images together after auth
 ## Q-S961-INT-1403, F-X380 linked owner names must follow the existing stem allocator
 
 Actual combined linked body passes the first two imports and their producer work, then fails at template.rs:8543 while looking for hardcoded header2.xml. Existing reserve_fragment_part_name preserves the occupied preferred stem and appends -merge-N. Root adopts a source-derived exact identity correction throughout only these linked, all-empty and late-comment fixtures: first copied header1 becomes header1-merge-1, and a later copy of that current owner becomes header1-merge-1-merge-1. Preserve genuine lexical-case aliasing, physical Arc/current Source checks, exact relationship graph and old users. The independent factory matrix has explicitly authored Header2 parts and must remain unchanged. No output-learned oracle, owner-by-text lookup or product allocator change is authorized. Obtain an exact candidate/inverse and different affected source review before another run. Pass2 and later controls remain unvisited at the current frontier. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1404, F-X380 application checkpoint must distinguish author and reviewer
+
+The immutable combined application ADOPTION.json:3 incorrectly names f359 among candidate authors. Root corrects that attribution in a separate durable provenance record, preserving the original sealed epoch. F401 explicitly confirms authoring Python prep1/prep2/prep3 and Q1401 linked candidates. Root applied the exact reviewed bytes. F359 independently reviewed them and did not author either candidate. Source, runtime outcomes and review identities remain unchanged. The existing S96.1 F-X380 story owns this checkpoint metadata finding. Future checkpoints must record these actual roles separately.
+
+
+## Root adoption of exact Q1403 path successor
+
+Different affected source pass1 reports0 defects,0 smells and0 nitpicks, SHAe2aa5359cddc13f11349ae52c3a52fc979ebad094d55db301bee0e898e9b3b30. Root adopts exact template5cbb5c52 under manifest9488d476, with source-derived full-stem allocator and preserved wire-case expectations. Existing factory, error and Native DATA driver remain unchanged. Root may apply this exact test-only successor after full actual guard authentication and current contract acknowledgement. Fresh build, completed positive exact catalogue and linked body still decide actual coverage. Q1404 role correction is independently confirmed, with immutable prior epoch preserved. No new product policy or LOCAL success follows.
+
+
+## Q-S961-INT-1406, F-X380 later current-source receipt must follow its actual P recipe
+
+Actual Q1403 linked run passes both earlier imports, their source-derived part identities and the first copied producer checks, then reaches the real current-source factory in pass2. Pass2 returns one imported block with one S publication, but template.rs:8596 requires a nonempty producer batch while actual producer completion has batch0 and registration-only [0,0,0,1,0]. Root adopts tracing this exact one-item selection, generated-name identity state and original-key P recipe before changing any expectation or production. Preserve the already reached edited-empty-S copy followed by later same-operation current-source factory and nonidentity S. Require source-derived own/reference identities and the actual appropriate receipt, with all later graphs, all-empty and cache-hit controls still mandatory. No assumed second rename, output-learned oracle or automatic product defect is authorized. The existing S96.1 F-X380 story owns this newly reached fixture frontier.
