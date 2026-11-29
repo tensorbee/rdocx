@@ -1,0 +1,253 @@
+# F-X406, Resolve closed ordinary note owners carried by complete paragraph moves
+
+**Status**: approved
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X404, F-X391
+**Test gate**: regression
+
+NONAUTHORITATIVE normal design candidate under Root's adopted Q1365 readiness recommendation. Root owns registration, canonical adoption, run state and policy. At this authoring boundary registration is being prepared separately. This is not a second live plan, independent approval, implementation permission or an execution grant. Read the eventual HLD14 registration and reconcile its exact fields before canonical adoption. This candidate has not been independently reviewed.
+
+## Problem
+
+The genuine Word tracked paragraph-move donor has distinct current normal note owners on its source and destination arms. Its main references are carried by MoveFrom/MoveTo, while the definitions themselves have closed ordinary deletion/insertion shapes. F391's integrated ordinary-reference proof currently admits only actual same-direction ins/del ancestors. The missing composition prevents the absent-destination definition from reaching F391's existing whole-owner removal before its retained-note renderer protects the final paragraph mark.
+
+Actual F404 Source6 Accept and Reject each passed the whole donor hash, all three authorized raw member hashes, typed reference/normal/special/relationship setup and public eight-revision admission, then reached the atomic error cannot remove the final paragraph mark. That failure is source-bound historical evidence, not a claim about a future integrated provider-ready OLD Base. F404's renderer-only successes are a separate component and do not supply whole-donor resolution.
+
+This bounded consumer repair is separated from F392 because F392's unresolved Q144 blocks its approval/implementation, while the selected marker diagnostic first needs genuine donor-consumer qualification. F406 has no dependency on F392. Existing fixture evidence is input, not a provider algorithm owned by that story. F392 retains its entire original producer contract and every original acceptance row.
+
+## Spec reference
+
+- `docs/hld/03-architecture.md:2047-2075`, ordinary operation-local owner proof, same-direction reference ancestry, complete selection/census, shared removal and immediate-input atomicity.
+- `docs/hld/04-opc-and-packaging.md:2107-2121`, authoritative prepared source, staged main/related rendering, namespace retention and single commit.
+- `docs/hld/10-bindings-spec.md`, Normal-footnote topology subsection beginning3597, exact current ownership, per-element selectors, pending lifetime, shared Native/Python/CLI behavior and retained-note protection.
+- `docs/hld/12-testing-strategy.md:12-20` and the F287 native/SDK paragraph beginning near30, pending getter versus XML, literal destinations, real counts and original native obligations.
+- `docs/hld/14-development-backlog.md`, Root's Q1365/F406 registration to be authenticated before adoption, alongside F391:10665, F392:10680 and F404:17042. Current numeric positions are preparation references, not future pinned line promises.
+- `.claude/plans/F-X391-design.md`, closed M/N grammar, all-story reference census, complete actual selection, source/removal/publication and integrated checkpoint at328-332.
+- `.claude/plans/F-X404-design.md:226-228`, approved complete paired paragraph grammar and genuine renderer-only LOCAL provider boundary, with A8's actual next-owner frontier retained.
+- `.claude/plans/F-X392-design.md:179,211-213`, Q144 approval boundary and original Q1352 consumer finding. The exact new story ownership disposition is Root metadata, not edited by this packet.
+
+## Approach
+
+### Bounded source proof and exact exclusion boundaries
+
+Extend existing comparison.rs/revision.rs only, using F404's actual complete selected pair classifier and F391's actual closed ordinary-owner consumer. No new public API, module, product file, trait, generic, parser, marker family, source-origin rule or global repeated-reference limit. Existing normal identity includes omitted/explicit normal types and signed IDs according to current classification. Special, unknown, opaque and unsupported shapes retain the old route.
+
+The new proof requires one actual admitted external footnoteReference for the candidate owner, exact agreement with the complete qualified all-story census, an already admitted closed same-direction note definition and complete selection of all its actual note revisions. Positively marked owners remain excluded independently of selection. Zero-reference ordinary owners retain F391's existing route and acquire no movement authority. Two or more actual references to the SAME normal owner decline this new removal proof. Distinct closed owners carried by one pair do not acquire a pair-level cardinality restriction. Existing healthy repeated-reference comparison/resolution remains supported under its old policy.
+
+Resolve the exact reference's qualified Word element, actual qualified modeled run and real paragraph. Require its run to be inside the actual direct directional content wrapper admitted by F404's finite side grammar. A source deletion-shaped note joins a source MoveFrom paragraph. An insertion-shaped note joins the destination MoveTo paragraph. A plain run elsewhere in the paragraph, property mark, opposite direction, foreign lookalike, unsupported intervening ancestry or coincident range in another tree cannot bind.
+
+The containing paragraph must be exactly one source or destination of the same actual complete selected pair qualified in that tree. The provider's same-story/container, unique endpoints/name, legal shell/content, noncrossing/nonoverlap and current-scope tests remain complete. Every actual modeled revision in BOTH pair paragraphs participates, including the paragraph marks and all content wrappers. Do not assume one content wrapper, four revision elements, distinct IDs or matching author/date. Range endpoints are not revision elements.
+
+This proof is a bounded policy over the actual immediate input. It creates no historical creation/part-presence authority. Do not infer a counterpart note from equal text, equal author/time, adjacent references, an orphan, moved metadata alone or a fabricated B/N/P/D/O marker. Do not clone/remap definitions, normalize Native IDs to Word IDs, remove a retained owner or disable its final paragraph guard.
+
+### Concrete types, callables and caller migration
+
+All proposed additions remain in the two existing files. Existing Root source coordinates and provider read-time facts are pinned in SOURCE-PINS.json, with the provider source explicitly historical until integrated.
+
+| Actual item | Selected change or unchanged consumer |
+|---|---|
+| revision.rs OrdinaryNoteRevisions, currently `Vec<(Range<usize>, RevisionMetadata)>` | Reuse the actual existing return representation. No new public result or duplicate metadata type |
+| F404 ParagraphMove, actual fields removed/retained/ranges/revision_count | Change only its type visibility to pub(crate), retaining private fields and semantics. comparison.rs holds values without inspecting fields |
+| F404 XmlTree::qualified_paragraph_moves(resolution: Resolution, scope: &RevisionScope) -> Vec<ParagraphMove> | Change only method visibility to pub(crate). All existing renderer callers stay unchanged. The new comparison acquisition uses Resolution::Accept once per eligible part and current scope |
+| XmlTree::ordinary_note_reference_revisions(element: Range<usize>, addition: bool) -> Result<Option<OrdinaryNoteRevisions>> | Preserve signature, body, old successful proof and exact errors. Its current one production caller is ordinary_footnote_owners in comparison.rs |
+| XmlTree::paired_ordinary_note_reference_revisions below | One actual new proof extraction method, consuming its own tree and same-tree inventory. No parser or mutation |
+| comparison.rs ordinary_footnote_owners(document, marked, scope) -> Result<Vec<OrdinaryFootnoteOwner>> | Preserve callable and proof fields. Extend its existing per-part borrowed-tree map with a lazy inventory, and use the old helper before any new attempt |
+| remove_selected_note_definitions/validate_removed_ordinary_note_references | Preserve existing signatures and implementation, consume the extended actual reference proof through current selected conjunction/removal/revalidation |
+| Document::resolve_revisions_with_note_publication | Preserve its callable, deferred discovery Result, ordering, actual counts, related-story/published-root handling and final commit |
+
+Proposed exact new method:
+
+```rust
+pub(crate) fn paired_ordinary_note_reference_revisions(
+    &self,
+    element: Range<usize>,
+    addition: bool,
+    pairs: &[ParagraphMove],
+) -> Option<OrdinaryNoteRevisions>
+```
+
+The method finds the actual tree reference/run/wrapper/paragraph chain, then exactly one Accept-oriented pair whose source removed paragraph matches deletion or destination retained paragraph matches insertion. Accept orientation identifies stable physical roles even for an outer Reject action. The actual outer choice still controls definition removal through existing shape.addition != accept. Extract every real revision occurrence from BOTH actual paragraphs with exact source range and metadata. Require the extracted occurrence count to equal the qualified pair revision_count and preserve actual occurrence identity, not an ID-deduplicated list. Unknown/incomplete/ambiguous proof returns None. No new early public error or catch around an existing Result is introduced.
+
+In ordinary_footnote_owners, keep the existing part-keyed XmlTree borrows from actual package bytes and add an Option<Vec<ParagraphMove>> alongside each tree, initially None. A zero-reference, marked-only, no-owner or no-note route requests no inventory. For a one-reference otherwise admitted owner, first call the unchanged ordinary helper. Propagate its Err unchanged. Use its Some directly. Only its Ok(None), after closed-note complete selection and unchanged census/owner checks pass, may fill that part's lazy inventory by the real current-scope qualifier. Call the new extractor with that exact tree/inventory and reference span. Later eligible owners reuse the same inventory. An empty inventory is retained as Some(empty) rather than recomputed per owner.
+
+Append returned ranges/metadata with the actual part into the existing OrdinaryFootnoteOwner.reference_revisions. Its existing selected conjunction still covers every closed-definition occurrence and every returned pair occurrence. Body/related renderers resolve shared wrappers once, never once per note proof. The proof's note source Arc/range remains F391's original immutable current package input. Reference-tree/inventory borrows end when discovery returns. No tree pointer, source cache or proof escapes across a public action or mutates the candidate during discovery.
+
+Before source edits on the actual claim Base, freeze every real qualifier caller, current ordinary helper caller/test use and type initializer, plus exact integrated provider source. The expected migration is one new production acquisition and one extractor call in comparison.rs, existing renderer calls unchanged, no public binding migration. Source preflight must verify rather than assume this census or lower cfg(test) hook availability. Do not edit the active F404 provider worker under this plan.
+
+### Error order, selection, lifetime and removal
+
+Preserve the resolver's current sequence: clone_for_staging and prepare, custody validation, actual pending-work observation, ordinary discovery as a deferred Result, current publication-trace checks, authoritative main parse/render, then discovery Result consumption. New optional pair qualification occurs within that deferred discovery and introduces no earlier error. A main failure still wins over ordinary discovery failure. Existing date parsing/selector argument checks remain before mutation.
+
+Then use the existing common removal batch before related-story render. It verifies actual note part/Arc pointer/source bytes/id/range, gathers disjoint original-coordinate ranges, counts actual physically removed revision elements with checked addition, transports NotePublication roots once, removes ranges in reverse, retains still-used relationships and updates source through the existing publisher. Do not replace or clear an actual optional publication trace, synthesize new roots or split marked/ordinary removals into stale coordinate batches.
+
+Retained definitions still run through the ordinary note renderer. After all related stories, require the existing complete qualified census to show no remaining reference for a removed owner, then existing settlement and sole staged commit. No ordinary proof creates provenance bits or part-creation authority. Incoming bundle retention after actual ordinary removal, pending votes, opaque/settings/shared targets and unrelated stories remain unchanged.
+
+A partially selected main pair or incomplete closed note cannot acquire the new route. Positively bound V1 units retain their explicit atomic refusal. Ordinary partial cases keep their real baseline Result, including safe partial operations that the existing renderer admits. Do not introduce a blanket new refusal or treat any unexpected Err as success. Freeze exact old admitted/refused outcomes and independently expected output for each controlled partial case before repair. A newly found dangling or changed-first-error case is a finding requiring revision, not a silent expansion.
+
+Every public call rebuilds proof from its immediate source. A later failure preserves the immediate receiver, package/relationships/settings/model/cache and actual held-object policy, while an earlier successful operation remains committed. A previous proof, saved package's prior IDs or same-byte source from another tree supplies no current authority. Main/note/relationship/parse/serialization/late unrelated-story failures remain genuine, not mocked failure hooks.
+
+### Public consumers and compatibility
+
+| Consumer | Existing entry/context | Required evidence |
+|---|---|---|
+| Native complete | accept_all/reject_all -> resolve_revisions(Resolution, RevisionScope::All) | Actual exact donor and controlled literal complete lifecycles, public count and physical graph, save/reopen/repeat |
+| Native selector | author methods taking &str, inclusive date methods taking start/end &str, current-id methods taking i32, actual crate-private Ids path | Actual current element metadata, complete/partial real occurrence membership, both choices/orders and immediate state |
+| Python | Existing Document revision listing/accept/reject binding routes to Native | Same controlled package bytes and selector context, return/count/error vocabulary, held/fresh and save/reopen under actual installed artifact at final union |
+| CLI | Existing revision listing/accept/reject commands | Same controlled frozen input/actions, actual output/count/error and output absence/preservation on refusal at final union |
+| Comparison callers | Existing exact-destination verification and public later comparison | Healthy producer/default/options and resolved graph remain unchanged. No F392 producer policy is selected |
+
+All public signatures, defaults, None behavior, per-element selector meanings and binding error translation stay. The intended observable change is narrowly Err-to-Ok exact resolution for proved complete paired-reference/closed-note inputs. Record that behavior in final Native/Python/WASM SemVer assessment despite unchanged signatures. No author/date-only grouping, new public refusal, runtime API or source privilege is selected.
+
+## Dependency readiness
+
+Formal proposed dependencies are F404 and F391, with no F392 edge. Root's registration must match before approval. Approved provider contracts permit design review, not implementation readiness.
+
+F404's canonical226-228 already approves a genuine renderer-only LOCAL: actual A1-A7/A9/A10, main-component count4, complete literal no-note public A/R/save/reopen, meaningful compiled sensitivities with exact restored GREEN, applicable scoped checks, independent clean microscope and integrated ancestry. Its in-progress Source8/local and current sensitivity epochs do not meet that whole gate automatically. A8 preserves the distinct donor note frontier and is not required to pass full donor before this renderer checkpoint. Requiring that would recreate the cycle.
+
+F391 source is actually integrated at e452d879 and its handoff consumed at095db14f. Its actual closed-owner controls, ten product sensitivities across preserved epochs, clean working reviews and static2 strict/format are real local evidence in the canonical checkpoint. CURRENT/BACKLOG still show in-progress at authoring. Root must explicitly adopt and record its genuine completed closed-owner LOCAL prefix, authenticate current applicability and run required metadata policy before a formal edge can unblock. Source presence and reviewed state alone are not completion. Original contributor/native-deletion/installed/final debt remains named and is not an arbitrary prerequisite on every historical acceptance.
+
+F406 claim requires both actual completed dependency-prefix checkpoints and integrated source ancestors on its recorded Base under WORKFLOW:38-49. Rebind the earlier provider type/source facts on that Base. The active worker/sensitivity target is not a consumer source tree or reusable artifact. Root controls the two writers and one compiler lane.
+
+## Behavior contracts and source-bound donor facts
+
+The exact private donor is15219 bytes, whole SHA7c2b7cae40687725d1c933b90843767cd2531bccced2530f523b062d71547642. Only the three authorized XML members may be separately inspected/observed:
+
+| Member | SHA-256 |
+|---|---|
+| word/document.xml | a44054dc97012374f05b56db9c8fd0b7494ffb7894c5db4013118b8960a067f6 |
+| word/footnotes.xml | e23f8ce7fd26043bd7ccdf192b37d6c7e183098c88523e699e20d7b1f8baaee2 |
+| word/_rels/document.xml.rels | f1f89d1e0d4e24431e822b7d1a9626378327df2d90703623830f8cb79fc77e44 |
+
+The public consumer reads the whole package through its real reader. Separate evidence instrumentation must not inspect additional members, print real author/date/private text or expose the private path/account. Whole-package hashing is allowed. The existing immutable private donor and raw3 evidence stay in custody, never copied into tracked fixtures. Synthetic controlled fixtures use explicit unrelated metadata, not private fields. Private value equality uses non-disclosing predicates and redacted diagnostics rather than assertion messages that print full values on failure. The immutable input role is `.claude/scratch/F-X392-word-donor-protocol1-20261128/EXECUTION1/word-donor-pending.docx`. Its independently reviewed expected role is the adjacent `NATIVE-EXPECTED.json`. Actual Word endpoint observations are under `.claude/scratch/F-X392-word-donor-endpoints-protocol1-20261129/EXECUTION1/`. These evidence locations create no F392 implementation dependency. The future frozen private protocol binds actual input and expected file hashes independently. Use F406_WORD_EXPECTED_PATH for that expected file alongside F406_WORD_DONOR_PATH, without logging their expanded private values or deriving expected Native destinations from a future output.
+
+Physical main source ref1/destination ref2 occur at text offset36 in reference-only qualified runs under their respective move wrappers. Body revisions are0/2/5/7. Normal1 has deletion mark3/content4, normal2 insertion mark8/content9, specials-1/0 and actual internal rId4 footnotes relationship. Four ranges pair source1/destination6 by the actual common name. Pending public normal-note getters are independently empty because these bodies are tracked XML, while raw XML contains full note text. Both facts are required.
+
+Native accepted destination keeps normal2, rejected keeps normal1. Both prospective successful calls return8: four main occurrences, two from the removed definition and two rendered in the retained definition. Require independently fixed accepted/rejected paragraph orders from the existing EXPECTED input, reference offset/qualified grammar, surviving full note text, exact specials/relationship, no extra normal owner and zero modeled/physical revisions/ranges before and after save/reopen. Both actual second comparisons to the corresponding independent destination require zero revisions, with their real diagnostics and reopen.
+
+Word16.115.2(26112215) separately accepted and rejected pristine donor copies, saved/reopened without repair and closed them. Word wrote normal1 for both outputs. That is existing source/version/action-bound fixture evidence, not a new F406 run or permission to renumber Native2/1. Original Word output graphs remain independently inspectable within the same raw3 privacy limits. Matching text never binds source/destination ownership.
+
+## Acceptance criteria
+
+| ID | Setup | Required result and evidence |
+|---|---|---|
+| A1 | Exact donor hash/raw3, real read/list/typed setup | Both pristine branches actually reach eight public/physical revisions with the literal owners, wrapper direction, specials/relationship and pending getter/XML distinction. No raw-count-only admission |
+| A2 | Complete Native Accept and Reject | Each returns8, keeps exact Native2/1 destination association/count, retires four ranges and all revisions, full surviving note text, physical placement/order and exact saved/reopened graph |
+| A3 | Real All/author/date/Id/Ids selection, multiple wrappers and distinct note owners | Every actual pair and definition member participates. Complete units pass, incomplete new proofs decline with exact old Result. No id/author/time grouping or pair-level one-owner restriction |
+| A4 | Unsafe/foreign/opaque/special/extra-reference/malformed and retained note controls | Only proved source route changes. Old successful and refused Results remain exact, retained final guard and complete all-story census hold, no blanket repeated-reference refusal |
+| A5 | Immediate-current successful-first/later-failure, held/fresh and mixed publication | Earlier commit retained, later actual failure fully atomic relative to immediate state. Existing root transport, relationship/settings/unrelated/opaque/pending policy unchanged |
+| A6 | Existing healthy F391/F404 and source/work boundaries | Normal ins/del/zero-reference/marked/N-lost/legacy and no-note old controls remain GREEN or applicable, actual counts once, lazy once-per-part inventory and real copied work accounted |
+| A7 | Genuine LOCAL and later same-input consumers | All named Native donor/controlled gates, meaningful restored mutants, scoped/HLD/independent clean microscope and integrated ancestry actually pass before F392 diagnostic readiness. Installed Python/CLI/schema/native final debt remains explicit |
+
+## Test matrix and named local carriers
+
+Use the existing comparison.rs tests module and F404's existing revision test carrier. No new test file/integration binary. New controlled bodies are proposed exact selectors under comparison::tests:
+
+| Selector suffix | Concrete deciding contract |
+|---|---|
+| f406_word_donor_complete_destinations | The exact private whole donor and raw3 hashes, public eight-admission premises, separate pristine A/R count8, exact independent Native2/1 graph, full note/getter difference, saved/reopened destinations and repeat zero |
+| f406_complete_pair_note_selection | Controlled complete pair and closed note with distinct actual IDs/authors/dates, all public selectors and real Ids covering the actual unit, both choices/orders, actual incomplete-pair and incomplete-note outcomes frozen against OLD |
+| f406_multiple_pair_note_owners_and_wrappers | Two distinct normal owners in one pair, multiple actual content wrappers, a separate second pair and actual physical counts. Prevent a hardcoded four-member or one-reference-per-pair rule |
+| f406_pair_note_unsafe_domains_keep_old_results | Missing/duplicate/crossed/name-less/foreign endpoints, opposite direction, wrong story/container, unsupported attributes/properties/ancestry, plain run, special/opaque owner, same-owner repeated and qualified hidden/related extra reference. Each cell retains its literal baseline Result and byte graph |
+| f406_pair_note_immediate_input_and_publication | Actual committed first action followed by real unrelated header final-mark failure, held/fresh/source state, mixed ordinary/marked owners and unrelated pending revision. Verify exact immediate-input preservation, existing trace mapping and original graph |
+| f406_pair_note_old_green_and_work | Existing ordinary ins/del, zero-reference, marked/N-lost/legacy, no-pair/no-note and supported repeated paths, zero/one/many attempted owners across parts. Passive actual qualifier/extractor/element/copy observations under cfg(test), not new runtime API or budget |
+
+The private donor qualification may use a single explicitly ignored external-fixture lib test, with ordinary public suites not pretending it ran. Its exact local command MUST include --ignored and the private F406_WORD_DONOR_PATH configuration, require the input, authenticate its hashes and run the body. Missing configuration is a failed scheduled qualification, never a skip/pass. No private literal/path is compiled into tracked source. Controlled synthetic bodies are ordinary nonignored tests and retain independent literal expectations. The source preflight must review this actual fixture/carrier and environment protocol before first build. At final integrated source, rerun the private case only if affected source/applicability requires it, retaining the actual command rather than counting a default-suite ignore.
+
+Test setup must provide independent actual destinations from the preserved expectation packet and controlled original XML, not future Native output. Avoid drawing raw donor attributes into logs. Before product repair freeze full test source, exact expected Results, per-cell setup/admission/deciding/lifecycle stages and caller configuration. Record every visited/unvisited branch. A failing first branch does not claim the second ran. Separate branch capture may retain both genuine first errors, but no caught Err or panic passes A2.
+
+Genuine OLD RED is required on the actual integrated provider-ready Base, after every A1 premise passes. Historical Source6 may explain the defect but does not qualify a newer Base without source applicability. Preserve setup/admission failures as distinct frontiers. Some unsafe and old healthy cells should already pass OLD. Fixed requires all complete positive destinations and exact old controls, not just a disappeared error string.
+
+Meaningful compiled sensitivities separately omit the new proof, ignore opposite pair members, reverse direction, omit note selection, omit all-story census, miscount duplicate revisions, swap destination owner identity and bypass retained guard/source owner revalidation. Each fault must be actually reached, fail its named semantic assertion and restore exact source. Existing lower cfg(test) hooks are not assumed across crates. Harness pure-data sensitivities do not count as product kills. A real current-source mismatch or retained survivor is a finding before completion.
+
+## Test plan
+
+The one gate is regression. Commands below are prospective exact configurations, not executed work. Use Rust1.97.1 via the mandated PATH prefix, RUST_MIN_STACK=8388608, --locked --offline --jobs 2, a unique F406 target in its own tree and bounded background logs. Never reuse F404/F391 targets or run cargo clean. Root grants each dependent runtime batch after source/controller review and the one compiler lane is free.
+
+| Stage | Named work and command/configuration | Evidence |
+|---|---|---|
+| Iterate | `cargo check --locked --offline --jobs 2 -p rdocx --all-targets` | Actual source/toolchain/config and first checked Result |
+| OLD/FIXED artifact | `cargo test --locked --offline --jobs 2 -p rdocx --lib --no-run --message-format=json` with the approved default-feature profile | Waited build0/build-finished, exact package/manifest/lib/test target/features/executable and retained artifact hash. No stale artifact after failure |
+| Controlled Native | Actual chosen lib executable, each complete selector above with `--exact --list` then `--exact --nocapture` | Positive catalogue membership, all actual reached setup/predicate/lifecycle outcomes and raw streams |
+| Private donor | Same chosen executable and positive `comparison::tests::f406_word_donor_complete_destinations --exact --ignored --list`, then `--exact --ignored --nocapture`, with private fixture-path configuration | Actual ignored-only body executes and passes both branches, not default-suite skipped credit |
+| Existing controls | Same source/config lib artifact, exact existing `comparison::tests::ordinary_note_selectors_preserve_immediate_input_and_partial_order`, `ordinary_note_mixed_marked_removal_uses_one_original_coordinate_batch`, `ordinary_note_later_story_error_keeps_prior_success_and_immediate_bytes`, `ordinary_note_unselected_n_lost_v1_owner_stays_outside_ordinary_domain`, plus affected F404 no-note/decline/retained selectors rebound on the integrated Base | Use actual applicable unchanged evidence or run affected named controls. Freeze exact F404 selector census at source preflight, no invented name |
+| Sensitivities | Same owned tree/config with one approved fault at a time, only reached deciding bodies, then exact restoration and fresh affected restored artifact/cohort | Actual semantic kills and restored GREEN, no compile/setup kill or automatic101 credit |
+| Scoped | `cargo fmt --all --check`, changed-crate strict Clippy under `/verify --scoped F-X406`, `python3 scripts/prose_check.py`, `python3 scripts/sync_agent_skills.py --check`, diff checks and complete five-file HLD impact | Earned feature floor and independent microscope until0 defects/0 smells/0 nitpicks |
+| Final integrated | `/verify --full`, same-input installed Python and CLI original public resolver/list/selector/save-reopen/held/refusal paths, schema/SDK/Word, binding/WASM/package/SemVer/resource/hash union | Real final source/artifact/input observations, all original pending riders retained |
+
+The actual existing-control selector strings include the comparison::tests prefix for each listed suffix. The exact test carrier/protocol must enumerate complete argv before execution. Existing Python/CLI test carriers remain their original files. Name the proposed bounded installed Python test `test_paired_move_closed_note_owner_resolution` in existing `crates/rdocx-py/tests/test_core.py` and CLI test `paired_move_closed_note_owner_resolution` in existing `crates/rdocx-cli/tests/integration.rs`. The final focused Python command is the identified installed interpreter followed by `-m pytest crates/rdocx-py/tests/test_core.py::test_paired_move_closed_note_owner_resolution`. The corresponding existing CLI-binary regression command is `cargo test --locked --offline --jobs 2 -p rdocx-cli --test integration paired_move_closed_note_owner_resolution -- --exact --nocapture`. Bind the same frozen controlled package bytes/options, real native/CLI artifacts and interpreter/imported extension before execution. Do not reconstruct merely similar inputs in each consumer. Existing selector and atomicity controls remain part of the final union. This design adds no public export or new file. Final full configurations remain the canonical verify union, not a substitute per-feature full suite.
+
+## Genuine LOCAL provider gate for the F392 diagnostic
+
+Root may record a dependency-prefix completion only after the conjunction:
+
+1. Both formal providers have their genuine approved LOCAL checkpoints complete and integrated as F406 Base ancestors.
+2. Actual A1-A6 Native donor/controlled/old-result/held/publication/source/count controls pass on fixed source, including BOTH private donor branches and saved/reopened Native2/1 destinations. A no-note component or expected Err cannot substitute.
+3. Meaningful actually reached sensitivities, exact restoration, applicable scoped strict/format/prose/adapters and all five HLD intent items pass. A separate independent full working microscope reports0 defects/0 smells/0 nitpicks.
+4. Normal prepare/integrate consumes the source-bound evidence and records an actual integrated source ancestor for the later diagnostic. Root performs the required prefix/status metadata policy at its actual transition. Delivery records and final plan completion remain deferred to actual final acceptance.
+
+This gate qualifies the repaired Native consumer of the existing authentic Word donor, not a safe F392 comparison producer. The existing native Word endpoint fixture observation is not a new Word action at F406 source. Installed Python/CLI, full schema/native/application/resource/compatibility and integrated final riders remain named additional debt. If a public binding change or new affected local runtime failure is found, revise the exact gate before credit rather than silently waive it.
+
+The marker diagnostic still requires separate independent data/protocol assessment and an explicit actual runtime grant on this qualified source. Its subsequent result closes/refines Q144 only through the normal complete F392 design/review/approval. No automatic F392 approval, claim or native marker sufficiency follows F406 LOCAL.
+
+## Resource and numerical contract
+
+Actual lazy qualification allocates the existing provider pair vector per attempted part in addition to the renderer's own work. The extractor may search actual elements/pairs and copy every pair metadata occurrence into each distinct owner's existing proof. For actual E elements, P pairs, R attempted sites and K pair revision occurrences, extra work may include O(R*(E+P+K)), with proof metadata storage equal to the sum of K over proved owners, plus per-part inventories. There is no linearity, zero-copy, no-allocation or no-reader claim. Count real element/pair/metadata visits and copied strings/ranges in passive tests, including zero and many, without a new performance campaign or fake constants.
+
+All source parses, metadata copies, retained Arc/range storage, qualified census and actual Source/publication operations remain charged under the existing limits. No new allowance, TLS credit, retained history or source-origin conversion. Numbers here are signed identities, byte offsets and physical counts, with checked range/count arithmetic. No rounding or unit conversion is introduced. Immutable49 baselines and seven source-bound samples stay unchanged.
+
+## HLD impact
+
+Update exactly these existing files before verification and implementation microscope, following hld-discipline current-intent rules:
+
+- `docs/hld/03-architecture.md`, closed paired-reference composition, source ownership and no change to ordinary/V1 authority separation.
+- `docs/hld/04-opc-and-packaging.md`, current source/census/range lifetime, common removal/publication and atomic single commit.
+- `docs/hld/10-bindings-spec.md`, shared bounded resolver Err-to-Ok behavior with unchanged selectors/signatures and retained guard.
+- `docs/hld/12-testing-strategy.md`, actual donor versus producer/Word fixture boundaries, pending/raw distinction, literal Native2/1 destinations and genuine LOCAL/final split.
+- `docs/hld/14-development-backlog.md`, Root registration/ownership and formal provider readiness, without claiming completed native/final acceptance.
+
+No HLD or canonical record is changed by this scratch candidate.
+
+## Risk routing
+
+- Parser/serializer/XML relocation: HLD04 and HLD06 preservation, qualified expanded names/namespace context, schema sequence, exact opaque source round-trip and original first errors.
+- Shared Native/Python/CLI semantics: differential-testing same-input lifecycle/context, real per-element selectors, held/fresh/source/atomicity and exact public count/error.
+- Finite grammar/compatibility/empty: zero/one/many actual owners, legacy/V1/N-loss/special/unused/repeated paths, ordinary partial policy and no global refusal.
+- Native external evidence: pin actual version/actions/packages and independent physical endpoints. Internal self-consistency, schema and Word observations remain separate.
+- Provider/evidence adoption: actual completed dependency prefix, scoped/clean microscope/integrated ancestry and policy only at real status changes. No reviewed-state dependency credit.
+
+No public API, binding implementation, crate/trait/feature/font or new budget is selected. Bounded changed success behavior still receives final Native/Python/WASM SemVer assessment. Risk riders add final work and do not replace local regression.
+
+## Hash harness and final acceptance
+
+Expected unchanged for all49 entries. No baseline rerecord is authorized. Any unexpected output delta blocks completion and needs its own explained reviewed behavioral commit. Preserve seven source-bound samples and deterministic font mode. Full final requirements remain `/verify --full`, original F28745A/14G and RC3, independent Q-A430-28, both new-output Word families, F391 original contributor/native deletion, authentic/reference-only/external coverage still assigned to F392, exact SDK3.0.1 Office2019/2021 MaxErrors0, installed Python/CLI/supported versions/typing/WASM/package, original Source/Field/F352/F339/F333/F353/F362/F338 composition/resource constraints, F286 NativeAll/PythonAll/RSS/timing on final source, three-host SemVer, F321 version and the single authorized final hosted CI push/dispatch. No benchmark, oracle or compatibility criterion is waived.
+
+Only the final authorized workflow handles merges/tags/publication. F406 cannot absorb or declare the full F392 producer, F391 original donor debt or sprint delivery complete. Existing failed epochs and all private custody evidence remain intact.
+
+## Rejected alternatives
+
+- Implement the consumer inside unapproved F392. Q144 and normal claim/start prohibit it and recreate the confirmed lifecycle cycle.
+- Approve only a convenient fragment of F392 while Q144 blocks full approval. A separate bounded consumer avoids a second live plan or hidden waiver.
+- Make F404 renderer LOCAL require full donor A8 before F406. Its explicitly approved boundary retains this next-owner frontier.
+- Identify ownership from metadata/text/counts, omit other pair members or remove both notes. Actual reference/source/definition correspondence is required.
+- Disable terminal protection, globally reject repeated references or clone/renumber to Word. These change unrelated public contracts and exact identity.
+- Replay custody proofs or retain a successful proof across actions. Immediate actual source remains the only ordinary input.
+
+## Implementation checklist
+
+- [x] Root completes registration and canonical ownership/readiness reconciliation, then authenticates actual registration fields.
+- [ ] Different independent full contract review, Root adoption/approval and actual completed provider-prefix/ancestor checks.
+- [ ] Claim/start normally, freeze concrete test source/fixtures/configuration/commands and genuine provider-ready OLD premises.
+- [ ] Actual OLD semantic RED and baseline controls, then only the approved private proof extension.
+- [ ] Actual fixed positives/old controls, source-restored meaningful sensitivities and all HLD impact.
+- [ ] Scoped checks and independent working microscope until clean, prepare/integrate/checkpoint under the workflow.
+- [ ] Grant later F392 diagnostic separately and retain every named final acceptance debt.
+
+## Open questions and contract state
+
+No unresolved product choice is delegated to the absent user. Root has adopted the bounded split recommendation, size M/regression and F404/F391 edges. Actual registration, provider readiness, fixture admission, old selector outcomes, compiled helper integration and independent review remain required factual/process gates, not assumed successes. If independent assessment identifies a concrete contract gap, register and revise it before approval. This candidate remains DRAFT. No Source, test, semantic RED/GREEN, Native/Word or provider completion is asserted by authoring.
+
+
+## Root complete contract adoption
+
+Root approves this complete consumer contract after independent full pass1 babfbcee18fb2ad22b0c375ac99c90e22290baeed6486d9e37baa1349e5284e8 records zero defects, smells and nitpicks and independently checks the actual registration delta. Historical candidate/DRAFT statements describe preparation and are superseded by this adoption only at design level. Q1365 registers F406 M/regression with formal F404/F391 prerequisites and no F392 dependency. The registration policy passed256 tests with2 skipped. Both provider contracts are approved, while actual completed LOCAL checkpoints and integrated ancestor checks remain mandatory before claim. No test, source, provider or final acceptance credit is inferred. Every implementation, actual ignored-donor LOCAL, review, HLD and final obligation remains.

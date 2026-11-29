@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: L
-**Depends on**: none
+**Depends on**: F-X406
 **Test gate**: regression
 
 ## Problem
@@ -211,3 +211,8 @@ The exact-ID protocol correctly stops at this disposition boundary. Eleven later
 ## Q-S961-INT-1352, F-X392 paired moved reference and ordinary note owner frontier
 
 Actual F404 Source6 whole-donor Accept and Reject each pass the frozen whole hash, all three authorized raw XML hashes, typed relationship/note/reference setup and public8-revision admission, then refuse atomically with cannot remove the final paragraph mark. The original Word donor has note1 with deleted mark3/content4 and note2 with inserted mark8/content9, while their selected main references are carried by the paired move. Root adopts a concrete F392 design extension for this actual paired-move reference and ordinary note-owner composition, preserving F391 closed-owner authority and independent terminal protection. Establish exact selected reference/definition/source owner correspondence and immediate-current-state lifetime, both directions and partial-selection/unsafe controls before choosing any repair. Do not treat move metadata, unreferenced notes, author/date or a synthetic custody marker as sufficient authority. F404 renderer-only LOCAL may retain this observed distinct A8 frontier under its approved boundary. Full donor, Native/Word destinations and F392 remain incomplete. No Err counts as success. The existing S96.1 F-X392 story owns this finding.
+
+
+## Q-S961-INT-1365, Separate the closed-note consumer readiness edge
+
+The selected F392 sequence has a lifecycle cycle: Q144 needs a marker diagnostic before full producer approval, that diagnostic requires actual genuine donor consumption first, and the needed Q1352 consumer repair belongs to the same still-draft F392. Root adopts the bounded normal-workflow split into S96.1 F-X406, M, regression, with completed F404 renderer LOCAL and F391 closed-owner LOCAL prerequisites and no F392 dependency. Q1352 implementation ownership moves to F406 while its actual failures and historical attribution remain. F392 gains the F406 prerequisite and preserves every original acceptance row, mandatory new-after and repeated-reference behavior, Q144 choice and final rider. No partial draft implementation, prototype waiver, inferred provider completion or global hold is selected. Both providers need actual normal prefix recording before claim, and F406 must earn the full genuine eight-element donor LOCAL before diagnostic runtime. Independent full design review and normal lifecycle remain mandatory.

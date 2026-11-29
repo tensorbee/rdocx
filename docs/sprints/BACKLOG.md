@@ -1007,6 +1007,7 @@ HLD14 contract before adopting contributor changes.
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | S96.1 | M | in-progress |
 
 | F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | pending |
+| F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
