@@ -286,3 +286,8 @@ Independent unsafe-owner oracle pass1 D1 confirms that exclusions introduced onl
 ## Q-S961-INT-1381, F-X406 referenced special owner keeps its early refusal
 
 Independent unsafe-owner oracle pass1 D2 confirms that a qualified reference to separator owner1 triggers the existing exact special-owner validation error before ordinary discovery or main rendering for both actions. The authored Accept count6 and Reject terminal-error expectations cannot describe that public route. Root adopts the exact early refusal and immediate-input preservation for both actions, plus a separate unreferenced special-owner preservation partner with independently fixed census, counts and raw bytes. Do not move special validation later, treat setup failure as semantic RED or grant ordinary movement proof to special notes. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1383, F-X406 temporary note seed starts at two
+
+Source inspection before any F406 build finds that f406_pair_input expects the first public add_footnote result to be1. Document::new has an empty footnote model, and the existing allocator uses max().unwrap_or(1)+1, so the temporary seed IDs start at2. Every controlled row would stop at that setup assertion. Root adopts only the seed expectation2 onward, preserving the independently authored replacement XML IDs1 onward, every final reference/definition graph and the actual public reopen. This reserves the real part before full controlled XML replaces it, with no allocator or product change and no semantic RED claim. Preserve Source1 and the unexecuted incorrect assumption. The existing S96.1 F-X406 story owns this finding.
