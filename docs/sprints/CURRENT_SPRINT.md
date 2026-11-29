@@ -141,7 +141,7 @@
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
-| F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | in-progress | codex |
+| F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | done | - |
 | F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | pending | - |
 
@@ -8960,3 +8960,13 @@ Independent affected Q1366 contract pass2 D1 finds that the normalization parser
 ## Q-S961-INT-1372, F-X380 archive helper hash imports
 
 Independent tests-only source preflight pass1 D1 finds that the new archive helper calls Sha256::digest at document.rs:65420 without Sha256 or sha2::Digest in its actual function or enclosing scope. Root adopts only the necessary local imports, preserving every fixture, oracle, row, stage, original source byte and F378 assertion. This is a static test-setup defect before compilation, not a semantic RED. Rebind exact source/configuration evidence and obtain different affected source review before any baseline. Q1370 Source-domain coverage remains separately unqualified until explicit disposition. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1373, F-X387 deferred semantic identity continuation needs its observation
+
+Independent Q1366 affected contract pass3 D1 finds that normalization retains deferred fldSimple inside a revision, then its existing identity-retention phase reaches the semantic paragraph read after the proposed root consumption bitmap has already finalized. The amendment incorrectly classifies the actual revision.rs:891 caller as inactive, while text.rs:12348 and revision.rs:1849 reach it conditionally in that same observed operation. Root adopts an explicit observation-bearing private continuation through the actual identity and semantic helpers, correct revision-content coordinate rebase and one root consumption lifetime ending after all required old adoptions. Preserve the old conditional parse position, Results, short recorder locks and genuine inactive None calls. Do not add an eager parse, store borrowed context on a model, reset the bitmap or infer origin from equal bytes or identity. Require different affected full-chain assessment before code. The existing S96.1 F-X387 story owns this finding.
+
+
+## F-X404 genuine renderer LOCAL checkpoint
+
+Exact Source9 integrates at68431352 and refreshed handoff is consumed. The explicitly approved renderer-only LOCAL is complete with applicable semantic and scoped evidence, independent working reviews and actual provider ancestry. Reviewed and completed policy suites each pass256 tests with2 skipped. Root corrects the temporary summary regeneration to retain all40 historical suffixed F-IDs, preserving762 unique rows. Plan approved and full-donor/F406/F392 and final rider debt stay explicit. The clean worker and dedicated target were retired normally after custody readback, keeping the worker branch. F406 may claim after its normal phase and clean-Base preflights. No final delivery ledger or sprint acceptance is implied.

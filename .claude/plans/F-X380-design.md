@@ -764,3 +764,15 @@ Actual fixture preparation finds that the existing template Source and Bytes fac
 ## Q-S961-INT-1372, F-X380 archive helper hash imports
 
 Independent tests-only source preflight pass1 D1 finds that the new archive helper calls Sha256::digest at document.rs:65420 without Sha256 or sha2::Digest in its actual function or enclosing scope. Root adopts only the necessary local imports, preserving every fixture, oracle, row, stage, original source byte and F378 assertion. This is a static test-setup defect before compilation, not a semantic RED. Rebind exact source/configuration evidence and obtain different affected source review before any baseline. Q1370 Source-domain coverage remains separately unqualified until explicit disposition. The existing S96.1 F-X380 story owns this finding.
+
+
+## Proposed Q1370 actual-domain reconciliation, not adopted
+
+The existing Some factory's same-current-document admission does not by itself prove that all selected style maps are identity. Successful source-owned numeric checks produce identity abstract/instance maps or preserve their existing refusal. Styles independently use the strict current collision helper. An authored current style may retain preservation fields while the fragment reads its genuine emitted package into a distinct parsed model. Existing full styles publication caches intentionally retain that authored model on applicable paths. No universal style-identity/noedit rule is adopted from the factory census.
+
+Keep the existing healthy Some/Bytes identity controls, actual no-extra-S-publication requirements, all24labels and General U-MAP. Source-qualified changed-S publication, fresh names/references and work remain LOCAL-unqualified until actual genuine premises are proved or a complete supported-domain reconciliation is independently reviewed and adopted. The minimum next ordinary proof uses public set_style before the operation and the existing genuine Some/Bytes helper, with frozen actual P/strict-style/leaf-reuse prerequisites and independent H/K/REF/old-user outcomes. No callback between factory/import, arbitrary Source construction, new public support, numeric allowance, missing-gate waiver or final-only deferral is selected. This appendix is a proposed factual refinement only and discharges no accepted criterion.
+
+
+## Root Q1370 and Q1372 affected disposition
+
+Independent source-domain pass1 records zero defects, smells and nitpicks on the finite public style-update candidate and no-narrowing appendix. Root adopts that factual clarification, preserving the complete LOCAL nonidentity publication requirement. Source2 import-only correction is independently clean in initial-test-source pass2. Neither review is execution or closure of Q1370. Freeze the actual finite Some and Bytes setup, independent graph and work assertions before a separately qualified baseline. Preserve every original row, Source authority rule and installed SAME-INPUT obligation.

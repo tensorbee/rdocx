@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 431 | 347 | 53 | 27 |
-| **Total** | 762 | 629 | 53 | 76 |
+| X, Cross-cutting | 431 | 348 | 52 | 27 |
+| **Total** | 762 | 630 | 52 | 76 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1004,7 +1004,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S96.1 | S | in-progress |
 
-| F-X404 | Resolve Word paragraph moves across paired native range boundaries | S96.1 | M | in-progress |
+| F-X404 | Resolve Word paragraph moves across paired native range boundaries | S96.1 | M | done |
 
 | F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | pending |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | pending |
@@ -8074,3 +8074,8 @@ F329 retains its sole known Q865 digest mismatch, expected13b1e535 versus actual
 Root adopts the approved LOCAL checkpoint after actual F402 integration, passing affected policy, verified custody and current source/caller applicability. Normal assessment8b276cda and companion526d2743 retain the original Native25, Python27 per interpreter, CLI and15 sensitivity observations as historical epochs. Thirty-seven of38 bounded provider/helper/consumer functions are exact to the integrated F386 source. The remaining paired replacement preserves both property-source operands through its independently reviewed transport changes. Four genuine current F386 focused controls pass, and F402's independently reviewed complete20-positive/two-negative body closes the original incomplete-oracle clone failure without changing shipping behavior. All four assessed provider/consumer source files remain exact after the unrelated F341 template cleanup integration.
 
 Set existing F386 execution/run state to done/completed and clear its owner only to satisfy the genuine LOCAL formal edge. Its plan remains approved, its sourcec408eebe remains an ancestor of future consumer Bases, and all named final riders remain due. No AS_BUILT or SPRINT_TRACKER entry is written here. This does not approve F387's blocked destination contract or make its actual failed characterization green. F387 still needs its own contract closure, approval, claim and implementation.
+
+
+## Q-S961-INT-1373, F-X387 deferred semantic identity continuation needs its observation
+
+Independent Q1366 affected contract pass3 D1 finds that normalization retains deferred fldSimple inside a revision, then its existing identity-retention phase reaches the semantic paragraph read after the proposed root consumption bitmap has already finalized. The amendment incorrectly classifies the actual revision.rs:891 caller as inactive, while text.rs:12348 and revision.rs:1849 reach it conditionally in that same observed operation. Root adopts an explicit observation-bearing private continuation through the actual identity and semantic helpers, correct revision-content coordinate rebase and one root consumption lifetime ending after all required old adoptions. Preserve the old conditional parse position, Results, short recorder locks and genuine inactive None calls. Do not add an eager parse, store borrowed context on a model, reset the bitmap or infer origin from equal bytes or identity. Require different affected full-chain assessment before code. The existing S96.1 F-X387 story owns this finding.

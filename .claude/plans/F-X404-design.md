@@ -212,7 +212,7 @@ Expected unchanged49 entries. No baseline rerecording. Any actual output delta o
 - [x] Earn all focused A1-A7/A9/A10, actual A8 composition frontier and sensitivity/restoration.
 - [x] Update all five HLD current-intent files under coordinated ownership.
 - [x] Pass applicable scoped checks and independent working microscope through exact Source8 applicability and affected Source9 pass2.
-- [ ] Root consumes the refreshed validated handoff through normal integration, proves ancestry and records the renderer-only LOCAL checkpoint without delivery completion.
+- [x] Root consumes the refreshed validated handoff at68431352 and records the genuine renderer-only LOCAL provider checkpoint, retaining final rider and delivery debt.
 - [x] Keep final Word/installed/schema/hash/resource/SemVer/full and F392 complete-donor debts explicit.
 
 ## Open questions
@@ -295,3 +295,10 @@ INT preflight finds that all four private Word tests at revision.rs:7987,8193,10
 Current Source9 81f4e24a92bdedeaf259f5a3ec6e3f0214d4c59614e5d1c4cd3a19db0d4c3b04 adds only four external-fixture ignore annotations. Exact inverse restores Source8 and all production, test bodies, fixture hashes and expectations. The actual old cold default run catalogued all four cases and failed all four at missing input, establishing the CI carrier defect without product RED. The fresh fixed build, four exact catalogues, cold default body and two explicit private main bodies all pass, eight actual children. Default selection is exactly0 passed/0 failed/4 ignored and provides no LOCAL evidence. Each exact main --ignored branch really passes1/0/0, count4, retained ref2/1, own shell/section/sentinels, zero revisions/ranges and repeat0.
 
 Full Source8 working review remains applicable to unchanged implementation and synthetic controls. Different affected working pass2 98d07b5669b846796bf2f0ee6e1322e82a67c37acb76c0fe8a7756b5e3eab53a is zero defects, smells and nitpicks on Source9 and actual selection evidence. Existing Source8 strict, semantic and six sensitivity epochs remain explicit rather than relabeled. The four private selectors must always use --ignored with their required exact input for qualification. The two whole-donor selectors additionally still need their actual successful F406/F392 resolution at the named later boundary. No skip becomes success and no private input enters Git. Normal metadata reconciliation and a newly validated Source9 handoff are required before integration.
+
+
+## Root genuine renderer LOCAL provider completion
+
+Root integrates exact qualified Source9 at68431352 from behavior Head17816163, consumes refreshed handoff2c707ada and preserves current provider source and HLD. The only conflict was the two-line readiness checklist, reconciled to the exact prepared plan without changing its contract. Integrated revision bytes equal81f4e24a and no worker crate changed after Head. Original integration-custody1 caller applicability remains exact for current Root provider inputs. Actual scoped regressions, A1-A7/A9/A10, six meaningful compiled sensitivities, restored GOOD, full pass1 and affected Source9 pass2 qualify the explicitly approved genuine renderer-only LOCAL. Reviewed-state policy passes256 tests with2 skipped in79.101 seconds.
+
+Root now records provider implementation completion and done execution cells to unblock the formal F406 edge. The plan stays approved. Actual A8 whole-donor failures remain F406/F392 debt, alongside all installed, Word/schema/native, hash49/seven samples, Source/resource/F286, package/WASM/CI/SemVer/full gates and final delivery. No AS_BUILT or SPRINT_TRACKER completion, full-donor success or final acceptance is claimed. F406 must record this integrated source and F391 as actual Base ancestors.

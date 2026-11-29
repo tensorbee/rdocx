@@ -256,3 +256,8 @@ Root approves this complete consumer contract after independent full pass1 babfb
 ## Q-S961-INT-1367, Regenerate the registered backlog summary
 
 Root finds the generated backlog summary still reports761 features and627 done after the F378 provider checkpoint and F406 registration. The actual unique generated-table rows are762, with628 done,53 in-progress,77 pending-equivalent and4 archived. Root adopts mechanical regeneration of the existing summary from its actual milestone row blocks, retaining archived rows in totals and the established omission from active status sums. No feature row, owner, plan behavior or acceptance status changes in this repair. Future claim and completion actions must regenerate this same block from current rows. The existing S96.1 F-X406 registration owns this metadata finding.
+
+
+## Actual provider-ready preparation, 2026-11-29
+
+F391 now has its explicit genuine LOCAL completion at e021e908, preserving integrated source e452d879 and consumption095db14f. F404 exact Source9 integrates at68431352 and its approved renderer-only LOCAL is recorded completed after reviewed-state policy256/2 skipped and completed-state policy256/2 skipped in117.906 seconds. Root has checked all four source/checkpoint ancestors. Historical readiness paragraphs retain their original authoring context. Both formal execution cells are now done. F406 is still approved and unclaimed, with no tests or product implementation. The actual claim must bind its fresh Base and caller/configuration inventory. Renderer completion supplies no whole-donor A2 or F392 producer result. All original LOCAL, independent destination, sensitivity, review and final obligations remain.
