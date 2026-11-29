@@ -286,3 +286,32 @@ C1-I/A/B and C8 retain elementary companion and style/default discriminators. Wi
 Different affected contract pass7e042a85 closes the exact candidate5d311a1e at zero defects, smells and nitpicks. Root adopts its existing callable names, P/delta/S caller policy seams, actual late roster and three admission checks, with concrete original prepared-source retention/projection and charged lifetime/work. The full thirty cards and every approved observable policy/final rider remain unchanged. No new public API, copier, allocator or Source credit is selected.
 
 Actual completed provider integrations are F378 at0b79dc04 and F380 at3f68df3e. F380's accepted approved LOCAL prefix and post-status256-test policy pass are recorded in the existing run state. The eventual F374 claim must prove both commits are ancestors of its actual Base. This approves the narrow current-provider amendment, with F374 implementation, predecessor qualification and every named final gate still pending.
+
+
+## Q-S961-INT-1488, ordinary Python selection must distinguish supplied Native parity inputs
+
+INT independent OLD test-source preflight finds the new unmarked F374 supplied-input gate requires environment fixtures not provided by the ordinary hosted binding command. The same existing selection gap affects the two source-bound F379 and three source-bound F380 functions. Root adopts an explicit named same-input marker in the existing rdocx-py pytest configuration, decorating exactly these six external-evidence functions and excluding that marker alongside f295_final_growth in the actual ordinary binding command. Missing inputs must remain an error whenever a LOCAL node is explicitly selected. Preserve every existing test body, all ordinary self-contained tests, actual paired Native gates and their mandatory final union execution. Ordinary deselection supplies no parity or LOCAL credit.
+
+This is a proposed additive selection amendment to existing test_core.py, pyproject.toml and .github/workflows/ci.yml, with no new file, module, API or shipping source. Different contract assessment must precede those affected edits. The completed F380 local provider prefix and prior F379 observations retain their exact historical source. Their supplied-input gates still require the consolidated final union. The existing S96.1 F374 story owns this shared selection finding. The immutable Native OLD test checkpoint may qualify its unchanged public routes separately while these Python findings remain explicit.
+
+## Q-S961-INT-1489, Python comment graph must retain physical uniqueness
+
+INT source preflight identifies dictionary construction silently collapsing duplicate comment ids and extended paragraph owners before graph membership checks. Root adopts checking the actual qualified physical entry roster and unique normal comment/extended owner identities before projection, retaining the fixed ids, payloads, parents, metadata, Native comparands and all refusal expectations. No observed output supplies new literals. The new Python function is unrun, and this is an oracle gap rather than a proven product duplication. Preserve the entire first checkpoint and obtain different affected source review before installed execution. The existing S96.1 F374 story owns this finding.
+
+
+## Q-S961-INT-1490, Native bookmark fixture calls methods on the wrong carrier
+
+The first actual OLD all-features library build ends101 with two E0599 errors at document.rs62601 and62603. The new fixture calls insert_bookmark_start and insert_bookmark_end on Paragraph, whose actual existing carrier exposes neither method. Root adopts calling the substantive CT_P methods through its existing crate-visible inner field at paragraph.rs887, preserving the literal run positions0/1, id9, name F374Target and both bool assertions. This is test-fixture construction before the unchanged public Native operation, not a new public API or invented Source. No test executable, catalogue, body or card ran, and no semantic RED exists. Preserve the failed epoch and obtain affected source assessment before a fresh build.
+
+## Q-S961-INT-1491, unused test template mutability
+
+The same actual compiler reports unused_mut at document.rs63857 on the new template fixture. Root adopts removing only mut from that local binding. The existing mail_merge_rich receiver is shared and no mutation requires this annotation. Preserve the template input, held snapshots, all assertions and actual companion behavior. This is a compile-lint fixture issue, not product behavior or runtime coverage.
+
+## Q-S961-INT-1492, selection amendment must migrate existing policy operands
+
+Different Q1488 contract pass1 identifies omitted existing CI command consumers at scripts/test_sprint_workflow.py2997,13147 and13198. Root adopts adding this fourth existing file to the precise selection amendment, updating only its exact argv expectation, exact marker expectation and negative mutation operand. Keep the literal conjunction not f295_final_growth and not s961_same_input. The negative control must invert F295 while retaining the same-input exclusion and every old failure assertion. Do not weaken exact checks, remove a control, add a skip or alter the required256 tests with2 skipped. Different affected contract closure precedes implementation. This extends the disclosed existing-file list without adding a file, module, API or shipping behavior.
+
+
+### Q1488 and Q1492 selection amendment adopted
+
+Root adopts the complete four-file amendment after different affected contract pass2 reaches zero defects, smells and nitpicks. Use exactly the s961_same_input marker on the six supplied-input functions named in pass1, declare it in the existing rdocx-py pytest marker list, and add its negative conjunction to the ordinary CI command. Update the three existing policy literals, including the negative F295-inversion replacement, without changing the required256 tests and2 skips. Preserve all six substantive bodies except the separately adopted new F374 uniqueness checks, all self-contained tests and mandatory explicit LOCAL/final outcomes. Different affected source assessment and actual policy/selection qualification remain due. No gate or status is closed by this adoption.

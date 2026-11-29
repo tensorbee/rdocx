@@ -3229,3 +3229,17 @@ Different affected source and actual runtime assessments both reach zero defects
 The previously unrun related-factory and block/table controls now pass. Actual all-story lower refresh preserves original control custody and held aliases across main, footnote, endnote, comment, header and footer, with two genuine nested changes and independently fixed reopened semantics. The reached index/bitmap work control also passes its Empty, F0, allocation, repeated-begin and short-circuit predicates. These actual finite outcomes do not establish complete resource bounds.
 
 Prepared omission operators remain unexecuted and need a separate grant, meaningful first-frontier classification, exact restoration and healthy requalification. Full27/all2134/A1-A12, complete lower caller/work closure, current Root upper comparison/revision union, full working microscope, installed and every original final rider remain pending. Earlier failed epochs and their unvisited tails remain unchanged. No LOCAL/provider or status transition follows.
+
+
+## Q-S961-INT-1487, omission runner must restore a known mutation through guard failures
+
+Different source-only controller review finds that post-application authentication runs outside the restoration boundary, and that full-roster authentication inside finally can itself prevent the selected exact inverse. Root adopts putting the first mutation write inside the boundary and separating selected-source restoration from unrelated guard success. Restore only the exact known mutant, preserve unknown selected-source bytes, retain original acquisition or guard errors, and require full-good authentication before any restored compilation. Add finite scratch fault controls for unrelated drift, failed guard persistence and unknown selected bytes. The first unexecuted runner remains immutable. No mutant, compiler or product failure occurred, and no execution or semantic kill is granted. The existing S96.1 F-X387 story owns this controller finding.
+
+
+### Q1487 source closure and actual ordinary factory sensitivities
+
+Root accepts different controller successor pass2 at zero defects, smells and nitpicks. The mutation boundary now precedes the first write, independently restores only a known selected image through unrelated guard failures, preserves original and restoration errors, leaves unknown bytes untouched and requires complete-good guards before healthy compilation. Six bounded synthetic restoration controls pass without product mutation. The original unrun defective runner remains immutable.
+
+Two separately granted actual omission epochs then compile successfully and fail only their intended substantive assertions. The notes ordinary Initial omission reaches text.rs39429 after real note admission and the earlier main case. The Observed table-cell paragraph omission reaches text.rs39670 after typed control/table/cell/Field admission. Each exact known inverse restores all7109 good inputs, and a fresh library build, positive exact catalogue and affected body return0. Different actual runtime assessment2ccc43b9 independently authenticates both bounded meaningful omissions and restored GREEN at zero defects, smells and nitpicks.
+
+Later mutant predicates remain unvisited. These facts qualify only the two reached factory/handoff sensitivities, not blanket101 credit, complete lower resource bounds, the upper bridge,27/all2134/A1-A12, working microscope, installed or any original final rider. No feature status changes.
