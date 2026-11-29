@@ -305,6 +305,51 @@ pub(crate) enum RunPropertyState {
     CurrentSelfClosing,
 }
 
+#[cfg(test)]
+#[derive(Debug, Default)]
+struct ParagraphMoveWork {
+    precheck: usize,
+    inventory: usize,
+    child_edges: usize,
+    boundary_updates: usize,
+    endpoints: usize,
+    endpoint_memberships: [usize; 3],
+    endpoint_name_bytes: usize,
+    overlap_steps: usize,
+    side_entries: usize,
+    side_nodes: usize,
+    revision_visits: usize,
+    scope_calls: usize,
+    attribute_calls: usize,
+    ancestor_visits: usize,
+    prefix_comparisons: usize,
+    cloned_bindings: usize,
+    cloned_bytes: usize,
+    decoded_bytes: usize,
+    array_lengths: [usize; 3],
+    collection_lengths: [usize; 8],
+    property_peak: usize,
+    property_names_peak: usize,
+    run_names_peak: usize,
+    scope_peak: usize,
+    attributes_peak: usize,
+    expanded_peak: usize,
+    side_revision_counts: Vec<usize>,
+    byte_calls: Vec<(usize, usize, usize)>,
+}
+
+#[cfg(test)]
+thread_local! {
+    static F404_MOVE_WORK: std::cell::RefCell<Option<ParagraphMoveWork>> = const { std::cell::RefCell::new(None) };
+}
+
+struct ParagraphMove {
+    removed: usize,
+    retained: usize,
+    ranges: [usize; 4],
+    revision_count: usize,
+}
+
 struct RenderState<'a> {
     resolution: Resolution,
     scope: RevisionScope<'a>,
@@ -317,6 +362,8 @@ struct RenderState<'a> {
     leaf_updates: Vec<usize>,
     retiring_simple_fields: HashSet<usize>,
     accepted_run_property_states: HashMap<usize, RunPropertyState>,
+    paragraph_moves: HashMap<usize, ParagraphMove>,
+    completed_move_ranges: HashSet<usize>,
 }
 
 impl RenderState<'_> {
@@ -672,8 +719,16 @@ impl Document {
             leaf_updates: Vec::new(),
             retiring_simple_fields: HashSet::new(),
             accepted_run_property_states: HashMap::new(),
+            paragraph_moves: HashMap::new(),
+            completed_move_ranges: HashSet::new(),
         };
         state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
+        for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
+            debug_assert_ne!(movement.removed, movement.retained);
+            debug_assert!(movement.revision_count >= 4);
+            state.completed_move_ranges.extend(movement.ranges);
+            state.paragraph_moves.insert(movement.removed, movement);
+        }
         let mut output = Vec::with_capacity(source.len());
         output.extend_from_slice(&source[..tree.elements[tree.root].start]);
         output.extend_from_slice(&tree.render(tree.root, &mut state, false)?);
@@ -1150,8 +1205,16 @@ fn render_with_source_ranges(
         leaf_updates: Vec::new(),
         retiring_simple_fields: HashSet::new(),
         accepted_run_property_states: HashMap::new(),
+        paragraph_moves: HashMap::new(),
+        completed_move_ranges: HashSet::new(),
     };
     state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
+    for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
+        debug_assert_ne!(movement.removed, movement.retained);
+        debug_assert!(movement.revision_count >= 4);
+        state.completed_move_ranges.extend(movement.ranges);
+        state.paragraph_moves.insert(movement.removed, movement);
+    }
     let mut output = Vec::with_capacity(tree.source.len());
     output.extend_from_slice(&tree.source[..tree.elements[tree.root].start]);
     let root = tree.render(tree.root, &mut state, false)?;
@@ -1625,13 +1688,660 @@ fn snapshot_field_transition_from(
 }
 
 impl<'a> XmlTree<'a> {
+    /// Qualify only complete, selected single-paragraph move pairs in this tree.
+    /// Unknown metadata declines the new route without adding an earlier error.
+    fn qualified_paragraph_moves(
+        &self,
+        resolution: Resolution,
+        scope: &RevisionScope<'_>,
+    ) -> Vec<ParagraphMove> {
+        let is_endpoint = |element: &XmlElement| {
+            element.word
+                && matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+        };
+        if !self.elements.iter().any(|element| {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.precheck += 1;
+                }
+            });
+            is_endpoint(element)
+        }) {
+            return Vec::new();
+        }
+        const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+        const W16DU: &str = "http://schemas.microsoft.com/office/word/2023/wordml/word16du";
+        let mut stories = vec![None; self.elements.len()];
+        let mut child_slots = vec![0; self.elements.len()];
+        let mut boundaries = vec![0usize; self.elements.len() + 1];
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.array_lengths = [stories.len(), child_slots.len(), boundaries.len()];
+            }
+        });
+
+        let mut starts = HashMap::<(usize, bool, i32), Vec<usize>>::new();
+        let mut ends = HashMap::<(usize, bool, i32), Vec<usize>>::new();
+        let mut names = HashMap::<(usize, bool, String), Vec<usize>>::new();
+        let mut headers = HashMap::new();
+        let mut start_order = Vec::new();
+        for (index, element) in self.elements.iter().enumerate() {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.inventory += 1;
+                }
+            });
+
+            stories[index] = element.parent.and_then(|parent| stories[parent]);
+            if element.word
+                && element.modeled
+                && matches!(
+                    element.local.as_str(),
+                    "body" | "hdr" | "ftr" | "comment" | "footnote" | "endnote" | "txbxContent"
+                )
+            {
+                stories[index] = Some(index);
+            }
+            for (slot, child) in element.children.iter().enumerate() {
+                #[cfg(test)]
+                F404_MOVE_WORK.with(|work| {
+                    if let Some(work) = work.borrow_mut().as_mut() {
+                        work.child_edges += 1;
+                    }
+                });
+
+                child_slots[*child] = slot;
+            }
+            let endpoint = is_endpoint(element);
+            boundaries[index + 1] = boundaries[index] + usize::from(endpoint);
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.boundary_updates += 1;
+                    work.endpoints += usize::from(endpoint);
+                }
+            });
+
+            if !endpoint {
+                continue;
+            }
+            let Some(story) = stories[index] else {
+                continue;
+            };
+            let from = element.local.starts_with("moveFrom");
+            let start = element.local.ends_with("Start");
+            let Some(attributes) = self.ordinary_note_attributes(index).ok().flatten() else {
+                continue;
+            };
+            let id = attributes
+                .iter()
+                .find(|(ns, key, _)| ns == WORD_NS && key == "id")
+                .and_then(|(_, _, value)| value.parse::<i32>().ok());
+            let name = attributes
+                .iter()
+                .find(|(ns, key, _)| ns == WORD_NS && key == "name")
+                .map(|(_, _, value)| value.clone());
+            if start && let Some(name) = &name {
+                names
+                    .entry((story, from, name.clone()))
+                    .or_default()
+                    .push(index);
+            }
+            let Some(id) = id else {
+                continue;
+            };
+            let valid = attributes.iter().all(|(ns, key, value)| {
+                (ns == WORD_NS
+                    && (matches!(key.as_str(), "id" | "author")
+                        || start && key == "name"
+                        || key == "date" && Instant::parse(value).is_ok()))
+                    || (ns == W16DU && key == "dateUtc" && Instant::parse(value).is_ok())
+            }) && element.children.is_empty()
+                && (element.empty || {
+                    #[cfg(test)]
+                    F404_MOVE_WORK.with(|work| {
+                        if let Some(work) = work.borrow_mut().as_mut() {
+                            work.byte_calls
+                                .push((element.open_end, element.close_start, 0));
+                        }
+                    });
+                    self.source[element.open_end..element.close_start]
+                        .iter()
+                        .all(|byte| {
+                            #[cfg(test)]
+                            F404_MOVE_WORK.with(|work| {
+                                if let Some(work) = work.borrow_mut().as_mut() {
+                                    work.byte_calls
+                                        .last_mut()
+                                        .expect("active endpoint byte call")
+                                        .2 += 1;
+                                }
+                            });
+                            byte.is_ascii_whitespace()
+                        })
+                });
+            headers.insert(index, (story, from, id, name, valid));
+            if start {
+                starts.entry((story, from, id)).or_default().push(index);
+                start_order.push(index);
+            } else {
+                ends.entry((story, from, id)).or_default().push(index);
+            }
+        }
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.endpoint_memberships = [
+                    starts.values().map(Vec::len).sum(),
+                    ends.values().map(Vec::len).sum(),
+                    names.values().map(Vec::len).sum(),
+                ];
+                work.endpoint_name_bytes = headers
+                    .values()
+                    .filter_map(|(_, _, _, name, _)| name.as_ref())
+                    .map(String::len)
+                    .sum::<usize>()
+                    + names.keys().map(|(_, _, name)| name.len()).sum::<usize>();
+            }
+        });
+        // Original element order already sorts starts. Mark whole connected
+        // overlap groups without an endpoint-by-paragraph or pairwise scan.
+        let mut components = HashMap::<usize, (usize, Vec<usize>)>::new();
+        let mut overlapping = HashSet::new();
+        for &start in &start_order {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.overlap_steps += 1;
+                }
+            });
+
+            let (story, from, id, _, _) = &headers[&start];
+            let key = (*story, *from, *id);
+            let Some(end) = ends
+                .get(&key)
+                .filter(|items| items.len() == 1)
+                .and_then(|items| items.first())
+                .copied()
+            else {
+                continue;
+            };
+            if starts[&key].len() != 1 || end <= start {
+                continue;
+            }
+            let entry = components.entry(*story).or_insert((0, Vec::new()));
+            if self.elements[start].start >= entry.0 {
+                if entry.1.len() > 1 {
+                    overlapping.extend(entry.1.iter().copied());
+                }
+                entry.1.clear();
+            }
+            entry.0 = entry.0.max(self.elements[end].end);
+            entry.1.push(start);
+        }
+        for (_, members) in components.values() {
+            if members.len() > 1 {
+                overlapping.extend(members.iter().copied());
+            }
+        }
+        let whitespace = |from: usize, to: usize| {
+            self.source.get(from..to).is_some_and(|bytes| {
+                #[cfg(test)]
+                F404_MOVE_WORK.with(|work| {
+                    if let Some(work) = work.borrow_mut().as_mut() {
+                        work.byte_calls.push((from, to, 0));
+                    }
+                });
+                bytes.iter().all(|byte| {
+                    #[cfg(test)]
+                    F404_MOVE_WORK.with(|work| {
+                        if let Some(work) = work.borrow_mut().as_mut() {
+                            work.byte_calls
+                                .last_mut()
+                                .expect("active shell byte call")
+                                .2 += 1;
+                        }
+                    });
+                    byte.is_ascii_whitespace()
+                })
+            })
+        };
+        let plain_children = |index: usize| {
+            let element = &self.elements[index];
+            let mut at = element.open_end;
+            for &child in &element.children {
+                if !whitespace(at, self.elements[child].start) {
+                    return false;
+                }
+                at = self.elements[child].end;
+            }
+            element.empty || whitespace(at, element.close_start)
+        };
+        let side = |start: usize, end: usize, from: bool| -> Option<(usize, usize, usize)> {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.side_entries += 1;
+                }
+            });
+
+            if end <= start || boundaries[end + 1] - boundaries[start] != 2 {
+                return None;
+            }
+            let parent = self.elements[start].parent?;
+            let paragraph = if self.elements[parent].word && self.elements[parent].local == "p" {
+                parent
+            } else {
+                *self.elements[parent].children.get(child_slots[start] + 1)?
+            };
+            let node = &self.elements[paragraph];
+            if !node.word || !node.modeled || node.local != "p" || !self.semantic_element(paragraph)
+            {
+                return None;
+            }
+            let container = node.parent?;
+            if self.elements[end].parent != Some(container)
+                || self.elements[container]
+                    .children
+                    .get(child_slots[paragraph] + 1)
+                    != Some(&end)
+                || !whitespace(node.end, self.elements[end].start)
+            {
+                return None;
+            }
+            if parent != paragraph
+                && (parent != container || !whitespace(self.elements[start].end, node.start))
+            {
+                return None;
+            }
+            let mut block = container;
+            loop {
+                let owner = &self.elements[block];
+                if !owner.word || !owner.modeled || !self.semantic_element(block) {
+                    return None;
+                }
+                match owner.local.as_str() {
+                    "sdtContent" => {
+                        let sdt = owner.parent?;
+                        if !self.elements[sdt].word
+                            || !self.elements[sdt].modeled
+                            || self.elements[sdt].local != "sdt"
+                        {
+                            return None;
+                        }
+                        block = self.elements[sdt].parent?;
+                    }
+                    "footnote" | "endnote" => {
+                        let attributes = self.ordinary_note_attributes(block).ok().flatten()?;
+                        let id = attributes
+                            .iter()
+                            .find(|(ns, key, _)| ns == WORD_NS && key == "id")
+                            .and_then(|(_, _, value)| value.parse::<i32>().ok())?;
+                        if id <= 0
+                            || attributes.iter().any(|(ns, key, value)| {
+                                ns == WORD_NS && key == "type" && value != "normal"
+                            })
+                        {
+                            return None;
+                        }
+                        break;
+                    }
+                    "body" | "hdr" | "ftr" | "comment" | "txbxContent" | "tc" => break,
+                    _ => return None,
+                }
+            }
+            let attributes = self.ordinary_note_attributes(paragraph).ok().flatten()?;
+            if !attributes.iter().all(|(ns, key, _)| {
+                (ns == WORD_NS
+                    && matches!(key.as_str(), "rsidR" | "rsidRDefault" | "rsidDel" | "rsidP"))
+                    || (ns == W14 && matches!(key.as_str(), "paraId" | "textId"))
+            }) || !plain_children(paragraph)
+            {
+                return None;
+            }
+            let properties = node
+                .children
+                .iter()
+                .copied()
+                .filter(|child| self.elements[*child].word && self.elements[*child].local == "pPr")
+                .collect::<Vec<_>>();
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.property_peak = work.property_peak.max(properties.len());
+                }
+            });
+            if properties.len() != 1 || node.children.first() != properties.first() {
+                return None;
+            }
+            let properties = properties[0];
+            if !self
+                .ordinary_note_attributes(properties)
+                .ok()
+                .flatten()?
+                .is_empty()
+                || !plain_children(properties)
+            {
+                return None;
+            }
+            if parent == paragraph && child_slots[start] != 1 {
+                return None;
+            }
+            let kind = if from {
+                RevisionKind::MoveFrom
+            } else {
+                RevisionKind::MoveTo
+            };
+            let mut property_names = HashSet::new();
+            let mut mark = None;
+            for &child in &self.elements[properties].children {
+                let property = &self.elements[child];
+                if !property.word || !property_names.insert(property.local.as_str()) {
+                    #[cfg(test)]
+                    F404_MOVE_WORK.with(|work| {
+                        if let Some(work) = work.borrow_mut().as_mut() {
+                            work.property_names_peak =
+                                work.property_names_peak.max(property_names.len());
+                        }
+                    });
+                    return None;
+                }
+                #[cfg(test)]
+                F404_MOVE_WORK.with(|work| {
+                    if let Some(work) = work.borrow_mut().as_mut() {
+                        work.property_names_peak =
+                            work.property_names_peak.max(property_names.len());
+                    }
+                });
+
+                match property.local.as_str() {
+                    "pStyle" => {
+                        let attributes = self.ordinary_note_attributes(child).ok().flatten()?;
+                        if !property.children.is_empty()
+                            || !plain_children(child)
+                            || attributes.len() != 1
+                            || attributes[0].0 != WORD_NS
+                            || attributes[0].1 != "val"
+                        {
+                            return None;
+                        }
+                    }
+                    "rPr" => {
+                        if !self
+                            .ordinary_note_attributes(child)
+                            .ok()
+                            .flatten()?
+                            .is_empty()
+                            || !plain_children(child)
+                        {
+                            return None;
+                        }
+                        let mut run_names = HashSet::new();
+                        for &run_child in &property.children {
+                            let item = &self.elements[run_child];
+                            if !item.word
+                                || !run_names.insert(item.local.as_str())
+                                || !item.children.is_empty()
+                                || !plain_children(run_child)
+                            {
+                                #[cfg(test)]
+                                F404_MOVE_WORK.with(|work| {
+                                    if let Some(work) = work.borrow_mut().as_mut() {
+                                        work.run_names_peak =
+                                            work.run_names_peak.max(run_names.len());
+                                    }
+                                });
+                                return None;
+                            }
+                            #[cfg(test)]
+                            F404_MOVE_WORK.with(|work| {
+                                if let Some(work) = work.borrow_mut().as_mut() {
+                                    work.run_names_peak = work.run_names_peak.max(run_names.len());
+                                }
+                            });
+
+                            let attributes =
+                                self.ordinary_note_attributes(run_child).ok().flatten()?;
+                            if let Some(metadata) = &item.revision {
+                                if metadata.kind != kind
+                                    || !{
+                                        #[cfg(test)]
+                                        F404_MOVE_WORK.with(|work| {
+                                            if let Some(work) = work.borrow_mut().as_mut() {
+                                                work.scope_calls += 1;
+                                            }
+                                        });
+                                        scope.matches(metadata)
+                                    }
+                                    || mark.replace(run_child).is_some()
+                                    || !attributes.iter().all(|(ns, key, _)| {
+                                        (ns == WORD_NS
+                                            && matches!(key.as_str(), "id" | "author" | "date"))
+                                            || (ns == W16DU && key == "dateUtc")
+                                    })
+                                {
+                                    return None;
+                                }
+                            } else if !matches!(item.local.as_str(), "rStyle" | "b" | "i")
+                                || attributes.len() > 1
+                                || attributes.iter().any(|(ns, key, value)| {
+                                    ns != WORD_NS
+                                        || key != "val"
+                                        || item.local != "rStyle"
+                                            && !matches!(
+                                                value.as_str(),
+                                                "0" | "1" | "true" | "false" | "on" | "off"
+                                            )
+                                })
+                                || item.local == "rStyle" && attributes.len() != 1
+                            {
+                                return None;
+                            }
+                        }
+                    }
+                    _ => return None,
+                }
+            }
+            mark?;
+            let mut content = 0usize;
+            for &child in &node.children {
+                if child == properties || child == start {
+                    continue;
+                }
+                let element = &self.elements[child];
+                let metadata = element.revision.as_ref()?;
+                if metadata.kind != kind
+                    || !{
+                        #[cfg(test)]
+                        F404_MOVE_WORK.with(|work| {
+                            if let Some(work) = work.borrow_mut().as_mut() {
+                                work.scope_calls += 1;
+                            }
+                        });
+                        scope.matches(metadata)
+                    }
+                    || element.empty
+                    || element.children.is_empty()
+                {
+                    return None;
+                }
+                content += 1;
+            }
+            if content == 0 {
+                return None;
+            }
+            let mut revision_count = 0usize;
+            let mut current = paragraph;
+            while current < self.elements.len() && self.elements[current].start < node.end {
+                #[cfg(test)]
+                F404_MOVE_WORK.with(|work| {
+                    if let Some(work) = work.borrow_mut().as_mut() {
+                        work.side_nodes += 1;
+                    }
+                });
+
+                if let Some(metadata) = &self.elements[current].revision {
+                    #[cfg(test)]
+                    F404_MOVE_WORK.with(|work| {
+                        if let Some(work) = work.borrow_mut().as_mut() {
+                            work.revision_visits += 1;
+                        }
+                    });
+
+                    if !self.semantic_element(current)
+                        || !{
+                            #[cfg(test)]
+                            F404_MOVE_WORK.with(|work| {
+                                if let Some(work) = work.borrow_mut().as_mut() {
+                                    work.scope_calls += 1;
+                                }
+                            });
+                            scope.matches(metadata)
+                        }
+                    {
+                        return None;
+                    }
+                    revision_count += 1;
+                }
+                current += 1;
+            }
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.side_revision_counts.push(revision_count);
+                }
+            });
+            Some((paragraph, container, revision_count))
+        };
+        let mut output = Vec::new();
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.collection_lengths[7] = start_order.len();
+            }
+        });
+        for start in start_order {
+            let (story, from, id, name, valid) = &headers[&start];
+            if !from || !valid || overlapping.contains(&start) {
+                continue;
+            }
+            let Some(name) = name.as_ref().filter(|name| !name.is_empty()) else {
+                continue;
+            };
+            if names
+                .get(&(*story, true, name.clone()))
+                .is_none_or(|items| items.len() != 1)
+            {
+                continue;
+            }
+            let Some(opposite) = names
+                .get(&(*story, false, name.clone()))
+                .filter(|items| items.len() == 1)
+                .and_then(|items| items.first())
+                .copied()
+            else {
+                continue;
+            };
+            let Some((_, _, other_id, _, other_valid)) = headers.get(&opposite) else {
+                continue;
+            };
+            if !other_valid || overlapping.contains(&opposite) {
+                continue;
+            }
+            let key = (*story, true, *id);
+            let other_key = (*story, false, *other_id);
+            let Some(end) = ends
+                .get(&key)
+                .filter(|items| items.len() == 1)
+                .and_then(|items| items.first())
+                .copied()
+            else {
+                continue;
+            };
+            let Some(other_end) = ends
+                .get(&other_key)
+                .filter(|items| items.len() == 1)
+                .and_then(|items| items.first())
+                .copied()
+            else {
+                continue;
+            };
+            if starts[&key].len() != 1
+                || starts[&other_key].len() != 1
+                || !headers[&end].4
+                || !headers[&other_end].4
+            {
+                continue;
+            }
+            let Some((source, container, source_revision_count)) = side(start, end, true) else {
+                continue;
+            };
+            let Some((destination, other_container, destination_revision_count)) =
+                side(opposite, other_end, false)
+            else {
+                continue;
+            };
+            if source == destination || container != other_container {
+                continue;
+            }
+            let revision_count = source_revision_count + destination_revision_count;
+            let (removed, retained) = if matches!(resolution, Resolution::Accept) {
+                (source, destination)
+            } else {
+                (destination, source)
+            };
+            output.push(ParagraphMove {
+                removed,
+                retained,
+                ranges: [start, end, opposite, other_end],
+                revision_count,
+            });
+        }
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.collection_lengths = [
+                    starts.len(),
+                    ends.len(),
+                    names.len(),
+                    headers.len(),
+                    components.len(),
+                    overlapping.len(),
+                    output.len(),
+                    work.collection_lengths[7],
+                ];
+            }
+        });
+        output
+    }
     // This finite ordinary-owner policy consumes the existing admitted tree.
     // Namespace declarations are context, not semantic owner attributes.
     fn ordinary_note_attributes(&self, index: usize) -> Result<Option<OrdinaryNoteAttributes>> {
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.attribute_calls += 1;
+            }
+        });
         let scope = self
             .source_scope(index)
             .into_iter()
             .collect::<HashMap<_, _>>();
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.scope_peak = work.scope_peak.max(scope.len());
+            }
+        });
         let node = &self.elements[index];
         let mut reader = Reader::from_reader(&self.source[node.start..node.open_end]);
         let (Event::Start(start) | Event::Empty(start)) = reader.read_event().map_err(xml_error)?
@@ -1648,6 +2358,12 @@ impl<'a> XmlTree<'a> {
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
                 .map_err(|error| Error::Other(error.to_string()))?
                 .into_owned();
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.decoded_bytes += value.len();
+                }
+            });
             if key == "xmlns" || key.starts_with("xmlns:") {
                 continue;
             }
@@ -1667,6 +2383,13 @@ impl<'a> XmlTree<'a> {
                 return Ok(None);
             }
             output.push((namespace, local, value));
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.attributes_peak = work.attributes_peak.max(output.len());
+                    work.expanded_peak = work.expanded_peak.max(expanded.len());
+                }
+            });
         }
         Ok(Some(output))
     }
@@ -3013,6 +3736,12 @@ impl<'a> XmlTree<'a> {
         let mut ancestors = Vec::new();
         let mut current = Some(index);
         while let Some(index) = current {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.ancestor_visits += 1;
+                }
+            });
             ancestors.push(index);
             current = self.elements[index].parent;
         }
@@ -3231,6 +3960,9 @@ impl<'a> XmlTree<'a> {
     ) -> Result<Vec<u8>> {
         let element = &self.elements[index];
         let semantic = self.semantic_element(index);
+        if state.completed_move_ranges.contains(&index) {
+            return Ok(Vec::new());
+        }
         if semantic && state.retiring_simple_fields.contains(&index) {
             self.validate_selected_descendants(index, state)?;
             return Ok(Vec::new());
@@ -3989,6 +4721,12 @@ impl<'a> XmlTree<'a> {
             let child = element.children[child_index];
             let child_element = &self.elements[child];
             output.extend_from_slice(&self.source[cursor..child_element.start]);
+            if !state.discarded && state.paragraph_moves.contains_key(&child) {
+                self.validate_selected_descendants(child, state)?;
+                cursor = child_element.end;
+                child_index += 1;
+                continue;
+            }
             if self.semantic_element(child)
                 && child_element.word
                 && child_element.local == "p"
@@ -4987,11 +5725,42 @@ fn merged_namespaces(
     inherited: &[(String, String)],
     local: &[(String, String)],
 ) -> Vec<(String, String)> {
+    #[cfg(test)]
+    F404_MOVE_WORK.with(|work| {
+        if let Some(work) = work.borrow_mut().as_mut() {
+            work.cloned_bindings += inherited.len();
+            work.cloned_bytes += inherited
+                .iter()
+                .map(|(prefix, value)| prefix.len() + value.len())
+                .sum::<usize>();
+        }
+    });
     let mut merged = inherited.to_vec();
     for (prefix, value) in local {
-        if let Some((_, existing)) = merged.iter_mut().find(|(name, _)| name == prefix) {
+        if let Some((_, existing)) = merged.iter_mut().find(|(name, _)| {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.prefix_comparisons += 1;
+                }
+            });
+            name == prefix
+        }) {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.cloned_bytes += value.len();
+                }
+            });
             *existing = value.clone();
         } else {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.cloned_bindings += 1;
+                    work.cloned_bytes += prefix.len() + value.len();
+                }
+            });
             merged.push((prefix.clone(), value.clone()));
         }
     }
@@ -6621,5 +7390,3908 @@ fn cell_alignment_observer_keeps_reject_property_replacement_refusal() {
     assert_eq!(
         error.to_string(),
         "comparison leaf transport does not admit property replacement"
+    );
+}
+#[cfg(test)]
+#[test]
+fn paragraph_move_keeps_the_retained_shell_and_neighbors_accept_direct() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+    let source = source.to_owned();
+    let source_tree = XmlTree::parse(source.as_bytes()).expect("F404 literal source parses");
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.revision.is_some())
+            .count(),
+        4
+    );
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .count(),
+        4
+    );
+    let mut seed = Document::new();
+    seed.package
+        .set_part("/word/document.xml", source.as_bytes().to_vec());
+    let mut package_bytes = std::io::Cursor::new(Vec::new());
+    seed.package
+        .write_to(&mut package_bytes)
+        .expect("F404 real OPC package serializes");
+    let input = package_bytes.into_inner();
+    let mut document = Document::from_bytes(&input).expect("F404 public no-note input opens");
+    assert_eq!(
+        document
+            .story_revisions()
+            .expect("F404 public revision list")
+            .len(),
+        4
+    );
+    println!("F404 ACCEPT-direct SETUP actual package open and four revision occurrences");
+    let result = document.accept_all();
+    println!("F404 ACCEPT-direct actual Result: {result:?}");
+    assert_eq!(
+        result.expect("F404 public resolution must succeed, refusal is not support"),
+        4
+    );
+    assert!(
+        document
+            .story_revisions()
+            .expect("F404 resolved revisions")
+            .is_empty()
+    );
+    assert_eq!(
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "cobalt", "A", "jade"]
+    );
+    let saved = document.to_bytes().expect("F404 resolved public save");
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved))
+        .expect("F404 saved package reads");
+    let xml = package
+        .get_part("/word/document.xml")
+        .expect("F404 saved main part");
+    let tree = XmlTree::parse(xml).expect("F404 saved main parses");
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    assert_eq!(
+        tree.word_attribute(paragraphs[2], "rsidR")
+            .unwrap()
+            .as_deref(),
+        Some("00000022")
+    );
+    let style = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, element)| element.word && element.local == "pStyle")
+        .map(|(index, _)| tree.word_attribute(index, "val").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        style,
+        vec![Some("Destination".to_owned())],
+        "retained paragraph keeps its own style"
+    );
+    assert!(
+        xml.windows(b"<x:keep x:val=\"unchanged\"/>".len())
+            .any(|bytes| bytes == b"<x:keep x:val=\"unchanged\"/>"),
+        "opaque sentinel payload remains exact"
+    );
+    assert!(
+        tree.elements
+            .iter()
+            .all(|element| element.revision.is_none())
+    );
+    assert!(!tree.elements.iter().any(|element| element.word
+        && matches!(
+            element.local.as_str(),
+            "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        )));
+    let mut reopened = Document::from_bytes(&saved).expect("F404 resolved output reopens");
+    assert_eq!(
+        reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "cobalt", "A", "jade"]
+    );
+    assert!(
+        reopened
+            .story_revisions()
+            .expect("F404 reopened revision list")
+            .is_empty()
+    );
+    assert_eq!(
+        reopened
+            .accept_all()
+            .expect("F404 repeated public resolution"),
+        0
+    );
+    println!(
+        "F404 ACCEPT-direct PASS count4 own-shell exact sentinel retirement save/reopen repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_keeps_the_retained_shell_and_neighbors_accept_inline_alias() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+    let source = source
+        .replace(
+            r#"<w:moveFromRangeStart w:id="10" w:name="F404-pair"/>"#,
+            "",
+        )
+        .replace(r#"<w:moveToRangeStart w:id="11" w:name="F404-pair"/>"#, "")
+        .replace(
+            r#"</w:pPr><w:moveFrom w:id="21""#,
+            r#"</w:pPr><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:moveFrom w:id="21""#,
+        )
+        .replace(
+            r#"</w:pPr><w:moveTo w:id="23""#,
+            r#"</w:pPr><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:moveTo w:id="23""#,
+        )
+        .replace("xmlns:w=", "xmlns:q=")
+        .replace("w:", "q:");
+    let source_tree = XmlTree::parse(source.as_bytes()).expect("F404 literal source parses");
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.revision.is_some())
+            .count(),
+        4
+    );
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .count(),
+        4
+    );
+    let mut seed = Document::new();
+    seed.package
+        .set_part("/word/document.xml", source.as_bytes().to_vec());
+    let mut package_bytes = std::io::Cursor::new(Vec::new());
+    seed.package
+        .write_to(&mut package_bytes)
+        .expect("F404 real OPC package serializes");
+    let input = package_bytes.into_inner();
+    let mut document = Document::from_bytes(&input).expect("F404 public no-note input opens");
+    assert_eq!(
+        document
+            .story_revisions()
+            .expect("F404 public revision list")
+            .len(),
+        4
+    );
+    println!("F404 ACCEPT-inline_alias SETUP actual package open and four revision occurrences");
+    let result = document.accept_all();
+    println!("F404 ACCEPT-inline_alias actual Result: {result:?}");
+    assert_eq!(
+        result.expect("F404 public resolution must succeed, refusal is not support"),
+        4
+    );
+    assert!(
+        document
+            .story_revisions()
+            .expect("F404 resolved revisions")
+            .is_empty()
+    );
+    assert_eq!(
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "cobalt", "A", "jade"]
+    );
+    let saved = document.to_bytes().expect("F404 resolved public save");
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved))
+        .expect("F404 saved package reads");
+    let xml = package
+        .get_part("/word/document.xml")
+        .expect("F404 saved main part");
+    let tree = XmlTree::parse(xml).expect("F404 saved main parses");
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    assert_eq!(
+        tree.word_attribute(paragraphs[2], "rsidR")
+            .unwrap()
+            .as_deref(),
+        Some("00000022")
+    );
+    let style = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, element)| element.word && element.local == "pStyle")
+        .map(|(index, _)| tree.word_attribute(index, "val").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        style,
+        vec![Some("Destination".to_owned())],
+        "retained paragraph keeps its own style"
+    );
+    assert!(
+        xml.windows(b"<x:keep x:val=\"unchanged\"/>".len())
+            .any(|bytes| bytes == b"<x:keep x:val=\"unchanged\"/>"),
+        "opaque sentinel payload remains exact"
+    );
+    assert!(
+        tree.elements
+            .iter()
+            .all(|element| element.revision.is_none())
+    );
+    assert!(!tree.elements.iter().any(|element| element.word
+        && matches!(
+            element.local.as_str(),
+            "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        )));
+    let mut reopened = Document::from_bytes(&saved).expect("F404 resolved output reopens");
+    assert_eq!(
+        reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "cobalt", "A", "jade"]
+    );
+    assert!(
+        reopened
+            .story_revisions()
+            .expect("F404 reopened revision list")
+            .is_empty()
+    );
+    assert_eq!(
+        reopened
+            .accept_all()
+            .expect("F404 repeated public resolution"),
+        0
+    );
+    println!(
+        "F404 ACCEPT-inline_alias PASS count4 own-shell exact sentinel retirement save/reopen repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_keeps_the_retained_shell_and_neighbors_reject_direct() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+    let source = source.to_owned();
+    let source_tree = XmlTree::parse(source.as_bytes()).expect("F404 literal source parses");
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.revision.is_some())
+            .count(),
+        4
+    );
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .count(),
+        4
+    );
+    let mut seed = Document::new();
+    seed.package
+        .set_part("/word/document.xml", source.as_bytes().to_vec());
+    let mut package_bytes = std::io::Cursor::new(Vec::new());
+    seed.package
+        .write_to(&mut package_bytes)
+        .expect("F404 real OPC package serializes");
+    let input = package_bytes.into_inner();
+    let mut document = Document::from_bytes(&input).expect("F404 public no-note input opens");
+    assert_eq!(
+        document
+            .story_revisions()
+            .expect("F404 public revision list")
+            .len(),
+        4
+    );
+    println!("F404 REJECT-direct SETUP actual package open and four revision occurrences");
+    let result = document.reject_all();
+    println!("F404 REJECT-direct actual Result: {result:?}");
+    assert_eq!(
+        result.expect("F404 public resolution must succeed, refusal is not support"),
+        4
+    );
+    assert!(
+        document
+            .story_revisions()
+            .expect("F404 resolved revisions")
+            .is_empty()
+    );
+    assert_eq!(
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "A", "cobalt", "jade"]
+    );
+    let saved = document.to_bytes().expect("F404 resolved public save");
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved))
+        .expect("F404 saved package reads");
+    let xml = package
+        .get_part("/word/document.xml")
+        .expect("F404 saved main part");
+    let tree = XmlTree::parse(xml).expect("F404 saved main parses");
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    assert_eq!(
+        tree.word_attribute(paragraphs[1], "rsidR")
+            .unwrap()
+            .as_deref(),
+        Some("00000011")
+    );
+    let style = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, element)| element.word && element.local == "pStyle")
+        .map(|(index, _)| tree.word_attribute(index, "val").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        style,
+        vec![Some("Source".to_owned())],
+        "retained paragraph keeps its own style"
+    );
+    assert!(
+        xml.windows(b"<x:keep x:val=\"unchanged\"/>".len())
+            .any(|bytes| bytes == b"<x:keep x:val=\"unchanged\"/>"),
+        "opaque sentinel payload remains exact"
+    );
+    assert!(
+        tree.elements
+            .iter()
+            .all(|element| element.revision.is_none())
+    );
+    assert!(!tree.elements.iter().any(|element| element.word
+        && matches!(
+            element.local.as_str(),
+            "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        )));
+    let mut reopened = Document::from_bytes(&saved).expect("F404 resolved output reopens");
+    assert_eq!(
+        reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "A", "cobalt", "jade"]
+    );
+    assert!(
+        reopened
+            .story_revisions()
+            .expect("F404 reopened revision list")
+            .is_empty()
+    );
+    assert_eq!(
+        reopened
+            .reject_all()
+            .expect("F404 repeated public resolution"),
+        0
+    );
+    println!(
+        "F404 REJECT-direct PASS count4 own-shell exact sentinel retirement save/reopen repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_keeps_the_retained_shell_and_neighbors_reject_inline_alias() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+    let source = source
+        .replace(
+            r#"<w:moveFromRangeStart w:id="10" w:name="F404-pair"/>"#,
+            "",
+        )
+        .replace(r#"<w:moveToRangeStart w:id="11" w:name="F404-pair"/>"#, "")
+        .replace(
+            r#"</w:pPr><w:moveFrom w:id="21""#,
+            r#"</w:pPr><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:moveFrom w:id="21""#,
+        )
+        .replace(
+            r#"</w:pPr><w:moveTo w:id="23""#,
+            r#"</w:pPr><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:moveTo w:id="23""#,
+        )
+        .replace("xmlns:w=", "xmlns:q=")
+        .replace("w:", "q:");
+    let source_tree = XmlTree::parse(source.as_bytes()).expect("F404 literal source parses");
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.revision.is_some())
+            .count(),
+        4
+    );
+    assert_eq!(
+        source_tree
+            .elements
+            .iter()
+            .filter(|e| e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .count(),
+        4
+    );
+    let mut seed = Document::new();
+    seed.package
+        .set_part("/word/document.xml", source.as_bytes().to_vec());
+    let mut package_bytes = std::io::Cursor::new(Vec::new());
+    seed.package
+        .write_to(&mut package_bytes)
+        .expect("F404 real OPC package serializes");
+    let input = package_bytes.into_inner();
+    let mut document = Document::from_bytes(&input).expect("F404 public no-note input opens");
+    assert_eq!(
+        document
+            .story_revisions()
+            .expect("F404 public revision list")
+            .len(),
+        4
+    );
+    println!("F404 REJECT-inline_alias SETUP actual package open and four revision occurrences");
+    let result = document.reject_all();
+    println!("F404 REJECT-inline_alias actual Result: {result:?}");
+    assert_eq!(
+        result.expect("F404 public resolution must succeed, refusal is not support"),
+        4
+    );
+    assert!(
+        document
+            .story_revisions()
+            .expect("F404 resolved revisions")
+            .is_empty()
+    );
+    assert_eq!(
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "A", "cobalt", "jade"]
+    );
+    let saved = document.to_bytes().expect("F404 resolved public save");
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved))
+        .expect("F404 saved package reads");
+    let xml = package
+        .get_part("/word/document.xml")
+        .expect("F404 saved main part");
+    let tree = XmlTree::parse(xml).expect("F404 saved main parses");
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    assert_eq!(
+        tree.word_attribute(paragraphs[1], "rsidR")
+            .unwrap()
+            .as_deref(),
+        Some("00000011")
+    );
+    let style = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, element)| element.word && element.local == "pStyle")
+        .map(|(index, _)| tree.word_attribute(index, "val").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        style,
+        vec![Some("Source".to_owned())],
+        "retained paragraph keeps its own style"
+    );
+    assert!(
+        xml.windows(b"<x:keep x:val=\"unchanged\"/>".len())
+            .any(|bytes| bytes == b"<x:keep x:val=\"unchanged\"/>"),
+        "opaque sentinel payload remains exact"
+    );
+    assert!(
+        tree.elements
+            .iter()
+            .all(|element| element.revision.is_none())
+    );
+    assert!(!tree.elements.iter().any(|element| element.word
+        && matches!(
+            element.local.as_str(),
+            "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        )));
+    let mut reopened = Document::from_bytes(&saved).expect("F404 resolved output reopens");
+    assert_eq!(
+        reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["amber", "A", "cobalt", "jade"]
+    );
+    assert!(
+        reopened
+            .story_revisions()
+            .expect("F404 reopened revision list")
+            .is_empty()
+    );
+    assert_eq!(
+        reopened
+            .reject_all()
+            .expect("F404 repeated public resolution"),
+        0
+    );
+    println!(
+        "F404 REJECT-inline_alias PASS count4 own-shell exact sentinel retirement save/reopen repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "private frozen Word fixture, mandatory LOCAL --ignored"]
+fn word_paragraph_move_resolves_native_paired_endpoints_accept() {
+    let path = std::env::var_os("F404_WORD_MAIN_XML")
+        .expect("F404_WORD_MAIN_XML is mandatory frozen private native input");
+    let source = std::fs::read(path).expect("F404 private Word main input reads");
+    let hash = Sha256::digest(&source)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    assert_eq!(
+        hash,
+        "a44054dc97012374f05b56db9c8fd0b7494ffb7894c5db4013118b8960a067f6"
+    );
+    assert_eq!(source.len(), 4689);
+    let input_tree = XmlTree::parse(&source).expect("F404 genuine Word main parses");
+    let body = input_tree
+        .direct_word_child(input_tree.root, "body")
+        .unwrap();
+    let input_paragraphs = input_tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| input_tree.elements[*i].word && input_tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(input_paragraphs.len(), 5);
+    assert_eq!(
+        input_tree
+            .elements
+            .iter()
+            .filter_map(|element| element.revision.as_ref().map(|revision| revision.id))
+            .collect::<Vec<_>>(),
+        vec![0, 2, 5, 7]
+    );
+    assert_eq!(
+        input_tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| element.word && element.local == "footnoteReference")
+            .map(|(index, _)| input_tree.word_attribute(index, "id").unwrap())
+            .collect::<Vec<_>>(),
+        vec![Some("1".to_owned()), Some("2".to_owned())]
+    );
+    assert_eq!(
+        input_tree
+            .elements
+            .iter()
+            .filter(|element| element.word
+                && matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .count(),
+        4
+    );
+    println!("F404 WORD-accept SETUP exact native main SHA, physical ids0/2/5/7 and refs1/2");
+    let result = resolve_story_xml(&source, Resolution::Accept, RevisionScope::All);
+    if let Err(error) = &result {
+        println!("F404 WORD-accept actual renderer error: {error}");
+    }
+    let (output, count) =
+        result.expect("F404 genuine Word main resolution must succeed, no note-owner claim");
+    assert_eq!(count, 4);
+    let parsed = CT_Document::from_xml(&output).expect("F404 resolved genuine main typed parse");
+    assert_eq!(
+        parsed
+            .body
+            .paragraphs()
+            .map(|paragraph| paragraph.text())
+            .collect::<Vec<_>>(),
+        vec![
+            "F392 unchanged leading sentinel, amber.",
+            "F392 unchanged middle sentinel, cobalt.",
+            "F392 sentence A carries its own note.",
+            "F392 unchanged trailing sentinel, jade."
+        ]
+    );
+    let tree = XmlTree::parse(&output).expect("F404 resolved genuine main physical parse");
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    for (old_slot, new_slot) in [(0, 0), (2, 1), (4, 3)] {
+        let old = &input_tree.elements[input_paragraphs[old_slot]];
+        let new = &tree.elements[paragraphs[new_slot]];
+        assert!(
+            source[old.start..old.end] == output[new.start..new.end],
+            "F404 native untouched sentinel bytes must remain exact, metadata not printed"
+        );
+    }
+    let retained_input = &input_tree.elements[input_paragraphs[3]];
+    let retained_output = &tree.elements[paragraphs[2]];
+    assert!(
+        source[retained_input.start..retained_input.open_end]
+            == output[retained_output.start..retained_output.open_end],
+        "F404 native retained paragraph keeps its own exact opening"
+    );
+    assert_eq!(
+        tree.elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| element.word && element.local == "footnoteReference")
+            .map(|(index, _)| tree.word_attribute(index, "id").unwrap())
+            .collect::<Vec<_>>(),
+        vec![Some("2".to_owned())]
+    );
+    let mut reference_positions = Vec::new();
+    for (reference_index, reference) in tree.elements.iter().enumerate() {
+        if !reference.word || reference.local != "footnoteReference" {
+            continue;
+        }
+        let mut ancestor = reference.parent;
+        let paragraph = loop {
+            let index =
+                ancestor.expect("F404 every native reference must have a paragraph ancestor");
+            let element = &tree.elements[index];
+            if element.word && element.local == "p" {
+                break index;
+            }
+            ancestor = element.parent;
+        };
+        let paragraph_slot = paragraphs
+            .iter()
+            .position(|index| *index == paragraph)
+            .expect("F404 reference must belong to a direct retained main paragraph");
+        let mut text_before = String::new();
+        for (text_index, text) in tree.elements.iter().enumerate() {
+            if !text.word
+                || !matches!(text.local.as_str(), "t" | "delText")
+                || !tree.semantic_element(text_index)
+                || text.end > reference.start
+            {
+                continue;
+            }
+            let mut text_ancestor = text.parent;
+            while let Some(index) = text_ancestor {
+                let element = &tree.elements[index];
+                if element.word && element.local == "p" {
+                    if index == paragraph {
+                        text_before.push_str(&text.snapshot_scalar);
+                    }
+                    break;
+                }
+                text_ancestor = element.parent;
+            }
+        }
+        assert_eq!(
+            text_before, "F392 sentence A carries its own note",
+            "F404 physical reference follows the independently literal qualified sentence prefix"
+        );
+        reference_positions.push((
+            paragraph_slot,
+            tree.word_attribute(reference_index, "id").unwrap(),
+            text_before.chars().count(),
+        ));
+    }
+    assert_eq!(
+        reference_positions,
+        vec![(2, Some("2".to_owned()), 36)],
+        "F404 exactly one reference stays in the literal retained paragraph at offset36, none outside"
+    );
+    let old_section = input_tree
+        .elements
+        .iter()
+        .find(|element| element.word && element.local == "sectPr")
+        .expect("F404 native final section");
+    let new_section = tree
+        .elements
+        .iter()
+        .find(|element| element.word && element.local == "sectPr")
+        .expect("F404 retained native final section");
+    assert!(
+        source[old_section.start..old_section.end] == output[new_section.start..new_section.end],
+        "F404 native final section bytes exact"
+    );
+    assert!(
+        tree.elements
+            .iter()
+            .all(|element| element.revision.is_none())
+    );
+    assert!(!tree.elements.iter().any(|element| element.word
+        && matches!(
+            element.local.as_str(),
+            "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        )));
+    let (repeated, repeated_count) =
+        resolve_story_xml(&output, Resolution::Accept, RevisionScope::All)
+            .expect("F404 repeated main-only resolution");
+    assert_eq!(repeated_count, 0);
+    assert!(
+        repeated == output,
+        "F404 resolved native main bytes unchanged on repeat"
+    );
+    println!(
+        "F404 WORD-accept PASS main-only count4 retained ref2 exact sentinels/shell/section zero revisions/ranges repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "private frozen Word fixture, mandatory LOCAL --ignored"]
+fn word_paragraph_move_resolves_native_paired_endpoints_reject() {
+    let path = std::env::var_os("F404_WORD_MAIN_XML")
+        .expect("F404_WORD_MAIN_XML is mandatory frozen private native input");
+    let source = std::fs::read(path).expect("F404 private Word main input reads");
+    let hash = Sha256::digest(&source)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    assert_eq!(
+        hash,
+        "a44054dc97012374f05b56db9c8fd0b7494ffb7894c5db4013118b8960a067f6"
+    );
+    assert_eq!(source.len(), 4689);
+    let input_tree = XmlTree::parse(&source).expect("F404 genuine Word main parses");
+    let body = input_tree
+        .direct_word_child(input_tree.root, "body")
+        .unwrap();
+    let input_paragraphs = input_tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| input_tree.elements[*i].word && input_tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(input_paragraphs.len(), 5);
+    assert_eq!(
+        input_tree
+            .elements
+            .iter()
+            .filter_map(|element| element.revision.as_ref().map(|revision| revision.id))
+            .collect::<Vec<_>>(),
+        vec![0, 2, 5, 7]
+    );
+    assert_eq!(
+        input_tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| element.word && element.local == "footnoteReference")
+            .map(|(index, _)| input_tree.word_attribute(index, "id").unwrap())
+            .collect::<Vec<_>>(),
+        vec![Some("1".to_owned()), Some("2".to_owned())]
+    );
+    assert_eq!(
+        input_tree
+            .elements
+            .iter()
+            .filter(|element| element.word
+                && matches!(
+                    element.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .count(),
+        4
+    );
+    println!("F404 WORD-reject SETUP exact native main SHA, physical ids0/2/5/7 and refs1/2");
+    let result = resolve_story_xml(&source, Resolution::Reject, RevisionScope::All);
+    if let Err(error) = &result {
+        println!("F404 WORD-reject actual renderer error: {error}");
+    }
+    let (output, count) =
+        result.expect("F404 genuine Word main resolution must succeed, no note-owner claim");
+    assert_eq!(count, 4);
+    let parsed = CT_Document::from_xml(&output).expect("F404 resolved genuine main typed parse");
+    assert_eq!(
+        parsed
+            .body
+            .paragraphs()
+            .map(|paragraph| paragraph.text())
+            .collect::<Vec<_>>(),
+        vec![
+            "F392 unchanged leading sentinel, amber.",
+            "F392 sentence A carries its own note.",
+            "F392 unchanged middle sentinel, cobalt.",
+            "F392 unchanged trailing sentinel, jade."
+        ]
+    );
+    let tree = XmlTree::parse(&output).expect("F404 resolved genuine main physical parse");
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    for (old_slot, new_slot) in [(0, 0), (2, 2), (4, 3)] {
+        let old = &input_tree.elements[input_paragraphs[old_slot]];
+        let new = &tree.elements[paragraphs[new_slot]];
+        assert!(
+            source[old.start..old.end] == output[new.start..new.end],
+            "F404 native untouched sentinel bytes must remain exact, metadata not printed"
+        );
+    }
+    let retained_input = &input_tree.elements[input_paragraphs[1]];
+    let retained_output = &tree.elements[paragraphs[1]];
+    assert!(
+        source[retained_input.start..retained_input.open_end]
+            == output[retained_output.start..retained_output.open_end],
+        "F404 native retained paragraph keeps its own exact opening"
+    );
+    assert_eq!(
+        tree.elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| element.word && element.local == "footnoteReference")
+            .map(|(index, _)| tree.word_attribute(index, "id").unwrap())
+            .collect::<Vec<_>>(),
+        vec![Some("1".to_owned())]
+    );
+    let mut reference_positions = Vec::new();
+    for (reference_index, reference) in tree.elements.iter().enumerate() {
+        if !reference.word || reference.local != "footnoteReference" {
+            continue;
+        }
+        let mut ancestor = reference.parent;
+        let paragraph = loop {
+            let index =
+                ancestor.expect("F404 every native reference must have a paragraph ancestor");
+            let element = &tree.elements[index];
+            if element.word && element.local == "p" {
+                break index;
+            }
+            ancestor = element.parent;
+        };
+        let paragraph_slot = paragraphs
+            .iter()
+            .position(|index| *index == paragraph)
+            .expect("F404 reference must belong to a direct retained main paragraph");
+        let mut text_before = String::new();
+        for (text_index, text) in tree.elements.iter().enumerate() {
+            if !text.word
+                || !matches!(text.local.as_str(), "t" | "delText")
+                || !tree.semantic_element(text_index)
+                || text.end > reference.start
+            {
+                continue;
+            }
+            let mut text_ancestor = text.parent;
+            while let Some(index) = text_ancestor {
+                let element = &tree.elements[index];
+                if element.word && element.local == "p" {
+                    if index == paragraph {
+                        text_before.push_str(&text.snapshot_scalar);
+                    }
+                    break;
+                }
+                text_ancestor = element.parent;
+            }
+        }
+        assert_eq!(
+            text_before, "F392 sentence A carries its own note",
+            "F404 physical reference follows the independently literal qualified sentence prefix"
+        );
+        reference_positions.push((
+            paragraph_slot,
+            tree.word_attribute(reference_index, "id").unwrap(),
+            text_before.chars().count(),
+        ));
+    }
+    assert_eq!(
+        reference_positions,
+        vec![(1, Some("1".to_owned()), 36)],
+        "F404 exactly one reference stays in the literal retained paragraph at offset36, none outside"
+    );
+    let old_section = input_tree
+        .elements
+        .iter()
+        .find(|element| element.word && element.local == "sectPr")
+        .expect("F404 native final section");
+    let new_section = tree
+        .elements
+        .iter()
+        .find(|element| element.word && element.local == "sectPr")
+        .expect("F404 retained native final section");
+    assert!(
+        source[old_section.start..old_section.end] == output[new_section.start..new_section.end],
+        "F404 native final section bytes exact"
+    );
+    assert!(
+        tree.elements
+            .iter()
+            .all(|element| element.revision.is_none())
+    );
+    assert!(!tree.elements.iter().any(|element| element.word
+        && matches!(
+            element.local.as_str(),
+            "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+        )));
+    let (repeated, repeated_count) =
+        resolve_story_xml(&output, Resolution::Reject, RevisionScope::All)
+            .expect("F404 repeated main-only resolution");
+    assert_eq!(repeated_count, 0);
+    assert!(
+        repeated == output,
+        "F404 resolved native main bytes unchanged on repeat"
+    );
+    println!(
+        "F404 WORD-reject PASS main-only count4 retained ref1 exact sentinels/shell/section zero revisions/ranges repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_selection_and_unproved_boundaries_keep_old_decisions() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        for scope in [
+            RevisionScope::Author("Other"),
+            date_scope("2027-01-01T00:00:00Z", "2027-01-02T00:00:00Z").unwrap(),
+        ] {
+            let (output, count) = resolve_story_xml(source.as_bytes(), resolution, scope)
+                .expect("F404 unselected whole pair remains pending");
+            assert_eq!(count, 0);
+            assert!(
+                output == source.as_bytes(),
+                "F404 nonmatching scope preserves exact pending bytes"
+            );
+        }
+    }
+    for (resolution, mark) in [(Resolution::Accept, 20), (Resolution::Reject, 22)] {
+        let error =
+            resolve_story_xml(source.as_bytes(), resolution, RevisionScope::Id(mark)).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "paragraph mark removal requires an adjacent paragraph",
+            "F404 incomplete mark-only selection keeps exact old refusal"
+        );
+    }
+    for (label, variant) in [
+        (
+            "missing opposite end",
+            source.replace(r#"<w:moveToRangeEnd w:id="11"/>"#, ""),
+        ),
+        (
+            "name mismatch",
+            source.replace(
+                r#"<w:moveToRangeStart w:id="11" w:name="F404-pair"/>"#,
+                r#"<w:moveToRangeStart w:id="11" w:name="Other-pair"/>"#,
+            ),
+        ),
+        (
+            "foreign source end",
+            source.replace(
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"<x:moveFromRangeEnd w:id="10"/>"#,
+            ),
+        ),
+        (
+            "independent opaque boundary",
+            source.replace(
+                r#"<w:moveFromRangeEnd w:id="10"/>"#,
+                r#"<x:boundary x:val="held"/><w:moveFromRangeEnd w:id="10"/>"#,
+            ),
+        ),
+    ] {
+        let error = resolve_story_xml(variant.as_bytes(), Resolution::Accept, RevisionScope::All)
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "paragraph mark removal requires an adjacent paragraph",
+            "F404 {label} must keep old unproved decision"
+        );
+    }
+    println!("F404 scope/boundary controls PASS exact unchanged bytes and old adjacency errors");
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_does_not_change_ordinary_deleted_or_terminal_marks() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="9" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:r><w:t>left</w:t></w:r></w:p><w:p><w:r><w:t>right</w:t></w:r></w:p></w:body></w:document>"#;
+    for (resolution, expected) in [
+        (Resolution::Accept, vec!["leftright"]),
+        (Resolution::Reject, vec!["left", "right"]),
+    ] {
+        let (output, count) = resolve_story_xml(source.as_bytes(), resolution, RevisionScope::All)
+            .expect("F404 old ordinary deleted mark resolves");
+        assert_eq!(count, 1);
+        let parsed = CT_Document::from_xml(&output).unwrap();
+        assert_eq!(
+            parsed
+                .body
+                .paragraphs()
+                .map(|paragraph| paragraph.text())
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+    let terminal = source.replace("<w:p><w:r><w:t>right</w:t></w:r></w:p>", "");
+    let error =
+        resolve_story_xml(terminal.as_bytes(), Resolution::Accept, RevisionScope::All).unwrap_err();
+    assert_eq!(error.to_string(), "cannot remove the final paragraph mark");
+    println!("F404 ordinary deleted/terminal controls PASS old merge and exact terminal refusal");
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_inventory_has_bounded_work() {
+    assert_eq!(
+        std::mem::size_of::<ParagraphMove>(),
+        7 * std::mem::size_of::<usize>()
+    );
+    fn fixture(
+        k: usize,
+        u: usize,
+        j: usize,
+        pairs: usize,
+        axis: &str,
+        padding: &str,
+        repeated: bool,
+    ) -> String {
+        let base = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+        let from = r#"<w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom>"#;
+        let to = r#"<w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo>"#;
+        let mut unit = base
+            .replacen(from, &from.repeat(k), 1)
+            .replacen(to, &to.repeat(k), 1);
+        let inside = if axis == "endpoint" { padding } else { "" };
+        unit = unit.replacen(
+            r#"<w:moveFromRangeEnd w:id="10"/>"#,
+            &format!(r#"<w:moveFromRangeEnd w:id="10">{inside}</w:moveFromRangeEnd>"#),
+            1,
+        );
+        if axis == "shell" {
+            unit = unit.replacen("</w:pPr>", &format!("</w:pPr>{padding}"), 1);
+        }
+        if axis == "adjacent" {
+            unit = unit.replacen(
+                "</w:p><w:moveFromRangeEnd",
+                &format!("</w:p>{padding}<w:moveFromRangeEnd"),
+                1,
+            );
+        }
+        if repeated {
+            for id in [20, 21, 22, 23] {
+                unit = unit.replace(&format!(r#"w:id="{id}""#), r#"w:id="42""#);
+            }
+        }
+        let opening = unit.split_once("<w:body>").unwrap().0;
+        let body = unit
+            .split_once("<w:body>")
+            .unwrap()
+            .1
+            .strip_suffix("</w:body></w:document>")
+            .unwrap();
+        let mut bodies = String::new();
+        for pair in 0..pairs {
+            let mut next = body.to_owned();
+            if pairs > 1 {
+                next = next
+                    .replace("F404-pair", &format!("F404-pair-{pair}"))
+                    .replace(r#"w:id="10""#, &format!(r#"w:id="{}""#, 10 + pair * 2))
+                    .replace(r#"w:id="11""#, &format!(r#"w:id="{}""#, 11 + pair * 2));
+            }
+            bodies.push_str(&next);
+        }
+        let declarations = (0..j)
+            .map(|i| format!(r#" xmlns:n{i:02}="urn:j:{i:02}""#))
+            .collect::<String>();
+        let opening = format!("{}{declarations}>", opening.strip_suffix('>').unwrap());
+        format!(
+            "{opening}<w:body>{}{bodies}</w:body></w:document>",
+            "<w:p><w:r><w:t>unrelated</w:t></w:r></w:p>".repeat(u)
+        )
+    }
+    fn measure(source: &str, scope: RevisionScope<'_>) -> (usize, ParagraphMoveWork, Vec<usize>) {
+        let tree = XmlTree::parse(source.as_bytes())
+            .expect("A10 literal input parses before observations");
+        let e = tree.elements.len();
+        F404_MOVE_WORK.with(|work| {
+            assert!(
+                work.borrow_mut()
+                    .replace(ParagraphMoveWork::default())
+                    .is_none()
+            )
+        });
+        let pairs = tree.qualified_paragraph_moves(Resolution::Accept, &scope);
+        let work = F404_MOVE_WORK.with(|work| work.borrow_mut().take().unwrap());
+        let counts = pairs
+            .iter()
+            .map(|pair| pair.revision_count)
+            .collect::<Vec<_>>();
+        println!("F404 A10 actual e={e} counts={counts:?} work={work:?}");
+        (e, work, counts)
+    }
+    fn admitted(source: &str) -> Document {
+        let mut seed = Document::new();
+        seed.package
+            .set_part("/word/document.xml", source.as_bytes().to_vec());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        seed.package
+            .write_to(&mut bytes)
+            .expect("A10 real package writes");
+        Document::from_bytes(&bytes.into_inner()).expect("A10 real public package opens")
+    }
+    fn both(source: &str, k: usize, repeated: bool, pairs: usize) {
+        let wanted_count = 2 * (k + 1) * pairs;
+        for accept in [true, false] {
+            let resolution = if accept {
+                Resolution::Accept
+            } else {
+                Resolution::Reject
+            };
+            let scope = if repeated {
+                RevisionScope::Id(42)
+            } else {
+                RevisionScope::All
+            };
+            let (private, count) = resolve_story_xml(source.as_bytes(), resolution, scope)
+                .expect("A10 private supported resolution");
+            assert_eq!(count, wanted_count);
+            let mut document = admitted(source);
+            assert_eq!(document.story_revisions().unwrap().len(), wanted_count);
+            let actual = match (accept, repeated) {
+                (true, false) => document.accept_all(),
+                (false, false) => document.reject_all(),
+                (true, true) => document.accept_revision_id(42),
+                (false, true) => document.reject_revision_id(42),
+            }
+            .expect("A10 public supported resolution, not arbitrary Err");
+            assert_eq!(actual, wanted_count);
+            let words = if accept {
+                vec![
+                    "amber".to_owned(),
+                    "cobalt".to_owned(),
+                    "A".repeat(k),
+                    "jade".to_owned(),
+                ]
+            } else {
+                vec![
+                    "amber".to_owned(),
+                    "A".repeat(k),
+                    "cobalt".to_owned(),
+                    "jade".to_owned(),
+                ]
+            };
+            let words = (0..pairs).flat_map(|_| words.clone()).collect::<Vec<_>>();
+            assert_eq!(
+                document
+                    .paragraphs()
+                    .iter()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>(),
+                words
+            );
+            let saved = document.to_bytes().unwrap();
+            let mut reopened =
+                Document::from_bytes(&saved).expect("A10 real saved package reopens");
+            assert_eq!(
+                reopened
+                    .paragraphs()
+                    .iter()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>(),
+                words
+            );
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+            let public = package.get_part("/word/document.xml").unwrap();
+            for xml in [&private[..], public] {
+                let tree = XmlTree::parse(xml).unwrap();
+                assert!(tree.elements.iter().all(|e| e.revision.is_none()));
+                assert!(!tree.elements.iter().any(|e| e.word
+                    && matches!(
+                        e.local.as_str(),
+                        "moveFromRangeStart"
+                            | "moveFromRangeEnd"
+                            | "moveToRangeStart"
+                            | "moveToRangeEnd"
+                    )));
+                let styles = tree
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.word && e.local == "pStyle")
+                    .map(|(i, _)| {
+                        let ppr = tree.elements[i].parent.unwrap();
+                        let paragraph = tree.elements[ppr].parent.unwrap();
+                        assert_eq!(
+                            tree.word_attribute(paragraph, "rsidR").unwrap().as_deref(),
+                            Some(if accept { "00000022" } else { "00000011" })
+                        );
+                        tree.word_attribute(i, "val").unwrap().unwrap()
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    styles,
+                    vec![if accept { "Destination" } else { "Source" }; pairs]
+                );
+                assert_eq!(
+                    xml.windows(b"<x:keep x:val=\"unchanged\"/>".len())
+                        .filter(|part| *part == b"<x:keep x:val=\"unchanged\"/>")
+                        .count(),
+                    pairs
+                );
+            }
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            let before_repeat = reopened.to_bytes().unwrap();
+            assert_eq!(
+                if accept {
+                    reopened.accept_all()
+                } else {
+                    reopened.reject_all()
+                }
+                .unwrap(),
+                0
+            );
+            assert_eq!(reopened.to_bytes().unwrap(), before_repeat);
+            let (again, count) =
+                resolve_story_xml(&private, resolution, RevisionScope::All).unwrap();
+            assert_eq!(count, 0);
+            assert_eq!(again, private);
+        }
+    }
+    for (k, wanted) in [(1, 4), (8, 18), (64, 130)] {
+        let source = fixture(k, 0, 0, 1, "", "", false);
+        let (e, work, counts) = measure(&source, RevisionScope::All);
+        assert_eq!(e, 26 + 6 * k);
+        assert_eq!(counts, [wanted]);
+        assert_eq!(work.side_revision_counts, [k + 1, k + 1]);
+        assert_eq!(work.revision_visits, wanted);
+        assert_eq!(work.side_nodes, 10 + 6 * k);
+        assert_eq!(work.scope_calls, 4 * (k + 1));
+        assert_eq!(work.array_lengths, [e, e, e + 1]);
+        assert_eq!(work.inventory, e);
+        assert_eq!(work.child_edges, e - 1);
+        assert_eq!(work.boundary_updates, e);
+        assert_eq!(work.endpoints, 4);
+        assert_eq!(work.endpoint_memberships, [2, 2, 2]);
+        assert_eq!(work.endpoint_name_bytes, 36);
+        assert_eq!(work.side_entries, 2);
+        assert_eq!(work.collection_lengths, [2, 2, 2, 4, 1, 0, 1, 2]);
+        assert_eq!(
+            (
+                work.property_peak,
+                work.property_names_peak,
+                work.run_names_peak
+            ),
+            (1, 2, 1)
+        );
+        both(&source, k, false, 1);
+        println!("F404 A10 K{k} PASS actual count{wanted} private/public A/R, own shells, repeat0");
+    }
+    let repeated = fixture(64, 0, 0, 1, "", "", true);
+    assert_eq!(measure(&repeated, RevisionScope::Id(42)).2, [130]);
+    both(&repeated, 64, true, 1);
+    for u in [0, 32, 256] {
+        let source = fixture(64, u, 0, 1, "", "", false);
+        let (e, work, counts) = measure(&source, RevisionScope::All);
+        assert_eq!(e, 410 + 3 * u);
+        assert_eq!(counts, [130]);
+        assert_eq!(work.precheck, 7 + 3 * u);
+        assert_eq!(work.inventory, e);
+        assert_eq!(work.child_edges, e - 1);
+        assert_eq!(work.side_nodes, 394);
+        assert_eq!(work.scope_calls, 260);
+        let no_endpoints = source
+            .replace(
+                r#"<w:moveFromRangeStart w:id="10" w:name="F404-pair"/>"#,
+                "",
+            )
+            .replace(r#"<w:moveFromRangeEnd w:id="10"></w:moveFromRangeEnd>"#, "")
+            .replace(r#"<w:moveToRangeStart w:id="11" w:name="F404-pair"/>"#, "")
+            .replace(r#"<w:moveToRangeEnd w:id="11"/>"#, "");
+        let (e0, empty, counts) = measure(&no_endpoints, RevisionScope::All);
+        assert_eq!(e0, e - 4);
+        assert!(counts.is_empty());
+        assert_eq!(empty.precheck, e0);
+        assert_eq!(empty.array_lengths, [0; 3]);
+        assert_eq!(empty.collection_lengths, [0; 8]);
+        assert_eq!(
+            (
+                empty.inventory,
+                empty.child_edges,
+                empty.endpoints,
+                empty.attribute_calls,
+                empty.side_entries
+            ),
+            (0, 0, 0, 0, 0)
+        );
+        assert!(empty.byte_calls.is_empty());
+    }
+    let source = fixture(1, 0, 0, 1, "", "", false);
+    let one_endpoint = source
+        .replace(r#"<w:moveFromRangeEnd w:id="10"></w:moveFromRangeEnd>"#, "")
+        .replace(r#"<w:moveToRangeStart w:id="11" w:name="F404-pair"/>"#, "")
+        .replace(r#"<w:moveToRangeEnd w:id="11"/>"#, "");
+    let (e, work, counts) = measure(&one_endpoint, RevisionScope::All);
+    assert_eq!(e, 29);
+    assert!(counts.is_empty());
+    assert_eq!(work.endpoints, 1);
+    assert_eq!(work.array_lengths, [29, 29, 30]);
+    assert_eq!(work.attribute_calls, 1);
+    assert_eq!(work.side_entries, 0);
+    assert_eq!(work.collection_lengths, [1, 0, 1, 1, 0, 0, 0, 1]);
+    let overlapping = source
+        .replace(r#"<w:moveFromRangeEnd w:id="10"></w:moveFromRangeEnd>"#, "")
+        .replace(
+            r#"<w:moveToRangeEnd w:id="11"/>"#,
+            r#"<w:moveFromRangeEnd w:id="10"></w:moveFromRangeEnd><w:moveToRangeEnd w:id="11"/>"#,
+        );
+    let (e, work, counts) = measure(&overlapping, RevisionScope::All);
+    assert_eq!(e, 32);
+    assert!(counts.is_empty());
+    assert_eq!(work.endpoints, 4);
+    assert_eq!(work.overlap_steps, 2);
+    assert_eq!(work.collection_lengths[5], 2);
+    assert_eq!(work.attribute_calls, 4);
+    assert_eq!(work.side_entries, 0);
+    for (j, comparisons) in [(0, 14), (8, 630), (32, 7854)] {
+        let source = fixture(1, 0, j, 1, "", "", false);
+        let (e, work, counts) = measure(&source, RevisionScope::All);
+        assert_eq!(e, 32);
+        assert_eq!(counts, [4]);
+        assert_eq!(work.attribute_calls, 14);
+        assert_eq!(work.ancestor_visits, 58);
+        assert_eq!(work.prefix_comparisons, comparisons);
+        assert_eq!(work.cloned_bindings, 58 * (j + 2));
+        let binding_bytes = 1 + WORD_NS.len() + 1 + "urn:F404:sentinel".len() + j * (3 + 8);
+        assert_eq!(work.cloned_bytes, 58 * binding_bytes);
+        assert_eq!(work.decoded_bytes, 111);
+        assert_eq!(
+            (work.scope_peak, work.attributes_peak, work.expanded_peak),
+            (j + 2, 3, 3)
+        );
+        both(&source, 1, false, 1);
+    }
+    for pairs in [1, 2, 4] {
+        let source = fixture(1, 0, 0, pairs, "", "", false);
+        let (e, work, counts) = measure(&source, RevisionScope::All);
+        assert_eq!(e, 2 + 30 * pairs);
+        assert_eq!(counts, vec![4; pairs]);
+        assert_eq!(work.inventory, e);
+        assert_eq!(work.endpoints, 4 * pairs);
+        assert_eq!(work.overlap_steps, 2 * pairs);
+        assert_eq!(work.side_entries, 2 * pairs);
+        assert_eq!(work.side_nodes, 16 * pairs);
+        assert_eq!(work.attribute_calls, 14 * pairs);
+        both(&source, 1, false, pairs);
+    }
+    for axis in ["endpoint", "shell", "adjacent"] {
+        let mut baseline = None;
+        for n in [0, 8, 256] {
+            let source = fixture(1, 0, 0, 1, axis, &" ".repeat(n), false);
+            let (e, work, counts) = measure(&source, RevisionScope::All);
+            assert_eq!(e, 32);
+            assert_eq!(counts, [4]);
+            let visits = work
+                .byte_calls
+                .iter()
+                .map(|(_, _, visits)| visits)
+                .sum::<usize>();
+            let zero = *baseline.get_or_insert(visits);
+            assert_eq!(visits - zero, n);
+            assert_eq!(
+                work.byte_calls
+                    .iter()
+                    .filter(|(start, end, _)| end - start == n && n != 0)
+                    .map(|(_, _, visits)| *visits)
+                    .collect::<Vec<_>>(),
+                if n == 0 { vec![] } else { vec![n] }
+            );
+            both(&source, 1, false, 1);
+            println!("F404 A10 padding {axis}/{n} PASS actual byte visits{visits}");
+        }
+    }
+    let negative = fixture(
+        1,
+        0,
+        0,
+        1,
+        "adjacent",
+        &format!("{}X{}", " ".repeat(8), " ".repeat(256)),
+        false,
+    );
+    let (e, work, counts) = measure(&negative, RevisionScope::All);
+    assert_eq!(e, 32);
+    assert!(counts.is_empty());
+    assert_eq!(work.side_entries, 1);
+    assert_eq!(work.collection_lengths[6], 0);
+    assert_eq!(
+        work.byte_calls
+            .iter()
+            .filter(|(a, b, _)| b - a == 265)
+            .map(|(_, _, n)| *n)
+            .collect::<Vec<_>>(),
+        [9]
+    );
+    assert_eq!(
+        work.side_nodes, 0,
+        "failed adjacent source gap prevents later subtree and destination walk"
+    );
+    let source = fixture(64, 0, 0, 1, "", "", false);
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        for scope in [
+            RevisionScope::Author("Other"),
+            date_scope("2027-01-01T00:00:00Z", "2027-01-02T00:00:00Z").unwrap(),
+        ] {
+            let (_, work, counts) = measure(&source, scope.clone());
+            assert!(counts.is_empty());
+            assert_eq!(work.side_entries, 1);
+            assert_eq!(work.scope_calls, 1);
+            assert_eq!(work.side_nodes, 0);
+            let (output, count) = resolve_story_xml(source.as_bytes(), resolution, scope).unwrap();
+            assert_eq!(count, 0);
+            assert_eq!(output, source.as_bytes());
+        }
+        let mark = if matches!(resolution, Resolution::Accept) {
+            20
+        } else {
+            22
+        };
+        assert_eq!(
+            resolve_story_xml(source.as_bytes(), resolution, RevisionScope::Id(mark))
+                .unwrap_err()
+                .to_string(),
+            "paragraph mark removal requires an adjacent paragraph"
+        );
+    }
+    println!(
+        "F404 A10 COMPLETE real K/U/J/pairs/padding/early-stop/repeated-ID/nonmatch/partial-scope controls"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_selection_keeps_incomplete_ranges_pending() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let ids = HashSet::from([20, 21, 22, 23]);
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        let resolution_label = if matches!(resolution, Resolution::Accept) {
+            "Accept"
+        } else {
+            "Reject"
+        };
+        for (label, scope) in [
+            ("all", RevisionScope::All),
+            ("author", RevisionScope::Author("F404")),
+            (
+                "inclusive-date",
+                date_scope("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z").unwrap(),
+            ),
+            ("ids", RevisionScope::Ids(&ids)),
+        ] {
+            let tree = XmlTree::parse(source.as_bytes()).unwrap();
+            assert_eq!(
+                tree.qualified_paragraph_moves(resolution, &scope).len(),
+                1,
+                "{label}"
+            );
+            let (output, count) = resolve_story_xml(source.as_bytes(), resolution, scope)
+                .expect("complete selector applies");
+            assert_eq!(count, 4, "{label}");
+            let expected = if matches!(resolution, Resolution::Accept) {
+                vec!["amber", "cobalt", "A", "jade"]
+            } else {
+                vec!["amber", "A", "cobalt", "jade"]
+            };
+            assert_eq!(
+                CT_Document::from_xml(&output)
+                    .unwrap()
+                    .body
+                    .paragraphs()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>(),
+                expected
+            );
+            let parsed = XmlTree::parse(&output).unwrap();
+            assert!(parsed.elements.iter().all(|e| e.revision.is_none()));
+            assert!(
+                !parsed
+                    .elements
+                    .iter()
+                    .any(|e| e.word && e.local.contains("Range"))
+            );
+            let mut seed = Document::new();
+            seed.package
+                .set_part("/word/document.xml", source.as_bytes().to_vec());
+            let mut zip = std::io::Cursor::new(Vec::new());
+            seed.package.write_to(&mut zip).unwrap();
+            let mut public = Document::from_bytes(&zip.into_inner()).unwrap();
+            let actual = match (matches!(resolution, Resolution::Accept), label) {
+                (true, "all") => public.accept_all(),
+                (false, "all") => public.reject_all(),
+                (true, "author") => public.accept_revisions_by_author("F404"),
+                (false, "author") => public.reject_revisions_by_author("F404"),
+                (true, "inclusive-date") => public
+                    .accept_revisions_in_date_range("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+                (false, "inclusive-date") => public
+                    .reject_revisions_in_date_range("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"),
+                (true, "ids") => public.accept_revision_ids(&ids),
+                (false, "ids") => public.reject_revision_ids(&ids),
+                _ => unreachable!(),
+            };
+            assert_eq!(actual.unwrap(), 4, "public {label}");
+            let saved = public.to_bytes().unwrap();
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            assert_eq!(
+                reopened
+                    .paragraphs()
+                    .iter()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>(),
+                expected
+            );
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            assert_eq!(
+                if matches!(resolution, Resolution::Accept) {
+                    reopened.accept_all()
+                } else {
+                    reopened.reject_all()
+                }
+                .unwrap(),
+                0
+            );
+            println!(
+                "F404 A3 complete {label} {resolution_label} PASS count4 public/reopen/repeat0"
+            );
+        }
+        for selected in [21, 23] {
+            let (output, count) =
+                resolve_story_xml(source.as_bytes(), resolution, RevisionScope::Id(selected))
+                    .unwrap();
+            assert_eq!(count, 1);
+            let pending = XmlTree::parse(&output).unwrap();
+            assert_eq!(
+                pending
+                    .elements
+                    .iter()
+                    .filter_map(|e| e.revision.as_ref().map(|m| m.id))
+                    .collect::<Vec<_>>(),
+                if selected == 21 {
+                    vec![20, 22, 23]
+                } else {
+                    vec![20, 21, 22]
+                }
+            );
+            let original = XmlTree::parse(source.as_bytes()).unwrap();
+            let old_ranges = original
+                .elements
+                .iter()
+                .filter(|e| e.word && e.local.contains("Range"))
+                .map(|e| &source.as_bytes()[e.start..e.end])
+                .collect::<Vec<_>>();
+            let new_ranges = pending
+                .elements
+                .iter()
+                .filter(|e| e.word && e.local.contains("Range"))
+                .map(|e| &output[e.start..e.end])
+                .collect::<Vec<_>>();
+            assert_eq!(
+                new_ranges, old_ranges,
+                "partial content selection cannot retire endpoints"
+            );
+            println!(
+                "F404 A3 content-only {selected} {resolution_label} PASS count1 four exact pending ranges"
+            );
+        }
+        let mixed = source.replacen(
+            "w:id=\"23\" w:author=\"F404\"",
+            "w:id=\"23\" w:author=\"Other\"",
+            1,
+        );
+        assert!(
+            XmlTree::parse(mixed.as_bytes())
+                .unwrap()
+                .qualified_paragraph_moves(resolution, &RevisionScope::Author("F404"))
+                .is_empty()
+        );
+        let error = resolve_story_xml(mixed.as_bytes(), resolution, RevisionScope::Author("F404"))
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "paragraph mark removal requires an adjacent paragraph"
+        );
+        let outside_date = source.replacen(
+            "w:id=\"23\" w:author=\"F404\" w:date=\"2026-01-01T00:00:00Z\"",
+            "w:id=\"23\" w:author=\"F404\" w:date=\"2026-01-02T00:00:00Z\"",
+            1,
+        );
+        assert_eq!(
+            resolve_story_xml(
+                outside_date.as_bytes(),
+                resolution,
+                date_scope("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z").unwrap()
+            )
+            .unwrap_err()
+            .to_string(),
+            "paragraph mark removal requires an adjacent paragraph"
+        );
+    }
+    println!("F404 A3 incomplete author/date predicates PASS exact old adjacency");
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_requires_unique_qualified_range_ownership() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let from_end = r#"<w:moveFromRangeEnd w:id="10"/>"#;
+    let to_end = r#"<w:moveToRangeEnd w:id="11"/>"#;
+    let from_start = r#"<w:moveFromRangeStart w:id="10" w:name="F404-pair"/>"#;
+    let legacy_missing_end_accept = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/></w:pPr><w:r><w:t>A</w:t></w:r></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+    // One independent decision per input and direction, Accept then Reject.
+    let legacy_success = [
+        ("missing-source-start", [false, false]),
+        ("missing-source-end", [true, false]),
+        ("duplicate-end", [false, false]),
+        ("duplicate-name", [false, false]),
+        ("foreign-end", [false, false]),
+        ("local-shadow", [false, false]),
+        ("foreign-id", [false, false]),
+        ("unknown-range-attribute", [false, false]),
+        ("non-whitespace-end", [false, false]),
+        ("crossed-ranges", [false, false]),
+        ("bookmark-neighbor", [false, false]),
+        ("permission-neighbor", [false, false]),
+        ("comment-gap", [false, false]),
+        ("pi-gap", [false, false]),
+        ("opaque-shell", [false, false]),
+        ("numbering-shell", [false, false]),
+        ("section-shell", [false, false]),
+        ("duplicate-style", [false, false]),
+    ];
+    let variants = vec![
+        ("missing-source-start", source.replace(from_start, "")),
+        ("missing-source-end", source.replace(from_end, "")),
+        (
+            "duplicate-end",
+            source.replace(from_end, &format!("{from_end}{from_end}")),
+        ),
+        (
+            "duplicate-name",
+            source.replace(
+                from_start,
+                &format!("{from_start}<w:moveFromRangeStart w:id=\"12\" w:name=\"F404-pair\"/>"),
+            ),
+        ),
+        (
+            "foreign-end",
+            source.replace(from_end, r#"<x:moveFromRangeEnd w:id="10"/>"#),
+        ),
+        (
+            "local-shadow",
+            source.replace(
+                from_end,
+                r#"<w:moveFromRangeEnd xmlns:w="urn:F404:foreign" w:id="10"/>"#,
+            ),
+        ),
+        (
+            "foreign-id",
+            source.replace(from_end, r#"<w:moveFromRangeEnd x:id="10"/>"#),
+        ),
+        (
+            "unknown-range-attribute",
+            source.replace(
+                from_start,
+                r#"<w:moveFromRangeStart w:id="10" w:name="F404-pair" x:opaque="keep"/>"#,
+            ),
+        ),
+        (
+            "non-whitespace-end",
+            source.replace(
+                from_end,
+                r#"<w:moveFromRangeEnd w:id="10">X</w:moveFromRangeEnd>"#,
+            ),
+        ),
+        (
+            "crossed-ranges",
+            source
+                .replace(from_end, "F404_SWAP_END")
+                .replace(to_end, from_end)
+                .replace("F404_SWAP_END", to_end),
+        ),
+        (
+            "bookmark-neighbor",
+            source.replace(
+                from_end,
+                &format!(r#"<w:bookmarkStart w:id="88" w:name="independent"/>{from_end}"#),
+            ),
+        ),
+        (
+            "permission-neighbor",
+            source.replace(from_end, &format!(r#"<w:permStart w:id="88"/>{from_end}"#)),
+        ),
+        (
+            "comment-gap",
+            source.replace(from_end, &format!("<!--F404 independent-->{from_end}")),
+        ),
+        (
+            "pi-gap",
+            source.replace(from_end, &format!("<?f404 independent?>{from_end}")),
+        ),
+        (
+            "opaque-shell",
+            source.replacen("</w:pPr>", "</w:pPr><x:keep x:val=\"owned\"/>", 1),
+        ),
+        (
+            "numbering-shell",
+            source.replacen(
+                "<w:pStyle w:val=\"Source\"/>",
+                "<w:pStyle w:val=\"Source\"/><w:numPr><w:numId w:val=\"1\"/></w:numPr>",
+                1,
+            ),
+        ),
+        (
+            "section-shell",
+            source.replacen("</w:rPr></w:pPr>", "</w:rPr><w:sectPr/></w:pPr>", 1),
+        ),
+        (
+            "duplicate-style",
+            source.replacen(
+                "<w:pStyle w:val=\"Source\"/>",
+                "<w:pStyle w:val=\"Source\"/><w:pStyle w:val=\"Other\"/>",
+                1,
+            ),
+        ),
+    ];
+    for (label, variant) in variants {
+        let original = variant.as_bytes().to_vec();
+        let tree = XmlTree::parse(&original)
+            .expect("grammar input itself parses before old renderer decision");
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let resolution_label = if matches!(resolution, Resolution::Accept) {
+                "Accept"
+            } else {
+                "Reject"
+            };
+            assert!(
+                tree.qualified_paragraph_moves(resolution, &RevisionScope::All)
+                    .is_empty(),
+                "{label}"
+            );
+            let expected_success = legacy_success
+                .iter()
+                .find(|(case, _)| *case == label)
+                .expect("every grammar input has its explicit legacy decision")
+                .1[usize::from(matches!(resolution, Resolution::Reject))];
+            let actual = resolve_story_xml(&original, resolution, RevisionScope::All);
+            if expected_success {
+                assert_eq!(label, "missing-source-end");
+                assert!(matches!(resolution, Resolution::Accept));
+                let (output, count) = actual.expect(
+                    "old generic adjacent merge remains successful when the source end is absent",
+                );
+                assert_eq!(
+                    count, 4,
+                    "four actual old selected mark/content occurrences"
+                );
+                assert_eq!(
+                    output,
+                    legacy_missing_end_accept.as_bytes(),
+                    "independent complete old-renderer XML, no paired endpoint cleanup"
+                );
+                let resolved = XmlTree::parse(&output).unwrap();
+                assert!(
+                    resolved
+                        .elements
+                        .iter()
+                        .all(|element| element.revision.is_none())
+                );
+                assert_eq!(
+                    resolved
+                        .elements
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, element)| element.word
+                            && matches!(
+                                element.local.as_str(),
+                                "moveFromRangeStart"
+                                    | "moveFromRangeEnd"
+                                    | "moveToRangeStart"
+                                    | "moveToRangeEnd"
+                            ))
+                        .map(|(index, element)| (
+                            element.local.as_str(),
+                            resolved.word_attribute(index, "id").unwrap()
+                        ))
+                        .collect::<Vec<_>>(),
+                    vec![
+                        ("moveFromRangeStart", Some("10".to_owned())),
+                        ("moveToRangeStart", Some("11".to_owned())),
+                        ("moveToRangeEnd", Some("11".to_owned()))
+                    ]
+                );
+                let original_ranges = tree
+                    .elements
+                    .iter()
+                    .filter(|element| {
+                        element.word
+                            && matches!(
+                                element.local.as_str(),
+                                "moveFromRangeStart"
+                                    | "moveFromRangeEnd"
+                                    | "moveToRangeStart"
+                                    | "moveToRangeEnd"
+                            )
+                    })
+                    .map(|element| &original[element.start..element.end])
+                    .collect::<Vec<_>>();
+                let retained_ranges = resolved
+                    .elements
+                    .iter()
+                    .filter(|element| {
+                        element.word
+                            && matches!(
+                                element.local.as_str(),
+                                "moveFromRangeStart"
+                                    | "moveFromRangeEnd"
+                                    | "moveToRangeStart"
+                                    | "moveToRangeEnd"
+                            )
+                    })
+                    .map(|element| &output[element.start..element.end])
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    retained_ranges, original_ranges,
+                    "declined new proof cannot retire any input endpoint"
+                );
+                assert_eq!(
+                    CT_Document::from_xml(&output)
+                        .unwrap()
+                        .body
+                        .paragraphs()
+                        .map(|paragraph| paragraph.text())
+                        .collect::<Vec<_>>(),
+                    vec!["amber", "cobalt", "A", "jade"]
+                );
+            } else {
+                let error = actual.expect_err(
+                    "this exact old removing-side next sibling is not an adjacent paragraph",
+                );
+                assert!(
+                    matches!(&error,Error::Other(cause) if cause=="paragraph mark removal requires an adjacent paragraph")
+                );
+                assert_eq!(
+                    error.to_string(),
+                    "paragraph mark removal requires an adjacent paragraph",
+                    "{label} {resolution_label}"
+                );
+            }
+            assert_eq!(variant.as_bytes(), original, "immutable input");
+            println!(
+                "F404 A4 {label} {resolution_label} PASS proof declined and explicit legacy_success={expected_success}"
+            );
+        }
+        let (unchanged, count) = resolve_story_xml(
+            &original,
+            Resolution::Accept,
+            RevisionScope::Author("Nobody"),
+        )
+        .unwrap();
+        assert_eq!(count, 0);
+        assert_eq!(
+            unchanged, original,
+            "{label} unselected bytes including opaque/ranges remain exact"
+        );
+    }
+    let supported = source.replacen(
+        "</w:rPr></w:pPr>",
+        "<w:rStyle w:val=\"Passive\"/><w:b w:val=\"off\"/><w:i/></w:rPr></w:pPr>",
+        1,
+    );
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        let resolution_label = if matches!(resolution, Resolution::Accept) {
+            "Accept"
+        } else {
+            "Reject"
+        };
+        assert_eq!(
+            XmlTree::parse(supported.as_bytes())
+                .unwrap()
+                .qualified_paragraph_moves(resolution, &RevisionScope::All)
+                .len(),
+            1
+        );
+        let (output, count) =
+            resolve_story_xml(supported.as_bytes(), resolution, RevisionScope::All).unwrap();
+        assert_eq!(count, 4);
+        println!("F404 A4 finite passive shell {resolution_label} PASS count4");
+        if matches!(resolution, Resolution::Reject) {
+            assert!(
+                output
+                    .windows(b"<w:rStyle w:val=\"Passive\"/><w:b w:val=\"off\"/><w:i/>".len())
+                    .any(|b| b == b"<w:rStyle w:val=\"Passive\"/><w:b w:val=\"off\"/><w:i/>")
+            );
+        }
+    }
+    let aliased=source.replacen(from_start,&format!(r#"<q:moveFromRangeStart xmlns:q="{WORD_NS}" xmlns:w16du="http://schemas.microsoft.com/office/word/2023/wordml/word16du" w:id="10" w:name="F404-pair" w16du:dateUtc="2026-01-01T00:00:00Z"/>"#),1).replacen(from_end,&format!(r#"<moveFromRangeEnd xmlns="{WORD_NS}" w:id="10"/>"#),1);
+    let default_payload=source.replacen("<w:r><w:delText>A</w:delText></w:r>",r#"<w:r xmlns="urn:F404:source-default"><w:delText>A</w:delText><keep p="literal&amp;opaque"/><!--F404 payload--><?f404 payload?></w:r>"#,1).replacen("<w:r><w:t>A</w:t></w:r>",r#"<w:r xmlns="urn:F404:destination-default"><w:t>A</w:t><keep p="literal&amp;opaque"/><!--F404 payload--><?f404 payload?></w:r>"#,1);
+    for (label, fixture) in [
+        ("qualified-alias-default-dateUtc", aliased),
+        ("default-shadow-opaque-payload", default_payload),
+    ] {
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let tree = XmlTree::parse(fixture.as_bytes()).unwrap();
+            assert_eq!(
+                tree.qualified_paragraph_moves(resolution, &RevisionScope::All)
+                    .len(),
+                1
+            );
+            let (output, count) =
+                resolve_story_xml(fixture.as_bytes(), resolution, RevisionScope::All).unwrap();
+            assert_eq!(count, 4);
+            let parsed = XmlTree::parse(&output).unwrap();
+            assert!(parsed.elements.iter().all(|e| e.revision.is_none()));
+            if label == "default-shadow-opaque-payload" {
+                let payload_namespace = if matches!(resolution, Resolution::Accept) {
+                    "urn:F404:destination-default"
+                } else {
+                    "urn:F404:source-default"
+                };
+                let keeps = parsed
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, e)| {
+                        let prefix = e.name.split_once(':').map_or("", |(prefix, _)| prefix);
+                        !e.word
+                            && e.local == "keep"
+                            && parsed
+                                .source_scope(*index)
+                                .iter()
+                                .any(|(binding, uri)| binding == prefix && uri == payload_namespace)
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    output
+                        .windows(b"<x:keep x:val=\"unchanged\"/>".len())
+                        .filter(|bytes| *bytes == b"<x:keep x:val=\"unchanged\"/>")
+                        .count(),
+                    1,
+                    "the unrelated sentinel remains independently exact once"
+                );
+                assert_eq!(keeps.len(), 1);
+                let scope = parsed
+                    .source_scope(keeps[0].0)
+                    .into_iter()
+                    .collect::<HashMap<_, _>>();
+                assert_eq!(
+                    scope.get("").map(String::as_str),
+                    Some(if matches!(resolution, Resolution::Accept) {
+                        "urn:F404:destination-default"
+                    } else {
+                        "urn:F404:source-default"
+                    })
+                );
+                assert_eq!(
+                    &output[keeps[0].1.start..keeps[0].1.end],
+                    b"<keep p=\"literal&amp;opaque\"/>"
+                );
+                assert!(
+                    output
+                        .windows(b"<!--F404 payload--><?f404 payload?>".len())
+                        .any(|b| b == b"<!--F404 payload--><?f404 payload?>")
+                );
+            }
+            println!(
+                "F404 A4 {label} PASS count4 qualified ranges and retained namespace/opaque custody"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_uses_its_immediate_block_owner() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let earlier = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let pending = XmlTree::parse(earlier.as_bytes()).expect("Q1337 actual earlier-move XML");
+    assert_eq!(
+        pending
+            .elements
+            .iter()
+            .filter_map(|e| e.revision.as_ref().map(|m| m.id))
+            .collect::<Vec<_>>(),
+        vec![22, 23, 20, 21]
+    );
+    let source_paragraph = pending
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "p")
+        .find_map(|(i, _)| {
+            (pending.word_attribute(i, "rsidR").unwrap().as_deref() == Some("00000011"))
+                .then_some(i)
+        })
+        .unwrap();
+    let destination_paragraph = pending
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "p")
+        .find_map(|(i, _)| {
+            (pending.word_attribute(i, "rsidR").unwrap().as_deref() == Some("00000022"))
+                .then_some(i)
+        })
+        .unwrap();
+    assert!(
+        pending.elements[destination_paragraph].start < pending.elements[source_paragraph].start,
+        "actual physical destination precedes source, independently of resolution choice"
+    );
+    assert_eq!(
+        pending
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                ))
+            .map(|(i, e)| (e.local.as_str(), pending.word_attribute(i, "id").unwrap()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("moveToRangeStart", Some("11".to_owned())),
+            ("moveToRangeEnd", Some("11".to_owned())),
+            ("moveFromRangeStart", Some("10".to_owned())),
+            ("moveFromRangeEnd", Some("10".to_owned()))
+        ]
+    );
+    let pending_bytes = earlier.as_bytes().to_vec();
+    for (resolution, accepting, expected, retained_slot, retained_rsid, retained_style) in [
+        (
+            Resolution::Accept,
+            true,
+            vec!["amber", "A", "cobalt", "jade"],
+            1,
+            "00000022",
+            "Destination",
+        ),
+        (
+            Resolution::Reject,
+            false,
+            vec!["amber", "cobalt", "A", "jade"],
+            2,
+            "00000011",
+            "Source",
+        ),
+    ] {
+        let pairs = pending.qualified_paragraph_moves(resolution, &RevisionScope::All);
+        assert_eq!(
+            pairs.len(),
+            1,
+            "Q1337 actual earlier pair must qualify before rendering"
+        );
+        assert_eq!(
+            pairs[0].removed,
+            if accepting {
+                source_paragraph
+            } else {
+                destination_paragraph
+            }
+        );
+        assert_eq!(
+            pairs[0].retained,
+            if accepting {
+                destination_paragraph
+            } else {
+                source_paragraph
+            }
+        );
+        assert_eq!(pairs[0].revision_count, 4);
+        assert_eq!(
+            pairs[0]
+                .ranges
+                .iter()
+                .copied()
+                .collect::<HashSet<_>>()
+                .len(),
+            4
+        );
+        let (rendered, count) =
+            resolve_story_xml(earlier.as_bytes(), resolution, RevisionScope::All)
+                .expect("Q1337 private earlier-move resolution");
+        assert_eq!(count, 4);
+        assert_eq!(
+            CT_Document::from_xml(&rendered)
+                .unwrap()
+                .body
+                .paragraphs()
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        let mut seed = Document::new();
+        seed.package
+            .set_part("/word/document.xml", earlier.as_bytes().to_vec());
+        let mut zip = std::io::Cursor::new(Vec::new());
+        seed.package.write_to(&mut zip).unwrap();
+        let input = zip.into_inner();
+        let mut document =
+            Document::from_bytes(&input).expect("Q1337 real earlier-move public package admission");
+        assert_eq!(document.story_revisions().unwrap().len(), 4);
+        assert_eq!(
+            if accepting {
+                document.accept_all()
+            } else {
+                document.reject_all()
+            }
+            .expect("Q1337 required earlier public resolution, not arbitrary Err"),
+            4
+        );
+        assert_eq!(
+            document
+                .paragraphs()
+                .iter()
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert!(document.story_revisions().unwrap().is_empty());
+        let saved = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened
+                .paragraphs()
+                .iter()
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert!(reopened.story_revisions().unwrap().is_empty());
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let xml = package.get_part("/word/document.xml").unwrap();
+        let tree = XmlTree::parse(xml).unwrap();
+        let body = tree.direct_word_child(tree.root, "body").unwrap();
+        let paragraphs = tree.elements[body]
+            .children
+            .iter()
+            .copied()
+            .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+            .collect::<Vec<_>>();
+        assert_eq!(paragraphs.len(), 4);
+        assert_eq!(
+            tree.word_attribute(paragraphs[retained_slot], "rsidR")
+                .unwrap()
+                .as_deref(),
+            Some(retained_rsid)
+        );
+        let styles = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.word && e.local == "pStyle")
+            .map(|(i, _)| tree.word_attribute(i, "val").unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(styles, vec![Some(retained_style.to_owned())]);
+        for neighbor in [
+            r#"<w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p>"#,
+            r#"<w:p><w:r><w:t>cobalt</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>jade</w:t></w:r></w:p>"#,
+        ] {
+            assert_eq!(
+                xml.windows(neighbor.len())
+                    .filter(|b| *b == neighbor.as_bytes())
+                    .count(),
+                1,
+                "Q1337 each literal untouched neighbor/opaque owner remains exact once"
+            );
+            assert_eq!(
+                rendered
+                    .windows(neighbor.len())
+                    .filter(|b| *b == neighbor.as_bytes())
+                    .count(),
+                1,
+                "Q1337 private renderer preserves same neighbors"
+            );
+        }
+        assert!(tree.elements.iter().all(|e| e.revision.is_none()));
+        assert!(!tree.elements.iter().any(|e| e.word
+            && matches!(
+                e.local.as_str(),
+                "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+            )));
+        let before_repeat = reopened.to_bytes().unwrap();
+        assert_eq!(
+            if accepting {
+                reopened.accept_all()
+            } else {
+                reopened.reject_all()
+            }
+            .unwrap(),
+            0
+        );
+        assert_eq!(
+            reopened.to_bytes().unwrap(),
+            before_repeat,
+            "Q1337 repeat has no output delta"
+        );
+        assert_eq!(
+            earlier.as_bytes(),
+            pending_bytes,
+            "input literal not rewritten by either renderer"
+        );
+        println!(
+            "F404 Q1337 earlier accepting={accepting} PASS physical to-before-from, count4 own shell exact neighbors/reopen/repeat0"
+        );
+    }
+
+    let body_start = source.find("<w:body>").unwrap() + "<w:body>".len();
+    let body_end = source.find("</w:body>").unwrap();
+    let inner = &source[body_start..body_end];
+    let contexts = vec![
+        (
+            "block-control",
+            format!(
+                r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:body><w:sdt><w:sdtPr/><w:sdtContent>{inner}</w:sdtContent></w:sdt></w:body></w:document>"#
+            ),
+        ),
+        (
+            "cell",
+            format!(
+                r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:body><w:tbl><w:tr><w:tc>{inner}</w:tc></w:tr></w:tbl></w:body></w:document>"#
+            ),
+        ),
+        (
+            "header",
+            format!(r#"<w:hdr xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel">{inner}</w:hdr>"#),
+        ),
+        (
+            "footer",
+            format!(r#"<w:ftr xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel">{inner}</w:ftr>"#),
+        ),
+        (
+            "comment",
+            format!(
+                r#"<w:comments xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:comment w:id="1">{inner}</w:comment></w:comments>"#
+            ),
+        ),
+        (
+            "normal-footnote",
+            format!(
+                r#"<w:footnotes xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:footnote w:id="1">{inner}</w:footnote></w:footnotes>"#
+            ),
+        ),
+        (
+            "normal-endnote",
+            format!(
+                r#"<w:endnotes xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:endnote w:id="1">{inner}</w:endnote></w:endnotes>"#
+            ),
+        ),
+        (
+            "textbox",
+            format!(
+                r#"<w:txbxContent xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel">{inner}</w:txbxContent>"#
+            ),
+        ),
+    ];
+    for (label, fixture) in contexts {
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let resolution_label = if matches!(resolution, Resolution::Accept) {
+                "Accept"
+            } else {
+                "Reject"
+            };
+            let tree = XmlTree::parse(fixture.as_bytes()).unwrap();
+            assert_eq!(
+                tree.qualified_paragraph_moves(resolution, &RevisionScope::All)
+                    .len(),
+                1,
+                "{label}"
+            );
+            let (output, count) =
+                resolve_story_xml(fixture.as_bytes(), resolution, RevisionScope::All)
+                    .expect("same admitted immediate block owner resolves");
+            assert_eq!(count, 4, "{label}");
+            let tree = XmlTree::parse(&output).unwrap();
+            assert_eq!(
+                tree.elements
+                    .iter()
+                    .filter(|e| e.word && e.local == "p")
+                    .count(),
+                4,
+                "{label}"
+            );
+            assert!(tree.elements.iter().all(|e| e.revision.is_none()));
+            assert!(
+                !tree
+                    .elements
+                    .iter()
+                    .any(|e| e.word && e.local.contains("Range"))
+            );
+            let text = tree
+                .elements
+                .iter()
+                .filter(|e| e.word && matches!(e.local.as_str(), "t" | "delText"))
+                .map(|e| e.snapshot_scalar.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                text,
+                if matches!(resolution, Resolution::Accept) {
+                    vec!["amber", "cobalt", "A", "jade"]
+                } else {
+                    vec!["amber", "A", "cobalt", "jade"]
+                }
+            );
+            println!("F404 A5 {label} {resolution_label} PASS count4 own immediate owner");
+        }
+    }
+    let from_start = inner.find("<w:moveFromRangeStart").unwrap();
+    let from_end =
+        inner.find("<w:moveFromRangeEnd").unwrap() + r#"<w:moveFromRangeEnd w:id="10"/>"#.len();
+    let to_start = inner.find("<w:moveToRangeStart").unwrap();
+    let to_end =
+        inner.find("<w:moveToRangeEnd").unwrap() + r#"<w:moveToRangeEnd w:id="11"/>"#.len();
+    let from = &inner[from_start..from_end];
+    let to = &inner[to_start..to_end];
+    for (label, fixture) in [
+        (
+            "different-cells",
+            format!(
+                r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:tbl><w:tr><w:tc>{from}<w:p/></w:tc><w:tc>{to}<w:p/></w:tc></w:tr></w:tbl></w:body></w:document>"#
+            ),
+        ),
+        (
+            "different-notes",
+            format!(
+                r#"<w:footnotes xmlns:w="{WORD_NS}"><w:footnote w:id="1">{from}<w:p/></w:footnote><w:footnote w:id="2">{to}<w:p/></w:footnote></w:footnotes>"#
+            ),
+        ),
+        (
+            "different-textboxes",
+            format!(
+                r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:drawing><w:txbxContent>{from}<w:p/></w:txbxContent><w:txbxContent>{to}<w:p/></w:txbxContent></w:drawing></w:r></w:p></w:body></w:document>"#
+            ),
+        ),
+    ] {
+        let tree = XmlTree::parse(fixture.as_bytes()).unwrap();
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let resolution_label = if matches!(resolution, Resolution::Accept) {
+                "Accept"
+            } else {
+                "Reject"
+            };
+            assert!(
+                tree.qualified_paragraph_moves(resolution, &RevisionScope::All)
+                    .is_empty(),
+                "{label}"
+            );
+            assert_eq!(
+                resolve_story_xml(fixture.as_bytes(), resolution, RevisionScope::All)
+                    .unwrap_err()
+                    .to_string(),
+                "paragraph mark removal requires an adjacent paragraph",
+                "{label}"
+            );
+            println!("F404 A5 different owner {label} {resolution_label} PASS old adjacency");
+        }
+    }
+    let inline = format!(
+        r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:sdt><w:sdtContent>{inner}</w:sdtContent></w:sdt></w:p></w:body></w:document>"#
+    );
+    let tree = XmlTree::parse(inline.as_bytes()).unwrap();
+    assert!(
+        tree.qualified_paragraph_moves(Resolution::Accept, &RevisionScope::All)
+            .is_empty(),
+        "inline control is not a block owner"
+    );
+
+    assert_eq!(
+        resolve_story_xml(inline.as_bytes(), Resolution::Accept, RevisionScope::All)
+            .unwrap_err()
+            .to_string(),
+        "paragraph mark removal requires an adjacent paragraph"
+    );
+    let row_only = format!(
+        r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:body><w:tbl><w:sdt><w:sdtContent>{inner}</w:sdtContent></w:sdt></w:tbl></w:body></w:document>"#
+    );
+    assert!(
+        XmlTree::parse(row_only.as_bytes())
+            .unwrap()
+            .qualified_paragraph_moves(Resolution::Accept, &RevisionScope::All)
+            .is_empty()
+    );
+    assert_eq!(
+        resolve_story_xml(row_only.as_bytes(), Resolution::Accept, RevisionScope::All)
+            .unwrap_err()
+            .to_string(),
+        "paragraph mark removal requires an adjacent paragraph"
+    );
+    let special = format!(
+        r#"<w:footnotes xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel"><w:footnote w:id="-1" w:type="separator">{inner}</w:footnote></w:footnotes>"#
+    );
+    let mut special_tree = XmlTree::parse(special.as_bytes()).unwrap();
+    special_tree.qualify_note_revisions().unwrap();
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        assert!(
+            special_tree
+                .qualified_paragraph_moves(resolution, &RevisionScope::All)
+                .is_empty(),
+            "special separator never gains the new normal-owner paired proof"
+        );
+        let error=resolve_story_xml(special.as_bytes(),resolution,RevisionScope::All).expect_err("existing direct special-note removing mark still meets its actual range-end sibling");
+        assert!(
+            matches!(&error,Error::Other(cause) if cause=="paragraph mark removal requires an adjacent paragraph")
+        );
+        assert_eq!(
+            error.to_string(),
+            "paragraph mark removal requires an adjacent paragraph"
+        );
+    }
+    for (root, kind, ctype, reference) in [
+        (
+            "hdr",
+            "header",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            "headerReference",
+        ),
+        (
+            "ftr",
+            "footer",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+            "footerReference",
+        ),
+    ] {
+        let name = format!("/word/{kind}404.xml");
+        let related = format!(
+            r#"<w:{root} xmlns:w="{WORD_NS}" xmlns:x="urn:F404:sentinel">{inner}</w:{root}>"#
+        );
+        let main = format!(
+            r#"<w:document xmlns:w="{WORD_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>Main untouched</w:t></w:r></w:p><w:sectPr><w:{reference} w:type="default" r:id="rIdF404Related"/></w:sectPr></w:body></w:document>"#
+        );
+        let mut seed = Document::new();
+        seed.package
+            .set_part("/word/document.xml", main.into_bytes());
+        seed.package.set_part(&name, related.into_bytes());
+        seed.package.content_types.add_override(&name, ctype);
+        seed.package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id(
+                "rIdF404Related",
+                &format!(
+                    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}"
+                ),
+                &format!("{kind}404.xml"),
+            );
+        let mut zip = std::io::Cursor::new(Vec::new());
+        seed.package.write_to(&mut zip).unwrap();
+        let input = zip.into_inner();
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let resolution_label = if matches!(resolution, Resolution::Accept) {
+                "Accept"
+            } else {
+                "Reject"
+            };
+            let mut doc = Document::from_bytes(&input).expect("actual related-part package opens");
+            assert_eq!(doc.story_revisions().unwrap().len(), 4);
+            assert_eq!(
+                if matches!(resolution, Resolution::Accept) {
+                    doc.accept_all()
+                } else {
+                    doc.reject_all()
+                }
+                .unwrap(),
+                4
+            );
+            assert_eq!(doc.paragraph(0).unwrap().text(), "Main untouched");
+            let saved = doc.to_bytes().unwrap();
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            let part = reopened
+                .package
+                .get_part(&name)
+                .expect("actual related part retained");
+            let parsed = XmlTree::parse(part).unwrap();
+            assert_eq!(
+                parsed
+                    .elements
+                    .iter()
+                    .filter(|e| e.word && e.local == "p")
+                    .count(),
+                4
+            );
+            assert_eq!(
+                parsed
+                    .elements
+                    .iter()
+                    .filter(|e| e.word && matches!(e.local.as_str(), "t" | "delText"))
+                    .map(|e| e.snapshot_scalar.as_str())
+                    .collect::<Vec<_>>(),
+                if matches!(resolution, Resolution::Accept) {
+                    vec!["amber", "cobalt", "A", "jade"]
+                } else {
+                    vec!["amber", "A", "cobalt", "jade"]
+                }
+            );
+            assert!(parsed.elements.iter().all(|e| e.revision.is_none()));
+            assert!(
+                !parsed
+                    .elements
+                    .iter()
+                    .any(|e| e.word && e.local.contains("Range"))
+            );
+
+            assert_eq!(
+                if matches!(resolution, Resolution::Accept) {
+                    reopened.accept_all()
+                } else {
+                    reopened.reject_all()
+                }
+                .unwrap(),
+                0
+            );
+            println!(
+                "F404 A5 public related {kind} {resolution_label} PASS count4 main untouched/reopen/repeat0"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_does_not_skip_independent_boundaries() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let table = r#"<w:tbl><w:tr><w:tc><w:p><w:r><w:t>table sentinel</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let deleted = table.replacen(
+        "<w:tr>",
+        r#"<w:tr><w:trPr><w:del w:id="90" w:author="F404"/></w:trPr>"#,
+        1,
+    );
+    let middle = "<w:p><w:r><w:t>cobalt</w:t></w:r></w:p>";
+    for (label, fixture, extra) in [
+        ("retained", table.to_owned(), 0),
+        ("row-deleted", deleted, 1),
+    ] {
+        let input = source.replacen(middle, &format!("{fixture}{middle}"), 1);
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let resolution_label = if matches!(resolution, Resolution::Accept) {
+                "Accept"
+            } else {
+                "Reject"
+            };
+            let tree = XmlTree::parse(input.as_bytes()).unwrap();
+            assert_eq!(
+                tree.qualified_paragraph_moves(resolution, &RevisionScope::All)
+                    .len(),
+                1
+            );
+            let (output, count) =
+                resolve_story_xml(input.as_bytes(), resolution, RevisionScope::All).unwrap();
+            assert_eq!(count, 4 + extra);
+            let tree = XmlTree::parse(&output).unwrap();
+            let expected_tables =
+                usize::from(!(extra == 1 && matches!(resolution, Resolution::Accept)));
+            assert_eq!(
+                tree.elements
+                    .iter()
+                    .filter(|e| e.word && e.local == "tbl")
+                    .count(),
+                expected_tables
+            );
+            if expected_tables == 1 {
+                assert!(
+                    output.windows(table.len()).any(|b| b == table.as_bytes()),
+                    "unrelated table bytes exact"
+                );
+            }
+            assert!(
+                !tree
+                    .elements
+                    .iter()
+                    .any(|e| e.word && e.local.contains("Range"))
+            );
+            println!(
+                "F404 A6 {label} {resolution_label} PASS tables{expected_tables} count{count}"
+            );
+        }
+    }
+    let ordinary = r#"<w:p><w:pPr><w:rPr><w:del w:id="91" w:author="F404"/></w:rPr></w:pPr><w:r><w:t>left</w:t></w:r></w:p>"#;
+    let next = "<w:p><w:r><w:t>right</w:t></w:r></w:p>";
+    let with_removed = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body>{ordinary}<w:tbl><w:tr><w:trPr><w:del w:id="90" w:author="F404"/></w:trPr><w:tc><w:p><w:r><w:t>gone table</w:t></w:r></w:p></w:tc></w:tr></w:tbl>{next}</w:body></w:document>"#
+    );
+    let (output, count) = resolve_story_xml(
+        with_removed.as_bytes(),
+        Resolution::Accept,
+        RevisionScope::All,
+    )
+    .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(
+        CT_Document::from_xml(&output)
+            .unwrap()
+            .body
+            .paragraphs()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["leftright"]
+    );
+    let retained = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body>{ordinary}{table}{next}</w:body></w:document>"#
+    );
+    let error =
+        resolve_story_xml(retained.as_bytes(), Resolution::Accept, RevisionScope::All).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "paragraph mark removal before a table requires a paragraph with no content left"
+    );
+    let terminal=source.replacen("<w:p><w:r><w:t>jade</w:t></w:r></w:p>",r#"<w:p><w:pPr><w:rPr><w:del w:id="91" w:author="F404"/></w:rPr></w:pPr><w:r><w:t>jade</w:t></w:r></w:p>"#,1);
+    assert_eq!(
+        resolve_story_xml(terminal.as_bytes(), Resolution::Accept, RevisionScope::All)
+            .unwrap_err()
+            .to_string(),
+        "cannot remove the final paragraph mark"
+    );
+    let gap = source.replacen(
+        "<w:p><w:r><w:t>cobalt",
+        "\n<!--F404 outside pair--><?f404 outside?><w:p><w:r><w:t>cobalt",
+        1,
+    );
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        let resolution_label = if matches!(resolution, Resolution::Accept) {
+            "Accept"
+        } else {
+            "Reject"
+        };
+        let (output, count) =
+            resolve_story_xml(gap.as_bytes(), resolution, RevisionScope::All).unwrap();
+        assert_eq!(count, 4);
+        assert!(
+            output
+                .windows(b"\n<!--F404 outside pair--><?f404 outside?>".len())
+                .any(|b| b == b"\n<!--F404 outside pair--><?f404 outside?>")
+        );
+        println!("F404 A6 outside raw gap {resolution_label} PASS exact comment/PI/whitespace");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_transports_only_qualified_retained_leaves() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let source=source.replacen("<w:r><w:delText>A</w:delText></w:r>",r#"<w:r xmlns:x="urn:F404:source-leaf"><w:delText x:owner="source">A&amp;S</w:delText></w:r>"#,1)
+        .replacen("<w:r><w:t>A</w:t></w:r>",r#"<w:r xmlns:x="urn:F404:destination-leaf"><w:t x:owner="destination">A&amp;D</w:t></w:r>"#,1);
+    let tree = XmlTree::parse(source.as_bytes()).unwrap();
+    let indexes = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && matches!(e.local.as_str(), "t" | "delText"))
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>();
+    assert_eq!(indexes.len(), 5);
+    let leaves = indexes
+        .iter()
+        .map(|i| tree.elements[*i].start..tree.elements[*i].end)
+        .collect::<Vec<_>>();
+    assert!(leaves.iter().all(|r| !r.is_empty()));
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        let resolution_label = if matches!(resolution, Resolution::Accept) {
+            "Accept"
+        } else {
+            "Reject"
+        };
+        let plain = resolve_story_xml(source.as_bytes(), resolution, RevisionScope::All).unwrap();
+        let (output, count, mapped) = resolve_story_xml_with_leaf_ranges(
+            source.as_bytes(),
+            resolution,
+            RevisionScope::All,
+            &leaves,
+        )
+        .unwrap();
+        assert_eq!((output.clone(), count), plain);
+        assert_eq!(count, 4);
+        assert_eq!(mapped.len(), 5);
+        let removed = if matches!(resolution, Resolution::Accept) {
+            1
+        } else {
+            3
+        };
+        let parsed = XmlTree::parse(&output).unwrap();
+        for (slot, range) in mapped.iter().enumerate() {
+            if slot == removed {
+                assert!(range.is_none(), "removed actual whole source leaf");
+                continue;
+            }
+            let range = range
+                .clone()
+                .expect("retained actual scalar leaf has exact interval");
+            let (index, leaf) = parsed
+                .elements
+                .iter()
+                .enumerate()
+                .find(|(_, e)| e.start == range.start && e.end == range.end)
+                .unwrap();
+            assert!(leaf.word && leaf.local == "t");
+            assert_eq!(
+                leaf.snapshot_scalar,
+                match slot {
+                    0 => "amber",
+                    1 => "A&S",
+                    2 => "cobalt",
+                    3 => "A&D",
+                    4 => "jade",
+                    _ => unreachable!(),
+                }
+            );
+            if matches!(slot, 1 | 3) {
+                let scope = parsed
+                    .source_scope(index)
+                    .into_iter()
+                    .collect::<HashMap<_, _>>();
+                assert_eq!(
+                    scope.get("x").map(String::as_str),
+                    Some(if slot == 1 {
+                        "urn:F404:source-leaf"
+                    } else {
+                        "urn:F404:destination-leaf"
+                    })
+                );
+                assert!(
+                    output[range]
+                        .windows(b"A&amp;".len())
+                        .any(|b| b == b"A&amp;")
+                );
+            } else {
+                assert_eq!(&output[range], &source.as_bytes()[leaves[slot].clone()]);
+            }
+        }
+        let bad = vec![leaves[0].clone(), leaves[0].clone()];
+        assert_eq!(
+            resolve_story_xml_with_leaf_ranges(
+                source.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                &bad
+            )
+            .unwrap_err()
+            .to_string(),
+            "invalid or overlapping comparison leaf ranges"
+        );
+        let partial = std::iter::once(leaves[0].start + 1..leaves[0].end).collect::<Vec<_>>();
+        assert_eq!(
+            resolve_story_xml_with_leaf_ranges(
+                source.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                &partial
+            )
+            .unwrap_err()
+            .to_string(),
+            "comparison leaf range is not a whole source element"
+        );
+        let paragraph = tree
+            .elements
+            .iter()
+            .find(|e| e.word && e.local == "p")
+            .unwrap();
+        let owner = std::iter::once(paragraph.start..paragraph.end).collect::<Vec<_>>();
+        assert_eq!(
+            resolve_story_xml_with_leaf_ranges(
+                source.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                &owner
+            )
+            .unwrap_err()
+            .to_string(),
+            "comparison range has no qualified text-leaf owner"
+        );
+
+        let competing=source.replacen("<w:body>",r#"<w:body><w:p><w:r><w:rPr><w:rPrChange w:id="88" w:author="F404"/></w:rPr><w:t>earlier malformed property</w:t></w:r></w:p>"#,1);
+        assert_eq!(
+            resolve_story_xml_with_leaf_ranges(
+                competing.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                std::slice::from_ref(&(0..0))
+            )
+            .unwrap_err()
+            .to_string(),
+            "invalid or overlapping comparison leaf ranges",
+            "old leaf setup precedes selected property and pair rendering"
+        );
+        println!(
+            "F404 A7 {resolution_label} PASS five nonempty physical leaves retained/removed/namespace/offset and setup refusals"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_keeps_independent_publication_root_transport() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let runs = r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> CUSTOM </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r xmlns:z="urn:F404:publication"><w:t z:owner="independent">published</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+    for (resolution, kind) in [(Resolution::Accept, "ins"), (Resolution::Reject, "del")] {
+        let resolution_label = if matches!(resolution, Resolution::Accept) {
+            "Accept"
+        } else {
+            "Reject"
+        };
+        let fixture=source.replacen("<w:r><w:t>amber</w:t></w:r>",&format!(r#"<w:r><w:t>amber</w:t></w:r><w:{kind} w:id="80" w:author="F404">{runs}</w:{kind}>"#),1);
+        let tree = XmlTree::parse(fixture.as_bytes()).unwrap();
+        let parent = tree
+            .elements
+            .iter()
+            .position(|e| e.revision.as_ref().is_some_and(|m| m.id == 80))
+            .unwrap();
+        let roots = tree.elements[parent]
+            .children
+            .iter()
+            .map(|i| tree.elements[*i].start..tree.elements[*i].end)
+            .collect::<Vec<_>>();
+        assert_eq!(roots.len(), 5);
+        assert!(roots.iter().all(|r| !r.is_empty()));
+        let plain = resolve_story_xml(fixture.as_bytes(), resolution, RevisionScope::All).unwrap();
+        let (output, count, mapped) = resolve_story_xml_with_publication_roots(
+            fixture.as_bytes(),
+            resolution,
+            RevisionScope::All,
+            80,
+            &roots,
+        )
+        .unwrap();
+        assert_eq!((output.clone(), count), plain);
+        assert_eq!(count, 5);
+        assert_eq!(mapped.len(), 5);
+        for (old, new) in roots.iter().zip(&mapped) {
+            let new = new
+                .clone()
+                .expect("all five actual independent field roots retained");
+            assert_eq!(&output[new], &fixture.as_bytes()[old.clone()]);
+        }
+        let parsed = XmlTree::parse(&output).unwrap();
+        assert!(parsed.elements.iter().all(|e| e.revision.is_none()));
+        assert!(
+            !parsed
+                .elements
+                .iter()
+                .any(|e| e.word && e.local.contains("Range"))
+        );
+        assert_eq!(
+            resolve_story_xml_with_publication_roots(
+                fixture.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                81,
+                &roots
+            )
+            .unwrap_err()
+            .to_string(),
+            "publication root belongs to another or discarded revision"
+        );
+        assert_eq!(
+            resolve_story_xml_with_publication_roots(
+                fixture.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                80,
+                &roots[..4]
+            )
+            .unwrap_err()
+            .to_string(),
+            "publication root coverage omits or duplicates an actual member"
+        );
+        let overlap = vec![roots[0].clone(), roots[0].clone()];
+        assert_eq!(
+            resolve_story_xml_with_publication_roots(
+                fixture.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                80,
+                &overlap
+            )
+            .unwrap_err()
+            .to_string(),
+            "invalid or overlapping publication roots"
+        );
+
+        let other = tree
+            .elements
+            .iter()
+            .position(|e| e.revision.as_ref().is_some_and(|m| m.id == 21))
+            .unwrap();
+        let other_run = tree.elements[other].children[0];
+        let cross = vec![
+            roots[0].clone(),
+            tree.elements[other_run].start..tree.elements[other_run].end,
+        ];
+        assert_eq!(
+            resolve_story_xml_with_publication_roots(
+                fixture.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                80,
+                &cross
+            )
+            .unwrap_err()
+            .to_string(),
+            "publication roots cross actual revision owners"
+        );
+        let competing=fixture.replacen("<w:body>",r#"<w:body><w:p><w:r><w:rPr><w:rPrChange w:id="88" w:author="F404"/></w:rPr><w:t>earlier malformed property</w:t></w:r></w:p>"#,1);
+        assert_eq!(
+            resolve_story_xml_with_publication_roots(
+                competing.as_bytes(),
+                resolution,
+                RevisionScope::All,
+                80,
+                std::slice::from_ref(&(0..0))
+            )
+            .unwrap_err()
+            .to_string(),
+            "invalid or overlapping publication roots",
+            "old publication setup precedes selected property and pair rendering"
+        );
+        println!(
+            "F404 A7 publication {resolution_label} PASS genuine full five-run field roots plus independent move count5"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn paragraph_move_failure_is_atomic_before_publication() {
+    let source = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:F404:sentinel"><w:body><w:p><w:r><w:t>amber</w:t></w:r><x:keep x:val="unchanged"/></w:p><w:moveFromRangeStart w:id="10" w:name="F404-pair"/><w:p w:rsidR="00000011"><w:pPr><w:pStyle w:val="Source"/><w:rPr><w:moveFrom w:id="20" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveFrom w:id="21" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>A</w:delText></w:r></w:moveFrom></w:p><w:moveFromRangeEnd w:id="10"/><w:p><w:r><w:t>cobalt</w:t></w:r></w:p><w:moveToRangeStart w:id="11" w:name="F404-pair"/><w:p w:rsidR="00000022"><w:pPr><w:pStyle w:val="Destination"/><w:rPr><w:moveTo w:id="22" w:author="F404" w:date="2026-01-01T00:00:00Z"/></w:rPr></w:pPr><w:moveTo w:id="23" w:author="F404" w:date="2026-01-01T00:00:00Z"><w:r><w:t>A</w:t></w:r></w:moveTo></w:p><w:moveToRangeEnd w:id="11"/><w:p><w:r><w:t>jade</w:t></w:r></w:p></w:body></w:document>"#;
+
+    let malformed = r#"<w:p><w:r><w:rPr><w:rPrChange w:id="88" w:author="F404"/></w:rPr><w:t>held error paragraph</w:t></w:r></w:p>"#;
+    for placement in ["before", "removed-payload"] {
+        let fixture = if placement == "before" {
+            source.replacen("<w:body>", &format!("<w:body>{malformed}"), 1)
+        } else {
+            source.replacen("<w:r><w:delText>A</w:delText></w:r>",r#"<w:r><w:rPr><w:rPrChange w:id="88" w:author="F404"/></w:rPr><w:delText>A</w:delText></w:r>"#,1)
+        };
+        for resolution in [Resolution::Accept, Resolution::Reject] {
+            let resolution_label = if matches!(resolution, Resolution::Accept) {
+                "Accept"
+            } else {
+                "Reject"
+            };
+            let mut seed = Document::new();
+            seed.package
+                .set_part("/word/document.xml", fixture.as_bytes().to_vec());
+            let mut zip = std::io::Cursor::new(Vec::new());
+            seed.package.write_to(&mut zip).unwrap();
+            let mut document = Document::from_bytes(&zip.into_inner())
+                .expect("malformed prior remains admitted pending model");
+            let pending = document.story_revisions().unwrap();
+            assert_eq!(pending.len(), 5);
+            let before_parts = document.package.parts.clone();
+            let before_rels = document
+                .package
+                .part_rels
+                .iter()
+                .map(|(name, rels)| (name.clone(), rels.to_xml().unwrap()))
+                .collect::<HashMap<_, _>>();
+            let before_types = document.package.content_types.to_xml().unwrap();
+            let before_package_rels = document.package.package_rels.to_xml().unwrap();
+            let held_model = document.document.clone();
+            let held_part = std::sync::Arc::clone(
+                document
+                    .package
+                    .get_part_shared("/word/document.xml")
+                    .unwrap(),
+            );
+            let before_paragraphs = document
+                .paragraphs()
+                .iter()
+                .map(|p| p.text())
+                .collect::<Vec<_>>();
+            let before_typed = document.document.to_xml().unwrap();
+            let result = if matches!(resolution, Resolution::Accept) {
+                document.accept_all()
+            } else {
+                document.reject_all()
+            };
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                "selected property revision requires exactly one prior w:rPr value",
+                "{placement} first old property error"
+            );
+            assert!(
+                document.package.parts == before_parts,
+                "every package part unchanged"
+            );
+            assert_eq!(
+                document
+                    .package
+                    .part_rels
+                    .iter()
+                    .map(|(name, rels)| (name.clone(), rels.to_xml().unwrap()))
+                    .collect::<HashMap<_, _>>(),
+                before_rels
+            );
+            assert_eq!(
+                document.package.content_types.to_xml().unwrap(),
+                before_types
+            );
+            assert_eq!(
+                document.package.package_rels.to_xml().unwrap(),
+                before_package_rels
+            );
+            assert!(
+                std::sync::Arc::ptr_eq(
+                    &held_part,
+                    document
+                        .package
+                        .get_part_shared("/word/document.xml")
+                        .unwrap()
+                ),
+                "held actual package owner still live"
+            );
+            assert!(
+                std::ptr::eq(&*held_model, &*document.document),
+                "actual held shared typed model unchanged, no partial publication"
+            );
+            assert_eq!(held_model.to_xml().unwrap(), before_typed);
+            assert_eq!(document.document.to_xml().unwrap(), before_typed);
+            assert_eq!(
+                document
+                    .paragraphs()
+                    .iter()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>(),
+                before_paragraphs
+            );
+            assert_eq!(
+                document
+                    .story_revisions()
+                    .unwrap()
+                    .iter()
+                    .map(|r| (r.id, r.kind))
+                    .collect::<Vec<_>>(),
+                pending.iter().map(|r| (r.id, r.kind)).collect::<Vec<_>>()
+            );
+            assert_eq!(
+                document.accept_revisions_by_author("Nobody").unwrap(),
+                0,
+                "no failure poison/reset workaround"
+            );
+            if placement == "before" {
+                let selected = HashSet::from([20, 21, 22, 23]);
+                assert_eq!(
+                    if matches!(resolution, Resolution::Accept) {
+                        document.accept_revision_ids(&selected)
+                    } else {
+                        document.reject_revision_ids(&selected)
+                    }
+                    .unwrap(),
+                    4,
+                    "independent valid selection on same live object after refusal"
+                );
+                assert_eq!(
+                    document
+                        .story_revisions()
+                        .unwrap()
+                        .iter()
+                        .map(|r| r.id)
+                        .collect::<Vec<_>>(),
+                    vec![88]
+                );
+                assert_eq!(
+                    if matches!(resolution, Resolution::Accept) {
+                        document.accept_revision_ids(&selected)
+                    } else {
+                        document.reject_revision_ids(&selected)
+                    }
+                    .unwrap(),
+                    0
+                );
+                let saved = document.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                assert_eq!(reopened.story_revisions().unwrap().len(), 1);
+                assert_eq!(
+                    held_model.to_xml().unwrap(),
+                    before_typed,
+                    "held prepublication snapshot remains old after successful new commit"
+                );
+            }
+            println!(
+                "F404 A9 {placement} {resolution_label} PASS exact first cause and all-part/relations/types/held/live atomicity"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "private frozen Word fixture, mandatory LOCAL --ignored"]
+fn word_paragraph_move_whole_donor_accept_frontier() {
+    let path = std::env::var_os("F404_WORD_DONOR_DOCX")
+        .expect("mandatory private frozen whole donor path");
+    let bytes = std::fs::read(path).expect("private donor reads, no metadata dump");
+    let hash = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    assert_eq!(
+        hash,
+        "7c2b7cae40687725d1c933b90843767cd2531bccced2530f523b062d71547642"
+    );
+    assert_eq!(bytes.len(), 15219);
+    let input = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let mut raw_archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes))
+        .expect("frozen donor ZIP opens for exactly three allowed raw members");
+    for (name, expected) in [
+        (
+            "/word/document.xml",
+            "a44054dc97012374f05b56db9c8fd0b7494ffb7894c5db4013118b8960a067f6",
+        ),
+        (
+            "/word/footnotes.xml",
+            "e23f8ce7fd26043bd7ccdf192b37d6c7e183098c88523e699e20d7b1f8baaee2",
+        ),
+        (
+            "/word/_rels/document.xml.rels",
+            "f1f89d1e0d4e24431e822b7d1a9626378327df2d90703623830f8cb79fc77e44",
+        ),
+    ] {
+        let mut member = raw_archive
+            .by_name(
+                name.strip_prefix('/')
+                    .expect("fixed raw member path has one OPC slash"),
+            )
+            .expect("exact allowed raw donor member exists");
+        let mut raw = Vec::new();
+        std::io::Read::read_to_end(&mut member, &mut raw).expect("exact raw donor member reads");
+        assert_eq!(
+            Sha256::digest(&raw)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>(),
+            expected
+        );
+    }
+    let note_tree = XmlTree::parse(input.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let mut definitions = note_tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnote")
+        .map(|(i, _)| {
+            note_tree
+                .word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    definitions.sort();
+    assert_eq!(definitions, vec![-1, 0, 1, 2]);
+    let rels = input.get_part_rels("/word/document.xml").unwrap();
+    let footnote_edges = rels
+        .items
+        .iter()
+        .filter(|r| {
+            r.rel_type
+                == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(footnote_edges.len(), 1);
+    assert_eq!(footnote_edges[0].id, "rId4");
+    assert!(footnote_edges[0].target_mode.is_none());
+    assert_eq!(
+        oxml_opc::OpcPackage::resolve_rel_target("/word/document.xml", &footnote_edges[0].target),
+        "/word/footnotes.xml"
+    );
+
+    let pending_tree = XmlTree::parse(input.get_part("/word/document.xml").unwrap()).unwrap();
+    let pending_body = pending_tree
+        .direct_word_child(pending_tree.root, "body")
+        .unwrap();
+    let pending_paragraphs = pending_tree.elements[pending_body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| pending_tree.elements[*i].word && pending_tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(pending_paragraphs.len(), 5);
+    let ranges = pending_tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| {
+            e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+        })
+        .map(|(i, e)| {
+            (
+                e.local.clone(),
+                pending_tree.word_attribute(i, "id").unwrap(),
+                pending_tree.word_attribute(i, "name").unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ranges,
+        vec![
+            (
+                "moveFromRangeStart".to_owned(),
+                Some("1".to_owned()),
+                Some("move246802267".to_owned())
+            ),
+            ("moveFromRangeEnd".to_owned(), Some("1".to_owned()), None),
+            (
+                "moveToRangeStart".to_owned(),
+                Some("6".to_owned()),
+                Some("move246802267".to_owned())
+            ),
+            ("moveToRangeEnd".to_owned(), Some("6".to_owned()), None)
+        ]
+    );
+    let mut pending_positions = Vec::new();
+    for (i, e) in pending_tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnoteReference")
+    {
+        let mut at = e.parent;
+        let owner = loop {
+            let p = at.unwrap();
+            if pending_tree.elements[p].word && pending_tree.elements[p].local == "p" {
+                break p;
+            }
+            at = pending_tree.elements[p].parent;
+        };
+        let mut prefix = String::new();
+        for (ti, t) in pending_tree.elements.iter().enumerate().filter(|(_, t)| {
+            t.word && matches!(t.local.as_str(), "t" | "delText") && t.end <= e.start
+        }) {
+            if !pending_tree.semantic_element(ti) {
+                continue;
+            }
+            let mut at = t.parent;
+            while let Some(p) = at {
+                if pending_tree.elements[p].word && pending_tree.elements[p].local == "p" {
+                    if p == owner {
+                        prefix.push_str(&t.snapshot_scalar);
+                    }
+                    break;
+                }
+                at = pending_tree.elements[p].parent;
+            }
+        }
+        assert_eq!(prefix, "F392 sentence A carries its own note");
+        pending_positions.push((
+            pending_paragraphs.iter().position(|p| *p == owner).unwrap(),
+            pending_tree
+                .word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap(),
+            prefix.chars().count(),
+        ));
+    }
+    assert_eq!(pending_positions, vec![(1, 1, 36), (3, 2, 36)]);
+    let mut document = Document::from_bytes(&bytes).expect("whole genuine donor public read");
+    let mut ids = document
+        .story_revisions()
+        .unwrap()
+        .iter()
+        .map(|r| r.id)
+        .collect::<Vec<_>>();
+    ids.sort();
+    assert_eq!(ids, vec![0, 2, 3, 4, 5, 7, 8, 9]);
+    let before_parts = document.package.parts.clone();
+    let held_model = document.document.clone();
+    let held_main = std::sync::Arc::clone(
+        document
+            .package
+            .get_part_shared("/word/document.xml")
+            .unwrap(),
+    );
+    println!(
+        "F404 A8 accept SETUP whole donor8 revisions, normal1/2, specials-1/0, internal rId4, exact private hashes"
+    );
+    let result = document.accept_all();
+    if let Err(error) = &result {
+        assert!(
+            document.package.parts == before_parts,
+            "whole-donor failure leaves all incoming package parts unchanged"
+        );
+        assert!(
+            std::ptr::eq(&*held_model, &*document.document),
+            "held typed model unchanged on actual failure"
+        );
+        assert!(std::sync::Arc::ptr_eq(
+            &held_main,
+            document
+                .package
+                .get_part_shared("/word/document.xml")
+                .unwrap()
+        ));
+        let cause = error.to_string();
+        for metadata_tree in [&pending_tree, &note_tree] {
+            for (index, _) in metadata_tree.elements.iter().enumerate() {
+                for key in ["author", "date"] {
+                    if let Some(value) = metadata_tree.word_attribute(index, key).unwrap() {
+                        assert!(
+                            value.is_empty() || !cause.contains(&value),
+                            "private metadata in error cause, stop without dumping it"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(
+            !cause.contains("<?"),
+            "private processing instruction in cause, stop without dump"
+        );
+        println!("F404 A8 accept FRONTIER {cause}");
+    }
+    let count=result.expect("whole donor frontier requires Root classification on Err, not renderer LOCAL or full-donor success credit");
+    assert_eq!(count, 8);
+    assert!(document.story_revisions().unwrap().is_empty());
+    assert_eq!(
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec![
+            "F392 unchanged leading sentinel, amber.",
+            "F392 unchanged middle sentinel, cobalt.",
+            "F392 sentence A carries its own note.",
+            "F392 unchanged trailing sentinel, jade."
+        ]
+    );
+    assert_eq!(
+        document.footnotes(),
+        vec![(
+            2,
+            "F392 note A, persistent identity two, apricot.".to_owned()
+        )]
+    );
+    let saved = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&saved).unwrap();
+    assert!(reopened.story_revisions().unwrap().is_empty());
+    assert_eq!(
+        reopened.footnotes(),
+        vec![(
+            2,
+            "F392 note A, persistent identity two, apricot.".to_owned()
+        )]
+    );
+    let raw = reopened.package.get_part("/word/document.xml").unwrap();
+    let tree = XmlTree::parse(raw).unwrap();
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    let mut positions = Vec::new();
+    for (i, e) in tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnoteReference")
+    {
+        let mut at = e.parent;
+        let owner = loop {
+            let p = at.expect("reference has actual paragraph");
+            if tree.elements[p].word && tree.elements[p].local == "p" {
+                break p;
+            }
+            at = tree.elements[p].parent;
+        };
+        let slot = paragraphs.iter().position(|p| *p == owner).unwrap();
+        let mut prefix = String::new();
+        for (ti, t) in tree.elements.iter().enumerate().filter(|(_, t)| {
+            t.word && matches!(t.local.as_str(), "t" | "delText") && t.end <= e.start
+        }) {
+            if !tree.semantic_element(ti) {
+                continue;
+            }
+            let mut ancestor = t.parent;
+            while let Some(p) = ancestor {
+                if tree.elements[p].word && tree.elements[p].local == "p" {
+                    if p == owner {
+                        prefix.push_str(&t.snapshot_scalar);
+                    }
+                    break;
+                }
+                ancestor = tree.elements[p].parent;
+            }
+        }
+        assert_eq!(prefix, "F392 sentence A carries its own note");
+        positions.push((
+            slot,
+            tree.word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap(),
+            prefix.chars().count(),
+        ));
+    }
+    assert_eq!(
+        positions,
+        vec![(2, 2, 36)],
+        "exact one current physical reference owner/offset, none outside"
+    );
+    let notes = XmlTree::parse(reopened.package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let mut physical = notes
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnote")
+        .map(|(i, _)| {
+            notes
+                .word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    physical.sort();
+    assert_eq!(physical, vec![-1, 0, 2]);
+    assert!(tree.elements.iter().all(|e| e.revision.is_none()));
+    assert!(notes.elements.iter().all(|e| e.revision.is_none()));
+    assert!(
+        !tree
+            .elements
+            .iter()
+            .any(|e| e.word && e.local.contains("Range"))
+    );
+    assert_eq!(reopened.accept_all().unwrap(), 0);
+    println!(
+        "F404 A8 accept PASS actual Ok8 literal whole endpoint, physical definitions/reference36, save/reopen/repeat0"
+    );
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "private frozen Word fixture, mandatory LOCAL --ignored"]
+fn word_paragraph_move_whole_donor_reject_frontier() {
+    let path = std::env::var_os("F404_WORD_DONOR_DOCX")
+        .expect("mandatory private frozen whole donor path");
+    let bytes = std::fs::read(path).expect("private donor reads, no metadata dump");
+    let hash = Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    assert_eq!(
+        hash,
+        "7c2b7cae40687725d1c933b90843767cd2531bccced2530f523b062d71547642"
+    );
+    assert_eq!(bytes.len(), 15219);
+    let input = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let mut raw_archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes))
+        .expect("frozen donor ZIP opens for exactly three allowed raw members");
+    for (name, expected) in [
+        (
+            "/word/document.xml",
+            "a44054dc97012374f05b56db9c8fd0b7494ffb7894c5db4013118b8960a067f6",
+        ),
+        (
+            "/word/footnotes.xml",
+            "e23f8ce7fd26043bd7ccdf192b37d6c7e183098c88523e699e20d7b1f8baaee2",
+        ),
+        (
+            "/word/_rels/document.xml.rels",
+            "f1f89d1e0d4e24431e822b7d1a9626378327df2d90703623830f8cb79fc77e44",
+        ),
+    ] {
+        let mut member = raw_archive
+            .by_name(
+                name.strip_prefix('/')
+                    .expect("fixed raw member path has one OPC slash"),
+            )
+            .expect("exact allowed raw donor member exists");
+        let mut raw = Vec::new();
+        std::io::Read::read_to_end(&mut member, &mut raw).expect("exact raw donor member reads");
+        assert_eq!(
+            Sha256::digest(&raw)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>(),
+            expected
+        );
+    }
+    let note_tree = XmlTree::parse(input.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let mut definitions = note_tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnote")
+        .map(|(i, _)| {
+            note_tree
+                .word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    definitions.sort();
+    assert_eq!(definitions, vec![-1, 0, 1, 2]);
+    let rels = input.get_part_rels("/word/document.xml").unwrap();
+    let footnote_edges = rels
+        .items
+        .iter()
+        .filter(|r| {
+            r.rel_type
+                == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(footnote_edges.len(), 1);
+    assert_eq!(footnote_edges[0].id, "rId4");
+    assert!(footnote_edges[0].target_mode.is_none());
+    assert_eq!(
+        oxml_opc::OpcPackage::resolve_rel_target("/word/document.xml", &footnote_edges[0].target),
+        "/word/footnotes.xml"
+    );
+
+    let pending_tree = XmlTree::parse(input.get_part("/word/document.xml").unwrap()).unwrap();
+    let pending_body = pending_tree
+        .direct_word_child(pending_tree.root, "body")
+        .unwrap();
+    let pending_paragraphs = pending_tree.elements[pending_body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| pending_tree.elements[*i].word && pending_tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(pending_paragraphs.len(), 5);
+    let ranges = pending_tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| {
+            e.word
+                && matches!(
+                    e.local.as_str(),
+                    "moveFromRangeStart"
+                        | "moveFromRangeEnd"
+                        | "moveToRangeStart"
+                        | "moveToRangeEnd"
+                )
+        })
+        .map(|(i, e)| {
+            (
+                e.local.clone(),
+                pending_tree.word_attribute(i, "id").unwrap(),
+                pending_tree.word_attribute(i, "name").unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ranges,
+        vec![
+            (
+                "moveFromRangeStart".to_owned(),
+                Some("1".to_owned()),
+                Some("move246802267".to_owned())
+            ),
+            ("moveFromRangeEnd".to_owned(), Some("1".to_owned()), None),
+            (
+                "moveToRangeStart".to_owned(),
+                Some("6".to_owned()),
+                Some("move246802267".to_owned())
+            ),
+            ("moveToRangeEnd".to_owned(), Some("6".to_owned()), None)
+        ]
+    );
+    let mut pending_positions = Vec::new();
+    for (i, e) in pending_tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnoteReference")
+    {
+        let mut at = e.parent;
+        let owner = loop {
+            let p = at.unwrap();
+            if pending_tree.elements[p].word && pending_tree.elements[p].local == "p" {
+                break p;
+            }
+            at = pending_tree.elements[p].parent;
+        };
+        let mut prefix = String::new();
+        for (ti, t) in pending_tree.elements.iter().enumerate().filter(|(_, t)| {
+            t.word && matches!(t.local.as_str(), "t" | "delText") && t.end <= e.start
+        }) {
+            if !pending_tree.semantic_element(ti) {
+                continue;
+            }
+            let mut at = t.parent;
+            while let Some(p) = at {
+                if pending_tree.elements[p].word && pending_tree.elements[p].local == "p" {
+                    if p == owner {
+                        prefix.push_str(&t.snapshot_scalar);
+                    }
+                    break;
+                }
+                at = pending_tree.elements[p].parent;
+            }
+        }
+        assert_eq!(prefix, "F392 sentence A carries its own note");
+        pending_positions.push((
+            pending_paragraphs.iter().position(|p| *p == owner).unwrap(),
+            pending_tree
+                .word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap(),
+            prefix.chars().count(),
+        ));
+    }
+    assert_eq!(pending_positions, vec![(1, 1, 36), (3, 2, 36)]);
+    let mut document = Document::from_bytes(&bytes).expect("whole genuine donor public read");
+    let mut ids = document
+        .story_revisions()
+        .unwrap()
+        .iter()
+        .map(|r| r.id)
+        .collect::<Vec<_>>();
+    ids.sort();
+    assert_eq!(ids, vec![0, 2, 3, 4, 5, 7, 8, 9]);
+    let before_parts = document.package.parts.clone();
+    let held_model = document.document.clone();
+    let held_main = std::sync::Arc::clone(
+        document
+            .package
+            .get_part_shared("/word/document.xml")
+            .unwrap(),
+    );
+    println!(
+        "F404 A8 reject SETUP whole donor8 revisions, normal1/2, specials-1/0, internal rId4, exact private hashes"
+    );
+    let result = document.reject_all();
+    if let Err(error) = &result {
+        assert!(
+            document.package.parts == before_parts,
+            "whole-donor failure leaves all incoming package parts unchanged"
+        );
+        assert!(
+            std::ptr::eq(&*held_model, &*document.document),
+            "held typed model unchanged on actual failure"
+        );
+        assert!(std::sync::Arc::ptr_eq(
+            &held_main,
+            document
+                .package
+                .get_part_shared("/word/document.xml")
+                .unwrap()
+        ));
+        let cause = error.to_string();
+        for metadata_tree in [&pending_tree, &note_tree] {
+            for (index, _) in metadata_tree.elements.iter().enumerate() {
+                for key in ["author", "date"] {
+                    if let Some(value) = metadata_tree.word_attribute(index, key).unwrap() {
+                        assert!(
+                            value.is_empty() || !cause.contains(&value),
+                            "private metadata in error cause, stop without dumping it"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(
+            !cause.contains("<?"),
+            "private processing instruction in cause, stop without dump"
+        );
+        println!("F404 A8 reject FRONTIER {cause}");
+    }
+    let count=result.expect("whole donor frontier requires Root classification on Err, not renderer LOCAL or full-donor success credit");
+    assert_eq!(count, 8);
+    assert!(document.story_revisions().unwrap().is_empty());
+    assert_eq!(
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec![
+            "F392 unchanged leading sentinel, amber.",
+            "F392 sentence A carries its own note.",
+            "F392 unchanged middle sentinel, cobalt.",
+            "F392 unchanged trailing sentinel, jade."
+        ]
+    );
+    assert_eq!(
+        document.footnotes(),
+        vec![(
+            1,
+            "F392 note A, persistent identity two, apricot.".to_owned()
+        )]
+    );
+    let saved = document.to_bytes().unwrap();
+    let mut reopened = Document::from_bytes(&saved).unwrap();
+    assert!(reopened.story_revisions().unwrap().is_empty());
+    assert_eq!(
+        reopened.footnotes(),
+        vec![(
+            1,
+            "F392 note A, persistent identity two, apricot.".to_owned()
+        )]
+    );
+    let raw = reopened.package.get_part("/word/document.xml").unwrap();
+    let tree = XmlTree::parse(raw).unwrap();
+    let body = tree.direct_word_child(tree.root, "body").unwrap();
+    let paragraphs = tree.elements[body]
+        .children
+        .iter()
+        .copied()
+        .filter(|i| tree.elements[*i].word && tree.elements[*i].local == "p")
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 4);
+    let mut positions = Vec::new();
+    for (i, e) in tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnoteReference")
+    {
+        let mut at = e.parent;
+        let owner = loop {
+            let p = at.expect("reference has actual paragraph");
+            if tree.elements[p].word && tree.elements[p].local == "p" {
+                break p;
+            }
+            at = tree.elements[p].parent;
+        };
+        let slot = paragraphs.iter().position(|p| *p == owner).unwrap();
+        let mut prefix = String::new();
+        for (ti, t) in tree.elements.iter().enumerate().filter(|(_, t)| {
+            t.word && matches!(t.local.as_str(), "t" | "delText") && t.end <= e.start
+        }) {
+            if !tree.semantic_element(ti) {
+                continue;
+            }
+            let mut ancestor = t.parent;
+            while let Some(p) = ancestor {
+                if tree.elements[p].word && tree.elements[p].local == "p" {
+                    if p == owner {
+                        prefix.push_str(&t.snapshot_scalar);
+                    }
+                    break;
+                }
+                ancestor = tree.elements[p].parent;
+            }
+        }
+        assert_eq!(prefix, "F392 sentence A carries its own note");
+        positions.push((
+            slot,
+            tree.word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap(),
+            prefix.chars().count(),
+        ));
+    }
+    assert_eq!(
+        positions,
+        vec![(1, 1, 36)],
+        "exact one current physical reference owner/offset, none outside"
+    );
+    let notes = XmlTree::parse(reopened.package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let mut physical = notes
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.word && e.local == "footnote")
+        .map(|(i, _)| {
+            notes
+                .word_attribute(i, "id")
+                .unwrap()
+                .unwrap()
+                .parse::<i32>()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    physical.sort();
+    assert_eq!(physical, vec![-1, 0, 1]);
+    assert!(tree.elements.iter().all(|e| e.revision.is_none()));
+    assert!(notes.elements.iter().all(|e| e.revision.is_none()));
+    assert!(
+        !tree
+            .elements
+            .iter()
+            .any(|e| e.word && e.local.contains("Range"))
+    );
+    assert_eq!(reopened.reject_all().unwrap(), 0);
+    println!(
+        "F404 A8 reject PASS actual Ok8 literal whole endpoint, physical definitions/reference36, save/reopen/repeat0"
     );
 }

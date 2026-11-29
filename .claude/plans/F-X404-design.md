@@ -211,7 +211,8 @@ Expected unchanged49 entries. No baseline rerecording. Any actual output delta o
 - [x] Implement one qualified pair policy and both RenderState initializations, retain fallback merge/first errors.
 - [x] Earn all focused A1-A7/A9/A10, actual A8 composition frontier and sensitivity/restoration.
 - [x] Update all five HLD current-intent files under coordinated ownership.
-- [ ] Pass scoped checks and independent working microscope, prepare normal handoff without shared ledgers.
+- [x] Pass applicable scoped checks and independent working microscope through exact Source8 applicability and affected Source9 pass2.
+- [ ] Root consumes the refreshed validated handoff through normal integration, proves ancestry and records the renderer-only LOCAL checkpoint without delivery completion.
 - [x] Keep final Word/installed/schema/hash/resource/SemVer/full and F392 complete-donor debts explicit.
 
 ## Open questions
