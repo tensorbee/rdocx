@@ -494,3 +494,8 @@ Root authorizes preparing that assertion-only successor on unchanged Product2 pr
 ## Q-S961-INT-1402, F-X406 assertion translation must preserve unrelated tests
 
 Independent assertion source pass2 cites comparison.rs.candidate:59769 and59777, where two existing heading-boundary test identifiers were renamed outside the F406 assertion carrier. Root adopts restoring exactly those two sites to the actual OLD beforeimage. Preserve all44 adopted compatibility assertions, the12 new-domain positives and unchanged production. Prepare a distinct successor with exact inverse and maps, obtain independent affected preflight, then qualify the44 actual assertions on unchanged production before any production amendment. This is a bounded source-scope finding owned by the existing S96.1 F-X406 story. No status or runtime success follows registration.
+
+
+## Root adoption of the exact Q1402 assertion successor
+
+Different affected source pass3 reports0 defects,0 smells and0 nitpicks, SHA4515c09cc0fb92cb4a1230e87817036564c0b6075bc06cf7f630eba3886bb951. Root adopts exact assertions2 comparison8916dd34 under manifest179c4bd1. The complete F406 assertion translation remains as reviewed in pass2, while both unrelated identifier changes are restored to OLD. Revision remains exact0738074a and Product2 production is unchanged. Root may apply this exact assertion-only image with full actual guard authentication and progress acknowledgement. Fresh identified build, completed positive exact catalogue and actual44 compatibility qualification remain required before any new production amendment. The12 separate new-domain OLD failures retain their causal RED status. No FIXED, LOCAL or completion is granted.
