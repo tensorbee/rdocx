@@ -8609,3 +8609,8 @@ Set existing F386 execution/run state to done/completed and clear its owner only
 ## Q-S961-INT-1303, F-X392 donor qualification tuple correction
 
 Independent donor Native source preflight1 finds one unexecuted qualification defect: the expected deletion4 revision entry has seven tuple fields while the actual observer and all other expected revisions have six. Register this finding under existing S96.1 story F-X392 and adopt the INT recommendation: remove only the stray expected field in a preserved successor, retain the real seven-field range-marker oracle, all physical owner and endpoint predicates and complete old source prefixes. Obtain an affected independent source pass before the first compile. No product defect, semantic RED, donor refusal or runtime success is inferred. The original source epoch and failed review remain evidence. No new product scope or formal story state changes.
+
+
+## Q-S961-INT-1304, F-X392 donor observer index annotation
+
+The first actual donor qualification build stops with E0282 at the physical observer indexing run_children through active_run. Register this setup finding under existing S96.1 story F-X392 and adopt the narrow concrete Option<usize> annotation for that existing local. Preserve source2, build101 and all original runtime streams. Catalogue, body and output remain unvisited. Retain the complete prior source prefix, donor, expected owners and endpoints, then independently assess the one-site successor before a separately granted build. This is not a product RED, native refusal or changed support decision.
