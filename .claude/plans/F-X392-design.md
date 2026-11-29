@@ -260,3 +260,8 @@ Different affected protocol pass2 is0 defects,0 smells and0 nitpicks at478d603eb
 ## Q-S961-INT-1430, distinct revision IDs are insufficient for Word admission
 
 Actual dedicated Word16.115.2 build26112215 again refuses pristinea4e32992 and offers recovery. Root declines repair, dismisses opening errors and verifies no task file remains open. All input hashes stay exact and no output exists. Later save, reopen and All branches remain UNVISITED. Distinct revision IDs alone therefore do not qualify admission of this constructed shape. Preserve this bounded failure separately, obtain different factual assessment and reconsider the actual producer/owner grammar using fixed inputs and genuine Word evidence. Do not infer a Native outcome or recalibrate semantic destinations. Full draft/Q144 and original final obligations remain open.
+
+
+## Q-S961-INT-1431, obtain a genuine Word comparison over the fixed pair
+
+Different actual distinct-ID Word review reports0 defects,0 smells and0 nitpicks ate0654c3984c73e20074f73f78eb1ff682bc7aee7ab6ce7231fdb4f73da214a29, retaining Root-observed UI provenance. Root adopts its bounded recommendation to prepare a separately assessed native Word Compare experiment over immutable constructed original9899cf24 and edited602cf149. First qualify both baseline documents through ordinary Word opening without repair, so an invalid baseline cannot be mistaken for a comparison-producer defect. Preserve the fixed semantic endpoints and observe the actual pending representation rather than assuming move classification or element counts. A later exact path/version/action grant follows independent protocol closure. No source, Native, full mechanism approval or final gate is supplied by this preparation.
