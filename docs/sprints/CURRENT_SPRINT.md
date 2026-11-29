@@ -128,7 +128,7 @@
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M | done | |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | done | - |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | in-progress | codex |
-| F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | in-progress | codex |
+| F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | done | - |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
@@ -8930,3 +8930,8 @@ Confirmed source discovery shows the paragraph metadata creator captures a physi
 ## Q-S961-INT-1367, Regenerate the registered backlog summary
 
 Root finds the generated backlog summary still reports761 features and627 done after the F378 provider checkpoint and F406 registration. The actual unique generated-table rows are762, with628 done,53 in-progress,77 pending-equivalent and4 archived. Root adopts mechanical regeneration of the existing summary from its actual milestone row blocks, retaining archived rows in totals and the established omission from active status sums. No feature row, owner, plan behavior or acceptance status changes in this repair. Future claim and completion actions must regenerate this same block from current rows. The existing S96.1 F-X406 registration owns this metadata finding.
+
+
+## F-X391 genuine LOCAL provider checkpoint
+
+Root explicitly adopts the complete bounded closed-owner LOCAL and records provider implementation completion after source-applicable regression, restored sensitivity, independent working review and scoped proof. Integrated source e452d879 and consumed handoff095db14f remain actual ancestors. The prescribed completed-state policy passed256 tests with2 skipped in77.125 seconds. Plan approved and every original contributor/native deletion, Word/SDK, installed and final rider remain pending, with no delivery ledger or full-donor claim. F406 still requires the separate F404 provider checkpoint and both source ancestors on its actual claim Base.
