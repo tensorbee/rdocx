@@ -111,7 +111,7 @@
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | done | - |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | in-progress | codex |
-| F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
+| F-X374 | Preserve companion ownership in Native document insertion | L | in-progress | codex |
 | F-X375 | Preserve row boundary XML through span and omission edits | M | in-progress | codex |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M | done | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |

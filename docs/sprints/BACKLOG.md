@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 431 | 350 | 51 | 26 |
-| **Total** | 762 | 632 | 51 | 75 |
+| X, Cross-cutting | 431 | 350 | 52 | 25 |
+| **Total** | 762 | 632 | 52 | 74 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -963,7 +963,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S96.1 | S | in-progress |
 
-| F-X374 | Preserve companion ownership in Native document insertion | S96.1 | L | pending |
+| F-X374 | Preserve companion ownership in Native document insertion | S96.1 | L | in-progress |
 
 | F-X375 | Preserve row boundary XML through span and omission edits | S96.1 | M | in-progress |
 
