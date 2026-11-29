@@ -3464,6 +3464,19 @@ an admitted hyperlink owner. This does not promote that otherwise opaque lower
 hyperlink child into a typed Field or borrowed main-document revision handle.
 Source snapshots, CLI and Python listing/counting use the shared source scanner.
 The existing lower borrowed projection retains its modeled-only domain.
+
+Complete paired paragraph moves use these same selectors and staged resolver.
+Under this whole-paragraph rule, the source/destination group must match the
+current scope before either
+paragraph or its four paired range endpoints may retire. Partial or unproved
+selection retains the existing ordinary result/error. Equal numeric revision
+ids select every actual occurrence, while range endpoints contribute no public
+revision count. A retained paragraph keeps its own physical properties and
+namespace context. The rule is shared by public resolution and private
+observed/publication rendering without changing their setup or source-owner
+contracts. It adds no method, argument, binding payload or Source authority,
+and does not itself prove complete note-definition retirement.
+
 Ordinary complete note-owner retirement uses the same selectors and actual
 per-element counts. A closed wholly tracked owner and all its actual reference
 wrappers must match the current selector. It is not a synthetic public revision

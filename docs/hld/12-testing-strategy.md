@@ -348,6 +348,40 @@ Text-box controls bind opposite-owner graph negatives to actual qualified inner 
 
 The identity-only text-box regression exercises real prepared main graphs and same-current-frame source/model/role ownership. Two resolved drawing-ID value holes leave every other literal byte deciding, followed by complete temporary model equality. Source/frame/role/held/leaf, opaque/layout/format/Field, MIME/media and malformed/duplicate partners decline the optional proof. They preserve the old publisher Result rather than promise a new general formatting or equivalent-resplitting domain. Both public formatting modes retain zero-revision repeats and the existing F298 clone controls. Extra bounded XML scans, closure temporaries, media comparisons and selected nested COW copies are real work under unchanged resource limits. A genuine resolved seven/six TextBox pair must take the actual attributed rooted-borrow handoff and existing projector before a seven/seven outer-ID-only no-op. Whole-source selection, clone/owner/frame, graph and content/opaque negatives retain their actual old paths. The earlier six-run and single-direct controls remain separate, with no generic equivalent-resplitting claim. The same substantive whole-origin predicate drives the attributed handoff and its private partial, scalar, repeated, generated, multiorigin, dropped and ignored-unit controls. Complete-context negatives preserve literal output and matched frame-parent authority, separating unused inherited bindings from root closure.
 
+## Paired paragraph move qualification
+
+Genuine Word main-component input and controlled no-note literals qualify
+different boundaries. Both Accept and Reject require actual selected counts,
+retained own shells, exact neighbors, four completed endpoint retirements,
+zero revisions and saved/reopened repeat0. Destination-before-source physical
+input is separate from mirrored resolution on source-before-destination input.
+Whole-donor qualification records its actual next package/note frontier and
+independently fixed reference/definition graph. A main-component success,
+constructor failure or unexpected full-package Error cannot substitute for
+complete donor acceptance or select a new note-owner refusal.
+
+Scope controls include matching/nonmatching author and inclusive dates,
+mark/content partial ids and repeated physical ids. Placement controls cover
+zero/one/many disjoint pairs, admitted block/related/cell owners and different
+owner/inline/row negatives. Namespace aliases, local/default shadows, duplicate
+or crossing ranges, opaque shell/payload, retained/removed tables and terminal
+marks keep their own prior decisions. Real nonempty scalar leaves and complete
+independent publication roots distinguish retained/removed mappings and old
+setup-error priority. Malformed selected properties exercise genuine public
+admission followed by exact first error and package/typed/held/live atomicity.
+
+Work controls observe actual precheck/inventory/selection/helper loops and
+allocation cardinalities. R=0 must avoid classifier indexes. Fixed four-endpoint
+inputs with many selected wrappers retain physical counts using a qualification
+scalar, while unrelated elements, wide ancestor namespaces and raw padding
+vary independently. Namespace copying/comparisons and byte-predicate
+multiplicity/early-stop remain explicit costs. These controls do not replace
+Source/resource/RSS/timing gates. Meaningful isolated wrong implementations must
+fail their named semantics and restore exact source plus affected GREEN.
+Compilation, positive exact catalogues, individual Results and actual first
+frontiers are distinct evidence. Installed consumers, Word/schema, immutable
+hashes and full integrated qualification remain separate gates.
+
 ## Ordinary tracked note ownership controls
 
 Constructed M/N inputs retain real note relationships and normal package reads.

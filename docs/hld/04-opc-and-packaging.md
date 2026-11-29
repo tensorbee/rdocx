@@ -2117,6 +2117,53 @@ all package part bytes and live document state unchanged. The ordinary
 deterministic save path writes the validated result later and preserves every
 unrelated part and relationship.
 
+Whole-paragraph move resolution qualifies both actual current directions as one
+complete selected pair. Each direction/id has one qualified start and end in the actual story, and the
+two starts share one nonempty qualified name unique in each direction. A start is the direct block sibling
+before its paragraph or the first substantive child after pPr, and its end is
+the direct sibling after that paragraph. XML whitespace may occupy these gaps.
+The admitted owner is a modeled body, related story, normal note, text box or
+cell, including a genuinely block-owned sdtContent. Pairing does not cross
+owners, cells, notes or text-box hosts. Inline/row-only controls, overlapping or
+ambiguous ranges and several paragraphs under one range do not acquire this
+whole-paragraph proof.
+
+Only the finite selected paragraph shell is admitted: local namespace
+declarations, Word rsidR/rsidRDefault/rsidDel/rsidP and w14 paraId/textId,
+optional pStyle, and rPr with its directional move mark and supported rStyle/b/i
+values. Range attributes are namespace declarations, qualified Word id,
+author/date, name on starts only, and optional dateUtc in the correctly bound Word2023 word16du namespace. Their
+existing lexical/date checks remain unchanged.
+Unknown range attributes, independent opaque shell payload, conflicting or
+duplicate properties, numbering/section changes and unselected nested changes
+prevent the positive rule. Payload inside a completely selected revision still
+uses the existing descendant validation and namespace-preserving renderer.
+Declining qualification adds no eager error or general token-skipping rule.
+
+The selected removed paragraph emits no bytes after normal discarded-descendant
+validation. Its retained counterpart uses ordinary rendering with its own
+QName, attributes, properties and source context. Exactly the completed pair's
+four endpoint elements retire without increasing the revision count. Actual
+nonempty leaf and publication-root setup remains mandatory. Ordinary paragraph
+merges, retained/removed-table handling, terminal-paragraph checks and all
+unproved first errors keep their existing policy outside this complete rule.
+Failure before the sole candidate commit preserves the incoming package and
+live state.
+
+With E parsed elements and R qualified move endpoints, an R=0 precheck visits
+the existing element inventory and allocates no classifier index arrays or
+endpoint metadata. For R>0, additional classifier storage is O(E + R + N), with
+N covering actual owned keys and maximum live metadata/helper storage. The
+preexisting tree is separate. Expected additional work is
+O(E + R*D + L + B + H), for depth D, reached metadata/key bytes L, actual raw
+byte-predicate visits B and namespace-helper work H, including scope copying,
+prefix comparisons and cloned bytes. Width and repeated/short-circuited byte
+visits are real costs. Qualification counts occurrences with a scalar rather
+than retaining a new occurrence vector. Installed pair/range indexes are
+O(R), while the existing renderer may retain its O(V) selected element set for
+V actual revisions. These are classifier bounds, not whole-operation heap,
+Source, elapsed-time or RSS guarantees.
+
 Structural cell comparison retains the original cell opening, tcPr and
 closing shell. Recognized root-attribute carrier tuples agree byte for byte,
 and genuine nonroot raw children decline the alignment route. The lower

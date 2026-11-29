@@ -3179,6 +3179,23 @@ id, while undated revisions do not match date ranges. Invalid bounds or a
 malformed selected revision leave the typed document, package bytes, and both
 layout caches unchanged. A successful operation invalidates layout once.
 
+Complete paragraph moves use one private qualification over the current source
+tree. A unique named MoveFrom/MoveTo range pair must own one selected paragraph
+on each side in the same admitted immediate block container. Qualification
+produces operation-local removed/retained paragraph indices, four endpoint
+indices and a scalar occurrence count. Public resolution and observed
+leaf/publication rendering initialize the same policy after their existing
+setup checks. The indices refer only to that borrowed tree and source, and do
+not become a persistent identity, note-owner proof or Source receipt.
+
+A qualified removal validates its actual selected descendants and retires the
+whole owned paragraph without merging a neighbor. Its counterpart retains its
+own shell and namespace context. Actual selected element indices still decide
+public counts. Unknown or partially selected ownership leaves the ordinary
+renderer and its first errors authoritative. Namespace relocation, source
+lifetime, candidate validation and atomic publication remain the existing
+shared mechanisms.
+
 Word comment mutation uses `RunPosition` and half-open `RunRange` values whose
 body indexes select top-level paragraphs and whose run indexes select insertion
 boundaries. Run indexes count the accepted-view runs that `Paragraph::runs`
