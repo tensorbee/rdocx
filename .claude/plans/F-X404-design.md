@@ -206,13 +206,13 @@ Expected unchanged49 entries. No baseline rerecording. Any actual output delta o
 ## Implementation checklist
 
 - [x] Root resolves Q1306 choices and independent contract closure before approval.
-- [ ] Claim actual Base, source overlap lease and current source/applicability pins.
-- [ ] Freeze tests and genuine OLD semantic outcomes, without rewriting prior donor/setup failures.
-- [ ] Implement one qualified pair policy and both RenderState initializations, retain fallback merge/first errors.
-- [ ] Earn all focused A1-A7/A9/A10, actual A8 composition frontier and sensitivity/restoration.
-- [ ] Update all five HLD current-intent files under coordinated ownership.
+- [x] Claim actual Base, source overlap lease and current source/applicability pins.
+- [x] Freeze tests and genuine OLD semantic outcomes, without rewriting prior donor/setup failures.
+- [x] Implement one qualified pair policy and both RenderState initializations, retain fallback merge/first errors.
+- [x] Earn all focused A1-A7/A9/A10, actual A8 composition frontier and sensitivity/restoration.
+- [x] Update all five HLD current-intent files under coordinated ownership.
 - [ ] Pass scoped checks and independent working microscope, prepare normal handoff without shared ledgers.
-- [ ] Keep final Word/installed/schema/hash/resource/SemVer/full and F392 complete-donor debts explicit.
+- [x] Keep final Word/installed/schema/hash/resource/SemVer/full and F392 complete-donor debts explicit.
 
 ## Open questions
 
@@ -277,3 +277,8 @@ Independent sensitivity protocol pass1 D1 finds that the proposed child launcher
 ## Q-S961-INT-1363, F-X404 share final restored test compilation
 
 Independent sensitivity protocol pass1 S1 finds that six per-variant restored GOOD builds repeat the same unchanged compilation for four unique selectors. Root adopts exact known-source restoration after each of six independently granted variants and a manually read causal disposition for each, followed by one separately granted fresh restored GOOD artifact running all four exact catalogues and bodies. Bind all six restoration, precondition and disposition records before that final cohort. Preserve every named semantic assertion, current source/configuration guard and final acceptance requirement. No source restoration or affected GREEN gate is waived. The existing S96.1 F-X404 story owns this finding.
+
+
+## Root implementation review and scoped readiness
+
+Full cumulative independent working pass1 0df0a0dcd32a0175815a23bc3821dc9fb37a0c38acb5415fab80b2ba1e0e5202 records zero defects, smells and nitpicks on exact Source8 cefdda328fa76b6f7f57eaa55bc984ae640fcb0e58a5c2e080451008dd8c5f32 and five owned HLD hunks. All six meaningful compiled variants retain their actual first causes and exact source restorations. One fresh restored artifact passes all nine LIB/catalogue/body children across four affected selectors. Applicable earlier native and Source8 strict checks retain their actual epochs. Root owns the coordinated current HLD updates. Normal prepare, integration and genuine renderer-only LOCAL checkpoint remain pending. Actual A8 whole-donor terminal failures remain Q1352/F406 and F392 debt, not full-donor success. Every final oracle, installed, schema, immutable hash and resource rider remains required.

@@ -51,10 +51,11 @@ rendering, rich external policy or Native body-font contracts.
 
 ### Actual selected-owner input
 
-Consume F378's finite selected-owner roster with actual source StoryId, source
-part, selected XML and existing Source context, including the internal section
-header/footer owners before irreversible dependency pruning. This is a concrete
-provider requirement, not an anonymous XML list or destination filename guess.
+Consume F378's actual late selected-owner roster with source StoryId, source
+part, selected XML and existing Source context. Its original model/storage/Source
+handles are retained before pruning, but the actual roster is discovered after
+old mandatory work. This is a concrete provider result, not an anonymous XML list,
+destination filename guess or a vector already available before pruning.
 Only internal relationships selected by included section properties qualify.
 An excluded final sectPr must not select its final headers. Honor existing
 default/first/even header/footer relationship selection. An unselected package
@@ -102,8 +103,8 @@ style collision decision at field.rs:7399 sees only P definitions and the
 same destination as before, so newly selected S names cannot occupy its used
 set at :7412. Preserve its actual selected MergeN names, equivalent-numbering
 comparison/default policy, actual style/current-owner edits and all prior
-mandatory Results. Extend its private result to retain that actual P style map
-with its changed outcome, rather than predict names or rerun the helper later.
+mandatory Results. Retain the actual existing FragmentDependencyMaps.styles and reached changed
+outcome, rather than add a duplicate result, predict names or rerun the helper.
 The old body/NOTE/COMMENT output is edited once by P's real map as before.
 
 Keep the actual P numId AND abstractNumId maps from the existing allocation
@@ -139,30 +140,23 @@ and numbering helpers in field.rs/document.rs, not a new allocator/copier:
    style-link fields. This preparation does not write H/F Source or install
    incomplete S definitions. Commit each S definition with its full final
    style/numbering references at step4, and each H/F owner once at the final
-   publication step below. Never apply S's map to P's already installed
+   S publication on the actual current owner after completed P. Never apply
+   S's map to P's already installed
    destination definitions or already edited body/NOTE/COMMENT output.
-3. Extend the existing internal numbering allocation result as concrete
-   `FragmentNumberingImport { abstract_ids: HashMap<u32,u32>, num_ids: HashMap<u32,u32> }`
-   in existing document.rs. Keep the
-   original callers' exposed return behavior. Factor the existing substantive
-   definition allocation/install work so the P call returns its actual result
-   and S consumes that completed result as its seed. P uses an empty seed and
-   its old iteration/comparison snapshot unchanged. S passes only genuinely
-   new definitions/instances, with a completed-destination equivalence snapshot
-   and P's actual abstract map. If an S instance uses a P abstract, use that
-   existing mapped abstract directly, with NO fallback reservation. New S
-   abstracts allocate first in S physical order, then new S instances in their
-   own S physical order. Existing reuse_numbering and source-owned policies
-   remain actual helper inputs. No empty second body insertion is needed.
-4. Return only genuinely new S source-key entries from the seeded suffix
-   allocation, retaining P's seed separately as the actual completed result.
-   Join num/abstract maps by original source keys, reusing the exact P entries.
-   Install only S-owned definitions/styles with final joined references, and
-   append only the newly allocated S abstract/instance rows. The existing
-   style-to-numId update remains confined to the new S source-owned style
-   projection, with its old equality/admission checks. Never rewrite an old
-   destination style merely because its name equals an S source name. Shared
-   P definitions remain the actual completed objects/results.
+3. Reuse the integrated FragmentDependencyMaps and existing substantive seeded
+   numbering method. The current-provider amendment below specifies the exact
+   allocation/install factoring with two actual P/S consumers. Do not introduce
+   the earlier proposed FragmentNumberingImport or reconstruct actual maps.
+   Completed P style/abstract/instance entries retain their original keys.
+   Source-owned S identity checks consume ORIGINAL selected definitions before
+   S style edits, with no fallback reservation or duplicate P check.
+4. Complete only selected new S definition references using actual seeded maps.
+   Preserve the completed P destination and its objects. New S abstracts and
+   instances reserve in their own physical source order and reuse actual P
+   abstract seeds. Complete new styles before installation, preserving the
+   existing graph validator and actual ownership/equality policies. The exact
+   current helper factoring, call order and map-carrier contract below govern
+   this current-provider adaptation.
 
 The private helper splits perform the existing loops/edits, with two real
 phase consumers, in their current files. They introduce no trait, generic,
@@ -177,17 +171,15 @@ the existing checked identity path rather than new reservation. Do not validate
 a map-rewritten definition as though it were the original template-owned input.
 No suffix failure licenses dependency loss or changes the completed prefix.
 
-Apply the final joined style/num map ONCE to original H/F selected attributes
-using existing qualified range edits and actual Source operation. P output is
-never fed through the joined map again. A map such as A->AMerge1 and
-AMerge1->AMerge1Merge1 is lookup by original source identity, not a replacement
-pipeline. Similarly2->3,3->4 never cascades. Preserve level overrides, abstract
-links, qualified aliases, foreign lookalikes and unrelated opaque bytes.
-The transported H/F owner retains its already completed F378 bookmark/note/
-comment/relationship edits. Use its actual current Source and tracked original
-style/num attribute identities for these final edits, not a replacement of the
-whole owner with stale original XML. No extra intermediate H/F serializer or
-second application of any provider map is selected.
+Original H/F slot identities select final values, but S does not republish a
+whole owner from original XML or apply a joined map to current generated values.
+F378 P already publishes actual H/F owners. Retain that real transport and its
+checked final original-coordinate edit receipt, then translate only genuinely
+new S-required style/list slots into the CURRENT P frame. P maps are not applied
+again. Preserve P bookmark/note/comment/relationship and opaque bytes. Empty S
+owner batches add no Source producer or publication. Concrete record fields,
+three P early/alias paths, exact scalar translation and current-frame Source /
+fresh-copy rules are specified in the Q1358/Q1359 amendment below.
 
 `source_owned_numbering=true` retains the actual checked identity map at
 document.rs:52007-52043, including existing changed/missing definition errors.
@@ -426,7 +418,7 @@ through INT. Do not borrow another tree's target or re-record baselines.
 ## Rejected alternatives
 
 - Import every style/list/header. It hides missing selected closure and changes unrelated state/cost.
-- Rediscover selected owners from destination names or a second copier. F378 supplies actual source identities before pruning.
+- Rediscover selected owners from destination names or a second copier. F378 retains original input handles before pruning and supplies the real late selected roster.
 - Infer maps from final IDs or allocate twice. Retain actual existing completed maps and old allocation prefix.
 - Patch an equivalent old part in place. Existing users own that immutable shared content.
 - Add source-default fonts or conditional-render semantics here. The registered defect is explicit selected dependency/map transport.
@@ -527,6 +519,238 @@ Current F378 source at field.rs:5992 already supplies FragmentDependencyMaps wit
 Actual integrated F378 completes selected H/F publication at field.rs:8123 to8325 using original-key edits from final_fragment_owner_edits at8737. The approved F380 contract requires complete successful P before new S and original-key simultaneous mapping on the actual current owner. Root adopts an operation-local retained P transport handoff with actual source owner, chosen destination and parent association, current Source and checked original-coordinate edit receipt. Finish old P unchanged before S discovery or failures, preserve completed maps and owners, and translate only genuinely new S-required slots into current coordinates. Do not cascade current generated identifiers, rerun the P allocator or restore a whole original owner over P edits. Reuse checked fresh-copy and narrow repoint machinery where an old reused owner must diverge. Exact fields, lifetimes, error order, budgets and discriminating controls require an independently assessed complete amendment before code. Preserve the approved actual installed SAME-INPUT Python LOCAL gate before F374 dependency unblocking. The existing S96.1 F-X380 story owns this finding.
 
 
+
+
 ## Q-S961-INT-1364, F-X380 suffix bookmark references across completed owners
 
 Independent full current-provider contract pass3 D1 finds that a style-only S change can force a previously reused selected header/footer into a fresh owner and new bookmark names after complete P. The concrete suffix contract lacks the actual cross-owner source/current reference handoff, map operands and publications needed for imported body, note, comment or other companion references to follow that new target while old destination users keep their prior target. Root adopts the smallest actual private original/current handoff with completed-P and new-S name maps, own-owner precedence, all real consumers and Source or Bytes publication and typed-refresh order. Preserve old P, real zero-name and alias behavior, genuine Source authority and existing budgets. Strengthen existing U-MAP and a source-qualified row without adding labels, with exact reopened fresh definition and imported/old-user reference targets plus an omission sensitivity. A different affected contract review must close this concrete mechanism before source implementation. The existing S96.1 F-X380 story owns this finding.
+
+
+## Proposed current-provider amendment, Q1358 and Q1359
+
+NONAUTHORITATIVE frozen amendment for different independent contract review and Root adoption. This text is not a second live plan, implementation permission, claimed Base or execution grant. It supersedes only the earlier proposed numbering result, the timing of F378 roster availability and the earlier one-final-H/F-publication wording identified below. All A1-A8, 24 labels, Q124 literal allocation deciders, original consumer/refusal policies, five HLD impact files and final riders remain conjunctive. The installed SAME-INPUT Python criterion remains genuine LOCAL before F374 can unblock.
+
+### Actual provider and complete P boundary
+
+F378 integrated at 0b79dc04480bf7919bfd0290cc531d7f16d4796a with its actual Root-recorded Native LOCAL prefix. Current field7a489a2e and document248ddccf are the provider premise, not the old source cited by contract2. Formal dependency still names F378. Root must bind the eventual claim Base and scheduling after policy completes. No F380 worker or runtime is supplied by this amendment.
+
+P means the ENTIRE existing successful integrated F378 importer, not merely its original main/body phase or the first definition-pruning pass. It includes late selected note/comment dependency allocation, reference correction, final selected H/F publication at field.rs:8123-8325, parent relationship correction and any required real parent typed read. Keep every old fallible operation and ordering, including the retained-original-source absence branch. Inert handle/receipt retention may accompany those existing calls, but no new H/F dependency parse, Source operation, allocation or S validation precedes complete P. Finish an actual ImportedFragmentContent from the old typed/XML/Source results before calling the new suffix, still inside the unpublished outer candidate. The existing return is at field.rs:8373. Failed P exits without entering S.
+
+The real F378 selected_owners vector becomes available after old mandatory work at field.rs:7427. Original definition/storage/Source handles were retained before pruning at :6295. Consume that real vector, including reused owners, rather than claim its discovery occurred before pruning or perform another selected-story scan. P completed membership is the full actual FragmentDependencyMaps after F378's note/comment delta, not the test-only phase_a maps captured before that delta. Keep source-owner identity, allocation chronology and final source-definition iteration order distinct.
+
+### One existing map carrier and seeded substantive loops
+
+Use the actual `FragmentDependencyMaps { styles, abstract_numbering, numbering }` in existing field.rs:5992. Do not add FragmentNumberingImport, duplicate numeric maps, a second allocator, public method or map reconstruction from output IDs. Preserve all P map entries, including identity results. Complete S membership is the same existing fixed point over retained original definitions and selected H/F XML, subtracting actual P keys by original style ID, numId and abstractNumId. First style definition and physical source vector order remain unchanged. Existing defaults already selected by P are not newly materialized H/F-only dependencies.
+
+Use the same substantive pruning loop at field.rs:9015. Invoke it only in S on selected original H/F owners and retained original models. A bounded projection and existing fixed-point serialization are real work, not a new Source producer or free scan. Empty S returns before new bundle reservation, numeric/name allocation or H/F Source/publication. Its determining dependency scan still counts as work. Missing/unresolved definitions, duplicate-first behavior and cycles keep the predecessor's actual policy, qualified before product repair.
+
+The current `plan_fragment_style_collisions(destination, styles, numbering, reuse_styles, reuse_numbering, source_owned, maps)` owns the actual choice loop at :9259. Add one private optional comparison-view operand, `comparison_styles: Option<&CT_Styles>`, for this same loop. Existing P callers pass None and remain byte/decision/order equivalent. S supplies a read-only view with identical ORIGINAL S IDs and order, translating only references to completed P definitions through their actual maps. Occupied-name membership still comes from actual destination IDs, ORIGINAL incoming S IDs and completed map values. The view does not become the editable source or change identity keys. No second choice loop is introduced.
+
+In S, record which selected styles are actually new destination definitions versus existing reused definitions. Rename/default handling remains the existing helper policy. Comparison view construction covers basedOn/next/link, style numId and the existing qualified raw link slot using current lower model/writer semantics. References to other S keys remain original during collision decisions. Numbering equivalence uses actual source numbering and completed abstract maps. It must not reinterpret an S source ID equal to a P destination ID as an already completed definition.
+
+The existing `Document::merge_fragment_numbering_definitions(..., maps: &mut FragmentDependencyMaps) -> Result<()>` at document.rs:54281 remains the ordinary P consumer and keeps its external crate-private shape and existing old callers. Factor its current allocation loops into a substantive crate-private method in the SAME existing document.rs:
+
+```rust
+pub(crate) fn reserve_fragment_numbering_maps(
+    &mut self,
+    source: Option<&CT_Numbering>,
+    reuse_equivalent: bool,
+    source_owned: bool,
+    maps: &mut FragmentDependencyMaps,
+) -> Result<(HashSet<u32>, HashSet<u32>)>;
+```
+
+The two sets are the existing original keys of genuinely newly reserved abstract and instance definitions, not another result/map carrier. This method is proposed, not claimed to exist. It has two actual consumers in the planned implementation: the existing P merge and the existing selected-dependency helper's S phase. The existing merge retains its old early None/source-owned returns, style-update position and definition-install order. Its original comparison snapshot is still taken at the same call. S takes its comparison snapshot from the completed P destination, skips all completed keys, reserves new S abstracts in S physical order then new S instances in S order, and seeds an instance using a P abstract directly without another reservation.
+
+Move the existing final new-definition append loops into a substantive `pub(crate) fn install_fragment_numbering_definitions(&mut self, source: &CT_Numbering, maps: &FragmentDependencyMaps, fresh: (HashSet<u32>, HashSet<u32>))` in the same file. Both P merge and S consume it. It performs the existing append/ID/abstract-link edits, not just forwarding. Do not add a trait, generic, module or forwarding wrapper. P retains its current style-num update and install order. S completes its owned style/numbering projections before installing them. Original numbering definitions remain separately retained for identity checks.
+
+For `source_owned_numbering=true`, first call the existing identity path on ORIGINAL selected S definitions before S style edits. Retain its real identity results in the same maps and exact missing/changed causes. No numeric allocation, identity fallback or second check is permitted. Ordinary S uses its final style-reference numbering projection for equivalence and numeric allocation. Rewrite new S style pPr numIds through the actual final numeric result, clearing only the same existing raw cache as the old update. Update only styles proven new-owned by this S call. Reused existing styles and every P-installed object remain unchanged. Then merge the complete new S styles through existing graph validation and append the complete numeric rows through the same install loop. No incomplete S style is installed to make the old destination-style equality check happen to pass.
+
+S ordering is fixed: discover/select, source-owned identity validation where selected, style decisions, existing bundle reservation, numeric reservation, complete selected definition references, style graph merge, numeric append, then owner publication. Any suffix failure discards the outer candidate. No old P error can be replaced, and no prefix allocation is rewound. Competing S errors are frozen at the tests-only predecessor boundary where the predecessor has an outcome, otherwise this explicit new order governs the new suffix work. Do not copy a failure's numeric result into an oracle.
+
+### Concrete P transport handoff and slot lineage
+
+Add one private operation-local record in existing field.rs, selected by an index into the actual immutable selected_owners vector. Proposed fields are concrete:
+
+```rust
+struct FragmentStoryEditBatch {
+    input_len: usize,
+    edits: Vec<FieldSourceEdit>,
+}
+
+struct FragmentStoryTransport {
+    owner_index: usize,
+    destination: String,
+    imported_parents: Vec<(usize, String, String)>,
+    current: Arc<Vec<u8>>,
+    current_source: Option<Arc<ScopedWordSource>>,
+    original_edits: Option<Vec<FragmentStoryEditBatch>>,
+    owned_by_import: bool,
+}
+```
+
+These are proposed additions. The owner index binds real StoryId/part/range/scope/original storage and Source. Parent tuples retain the actual selected requesting owner index, destination parent part and allocated relationship ID from imported_story_parents, updated by the existing P repoint branch. They are not source rId spellings or all users of a host part. The current Arc is the actual successful P package publication. Never fill it from a diagnostic, reserialized model or bytes-only search. owned_by_import is earned by the actual fresh copy/late-fresh branch, not a filename or byte comparison.
+
+Retain the actual checked FINAL original-coordinate edits from the P H/F producer at field.rs:8159 onward when it publishes them. In the fresh branch, the final list is recomputed after actual fresh identities and marker allocation at :8227-8240. Capture that actual final list, never the earlier tentative desired list. At the unchanged `desired == current_a` return, retain the checked original-to-current projection together with the actual retained publication association and distinguish it from a new publication. Do not claim a Source call occurred there. Preserve initial copy/identity/note/marker edit receipts when that earlier publication supplies current P bytes, rather than reconstructing its producer after it has been discarded. Translate wrapper-relative edits using the actual fixed wrapper offset only where that producer uses it. The renamed_story_destinations duplicate-parent branch precedes completed lookup at :8123 and must attach its actual newly allocated parent ID and FINAL destination to the already retained successful transport. Keep each requesting selected owner association separate from the actual source frame that produced the shared current publication. Do not manufacture an original-coordinate receipt for a different equal-bytes owner. Alias visits add only their real associations, with no extra Source, parse or publication. The old imported_parent_changed typed reparse at :8330 must complete before any S error, not merely before the outer return.
+
+The existing scoped missing-original-source early continue at :8186 is a separate case. Retain the actual current destination/frame and every parent association but set original_edits to None and do not call its tentative desired list a completed transport. This records the provider's explicit unclosed-ingress limit. No Source is constructed and that branch is not silently deleted or converted into an error during P. If S requires no owner change, it must retain that actual P outcome with no new producer. The currently unproved nonempty-S missing-ingress mode cannot earn a Source/Some success result by this record. Any genuine occurrence during tests stops that qualification and returns its exact predicate to Root for a bounded contract disposition, rather than falling back to None, applying stale original bytes or inventing an ordinary-input refusal. Required genuine supported Some and Bytes fixtures remain mandatory. This amendment does not purport to close the provider's separate final ingress debt.
+
+Coordinate frames are explicit. A recipe is an ordered list of actual edit batches with the real input length of each batch. Its first frame is the retained original owner. Each batch uses its immediate input coordinates, not offsets from some other version. When the final P branch actually republishes directly from the original frame, replace the earlier recipe with its single final original-coordinate batch. Do not append that original-frame list after earlier incremental batches. For a retained earlier publication, keep its real sequential batch chain. Rebase synthetic wrapper coordinates at the existing producer boundary and exclude wrapper bytes from the owned-part frame. No stale probe or unexecuted batch is retained. This distinguishes a final original-coordinate recipe from chronological edits and prevents applying either twice. Retaining replacement bytes is actual copied metadata work.
+
+Receipt retention itself introduces no new fallible parse or Source call during P. All existing errors stay at their old producer sites. Save a record only after its complete P publication succeeds. Before S consumes a record, verify the selected original owner and actual P destination/current Arc still match, the existing edit sequence is ordered and bounded, and its checked application describes that actual current publication. This equality is a consistency check AFTER owner/publication authority, not a new Source certificate. P retains its actual typed/XML/Source outputs. No receipt escapes the importer or borrows mutable document storage.
+
+The proposed slot record and actual optional-sink signature are concrete and confined to existing field.rs:
+
+```rust
+struct FragmentDependencySlot {
+    kind: u8,
+    original_value: String,
+    original: std::ops::Range<usize>,
+}
+
+fn word_value_edits(
+    xml: &[u8],
+    elements: &[&[u8]],
+    replacements: &BTreeMap<String, String>,
+    slots: Option<&mut Vec<FragmentDependencySlot>>,
+) -> Result<Vec<FieldSourceEdit>>;
+```
+
+Kinds are the four literal qualified Word slots pStyle/rStyle/tblStyle/numId, not an extensible property registry. Record only the actual selected event/value span and decoded key in that existing traversal. Old call sites pass None and keep prior results. S excludes identity entries from its change-only map so a new dependency with unchanged H/F value does not re-escape or normalize an entity spelling. The same retained slot facts feed checked P-to-current translation and actual S publication validation, not an unused observation record.
+
+Only after complete P and S map decisions, collect affected ORIGINAL qualified pStyle/rStyle/tblStyle/numId value slots. Extend the existing word_value_edits traversal with an optional concrete slot-fact sink. Old callers pass None. The two S calls for style and numeric slots use Some and retain decoded original key, qualified kind and original value Range alongside their real edits. No second scanner or text matching is introduced. Foreign same-local elements/attributes do not enter the sink. Unchanged/unresolved slots remain untouched under the existing parser policy.
+
+Each S slot is translated through the retained P batches with checked usize arithmetic and each recorded input length. Validate ordered, nonoverlapping edits within each batch before advancing to its output frame. Within a batch, do not shift a slot repeatedly by reusing an already shifted coordinate as an original-batch key. Edits strictly before a slot shift its endpoints by actual removed/replacement widths. A P edit exactly replacing that entire value selects its replacement range and expected current decoded P value. An edit after it does not move it. Partial overlap, inconsistent occurrence or out-of-frame bounds is a handoff contradiction, never guessed correspondence. Validate actual current slot kind, effective namespace, value and raw range before constructing its S replacement. The proposed owning contradiction is Error::Other("selected companion dependency slot lost its completed transport"). It is for inconsistent private handoff, not permission to refuse a valid ordinary input. Source preflight and positive controls must prove complete transport for every admitted P branch.
+
+Use original keys exactly once. P's original A remains mapped to AMerge1 in its current slot. An S original AMerge1 remains a different slot and may become AMerge1Merge1. Never look up a current generated AMerge1 as an S source key. The same rule keeps original num2->3 distinct from original3->4. Omit any final replacement equal to the actual expected current value. Build one sorted disjoint current-coordinate batch from actual S-required value changes, validate complete slot consumption and preserve every other current P byte. Do not regenerate an H/F owner from original XML or call final_fragment_owner_edits again as an S whole-owner replacement.
+
+### Current owner, fresh copy and genuine Source publication
+
+If the S batch is empty, retain the actual P owner, parent edges and Source with no new production/read/publication. If P already allocated an owned target, edit that actual current owner once. Keep all original old users of any previously reused target intact. Where several actual source aliases share one current owner, validate each original-slot association independently before coalescing identical required edits. Never select a different owner because its text, bytes or destination ordinal matches.
+
+If P still reuses a preexisting target, S must not edit it. The existing leaf predicate at field.rs:8929 requires exact source/content-type bytes and no own relationships. Together with P's retained-unchanged branch, the transport record must establish that this still-reused current frame has no unapplied/nonidentity P transformation. Use the existing checked fresh-copy branch and copy_fragment_part for that actual selected source mapping. Seed the new owner from the retained CURRENT P frame, not a stale whole-original restore over an edited P target. Record that current frame is the qualified retained original only when the real unchanged producer branch proves it. Preserve all earlier host users.
+
+Allocate fresh S identities only under the concrete Q1364 completed-owner reference handoff below. That handoff specifies the actual own/global maps, secondary reused-owner closure and one final current-P batch for identity, marker, dependency and reference slots. It supersedes the earlier unspecified imported-reference promise and fresh-frame batch wording. Existing allocator/copier/refusal policy, current Source authority, parent association and old-user preservation remain required. A real inconsistent producer handoff returns for bounded contract disposition, never a guessed stale-original restore or new ordinary-input refusal.
+
+For Some Source, use the actual current related Source registered by the completed P publication. TemplateMainSources::related_source(part, current_arc) checks the real stored Arc at document.rs:12181. In a genuine unchanged retained-frame branch, its actual original Source may remain the source operand only when that branch retained the same qualified input frame. It is not relabeled as a newly produced current Source. Missing genuine Source is not fixed by Generic None, Source construction or current-byte equality. Retain the existing unclosed-ingress limit and qualify actual promised Some paths before credit.
+
+Use existing apply_fragment_xml_edits/current scoped operation on the selected current frame and existing template_publish_scalar_source with actual P current bytes as publication precondition. Its real repeat/finish/read/related-source registration remain at their current boundaries. Ordinary None uses the existing byte-edit/package path. If imported parent XML actually changes, use the existing current Source read to refresh only that actual parent result before returning. No second body insertion, whole-main restore, new quota, read exemption or borrowed unrelated lineage is selected. All records are owned Arc/scalar/range facts local to this one import and drop on success/error with the unpublished candidate.
+
+### Exact suffix entry and return operands
+
+Keep S inside the existing import_fragment_content_with_state at field.rs:6158, not behind an unspecified new call. Once the old imported_parent_changed typed refresh finishes, materialize `let mut imported = ImportedFragmentContent { typed, xml: fragment_xml, source: fragment_xml_source };`. All old P failures precede this point. The inline suffix consumes retained original_inputs, selected_owners and completed transport records, mutates the SAME dependency_maps, and uses the existing document, fragment.package, part_map, copied, identity_state, note_copy_sources, fragment_sources and template locals. These are actual in-scope operands, not new callbacks or ambient owners. The template operand remains its existing Option of mutable TemplateEvaluation and actual TemplateFragmentSources, with each existing operation/reader borrow ending before the next call. No new lifetime parameter or borrowed temporary escapes.
+
+H/F current-slot edits publish only their selected part. Actual fresh S copies append their real source/destination tuple to the same note_copy_sources that the existing template caller consumes. Current parent relationship edits go through apply_fragment_xml_edits on imported.xml/imported.source and the same actual operation. Only if those parent bytes changed, refresh imported.typed using the existing fragment_sources.read_document on the actual new Source or ordinary CT_Document::from_xml in the None path. This is S's newly earned parent refresh, after the already completed P refresh, not a replay to recover P facts. A failure still drops the candidate. No header-only update gratuitously reparses the main body.
+
+Return the actual updated imported result. Existing cfg(test) final map/owner observations occur after successful S, with separately named actual complete-P snapshots for new F380 assertions. Do not relabel F378 phase_a snapshots as complete P. Preserve existing F37832 assertions and qualify any affected existing provider controls on the same fixed artifact, in addition to F38024. The current source profile and focused installed gate remain independent. No full workspace or unrelated feature replay is introduced.
+
+### Local controls, installed gate, work and integration
+
+The 24 labels and complete Q124 literals remain exactly the approved membership. LOCAL24.md fixes prospective OLD/FIXED deciding boundaries and additional subcases within those labels. OLD public admission and actual old outcomes must be recorded before product repair. Some rows should pass unchanged OLD. A compiler/setup failure or new unsupported mandatory-read refusal is not semantic RED, and an actual unexpected cause stops the affected row before any oracle change.
+
+Each of the24 rows uses fresh independent package/evaluation state and an explicit stage marker for construction, public admission, existing-call Result, decisive predicate and save/reopen tail. The aggregate must retain every attempted row's actual Result and assertion frontier. A local bounded catch-unwind/Result capture in this existing test module may collect expected OLD semantic failures and print the final row ledger, then fail the test once. It does not turn Err or panic into PASS. Setup errors stay unqualified and later assertions within that row stay unvisited. Unexpected failure stops that row with its real cause, without correction/retry. Do not share a contaminated candidate or observation scope with the next row. If actual orchestration stops the aggregate, remaining rows are expressly unvisited, never24 observed OLD outcomes. OLD expected gate and actual reached outcome remain separate. FIXED requires every row's complete intended predicate and the exact24 membership, not simply a terminal footer.
+
+Require actual P snapshot facts and final outputs in the new tests, not a predicted allocator replay. Cover full F378 P maps and nonidentity bookmark/note/comment/rId edits surviving S, style/name and interleaved numeric prefixes, shared abstract, namespace aliases/default shadows/entity-valued slots, source-width shifts, overlapping/invalid handoff negatives and real reuse/fresh parents. Added passive counters measure actual selected byte/slot/edit/map/Source loops, zero S and one/many cases. Retained maps, original/current Arcs, selected projections, raw edit replacements, slot facts, prefix/scope/path bytes and existing fixed-point serializations are actual memory/work. Charge actual visits/copies and old/new Source operations without fake constants, ambient lookup or new allowance.
+
+The finite Native predecessor/fixed selector stays document::tests::f380_selected_story_style_numbering_closure. Existing regression_test.rs controls remain separate exact selectors on their actual existing binary. Before F374 claim, F380 LOCAL STILL requires the actual installed test_fragment_selected_story_styles_and_numbering on the SAME frozen package bytes as General, exact interpreter/extension hash, public insert_document results, held/fresh/source, saved/reopened graph and atomic refusal. Authoring or AST is not that installed gate. No deferral to the final union is permitted for this focused conjunct. Final supported-version/typing/WASM/schema/Word/rendering/resource/hash49/CI/SemVer/F286/full riders still remain additional obligations.
+
+After different independent review and Root adoption, claim normally against an actual integrated provider ancestor, freeze the full tests-only 24 and installed same-input fixture, obtain separate OLD execution, implement only the adopted mechanism, earn FIXED/mutant/restoration/scoped evidence and independent full implementation microscope, then prepare/integrate and record the real LOCAL prefix before F374 unblocks. This packet changes no canonical plan/status/HLD or product and supplies no current admission, RED/GREEN, Source, installed or implementation success. END proposed amendment.
+
+
+## Proposed Q1364 completed-owner reference handoff
+
+NONAUTHORITATIVE successor for different independent affected review. Preserve the prior Q1358/Q1359 packet and D1 review unchanged. This amendment supersedes the former sentence which merely promised own-owner bookmark precedence and imported reference transport. It specifies that transport. All original A1-A8,24 labels, Q124 literals, five HLD files, ordinary/refusal/atomicity contracts and actual installed SAME-INPUT Python LOCAL before F374 remain conjunctive. No source, claim, runtime or approval follows this proposal.
+
+### Actual boundary and retained inputs
+
+Run complete P exactly once, including field.rs:7912 old cross-owner references, :7931 old-note correction, :8123 selected-story alias handling and :8330 required main typed refresh. No new fallible reference census, identity reservation, Source operation or S publication precedes that old successful result. Retention below records actual existing inputs/maps after their old operations succeed. It does not change any P map, error or allocation order. Construct the old ImportedFragmentContent before S.
+
+Keep main_reference_input at field.rs:7270 alive to the end of S. Change the existing old-note reference loop to borrow, rather than consume, its vector. Retain the real pre-identity note.xml already captured at :7371. For late new notes, retain the actual note.xml immediately before remap_fragment_companion, after existing relationship/style/number/note edits, and the actual own-plus-global bookmark map passed to that remap. For early comments, retain the selected comments XML produced by the existing fragment_comment_dependency_xml immediately before patch_body_identity_attributes. For each later selected comment, retain its existing one-definition CT_Comments writer output immediately before its identity patch at :7790-7880. That frame already has its actual destination comment ID and paragraph IDs. It is not a newly serialized original substituted after P.
+
+For selected H/F, extend the proposed FragmentStoryTransport with its actual effective P bookmark-name map and its own definition-name map. Capture the maps passed to its actual identity/final-owner publication. A still-reused, unchanged target has identity own names and no fictitious identity publication. Retain every real source-owner/alias/parent association separately from the actual shared producing frame. Existing original_edits=None ingress debt remains unchanged and unqualified for a required nonempty S change.
+
+Extend the existing field.rs FragmentOldNoteReferences record into the following private concrete record, retaining its old-note use rather than creating a parallel old-note cache:
+
+```rust
+struct FragmentReferenceTransport {
+    kind: StoryKind,
+    source_part: String,
+    source_id: Option<i32>,
+    destination_part: String,
+    destination_id: Option<i32>,
+    input_owner_id: Option<i32>,
+    input: Arc<Vec<u8>>,
+    completed_names: BTreeMap<String, String>,
+    own_names: BTreeMap<String, String>,
+}
+```
+
+The main record uses original_inputs.main_part, no scalar owner ID, and main_reference_input. Notes use the existing real kind/source/destination IDs. Comments use actual comment_import IDs and the ID really present in input, which may already be the destination ID. H/F use the existing original part and actual final P part. The old P loop still processes only its actual earlier notes in the same order and with identical old map operands. The additional main/new-note/comment entries are consumed only by S. No duplicate note loop or pre-P discovery is added. Frames are moved or Arc-retained from those real producer inputs. Any required buffer clone is charged, not called allocation-free.
+
+At S, match every retained note/comment to exactly one actual selected original physical owner and exactly one actual current normal destination owner. Use the existing namespace-closed physical owner range and actual scalar IDs, not text, ordinal alone, source filename similarity or byte equality. Do not enroll special/unselected notes, host comments, old header users or unrelated definitions. Main is the returned imported fragment, not the host whole document. H/F associations must agree with FragmentStoryTransport and current package Arc. A positive source-qualified control precedes contradictory private owner/range/Arc negatives.
+
+### Exact reference callable and map semantics
+
+Keep the existing fragment_reference_handoff_edits five-operand signature and its P behavior. Factor its substantive original/current correlation and edit construction into this private core in field.rs, used both by that existing P function and the S loop:
+
+```rust
+fn fragment_reference_census_edits(
+    original: &FragmentReferenceCensus,
+    current: &FragmentReferenceCensus,
+    completed: &BTreeMap<String, String>,
+    appended: &BTreeMap<String, String>,
+    final_names: Option<&BTreeMap<String, String>>,
+) -> Result<Vec<FieldSourceEdit>>;
+```
+
+P retains its empty-appended early return before both actual census reads and calls the core with None. None preserves all existing checks, errors, completed-target skip and results at field.rs:8590-8730. S calls fragment_reference_occurrences on each real retained input/current frame only after a nonidentity S name is produced, then calls the core with Some of the final owner-specific original-key map. The appended operand is the actual newly allocated global S delta, not an invented source map. Some mode does not return merely because that global delta is empty. A fresh owner can still have nonidentity own names under an earlier global duplicate-name winner. No second parser implementation, public API, module or generic reference rewriter is introduced.
+
+In both modes, first preserve exact unmatched occurrence count, path/stack/carrier correspondence, qualified occurrence kind, editable/opaque policy and completed-P logical-value validation. Current anchor text must equal the original logical target under that owner's actual completed_names. Current field text must equal remap_reference_instruction of the original full logical instruction under the same map. Validate this before deciding whether the occurrence is editable or needs an S edit. Preserve owning error strings and existing entity/opaque behavior. GeneralRef scalar/span support from integrated F378 is not removed or independently reimplemented.
+
+Only Some mode changes the completed-target policy: derive desired final text from the ORIGINAL occurrence under final_names, then compare it with the proved current logical value. It may replace an already P-mapped occurrence if that owner's own newly fresh S definition supersedes its prior own name. Never use a generated current token as an original lookup key. Anchor replacement uses the actual current qualified attribute value range and existing escaping. Field replacement uses the actual current first carrier span and clears only its remaining current spans, exactly as the existing core does. Non-target syntax, result/cached text, switches, foreign/unmatched/raw bytes and other owners remain untouched.
+
+Retain complete actual P maps, including late appended names, separately from proposed dependency_maps and cfg(test) phase_a observations. Global final names begin with the actual completed P joined map. Fresh S names are joined with the existing or_insert precedence in real selected-story order. A key already won by an earlier P definition does not get globally stolen by a later duplicate spelling. Each owner overlays its actual own definition map after that global join. A newly fresh owner overlays its own S names. An unchanged own definition preserves its actual P own name, including identity, so local references cannot be redirected to a different owner's same-spelled definition. This mirrors the current own-part precedence documented at field.rs:7105-7128 and :7470-7500, rather than inventing a new duplicate-name policy.
+
+S allocates new identity names ONLY when forking a still-reused, genuinely unchanged selected H/F. The actual P roster/transport must prove that owner did not already receive a nonidentity P identity publication. Its original definition names are therefore still the allocator's current names. No current-to-original name inference or speculative inverse map is needed. A P-owned target needing style/list/reference edits is updated in its current frame without rerunning identities. A completed P map containing the same spelling in this reused-owner case belongs to the earlier winning definition and retains global precedence. Alias associations sharing the same actual target are one allocation, while their imported parent edges are all retained.
+
+### Secondary selected companions and one final frame
+
+A second still-reused selected companion K may reference H. Updating only main would be wrong. After initial style/list-forced forks have allocated their actual new names, parse each enrolled original/current reference frame once, retaining the concrete existing census values. Build an operation-local BTreeMap from original supported editable target name to actual owner/occurrence indices. Exclude an incidence whose unchanged own definition shadows the new global binding. Queue each newly inserted nonidentity global S binding once. Visit its real incidence list, mark affected current owners, and fork any still-reused H/F once through the same existing checked copier/allocator. New names from such a fork join and enqueue under the same precedence. No whole-owner census is repeated per queue step. Definitions are allocated at most once per actual fresh owner, and each global key is inserted at most once. P-owned main/note/comment/H/F references need edits but cannot trigger identity allocation. This finite closure ends when no unprocessed binding remains.
+
+No new graph framework is selected. The index contains actual census indices, not fabricated PublicationLeaf ownership. Counts must measure actual input bytes, occurrence/path/string bytes, incidence construction and visits, queue/map work and real copies. BTreeMap key comparisons/string lengths are real work. Existing identity and marker previews are charged too. No claim that new metadata or parsing is free, no new quota and no waiver of original Source/resource budgets.
+
+Allocate copied-story identities with the existing allocator at :9596, but defer actual S owner publication until the name closure is fixed. It returns an identity remap and does not itself install the changed XML. To avoid overlapping reference edits, extend the existing private body_identity_edits signature with reference_targets: bool. Every existing call passes true and retains old behavior. S's new fresh-owner call passes false, collecting definitions/IDs only and bypassing only collect_body_reference_edits plus the corresponding instruction accumulation. Actual identity namespace/SDT/numeric ID checks remain identical. This one existing substantive traversal serves both actual consumers. No wrapper-only helper or duplicate identity decoder is added. Enumerate all callers in source preflight.
+
+For each fresh H/F, construct one sorted, disjoint batch in its actual current-P frame: translated S dependency slots, actual fresh definition/identity slots, retained marker edits and final reference-census edits. Obtain marker maps through the existing allocator/preview, then apply retained_fragment_marker_edits to that same current-P frame. Do not concatenate coordinates from the preview output with current-P coordinates. Preserve the old checked nonoverlap/error behavior. A reused secondary owner with only reference-driven divergence follows exactly this path. The host's previously reused part is never edited.
+
+Only after closure/validation publish final owner batches and update each recorded imported parent edge. One logical owner/alias group publishes once, not once per section reference. Final opaque-target checks use actual final targets. No P allocator replay, stale original overwrite or second body insertion is permitted.
+
+### Actual consumers, publications and errors
+
+| Consumer | Current S operand and required publication |
+|---|---|
+| Main imported fragment | imported.xml and imported.source after complete P. Use existing apply_fragment_xml_edits with the actual current scoped operation when present. Combine parent-rId and reference edits in their actual current frames. If changed, finish the existing current-source or ordinary CT_Document read and refresh imported.typed before return. Never replace the host whole main document |
+| Selected old and new normal footnotes/endnotes | Resolve the actual retained destination scalar ID in its real current part. Reuse the old-note namespace-closure and checked full-part range rebasing at field.rs:7931-8110. Group current edits by physical part before publication so several notes do not use stale full-part offsets. For actual Some, acquire the actual registered current Source, apply_template_source_edits then template_publish_scalar_source. Ordinary bytes splice only that current part and preserve the existing later typed refresh/prepare boundary. Keep note_copy_sources actual source/destination associations, including S-fresh H/F entries |
+| Selected current comments | P may have comments_dirty=true at field.rs:7894, so do not parse stale package bytes. Serialize the actual current selected definition using the existing one-definition CT_Comments writer pattern, with real current root attributes/ID, and compare its census to the retained actual pre-identity frame. Apply only that definition's current reference edits, read through the existing CT_Comments::from_xml and replace the same actual selected model definition. Preserve all unrelated comments, paragraph IDs and extension/thread maps. Mark comments_dirty only when the actual model differs |
+| P-owned and new S-fresh selected H/F | Use current FragmentStoryTransport Arc and genuine related Source or qualified retained unchanged Source. Apply one final current-frame batch using the existing Source publication or ordinary byte path. Preserve old users and update only recorded imported parent associations. Alias visits introduce no duplicate source producer or name allocation |
+
+The comments model update deliberately retains the existing real publication lifecycle. General Document::import_fragment calls prepare_staged_package after import_content_staged at document.rs:42958. Existing dirty-comments flush at :35062 uses actual comments_reader_source or real lineage.comments_writer_inputs, then source_model_comments, repeat/finish and related-source registration. Ordinary mode uses the actual current model writer and package publication. Template Bytes keeps the integrated F378 post-ordinary-prepare comments Source handoff, not a test-only repair. Some keeps its actual evaluation/read lineage. No arbitrary None call, generic synthetic Source, current-byte equality certificate or early extra flush is selected. Preserve the actual parent caller's required prepare/flush before package output and the same callee in Some/Bytes controls.
+
+Retained inputs/maps are inert during P. All new census checks, name closure, S allocation and new publications occur after P's old successful result. They remain inside the existing unpublished candidate, so any new owning correlation/namespace/reader/identity/publication failure drops that candidate with no live/held/package/identifier/callback leak. Do not swallow old or new errors. Unsupported/opaque reference text keeps the existing editable policy rather than a new eager entity failure. Only absence of every nonidentity new-S own or global name returns before reference census or current-comment serialization. A style-only batch with no new names still performs its actual required style publication. No-change owners retain current Arc/Source without new producer, repeat, finish or typed read. Charge retained buffers and metadata even on that path.
+
+### Exact existing-row discriminators and remaining gates
+
+Strengthen U-MAP and a source-qualified S-SOME/S-NONE subcase without changing24 labels. Use an actual eligible relationship-free selected header defining bookmark H, with HeaderOnly used only in that header and conflicting in the host. Main contains REF H and a qualified hyperlink anchor H, without defining H. The old host has a real user of the old header and REF H. Freeze the actual P no-transform/reuse predicate and current maps before S. HeaderOnly forces a fresh S owner. The independent expected graph requires its newly allocated name, imported main REF/anchor following it, both imported alias parent edges following that one part, and the exact old header/name/old user's REF H unchanged after save/reopen.
+
+Choose the ordinary fixture's used-name set with no MailMergeN names. Existing allocate_name starts at1 and skips actual used_names, so the first S fresh header H must become literal MailMerge1. Freeze that prerequisite and require the real P snapshot to show no earlier MailMerge allocation. Do not copy actual observed final spelling into the oracle. If the predecessor consumes a name, fix the frozen expected allocation derivation before execution or record the failed premise, never silently accept another value.
+
+Include selected normal footnote, endnote and comment references to H in applicable supported variants, plus a second imported P-owned companion reference. These are exact destination IDs from independently fixed input/projection facts, not first-match-by-text. Include a second eligible reused companion defining K and REF H, and main REF K. Under a fixture whose actual selected order is H then K and no earlier allocation, expect MailMerge1/MailMerge2, unchanged old users of both, and the actual cascade of required fresh ownership without cascading original-name lookup. Inspect real expanded-name physical definitions/instructions/anchors, exact counts/order/IDs and package relationship targets after both save and reopen. Typed/ordinary payload and raw unrelated bytes must agree. Each supported Some/Bytes subcase must retain genuine producer/read lineage and actual current comments flush, not just ordinary graph equivalence.
+
+Preserve old U-SAME no-edit reuse and zero-name observations. Add own-definition shadow, duplicate global-name precedence, selected alias, already-P-mapped target, split/Text/CData/numeric-entity and unrelated-opaque partners through existing reference policy. Private inconsistent owner/current map/Arc/range negatives require the genuine positive handoff and exact atomic refusal. Main-only patching cannot satisfy note/comment/second-companion assertions. The omission sensitivity removes ONLY the S final cross-owner reference edit application. Require style installation, fresh identity and parent repoint premises first, then fail on literal imported reference versus fresh definition while the old host target stays H. No compile/setup/earlier-style failure is a kill. Sensitivity and restoration remain prospective.
+
+All original LOCAL24 per-row visited/unvisited records, error/first-cause controls, Q124 style/numeric prefixes, existing integration controls and actual installed SAME-INPUT Python before F374 remain required. The new reference work is in the same U/source-qualified rows and their literal graphs, not a replacement for any row or gate. HLD03/04/10/12/14 describe this current private ownership/publication contract, not a changelog. Final Word/schema/render/hash49/seven-sample/Source/resource/F286/CI/SemVer/WASM/full acceptance remains pending. This packet is design authoring only. Different independent affected review and Root adoption precede any source/test implementation or runtime.
+
+
+## Root current-provider contract adoption
+
+Root adopts this complete Q1358/Q1359/Q1364 mechanism after independent full pass3 and affected pass4 close the sole cross-owner finding at zero defects, smells and nitpicks. The reconciled substantive allocator, completed-P transport, original/current suffix and reference-driven secondary owner closure are operative. Historical proposed/incomplete language describes earlier preparation. Approval remains design-only. F378 completion is real, but actual F380 claim ancestry, all24 per-row OLD/FIXED observations, actual installed SAME-INPUT Python LOCAL, restored sensitivities, scoped/HLD checks, independent implementation microscope and integration remain required. F374 is not unblocked by this contract adoption. Every final rider remains.
