@@ -252,3 +252,8 @@ Actual Source5 remaining BODY3 reaches revision.rs:9741 after positive main/bloc
 ## Q-S961-INT-1346, F-X404 whole donor relationship hash setup
 
 Actual Source5 remaining BODY8 and BODY9 stop101 at revision.rs:10456 and10805 on get_part(name).unwrap in the three-member private hash setup. OpcPackage ingestion stores relationship XML in its relationship representation and deliberately excludes .rels from its parts map at oxml-opc/src/package.rs:758. Root adopts exact raw donor ZIP member hash qualification for all three already authorized private XML inputs, followed by unchanged typed relationship/reference checks. Keep the frozen whole donor hash, size, all three expected hashes and Native composition expectations. No additional donor member inspection or new oracle is authorized by this correction. Native Accept/Reject frontiers remain unvisited. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1351, F-X404 foreign payload census namespace
+
+Actual Source6 affected BODY1 passes every explicit grammar/legacy decision and qualified alias case, then fails at revision.rs:9408 with two foreign keep elements versus one. The new default-shadow payload census matches every non-Word keep, including the independently retained x:keep sentinel in amber. Root adopts an actual expanded-name census of only the selected source/destination-default payload, while separately requiring the unrelated sentinel to remain exact once. Preserve both payloads, their scope/bytes/comments/PI, count4, production and all prior grammar expectations. Do not delete the sentinel or merely change the global count to two. The existing S96.1 F-X404 story owns this finding.
