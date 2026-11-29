@@ -1957,3 +1957,930 @@ Independent affected Q1366 contract pass2 D1 finds that the normalization parser
 ## Q-S961-INT-1373, F-X387 deferred semantic identity continuation needs its observation
 
 Independent Q1366 affected contract pass3 D1 finds that normalization retains deferred fldSimple inside a revision, then its existing identity-retention phase reaches the semantic paragraph read after the proposed root consumption bitmap has already finalized. The amendment incorrectly classifies the actual revision.rs:891 caller as inactive, while text.rs:12348 and revision.rs:1849 reach it conditionally in that same observed operation. Root adopts an explicit observation-bearing private continuation through the actual identity and semantic helpers, correct revision-content coordinate rebase and one root consumption lifetime ending after all required old adoptions. Preserve the old conditional parse position, Results, short recorder locks and genuine inactive None calls. Do not add an eager parse, store borrowed context on a model, reset the bitmap or infer origin from equal bytes or identity. Require different affected full-chain assessment before code. The existing S96.1 F-X387 story owns this finding.
+
+
+# Prior owned mechanism reconciliation
+
+NONAUTHORITATIVE successor. The complete current canonical prefix is preserved byte-for-byte. The following three precisely owned mechanism clauses retain their earlier proposed replacement meanings under the Q1366 amendment. They supersede only the quoted old wording, without removing any accepted criterion. The Q1373 block further replaces the contradictory prior proposed early-finalization and inactive-deferred-call prescriptions.
+
+## Owned clause 1
+
+Old wording:
+
+Only properties.rs and comparison.rs need product changes for Q1350.
+
+Replacement meaning:
+
+Q1350 retains its properties.rs/comparison.rs mechanism. The independently reviewed Q1366 producer amendment, once adopted, adds only its explicitly disclosed existing lower constructor/writer files and observation API.
+
+## Owned clause 2
+
+Old wording:
+
+The Input view is the exact initial preprocessing argument. origin retains its already selected real payload range and generated shell relationship, so Input is not an assertion that all wrapper bytes came from Source.
+
+Replacement meaning:
+
+The Input view is the exact initial preprocessing argument. Its physical capture to initial raw relationship additionally requires the actual constructor/materialization/final-emission receipt selected in Q1366 below. Origin retains the already selected payload and generated shell relationship, without asserting that detached or normalized bytes are an identity projection or Source.
+
+## Owned clause 3
+
+Old wording:
+
+At comparison.rs13305-13315, preserve the existing real detached/source_replacement/fallback raw selection, UTF8 validation, actual root bindings, field_scopes insertion and generated opening/closing.
+
+Replacement meaning:
+
+At comparison.rs13305-13315, preserve the exact real detached/source_replacement/fallback choice, UTF8 validation, actual root bindings, field_scopes insertion and generated opening/closing through the one observed selection and actual producer receipt selected in Q1366 below. The new bridge replaces the choice rather than adding a getter or another writer call.
+
+
+## Proposed Q1366 initial Field producer receipt
+
+NONAUTHORITATIVE normal successor contract. This is new authoring, not independent review, source, approval or a preflight-ready patch. The current sole canonical plan remains authoritative until a different full changed-contract assessment and Root adoption. Preserve the entire Q1350/Q1357/Q1361 mechanism, all original A1-A12/7/44/Q1329/Q1335/Q1336 and every27 literal row. The specific material replacements in REPLACEMENTS.json reconcile only the earlier two-file scope and the incomplete physical-capture-to-Input boundary. Existing Input/Edits/Child/Splice, sparse mutable ownership, strict remainder, lower observation, dual consumer, G/P policy and original-biased reconciliation remain.
+
+### Actual two-stage gap and selected minimum
+
+The actual paragraph creator first captures physical_owner[physical_span] at comparison.rs:13273-13286. It then independently chooses detached_source, source_replacement's original raw half or that physical fallback at :13293-13301. Field::detached_source is a writer at lower text.rs:8568. run_field_for_write at :23810 selects FieldSpanPart ranges, repeats shared run shells where required, drops Outside and materializes their ordered concatenation. FieldSpanPart::materialize_source is at :16864. This phase can have no WordSourceMap.
+
+The second transformation is real even after materialization. write_field_with_result_properties at :24562 clones the existing Field and normalizes OrderedFieldResult's paragraph. normalized_from_plan at :7035-7130 writes the current CT_P and reparses it. A typed control opening can be newly emitted rather than copied from a contiguous original interval. A range-only map that labels all normalized bytes generated is not complete enough for the mandatory original-control join. Equal XML, Field identity and occurrence count cannot fill that gap.
+
+Select ONE provenance-only record that follows actual constructor ownership, materialized ranges and real writer events. Retained original byte intervals and generated bytes stay distinct. A generated typed control can separately carry its actual retained constructor occurrence, without claiming its emitted bytes were copied. No original-source, OPC Source, numeric allowance, formatting/view permission, reader-elision or getter authority follows that occurrence record. Existing WordSourceMap is neither seeded nor repurposed.
+
+The existing writer, parser, field clone, normalization, cached-result and final XML operations run once. Add no XML reader, second output production or whole XML/Field/CT_Sdt clone to obtain the record. Record only ranges, typed route/occurrence handles, lengths and sparse opening/namespace origin descriptors while the existing constructors/emissions already know them. Return the already produced XML once. Actual added metadata/counter/lock/route work is charged.
+
+### Concrete pure observation types and additive bridge
+
+Add the following doc-hidden owned observation surface in existing lower text.rs. These are proposals, not current APIs. Public visibility is required only because rdocx consumes them across the existing crate boundary. They are not Source or capability objects. No Python/CLI public callable or existing Rust signature changes.
+
+```rust
+#[doc(hidden)]
+pub struct FieldComparisonSource {
+    pub kind: FieldComparisonSourceKind,
+    pub xml: Option<Vec<u8>>,
+    pub receipt: FieldProducerReceipt,
+}
+#[doc(hidden)]
+pub enum FieldComparisonSourceKind { Detached, ParsedRaw, PhysicalFallback }
+#[doc(hidden)]
+pub struct FieldProducerReceipt {
+    pub inputs: Vec<FieldProducerInput>,
+    pub frames: Vec<FieldProducerFrame>,
+    pub controls: Vec<FieldProducerControl>,
+    pub final_frame: Option<usize>,
+    pub complete: bool,
+}
+#[doc(hidden)]
+pub struct FieldProducerInput {
+    pub parent_path: Vec<usize>,
+    pub physical: std::ops::Range<usize>,
+    pub constructor_slot: usize,
+}
+#[doc(hidden)]
+pub struct FieldProducerFrame {
+    pub produced_len: usize,
+    pub pieces: Vec<FieldProducerPiece>,
+}
+#[doc(hidden)]
+pub enum FieldProducerPiece {
+    Input { input: usize, source: std::ops::Range<usize> },
+    Frame { frame: usize, source: std::ops::Range<usize> },
+    Generated { len: usize },
+}
+#[doc(hidden)]
+pub struct FieldProducerControl {
+    pub input: usize,
+    pub original_path: Vec<usize>,
+    pub original: std::ops::Range<usize>,
+    pub output_frame: usize,
+    pub output: std::ops::Range<usize>,
+    pub opening: std::ops::Range<usize>,
+    pub source_opening_parts: Vec<FieldProducerOpeningSource>,
+    pub generated_opening_parts: Vec<std::ops::Range<usize>>,
+}
+#[doc(hidden)]
+pub struct FieldProducerOpeningSource {
+    pub input: usize,
+    pub source: std::ops::Range<usize>,
+    pub output: std::ops::Range<usize>,
+}
+```
+
+Piece outputs are the ordered prefix lengths in a frame. Inputs and referenced older frames have checked ranges. Generated pieces carry exact lengths. Frames form an append-only acyclic producer DAG, not a byte-per-byte map. Repeated selected input ranges remain repeated pieces, with distinct actual output order. Control overlays are not an alternative coverage map: they identify actual constructor-to-emitter ownership on an already complete byte frame, including a newly generated opening. All offsets are bytes, not typed text positions or metadata fact indices. Opening-source records explicitly distinguish actual input attribute/declaration bytes from their output opening range. They describe constructor-owned semantic transport through the actual writer, including escaping, not a claim that regenerated bytes were copied. Generated opening ranges use the output frame only. All opening ranges are checked within the corresponding opening/frame and actual input. Invalid/incomplete observation sets complete=false and final_frame=None, never a partially complete range list. No XML buffer or model is stored in any receipt.
+
+`FieldComparisonSourceKind::PhysicalFallback` has xml=None and no falsely synthesized lower input frame. Native supplies its already captured physical XML as the unchanged fallback, with that creator's existing actual geometry. Detached/ParsedRaw have the same owned bytes that the old branch would return. No public caller can use forged observation data as Source: Native still requires its actual capture/role/story/path/slot/current-source association and checks every frame and control against that real occurrence before a policy partition may qualify.
+
+Proposed exact method:
+
+```rust
+#[doc(hidden)]
+pub fn comparison_source_observed(&self) -> Result<FieldComparisonSource>;
+```
+
+It owns the existing choice sequence, not an additional getter. The span-bearing arm performs the same detached work acquisition and actual write_run_field once. With no span it performs the same existing source_replacement operation and old Result, retaining only its original raw half as ParsedRaw. An authored/nonparsed source preserves the old None and returns PhysicalFallback. Preserve source_replacement's otherwise discarded actual writer, work/error and drop order. Do not optimize that old writer away because its raw half is selected. Existing public detached_source/source_replacement signatures, old callers and their Vec sinks remain unchanged.
+
+Implement this with substantive private detached/selection cores having an optional provenance recorder, with existing methods passing None and the new bridge selecting it only for its already required production. The core owns actual work creation/producer/return handling. It is not a wrapper that calls an old getter and then scans its returned XML. Count the same actual field acquisition/producer operations, without an extra Field getter, effective-display call or baseline probe.
+
+### Constructor transport independent of WordSourceMap
+
+A receipt starts at real construction, not at a later equal-XML check. Retain a sparse immutable constructor descriptor alongside the existing private Field source/OrderedFieldResult records. It contains no new raw bytes. It is excluded from semantic equality/Debug/source IDs and gives no persistent public identity. Existing Field/ordered-result clones share its Arc or move its route facts. They do not clone another XML/model. New authored Fields begin unbound/generated and cannot be relabeled as parsed input.
+
+Reuse the ACTUAL independent ComplexSourceAssembly transcript at text.rs:16646-16838. It already records ComplexSourceKind and output intervals even when maps=None. At actual complex source assembly/Field construction :15810 and grouped assembly :16140, retain its actual component ranges and parser owner routes. At grouped fallback relocation :16298-16330, transport the individual descriptor through the real source/destination component transcript, including repeated physical shared-run pieces. Do not use a component index outside the owning parser pass as an identity. Materialize a completed owned descriptor before the local arrays are discarded. Incomplete relocation remains unbound, not a complete identity recipe.
+
+For simple-field construction at :12110-12160 and the sibling ordered constructor at :12189, capture the actual existing reader's selected fldSimple/result bounds and the parent event route before its old successful constructor returns. For complex ordered-owner construction at :15038, retain the real transfer of control/revision/run slots and result_range into its OrderedFieldResult descriptor. This transport is structural work in those existing loops, not another parse of raw_xml. Both ordinary and mapped readers collect these small provenance facts. WordSourceMap remains exactly its old Some/None and does not own the new facts.
+
+The constructor descriptor addresses the actual containing parser owner, physical child route/ranges and selected Field slot. When Native later captures that actual live Field occurrence, join these descriptors by the already proved parent/Field occurrence association and recorded physical bounds/route. Require actual reader/constructor transport plus current capture geometry. An owner_id, pointer, equal XML, name/id, source length or same ordinal alone cannot supply it. Byte equality may verify an already proved descriptor but never invent an address or replace missing transport. Original/reread/prepared contexts retain their existing SourceMetadata association rules.
+
+The existing CT_P read output gains producer:Option<FieldProducerRead>, the complete concrete construction context, separate from control_facts/source_maps. Q1371 below supplies the exact root/recursive mode and completed-observation transport. A constructor-only sink is not an effective alternative. This sink records actual event bounds and the chosen typed child slot at the existing adoption point, e.g. text.rs:22205-22231. Its nested CT_Sdt and CT_Revision readers pass the same actual frame/route through their existing substantive read cores. Old read wrappers pass None and keep their public signatures/errors. Field ordered-result constructors use Some and move the completed sparse descriptor into the private ordered owner. No observer invents a successful parse or consumes another event. A failed old constructor drops its partial descriptor and returns the old error.
+
+For later normalization reparsing, use the actual producer's completed control output intervals as constructor inputs. The exact immutable completed observation, caller lock release, Initial/Completed/Incomplete mode and nested adoption operands are defined by Q1369 below, replacing the earlier scalar-only handback. The existing reparse at :7106 assigns each successful typed control from its actual consumed output event range, inheriting the matching produced occurrence token. This is not a join by path equality after the fact. It must cover exactly the actual emitted control span and preserve distinct repeated/nested occurrences. Newly authored controls have generated origin. Missing or ambiguous consumed-range correspondence marks the optional provenance incomplete without changing the old parser Result.
+
+### Concrete private state and model-route discipline
+
+Keep the private recorder in text.rs with these concrete roles:
+
+```rust
+pub(crate) struct FieldProducerConstructor {
+    inputs: Vec<FieldProducerInput>,
+    controls: Vec<FieldProducerNode>,
+    completed_consumed: Option<Vec<bool>>,
+    continuation: Option<FieldProducerContinuation>, // transient, removed before seal
+    complete: bool,
+}
+pub(crate) struct FieldProducerNode {
+    origin: Option<Arc<FieldProducerControlOrigin>>,
+    input: Option<usize>,
+    physical: std::ops::Range<usize>,
+    physical_path: Vec<usize>,
+    current_route: Vec<FieldProducerRoute>,
+}
+pub(crate) enum FieldProducerRoute {
+    Run(usize), Field(usize), Control(usize),
+    Content(usize), Revision(usize), Paragraph,
+}
+pub(crate) struct FieldProducerRecorder {
+    receipt: FieldProducerReceipt,
+    completed_observations: BTreeMap<usize, Arc<FieldProducerCompletedObservation>>,
+    constructor: Arc<FieldProducerConstructor>,
+    route: Vec<FieldProducerRoute>,
+    frame_stack: Vec<usize>,
+    pending: bool,
+}
+```
+
+These private route variants describe actual existing typed writer/constructor slots, not metadata keys or a generalized property registry. Root Paragraph carries its current construction frame. Control/Revision/Field/Content slots are scoped to that owner. The actual parse adoption and write dispatch establish each step. The constructor is rebound on the actual normalization parser handback, not retained against an unrelated new CT_P. Every structural replacement updates route correspondence at the existing operation that replaces/moves the slot. A source control removed by the actual operation has no emitted overlay. A genuinely new child is generated. Same-tag replacement, clone address or equal content cannot inherit a missing node.
+
+In particular replace_ordered_result_text at :12643-12735 keeps controls/revisions but can replace or insert actual runs. Carry control/revision association through their unchanged actual owners, and use its real path/boundary edit to transport any affected nested Field route. Nested normalize_field_owners passes its own recorder frame. Shared owner fan-in/out retains distinct output occurrences even when an original interval repeats. No stored borrowed CT_P/CT_Sdt/Field reference survives a producer call. No metadata is registered on global TLS or looked up by pointer as substitute for a receipt.
+
+The recorder is operation-local and optional. A shared owned synchronization cell may connect the existing work/emission handles to the passive sink only while this one observed bridge is active. Use `Arc<Mutex<FieldProducerRecorder>>` consistently with the existing owned work handles, with a short mutation at each real emitted event. No guard spans an old fallible writer, parser, callback or recursive call. Nonobserved writers allocate no operation recorder, synchronization cell or emission-route stack. The sparse constructor descriptor is nevertheless real new retained metadata on parsed Fields, including ordinary readers, because a later observed writer cannot reconstruct a lost constructor without a new scan. Charge that constructor work even when no observed writer follows. Mutex/Arc/route copy and lock work are counted. This state is not the Native FieldMetadataProjection, which retains its existing no-lock sparse ownership contract. The completed lower receipt is moved into Native once and becomes immutable.
+
+### Actual bytes, passive sink and final emission
+
+Do not replace any old Vec with an enforcing sink or turn standalone model_field into inherited normalized-output work. Add a passive observed Vec sink ONLY to the new observed bridge and its observation-aware ordinary intermediate record mode. It implements the existing std::io::Write, delegates exactly to its sole owned Vec, records successful byte counts and introduces no quota/IO error/Source map. It returns the same underlying XML Vec by move. Ordinary legacy bridge None still uses exactly its old Vec. Existing enforcing NormalizedWordOutput/FieldXmlRecord inherited modes remain their old actual modes and limits.
+
+The passive sink's provenance is explicit producer context, not pointer recognition. Unannotated bytes are generated. For a retained copy, the producer enters a short context naming its actual input/frame range before the same existing write and closes it afterward. Every successful write consumes the next bytes of that known range. Partial writes or old writer failure invalidate the observation and return the actual old failure. They do not fabricate a complete receipt. For generated opening/text/escaped/XML events, record exact successful output lengths and actual constructor-control boundaries. Escaped pieces remain generated syntax/value bytes, with the separate control origin overlay where that actual typed owner is known.
+
+At run_field_for_write, record the actual FieldSpanPart selection immediately after its old successful range decision. Each selected materialization range becomes a Frame/Input piece in actual order. Outside is omitted, repeated shell ranges remain repeated and the actual selected Field index comes from span. This is independent of the optional original_map/detached_map. Preserve all existing original-map/WordSourceMap operations and errors when they are Some.
+
+At normalized_from_plan, observe ordered_paragraph_mapped_xml_in's actual successful CT_P write. Its existing actual sink/limit choice is not changed. The new observer rides its existing output writes, with current typed route set at actual control/revision/nested-field dispatch. At CT_Sdt::write_xml_role_in before/after the real start/properties/content/end emissions, bind the current constructor node to the exact produced full span/opening. Source and generated opening subparts reflect actual source attributes and generated writer closure, never a prefix-spelling heuristic. Nested controls receive distinct constructor slots/paths. Revision writer delegation carries the actual current route/frame into its current paragraph. No extra output writer or XML scan reconstructs those spans.
+
+The current `FieldXmlRecord` gains a separate optional producer frame descriptor, not a WordSourceMap replacement. Its existing new/len/as_bytes/splice/replace_generated/into_bytes/into_word_mapped_parts preserve exact XML and numerical operations. Capture actual append, splice and full replacement recipes after the old successful operation. A replacement Vec must have its real producer frame returned/associated by the producing helper. Do not call a replacement generated if it contains a required retained typed occurrence and then label the receipt complete. Splice composes surviving parent intervals plus the replacement frame, retaining control overlays only through exact selected segments. A whole generated replacement may be complete as bytes but has no copied-control authority unless its actual typed constructor/emitter supplied the overlays.
+
+At final write_field_with_result_properties/write_field_raw_output/lock/root override, retain the actual final producer frame selected by the branch after normalization, instruction/flags/legacy changes and namespace closure. Do not return the tentative pre-normalization materialization frame. Existing Raw/Literal/Escaped recipes issue corresponding producer pieces at their actual write sites. Intermediate algorithm helpers return their real frame to the consuming record through the same optional recorder scope. The scope is bound to that actual returned buffer, not to an equal buffer or last global result. Each recursive helper has a distinct entered output frame and returns it only after its old success.
+
+The old source_replacement raw-half arm returns the original constructor input recipe, not the discarded writer output recipe. The PhysicalFallback arm returns no lower mapping. Every detached arm returns a complete final frame only if the entire actual branch is recorded. Otherwise return the same old XML with receipt.complete=false/final_frame=None and preserve the canonical pending-correlation disposition. Required supported27 controls may not be reclassified as strict/unqualified to hide an incomplete producer. Their actual complete receipt must be demonstrated before fixed credit.
+
+### Exact native integration and old errors
+
+At comparison.rs:13293 replace only the old detached/source_replacement choice with the one observed selection method, AFTER the existing capture_field_occurrence call and its old errors. Preserve the selected XML allocation, UTF8 check, actual bindings/field_scopes insertion, generated paragraph format and preprocessing Result order. PhysicalFallback uses the actual captured bytes exactly as before. Detached/ParsedRaw move their sole Vec into the existing UTF8 borrower and return no duplicate XML storage.
+
+Extend FieldMetadataOrigin with one optional owned FieldProducerReceipt, moved from that actual selection into the existing sparse projection after the capture borrow ends. Input still means the exact formatted preprocessing argument. Its generated wrapper relationship remains explicit. Before resolving Input's original token paths/spans, compose the actual producer frame DAG and control overlays back to the captured physical descriptor. Then apply the unchanged Q1361 downstream Edits/Child/Splice chain. A wholly generated Field cannot gain an original payload site from this composition. Distinct noncontiguous copies of one source interval do not collapse into a single output occurrence.
+
+The other actual creator at comparison.rs:13844 uses its existing field_result_source_paragraph input and existing direct source closure, with no detached writer invocation and no additional Field getter. It retains the old creator-specific initial geometry, explicitly no new detached receipt. All exact source_child/preprocessing signatures, recursive metadata transfer, immutable Arc clone binding, reverse restoration, both original-biased consumers and strict remainder remain as adopted. Legacy field_source_facts returns the exact old legacy vector. No lower provenance frame alone enables G or a P publication receipt.
+
+All observer arithmetic/range/route/coverage failures are pending only, not earlier Results. Old parser/admission/field normalization/resource/UTF8/root/source metadata errors remain at their actual old sites and in the old order. Complete ordinary output Result and all earlier guards finish before an admitted required correlation disposition. Inactive/direct/unproved legacy paths keep strict complete facts. No fallible observer parse, extra Field normalization or enforcing sink can replace an old first error. Old numerical refusal state, constructor/read/output counters, dropped candidate and callback behavior remain exact. New provenance work never refunds, renews or supplies any old allowance.
+
+### Material scope, compatibility and exact caller inventory
+
+Necessary PRODUCT files are existing lower text.rs, content_control.rs and revision.rs, lower properties.rs from the already adopted Q1350 mechanism, and Native comparison.rs. text.rs owns records, bridge, existing readers/constructors/clones/normalizers/writers and passive sink. content_control.rs owns actual nested constructor and CT_Sdt root/content emission route/bounds. revision.rs carries the same concrete optional constructor/writer route through its existing paragraph delegate. properties.rs retains the already approved residual observation/partition bridge and receives no new parser or source semantics from Q1366. No new file/module/crate/trait/generic/public Field is added.
+
+Existing lower document.rs/table.rs need only mechanical None initialization if their WordParagraphReadOutput literals are exhaustive, with no semantic/reader/source change. They are disclosed in the allowed file list rather than edited incidentally. Prefer a concrete read-output Default field to keep existing `..Default::default()` callers unchanged. Enumerate every initializer before implementation. Existing legacy read wrappers and all old public Field/CT_Sdt/revision methods keep signatures. Only the new doc-hidden observation API/types are additive published Rust surface, so final lower/Native/Python/WASM SemVer and package API qualification must explicitly include them.
+
+CALLERS.json binds the actual source census. The key finite migrations are: three existing parse_ordered_field_result production sites plus its declaration. Actual ordered normalization producer and ordinary helper. Two ordered Field constructors and complex source/grouped publication transport. Old run_field_for_write callers, detached/raw replacement and final field writers. FieldXmlRecord ordinary/inherited methods. Actual CT_P read-output declaration/initializers and control/revision adoption. CT_P control/revision emission dispatch and nested CT_Sdt/revision helpers. The one Native paragraph creator. Existing methods with no observation pass None. Any internal signature extension is named in IMPLEMENTATION-SEAMS.md and all current callers either transport that actual recorder or explicitly None. No new public caller may acquire Source or a synthetic Some bridge.
+
+### Work, controls and commands
+
+Preserve all27 embedded LITERALS rows byte-for-byte and all existing selector names/expected strings/outcomes. Add bounded subcases inside the existing lower/Native work/control tests, not a new binary or replacement oracle:
+
+- Actual shared physical run with noncontiguous selected pieces, outside text, repeated root/rPr and two actual Field indexes. The complete final recipe must reflect omission/repetition/order and join only the actual selected control occurrence.
+- The same case with ordered cached-result normalization forced before detached output, including a typed/nested control whose opening is emitted anew. Prove constructor token -> materialization -> normalized emitter -> reparse handback -> final output -> Native Input -> final residual partition. A pre-normalization-only receipt or generated-only normalized control must fail the new deciding observation while old XML/Result remains unchanged.
+- Ordinary fresh model_field with no WordSourceMap and real mapped Some modes. Actual old None stays None, old budgets/results/counters match, no enforcing sink or Source construction occurs. Public old detached_source/source_replacement and new bridge agree byte-for-byte/Result-for-Result on the same real input.
+- Source-created equal-looking controls in different physical slots, repeated selected pieces, nested controls/revision wrappers, generated replacement, aliases/default/shadow/source-vs-generated opening declarations and missing/duplicate/partial recipe negatives. Actual producer/constructor geometry, not text/id/equal XML, decides the positive. Direct private negative follows the genuine positive.
+- Scope/error partners at the same actual old admission, detachment, normalization, writer, root/UTF8 and lower metadata boundaries. Observer failure cannot preempt them. First-error controls retain actual state, and required positives cannot pass on Err or incomplete metadata.
+
+Changed work counters increment at actual constructor events/routes, selected interval copies, frame pieces/control overlays, sink writes/bytes, splice/replace lineage, actual normalization emission/reparse handback, route transport and final composition visits. Retain existing parser/getter/model/Source/numeric/output counters separately. No fixed increment substitutes for a scan, and nonobserved writers have no operation recorder allocation. Ordinary parsed constructors still pay their disclosed sparse descriptor allocation. Do not claim zero provenance cost for them. Charge actual Arc/Mutex/scalar/path/namespace copies, DAG/route/index work, String facts and observer byte visits. No second XML parse, full buffer clone or unbounded history/cache is allowed. Keep frames operation-local, and process ordered piece/control lists with advancing cursors rather than every source token against every byte/run/frame. Actual depth is the existing nested owner depth and must retain iterative/current recursion safety and existing resource checks.
+
+Meaningful omission sensitivities separately drop materialization transport, drop normalization's typed-control emitter overlay, drop parser handback, use an identity recipe despite repeated ranges, carry an earlier output frame as final and collapse distinct repeated occurrences. Require genuine old support premises and fail at the actual required producer-to-source/partition assertion. A compilation/setup failure, generic pending error on an unrelated input or changed expected result is not a kill. Restore exact source and obtain affected GREEN before credit.
+
+COMMANDS.json remains byte-identical. Its lower and Native all-features library builds, exact positive catalogues, the original7/four affected existing guards and actual27 controlled predicates remain mandatory. Add no Cargo execution now. Future actual source preflight freezes the complete source/helper/initializer census, proposed typed records, same-input expected observations and separate Source configurations before Root grants the exclusive compiler lane. Lower/Native strict scoped checks cover every changed crate/file. Keep all genuine RED/GREEN/source/artifact/Result and row frontier provenance, failed fcc and old b98 epochs separate.
+
+### HLD, workflow and final debt
+
+Preserve the existing HLD impact list. Reconcile its architecture/source ownership, packaging/preservation, Rust observation API/binding compatibility and testing/work sections with this actual lower producer contract before verification. Metadata describes current intent after implementation, never a new Source allowance or historical results summary. Generated adapters are not hand-edited. No status, worker plan or canonical source is changed by this proposal.
+
+All original A1-A12,7/44/Q195/Q1305/N194/Q1329, Q1335/Q1336, Native/Python/CLI, Source/Field/resource/composition, actual G/P/getter, quiet RSS/timing, immutable49/seven samples, SDK/schema/Word, installed typing/runtime/WASM/package/SemVer, authorized hosted CI and final full/microscope/sprint gates remain. Additional existing-file/public bridge scope needs actual independent material assessment and Root adoption before code. No author self-approval, product prototype, Source receipt, semantic runtime or complete source candidate is supplied. END proposed amendment.
+
+
+# Q1366 concrete private seams and material migration
+
+NONAUTHORITATIVE proposal. All old call sites are frozen in CALLERS.json. These are selected additions, not existing methods or a compiled patch. No Source permission follows any record. None means no operation observation, not a fabricated unscoped Source.
+
+## Field and constructor storage
+
+Add `producer: Option<Arc<FieldProducerBinding>>` to the PRIVATE Field record and `producer: Option<Arc<FieldProducerConstructor>>` to PRIVATE OrderedFieldResult. FieldProducerBinding owns the immutable constructor Arc and its actual local Field slot. One actual containing-reader arena may serve several shared Fields by separate slots. Keep actual parent route/physical ranges and construction links, not another XML or Field clone.
+
+Every Field initializer must initialize the added private field. Authored Field constructors and unsupported/unbound private test constructors use None. Ordinary parsed Field construction obtains the actual arena/slot only after its containing reader/assembly has successfully established those facts. The `Field::parsed` constructor itself must not mark identity completeness merely from raw_xml or source_id. Its initial binding may be None until the actual parser adoption step. Bind before the old constructor returns its successful owned model. Unknown transport keeps None/pending, never a guessed source.
+
+The current Field uses derived Debug and a manual Clone. Replace the derived Debug with the exact old debug_struct sequence over every preexisting field in original order, omitting only the new producer field. Do the same for OrderedFieldResult if a new descriptor would enter its derived Debug. No source/model/guard Debug string may change due only to observation metadata. Keep actual existing PartialEq/identity methods unchanged and exclude the producer from semantic equality. Field clone's existing substantive walk copies one additional Arc binding, not another Field/XML/control tree. Existing mutation/publication methods which replace source/owner must move or invalidate the binding according to the actual selected producer, never keep a descriptor for a discarded owner. Freeze all initializer, clone, equality and source-replacement sites before implementation.
+
+## Private record and optional state signatures
+
+Use these concrete text.rs additions alongside AMENDMENT's records:
+
+```rust
+struct FieldProducerBinding {
+    constructor: Arc<FieldProducerConstructor>,
+    field_slot: usize,
+}
+pub(crate) struct FieldProducerFrameScope {
+    recorder: Arc<Mutex<FieldProducerRecorder>>,
+    frame: usize,
+    parent: Option<usize>,
+    route_depth: usize,
+    kind: FieldProducerScopeKind,
+    finished: bool,
+}
+enum FieldProducerScopeKind { Frame, Route, Control }
+struct FieldProducerVec {
+    bytes: Vec<u8>,
+    recorder: Arc<Mutex<FieldProducerRecorder>>,
+    frame: usize,
+}
+```
+
+FieldProducerVec uses the existing std::io::Write trait, not a new trait. Its write/flush delegate to its one Vec, preserve actual returned byte count/old errors and then observe that successful output. It has no local_limit, constructor allowance, source map, prepaid credit or numerical refusal field. It does not replace any legacy detached_source Vec sink. into_bytes consumes the sink and returns that same Vec with its completed actual frame handle. FieldProducerFrameScope owns no XML. Its Drop marks an unfinished Frame/Control observation incomplete and restores the prior frame/route after ending every lock guard. A Route scope only restores its previous depth and does not require a fake byte-emission finish. Frame/Control scopes call complete() only after their actual old producer/control end succeeds. An old early error therefore cannot publish a complete overlay. It never changes the old operation Result, source/work ledger or candidate. No callback/recursive old call runs while holding a recorder Mutex.
+
+Add an optional `producer: Option<Arc<Mutex<FieldProducerRecorder>>>` to private WordOperationWork and FieldXmlEmission and initialize it at every real constructor/literal, including child/inherited work. Existing constructors initialize None. The new observed selection bridge sets it only for its already acquired actual work. Inherited child work carries the same recorder with an actual nested frame/route, without granting another input. The new state never enters WordFieldInput, WordSourceMap, source_map/generated constructors, FieldOriginRegistry authority or numerical allowance calculation.
+
+Concrete private observer methods in text.rs:
+
+```rust
+impl FieldProducerRecorder {
+    fn enter_frame(&mut self, produced_from: Option<usize>) -> Option<usize>;
+    fn append_input(&mut self, frame: usize, input: usize, range: Range<usize>);
+    fn append_frame(&mut self, frame: usize, parent: usize, range: Range<usize>);
+    fn append_generated(&mut self, frame: usize, bytes: usize);
+    fn splice_frame(&mut self, frame: usize, removed: Range<usize>, inserted: usize);
+    fn record_control(&mut self, node: usize, frame: usize,
+        output: Range<usize>, opening: Range<usize>);
+    fn finish_frame(&mut self, frame: usize, actual_len: usize) -> Option<usize>;
+    fn invalidate(&mut self);
+}
+```
+
+Every method uses checked arithmetic and sets pending/incomplete on observation contradiction. None is not a successful zero frame. append_frame references only a completed older frame and retains complete selected interval/control transport, including repeated slices. splice_frame uses its actual replacement producer frame, not a length-only replacement for required controls. Generated observations have no copied-original authority. Source/opening attribute origin descriptors are recorded from the actual constructor/writer events into the public receipt's corresponding arrays, not inferred by a later parse. finish_frame verifies exact coverage, actual final len and all selected required overlays before returning a complete frame. The observer result is data, not an Oxml Result or a resource counter grant.
+
+A producer establishes its local scope at the ACTUAL call, binds the returned buffer's frame before moving that buffer, and records that frame in its parent. Do not use a mutable global last-result cursor. Nested producers have separate explicit handles in the stack. FieldXmlRecord stores its optional frame handle and shared recorder next to its existing ordinary/inherited byte variant. Its constructor/mutations/returns update that handle only after old success. Old None mode retains exact existing byte type/operations. Its observed ordinary mode uses FieldProducerVec, while inherited mode observes actual existing NormalizedWordOutput successful writes without substituting another enforcing sink. Record old Source operations exactly, not as generated input proof.
+
+## Reader and constructor concrete extension
+
+Extend private `WordParagraphReadOutput<'a>` with `producer: Option<FieldProducerRead<'a>>`. It carries actual mode and immutable completed observation as well as the constructor. Existing exhaustive literals explicitly use producer:None and existing Default literals stay None. Initial Field-specific constructors create the small actual containing-reader arena while their existing event reader is live. They pass Some through the existing CT_P read core, nested control/revision read core and actual typed-adoption step. Metadata allocation on these ordinary parsed constructor paths is real additional work even if a later observed writer never runs.
+
+The two existing initial parse_ordered_field_result constructor sites and its actual normalization-reparse site must use a private observed core with this concrete signature:
+
+```rust
+fn parse_ordered_field_result_observed(
+    raw: &[u8], prefixes: &[String],
+    mapped: Option<&crate::document::WordFieldInput>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> Result<CT_P>;
+```
+
+Move the existing wrapper-allocation/root-read/CT_P body into this core. The old parse_ordered_field_result signature stays as its compatibility entry using producer=None. It is an existing entry, not a new forwarding framework. Actual initial Field constructors pass the complete Initial context. The normalization handback passes the complete Completed or Incomplete context under Q1369/Q1371. Neither a scalar frame nor a constructor-only sink can replace it. The synthetic paragraph opening/closing is generated, and its exact existing prefix_bytes/closing length transport the consumed event coordinates. No new reader or namespace pass is performed. Missing mapped stays None. With Completed, constructor events consume the exact immutable emitted full-control ranges and complete origin/overlay data supplied by Q1369. No recorder lookup, guessed path or equal XML supplies missing data.
+
+For the complex source builders, `ComplexSourceAssembly.transcript` is the independent actual parser-pass component sequence. Retain its real kind/output ranges plus their real containing-reader offsets at the actual push/adoption, then join them BEFORE the parser arrays are dropped. Do not reconstruct those containing offsets from repeated raw byte matches. Carry them through field_span_runs using an additional private optional constructor-binding slice, same order/cardinality as its actual fields/publication vector. Existing callers have no independent producer frame and pass None. The grouped fallback uses the actual relocate_complex_publication-style component association, with complete coverage required. This is provenance transport only and does not change publication_owned or optional original Word maps.
+
+Nested CT_Sdt and CT_Revision read cores gain the same optional concrete construction context: actual parent frame, range base and mutable constructor sink. Their existing public/crate read wrappers keep old signatures and pass None. Existing parser loops pass actual event/adoption ranges through their internal observed core, never re-open XML to discover a path. No new generic observer, trait or callback is introduced. Exact existing function names/line references and callers are in CALLERS.json. The implementation preflight freezes full proposed internal signatures/initializers before code execution and must reject a missing actual carrier rather than fake a source record.
+
+## Writer selection and two real phases
+
+The new public comparison_source_observed method runs the same selection and actual producer order as the Native old branch. Existing detached_source_in and source_replacement_in keep their old signatures for current callers. Their actual writer body moves into an observation-aware substantive core taking the selected optional recorder and existing work, with both old and new consumers. Legacy None mode uses Writer<Vec<u8>> exactly as today. The new Detached branch uses Writer<FieldProducerVec> with the same Writer settings and old actual work. The original raw-half branch still executes the old source_replacement writer and its Result before returning raw bytes. Its returned producer frame selects the constructor original rather than that discarded output.
+
+Record the actual selected ranges immediately after run_field_for_write's successful field_span_parts decision, before the same materialize_source call. Extend the existing private materialization helper with optional frame output at its actual ranges iteration. It uses the same old range/bounds/admission Result and same Vec materialization once. The copied own Field retains that frame alongside the actual constructor binding when span is dropped. No later call treats span=None as proof that its input was originally contiguous.
+
+At ordered_paragraph_mapped_xml_in and paragraph_content_mapped_in, optional work recorder scopes the same actual current paragraph emission. Neither legacy return type changes and no second CT_P writer runs. The caller owns the explicit output frame scope around that actual call and retains its handle with owner.normalized_xml after successful completion. Its normalization parser handback uses that exact frame. Actual CT_P dispatches push current Control/Revision/Field route segments while borrowing the appropriate constructor descriptor, and pop at the existing return/error boundary. Nested CT_Sdt content and revision paragraph writers carry that route through their actual recursive calls. Writer boundaries record only the actual existing typed owner emitted at that point. New or replaced model owners cannot borrow a discarded control's source token.
+
+FieldXmlRecord and every actual helper which creates/splices/replaces a Field output bind its output frame to that actual buffer return. The three recipes that need explicit attention are normalized complex result splice plus instruction edits, ordered-simple flag/instruction/result recipe and its staged fallback, and ordinary unchanged/generated/simple/complex/legacy/lock/root-override branches. The old G/P numerical scopes, source maps and Source Result are not touched. Each helper uses its actual parent scope and selected final frame after its old return. An earlier candidate frame cannot overwrite the final handle.
+
+## Concrete Native addition
+
+FieldMetadataOrigin gains `producer: Option<rdocx_oxml::text::FieldProducerReceipt>`. Move the exact returned receipt at the paragraph selection seam. The sparse FieldMetadataProjection retains its own Strings-free storage, no lower recorder/lock/borrow escapes. Before interpreting Input, resolve the producer DAG plus constructor control overlays into that actual captured occurrence's physical path/span/opening, then apply the existing generated shell and unchanged downstream views. No byte map, extra lower observer call or Field getter is added. The other creator retains its existing geometry and producer=None.
+
+All source-clone/Arc binding and final original-biased consumer signatures remain exactly the adopted Q1361 mechanism. Invalid producer metadata is pending at the existing owning correlation boundary only after the entire old source/guard pipeline. Required supported controls still need a COMPLETE real recipe, never an accepted strict fallback or Err.
+
+## Exact nested observed-core APIs
+
+The concrete nested borrowed operand is confined to one read call:
+
+```rust
+pub(crate) struct FieldProducerRead<'a> {
+    pub(crate) constructor: &'a mut FieldProducerConstructor,
+    pub(crate) input: Option<usize>,
+    pub(crate) base: usize,
+    pub(crate) selected: Range<usize>,
+    pub(crate) reader_prefix: usize,
+    pub(crate) physical_path: Vec<usize>,
+    pub(crate) route: Vec<FieldProducerRoute>,
+    pub(crate) produced: FieldProducerParseInput<'a>,
+    pub(crate) completion_owner: bool,
+    pub(crate) revision_frame: Option<usize>,
+}
+```
+
+base is the actual synthetic-wrapper/event-range translation, not guessed equal text. The same concrete context serves the actual inline-control and revision constructor consumers. Reborrow it for a child read, updating actual ranges/path/route from that reader's events and selected slot. No borrower is stored in Field, receipt, work or output. Partial/None typed constructor outcomes retain existing Option/Result policy and drop the observer frame.
+
+Selected CT_Sdt observed core in existing content_control.rs, with the old six-operand method retaining its exact signature as None entry to this substantive core:
+
+```rust
+pub(crate) fn from_raw_with_mapped_context_and_maps_observed(
+    raw: &[u8], inherited: &[String], owner: SdtOwner,
+    parent_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+    captured_map: Option<Arc<crate::document::WordSourceMap>>,
+    source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> Option<Self>;
+```
+
+Its old raw admission/resource/typed-read body moves without order changes. Its nested private from_xml_with_prefixes_and_maps gains the same last optional producer operand, with its two actual internal callers passing the reborrowed producer or None. The CT_P adoption at text.rs:22205 passes the actual event-selected constructor context. Ordinary external CT_Sdt readers retain old wrappers/None. Existing nested content parser paths pass the same actual context to nested paragraph/control/revision adoption. No producer error changes a None into Some or Some into None.
+
+Selected CT_Revision observed core in existing revision.rs:
+
+```rust
+pub(crate) fn from_raw_with_read_output_observed(
+    raw_xml: Vec<u8>, word_prefixes: &[String], require_author: bool,
+    input: Option<&crate::document::WordFieldInput>,
+    output: Option<&mut crate::text::WordBlockSourceMaps>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> crate::Result<Option<Self>>;
+```
+
+The old from_raw_with_read_output remains the actual compatibility entry with producer=None. Its substantive stage/parse/actual resource-failure checks move into the observed core unchanged. Private try_from_raw_with_read_output gains the same optional last operand. Its ordinary wrapper, observed core and existing normalization caller pass actual reborrow or None. Its existing accepted paragraph parsing receives producer only from the actual selected input. No constructor that lacks the physical parent is fabricated by parsing a numeric ID. Revision writer signatures need no new public argument: their existing &mut WordOperationWork transports the optional current recorder/route. The actual delegate enters/leaves the known Revision and Paragraph frames around the same old paragraph writer.
+
+Extend private field_span_runs only by a final `producer: Option<&[FieldProducerBinding]>` argument, preserving its preceding seven actual operands and Result<Vec<CT_R>>. The production grouped assembly passes its completed actual binding slice, exact field cardinality/order. The existing invalid-fixture test passes None. Each existing FieldRunSpan assignment consumes the corresponding already transported constructor slot, without changing source maps/publication_owned or calling another field getter. A future additional caller must be listed and disposed before a build, not guessed by name.
+
+The exact lower producer bridge/core signatures select actual output ownership:
+
+```rust
+fn detached_source_observed_in(
+    &self, work: &mut WordOperationWork,
+    recorder: Option<Arc<Mutex<FieldProducerRecorder>>>,
+) -> Result<Option<(Vec<u8>, Option<usize>)>>;
+fn materialize_field_span_observed(
+    raw: &[u8], ranges: &[Range<usize>],
+    producer: Option<(&Arc<Mutex<FieldProducerRecorder>>, usize)>,
+) -> Result<(Vec<u8>, Option<usize>)>;
+```
+
+The latter is the substantive current ranges/materialize body, with real None legacy and Some observed consumers, not a second assembler. FieldSpanPart::materialize_source remains the old byte-returning compatibility method using None and the same body. No byte-result clone is introduced. detached_source_in's old method likewise preserves its signature/old Result by selecting None and moving the existing Vec result. New observed selection uses its actual work and Some, then performs all old remaining checks before returning complete metadata. Source replacement itself need not change any old signature because its selected raw half uses the actual retained constructor frame rather than its discarded emitted record.
+
+
+## Cross-module route and read entry methods
+
+The above constructor, node, route, recorder and read-context types are pub(crate) where their concrete types cross the text/content_control/revision seams. Their mutable internal fields remain private unless the listed concrete read context must pass them. They are not extra published API. Use these concrete work entry methods for actual current typed writer dispatch:
+
+```rust
+impl WordOperationWork {
+    pub(crate) fn field_producer_route(
+        &self, step: FieldProducerRoute,
+    ) -> Option<FieldProducerFrameScope>;
+    pub(crate) fn field_producer_control(
+        &self, constructor_slot: Option<usize>,
+    ) -> Option<FieldProducerFrameScope>;
+}
+impl FieldProducerConstructor {
+    pub(crate) fn adopt_control(
+        &mut self, input: Option<usize>, physical: Range<usize>,
+        physical_path: Vec<usize>, current_route: Vec<FieldProducerRoute>,
+        produced: FieldProducerParseInput<'_>,
+    );
+    pub(crate) fn transport_slot(
+        &mut self, parent: &[FieldProducerRoute], removed: Range<usize>,
+        produced_slots: usize,
+    );
+}
+```
+
+These scope objects retain actual previous route/frame depth and restore it on every old exit, without retaining a model borrow. An inactive work object returns None before allocation. Build the local route-to-node index from actual constructor records once, using owned route keys and their measured comparisons/copies. Do not re-walk every constructor node for every emission. The actual CT_P dispatcher at text.rs:30567/:30600/:30738 pushes its selected control/revision slot. The nested CT_Sdt dispatcher pushes Content and nested Control/Field/Revision segments at its actual child loops. The revision delegate pushes its real Paragraph step. The control scope records actual successful start/opening/end offsets from the active sink, with original constructor slot taken from this explicit route index. Missing lookup invalidates observation and grants no owner. The ordinary old writer still runs and owns its Result.
+
+Only real mutation code calls transport_slot with its actual child interval and replacement count. Unchanged control/revision vectors retain their actual slots. Removed and newly authored controls do not inherit a source node. Reparse handback replaces the route index using exact recorded emitted-control bounds and consumed event positions. It does not assume the prior typed route survived parsing. Call sites bind input and output coordinate bases, including synthetic paragraph wrapper lengths, before any descriptor is published.
+
+
+```rust
+impl FieldProducerFrameScope {
+    pub(crate) fn complete(&mut self);
+}
+```
+
+complete observes the actual sink's successful length/current frame and actual opening boundary already recorded by that control scope. It validates the corresponding full frame or control occurrence, sets finished only on complete proof and never returns a new Oxml error. The old producer must already have succeeded. The next owning correlation boundary observes any pending failure. The explicit Frame/Route/Control distinction prevents an ordinary route guard from manufacturing a partial control or invalidating a successful emission merely because it produced no separate buffer.
+
+
+## Proposed Q1369 immutable normalization handback
+
+NONAUTHORITATIVE bounded successor to the Q1366 producer proposal. This closes independent pass1 D1's missing parser operand. It does not independently approve the policy, claim source/type correctness or alter any old Result. All other assessed producer parts remain exactly the prior proposal except the explicit necessary record/signature/caller replacements below. Preserve original27 literals, commands, caller censuses, old canonical policy, G/P/strict remainder, source/numerical rules and final riders.
+
+### Complete observation supplied as data
+
+A frame index remains only a recorder-local coordinate. It is not a parser operand which can supply an absent frame/control arena. Freeze ONE immutable completed observation for the actual normalized output, after that output and its producer frame have successfully completed. Pass its borrowed data into the actual reparse, with the owning Arc local to the caller. No recorder or recorder lock enters the parser.
+
+Select these private text.rs types, pub(crate) only where nested construction context names them:
+
+```rust
+pub(crate) struct FieldProducerControlOrigin {
+    input: Arc<FieldProducerInput>,
+    original_path: Arc<[usize]>,
+    original: Range<usize>,
+    constructor_slot: usize,
+}
+pub(crate) struct FieldProducerCompletedObservation {
+    output_len: usize,
+    intervals: Vec<FieldProducerCompletedInterval>,
+    controls: Vec<FieldProducerCompletedControl>,
+}
+pub(crate) struct FieldProducerCompletedInterval {
+    output: Range<usize>,
+    input: Option<Arc<FieldProducerInput>>,
+    source: Range<usize>,
+}
+pub(crate) struct FieldProducerCompletedControl {
+    output: Range<usize>,
+    opening: Range<usize>,
+    origin: Option<Arc<FieldProducerControlOrigin>>,
+    source_opening: Vec<FieldProducerCompletedOpening>,
+    generated_opening: Vec<Range<usize>>,
+}
+pub(crate) struct FieldProducerCompletedOpening {
+    input: Arc<FieldProducerInput>,
+    source: Range<usize>,
+    output: Range<usize>,
+}
+#[derive(Clone, Copy)]
+pub(crate) enum FieldProducerParseInput<'a> {
+    Initial,
+    Completed(&'a FieldProducerCompletedObservation),
+    Incomplete,
+}
+```
+
+The observation contains actual complete output coverage and actual emitted control overlays, with every original origin resolved to immutable input/path/range/constructor metadata. It contains no recorder-frame reference or source-table index requiring a separate inaccessible arena. Input/source coordinates are relative to that actual original input descriptor. All output/opening/generated ranges are relative to this completed normalized XML, before its existing synthetic paragraph wrapper. A generated interval has input=None and source=0..0. Every output byte belongs to exactly one ordered nonoverlapping coverage interval. Controls may nest but have distinct actual emitted full spans and openings. A generated typed control may have origin=None and cannot inherit a captured original control merely by equality.
+
+Original control origins are immutable first-constructor metadata. Add `origin: Option<Arc<FieldProducerControlOrigin>>` to the private FieldProducerNode, populated at the real source adoption before the descriptor is sealed. Intern the same original input descriptor once in that constructor arena, sharing its Arc between origins. This copies the small actual input/path descriptor once, not XML, a Field, CT_Sdt or a whole receipt. A reparse carries the same direct original origin Arc from its completed overlay. It does not retain the prior completed observation, create a chain of prior constructors or mint a fresh original origin for generated output. All such metadata copies/Arcs are real measured work. This is provenance data only, with no Source/Some/WordSourceMap or numerical authority.
+
+### Actual producer completion and freeze
+
+Add this private recorder method and cache:
+
+```rust
+impl FieldProducerRecorder {
+    fn completed_observation(
+        &mut self, frame: usize,
+    ) -> Option<Arc<FieldProducerCompletedObservation>>;
+}
+```
+
+The recorder owns `completed_observations: BTreeMap<usize, Arc<FieldProducerCompletedObservation>>`. It accepts only the actual already completed frame for this writer result. Its first freeze resolves that frame's existing ordered pieces and retained/generated control overlays into the data above. Its own original-control provenance comes from the actual recorder constructor/control node, not Field identity, equal XML, current token spelling or a WordSourceMap. Partial coverage, unresolved required overlay, missing input descriptor, wrong origin range, overlap, overflow or an unfinished frame marks the observation pending and returns None. It never returns an Arc containing partial data. No new Oxml error replaces an old writer/parse Result.
+
+Retain actual per-frame control membership when record_control issues its already required overlay. The freeze visits those lists and actual parent-frame slices, rather than searching every receipt control for every piece. Resolve a parent frame through its completed cached observation once where needed. Slice its ordered interval/overlay lists with advancing cursors. Checked child/output translation preserves duplicated selected intervals and distinct emitted controls. Validate the existing opening descriptors and carry their actual input descriptor Arcs. Do not copy an unresolved frame/input integer into the completed operand.
+
+Frames are immutable after completion. Any later FieldXmlRecord splice/replacement produces a new descriptor frame with its existing parent relationship, rather than mutating a frozen observation under an old index. Two requests for the same completed frame share the cached Arc and copy no interval/control vectors again. Recursive frame resolution is an explicit bounded work stack with the existing acyclic older-frame invariant, not unbounded recursive locks. This metadata freeze introduces no XML scan, XML read, writer, full XML clone or whole FieldProducerReceipt clone.
+
+The caller-side handoff at actual text.rs:7080-7106 is fixed:
+
+1. Complete the old ordered_paragraph_mapped_xml_in call, retaining its actual xml, old output_map and the explicit producer frame handle from that same call. Preserve its old errors and all prior guards.
+2. If observed, enter a short recorder lock, obtain completed_observation(actual_frame), and move the returned Option<Arc<_>> into a local. The lock guard goes out of scope before any old parse, source/registry operation, callback or recursive function. Missing/inconsistent completion sets pending and selects Incomplete. It never selects Initial.
+3. Build the old actual WordFieldInput::produced exactly as before. End that old registry borrow as before. Keep the completed observation Arc local and immutable through the old parse. Reborrow it with as_deref, never borrow a recorder field through a live lock.
+4. Invoke the exact observed parse with a fresh mutable constructor and Completed(&observation) when available. If observation is required but unavailable use Incomplete. On an old parse Err, drop both locals and return that exact error. No rebuilt constructor is installed.
+5. After successful old parse and the existing source-identity retention/registry checks at text.rs:7120-7130, install only the rebuilt constructor whose provenance is complete. An incomplete constructor keeps pending/no binding under the existing owning disposition. Do not upgrade its old successful model Result into a new earlier error. Required supported positives still must supply complete proof before fixed credit.
+
+The numerical output_map retains its old role and never supplies missing original-control provenance. Absence of an active observer preserves the existing parse compatibility route and old Results. The new completed operand is mandatory for an observed normalization reparse, even when there are zero original controls.
+
+### Exact parser and nested context signatures
+
+Replace the previously proposed constructor-plus-produced_frame signature in IMPLEMENTATION-SEAMS. The corrected concrete signature is:
+
+```rust
+fn parse_ordered_field_result_observed(
+    raw: &[u8], prefixes: &[String],
+    mapped: Option<&crate::document::WordFieldInput>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> Result<CT_P>;
+```
+
+The old parse_ordered_field_result compatibility entry keeps its three operands and calls this core with producer=None. The two initial ordered constructors at text.rs:12110 and :12189 pass their real complete Initial contexts. The actual normalization caller at :7106 passes a complete Completed or Incomplete context as corrected by Q1371. No observed normalization call may pass Initial merely because a snapshot was missing. The old mandatory parser body, wrapper allocation/root events, optional WordFieldInput and errors remain unchanged.
+
+Extend the already proposed concrete nested context:
+
+```rust
+pub(crate) struct FieldProducerRead<'a> {
+    pub(crate) constructor: &'a mut FieldProducerConstructor,
+    pub(crate) input: Option<usize>,
+    pub(crate) base: usize,
+    pub(crate) selected: Range<usize>,
+    pub(crate) reader_prefix: usize,
+    pub(crate) physical_path: Vec<usize>,
+    pub(crate) route: Vec<FieldProducerRoute>,
+    pub(crate) produced: FieldProducerParseInput<'a>,
+    pub(crate) completion_owner: bool,
+    pub(crate) revision_frame: Option<usize>,
+}
+```
+
+The observed parser creates this context with a short reborrow of its mutable constructor and the same immutable completed observation reference. Nested CT_Sdt/CT_Revision observed readers pass reborrowed contexts carrying the same reference and their actual event base/parent route. The existing public/crate compatibility wrappers continue None, with no missing snapshot inferred as a Source input. No context or shared reference escapes the old parse call. Its constructor owns the eventual descriptor and direct original-origin Arcs, not a borrowed observation.
+
+In top-level Completed normalization mode, require raw.len()==observation.output_len as a consistency check AFTER the actual producing call association. Q1371 explicitly distinguishes nested selected slices and carries their selected/base/reader-prefix bounds through the complete context. Do not require every nested raw slice to equal whole output length. That equality is not authority. The existing wrapper length and nested raw/event offsets translate each actual consumed control to a full normalized-output range. Look up that exact emitted span/opening in the immutable controls using its ordered index. Copy the direct origin Arc and actual source/opening provenance into that specific constructed typed node. Distinguish identical-looking/repeated controls by their consumed range and constructor route. Do not parse output again, search by XML text, assume old routes survived, or reinterpret an arbitrary record index as the missing data.
+
+The mutable constructor tracks consumed overlay slots and final completeness. A typed constructor decline or mismatch preserves its actual old Option/Result but marks observation provenance incomplete. Initial mode records only its real input-constructor events as before. Incomplete mode creates no original binding. The final coordinated completion requires every selected required overlay to be accounted for exactly once, including the actual deferred semantic reads in Q1373. Intermediate physical reads may leave a deferred overlay unconsumed. Deliberate nested controls retain their own spans rather than consuming the parent's origin. Any missing/duplicate/ambiguous correspondence stays pending. The completed observation and indexes are immutable throughout that walk.
+
+### Ownership, work and minimum new checks
+
+No completed observation contains XML. The caller keeps its existing xml Vec as sole byte owner. The one local Arc outlives its borrowed parse input, and drops after old parse/identity-retention success or on error. The recorder cache lives only for the observed operation. The rebuilt ordered owner retains only direct immutable original constructor-origin metadata and actual rebuilt routes. It does not retain recorder locks, prior observation chains or another XML buffer. Old metadata Debug/equality exclusion, clone/restore and Source roles remain unchanged.
+
+Measure actual distinct-frame freeze builds, cache lookups/Arc shares, traversed piece/interval/overlay entries, copied ranges/path/input metadata, origin/index/consumption entries and source-opening bytes. Add no counters justified by the desired result. For J actual consulted piece/slice entries, A produced coverage intervals, C transported control/opening entries, H copied metadata bytes and V cache/index visits, report J/A/C/H/V at the actual loops. Do not claim global linear work in original input across arbitrarily many full emissions. Every distinct actual emitted/frozen frame pays its own sparse metadata, and cached repeat requests pay only lookup/Arc work. No scan of an entire receipt per frame, repeated whole-receipt snapshot or control-by-every-byte quadratic join is selected. Ordered indexes/cursors or bounded logarithmic span lookup are measured explicitly.
+
+Retain the prior planned materialization-plus-normalization positive and add only the deciding assertions needed for this handoff: the completed operand contains its actual emitted control span, direct original occurrence and generated/source opening metadata, and the rebuilt constructor binds that occurrence on actual consumed output. Confirm repeated equal-looking controls remain distinct. A second request for the same completed frame shares one immutable snapshot and performs no new interval/control-vector copying, using actual counters and Arc association as a storage check only. Exercise missing/wrong completed observation as a private negative after a genuine positive, preserving the old parser Result and later pending policy. Source preflight must show the lexical lock scope ends before parsing. No new test hook, arbitrary global last-frame state, public API or speculative external case is required.
+
+All original27 literals, commands and caller censuses remain byte-exact. Actual source remains fcc/6a6830 with no applied product patch, compile or runtime here. This is a private handoff correction within the previously disclosed lower files, with no further public API expansion. All prior clean producer clauses and full final obligations remain. Different independent affected assessment and Root adoption precede code. The following adoption entry completes this exact handoff.
+
+### Actual constructor adoption entry
+
+The existing proposed adoption call must receive the mode, not rely on an ambient parser cursor. Its corrected private signature is:
+
+```rust
+impl FieldProducerConstructor {
+    pub(crate) fn adopt_control(
+        &mut self, input: Option<usize>, physical: Range<usize>,
+        physical_path: Vec<usize>, current_route: Vec<FieldProducerRoute>,
+        produced: FieldProducerParseInput<'_>,
+    );
+}
+```
+
+Every actual construction context passes its produced operand. In Initial, physical is the actual initial reader range with its known input base. In Completed, physical is the current consumed normalized-output range after the existing wrapper/base correction, and original geometry comes ONLY from the matching completed overlay origin. The original path cannot be copied from the new reader path. In Incomplete, no original origin is installed. A new node's current_route still comes from its actual typed adoption in every mode.
+
+The constructor builder keeps one transient completed_consumed: Option<Vec<bool>> for that actual completed operand, initialized once at the observed parser entry to its actual control count. Nested reads reborrow the same builder and cannot reset it. Each matched complete overlay consumes its own bit exactly once. The successful normalization coordinator validates required coverage only after its existing conditional semantic identity continuation and old identity/registry success, as specified by Q1373. Immediate and nested reads cannot end its transient bookkeeping. Initial roots without this continuation retain their original completion boundary. The final descriptor contains only direct origin/routes, with no temporary continuation history. The consumed vector is not retained as history on an immutable Field. Missing/duplicate/declined required consumption sets pending only, after preserving the old parser Result. Compatibility/Initial readers allocate no completed-consumption vector. This is the actual shared adoption implementation used by paragraph, control and revision observed cores, not a separate fallback parser.
+
+
+END bounded successor.
+
+
+## Proposed Q1371 one complete read carrier
+
+NONAUTHORITATIVE bounded successor after independent affected pass2 D1, report559ed70b. The producer, immutable completed observation, cache, unlocked parse, original-origin Arcs and old Result/pending rules remain as previously assessed. This correction replaces contradictory constructor-only root carriers throughout the actual read chain. No new public API/file/semantic control or implementation is supplied. All27 literals, commands, old censuses and unaffected policies/final riders remain byte-exact.
+
+### One context from caller through actual adoption
+
+Use the EXISTING concrete FieldProducerRead as the only active construction carrier. The exact private shapes are:
+
+```rust
+pub(crate) struct FieldProducerRead<'a> {
+    pub(crate) constructor: &'a mut FieldProducerConstructor,
+    pub(crate) input: Option<usize>,
+    pub(crate) base: usize,
+    pub(crate) selected: Range<usize>,
+    pub(crate) reader_prefix: usize,
+    pub(crate) physical_path: Vec<usize>,
+    pub(crate) route: Vec<FieldProducerRoute>,
+    pub(crate) produced: FieldProducerParseInput<'a>,
+    pub(crate) completion_owner: bool,
+    pub(crate) revision_frame: Option<usize>,
+}
+#[derive(Default)]
+pub(crate) struct WordParagraphReadOutput<'a> {
+    pub(crate) source_facts: Option<&'a mut crate::revision::RevisionSourceFacts>,
+    pub(crate) extra_maps: Option<&'a mut WordExtraSourceMaps>,
+    pub(crate) text_facts: Option<&'a mut WordParagraphTextFacts>,
+    pub(crate) nested_maps: Option<&'a mut WordBlockSourceMaps>,
+    pub(crate) ordinary: Option<&'a mut Vec<crate::document::WordOrdinaryFact>>,
+    pub(crate) producer: Option<FieldProducerRead<'a>>,
+}
+fn parse_ordered_field_result_observed(
+    raw: &[u8], prefixes: &[String],
+    mapped: Option<&crate::document::WordFieldInput>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> Result<CT_P>;
+```
+
+This replaces BOTH the constructor-only WordParagraphReadOutput.producer and the previous split producer/mode ordered-parser operands. There is no extra hidden mode in a builder, registry, WordFieldInput or global state. None is the actual legacy compatibility path. Some carries its actual mutable builder, source-mode discriminant and immutable completed data through every substantive reader. No active Completed or Incomplete context is rebuilt as Initial at a helper boundary.
+
+The optional input index is Some only for Initial and is the actual input descriptor returned by that initial constructor's real registration. Completed/Incomplete use None, never a fabricated zero input index. Completed original input/owner/path/range come solely from the matched immutable overlay. All mode-dependent adoption accesses are explicit. A missing Initial input invalidates observation and supplies no original binding. It does not replace the old constructor Result.
+
+### Caller ownership, modes and bitmap
+
+The normalization caller at text.rs:7080-7106 first completes the actual writer, freezes the exact completed observation under a short recorder lock, and releases that guard before registry/parse calls. It owns the Arc local through the old parse and identity-retention checks. It constructs one FieldProducerRead with constructor=&mut rebuilt, input=None, base=0, selected=0..actual_output_len, reader_prefix=0, its actual root route/path, completion_owner=true and Completed(observation.as_ref()). Missing observed completion selects Some with Incomplete. It never falls back to None or Initial to conceal a missing observation.
+
+The initial ordered constructors at text.rs:12110 and :12189 construct Initial contexts with Some(actual_registered_input), the actual selected result-range base in that input, reader_prefix=0 and completion_owner=true. No scalar or equal XML invents that input registration. The compatibility parse_ordered_field_result three-operand entry passes None to the observed core. No caller changes the old mapped operand or obtains Source from this provenance context.
+
+Only an active outer completion_owner initializes or finalizes the one completed_consumed bitmap. Completed allocates it once at this root call's actual control count. Initial has no completed bitmap. Incomplete has no original bindings. Every nested reborrow shares the SAME mutable constructor and carries completion_owner=false. It must neither reset/take/finalize the parent's bitmap nor install a separate immutable descriptor early. For normalization the caller owns completion across the old parse AND conditional semantic identity continuation. Q1373 below moves validation and temporary-state retirement after all old identity/registry success. Initial constructors without that continuation retain their existing outer completion boundary. On old Err it drops the partial builder and returns that exact Err. There is no saved borrowed context on a model or a retained observation chain.
+
+### Both actual ordered-parser branches reach the same root carrier
+
+Keep the old synthetic paragraph XML/root read and prefix_bytes/closing lengths. For the mapped branch preserve the actual mapped.with_shell and cursor creation, including their old Results, then call CT_P::from_xml_with_read_output DIRECTLY with the same reader/prefix/root and Some(&mut cursor). Its old output fields remain source_facts=None, extra_maps=None, text_facts=None, nested_maps=None and ordinary=None, plus producer=the reborrowed full context.
+
+For the unmapped branch call that SAME substantive core directly with control_facts=None and the same old None output fields, plus the full context. The old from_xml_with_revision_facts and from_xml_with_prefixes_and_root adapters merely construct the None output and are not used for an active observed root. Their compatibility signatures/bodies remain exact with producer=None. Do not pass the active context into a wrapper that silently resets it.
+
+At root entry text.rs:22022-22029 destructure `mut producer` from WordParagraphReadOutput alongside existing fields. Retain it in that actual invocation. Its control/revision/nested Field calls use short exclusive reborrows, ending each before the next event or old fallible operation. The body does not reconstruct a context from constructor alone. The actual adoption at :22205 receives the full mode, observation and geometry via its selected observed CT_Sdt core. No observer consumes another XML event.
+
+### Exact reader coordinate contract
+
+selected is this reader's actual nonsynthetic payload interval in the active original input (Initial) or completed normalized output (Completed). base equals selected.start and reader_prefix separately names generated leading bytes. The constructor/old capture operation supplies selected, never a later text lookup. The top normalized root uses0..output_len. An initial result uses its actual registered input result_bounds. Reborrows continuing one Reader retain that Reader's selected interval. A new raw child Reader gets its actual captured child interval. base is the offset of this reader's nonsynthetic payload in that same input/output. reader_prefix is the number of synthetic leading bytes in this exact reader buffer. An actual event range r translates only by:
+
+```text
+start = base + checked_sub(r.start, reader_prefix)
+end   = base + checked_sub(r.end, reader_prefix)
+```
+
+Use checked operations and require translated event bounds to lie in selected and actual input/output bounds. A child_reader derives base=selected.start and checks its actual parent selection before exposing the child context. The ordered parser's synthetic root sets reader_prefix=the actual prefix_bytes, keeping the caller's base. Completed root base=0. A nested copied raw control/revision buffer starts at its translated parent event start and has reader_prefix=0. A descendant read continuing the SAME Reader keeps its same base/reader_prefix. Do not add the child start twice.
+
+The revision content helper's real raw[content_start..content_end] synthetic paragraph uses base=the translated actual content start and reader_prefix=its actual opening.len(), including alias-dependent openings in the semantic helper. Only a top-level completed normalization whose completion_owner=true and base=0 requires raw.len()==completed.output_len. A recursive Field/result/control reader receives an actual selected subrange of that SAME observation, so it requires checked base..base+raw.len() to equal its actual selected parent interval within completed.output_len, not whole-output length equality. Nested simple result_bounds and revision content bounds supply that real interval before adding their synthetic wrapper. No later helper can reset base to zero to make the check pass. Empty/unsupported owners retain the old constructor path and do not mint original nodes. No negative offset is hidden in usize, and a prefix length is not added as if it were source bytes.
+
+The context's explicit private reborrow operations are:
+
+```rust
+impl FieldProducerRead<'_> {
+    fn reborrow(&mut self) -> FieldProducerRead<'_>;
+    fn child_reader(
+        &mut self, selected: Range<usize>, reader_prefix: usize,
+        physical_path: Vec<usize>, route: Vec<FieldProducerRoute>,
+    ) -> FieldProducerRead<'_>;
+    fn input_range(&self, local: Range<usize>) -> Option<Range<usize>>;
+}
+```
+
+They preserve produced and input, reborrow the same constructor and set completion_owner=false. They copy only the already required bounded path/route metadata, which is measured. They copy no observation vector, XML, receipt or model. Exact actual event/adoption routes, not tag/id/equal XML, choose child ownership. A failed translation marks the constructor pending and follows the same old parse Result with Incomplete provenance, never a guessed range.
+
+### Recursive carrier and substantive helper inventory
+
+The active chain is explicit at every relevant stage:
+
+| Actual stage | Carrier and disposition |
+|---|---|
+| Completed normalized writer result | One cached immutable observation Arc owned by normalized_from_plan after actual writer completion, with lock released |
+| Observed ordered parser entry | Option<FieldProducerRead>, actual Initial/Completed/Incomplete, complete descriptor data accessible through its reference |
+| Root CT_P::from_xml_with_read_output | WordParagraphReadOutput.producer=Some(reborrow), same old mapped/unmapped cursor and other outputs |
+| CT_P direct control | Full short child context to from_raw_with_mapped_context_and_maps_observed, actual captured event range/base and selected Control route |
+| CT_P revision | Same full context to from_raw_with_read_output_observed and its private try core. No default Initial wrapper |
+| CT_Sdt private from_xml_with_prefixes_and_maps | Forward its actual optional context into parse_content, with same reader base |
+| CT_Sdt parse_content | Reborrow into the actual modeled child, nested observed CT_Sdt or observed CT_Revision. Preserve old owner.owns grammar and raw retention |
+| append_modeled_content_child paragraph | WordParagraphReadOutput.producer receives that full child context, not Default None. Empty paragraph has no child adoption and keeps its existing empty-root path |
+| Revision parse_revision_content_with_facts | Full context through the real synthetic paragraph helper to its WordParagraphReadOutput at revision.rs:2135 |
+| Active semantic revision paragraph helper | Q1373 continues the actual mode through identity retention and its conditional physical-content semantic read, with parser-recorded revision geometry. Only genuinely unobserved compatibility calls remain None |
+| Nested simple/complex Field constructors | Preserve active mode/context through their actual substantive parser/projection, including their ordered-result recursive parse. Do not mint Initial for a Field parsed from completed output |
+| Control adoption | Same builder, exact translated event span and explicit mode. Completed matches immutable overlay and consumes exactly its bit. No new bitmap or observation lookup |
+| Final successful root | The normalization coordinator retains the one bitmap through immediate AND deferred old adoptions and validates only after old identity/registry success. Initial roots without a continuation retain their original completion boundary |
+
+The necessary internal signature changes are below. They are data-transport corrections in already disclosed files, not new public methods or parsers. Existing compatibility wrappers keep signatures and pass None to their substantive observed cores. New/extended private cores perform the SAME actual old parsing work once.
+
+- Add `producer: Option<FieldProducerRead<'_>>` as the final operand of existing CT_Sdt private parse_content and append_modeled_content_child. Their actual call sites are content_control.rs:2640, :3722 and :3819. Existing initial/active callers pass their full reborrow. None callers remain None. Nested CT_Sdt and revision raw branches at :3740 onward call their already proposed observed cores with the context.
+- Add the same final operand to revision.rs private parse_revision_content_with_facts at :2104 and its one production caller :770. For active semantic projection use a substantive observed core of parse_accepted_revision_content with its existing three operands plus this context, preserving the old three-operand compatibility entry at :2021. Caller :891 is active when reached by the Q1373 observed identity continuation. Caller :1410 is active during an observed revision refresh and uses its actual newly produced frame under Q1373. Only genuinely unobserved invocations pass None. Do not eagerly select either semantic read during the physical reader.
+- Add the same final optional context to private parse_simple_field_with_summary and parse_simple_field_body, preserving their first five operands and old Result/register ordering. Existing parse_simple_field compatibility entry stays three operands and passes None. CT_P's actual nested simple-field branch at text.rs:22434 passes its child context. Its two ordered-result recursive calls carry that mode with the actual result-slice base, not a newly invented Initial. Existing direct/unobserved/test uses remain None.
+- Extend the existing private ComplexFieldProjection with `producer: Option<FieldProducerRead<'a>>`. Its actual production initializers at text.rs:15270, :16205 and :22737 either carry the active full reborrow into that actual nested projection or explicitly None. Its destructuring in complete-result geometry/publication and project_complex_fields preserves the same context, never consumes/recreates a constructor-only sink. Original source/grouped Field bindings retain the already specified actual assembly transcript transport. Completed parsing cannot turn those output bytes into new original authority.
+- content_control.rs parse_inline_run_with_property gains the same final optional context because its actual fldSimple branch at :3170 constructs a Field. That branch and append_modeled_content_child's fldSimple branch at :3408 call a concrete parse_simple_field_observed(raw, prefixes, mapped, producer) -> Result<Option<Field>> core. The old three-operand parse_simple_field wrapper calls this same substantive core with None, preserving summary registration and its actual old mapped operand, including the explicit None at :3170. Regular raw r parsing is terminal for this construction provenance: CT_R::from_xml_with_property_observation does not construct Field/control owners, and the real complex-Field grouping happens later in ComplexFieldProjection. Its raw-run/cursor/property/text operations therefore keep their old signatures and need no artificial producer operand. The active context stays with the containing paragraph/projection, not a fabricated CT_R owner.
+
+All of these routes carry one existing concrete context, not a new registry or WordBlockSourceMaps mode. Block children rejected by SdtOwner::Inline remain their old raw retention with no invented typed adoption. No unrelated table/body/comment/note reader acquires an active context from None. The active Field inline-control grammar is exhaustive here: SdtOwner::Inline.owns at content_control.rs:1262 admits r/fldSimple and revision wrappers, while nested sdt is the same inline owner. Paragraph/table/row/cell children outside that grammar are retained raw. They do not become active typed readers by this correction. The unrelated body/table/comment/note/placeholder initializers therefore stay None.
+
+### Exact adoption signature and legacy initializers
+
+The adoption entry takes the OPTIONAL Initial input explicitly:
+
+```rust
+impl FieldProducerConstructor {
+    pub(crate) fn adopt_control(
+        &mut self, input: Option<usize>, physical: Range<usize>,
+        physical_path: Vec<usize>, current_route: Vec<FieldProducerRoute>,
+        produced: FieldProducerParseInput<'_>,
+    );
+}
+```
+
+The actual root/nested read caller passes its translated range and carried produced value. Initial requires Some(actual input). Completed ignores no missing arena: it accesses the actual immutable observation and direct origin Arc. Incomplete supplies no original origin. One shared builder bitmap handles all nested adopted controls, while each actual emitted occurrence has its own consumed slot. The constructor remains nonescaping until the old top-level Result and old identity checks succeed.
+
+Every WordParagraphReadOutput literal is accounted for in ROOT-CARRIER-CENSUS.json. Its actual existing sites are text.rs:17957,21788,21858,22012, content_control.rs:3254, revision.rs:2135, document.rs:14913, table.rs:3736, comments.rs:314, footnotes.rs:325 and placeholder.rs:3012, plus declaration/destructuring at text.rs:15381/:22029. Existing exhaustive legacy literals add producer:None. Existing `..Default::default()` sites stay None unless they are the specific active recursive paragraph calls identified above. Compatibility adapters do not forward active data accidentally. The two active nested paragraph literals must explicitly set producer=Some(the actual reborrow), even though Default would compile.
+
+Comments/footnotes/placeholder require no product change if their existing Default literals already supply None. They are inventory coverage, not additional allowed semantic files. The already disclosed document.rs/table.rs mechanical None scope remains conditional on exhaustive literals. No public CT_P/CT_R/CT_Sdt/CT_Revision method changes, no new observation API and no additional file is selected.
+
+### Error, lifetime, work and qualification preservation
+
+Both observed root branches execute the same old admission/wrapper/cursor/root/core parse and nested operations, retaining every old Option/Result, source-map Some/None and numerical guard. Moving only from a compatibility adapter to its actual common core does not skip a guard. A legacy None never becomes Completed and missing required Completed data never becomes Initial. Observer problems remain pending without earlier Oxml errors. No recorder lock, mutable observation or model borrow is held across parsing.
+
+Context ownership is precise: the caller owns Arc data and a fresh mutable builder, the ordered parser owns its root context while passing short reborrows, the root read loop owns its received reborrow for that one call, and every nested helper owns only its temporary context. All borrows end on that old function return/error. Only immutable direct original-origin Arcs and rebuilt route facts enter a sealed descriptor, after old successful source identity/registry work. The snapshot cache, exact overlay matching, generated-origin exclusion and no-history/no-XML-copy contract remain unchanged.
+
+Charge actual optional-context path/route copies, base/range checks and existing index/bitmap visits under the previously specified work controls. This correction adds no new XML event, scan, writer, getter, snapshot-vector copy, Source construction, numerical allowance or public semantic test case. Retain the existing actual materialization-plus-normalization positive with mapped and unmapped branches and nested controls, plus its already required private wrong/missing observation and cache checks. Source preflight must prove the entire mode-bearing caller inventory, not only the endpoint type. All27/commands/censuses and all prior Source/G/P/error/final criteria remain. Different affected review and Root adoption precede code. The following generated-node rule completes the same carrier contract.
+
+
+### Generated node storage and terminal actions
+
+The private FieldProducerNode.input is Option<usize> for the same truthful reason as the carried input. A generated/incomplete typed node has input=None and origin=None. Completed source-owned adoption registers the actual immutable overlay input descriptor into this builder and stores its real returned local index with the direct original origin Arc. It never stores zero as a generated source. Its actual current reader route/range remains available as generated geometry.
+
+The public FieldProducerControl original-source overlay type remains unchanged: only source-owned occurrences with a real input are published there. The private completed observation can still record emitted generated controls with origin=None for exact constructor consumption and exclusion from original binding. Complete byte coverage records their actual generated bytes. No new public API field or generated-origin authority is introduced.
+
+Each control/Field/nested reparse event is consumed by one actual adoption path. A helper using the same reader does not consume the parent overlay twice. A helper parsing a captured raw child uses its rebased context and its own exact child span, with the shared bitmap still owned by the outer root. Nested ordered Field parsers use completion_owner=false and do not validate/take the root bitmap on return. A true separately requested producer normalization has its own completed output/context and its own root builder, never borrowed bitmap state from an unrelated earlier operation.
+
+
+The following inline-projection link completes the same recursive chain.
+
+
+### Actual inline complex projection link
+
+The inline-control path does not jump directly from parse_content to ComplexFieldProjection. Forward the same optional context through existing content_control.rs::project_complete_inline_fields at3518 and its actual parse_content caller at3888, then through text.rs::inline_field_paragraph_from_facts at15088 into the initializer at15270. Add only that final optional FieldProducerRead operand to these existing private/crate helpers. The other existing inline_field_paragraph_from_facts caller at content_control.rs:1776 is the inactive direct projection compatibility caller and passes None. No second constructor/serializer is introduced.
+
+The parse_content call already owns physical_source, source_origin and physical_spans. Its context translation uses those ACTUAL reader slice boundaries: the physical_source slice begins at the recorded source_origin, and each existing physical_span is relative to it. The inline projection context therefore rebases to that same recorded selected slice and zero synthetic prefix. It does not treat a component index, copied Vec or equal XML as the parent interval. Its existing grouped source transcript subsequently carries the same mode/origin while moving source controls into complete Fields.
+
+An active complete-result publication takes a short context reborrow through ComplexFieldProjection, preserving the root consumption owner and bitmap. Pure read-only geometry qualification does not consume a control a second time. The actual constructor/adoption or transferred existing constructor token consumes it once. No source proof arises from the earlier geometry result. The separate later compatibility projection has no active completed observation and retains None.
+
+END bounded full-chain correction.
+
+
+## Proposed Q1373 deferred semantic continuation
+
+NONAUTHORITATIVE bounded successor. DRAFT for different affected review. Independent pass3 D1, report5c018d47, corrects the earlier classification of revision.rs:891. This appendix and the reconciled Q1369/Q1371 blocks supersede only premature completion and inactive-call prescriptions. All previously clean producer, immutable observation, cache, short lock, direct original origin, sink, Source, budget and old Result mechanisms remain. No source implementation, API compilation, supported-positive execution or self-approval is supplied.
+
+### Actual old continuation and its conditional position
+
+In the frozen worker text.rs:7106 first parses the actual emitted normalized bytes. The ordered revision branch at revision.rs:770 calls the physical source-facts reader, which deliberately leaves fldSimple deferred at text.rs:22416. It returns semantic_fields_pending, not a promise that a semantic Field/control was constructed. The old identity phase at text.rs:7120 calls retain_ordered_field_source_identities_in. Its accepted-path comparison at:12339 conditionally reaches prepare_semantic_paragraph_projection at:12348. That traversal calls physical_content_paragraph_mut at revision.rs:1849, whose existing condition at:883 reaches parse_accepted_revision_content at:891. This is an active part of observed normalization. The physical reader must not perform that old conditional operation early.
+
+A second actual producer is revision.rs::refresh_accepted_content_in at:1285. Its real emit closure chooses paragraph_content_mapped_in or ordered_paragraph_xml_in at:1324, constructs updated from the existing old raw prefix, actual emitted paragraph bytes and old raw suffix at:1378, reads that updated revision at:1396, conditionally parses semantic content at:1410 and then retains old identities at:1420/:1426. A scoped flag is a Source-map choice, not the new observer enable flag. Both branches carry an active producer only when the existing work has that actual producer recorder. Do not blanket-classify :1410 as None.
+
+### One coordinated root lifetime
+
+For observed normalized_from_plan keep a local immutable observation Arc, mutable rebuilt constructor and complete root FieldProducerRead across both calls. Begin the one completed-consumption arena once after successful old writer completion and frozen observation acquisition. Release the recorder mutex before any old read, origin-registry operation or callback. Call parse_ordered_field_result_observed with root.reborrow(), never moving the coordinator's final ownership into its temporary parse context. Root and recursive reader reborrows all have completion_owner=false for this coordinated case.
+
+At the exact old :7120 position call the observed identity core below with another short reborrow. Keep the old parsed-path comparison, optional conditional semantic traversal, all old identity comparisons, source-fact alias synchronization and registry registration in their existing order. No new provenance consistency result may beat an old parser, identity or registry error. The coordinator validates/ends its bitmap and seals provenance only after the old :7130 register_result succeeds. Old Err drops all local construction/continuation state and returns that exact Err. No observer lock or borrowed context escapes on either path.
+
+An Initial Field constructor which has no old identity continuation still completes at its original root return. An independent ordinary compatibility read allocates no completed bitmap. Initial, Completed and Incomplete retain their exact meanings. A missing required observation does not turn into Initial or None. An incomplete observer preserves the old successful model Result and remains pending without an original binding, with no supported-positive credit.
+
+The analogous observed revision refresh owns a separate local root only for its actual new updated output frame, through :1396, the existing :1410 condition, :1420/:1426 and :1435 alias synchronization. It seals after those old successes and before the existing final assignment. It neither steals the containing parent's bitmap nor resets it. The containing writer later consumes this real successful refreshed revision's direct constructor binding through its actual already selected writer route. The local refreshed model never retains the completed observation or mutable coordinator.
+
+### Parser-recorded deferred geometry, not a model lookup proof
+
+Use a small transient continuation inventory in the existing mutable FieldProducerConstructor. It is not a global registry, source map or persistent model field. The actual immediate reader supplies a record for every successful typed revision adoption in an active owned Field/control paragraph route. Its actual parent adoption index and actual captured raw range are recorded while those parser locals are live, before the revision is pushed into its containing vector. It is not registered from author, time, tag, revision id, old accepted path, equal XML or a later model scan.
+
+The concrete private records are:
+
+```rust
+struct FieldProducerDeferredRevision {
+    route: Vec<FieldProducerRoute>,
+    raw: Range<usize>,
+    input: Option<usize>,
+    physical_path: Vec<usize>,
+    nodes: Range<usize>,
+    generation: usize,
+}
+struct FieldProducerContinuation {
+    revisions: Vec<FieldProducerDeferredRevision>,
+    by_route: BTreeMap<Vec<FieldProducerRoute>, usize>,
+    consumed_owner: Vec<Option<usize>>,
+    replacement: Vec<Range<usize>>,
+}
+```
+
+FieldProducerConstructor has continuation:Option<FieldProducerContinuation>. Existing FieldProducerRoute derives the ordinary private ordering needed by the map. Route records are only current actual construction routes within this one coordinated parser, never original-origin authority. `raw` is the translated actual entire revision event span in the active original input or completed normalized output. `nodes` is the actual append-only constructor-node interval created while that successful physical revision reader ran. Nested intervals can be nested, with actual begin/end indices recorded by those calls. `generation` is the actual local successful read ordinal, not a revision identity. The continuation stores no XML, model reference, receipt copy, observation vector, prior operation, Source or new input allowance. Completed observation data remain exclusively in the caller-owned immutable Arc and are passed as the existing produced operand.
+
+At the CT_P revision push and the inline CT_Sdt revision pushes, the already active full context records the actual new Revision(index) route after the old successful constructor and before its push. Inside a revision's source-facts paragraph the Paragraph route uses the real content slice and same parent's context. Nested active revisions register the same way. A semantic replacement read records a new generation for the actual newly constructed occurrence and replaces its route index only on its successful typed adoption. No old record from another generation or root is accepted as the continuation for this current model occurrence.
+
+The semantic walker enumerates the current vector indices it already traverses and supplies that actual construction route to the continuation lookup. A route key locates a frame which was already authenticated by this parser's actual event/call and adoption. It does not prove original identity itself. The old accepted-run paths are used only by the unchanged semantic identity test. No source geometry is copied from previous's paths or from the source id later rebound by retain_field_source_identity.
+
+A missing, duplicate, stale-generation, out-of-selected-range or ambiguous required frame marks provenance pending and carries Incomplete through the SAME old operation. It does not skip the old semantic parse, change the public Result, substitute None, synthesize bounds or count a supported positive. Every required positive must have a genuine complete frame. A legacy unobserved compatibility operation has None from its entry and stays None.
+
+### Exact callable continuation
+
+Keep the old crate/public entry signatures as compatibility entries. Move their unchanged substantive bodies into these concrete observed cores, adding only the final optional full context. No trait, generic, callback framework, new public method or new file is selected.
+
+```rust
+pub(crate) fn retain_ordered_field_source_identities_in_observed(
+    previous: &CT_P, current: &mut CT_P,
+    origins: Option<&Arc<Mutex<FieldOriginRegistry>>>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> Result<()>;
+pub(crate) fn prepare_semantic_paragraph_projection_observed(
+    value: &mut CT_P, producer: Option<FieldProducerRead<'_>>,
+) -> Result<()>;
+impl CT_Revision {
+    pub(crate) fn physical_content_paragraph_mut_observed(
+        &mut self, producer: Option<FieldProducerRead<'_>>,
+    ) -> Result<Option<&mut CT_P>>;
+}
+fn parse_accepted_revision_content_observed(
+    raw_xml: &[u8], word_prefixes: &[String],
+    input: Option<&WordFieldInput>,
+    producer: Option<FieldProducerRead<'_>>,
+) -> Result<CT_P>;
+```
+
+Existing retain_ordered_field_source_identities_in(previous,current,origins), retain_ordered_field_source_identities(previous,current), prepare_semantic_paragraph_projection(value), public physical_content_paragraph_mut() and parse_accepted_revision_content(raw,prefixes,input) retain their old signatures and supply None to the same substantive cores. Their ordinary callers get no implicit observer. The actual observed normalized_from_plan invocation bypasses those None entries. An observed revision refresh likewise calls the observed identity core regardless of scoped, preserving its old origins Some/None operand. The public physical getter remains unchanged for Native/layout/tests.
+
+Private prepare_semantic_control_projection, prepare_semantic_run_projection, prepare_semantic_table_projection, prepare_semantic_row_projection, prepare_semantic_cell_projection and prepare_semantic_body_projection gain a final Option<FieldProducerRead<'_>> operand. Their preceding actual operands and crate::Result<()> stay unchanged. Every actual recursive call is listed in CONTINUATION-CALLERS.json. The observed paragraph walk uses actual Revision(i) and Control(i) indices. The observed control walk uses actual ControlRevision(i) represented by the existing Revision(i) component under that Control route, and actual Content(i) children. It forwards the actual recorded frame and reborrow into a revision's old physical getter. It recursively forwards that SAME actual paragraph/control context after the getter, since the returned paragraph is the actual semantic read result of that specific frame. No getter is called twice to obtain context.
+
+A full context's selected range for physical_content_paragraph_mut_observed is the actual entire raw revision frame. If its existing kind gate returns None, it still returns None. If the existing condition is false, it returns the existing paragraph with no new parse or overlay consumption. If true, preserve its existing read_context weak-registry upgrade and actual produced WordFieldInput construction, then pass both that existing input and the full context into the semantic core at the existing :891 position. Clear read_context and semantic_fields_pending only where the old body does so after successful parse. Returning &mut CT_P retains no producer borrow and its lifetime is solely the original self borrow. The local full context reborrow ends before the caller recurses with the still-live coordinator.
+
+### Concrete local inventory operations
+
+Add only revision_frame:Option<usize> to the existing private FieldProducerRead. All original/immediate/root contexts initialize None. A continuation context sets Some only from this actual builder's successful recorded occurrence. Reborrow/child_reader preserve the actual field only while selecting that same revision frame. A nested new capture resets it until that actual nested adoption records its own frame. Reconcile every repeated FieldProducerRead shape in the component files below.
+
+```rust
+impl FieldProducerRead<'_> {
+    fn record_revision(
+        &mut self, route: Vec<FieldProducerRoute>, raw: Range<usize>,
+        physical_path: Vec<usize>, nodes: Range<usize>,
+    ) -> Option<usize>;
+    fn revision_continuation(
+        &mut self, route: &[FieldProducerRoute], raw_len: usize,
+    ) -> FieldProducerRead<'_>;
+    fn begin_reprojection(&mut self);
+    fn end_reprojection(&mut self);
+}
+```
+
+record_revision appends only the actual successful current adoption frame described above, returns its actual index and does not report a new Oxml error. revision_continuation performs the indexed current-route/generation/range check, sets revision_frame and returns the same mode/observation with selected/base bound to its actual raw range and reader_prefix=0. On a failed required check it returns the explicit Incomplete provenance context, with no original binding and pending builder, while the old semantic operation still runs. It never returns legacy None to hide an active missing record. begin_reprojection selects the actual recorded frame's nodes interval only when the old physical getter condition is true. end_reprojection pops it after that old parse succeeds. A failed old parse drops the entire outer builder, so no rollback copies are needed.
+
+The observed try revision core records its node start before its old physical parse and actual end after success. Its caller's actual typed push completes the route/raw adoption record. The observed revision refresh has a standalone actual root Revision route: its successful try core supplies this root record before the old conditional :1410 semantic read. No artificial parent CT_P is constructed to acquire it. A nested semantic parse uses only the continuation frame supplied by its actual caller. No public revision field, context pointer, persistent model ordinal or independent TLS is added.
+
+The coordinator owns actual begin/finish on FieldProducerConstructor through its root context, with no new public signature:
+
+```rust
+impl FieldProducerConstructor {
+    fn begin_completed(&mut self, observation: &FieldProducerCompletedObservation);
+    fn finish_completed(&mut self);
+}
+```
+
+begin_completed sizes the one bitmap/owner vector and continuation inventory once for this already qualified producing call, never from a nested helper. finish_completed checks pending state/required coverage, compacts once and drops transient state after the old success frontier. It does not return an earlier Result or synthesize missing provenance. Initial constructors use their actual input metadata and final completeness without a completed bitmap.
+
+### Revision raw to semantic paragraph coordinates
+
+At the existing parse_accepted_revision_content core preserve revision_content_bounds(raw_xml), its root event/prefix binding, namespace choice, variable opening.len(), admission over the same three pieces, mapped.slice(...).with_shell(...), checked byte length, buffer construction, old root read and cursor creation in exact order. These old calls own content_start/content_end and the actual alias-dependent opening. No earlier boundary scan is added to prepare the continuation.
+
+For an actual raw frame R, require its old selected input payload length to match raw_xml.len() only as a post-association consistency check. The semantic payload interval is checked R.start+content_start .. R.start+content_end. Its context base is that real content start, selected is that same interval and reader_prefix is the actual opening.len(). Events in the generated wrapper are not original bytes. Call CT_P::from_xml_with_read_output directly with the exact old prefix/root/cursor arguments, old source_facts=None and all other old None outputs, plus Some of this context. Then call prepare_semantic_paragraph_projection_observed at the existing :2100 position with the same rebased semantic paragraph context. This recursive call is part of the old semantic operation, not a new eager pass. At return, the outer semantic walker retains its old traversal order and may revisit already materialized nodes without parsing/consuming them again.
+
+The physical source-facts helper at :2104 retains its actual fixed opening length5/closing6 correction, separately from this variable semantic wrapper. Never use one helper's prefix length for the other. The snapshot's full output equality is checked only for the true complete root. Every child is bounded by its real selected frame, not forced to match the whole output or reset to base0.
+
+### Exactly one adoption, including replacement of a physical view
+
+Some physical-read typed controls were already adopted before the semantic view replaces that paragraph. They must not appear as two original owners and cannot simply consume a second bitmap bit. Other deferred controls were not constructed until this old semantic read. Distinguish both with actual construction receipts.
+
+The continuation's consumed_owner is a transient actual overlay-slot-to-current-node index, sized once alongside the existing completed_consumed vector. Before the existing condition-selected semantic parse, push only the recorded physical frame's nodes interval onto replacement. This is two indices from the actual prior read, not a clone or scan of its nodes. The new observed semantic parser consumes an unconsumed overlay in the usual way. For an already consumed overlay, exact output span/opening association still must match the immutable observation. Its actual previous consumed_owner must lie inside this precise replaced physical-read interval. Only then transfer the binding to the actual newly constructed node, retire the superseded node and leave that same bit set. No second source occurrence or authority is created. A repeated output occurrence has a different immutable overlay slot and follows its own bit.
+
+A consumed overlay owned outside that actual replaced interval is a duplicate contradiction and stays pending, never a successful transfer. A nested semantic replacement uses its own newly recorded physical interval, not the ancestor interval by guess. On semantic Err preserve the old Err and drop the coordinated builder. On success pop that one replacement scope and keep the actual new current generation. No model/ref clone or old identity comparison supplies the transfer witness. Initial mode transfers its actual recorded input/path node association analogously but allocates no completed overlay bitmap. Incomplete publishes no source-owned binding.
+
+At final successful coordinated completion retire transient deferred records/indexes and compact superseded control nodes in one measured pass before immutable descriptor publication. Add a private superseded:bool to the mutable control-node build record, initialized false and set only by the exact successful replacement transfer. This flag and its consumed-owner node indices belong to the mutable build phase, not the immutable published origin. A control-node array index is not the separately recorded Field binding slot. Preserve actual Field slots and their constructor route associations. No immutable FieldProducerBinding is installed against an unsealed builder or temporary control-node index. Build the final current route-to-control index during that one pass and seal only current nodes. Actual Field binding installation uses its already recorded actual Field slot/route, not a later XML/model identity search. No already published immutable descriptor is edited or renumbered. Do not retain dead generations, consumed-owner arrays, replacement stack or completed snapshots on an immutable Field. Do not copy a whole receipt per revision. Bound and charge new frame/path copies, BTreeMap operations, consumed-owner storage, checks and compaction. Work is in addition to the actual existing parse/semantic traversal, never a free model scan or an unproved quadratic replay.
+
+### Full caller and scope reconciliation
+
+| Actual caller or stage | Required disposition |
+|---|---|
+| text.rs:7106 and:7120 | One coordinator, immediate observed parse followed by old condition-preserving observed identity core, finish after old registry success |
+| text.rs:12329 compatibility wrapper | None, no observed normalizer is routed through it |
+| text.rs:12348 conditional semantic preparation | Same full mode/observation plus actual current parser route, no eager call when old paths already agree |
+| revision.rs:1849/1894 physical getter calls | Observed private getter with actual recorded child revision frame when their entry is active, otherwise true legacy None |
+| revision.rs:891 semantic parse | Active iff actual caller carries that frame and the existing condition selects this operation, not blanket inactive |
+| revision.rs:1410 conditional refresh parse | Observed iff actual refresh work recorder is active, using that actual newly emitted updated frame, otherwise None |
+| revision.rs:1420/1426 identity retention | Observed core with the exact old scoped Some/origins or unscoped None, never infer observer enablement from scoped |
+| revision.rs:2100 nested semantic projection | Same actual rebased paragraph context, one temporary root arena and no new finalization |
+| text.rs:6963 cached-result owner projection | Its later independent compatibility/layout projection is None. Any normalization it calls has already completed its OWN observed coordinator. No stale context escapes from it |
+| text.rs:18808 and other public physical getter callers | Existing unobserved helpers/layout/tests retain None, with no old retry loop or swallowed-Err example used as provenance |
+| retain_field_source_identity recursion at text.rs:12462/12474/12488 | Existing fact/slot/registry comparisons and already materialized field access only. No eager cached-child parse is added. Its actual parsed_cached_child_runs is a stored slice filter, not a hidden new reader |
+| synchronize_source_fact_aliases at revision.rs:1196 | Old alias/slot/raw consistency and actual construction-alias transport only, no new parse, origin lookup or receipt inferred from XML equality |
+
+The recursive semantic helper has a wider legacy traversal than the owned inline Field/control reader. It also visits run drawings/alternate drawings, shape text/text bodies and their body/table/row/cell children. Keep that old traversal and old Results. Those branches do not receive an invented active Field owner frame: the existing immediate raw-run path is terminal for the selected constructor observer, and retained drawing raw XML is serializer authority (text.rs:10715 and drawing.rs:1919). There is no active producer entry through CT_R into drawing/text-box readers in this unchanged owned-control contract. The old prepare_semantic_run_projection therefore passes None down those actual drawing body/text calls, even when its containing paragraph has an active context. Table/body descendants reached only there retain None. Inline-control owner grammar retains unrelated block children raw as already specified in Q1371. This is explicit opaque/raw compatibility coverage, not permission to drop a required owned control overlay.
+
+Any immutable observation purporting to require a source-owned typed Field/control under a branch with no actual producer transport is incomplete and cannot earn positive credit. It must return to Root for ordinary bounded contract disposition rather than be reclassified generated, silently dropped or accepted from equal bytes. The original protected opaque remainder remains byte-exact independently, with no drawing-source API/file expansion selected. This condition does not narrow any original supported acceptance or authorize a valid-input refusal.
+
+### Actual revision refresh frame acquisition
+
+At refresh_accepted_content_in retain the actual successful paragraph emission's already selected producer frame through the existing emit closure's return. Extend that private tuple only with Option<usize> for its ACTUAL recorder frame, not a last-frame getter. The scoped and unscoped emit branches both return their actual observed frame when enabled. Before/after the existing updated.extend_from_slice calls, record the known retained original prefix and suffix and actual produced paragraph segment into a completed frame for that exact updated buffer. Reuse the original revision's actual constructor association and existing recorder piece/Child geometry, not template read_context or WordSourceMap as producer authority. An authored/unbound original revision contributes generated prefix/suffix, never fake original ingress.
+
+Freeze that exact completed updated frame under the same short-lock rule AFTER all old emission/capacity checks and old updated construction. Release the guard before :1396. A fresh local rebuilt coordinator uses Completed only for a complete immutable frame, otherwise Incomplete. The observed try_from_raw core gets that root context, and the old :1410 condition then calls the semantic core with its actual root raw frame. Retain this context through the old identity and alias checks, then seal and install only direct immutable constructor binding for that actual refreshed revision. Forward this binding into the actual containing writer route via the existing producer transport, without renewing work allowance. No field/revision getter, writer replay, Source construction, extra XML parse or ref clone obtains the frame.
+
+The actual refresh_accepted_content_in calls at revision.rs:1022, :1070, :1167 and ordinary wrapper :1282 preserve all existing operands, old Results and conditional invocation. No new public signature is selected. Their existing WordOperationWork carries the already disclosed optional recorder. Snapshot acquisition is conditional on that actual recorder, not the existence of an arbitrary Source map or test TLS. Its frame is not reused as the containing paragraph's final frame.
+
+### Preservation and verification limits
+
+All27 original literal controls, exact commands, caller/discriminator payloads and accepted semantic/final riders remain unchanged. Strengthen the existing mandatory nested revision/materialization/normalization positive with the actual conditional deferred-read receipt, generation/coordinate and final exactly-once adoption assertions. It must show old physical deferral, the real old conditional identity read, complete source-owned rebuilt origin and no premature finalization. Add only the necessary private wrong/stale frame or transfer-outside-replaced-span checks alongside the existing missing/wrong observation negatives. They preserve old Results and later pending disposition. No new public semantic fixture label or source prototype is supplied by this packet.
+
+A meaningful compiled sensitivity that omits only the active deferred continuation must fail that actual producer/source assertion after the real positive's setup/admission and old calls. A compile failure, generic pending result or unsupported fixture is no kill. Restore exact source and earn the existing affected GREEN. Source preflight must inspect every current active caller and compatibility initializer plus both normalizer coordinator endings. All original Source/resource/RSS, installed Native/Python/CLI, Word/schema/hash49/seven samples/package/WASM/SemVer and final sprint gates remain. Independent different affected assessment and Root adoption precede code.
+
+END bounded normal author successor.
+
+
+## Root complete Q1366 producer and Q1373 continuation adoption
+
+Root adopts the complete producer amendment, precise prior-clause reconciliation and deferred semantic continuation after different affected full-chain contract pass4 17f36f8435721a173441d0c9b6b4e59ddb2d083cee75ca7a2c1aaa8dfd7a3359 reaches zero defects, smells and nitpicks. The reviewed current mechanism supersedes only the explicitly named old prescriptions, preserving the entire acceptance inventory. Actual producer/source observation includes the immediate and conditionally deferred identity phases and actual refresh before final completion. No runtime, positive receipt, Source allowance, LOCAL or final qualification follows design adoption.
+
+Actual worker source remains comparison fcc88369 and properties6a6830. Product implementation waits for a conflict-free comparison.rs lease after F406. All original controls, source/initializer preflight, measured work, implementation and independent working microscope, HLD, installed/native/Word/schema/hash/resource and final gates remain mandatory. The sole plan stays approved, with actual story running and incomplete.

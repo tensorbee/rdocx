@@ -776,3 +776,8 @@ Keep the existing healthy Some/Bytes identity controls, actual no-extra-S-public
 ## Root Q1370 and Q1372 affected disposition
 
 Independent source-domain pass1 records zero defects, smells and nitpicks on the finite public style-update candidate and no-narrowing appendix. Root adopts that factual clarification, preserving the complete LOCAL nonidentity publication requirement. Source2 import-only correction is independently clean in initial-test-source pass2. Neither review is execution or closure of Q1370. Freeze the actual finite Some and Bytes setup, independent graph and work assertions before a separately qualified baseline. Preserve every original row, Source authority rule and installed SAME-INPUT obligation.
+
+
+## Q-S961-INT-1374, F-X380 relationship fixture equality must use supported observations
+
+Actual Source3 OLD LIB ends101 with four E0369 diagnostics at document.rs:65892,65899,66074,66078. The candidate compares Option<Relationships>, while the existing collection intentionally has no PartialEq at oxml-opc/src/relationship.rs:145. Catalogue and body are unvisited, so no semantic RED is established. Root adopts test-only comparisons of actual option presence, complete public relationship items and exact existing to_xml output, preserving the original old-owner relationship byte and graph oracle. Do not add a production equality implementation, drop relationship checks, compare only lengths or accept any build failure as regression proof. Preserve the full failed compiler epoch, rebind the source and obtain a different affected preflight before a fresh bounded build. The existing S96.1 F-X380 story owns this finding.
