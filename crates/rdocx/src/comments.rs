@@ -21,6 +21,13 @@ use rdocx_oxml::text::{CommentRangeMarker, HyperlinkSpan};
 use crate::document::{CommentParagraphValue, visit_body_paragraphs_lazy};
 use crate::{ContentLocation, Document, Error, Result};
 
+pub(crate) struct FragmentCommentImport {
+    pub(crate) source_owner: Option<String>,
+    pub(crate) selected_comment_ids: Vec<i32>,
+    pub(crate) comment_ids: BTreeMap<String, String>,
+    pub(crate) paragraph_ids: HashMap<String, String>,
+}
+
 #[cfg(test)]
 thread_local! {
     static COMMENT_PARENT_READ_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -1209,9 +1216,15 @@ impl Document {
         source: Option<&CT_Comments>,
         source_extended: Option<&CT_CommentsEx>,
         ids: &[String],
-    ) -> Result<BTreeMap<String, String>> {
+        source_owner: Option<&str>,
+    ) -> Result<FragmentCommentImport> {
         if ids.is_empty() {
-            return Ok(BTreeMap::new());
+            return Ok(FragmentCommentImport {
+                source_owner: None,
+                selected_comment_ids: Vec::new(),
+                comment_ids: BTreeMap::new(),
+                paragraph_ids: HashMap::new(),
+            });
         }
         let source = source.ok_or_else(|| {
             Error::Other("document fragment references a missing comments part".to_owned())
@@ -1220,15 +1233,67 @@ impl Document {
         self.ensure_comment_relationships()?;
         let included_ids = selected_fragment_comment_ids(source, source_extended, ids)?;
 
-        let mut remap = BTreeMap::<String, String>::new();
-        let mut paragraph_remap = HashMap::<String, String>::new();
+        let mut completed = FragmentCommentImport {
+            source_owner: source_owner.map(str::to_owned),
+            selected_comment_ids: Vec::new(),
+            comment_ids: BTreeMap::new(),
+            paragraph_ids: HashMap::new(),
+        };
+        self.publish_fragment_comment_delta(
+            source,
+            source_extended,
+            &included_ids,
+            &mut completed,
+        )?;
+        Ok(completed)
+    }
+
+    pub(crate) fn extend_fragment_comment_import_staged(
+        &mut self,
+        source: &CT_Comments,
+        source_extended: Option<&CT_CommentsEx>,
+        ids: &[String],
+        source_owner: &str,
+        completed: &mut FragmentCommentImport,
+    ) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        if let Some(owner) = completed.source_owner.as_deref() {
+            if crate::document::part_name_identity(owner)
+                != crate::document::part_name_identity(source_owner)
+            {
+                return Err(Error::Other(
+                    "appended fragment comments have a different original definition owner".into(),
+                ));
+            }
+        } else {
+            self.ensure_comment_models()?;
+            self.ensure_comment_relationships()?;
+            completed.source_owner = Some(source_owner.to_owned());
+        }
+        let mut selection = completed.comment_ids.keys().cloned().collect::<Vec<_>>();
+        selection.extend(ids.iter().cloned());
+        let included_ids = selected_fragment_comment_ids(source, source_extended, &selection)?;
+        self.publish_fragment_comment_delta(source, source_extended, &included_ids, completed)
+    }
+
+    fn publish_fragment_comment_delta(
+        &mut self,
+        source: &CT_Comments,
+        source_extended: Option<&CT_CommentsEx>,
+        included_ids: &HashSet<i32>,
+        completed: &mut FragmentCommentImport,
+    ) -> Result<()> {
+        let remap = &mut completed.comment_ids;
+        let paragraph_remap = &mut completed.paragraph_ids;
+        let already_imported = remap.keys().cloned().collect::<HashSet<_>>();
         let mut reserved_para_ids =
             occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
-        for comment in source
-            .comments
-            .iter()
-            .filter(|comment| included_ids.contains(&comment.id))
-        {
+        for comment in source.comments.iter().filter(|comment| {
+            included_ids.contains(&comment.id)
+                && !already_imported.contains(&comment.id.to_string())
+        }) {
             let new_id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
             remap.insert(comment.id.to_string(), new_id.to_string());
             for old_para_id in comment.paragraph_ids.iter().flatten() {
@@ -1238,11 +1303,10 @@ impl Document {
         }
 
         let mut imported_comments = Vec::new();
-        for source_comment in source
-            .comments
-            .iter()
-            .filter(|comment| included_ids.contains(&comment.id))
-        {
+        for source_comment in source.comments.iter().filter(|comment| {
+            included_ids.contains(&comment.id)
+                && !already_imported.contains(&comment.id.to_string())
+        }) {
             let new_id = remap
                 .get(&source_comment.id.to_string())
                 .and_then(|id| id.parse::<i32>().ok())
@@ -1268,7 +1332,19 @@ impl Document {
 
         if let Some(source_extended) = source_extended {
             let mut imported_extended = Vec::new();
+            let new_paragraph_ids = source
+                .comments
+                .iter()
+                .filter(|comment| {
+                    included_ids.contains(&comment.id)
+                        && !already_imported.contains(&comment.id.to_string())
+                })
+                .flat_map(|comment| comment.paragraph_ids.iter().flatten())
+                .collect::<HashSet<_>>();
             for extension in &source_extended.comments {
+                if !new_paragraph_ids.contains(&extension.para_id) {
+                    continue;
+                }
                 let Some(para_id) = paragraph_remap.get(&extension.para_id).cloned() else {
                     continue;
                 };
@@ -1296,8 +1372,17 @@ impl Document {
                 .comments
                 .extend(imported_extended);
         }
+        completed.selected_comment_ids = source
+            .comments
+            .iter()
+            .filter(|comment| {
+                included_ids.contains(&comment.id)
+                    || already_imported.contains(&comment.id.to_string())
+            })
+            .map(|comment| comment.id)
+            .collect();
         self.comments_dirty = true;
-        Ok(remap)
+        Ok(())
     }
 
     /// Return bookmarks and malformed marker reports in main-story paragraph order.
@@ -2496,7 +2581,7 @@ fn inherit_fragment_comment_namespace_declarations(
     }
 }
 
-fn selected_fragment_comment_ids(
+pub(crate) fn selected_fragment_comment_ids(
     source: &CT_Comments,
     source_extended: Option<&CT_CommentsEx>,
     ids: &[String],
@@ -7976,9 +8061,10 @@ mod tests {
                 source.comments.as_deref(),
                 source.comments_extended.as_deref(),
                 &[root.to_string()],
+                source.comments_part_name.as_deref(),
             )
             .unwrap();
-        assert_eq!(remap.len(), 2);
+        assert_eq!(remap.comment_ids.len(), 2);
         let bytes = destination.to_bytes().unwrap();
         let reopened = Document::from_bytes(&bytes).unwrap();
         let comments = reopened.comments();

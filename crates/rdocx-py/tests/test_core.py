@@ -26655,3 +26655,266 @@ def test_fx385_shared_drawing_field_public_comparison_roundtrips(granularity):
         baseline = rdocx.Document.from_bytes(wanted)
         assert reopened.compare(baseline, "F385-repeat", "2026-11-28T00:00:00Z", granularity=granularity) == ()
         assert reopened.revisions == ()
+
+
+@pytest.mark.parametrize("footer", [False, True])
+@pytest.mark.parametrize("rename", [False, True])
+@pytest.mark.parametrize("insertion", ["fragment", "document"])
+def test_fragment_selected_story_companion_maps(footer, rename, insertion):
+    """F378 same literal Native owner data through both Python import surfaces."""
+    import io
+    import posixpath
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    w14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+    w15 = "http://schemas.microsoft.com/office/word/2012/wordml"
+    kind, root = ("footer", "ftr") if footer else ("header", "hdr")
+    story = f"word/{kind}1.xml"
+    note_kind = "endnote" if footer else "footnote"
+    note_part = f"word/{note_kind}s.xml"
+
+    def package(populated):
+        author = "F378-host" if populated else "F378-source"
+        seed = rdocx.Document().to_bytes()
+        with zipfile.ZipFile(io.BytesIO(seed)) as archive:
+            parts = {name: archive.read(name) for name in archive.namelist()}
+        note_ref = "" if populated else f'<d:r><d:{note_kind}Reference d:id="4"/></d:r>'
+        parts["word/document.xml"] = (
+            f'<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p><w:pPr>'
+            f'<w:sectPr><w:{kind}Reference w:type="default" r:id="rIdSelected"/>'
+            '</w:sectPr></w:pPr><w:commentRangeStart w:id="0"/><w:r>'
+            f'<w:t>{author}</w:t></w:r><w:commentRangeEnd w:id="0"/>'
+            '<w:r><w:commentReference w:id="0"/></w:r></w:p><w:p><w:r>'
+            '<w:t>F378-unselected-tail</w:t></w:r></w:p><w:sectPr>'
+            '<w:headerReference w:type="default" r:id="rIdExcluded"/>'
+            '</w:sectPr></w:body></w:document>'
+        ).encode()
+        parts[story] = (
+            f'<d:{root} xmlns:d="{w}" xmlns:w="urn:F378-foreign" xmlns:rr="{r}">'
+            '<d:p><d:commentRangeStart d:id="1"/><d:r>'
+            f'<d:t>{author}-selected-story</d:t></d:r><d:commentRangeEnd d:id="1"/>'
+            '<d:r><d:commentReference d:id="1"/></d:r><d:hyperlink rr:id="rIdSame">'
+            f'<d:r><d:t>{author}-owned-link</d:t></d:r></d:hyperlink>'
+            '<w:commentReference w:id="777"/>'
+            '<x:keep xmlns:x="urn:F378-opaque" x:name="x:token"/>'
+            f'{note_ref}</d:p></d:{root}>'
+        ).encode()
+        parts["word/f378-story-target.xml"] = f"<target owner='{author}-story'/>".encode()
+        parts[f"word/_rels/{kind}1.xml.rels"] = (
+            f'<Relationships xmlns="{pr}"><Relationship Id="rIdSame" Type="{r}/hyperlink" '
+            'Target="f378-story-target.xml"/></Relationships>'
+        ).encode()
+        parts["word/excluded.xml"] = (
+            f'<w:hdr xmlns:w="{w}"><w:p><w:r><w:t>{author}-excluded-final</w:t>'
+            '</w:r></w:p></w:hdr>'
+        ).encode()
+        parts["word/comments.xml"] = (
+            f'<w:comments xmlns:w="{w}" xmlns:w14="{w14}">'
+            f'<w:comment w:id="0" w:author="{author}-root"><w:p w14:paraId="00000010">'
+            f'<w:r><w:t>{author}-root-definition</w:t></w:r></w:p></w:comment>'
+            f'<w:comment w:id="1" w:author="{author}-reply"><w:p w14:paraId="00000011">'
+            f'<w:r><w:t>{author}-reply-definition</w:t></w:r></w:p></w:comment></w:comments>'
+        ).encode()
+        parts["word/commentsExtended.xml"] = (
+            f'<w15:commentsEx xmlns:w15="{w15}"><w15:commentEx w15:paraId="00000010"/>'
+            '<w15:commentEx w15:paraId="00000011" w15:paraIdParent="00000010"/>'
+            '</w15:commentsEx>'
+        ).encode()
+        relations = [
+            ("rIdSelected", f"{r}/{kind}", f"{kind}1.xml"),
+            ("rIdExcluded", f"{r}/header", "excluded.xml"),
+            ("rIdComments", f"{r}/comments", "comments.xml"),
+            ("rIdCommentsEx", "http://schemas.microsoft.com/office/2011/relationships/commentsExtended", "commentsExtended.xml"),
+        ]
+        overrides = [
+            (story, f"application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml"),
+            ("word/excluded.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"),
+            ("word/comments.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"),
+            ("word/commentsExtended.xml", "application/vnd.ms-word.commentsExtended+xml"),
+            ("word/f378-story-target.xml", "application/xml"),
+        ]
+        if not populated:
+            parts[note_part] = (
+                f'<w:{note_kind}s xmlns:w="{w}" xmlns:r="{r}"><w:{note_kind} w:id="4"><w:p>'
+                '<w:pPr><w:pStyle w:val="F378Note"/><w:numPr><w:ilvl w:val="0"/>'
+                f'<w:numId w:val="7"/></w:numPr></w:pPr><w:r><w:t>F378-{note_kind}</w:t></w:r>'
+                '<w:hyperlink r:id="rIdSame"><w:r><w:t>F378-note-owned-link</w:t></w:r>'
+                f'</w:hyperlink></w:p></w:{note_kind}></w:{note_kind}s>'
+            ).encode()
+            parts[f"word/_rels/{note_kind}s.xml.rels"] = (
+                f'<Relationships xmlns="{pr}"><Relationship Id="rIdSame" Type="{r}/hyperlink" '
+                'Target="f378-note-target.xml"/></Relationships>'
+            ).encode()
+            parts["word/f378-note-target.xml"] = b"<target owner='F378-note'/>"
+            parts["word/styles.xml"] = parts["word/styles.xml"].replace(
+                b"</w:styles>", b'<w:style w:type="paragraph" w:styleId="F378Note">'
+                b'<w:name w:val="F378 selected note only"/></w:style></w:styles>'
+            )
+            parts["word/numbering.xml"] = (
+                f'<w:numbering xmlns:w="{w}"><w:abstractNum w:abstractNumId="7"><w:lvl w:ilvl="0">'
+                '<w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>'
+                '</w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="7"/>'
+                '</w:num></w:numbering>'
+            ).encode()
+            relations += [("rIdF378Notes", f"{r}/{note_kind}s", f"{note_kind}s.xml"),
+                          ("rIdF378Numbering", f"{r}/numbering", "numbering.xml")]
+            overrides += [(note_part, f"application/vnd.openxmlformats-officedocument.wordprocessingml.{note_kind}s+xml"),
+                          ("word/numbering.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"),
+                          ("word/f378-note-target.xml", "application/xml")]
+        if populated:
+            for host_kind in ["footnote", "endnote"]:
+                host_part = f"word/{host_kind}s.xml"
+                parts[host_part] = (
+                    f'<w:{host_kind}s xmlns:w="{w}"><w:{host_kind} w:id="4"><w:p><w:r>'
+                    f'<w:t>F378-host-{host_kind}</w:t></w:r></w:p></w:{host_kind}></w:{host_kind}s>'
+                ).encode()
+                relations.append((f"rIdHost{host_kind}", f"{r}/{host_kind}s", f"{host_kind}s.xml"))
+                overrides.append((host_part, f"application/vnd.openxmlformats-officedocument.wordprocessingml.{host_kind}s+xml"))
+        rel_xml = parts["word/_rels/document.xml.rels"]
+        parts["word/_rels/document.xml.rels"] = rel_xml.replace(
+            b"</Relationships>",
+            "".join(f'<Relationship Id="{key}" Type="{typ}" Target="{target}"/>'
+                    for key, typ, target in relations).encode() + b"</Relationships>",
+        )
+        parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
+            b"</Types>", "".join(f'<Override PartName="/{name}" ContentType="{typ}"/>'
+                                  for name, typ in overrides).encode() + b"</Types>",
+        )
+        result = io.BytesIO()
+        with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data in parts.items():
+                archive.writestr(name, data)
+        return result.getvalue()
+
+    def physical(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def target(parts, owner, rel_id):
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        matches = [node for node in ET.fromstring(parts[sidecar])
+                   if node.tag == f"{{{pr}}}Relationship" and node.get("Id") == rel_id]
+        assert len(matches) == 1
+        relation = matches[0]
+        assert relation.get("TargetMode") in (None, "Internal")
+        return posixpath.normpath(posixpath.join(posixpath.dirname(owner), relation.get("Target"))), relation.get("Type")
+
+    import hashlib
+    import importlib.machinery
+    from pathlib import Path
+    import rdocx._rdocx as installed_extension
+
+    extension = Path(installed_extension.__file__).resolve()
+    assert any(str(extension).endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)
+    print("F378 installed-extension", extension.name, hashlib.sha256(extension.read_bytes()).hexdigest())
+    source = rdocx.Document.from_bytes(package(False))
+    destination = rdocx.Document.from_bytes(package(True))
+    source_before = source.to_bytes()
+    destination_before = destination.to_bytes()
+    old_parts = physical(destination_before)
+    held_source = source.paragraphs[0]
+    held_destination = destination.paragraphs[0]
+    assert held_source.text == "F378-source"
+    assert held_destination.text == "F378-host"
+    assert destination.insert_document(rdocx.Document(), at=0) is None
+    assert destination.to_bytes() == destination_before
+    with pytest.raises(TypeError):
+        destination.insert_document(source, at=True)
+    assert destination.to_bytes() == destination_before
+    assert held_destination.text == "F378-host"
+    policy = (rdocx.FragmentConflictPolicy.rename_all() if rename
+              else rdocx.FragmentConflictPolicy.reuse_equivalent())
+    if insertion == "fragment":
+        body = next(item for item in source.stories if item.kind == "body")
+        fragment = rdocx.DocumentFragment.from_range(
+            source, rdocx.ContentLocation(body, "paragraph", [0]),
+            rdocx.ContentLocation(body, "paragraph", [1]),
+            include_final_section_properties=False,
+        )
+        host_body = next(item for item in destination.stories if item.kind == "body")
+        assert destination.import_fragment(rdocx.ContentLocation(host_body, "paragraph", [0]), fragment, policy=policy) is None
+    else:
+        assert destination.insert_document(source, at=0, policy=policy) is None
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_destination.text
+    assert source.to_bytes() == source_before
+    assert held_source.text == "F378-source"
+
+    def check(data):
+        parts = physical(data)
+        main = ET.fromstring(parts["word/document.xml"])
+        comments = ET.fromstring(parts["word/comments.xml"])
+        by_author = {node.get(f"{{{w}}}author"): node for node in comments if node.tag == f"{{{w}}}comment"}
+        assert set(by_author) == {"F378-host-root", "F378-host-reply", "F378-source-root", "F378-source-reply"}
+        assert {key: node.get(f"{{{w}}}id") for key, node in by_author.items()} == {
+            "F378-host-root": "0", "F378-host-reply": "1", "F378-source-root": "2", "F378-source-reply": "3"}
+        assert [node.get(f"{{{w}}}id") for node in main.iter(f"{{{w}}}commentReference")] == ["2", "0"]
+        copied = []
+        for reference in main.iter(f"{{{w}}}{kind}Reference"):
+            name, typ = target(parts, "word/document.xml", reference.get(f"{{{r}}}id"))
+            assert typ == f"{r}/{kind}"
+            if b"F378-source-selected-story" in parts[name]:
+                copied.append(name)
+        assert len(copied) == 1
+        name = copied[0]
+        node = ET.fromstring(parts[name])
+        for tag in ["commentRangeStart", "commentRangeEnd", "commentReference"]:
+            assert [item.get(f"{{{w}}}id") for item in node.iter(f"{{{w}}}{tag}")] == ["3"]
+        assert [item.get("{urn:F378-foreign}id") for item in node.iter("{urn:F378-foreign}commentReference")] == ["777"]
+        assert [item.get("{urn:F378-opaque}name") for item in node.iter("{urn:F378-opaque}keep")] == ["x:token"]
+        for owner, tree, payload in [(name, node, b"<target owner='F378-source-story'/>"),
+                                     (note_part, ET.fromstring(parts[note_part]), b"<target owner='F378-note'/>")]:
+            links = list(tree.iter(f"{{{w}}}hyperlink"))
+            assert len(links) == 1
+            linked, typ = target(parts, owner, links[0].get(f"{{{r}}}id"))
+            assert typ == f"{r}/hyperlink"
+            assert parts[linked] == payload
+        refs = [item.get(f"{{{w}}}id") for item in node.iter(f"{{{w}}}{note_kind}Reference")]
+        assert len(refs) == 1
+        definitions = [item for item in ET.fromstring(parts[note_part])
+                       if item.tag == f"{{{w}}}{note_kind}" and item.get(f"{{{w}}}type") in (None, "normal")]
+        assert len(definitions) == 2
+        assert refs == ["2"]
+        actual_notes = {item.get(f"{{{w}}}id"): item for item in definitions}
+        assert set(actual_notes) == {"2", "4"}
+        assert "".join(item.text or "" for item in actual_notes["4"].iter(f"{{{w}}}t")) == f"F378-host-{note_kind}"
+        assert "".join(item.text or "" for item in actual_notes["2"].iter(f"{{{w}}}t")) == f"F378-{note_kind}F378-note-owned-link"
+        style_id = actual_notes["2"].find(f".//{{{w}}}pStyle").get(f"{{{w}}}val")
+        styles = ET.fromstring(parts["word/styles.xml"])
+        assert [item.find(f"{{{w}}}name").get(f"{{{w}}}val") for item in styles
+                if item.tag == f"{{{w}}}style" and item.get(f"{{{w}}}styleId") == style_id] == ["F378 selected note only"]
+        num_id = actual_notes["2"].find(f".//{{{w}}}numId").get(f"{{{w}}}val")
+        numbering = ET.fromstring(parts["word/numbering.xml"])
+        nums = [item for item in numbering if item.tag == f"{{{w}}}num" and item.get(f"{{{w}}}numId") == num_id]
+        assert len(nums) == 1
+        abstract_id = nums[0].find(f"{{{w}}}abstractNumId").get(f"{{{w}}}val")
+        abstracts = [item for item in numbering if item.tag == f"{{{w}}}abstractNum" and item.get(f"{{{w}}}abstractNumId") == abstract_id]
+        assert len(abstracts) == 1
+        level = abstracts[0].find(f"{{{w}}}lvl")
+        assert level.get(f"{{{w}}}ilvl") == "0"
+        assert level.find(f"{{{w}}}start").get(f"{{{w}}}val") == "1"
+        assert level.find(f"{{{w}}}numFmt").get(f"{{{w}}}val") == "decimal"
+        assert level.find(f"{{{w}}}lvlText").get(f"{{{w}}}val") == "%1."
+        other_note = "word/footnotes.xml" if footer else "word/endnotes.xml"
+        assert parts[other_note] == old_parts[other_note]
+        para = by_author["F378-source-reply"].find(f"{{{w}}}p").get(f"{{{w14}}}paraId")
+        parent = by_author["F378-source-root"].find(f"{{{w}}}p").get(f"{{{w14}}}paraId")
+        ex = ET.fromstring(parts["word/commentsExtended.xml"])
+        assert [item.get(f"{{{w15}}}paraIdParent") for item in ex if item.get(f"{{{w15}}}paraId") == para] == [parent]
+        for unchanged in [story, "word/f378-story-target.xml", "word/excluded.xml"]:
+            assert parts[unchanged] == old_parts[unchanged]
+        assert not any(b"F378-source-excluded-final" in value for value in parts.values())
+        texts = [item.text for item in main.iter(f"{{{w}}}t")]
+        assert texts.count("F378-unselected-tail") == (1 if insertion == "fragment" else 2)
+        assert len(main.findall(f".//{{{w}}}commentReference")) == 2
+
+    saved = destination.to_bytes()
+    check(saved)
+    reopened = rdocx.Document.from_bytes(saved)
+    check(reopened.to_bytes())
+    assert reopened.paragraphs[0].text == "F378-source"
+    assert source.to_bytes() == source_before

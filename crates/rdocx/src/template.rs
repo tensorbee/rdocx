@@ -6093,6 +6093,220 @@ pub(crate) fn f382_import_repeated_comment_fixture(
     Ok((candidate, imported))
 }
 
+#[cfg(test)]
+pub(crate) fn f378_publish_repeated_selected_story_fixture(
+    document: &mut Document,
+    source_branch: bool,
+) -> Result<()> {
+    let data = Value::Null;
+    document.validate_model_resource_limits()?;
+    let records = document.template_word_record_inputs();
+    let mut current_paragraphs = Vec::new();
+    crate::document::visit_body_paragraphs(
+        &document.document.body.content,
+        false,
+        &mut |paragraph| {
+            current_paragraphs.push(paragraph);
+        },
+    );
+    for note in &document.footnotes.footnotes {
+        for paragraph in &note.paragraphs {
+            crate::document::visit_paragraph(paragraph, false, &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            });
+        }
+    }
+    if let Some(glossary) = &document.glossary {
+        for part in &glossary.doc_parts {
+            crate::document::visit_body_paragraphs(&part.body.content, false, &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            });
+        }
+    }
+    if let Some(comments) = &document.comments {
+        for comment in &comments.comments {
+            current_paragraphs.extend(comment.paragraphs.iter());
+        }
+    }
+    let mut current_bodies = vec![&document.document.body];
+    let mut current_word_sources = Vec::new();
+    if let Some(glossary) = &document.glossary {
+        current_word_sources.push(glossary.retained_xml());
+        for part in &glossary.doc_parts {
+            current_bodies.push(&part.body);
+            current_word_sources.push(part.retained_xml());
+        }
+    }
+    if let Some(comments) = &document.comments {
+        current_word_sources.extend(comments.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+        for comment in &comments.comments {
+            current_word_sources.extend(comment.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+        }
+    }
+    current_word_sources.extend(records.records());
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        document
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect(),
+        current_paragraphs,
+        current_bodies,
+        Vec::new(),
+        Vec::new(),
+        current_word_sources,
+        &data,
+    )?;
+    let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(document);
+    lineage.records = Some(&records);
+    let mut main_sources = crate::document::TemplateMainSources::default();
+    let originals =
+        candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
+    candidate.prepare_staged_template_package(&mut operation, &mut lineage, &mut main_sources)?;
+    let mut programs =
+        candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
+    if originals.len() != programs.len() {
+        return Err(template_error(
+            "F378 preparation changed actual root correspondence",
+        ));
+    }
+    for (original, current) in originals.iter().zip(&mut programs) {
+        retain_original_template_locations(original, current)?;
+    }
+    let mut evaluation = TemplateEvaluation {
+        data: &data,
+        operation,
+        lineage,
+        sources: main_sources,
+        versioned: true,
+        occurrence: 0,
+        callback_locations: None,
+        identity_state: None,
+        formatter: None,
+    };
+    let body = programs
+        .iter()
+        .find(|program| program.story.kind() == crate::StoryKind::Body)
+        .ok_or_else(|| template_error("F378 fixture has no actual body program"))?;
+    let item = body
+        .items
+        .first()
+        .ok_or_else(|| template_error("F378 fixture has no actual first item"))?;
+    let selected = if source_branch {
+        let parent = body
+            .source
+            .as_ref()
+            .ok_or_else(|| template_error("F378 actual parent Source absent"))?;
+        let selected = evaluation.operation.compose_sources(&[(
+            Some(parent.as_ref()),
+            item.range.start - body.ranges[0].start..item.range.end - body.ranges[0].start,
+            &[],
+        )])?;
+        crate::document::TemplateFragmentSelection::Source(Box::new(
+            evaluation
+                .operation
+                .close_source_namespaces(selected, &item.scope)?,
+        ))
+    } else {
+        crate::document::TemplateFragmentSelection::Bytes(
+            crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?,
+        )
+    };
+    let mut allocations = Vec::new();
+    let mut pending_drawings = HashSet::new();
+    let imported = candidate.template_import_repeated_blocks(
+        body,
+        selected,
+        true,
+        &mut allocations,
+        &mut pending_drawings,
+        &mut evaluation,
+    )?;
+    assert_eq!(
+        imported.source.is_some(),
+        source_branch,
+        "F378 actual importer Source branch"
+    );
+    assert_eq!(
+        imported.items.len(),
+        1,
+        "F378 selected direct paragraph correspondence"
+    );
+    let imported_item = &imported.items[0];
+    let imported_start = imported_item.range.start - imported.ranges[0].start;
+    let imported_end = imported_item.range.end - imported.ranges[0].start;
+    assert_eq!(
+        &imported.raw[imported_start..imported_end],
+        imported_item.raw.as_slice()
+    );
+    let selected_source = if let Some(parent) = &imported.source {
+        let selected = evaluation.operation.compose_sources(&[(
+            Some(parent.as_ref()),
+            imported_start..imported_end,
+            &[],
+        )])?;
+        Some(
+            evaluation
+                .operation
+                .close_source_namespaces(selected, &imported_item.scope)?,
+        )
+    } else {
+        None
+    };
+    let selected_bytes = if selected_source.is_none() {
+        crate::document::close_content_fragment_namespaces(
+            &imported_item.raw,
+            &imported_item.scope,
+        )?
+    } else {
+        Vec::new()
+    };
+    let fresh = canonical_root_base(&mut candidate, body, &pending_drawings, &mut evaluation)?;
+    let current_item = fresh
+        .items
+        .first()
+        .ok_or_else(|| template_error("F378 actual current first item disappeared"))?;
+    let start = current_item.range.start - fresh.ranges[0].start;
+    let end = current_item.range.end - fresh.ranges[0].start;
+    let rendered = if let Some(parent) = &fresh.source {
+        let middle = match &selected_source {
+            Some(source) => (Some(source), 0..source.as_bytes().len(), &[][..]),
+            None => (None, 0..0, selected_bytes.as_slice()),
+        };
+        TemplateReplay::Scoped(evaluation.operation.compose_sources(&[
+            (Some(parent.as_ref()), 0..start, &[]),
+            middle,
+            (Some(parent.as_ref()), end..parent.as_bytes().len(), &[]),
+        ])?)
+    } else {
+        let mut bytes = fresh.raw.clone();
+        let selected = match selected_source {
+            Some(source) => evaluation.operation.finish_source(source)?,
+            None => selected_bytes,
+        };
+        bytes.splice(start..end, selected);
+        TemplateReplay::Unscoped(bytes)
+    };
+    match rendered {
+        TemplateReplay::Scoped(produced) => candidate.template_publish_program_source(
+            &fresh,
+            produced,
+            &mut evaluation.operation,
+            &evaluation.lineage,
+            &mut evaluation.sources,
+        )?,
+        TemplateReplay::Unscoped(bytes) => {
+            evaluation.sources.invalidate_model();
+            candidate.template_publish_program(&fresh, bytes)?;
+        }
+    }
+    let prepared = candidate.prepare_and_reopen_staged()?;
+    drop(evaluation);
+    document.commit_template(prepared);
+    Ok(())
+}
+
 // F393_R1_TEST_ONLY_BEGIN. No lower ledger observation or production behavior change.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

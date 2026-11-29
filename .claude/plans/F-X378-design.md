@@ -196,14 +196,16 @@ Expected unchanged for all49existing baselines. Intentional selected companion g
 
 ## Implementation checklist
 
-- [ ] Root adopts this proposed sole plan and explicit finite provider gate after independent clean contract review.
-- [ ] Recheck current Source/policies/overlapping workers and claim normally. Acknowledge current contract before Source grant.
-- [ ] Freeze all32Native rows and actual Base fixture/admission/error provenance, then tests-only predecessor discriminator.
-- [ ] Repair existing selected-owner discovery and final maps without new public Source/graph machinery or unrelated style/modern policy.
-- [ ] Prove old first-error/allocation prefixes, Some/None context, actual owned output and unchanged reused owners.
-- [ ] Execute fixed LOCAL, meaningful source-restored mutants and scoped gates under separate grants.
-- [ ] Complete HLD intent and independent implementation review, integrate and record genuine provider checkpoint for F374.
-- [ ] Execute actual installed Python and all final acceptance at scheduled boundary. No final completion from prefix.
+- [x] Root adopted the sole approved contract and finite Native provider gate after independent contract review.
+- [x] Claim and source-policy/overlap acknowledgments retain actual Base e1458886 and work/f-x378-codex.
+- [x] Freeze all32 Native rows, admitted old-source semantic RED and every failed setup/predicate epoch separately.
+- [x] Implement selected-owner discovery, single allocator maps, final owned publication and actual production Bytes continuation.
+- [x] Qualify exact first-error/atomicity, Source/Bytes, no-new-work, genuine leaf reuse/freshness and strict uncoupled controls.
+- [x] Qualify current Source10 full32 and added controls, meaningful restored sensitivities, fmt/changed-crate strict lint and feature-local prose/adapter/diff scope.
+- [x] Complete five owned HLD intent hunks at canonical f334566e and independent cumulative working pass3 with zero defects and smells.
+- [x] Commit the tested worker source and validating final-acceptance handoff, then integrate reviewed source without carried HLD/provider regressions.
+- [ ] Record actual integrated ancestry and Root-authorized genuine LOCAL provider-prefix checkpoint before dependent implementation.
+- [ ] Execute actual installed Python, exact same-package Native qualification and all named final acceptance at the scheduled boundary. No final completion from prefix.
 
 ## Open questions
 
@@ -566,3 +568,8 @@ Actual Source8 formatting passes, then changed-crate strict lint stops101 on eig
 ## Q-S961-INT-1347, F-X378 foreign leaf assertion namespace
 
 Actual Source9 Native leaf BODY2 stops101 at document.rs:63502 after genuine relationship-free initial reuse and the no-edit graph checks are reached. The new foreign q:commentReference assertion incorrectly calls f378_attributes, which always filters element namespaces to Word at document.rs:61539. Its foreign attribute-URI operand does not change that element filter. Root adopts an explicit namespace-aware foreign-element and foreign-attribute census confined to the new test block. Preserve the existing Word helper, foreign777 literal, exact qualified and opaque expectations, production and all other test bodies. The first no-edit cell and later map/footer cells require fresh actual qualification after correction. The existing S96.1 F-X378 story owns this finding.
+
+
+## Q-S961-INT-1356, F-X378 integration append and duplicate test blocks
+
+The normal squash integration reports a Python test append conflict and auto-merges duplicate already integrated F359 and F390 test blocks into field.rs and document.rs. Root preserves the entire existing Python file as an exact prefix and resolves to the already reviewed Source10 append. Each exact old F359/F390 block occurs once in original Root and tested Source10, twice in the automatic candidate. Removing only the redundant copy recovers each complete tested file byte for byte, retaining every existing test exactly once. All355 resulting crate inputs now equal tested Source10. Root adopts this bounded reconciliation, preserving conflict/automatic before-images and requiring independent integration review before commit. No new production behavior, source authority, test oracle or final acceptance is claimed. The existing S96.1 F-X378 story owns this integration finding.
