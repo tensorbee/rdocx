@@ -2884,3 +2884,78 @@ END bounded normal author successor.
 Root adopts the complete producer amendment, precise prior-clause reconciliation and deferred semantic continuation after different affected full-chain contract pass4 17f36f8435721a173441d0c9b6b4e59ddb2d083cee75ca7a2c1aaa8dfd7a3359 reaches zero defects, smells and nitpicks. The reviewed current mechanism supersedes only the explicitly named old prescriptions, preserving the entire acceptance inventory. Actual producer/source observation includes the immediate and conditionally deferred identity phases and actual refresh before final completion. No runtime, positive receipt, Source allowance, LOCAL or final qualification follows design adoption.
 
 Actual worker source remains comparison fcc88369 and properties6a6830. Product implementation waits for a conflict-free comparison.rs lease after F406. All original controls, source/initializer preflight, measured work, implementation and independent working microscope, HLD, installed/native/Word/schema/hash/resource and final gates remain mandatory. The sole plan stays approved, with actual story running and incomplete.
+
+
+# Proposed F387 actual construction-slot late handoff
+
+NONAUTHORITATIVE bounded contract amendment. Normal source author proposal after Root identified the allowed shared single-assignment candidate. No representation change below is applied. Current approved f1eb contract, full30790071 adoption and independent17f36 review remain authoritative. Root and a different independent reviewer must adopt this amendment before implementation. This proposal does not stop independent read/producer/property work and requests no user decision.
+
+## Actual constraint
+
+Frozen lower text.rs beforeimage clone_with_children2556 copies all old Field slots and any optional immutable producer Arc. An absent optional binding cloned before completion stays absent in that clone even if the originating Field receives Some later. Existing physical revision source facts create actual construction aliases: lower revision.rs81 push_revision clones revisions, and text.rs12355 retains parser revision paragraph Arcs before the old identity loop. Lower revision.rs1196 synchronize_source_fact_aliases restores canonical/legacy aliases through shared paragraph Arcs. These are real construction paths, not matching text. FieldOriginRegistry at text.rs2833 holds source/metadata maps rather than mutable model Fields, so it cannot later install a binding into every model alias.
+
+The approved contract requires the root builder to survive immediate and deferred semantic adoptions, then complete only after old identity and registry success. At that frontier a direct optional immutable Field binding cannot update aliases created earlier. Rewalking/mutating their shared CT_P through Arc::make_mut solely for new metadata can clone the whole model, violating the explicit no-extra-CT_P/Field-clone restriction. Existing ordered_paragraph_mut at revision.rs955 also changes read_context and pending edit flags, so it is not a metadata-only installation alternative. Initial sealing before old global success or storing a mutable builder on a Field violates the other side of the contract. No such workaround is implemented.
+
+These citations refer to the exact beforeimages under BEFORE/crates/rdocx-oxml/src, bound in BEFORE.json. The constraint is source-derived. No actual new semantic or runtime failure is claimed.
+
+## Selected minimum representation
+
+Use one private standard-library single-assignment holder for each actual containing-reader constructor arena, shared by its explicitly recorded Field slots. This is the smallest version of Root's holder recommendation: the approved arena may serve several Fields, and a single atomic final handoff avoids partially publishing several independent holders. It is not a global holder, a model lookup or a per-XML/value cache. Independent actual parser arenas never share it. Existing Field clones share only their already installed immutable slot token.
+
+Change the PRIVATE binding representation to:
+
+```rust
+struct FieldProducerBinding {
+    constructor: Arc<std::sync::OnceLock<Arc<FieldProducerConstructor>>>,
+    field_slot: usize,
+}
+```
+
+While this holder is empty, this record is only an actual construction-slot token. It grants NO original origin, complete receipt, Source role or positive qualification. The selected parser/adoption installs that token before any existing successful construction alias can clone the Field. The actual slot is recorded at its existing typed construction, not derived later from Field identity, tag, ID, bytes or a getter. Field::parsed by itself still cannot manufacture completeness from raw/source_id. Authored and unsupported unbound constructors remain None. The token and every holder field are excluded from old Debug and PartialEq, and existing Clone shares the token Arc with no extra model walk.
+
+The mutable constructor owns a private optional completion-holder Arc only DURING construction. Its active full read context and actual slot registry use that holder when installing tokens at actual successful Field adoptions. The holder stores no builder, model, XML, observation, generation, pending error or mutable source data. It is empty until the coordinator's actual final successful frontier.
+
+At actual completion, keep this exact order:
+
+1. Finish every old immediate/conditionally deferred parse, source identity and registry Result in its original order. No holder publication occurs earlier.
+2. Validate actual required consumption, transfer scopes and slot membership. Compact superseded nodes and drop all continuation/bitmap/generation/paragraph-frame data as already required.
+3. TAKE the completion-holder Arc out of the mutable constructor BEFORE wrapping that final constructor in Arc. The immutable constructor therefore retains no holder or token arena. This is mandatory to avoid constructor -> holder -> constructor cycles.
+4. Seal the immutable constructor once, then call this actual holder's set(final_constructor_arc) exactly once. This one handoff makes all previously constructed slot tokens observe the same finalized descriptor simultaneously. It requires no scan of old models, extra CT_P/Field clone, new reader or binding getter call.
+5. Drop the local holder and old mutable state. Existing models retain only their immutable slot tokens plus the holder's final immutable descriptor. No observer history is retained.
+
+The initial constructor coordinator performs the corresponding handoff only after its own old outer Result and registration success. The normalization coordinator does so after its already specified full continuation and old identity/registry success. Revision refresh uses its own actual emitted-output frame and fresh arena/holder, and publishes only after all old refresh/alias success. A later operation never resets or reuses the old holder for a new constructor. Actual Field-source replacement moves or invalidates only that model's token using the existing selected producer, never clears a holder shared with a held old model.
+
+If old work returns Err, drop the still-empty holder and candidate exactly as before. If observation validation stays incomplete despite an old Ok, leave the holder empty and retain the existing pending-correlation disposition after the whole old pipeline. Required supported27 cases must nevertheless produce a complete real final descriptor before fixed credit. This is not permission to narrow their domain or turn arbitrary successful old operations into refusal.
+
+The observed bridge reads this actual private holder once through get. None means the actual slot remains unbound/pending, not an invented PhysicalFallback or another Source. A present immutable constructor supplies the existing field_slot, actual origin Arcs and recipe. No search by pointer/XML, global registry, TLS or source identity supplies the descriptor. OnceLock is not another numerical allowance, quota or Source capability.
+
+## Exactly-once and atomicity facts
+
+There is one coordinator and one private set site per actual arena. Ordinary users cannot access the private holder or constructor. The Field parser cannot publish its newly built model before its old Result returns. The existing source registry stores source/metadata maps, not these mutable Field models. A clone made by old construction shares the same actual token but cannot populate it. Thus normal single-assignment is not a multi-writer protocol.
+
+A defensive failed second set leaves the first descriptor unchanged and never becomes an earlier Oxml error or overwrites a valid held model. A new producing call MUST allocate a fresh arena/holder, so an already-filled old holder cannot be used as a second-success witness. Any detected duplicate or wrong-arena completion is pending/correlation failure, not positive provenance. Exact setters and paths must be source-preflighted before execution.
+
+## Real memory and work
+
+Let A be actual containing-reader constructor arenas, F actual Field slots in them and C actual old Field clones. Added live storage includes A Arc/OnceLock holders, F immutable slot-token records and the active builder's actual slot registration metadata, in addition to the already approved constructor/control/path/recipe data. Each token owns an arena-holder Arc. Existing old clones add an Arc increment on the same token, not another holder or a copied constructor. Final immutable descriptors retain no completion-holder Arc, so the representation is acyclic.
+
+Measure actual holder allocations/bytes, slot registrations/token allocations/bytes, clone Arc copies, get attempts, final set attempts/successes and actual transient slot-list capacity at their real sites. Completion visits only the actual recorded metadata slots needed for validation and performs one set per arena. There is no post-success model search. Arc/OnceLock atomics, path/route metadata, compaction and old source operations remain real work, without a numerical allowance/refund or new limit. Do not report zero merely because no receipt ultimately qualifies. Keep the full existing Source/resource/RSS/timing contracts.
+
+## Decisive controls and qualification
+
+Strengthen the EXISTING mandatory nested materialization-plus-normalization positive, rather than inventing a replacement fixture. It must really reach the old deferred semantic identity read. Before global completion both canonical and old construction aliases have empty tokens and cannot produce a complete observation. After all old identity/registry success, their actual shared holder yields the same immutable descriptor with each real Field slot unchanged. Require the real original controls, repeated occurrences and final byte/destination assertions already specified. No private token-only fixture can replace this positive.
+
+Add bounded subchecks to the same existing lower carriers:
+
+- A genuine late old identity/registry error leaves the new candidate token empty and preserves its exact original error/held receiver. Do not mock an arbitrary error or populate a holder before the failing old call.
+- Actual Field cloning before completion shares the same empty slot token and later sees its single real completion. A separately parsed equal-byte input has another arena/holder and cannot complete the first. Equality itself supplies no provenance.
+- Actual refreshed/normalized output uses a fresh holder, preserving an earlier held descriptor and current source association. Old constructor/mode None remains None and no output-map Some is forged.
+- A repeated finalization does not replace the earlier immutable descriptor. A wrong-arena or missing final handoff stays pending with the old Result unchanged. A compiled omission of only final set must fail the genuine completed-origin assertion after all actual setup and old semantic work, not through compile/setup/terminal error.
+- Weak references prove final descriptor/holder release after all actual Field clones drop, with no builder/observation/cycle retained. Actual counters distinguish arenas, slots and old clones and include unsuccessful attempts.
+
+All original27/A1-A12, old actual Results/7/44/Q195/Q1305/N194/Q1329, clone/Debug/error/pending semantics, G/P/source/strict remainder and all final riders remain unchanged. This is a private handoff ownership amendment, not a new public API, Source, file/module/trait or feature flag. No implementation of this holder or strict qualification is supplied. Different independent assessment and Root adoption are required before applying it.
+
+
+## Root adoption of the late-binding ownership amendment
+
+Different independent contract pass1 reports0 defects,0 smells and0 nitpicks at7664cf6796564a4bcad60b3cc91a65a0a2daec023ecf63709d37f264fec31fae. Root adopts the exact appended amendmentc808c7bf with one private single-assignment holder per actual containing-reader arena and real Field slots. No early origin, partial multi-holder publication, model clone or later identity search substitutes for successful global completion. All original old Result order, construction alias transport, real A/F/C work and decisive controls remain mandatory. This approves the bounded representation for normal lower implementation only. It supplies no implementation, runtime, Native27, LOCAL or final acceptance credit. The plan remains approved.
