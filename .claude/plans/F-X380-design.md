@@ -1063,3 +1063,24 @@ Root authorizes preparing exact strict Native and installed Python assertions wi
 Different full affected test source/contract pass1 reports0 defects,0 smells and0 nitpicks, SHAfeed7437d43abb61ded657cc0d0f1ba6d20b8e5a725d4dbcf2aa64c4f9089bc6. Root adopts exact prospective document2cf97a3f under manifest62d0e19d, preserving all original24 outer labels,70 archived inputs, existing DATA driver and production. Three additional inner U-MAP/S-SOME/S-NONE cases require actual final-S footnote/endnote/comment and companion reference graphs with independently derived IDs, real current-source/comment publication and old-user custody. Actual fresh style and old main reference premises precede the first imported REF decider.
 
 The candidate remains unperformed. Its whole forward/inverse and future composition with the separately prepared strict Native/Python carrier must authenticate before exact application. A fresh identified build, completed positive catalogue and actual healthy original plus new subcases precede any K11 execution. Earlier test source review supplies no new runtime or LOCAL credit.
+
+
+## Q-S961-INT-1415, strict carrier context digest must match its source map
+
+Independent strict carrier pass1 found0 defects,0 smells and1 nitpick because CONTEXT.template_unchanged omitted two digest characters. Root adopts the metadata-only successor under manifestaf7a5963. Different affected pass2 reports0 defects,0 smells and0 nitpicks at7d375e7a90f72332febf95d0cf166957171a5a0e15bad17356890eadd45be4af. All20 preserved payloads remain exact, including Native9dde8180, Python6ceed67d, six patches and four frozen maps. The original packet and review remain preserved.
+
+Root approves exact cumulative application of the independently reviewed Q1409 and strict carriers to the authenticated F380 worker, followed by a fresh identified Native build, completed positive catalogue and separate strict General6/3 and Q1409 witness bodies. Historical DATA_ONLY stays DATA_ONLY. Actual installed wheel qualification requires its separate exact artifact protocol, and no application or source review supplies runtime, LOCAL, sensitivity, microscope or completion credit. All named final debt remains pending.
+
+
+## Q-S961-INT-1417, Native input digest must use supported byte formatting
+
+Actual strict-carrier libtest compilation exits101 at document.rs:68260 because the pinned sha2 digest array does not implement LowerHex. No test body ran and this is not a semantic RED. Root adopts the existing byte-wise lowercase hexadecimal idiom, preserving the exact64-character expected manifest identity and every strict semantic assertion. The sole digest-expression repair requires affected independent review and fresh compilation before any catalogue or body. No product production code or Python carrier changes.
+
+
+## Q-S961-INT-1418, final owner channel witness stops at its public call
+
+The fresh aggregate actual run visits all24 rows and passes22. The new S-SOME channel subcase stops at CHANNELS_PUBLIC_CALL before its required semantic and lifecycle tail. Preserve the actual failure and independent source/cause assessment before deciding a product or test repair. No aggregate GREEN, sensitivity or LOCAL follows strict General6/3 success.
+
+## Q-S961-INT-1419, external descendant graph needs exact failure disposition
+
+The same aggregate run stops E-EXTERNAL at SEMANTIC_GENERAL_EXTERNAL_GRAPH in its descendant subcase. Preserve its actual assertion and held output, then independently determine whether the fixture expectation or product graph is wrong. All unvisited stages stay pending. Do not weaken an expected graph from observed output alone. Both findings remain owned by the existing S96.1 F-X380 implementation.

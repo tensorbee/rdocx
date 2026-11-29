@@ -1,0 +1,13 @@
+# F-X380 Q1417 digest formatting repair, source pass 1
+
+Verdict: **0 defects, 0 smells, 0 nitpicks**. The single-expression correction addresses the observed type mismatch without changing the pinned digest expectation or carrier semantics. Compilation success remains unperformed.
+
+I authenticated the complete before/after images against `.claude/scratch/F-X380-Q1417-digest-fix1-20261129/ADOPTION.json`: before `9dde81807d49d5ecaa3af0d2c9c49428cc09444d3a28f86adc99dd7c9ad66163`, after `e8c2d7ea718c556458f5ccf113ca0aa9c26acd28341ffd5877b41eb2f3e924ba`. Replacing the sole old expression reproduces the entire afterimage, and reversing that exact replacement recovers the entire beforeimage. No other byte, expected literal, fixture, Source path, API, operation order or test assertion changes.
+
+Actual `.claude/scratch/F-X380-strict-carriers-runtime1-20261129/LIB-END.json:5` records exit101. Raw LIB.stderr `:2` reports E0277 for missing LowerHex on the SHA-256 output array at document68260, and `:24` reports one compilation error. Raw Cargo JSON ends with build-finished success=false. This is a failed LIB before catalogue/body, with no semantic result or valid new artifact credited.
+
+The corrected expression at `.claude/scratch/F-X380-Q1417-digest-fix1-20261129/document.rs.after:68260` iterates the actual digest bytes in order, renders each with the existing two-digit lowercase hexadecimal byte formatter and collects String. This avoids requiring LowerHex on the array type. Leading zeroes remain exactly two characters per byte, producing the64-character representation required by the unchanged40e066a4 input-manifest digest. The adjacent preexisting per-input hash conversion at `:68276` uses this same concrete byte-wise convention. Reading/hashing still precedes manifest parsing and fixture use, so the original failure/validation order remains.
+
+Root authored this correction. I authored neither it nor the strict carriers. My prior full carrier source assessment and metadata pass2 remain applicable to the unchanged material. They do not establish compilation or execution of this successor. New whole-source identity and artifact receipts must name e8c2d7ea rather than9dde. No historical DATA or earlier compile result can supply the missing strict result.
+
+No formatter, compiler, product/native/Python execution, target, source, scratch or status action occurred in this review. Only this report was written. Fresh compile, positive exact membership and actual healthy strict Native/Python/aggregate/channel and remaining LOCAL/final gates stay pending where unperformed. Review ends here.
