@@ -3140,3 +3140,29 @@ Independent root-recipe pass1 ab8396e7 supports the bounded Q1457 representation
 ## Q-S961-INT-1470, completed producer handbacks leave an unused private forwarding method
 
 Actual checkpoint15 scoped all-target check passes but reports dead_code for FieldXmlRecord::replace_generated at text.rs9027. Root adopts removing this private method if the actual complete caller census confirms no remaining caller, while retaining its substantive frame-aware replacement path and every old byte write, Result and work measurement. Do not suppress the warning or add a dummy caller. Preserve the complete compiler epoch and all7109 exact input guards. Continue the approved lower implementation and qualify the next coherent checkpoint through the applicable scoped check. No semantic RED, runtime or final acceptance follows from this compiler result.
+
+
+## Q-S961-INT-1472, frame-aware consumers leave an unused private result adapter
+
+Actual checkpoint16 scoped all-target check passes but reports dead_code for FieldXmlRecord::into_word_mapped_parts at text.rs9252. Root adopts removing this private forwarding adapter if the complete actual caller census confirms no remaining caller, while retaining substantive frame-aware result construction, old byte writes, errors and work accounting. Do not suppress the warning or create a dummy caller. Preserve the compiler epoch and all7109 exact source guards. Focused tests may first run against this unchanged frozen source, then continuation removes the unused adapter and requalifies affected checks. No semantic RED or final acceptance follows from a compiler warning.
+
+
+## Q-S961-INT-1473, focused revision-constructor source receipt is absent
+
+Actual checkpoint16 focused BODY5 fails at text.rs39052 because constructor.revision_sources lacks the literal Revision0 route expected by the new genuine hyperlink/revision control. The exact catalogue and constructor succeed before this assertion. Root adopts primary-source reconciliation of the real containing constructor, event route and receipt producer before remediation. Preserve the actual first frontier, fixed control and all older behavior. Repair the implementation if a required supported receipt is missing. Change an oracle only if unchanged real constructor policy independently proves a mistaken premise, with affected independent assessment before adoption. Do not call this an intentional OLD mutation kill or invent receipt origin.
+
+## Q-S961-INT-1474, simple Field output controls disagree on instruction padding
+
+Actual checkpoint16 focused BODY6 and BODY9 fail exact output assertions at text.rs39802 and39505. Actual instruction is PAGE while new expected output retains surrounding spaces. Root adopts primary-source reconciliation of the unchanged simple Field parser and actual writer path, preserving all old bytes, errors and actual source-fragment predicates. Establish whether the approved observer changed behavior or the new literal assumes padding that the old writer already normalizes. Do not infer a replacement literal solely from failed output. Fix the owning implementation or independently justified test premise, retain the complete failed receipts, then rerun affected focused controls.
+
+
+### Q1473 and Q1474 primary-source disposition
+
+Root adopts the independently source-derived recommendation for affected preflight. The ordinary initial paragraph producer sets the Paragraph route, hyperlink context retains it and the actual revision appends Revision0. Correct only the new test contains-key and manual recorder route operands to Paragraph plus Revision0. The separately wrapped refreshed revision root uses its actual empty parent route and remains unchanged. No product receipt or new token is required by this correction.
+
+The unchanged classifier trims instruction raw before simple materialization, and the old writers emit that modeled raw. Correct only the two new output-header literals to PAGE, retaining the original padded wire inputs, source offsets, opaque/attribute predicates and every later assertion. Frozen Base/current parser and instruction-writer sections are byte-identical. Failed output is corroboration, not the source of a new expected value. Different affected candidate assessment and fresh focused execution remain required before these changes qualify.
+
+
+## Q-S961-INT-1476, sparse simple Field publication lacks a complete retained recipe
+
+Actual reviewed-correction focused epoch has LIB0 and three exact positive catalogues. The revision and ordered-simple controls pass. The sparse-simple body reaches its correct old emitted-byte assertion, then fails at text.rs39509 because completed_observation yields no complete retained source recipe. Root adopts restoring the actual supported producer handback at the executing sparse writer boundary, using real emitted segments and source frames with all metadata work counted. Preserve old bytes, Results, padded input geometry, inactive controls and every fixed opening/control assertion. Do not fabricate origin from bytes or length, promote an unrelated None, or weaken the required receipt. First identify the actual invalidation frontier and implement the smallest approved-path correction, then qualify the affected body and review the changed source. The earlier wrong output-header premise remains separately resolved, with its old failure preserved.

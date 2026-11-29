@@ -6,12 +6,7 @@
 **Depends on**: F-X378
 **Test gate**: regression
 
-Revised draft under `/run-sprint`, Q-S961-INT-118 and Q-S961-INT-124, addressing
-independent contract1 D1. Root adopts the concrete F378 dependency and F374's
-downstream provider edge. Only this sole plan is authored. No Source, runtime,
-status, completion, policy, target, cleanup or execution follows this design.
-The explicit prefix/suffix correction and genuine LOCAL provider contract below
-require substantive independent contract2 and topological approval.
+The approved implementation has passed its named local Native and installed Python regressions at documenta166, field9a7, template834 and Python8113. Full working microscope pass3 and independent installed5 runtime assessment report zero defects, smells and nitpicks. Current scoped format and strict changed-crate Clippy pass. Historical attempts below retain their actual source identities and first frontiers. Root is preparing the source-bound scoped evidence and handoff. Integration and the genuine downstream provider checkpoint remain pending, with this plan approved and every named final sprint rider retained.
 
 ## Problem
 
@@ -454,25 +449,23 @@ change blocks completion. Never re-record a hash baseline.
 
 ## Implementation checklist
 
-- [ ] Root reconciles F378 provider facts/edge, independent contract review and explicit approval before claim.
-- [ ] Actual approved F378 LOCAL checkpoint completed/integrated, current input pins and ownership reauthenticated.
-- [ ] Freeze24rows and qualify predecessor setup/admission/first cause before product Source.
-- [ ] Retain actual old P closure/results/maps, run existing prefix once and append only S work through existing substantive private seams, with literal unchanged prefix deciders and no separate copier/API.
-- [ ] Prove simultaneous final edits, immutable reused owners, own relationships and unchanged Source/first-error policy.
-- [ ] Complete actual fixed/mutants/installed cases, scoped HLD checks and independent microscope until clean.
+- [x] Root reconciles F378 provider facts/edge, independent contract review and explicit approval before claim.
+- [x] Actual approved F378 LOCAL checkpoint completed/integrated, current input pins and ownership reauthenticated.
+- [x] Freeze24rows and qualify predecessor setup/admission/first cause before product Source.
+- [x] Retain actual old P closure/results/maps, run existing prefix once and append only S work through existing substantive private seams, with literal unchanged prefix deciders and no separate copier/API.
+- [x] Prove simultaneous final edits, immutable reused owners, own relationships and unchanged Source/first-error policy.
+- [x] Complete actual fixed/mutants/installed cases, scoped HLD checks and independent microscope until clean.
 - [ ] Prepare/integrate normally, retain full final native/application/runtime/resource/CI acceptance debt.
 
-## Open questions
 
-| ID | Scope | Recommendation and disposition |
+## Adopted design decisions
+
+| ID | Scope | Disposition |
 |---|---|---|
-| Q-S961-INT-118 | F380 all A-IDs, F378 physical roster provider | Adopt the bounded explicit selected H/F dependency/map repair and actual F378 roster provider edge. Root adopted this edge during drafting and will reconcile sole provider/HLD/trackers before approval. No absent-user question or Source/completion credit follows |
-| Q-S961-INT-124 | A2/A3/A7, contract1 D1, F374 provider | Adopt actual P closure/old pipeline once, retain its completed maps/results, then S-only collision and seeded numeric allocation after old mandatory work. Join by original source keys without replay/cascade and require literal A/AMerge1 plus interleaved numbering deciders within existing24rows | Root adopts D1's correction, not an allocation compatibility change. This explicit revised mechanism and full LOCAL provider contract require actual independent pass2 before approval |
+| Q-S961-INT-118 | F380 all A-IDs, F378 physical roster provider | Approved and implemented bounded selected H/F dependency and map repair on the actual integrated F378 provider. F374 still requires this provider's normal integration and recorded completed prefix before its claim |
+| Q-S961-INT-124 | A2/A3/A7, allocation order and F374 provider | Approved and implemented complete old P once, then S-only collision handling and seeded allocation. Actual original24 and current related controls retain literal old prefix, simultaneous mapping and saved/reopened graph deciders |
 
-Unexecuted fixture admission, current negative behavior and Some/None
-reachability remain actual qualification work. Any contradiction requires a
-bounded sole-plan revision, not reduced acceptance or an invented success.
-This draft supplies a proposed contract, not independent approval.
+Current source-bound LOCAL regression components pass. The complete provider conjunction below includes normal prepare/integration and its actual recorded ancestor, which remain pending. Schema, Word, rendering, full Source/resource, hash49, installed typing, WASM, SemVer, hosted CI and final integrated acceptance are not claimed by local results. Earlier design and execution notes remain historical records.
 
 
 ## F374 genuine LOCAL provider contract, Q110/Q118
@@ -1350,3 +1343,8 @@ Different affected source/material pass65730057 authenticates successor5 manifes
 ## Q-S961-INT-1471, Root must create owned evidence directories before the body
 
 Actual Q1469 OLD Native2 LIB0 and CAT1 pass, but BODY1 stops all original24 rows at document.rs66196 because Root omitted its required evidence directory. The new fourteen rows and later tails are unvisited. Root adopts creating the three fresh empty owned directories already named by the frozen environment, then a new positive CAT2 and BODY2 on the same exact authenticated artifact and source. Preserve the setup failure and all guards. No source, test expectation or product behavior changes, and no semantic RED is claimed by this setup failure.
+
+
+## Q-S961-INT-1475, prepared commit messages must use standing subject and trailer syntax
+
+The unexecuted staging proposal uses subjects without the required comma and Tests/Harness colon trailers. Root adopts correcting only the actual commit message files to the standing F-ID comma subject and Tests, plus Harness, trailers before any commit. Preserve the sealed proposal and exact source staging composition. No commit using the incorrect syntax occurred. This is metadata correction, with no source or gate change.
