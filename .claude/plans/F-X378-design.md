@@ -561,3 +561,8 @@ INT test-gate adoption, 2026-11-29: Q1332 adds the old-bookmark versus mandatory
 ## Q-S961-INT-1343, F-X378 comments observation strict lint
 
 Actual Source8 formatting passes, then changed-crate strict lint stops101 on eight collapsible_if diagnostics in the new test-only comments work observations at document.rs:19099,19108,56596,56610,56619,56628,56637,56646. Root adopts the equivalent let-chain form at these eight closures only. Preserve counter conditions, increments, actual call sites, runtime fixture expectations and production bytes. Preserve the failed Source8 epoch. Independent affected review and fresh strict checks precede Native qualification. The existing S96.1 F-X378 story owns this finding.
+
+
+## Q-S961-INT-1347, F-X378 foreign leaf assertion namespace
+
+Actual Source9 Native leaf BODY2 stops101 at document.rs:63502 after genuine relationship-free initial reuse and the no-edit graph checks are reached. The new foreign q:commentReference assertion incorrectly calls f378_attributes, which always filters element namespaces to Word at document.rs:61539. Its foreign attribute-URI operand does not change that element filter. Root adopts an explicit namespace-aware foreign-element and foreign-attribute census confined to the new test block. Preserve the existing Word helper, foreign777 literal, exact qualified and opaque expectations, production and all other test bodies. The first no-edit cell and later map/footer cells require fresh actual qualification after correction. The existing S96.1 F-X378 story owns this finding.

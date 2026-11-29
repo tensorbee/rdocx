@@ -17132,3 +17132,23 @@ Actual Source5 remaining BODY3 reaches revision.rs:9741 after positive main/bloc
 ## Q-S961-INT-1346, F-X404 whole donor relationship hash setup
 
 Actual Source5 remaining BODY8 and BODY9 stop101 at revision.rs:10456 and10805 on get_part(name).unwrap in the three-member private hash setup. OpcPackage ingestion stores relationship XML in its relationship representation and deliberately excludes .rels from its parts map at oxml-opc/src/package.rs:758. Root adopts exact raw donor ZIP member hash qualification for all three already authorized private XML inputs, followed by unchanged typed relationship/reference checks. Keep the frozen whole donor hash, size, all three expected hashes and Native composition expectations. No additional donor member inspection or new oracle is authorized by this correction. Native Accept/Reject frontiers remain unvisited. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1347, F-X378 foreign leaf assertion namespace
+
+Actual Source9 Native leaf BODY2 stops101 at document.rs:63502 after genuine relationship-free initial reuse and the no-edit graph checks are reached. The new foreign q:commentReference assertion incorrectly calls f378_attributes, which always filters element namespaces to Word at document.rs:61539. Its foreign attribute-URI operand does not change that element filter. Root adopts an explicit namespace-aware foreign-element and foreign-attribute census confined to the new test block. Preserve the existing Word helper, foreign777 literal, exact qualified and opaque expectations, production and all other test bodies. The first no-edit cell and later map/footer cells require fresh actual qualification after correction. The existing S96.1 F-X378 story owns this finding.
+
+
+### Q-S961-INT-1339 continued, actual Native preflight and layout callers
+
+Independent full contract pass3 D3 closes the direct ordered helper and unit-refresh seam at proposed-policy level, but actual validate_model_resource_limits calls preflight_current_field before staging/template preparation, while the proposed layout_for_options preflight caller does not exist. Shipping rdocx-layout engine SourceRegistry, stored-note cache and ordinary projected-run preparation also reach selected validation, normalization and projection without inherited parent transport. Root adopts the exact actual validator and cross-crate LayoutInput/engine routes, with concrete root timing, held lifetime, context/API/file migration, standalone compatibility, cache acceptance, optional catches and old escaping Results. Do not charge those real closures to independently renewed Field accounts or finalize an outer account that never received their work. This continues Q1339, with no extra question ID or claim of runtime failure. F-X405 remains draft.
+
+
+## Q-S961-INT-1348, F-X405 rendering account lifetime
+
+Independent full contract pass3 D4 finds that prepare_field_display finalizes and drops its owner before actual HTML emit_prepared_field and Markdown collect_field_segments call public projection again, including recursively prepared child Fields. Root adopts one concrete genuine parent lifetime through both renderers actual output acceptance, no derived-candidate acquisition renewal, and complete recursive/optional/fallback/partial-output and old Result behavior. Include markdown.rs and actual shipping projection callers, material public bridge/context compatibility, and independent caller/acceptance discriminators. Preserve the selected MODEL capacity and separate Body channel. F-X405 remains draft.
+
+
+## Q-S961-INT-1349, F-X405 held glossary acquisition
+
+Independent full contract pass3 D5 finds that for_document and field_body_work cannot acquire current typed glossary storage even though prepare_current_field_models normalizes Fields in every current glossary docPart under that same parent. Root adopts actual current held glossary and every selected staged-owner acquisition before mutation, shared-storage deduplication and concrete cross-crate factory operands. Names, generated serialized copies and historical package alternatives do not earn held storage. Add independently summed with/without glossary capacity and same-parent staging controls. Preserve the original actual held entry forest policy. F-X405 remains draft.
