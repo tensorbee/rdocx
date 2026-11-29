@@ -8656,3 +8656,23 @@ Adopt the shared invariant across the actual regular and granular publisher inve
 ## Q-S961-INT-1311, F-X404 test carrier placement
 
 F-X404 readiness found that revision.rs uses root-level cfg(test) functions, not a tests module. Root adopts the minimal factual plan correction and revision::<name> selectors. No product source or acceptance contract changes. The existing F-X404 story owns this setup correction.
+
+## Q-S961-INT-1312, F-X378 owner inventory result type
+
+Actual F-X378 scoped lint1 failed at crates/rdocx/src/document.rs:36120. The existing S96.1 F-X378 story owns this gate finding. Root adopts the minimal recommendation: Keep the concrete located-owner tuple visible at this internal boundary. Add only a function-local type-complexity rationale, consistent with existing adjacent projection functions, without a new forwarding type. Preserve actual failed exit101 and exact Source2 results at their source epoch. Rerun affected checks after repair, with no semantic success inferred from lint.
+
+## Q-S961-INT-1313, F-X378 reserved note entry
+
+Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:7527. The existing S96.1 F-X378 story owns this gate finding. Root adopts the minimal recommendation: Use the actual HashMap vacant entry while retaining the same fallible note-read and allocation order. Preserve actual failed exit101 and exact Source2 results at their source epoch. Rerun affected checks after repair, with no semantic success inferred from lint.
+
+## Q-S961-INT-1314, F-X378 copied part entry
+
+Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:8774. The existing S96.1 F-X378 story owns this gate finding. Root adopts the minimal recommendation: Use the actual BTreeMap vacant entry while retaining the same part lookup and reservation order. Preserve actual failed exit101 and exact Source2 results at their source epoch. Rerun affected checks after repair, with no semantic success inferred from lint.
+
+## Q-S961-INT-1315, F-X378 mapped style condition
+
+Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:10053. The existing S96.1 F-X378 story owns this gate finding. Root adopts the minimal recommendation: Collapse the existing nested mapped-style predicate without changing the mutation. Preserve actual failed exit101 and exact Source2 results at their source epoch. Rerun affected checks after repair, with no semantic success inferred from lint.
+
+## Q-S961-INT-1316, F-X378 marker edits and maps result type
+
+Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:10471. The existing S96.1 F-X378 story owns this gate finding. Root adopts the minimal recommendation: Keep the exact concrete marker edits and identity maps together, with a function-local type-complexity rationale and no blanket lint allowance or new abstraction. Preserve actual failed exit101 and exact Source2 results at their source epoch. Rerun affected checks after repair, with no semantic success inferred from lint.
