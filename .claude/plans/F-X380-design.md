@@ -1257,3 +1257,69 @@ The same full working review finds modeled numbering-level rPr/rStyle dependenci
 ## Q-S961-INT-1453, reconcile numbering rStyle across the actual import policy callers
 
 The remediation caller trace identifies the same omitted modeled rStyle mapping at the existing initial-P numbering rewrite near field.rs10849 and dependency-delta owner rewrite near11849, in addition to new S near8830. Root adopts correcting this single numbering-style-reference invariant at all three actual callers, with separate discriminating old-P and delta-owner controls rather than leaving a copied policy gap. This is an explicit narrow compatibility exception to unchanged old-P output: correct a selected imported level rStyle to the already allocated final imported style. Preserve allocation IDs/order, completed-P decisions, old errors, source/quota rules and every unrelated old literal. Keep original70 and hash49 unchanged. Freeze meaningful OLD/FIXED cases and perform different material contract/source assessment before live production repair. Record the intentional legacy-output correction in its own labelled behavior commit at the authorized prepare boundary, with its expected graph change and reviewed evidence. No speculative caller, public API, Source allowance or broader old-P rewrite is approved.
+
+
+## Q-S961-INT-1455, new note witness uses the wrong existing paragraph member
+
+Actual OLD witness lib compilation exits101 with E0609 at document.rs68605 because the new delta-note assertion accesses nonexistent CT_P.ppr. Root adopts the exact test-only member correction to existing CT_P.properties, preserving as_ref, num_id, Some(1) and the complete fixed graph oracle. No production behavior, data, admission or expected outcome changes. The failed compilation and all input maps remain preserved. No catalogue or body ran and no semantic RED exists yet. Apply the identical corrected witness in OLD and FIXED proposals, obtain affected source assessment and retry only the missing OLD build and tests.
+
+
+## Q-S961-INT-1456, private initial-P witness needs actual numbering package wiring
+
+Actual OLD2 private helper body stops with rich mail merge fragment has no numbering part before its typed rStyle assertion. Root adopts constructing the same modeled numbering fixture with its actual package part and relationship through existing document serialization/reopen or equivalent existing fixture wiring. Preserve red/blue R conflict, abstract and override rStyle, opaque raw payload, fixed RMerge1 and all old-state assertions. This setup refusal is not semantic RED. Separately, actual public OLD aggregate proves five admitted semantic failures: numeric07 in header/footer and rStyle in S, initial-P and delta-note paths. Preserve those actual raw frontiers and canonical passing partners. No production requirement or expected graph is weakened.
+
+
+## Q-S961-INT-1458, pair the same selected body through both public consumers
+
+Independent binding/pairing source review9fbb7576 finds that the complete archived donor has two body paragraphs, while Native selects only the first and Python insert_document consumes the complete body. Root adopts separately labelled one-paragraph paired derivatives using ordinary supported data construction and constructors, with the actual selected body and section references common to both public operations. Preserve the original seven OLD/FIXED witnesses, inputs, assertions and actual five semantic RED frontiers unchanged. Paired derivatives are additional finite observations with their own exact input manifest and Native/Python graph assertions, not relabelled original RED evidence. No widened Native selection, weakened Python paragraph assertion, new public API or expected graph learned from output is approved. Different affected preflight must close actual constructor/selection equivalence before archive execution or installed acceptance.
+
+
+## Q-S961-INT-1460, format the corrected note assertion
+
+Actual focused cargo fmt check exits1 at document68605 because the Q1455 properties assertion now exceeds the formatter line width. Root adopts only the formatter shown multiline assertion layout. Preserve the exact parsed assertion, Some(1), every data and expected graph value and all actual FIXED body results. Strict Clippy did not start after this formatter failure. Apply the one formatting change and retry the affected formatting/lint gate, with semantic evidence reused only for unchanged parsed code. This is formatting, not another product regression or behavior fix.
+
+
+## Q-S961-INT-1461, adopt numeric identity correction across actual raw import callers
+
+Full working microscope2 3f4108a3 finds that the shared numeric lookup also corrects admitted old-prefix note and comment numId07 publication under a nonidentity7-to1 map, before suffix discovery. Root adopts this exact additional compatibility correction through the existing helper: admitted equivalent numeric spellings identify the same typed numbering key across its actual import consumers. This is a narrow extension to the separately labelled legacy behavior correction, alongside Q1453 modeled rStyle. Preserve physical source spans, allocator IDs/order, completed prefix decisions, old mandatory reads/errors, actual Source authority and all numerical limits. Identity maps preserve unchanged spelling. Style IDs remain opaque, and foreign or otherwise unmodelled XML remains unchanged. Do not infer a broader compatibility waiver.
+
+A different material amendment/source assessment must reconcile every actual helper caller and require bounded genuine old-prefix note/comment noncanonical, canonical and identity partners, with exact reference/definition linkage, old/unselected/donor preservation and saved/reopened graphs. Freeze new tests on the actual predecessor numeric scanner before meaningful OLD/FIXED observation, retaining the independently fixed rStyle behavior and all prior epochs. Existing H/F07 results do not supply these old-prefix observations. Preserve original24, original70, hash49 and the separately labelled PAIR7 evidence. A matching installed artifact currently being qualified must remain source-frozen through its actual END. Author new tests in scratch first. No shipping change is assumed necessary merely to adopt the already reviewed helper behavior, and no production or test result follows this contract selection. Repeat working review after real closure.
+
+
+## Q-S961-INT-1462, reconcile actual paired note-special ownership before changing the assertion
+
+Installed epoch4 has actual sole collection0/body0 for inventory and strict6/3, then sole collection0/body1 for PAIR. The first six PAIR roles complete both graph epochs. DELTA-note reaches public import and fails its first saved graph because it expects each donor separator definition in the destination, while the actual input host has no footnotes part and both Native saved/reopened comparands contain only the selected normal note. No DELTA style tail, reopened graph or final seven-row success is qualified. Preserve all actual logs, wheel identities and partial artifacts.
+
+Root adopts independent source-addressed causal reconciliation before an assertion or production change: distinguish unselected donor-special transfer from existing destination-special preservation and any canonical first-note-bundle default creation contract. Trace both actual public consumers and the owning specification, including the ordinary selected-normal-note policy. Do not infer expected output from the failed artifacts or weaken the graph merely to pass. Any required product correction outside F380 receives its own S96.1 registration and lifecycle. All affected gates remain failed or pending at their actual boundaries.
+
+
+### Q1462 causal disposition and bounded test correction
+
+Different causal review1c71676e confirms a test ownership defect, with no established product defect or new product story. Selected import excludes donor specials, while ordinary add/create note authoring owns its separate generated-defaults contract. Root adopts exact normal3-only inventory and coherent reference3 for this unchanged empty-host PAIR input, derived from donor normal2 and the existing from2 allocator with2 already reserved. Require no transferred donor specials or extra definitions. Keep every numeric/style, opaque, relationship, donor/held and saved/reopened comparison predicate. Preserve the failed epoch and qualify all previously unvisited DELTA checks through a new affected run, not Native agreement alone.
+
+Positive destination-special preservation is a separately labelled actual-host premise, not a claim from the empty-host case. The Q1461 note/endnote partners seed distinguishable real destination specials, require their exact preservation and exclude donor-only specials through both actual consumers. Those new partners remain unperformed until their own Native/installed evidence. Reuse of the existing installed4 wheel/runtime after test-only changes requires explicit unchanged shipping Rust/package proof and different affected protocol/source assessment. Never relabel old test-source identities or overwrite the failed epoch.
+
+
+## Q-S961-INT-1463, remove the unnecessary part reference
+
+Actual strict Clippy2 reports needless_borrow at field7419. Root adopts passing the existing part operand directly to set_part, preserving the same borrowed part, bytes and error order. Preserve the actual failed lint epoch and all source maps. No suppression or oracle relaxation is approved. Normal source preflight and affected strict lint follow the frozen remediation.
+
+
+## Q-S961-INT-1464, borrow retained imported-parent tuples without iterator clones
+
+Actual strict Clippy2 reports unnecessary_to_owned at field8319. Root adopts iterating the already retained immutable imported_story_parents by reference and adjusting only redundant borrows or required explicit owned insertions. Preserve roster order, actual Arc/source identity, map keys, all publication/error behavior and receipt operands. Record the real reduction in temporary string clones rather than hiding work or changing allowances. Preserve the actual failed lint epoch and all source maps. No suppression or oracle relaxation is approved. Normal source preflight and affected strict lint follow the frozen remediation.
+
+
+## Q-S961-INT-1465, name the copied-story allocation tuple
+
+Actual strict Clippy2 reports type_complexity at field11078. Root adopts an adjacent private concrete type alias for the same four-item allocate_copied_story result, preserving exact component types, order, ownership and all callers. No runtime wrapper, public API, generic or new module is required. Preserve the actual failed lint epoch and all source maps. No suppression or oracle relaxation is approved. Normal source preflight and affected strict lint follow the frozen remediation.
+
+
+## Q-S961-INT-1466, name the test definition-control snapshot tuple
+
+Actual strict Clippy2 reports type_complexity at document66371. Root adopts a local concrete alias for the identical test-only definition_controls row, preserving all four tuple fields, values and assertions. Preserve the actual failed lint epoch and all source maps. No suppression or oracle relaxation is approved. Normal source preflight and affected strict lint follow the frozen remediation.
+
+
+## Q-S961-INT-1467, use the existing exact Err assertion directly
+
+Actual strict Clippy2 reports err_expect at document67793. Root adopts expect_err with the same required-refusal diagnostic message and to_string use. The actual result is already printed with Debug, so no new Debug derive or public bound is needed. Unexpected Ok remains a failing control. Preserve exact public error-string assertions and every immediate-state check. Preserve the actual failed lint epoch and all source maps. No suppression or oracle relaxation is approved. Normal source preflight and affected strict lint follow the frozen remediation.

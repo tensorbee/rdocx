@@ -2661,6 +2661,12 @@ against retained original definitions. The suffix excludes every completed
 prefix key and preserves original definition order. Its original scalar slots
 are translated through the actual prefix edits before final current-frame
 publication, without cascading substitutions over generated values.
+Canonical and admitted noncanonical numeric references select the same typed
+numbering identity while retaining their actual source spans. An identity map
+does not normalize an unchanged spelling. Numbering abstract levels and concrete
+override levels map their modeled run-property character styles to the imported
+final definitions in all three existing import policy paths. Opaque foreign
+payload and unrelated destination definitions remain unchanged.
 The continuation joins actual old and new maps before finalizing an affected
 imported owner. Style, number,
 note, comment and identity edits are simultaneous original-key edits, not a

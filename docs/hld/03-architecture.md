@@ -2926,6 +2926,12 @@ Selected header/footer style and numbering closure retains original definition
 keys through that complete prefix. Only dependencies absent from its completed
 maps enter the suffix. Their original reference slots are transported through
 actual ordered prefix edits before one simultaneous current-coordinate update.
+Numbering reference keys use their admitted numeric identity while their edits
+retain the actual qualified lexical ranges. Identity mappings preserve an
+unchanged spelling, and style identifiers remain opaque strings. Modeled
+numbering level and override character-style references follow the same final
+style map in the initial prefix, selected-owner suffix and appended dependency
+owner paths. Foreign and unmodelled payload stays outside that traversal.
 An imported owner needing changed final references receives a fresh owned copy
 rather than modifying an equivalent destination part behind existing users.
 Scoped ingress uses the actual original or current shared storage, canonical

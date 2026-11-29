@@ -5543,6 +5543,10 @@ associations, including completion needed before a later same-operation factory.
 None/Bytes acquires no scoped authority. A complete empty suffix adds no suffix
 publication or read, while actual missing producer completion remains charged.
 Existing signatures, source-owned numbering and staged failure atomicity remain.
+Admitted numeric spellings share typed numbering identity without making style
+IDs numeric. Imported numbering levels and overrides reference their final
+character-style definitions. The binding uses the same General importer and
+retains the existing held-handle, donor and save/reopen publication rules.
 
 A changed scoped selected comment obtains its replacement from a genuine current model writer, actual-frame reference edits and the same operation's comments reader. One complete current-comments scalar publication/read precedes scoped preparation. It updates the real current Arc and reader source without inventing Source from equal bytes. General, Bytes and unchanged-owner behavior stay on their existing paths, with all extra real work and errors retained.
 

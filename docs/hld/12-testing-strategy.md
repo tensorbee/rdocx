@@ -51,6 +51,14 @@ suffix followed by a genuine later factory on current storage. Prior-section,
 relationship-remapped, case-alias and foreign/stale-Arc controls qualify actual
 admission rather than byte equality. Local Native GREEN does not replace
 same-input installed Python or final schema, Word, hash and resource gates.
+Canonical and leading-zero numeric partners compare actual final references to
+fixed imported definitions in both header and footer. Entity spellings, identity
+maps and opaque numeric-looking style IDs have separate helper controls.
+Conflicting numbering-level character styles cover suffix, initial-prefix and
+appended-note paths, including concrete overrides and foreign raw payload.
+Native and installed Python consume the same serialized inputs and each apply
+independent literal graph assertions before comparing results. A private helper
+fixture refusal or compiler failure supplies no semantic regression result.
 
 Scoped selected-comment controls require actual replacement Field origins and complete current-comments publication before preparation, with unchanged unrelated owners, save/reopen graphs and genuine Some/Bytes/General callers. Real writer attempts, completions, output bytes and reference census work are observed after semantic reference deciders. An omitted reference edit must not obtain a false mutation kill from an earlier work-counter assertion.
 
