@@ -141,7 +141,7 @@
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
-| F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | pending | - |
+| F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | in-progress | codex |
 | F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
 
 ## Sequencing note
