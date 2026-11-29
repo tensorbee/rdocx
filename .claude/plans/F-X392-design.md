@@ -245,3 +245,18 @@ Different actual Word evidence pass1 reports0 defects,0 smells and0 nitpicks wit
 ## Q-S961-INT-1424, distinct-ID Word copies must use the new candidate
 
 Root exact-copy preflight finds one stale working-copy instruction naming refused139efbbb despite the new distinct-ID candidate. Adopt the sole operand correction toa4e32992 in a preserved successor protocol before independent assessment. No package or source changes and no runtime occurred. Preserve the old candidate and prior refusal outcome as separate evidence.
+
+
+## Q-S961-INT-1427, distinguish data packet membership from revision count
+
+Different distinct-ID diagnostic pass1 reports0 defects,1 smell and0 nitpicks because the inherited Native data prerequisite still names eight members while the selected distinct-ID packet has seven. Root adopts the sole prerequisite correction in preserved protocol3 and explicitly labels the original eight-member marker packet historical. Eight physical revisions are still correct. All input packages, semantic endpoints and future actual runtime prerequisites remain unchanged. Obtain different affected assessment before any execution.
+
+
+## Root adoption of the distinct-ID bounded diagnostic
+
+Different affected protocol pass2 is0 defects,0 smells and0 nitpicks at478d603ebf4d8230ae67d8fced60df6107b594abf5717ada7e82b926aa5a6819. Root adopts exacta4e32992 candidate and protocol3 manifesta3c107d4 for separate dedicated Word diagnostic. A fresh version-only observation confirms16.115.2 build26112215, and exact pristine branch paths/grant are sealed before opening. Preserve the earlier139efbbb refusal separately. No Native execution, full design approval or final acceptance follows this bounded grant.
+
+
+## Q-S961-INT-1430, distinct revision IDs are insufficient for Word admission
+
+Actual dedicated Word16.115.2 build26112215 again refuses pristinea4e32992 and offers recovery. Root declines repair, dismisses opening errors and verifies no task file remains open. All input hashes stay exact and no output exists. Later save, reopen and All branches remain UNVISITED. Distinct revision IDs alone therefore do not qualify admission of this constructed shape. Preserve this bounded failure separately, obtain different factual assessment and reconsider the actual producer/owner grammar using fixed inputs and genuine Word evidence. Do not infer a Native outcome or recalibrate semantic destinations. Full draft/Q144 and original final obligations remain open.
