@@ -332,3 +332,8 @@ Root may adopt this bounded data-preparation recommendation after different revi
 ## Root adoption of the bounded no-move data discriminator
 
 Different factual next-discriminator contract pass1 reports0 defects,0 smells and0 nitpicks at675eaeb7a47956bd505593c4e934c672d1095e38a70496d16664628c34fd4968. Root adopts the finite data-only recommendation above, while every proposed shipping mechanism remains unselected. The full existing canonical prefix and subsequent endpoint disposition remain exact before this append. Normal scratch data authoring may prepare the one coherent del/ins partner and exact inverse, followed by different data/protocol assessment before any runtime grant. No Source, product implementation, Native carrier or full F392 approval follows. The plan remains draft and all original acceptance/final debt stays open.
+
+
+## Q-S961-INT-1444, del ins pending graph is five paragraphs with tracked reference ancestry
+
+Different data and protocol reviewf49b6994b0baf7a916554a7b5a82c565c64080179b59d24eb9b3129303954ca6 authenticates the candidate and its exact inverse, but identifies an incorrect four-paragraph pending protocol. Root adopts a protocol-only successor preserving all five pending paragraph scalar hashes and order, both physical reference2 occurrences at scalar36 and their actual qualified p/del/r and p/ins/r ancestry. Four-paragraph fixed Accept/Reject destinations remain separate. Preserve immutable candidate981414c5 and every byte edit/member/ID. No Word, All, Native or product grant follows from this correction. Different affected review precedes a separate exact-path pending admission execution grant, and actual pending save/reopen graph assessment precedes any All action.
