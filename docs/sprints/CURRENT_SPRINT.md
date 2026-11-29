@@ -8652,3 +8652,7 @@ Independent F392 Word endpoint preparation preflight1 identifies one pre-action 
 Independent first-production preflight1 identifies a third affected publisher in existing F-X387: Default/Run complex paragraphs with a real Field and outside control still use the ordinary direct-SDT census and whole direct replacement. Their Field-owned cached-result SDT is counted as an outer control. The first patch covered only the two granular callers, so the already-required default positive remains unimplemented. No FIXED body has run.
 
 Adopt the shared invariant across the actual regular and granular publisher inventory: genuine typed emitted Field intervals, current frame/role/path/ordinal authority, strict selected outer-control pairing and matching leaf splice, preserving each caller's old error and run/property/diagnostic order. Do not force flags, omit counts or exclude every Field-looking SDT. A material sole-plan amendment with exact private signatures and all real callers must receive independent closure and Root adoption before further production edits. Preserve source85547, unchanged tests, actual OLD six frontiers and all unvisited lifecycle cells.
+
+## Q-S961-INT-1311, F-X404 test carrier placement
+
+F-X404 readiness found that revision.rs uses root-level cfg(test) functions, not a tests module. Root adopts the minimal factual plan correction and revision::<name> selectors. No product source or acceptance contract changes. The existing F-X404 story owns this setup correction.
