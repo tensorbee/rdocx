@@ -550,3 +550,6 @@ INT adoption, 2026-11-28: Root adopts the exact production Bytes continuation re
 
 
 INT test-gate adoption, 2026-11-29: Q1324 requires the active opaque-reference and known-original/current-opaque logical-correspondence controls specified in working microscope pass2. This is a tests-only closure of the existing unsupported-reference policy. All production, supported Source5 GREEN, original tests, LOCAL and final riders remain intact. Direct callee observations do not establish public admission.
+
+
+INT test-gate adoption, 2026-11-29: Q1328 adds a genuine relationship-free equivalent header/footer leaf discriminator for the existing late-map fresh-owner contract. Actual Source6 M05 survived all32 rows because the equal-header fixture has its own relationship and is already copied by the old phase. Preserve that actual survivor and the original U rows. Added coverage must prove real leaf eligibility, distinct old users, required final map, fresh final owner/repoint and exact saved/reopened graphs. No new product behavior or Source authority is selected.

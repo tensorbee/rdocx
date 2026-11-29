@@ -8717,3 +8717,18 @@ Independent bounded recursive-publication contract pass1 D1 identifies indisting
 ## Q-S961-INT-1326, F-X405 raw account and mapped-output bridge
 
 Independent bounded recursive-publication contract pass1 D2 identifies missing concrete fields/signatures/caller custody for the active borrowed capture account and transformed map at the proposed raw publication boundary. Root adopts a bounded private operand closure naming actual account lifetimes, original map geometry, foreign-preparation transform or owning refusal, output receipt and real callers. Legacy None is distinct from mandatory active-parent forwarding. No generated map, new Source enrollment, renewed output-derived limit or silent map discard is permitted. Require actual tracked raw insertion and active-account refusal controls, including standalone normalization. F-X405 remains draft pending revised independent assessment.
+
+
+## Q-S961-INT-1327, F-X404 endpoint date predicate type
+
+The actual first fixed source2 LIB exits101 before every catalogue/body. At revision.rs:1806 and :1807, Instant::parse returns Result while the new endpoint guard calls is_some. Root adopts the smallest two-site is_ok correction, retaining the existing full successful-date predicate, lazy attribute order and all fixtures. Preserve the failed build and unvisited nine-body ledger. No semantic failure/pass is inferred from the compiler error. Independent affected review and a fresh build precede any fixed test or A10 credit. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1328, F-X378 equivalent-header sensitivity fixture
+
+Actual Source6 M05 builds and catalogues successfully, all32 rows pass, and exact restoration succeeds. This is a genuine survivor, not a semantic kill. U-NEEDS-MAP's equal header retains the fixture's owned hyperlink relationship, so equivalent_fragment_leaf_part at field.rs:8894 rejects it before the late fresh-owner decision. Equal bytes alone therefore do not establish an actually reused leaf. Root adopts an additional genuine equivalent header/footer leaf with no own relationships, actual existing host users and a required nonidentity final note/comment map. Require real reuse eligibility and the existing final guard's fresh-copy/repoint behavior, old bytes/users and literal saved/reopened reference ownership. Retain the original row and all other predicates. No production change or stronger mutation is inferred. Independently review the test, establish actual fixed success and rerun only this invalidated sensitivity on the new source. Preserve original Source6 survivor and all failed/successful epochs. The existing S96.1 F-X378 story owns this test-gate finding.
+
+
+## Q-S961-INT-1329, F-X387 first-error and strict fallback coverage
+
+Independent seven-control source preflight D1 identifies absent deciding rows for reached malformed property/namespace causes and strict legacy segment comparison when occurrence or geometry proof is unavailable. Existing cases instead exercise earlier source mismatch, an unreachable later malformed attribute and structural closing mismatch. Root adopts tests-only completion of the approved first-error body through real captured objects, actual old callable causes and independently unequal legacy segments. Preserve the seven-function set, old affca8 tail and actual-site observer semantics. Do not count constructor/setup refusal as the reached property reader, swallow an owning error, fabricate Source authority or accept unequal segments after missing proof. This is unexecuted test-contract coverage, not an observed shipping defect. The existing S96.1 F-X387 story owns the finding. Independent affected review precedes the first new-control compile/runtime grant.
