@@ -796,3 +796,1144 @@ Q1350 source closure finds that the lower residual interpreter has no fldSimple/
 ## Q-S961-INT-1361, F-X387 metadata projection ownership chain
 
 Independent material contract pass1 D1 finds that proposed field_source_metadata receives an immutable optional FieldMetadataProjection while its two mandated source_child_observed calls require mutable recording. The same proposal ambiguously makes the projection own XML while source_without helpers also return owned String under a no-full-text-clone requirement. Root adopts one concrete coherent sparse-sidecar or owned-result ownership chain, with explicit mutable access, returned XML transfer, child call sites and copy-out. Preserve actual-source custody, strict residual remainder, complete dual consumer policy, G/P/error/work semantics and all controls. No code may implement this affected mechanism until a different independent assessment closes the amendment. The existing S96.1 F-X387 story owns this finding.
+
+
+# F387 Q1350, Q1357 and Q1361 proposed normative amendment
+
+NONAUTHORITATIVE normal contract remediation. This amendment is not applied, approved, implemented, compiled or executed. I authored the earlier F387 implementation and source-discovery packet. I do not independently review this proposal. A different contract review and Root adoption must precede affected code application. The current sole plan is the exact prefix of FULL-PLAN-PROPOSED.md. All revision2 receipt, interval, namespace, lifecycle and inherited acceptance provisions remain required except the explicit Q1350 representation/caller additions and Q1361 sparse-sidecar ownership correction below.
+
+## Selected minimum and material scope
+
+Select structured source-site observation in the EXISTING lower protected residual reader/emitter, with a narrow additive Rust observation bridge for Field controls. Do not duplicate that parser in Native, parse formatted fact strings, run another full owner/source scan, add a callback/trait/generic observer framework or infer payload ownership from a tag/id/value. Native-only postprocessing cannot safely attribute the existing flat residual strings to an actual source control, and the existing lower reader already owns the necessary node, event, namespace and emission facts.
+
+Existing public protected_source_residual keeps its signature, ordinary Result order and byte-exact Vec<String> output for ALL its current callers. The one new bridge uses the SAME parser and SAME legacy emitter. It returns that exact legacy vector plus source-addressed selected-control observations. The new bridge is pure source observation, not a Source constructor, owner/role proof, map, Original grant, quota, budget or namespace permission.
+
+This is a material expansion from comparison.rs-only implementation scope. Add existing crates/rdocx-oxml/src/properties.rs, its existing test module and the explicit Rust API below. Existing lower text.rs root_attribute_value_prefixes is reused crate-privately without modifying its public interface. No new file, module, crate, feature, trait or generic is selected. Only properties.rs and comparison.rs need product changes for Q1350. No Python/CLI method, parameter, default or return signature changes. The old comparison physical publishers remain the revision2 publishers, unchanged by this amendment.
+
+## Concrete additive Rust interface
+
+Add the following doc-hidden pure observation types and function under the existing properties module. All returned data is owned. Input buffers and caller frames are not borrowed by the result. Its fact strings, like the existing helper's strings, are opaque internal comparison identities, not a persistent interchange format.
+
+```rust
+pub fn protected_source_residual_with_field_controls(
+    xml: &[u8], inherited_bindings: &[(String, String)],
+) -> Result<FieldControlResidualObservation>;
+
+#[derive(Debug)]
+pub struct FieldControlResidualObservation {
+    pub facts: Vec<String>,
+    pub controls: Vec<FieldControlResidual>,
+    pub partitions: Vec<FieldControlResidualPartition>,
+    pub work: FieldControlResidualWork,
+}
+
+#[derive(Debug)]
+pub struct FieldControlResidual {
+    pub path: Vec<usize>,
+    pub source: std::ops::Range<usize>,
+    pub anchor: usize,
+    pub ordinal: usize,
+    pub partition: usize,
+    pub pieces: [FieldControlResidualPiece; 4],
+    pub partitioned: bool,
+}
+
+#[derive(Debug)]
+pub struct FieldControlResidualPartition {
+    pub source: std::ops::Range<usize>,
+    pub legacy: Vec<std::ops::Range<usize>>,
+    pub core: Vec<String>,
+    pub controls: Vec<usize>,
+    pub modeled_nodes: Vec<Vec<usize>>,
+}
+
+#[derive(Debug)]
+pub struct FieldControlResidualPiece {
+    pub source: Option<std::ops::Range<usize>>,
+    pub facts: Vec<String>,
+    pub modeled: Vec<FieldControlResidualModeledValue>,
+    pub empty: bool,
+    pub child_event_ordinal: Option<usize>,
+    pub namespaces: Vec<(String, String)>,
+    pub declarations: Vec<(String, Vec<u8>)>,
+}
+
+#[derive(Debug)]
+pub struct FieldControlResidualModeledValue {
+    pub path: Vec<usize>,
+    pub parent: String,
+    pub local: String,
+    pub key: String,
+    pub encoded: Vec<u8>,
+    pub decoded: String,
+}
+
+#[derive(Debug)]
+pub struct FieldControlResidualWork {
+    pub read_events: usize,
+    pub nodes: usize,
+    pub emit_visits: usize,
+    pub control_sites: usize,
+    pub path_entries: usize,
+    pub attribute_bytes: usize,
+    pub namespace_bytes: usize,
+    pub payload_source_bytes: usize,
+    pub legacy_fact_bytes: usize,
+    pub qualified_fact_bytes: usize,
+    pub partition_core_bytes: usize,
+}
+```
+
+Each range is half-open. partitions owns the exact legacy substitution units. Each control names its containing partition index, and that partition lists every nested selected control. modeled_nodes records only actual source paths classified as modeled by the alternate emit. It does not confer owner authority. core is the complete nonpayload protected remainder at a partition-relative structural path. There is no namespace-filter or candidate-value authority in this type.
+
+source ranges refer to the supplied xml bytes, excluding the lower helper's internal residual wrapper. legacy ranges refer to indices in facts, not XML byte positions. anchor is a fact insertion position in0..=facts.len. ordinal is actual source-control preorder within this one input. path is physical child-ELEMENT ordinal path within the supplied XML forest, excluding the residual wrapper. Attributes, comments and text do not increment an element path component. child_event_ordinal separately records actual direct-child event order, including retained whitespace/comments/PI, so moving metadata around an intervening event cannot become equal.
+
+Four pieces are fixed in this order: SDT opening, first actual direct qualified Word sdtPr subtree/presence, first actual direct qualified Word sdtEndPr subtree/presence, first actual direct qualified Word sdtContent opening/presence. An Empty metadata element is present. A later same-local Word metadata occurrence is NOT selected by this piece and remains protected ordinary residual. Foreign same-local nodes are never selected. For nonempty controls the content opening must agree with the existing actual SourceSnapshots content selection and its successful ownership checks. No new missing/duplicate-control admission rule is created.
+
+An absent piece has source=None, empty=false, child_event_ordinal=None, an explicit absent semantic fact. A present piece records its real Start versus Empty form as source proof. Include that form in semantic facts only where the previous protected grammar already protected it, such as an opaque sdtEndPr root. Do not newly distinguish equivalent known tag Start/Empty spellings that the actual model and legacy guard normalize. Absent versus present metadata remains the explicit adopted presence distinction. Metadata order and presence are facts, not domain keys. No text or complete sdtContent subtree is stored as a payload. declarations retain the selected piece's actual declaration names and encoded values for source proof. namespaces retain its actual effective input bindings in prefix form, with empty prefix for default and no xmlns: decoration, following the existing residual scope representation. Do not remove any of that old opaque map. Guard equality uses the precise semantic/dependency facts below, so unused known namespace plumbing may be equivalent while the actual producer declarations remain recorded and physically preserved by the unchanged writer.
+
+The work fields are measured at the actual existing read, node append, emitter visit and owned copy sites. They confer no work allowance. No limit, reset, Source identity or private test tuning is exported. No materialized output is a credit-bearing input. Public construction/mutation of a plain observation cannot manufacture a private Native policy origin because Native binds only its own actual source read and source-projection record.
+
+## One parser and one actual source traversal
+
+Factor the CURRENT protected_source_residual body into one private concrete read/emit core with a private Legacy versus FieldControls mode. The existing public facade selects Legacy. The new facade selects FieldControls. This is one real parser with two actual consumers, not copied loops or a reusable visitor framework. Legacy mode preserves every existing classifier, scope, default-container decision, source fact string, previous-sibling label and output order.
+
+The reader at properties.rs820-955 unconditionally builds ResidualNode/ResidualItem for descendants, attributes and raw events even below an unknown root. Its old emitter1085-1151 alone stops descent at an opaque node and emits its raw span. Thus this selected alternative uses actual already available descendants, not an assumed tree or a second interpretation of bytes with another XML reader. Text/CData/GeneralRef events currently have a legacy modeled Boolean derived from the old node.text. FieldControls mode records a separate alternate modeled Boolean at that SAME event site, from its alternate parent state. Never reuse a false legacy flag as a reason to omit a text event or reparse the raw event later. The reader already builds ResidualNode/ResidualItem with actual source ranges and effective scopes. FieldControls mode additionally retains selected full ordered attribute observations, including modeled values that Legacy currently discards, and physical element/event positions. Capture these while the SAME actual attribute loop decodes them. Do not decode a second time or read a skipped metadata subtree with another XML reader. Keep namespace decoding in its old position after the reached attribute loop. The observer's fields do not replace ResidualNode.known or the existing modeled-value classifier.
+
+During the SAME legacy depth-first emit, retain the exact output-index ranges and source-node identity for each candidate partition. Do not infer them from a formatted string. The public legacy vector is ALWAYS emitted with its unchanged known flags. A second, counted emit over the existing node tree produces only the candidate partitions and their payloads. It performs no XML read. Candidate control roots are actual expanded Word sdt nodes, with source paths. A candidate is not an accepted Source/control merely because the lower reader observed its spelling.
+
+The real simple-field seam is material. properties.rs1027-1060 has no (fldSimple,sdt) modeled edge, so the old emitter can produce ONE opaque fact for the entire nested control, not four independent opening/metadata facts. comparison.rs32796-32853 selects only direct depth2 Runs, so field_source_metadata9047-9078 does not remove those nested Runs. The older fragment-domain fixture at33415 uses a complex Field with a sibling SDT under the paragraph. It is not proof that this simple route is already partitionable. A range-only subtraction would either leave the new public cases broken or delete unrelated content. Neither is selected.
+
+Select a concrete alternate partition at the actual control root, with its exact old fact ranges, core remainder, selected control indices and modeled-node coverage. The same read records an OPTIONAL second known-parent state rooted at that candidate sdt. It reuses residual_owned_attributes/residual_owned_value and the existing text/model roles, without modifying the legacy known state. Only the candidate root resets that state. Unknown descendants stop it exactly as in the old interpreter. Nested controls reached through the known sdtContent grammar share the maximal candidate partition. A Word sdt reached through an unknown foreign ancestor does not reset it and earns no separate partition. Controls inside selected metadata are part of that metadata payload, not independently selectable controls.
+
+At the existing attribute loop retain actual expanded name, lexical key, encoded and decoded value plus the second modeled Boolean. Compute it from the same already decoded attribute and existing classifier. No second decoder or new schema parser runs. ModeledValue records expose the actual physical path, parent/local/Word-attribute key and its already decoded/encoded value. Their namespace is actual qualified Word by construction from the existing resolver. No fact-string parsing is allowed. Capture ONLY the already defined modeled Word metadata attributes, not guessed foreign values. Known modeled metadata scalar values are supplied from the already admitted typed model and its existing normalization when Native binds the site. The lower observation supplies the exact source token and already decoded proof, not a new typed constructor. Invalid/unrecognized values remain protected residual facts. Namespace decoding stays in its old order. Any observation consistency failure stays pending until the entire reached legacy Result succeeds.
+
+The alternate emit routes every actual node/event/attribute to one of exactly three destinations: the four selected payload pieces, the strict core remainder, or the already existing typed/model/display guard. modeled_nodes lists the physical paths used by the third route. Native must prove those nodes belong to the same actual typed cached owner/control and were covered by the existing successful display qualification and model guard. It cannot use candidate output, a later parse, tag values or a guessed path to grant this proof. Existing qualify_display's ordered source walk supplies the path concordance, without another reader/getter. Nonselected modeled values remain guarded by the unchanged scalar/model/display facts. Any source event, property, attribute or child not represented there remains in core with its OLD encoded/raw/context protection. This is source-site decomposition, not whole-Field erasure.
+
+For an old opaque control fact, core is the alternate residual for everything outside the four selected pieces. Known structural element names are qualified identities, with actual typed structural domains and ordered modeled content remaining independently guarded. Unknown attributes/children/revisions/comments/PI preserve the exact old effective maps and raw/encoded facts. A child that remains unknown under the alternate known-parent walk is emitted as one complete opaque subtree, including its untouched inner bytes. Do not recursively reinterpret that opaque child. The root's old opaque lexical attribute identity remains recorded for unknown attributes. An observation must not silently change its source classification to drop a lexical distinction. Selected metadata with known modeled scalar semantics retains the explicit approved value normalization, presence and ordering rules. This material refinement corrects the incidental opaque-parent barrier only after genuine typed-owner coverage, not the conservative policy for actual unknown data.
+
+A partition's legacy ranges may encompass its entire old opaque fact. They can be replaced ONLY by the complete core PLUS all its selected payload cells PLUS proved existing modeled coverage. Omitting any of those three is a correlation error. An unqualified or partly covered partition leaves the ENTIRE old fact in place and creates no policy target. The public known-only shadow-alias positive requires that successful typed coverage. It must not be credited merely because an alternate lower view compares equal. The exact old opaque-map-changing alias pair stays negative even with complete typed coverage, because its actual opaque attributes retain their unequal complete contexts.
+
+Partitions, rather than individual nested controls, own legacy ranges. Distinct partitions have disjoint in-bounds ranges and source extents. Nested controls share one partition and have distinct payload sites/domains. Each selected piece is owned once. An ordinary known control whose facts are already separable uses the same representation, with a core containing the unchanged nonpayload remainder and modeled coverage proof. Empty ranges consume no fact. There is no deduplication or formatted-string search. Unrelated facts outside a partition remain byte-identical. The original legacy vector is retained only once, and no second complete qualified Field vector is stored.
+
+## Qualified payload interpretation and conservative opaque context
+
+INT explicitly selects a material correction to revision2's additional_direct_alias_positive classification. KEEP that exact old original/edited pair and classify it as a strict direct NEGATIVE. It has foreign x:note attributes on both selected openings while w changes from Word to foreign and q is added. The existing protected source grammar deliberately retains the COMPLETE effective map for these opaque values. There is no schema proof that x:note ignores those bindings. Calling this exact pair equal would weaken the adopted conservative source policy. It has not passed and is not deleted.
+
+Add two genuine independent positives. The known-only shadow pair has only modeled Word metadata and ordinary text, with foreign opaque opening attributes removed from BOTH direct operands. The opaque alias pair retains the original opaque values and supplies IDENTICAL complete actual q/r/w/x maps on both source controls, using q for Word on one and r for Word on the other. Both maps include q=Word, r=Word and w=foreign. They therefore test a real element alias without changing the meaning envelope of an opaque value. LITERALS.json freezes all three complete pairs. These direct classifications do not change the required public matched original-biased alias lifecycle, which uses genuine receipts and both carriers.
+
+Use the original namespace meanings from each actual node. Known Word names compare by expanded name and existing modeled scalar normalization. Reuse ControlScalar for alias/tag/id semantics, including the actual numeric id normalization. Source-proof observations retain complete ordered attributes, encoded values, form and declarations. Known modeled attributes may use the same ordering/value equivalences as the existing typed model. Do not create a stricter lexical distinction for01 versus1, modeled attribute order, or equivalent known tag Start/Empty spelling that the model and legacy guard normalize. Metadata CHILD order, explicit absent/present payload and every previously protected form remain guarded.
+
+For all actual foreign opaque attributes and complete unknown subtrees, retain the OLD FULL effective namespace map and all its protected lexical/encoded/source facts. Do not infer that a prefix is unused from the attribute's spelling or scalar value. Do not add QName-token grammar for x:type, x:note or any other arbitrary foreign attribute. The existing known namespace-valued MC/xsi policy in text::root_attribute_value_prefixes remains available for its already defined roles, without broadening it to foreign attributes or relaxing their old conservative context. Unknown/unbound/invalid values that previously survived as opaque remain so, with no new datatype/schema refusal.
+
+The observer's qualified payload and strict partition core are emitted from the SAME ResidualNode tree, with a piece-relative structural fact path rather than the enclosing Field's incidental raw prefix. Known modeled metadata source values use the explicit ModeledValue records, not formatted-fact decoding. Native canonicalizes only the finite existing ControlScalar and CT_DataBinding values from its actual admitted control model after verifying the matching original source token/path and current typed slot. Existing protected opaque facts are emitted by the same private emitter with their complete context/raw descendants. Word-looking unknown elements do not become modeled. In particular an unmodeled retained sdtEndPr remains a complete opaque piece under the current classifier. Selecting it for original-owned policy does not prove arbitrary prefix or context changes equivalent.
+
+Legacy whole-vector emission and the selected piece-relative emission are distinct counted emitter visits over one parsed tree, not two XML readers or one parse per fragment. Store no second complete qualified Field vector. Known redundant namespace plumbing can be equivalent only where the existing modeled grammar permits it and no protected opaque context changes. Actual producer declarations remain recorded and physically preserved by the unchanged writer.
+
+Control payloads in qualify_display come from these prior source-bound observations, before story_wrapper adds its private generated binding. They therefore do not acquire that synthetic binding at all. Revision2's separate origin stack for its remaining run-property walk stays required. Never remove a source binding by prefix spelling/URI, and never label source-local declarations as synthetic merely because their values equal a generated one.
+
+## Private Native creator and projection mapping
+
+Keep field_source_metadata's current error and read order. Simple form first validates its unique actual Word fldSimple, processes direct result Runs in their old order, then processes the shell. It still concatenates shell facts before collected Run facts. Complex form still makes its one whole-view residual call. Replace each existing protected_source_residual call INSIDE this private function with the new observed bridge, not another call beside it. No old protected-reader call elsewhere changes.
+
+Change the private result to FieldSourceMetadata containing the exact legacy vector plus source-owned control sites. SourceSnapshots.fields stores an Arc<FieldSourceMetadata>. Its existing field_source_facts adapter continues to return only the exact legacy facts to comparison dispatch and old source/correlation predicates. No equality shortcut is weakened. FieldSourceMetadata additionally owns the immutable maximal partitions, with selected payloads and modeled-node coverage. Their input paths and partition-relative emitter paths are distinct units. The two production insertion sites at comparison.rs13314 and13844 and the test at47273 migrate to the concrete result. Prepared bind12840, FieldCloneBinding.facts13914/13941, reverse restore14082 and field_source_facts14142 carry the owned complete record. No pointer/reference into a popped frame is retained.
+
+The observer's XML paths are not guessed to equal input-owner paths. Extend the ALREADY executing source_without_text_properties and source_without_run_root_attributes readers to retain the actual selected control start tokens and original physical paths before their existing edits. The existing returned String is the sole owner of the resulting XML. The separately owned FieldMetadataProjection contains only a sparse source-projection record for those selected tokens, view transforms and the actual origin descriptor. No XML String, source buffer or borrowed XML slice is stored in it. Its original/copy/synthetic distinctions and actual source-range boundaries are explicit. Actual control openings are not removed by run-property or run-identity projection. Preserve the original element path while edits change byte offsets.
+
+The actual source_child4185-4230 scanner has68 textual call sites and an unchanged existing interface. Select one substantive private core, source_child_observed(parent: &str, span: Range<usize>, projection: Option<(&mut FieldMetadataProjection, usize)>) -> Result<(String, Option<usize>)>, by moving that EXISTING scanner body without copying it. Existing source_child keeps its two-operand interface and delegates to this core with None and maps the successful tuple to its XML member, preserving all68 existing call sites and original test bytes. Only the two reached simple-field extraction calls inside field_source_metadata select the projection operand. This is an explicit private compatibility factoring, with two existing consumers, not a new forwarding helper/framework or another source scanner. The new substantive core records the actual selected start/end, resolver bindings and input declaration origins while its existing loop runs. Its original namespace/read/source_fragment Result order is unchanged. The optional observation stores no full parent copy. The tuple contains the unchanged old owned child String and an optional scalar child-view handle, never a reference into the sidecar. The explicit input-view handle distinguishes the shared field_xml parent from each result Run and from the later shell. field_source_metadata takes ownership of its optional sidecar, making both required mutable reborrows callable.
+
+At that existing namespace-closure producer, retain its real selected parent span and actual opening growth in a concrete private FieldMetadataProjection record. The existing source_fragment call supplies the closed child, whose unchanged descendants and total length change determine the exact opening-growth transform. Record it from that actual producer output, not by searching for a lexical opening. The projection carries the original owner's namespace-origin descriptor and tracks source-local declarations at the already executing Start/End events. The scanner's own generated scope/w binding is explicitly tagged producer-owned when created. It is never classified by URI/prefix equality after the fact. Opaque payload contexts use complete REAL original effective maps, while any additional generated closure binding is kept separately as producer proof. Old legacy facts still retain their exact old context representation. No real source-local binding is removed, and no unsupported alias input receives invented authority. Descendant bytes are unchanged by that closure. Map the already observed start token through the actual selected span and original opening, not by searching for identical XML. At the simple-field shell's existing direct-Run removals, rebase retained start positions using those actual known removals. At final shell-first/Run-facts concatenation, rebase the OBSERVED FACT indices by checked vector lengths. Do not apply leaf output offsets to metadata sites. This extends existing transformation readers/producers, not their traversal count.
+
+The projection helper must retain source addresses only for actual selected control roots/pieces and necessary edit boundaries, plus the active depth stack. It must not create an all-byte map or clone complete Field/control content. Namespace closure does not declare its generated bytes to be original input. The projection does not add a resolver scan/copy at a new namespace site. Its unchanged namespace-meaning transform and the lower reader's existing node scope supply the actual context. Match each observed control token to its preserved original source token through that explicit record, then bind it to the revision2 FieldPolicyAddress, actual role/story/path/slot/result route and current checked Field association. Require selected descendant bytes and real scopes to agree. A missing or contradictory projection refuses policy correlation, never picks an equal-text neighbor. Unsupported/missing occurrence/empty geometry retains its old strict legacy route and no selected policy sites.
+
+The old compare_field_xml retained fast return needs no new getter, blind receipt or branch repair. For an eligible modeled control, Field::PartialEq at lower text.rs8911 compares the actual ordered CT_Ps. CT_P has derived PartialEq at17629 and CT_Sdt/CT_SdtPr include their complete properties, raw RootSlot/PropertySlot lists, opening attributes and content state at content_control.rs178/1296/1304. New canonical known payload facts must be precisely those existing modeled values and structural presence facts. Remaining opaque source distinctions are already covered by the exact legacy field facts, including complete scope. Hence same actual model plus same legacy source facts implies the same new canonical payload comparison view. A source without that actual typed control ownership is not eligible and keeps the old whole residual. There is no new predicate that reaches another checked read. The lower/Native controls discriminate this implication using id01/1, modeled attribute order, known tag Start/Empty and absent/empty Source slots. Do not add a comparison fact that neither the actual model nor the legacy protected source represents. Source proof still retains the full original ordering/form/encoding observations.
+
+The same qualified payload and actual coverage decision created here supply the revision2 display-control boundary facts. qualify_display uses the retained source-bound observation for that actual control, rather than invoking another container parser. Its actual source scan and structural domains remain. The helper field_guard_container_metadata becomes the substantive lookup/validation of this captured payload for a current qualified source, not a duplicate XML interpreter. Metadata/tag values never become equality-domain keys. Run-property qualification and all interval provenance obligations remain unchanged.
+
+### Complete source coverage and fast paths
+
+The alternate model coverage is not a new equality fallback. guard_source_body_at10892 explicitly sets guard_graphs=true, while the ordinary producer source capture does not. Only in that actual G acquisition, at graph_owner12612, the existing reached cached_result_owner_projection or cached_result_physical_runs acquisition already supplies the actual typed cached owner used for graph capture. Retain only the selected control/run physical paths and current model-role coverage during that same acquisition. Do not call either getter again. For an ordered owner the existing successful qualify_display source walk aligns those paths to its actual domains and selected source openings. For the physical-run legacy route there is no invented control owner. A control under an opaque/unrepresented model path cannot be promoted. Record absence rather than assigning a guessed Source. This is one owned path proof per actual G input owner/slot, shared by its display and independent metadata consumers, not a model-to-XML reparse. Do not call graph_owner in P simply to populate it. A P snapshot retains source observation/projection without automatic qualified coverage. The revision2 original policy owner is bound only by the reached publisher's actual original typed Run/control operands, Source occurrence/association and original-root publication proof. Its four payload values are validated against that actual original typed CT_Sdt at the existing paired/common retained-control branch. It does not need or receive a reconstructed entire G core. The expected G target performs its own complete partition/model coverage proof before any dual-consumer reconciliation. This distinction preserves independent G/P accounting and forbids a false fallback from missing P coverage to an extra checked getter.
+
+The concrete G retention seam is the existing graph_paragraph12513-12526 accepted_run_paths walk and graph_links12458-12491 / graph_control_links12493-12510 traversals. These already visit the actual accepted run paths and real CT_Sdt references. Add a final Option<&mut FieldControlModelCoverage> argument to graph_paragraph, graph_links and graph_control_links. The graph_owner Some(owner) call supplies a fresh local accumulator and stores its OWNED result beside the same FieldSourceMetadata/occurrence key. Every other graph_paragraph entry, including ordinary graph_cell, graph_control and graph_body, passes None. Recursive graph_links/control_links reborrow the same accumulator, retaining actual typed path segments and matched control slots during the existing loops. No new graph walk is called. graph_runs and graph/link outputs are unchanged. The physical-run-only graph_owner arm records no control coverage. The accumulator owns model-role/path/scalar/presence facts needed to compare the selected existing typed metadata, not cloned full owners or raw control XML. Path transforms retain actual AcceptedRunPathSegment/control slot coordinates separately from lower physical element paths and join only through the current occurrence/ordered source walk. This precise operand extension is material private scope, not an asserted currently existing API.
+
+Each modeled_nodes path must be matched once by that existing admitted source/model walk, including known text/scalar/property roles that the old alternate residual intentionally omits. A native projection record carries the actual source path, observed lower path and captured physical owner path together, with the real role/story/slot/Field address. There is no arbitrary equality test against raw strings. Extra unknown attributes on any otherwise modeled node remain strict core/payload facts with complete old context. A property projected away by source_without_text_properties is accounted by the unchanged independently modeled/run-property guard and the original source edit proof, not by an absent node in the lower view. A failed or ambiguous join never enables a partition. For supported typed cases the join is mandatory and must succeed, not a new expected refusal.
+
+The old compare_field_xml same-source fast path still tests exact legacy source facts and actual Field model equality. It does not acquire a receipt merely because new qualified facts happen to compare equal. Where a genuine existing original return is selected, revision2's explicit retained-original receipt rule applies with the same already captured origin. Known-only alias pairs with different legacy raw facts may use the ordinary compared publisher, not a weakened early predicate. A direct guard has no policy receipt and must compare both the strict core and all four pieces, including every opaque context. Therefore the corrected opaque pair remains unequal in both channels, while a successfully bound known-only pair can compare by existing modeled/qualified facts. No source-only lower observation is sufficient for a public success claim.
+
+## Concrete private records and call signatures
+
+Use the existing private NamespaceBindings and revision2 FieldPolicyAddress. FieldSourceMetadata owns legacy: Vec<String>, controls: Vec<FieldControlSourceSite>, its maximal partition records and projection: Option<FieldMetadataProjection>. The projection is moved into this final immutable record after all old reads and checked fact rebases complete. Source sites use scalar token/view handles into this same owned record, with no self-references or borrowed XML. Native selected payloads retain their actual ModeledValue-to-typed-slot join, not a borrowed CT_Sdt. FieldQualifiedControls owns the successful actual G coverage decisions. Ordinary P snapshots own observations without this decision. Each source site owns its checked address, original selected token/path proof, partition membership and the four immutable comparison pieces. The enclosing immutable partition owns the rebased legacy ranges, strict remainder and modeled coverage. SourceSnapshots.fields becomes HashMap<usize, Arc<FieldSourceMetadata>>. FieldCloneBinding.facts becomes Option<Arc<FieldSourceMetadata>>. No result borrows source bytes or a frame.
+
+FieldMetadataProjection owns an actual FieldMetadataOrigin descriptor, a single sparse selected control/piece token arena, sparse view/edit transforms, an optional current-view handle and a pending-correlation flag. It owns no XML and borrows no frame. Original physical paths/ranges and real scopes are retained once in the token arena. Each produced view refers to a prior view and actual edits or selected span, rather than cloning the token arena or owner text. The descriptor uses the actual captured Field occurrence and display association. It stores role/story/path/slot/result route/part proof. Its construction copies only those bounded owned facts from the already captured occurrence, then ends every snapshot borrow before the mutable producer calls. The complete ownership and call sequence is specified in the Q1361 section below.
+
+The concrete private signatures are proposed as follows:
+
+```rust
+fn source_child_observed(
+    parent: &str, span: Range<usize>,
+    projection: Option<(&mut FieldMetadataProjection, usize)>,
+) -> Result<(String, Option<usize>)>;
+
+fn field_source_metadata(
+    view: &str, complex: bool,
+    projection: Option<FieldMetadataProjection>,
+) -> Result<FieldSourceMetadata>;
+
+fn source_without_text_properties(
+    xml: &str, inherited: &NamespaceBindings,
+    projection: Option<&mut FieldMetadataProjection>,
+) -> Result<String>;
+
+fn source_without_run_root_attributes(
+    xml: &str, projection: Option<&mut FieldMetadataProjection>,
+) -> Result<String>;
+
+impl SourceMetadata {
+fn body(
+    content: &BodyContent, source: &SourceSnapshots,
+    options: &ComparisonOptions,
+    qualified: Option<&FieldQualifiedControls>,
+) -> Result<Self>;
+}
+```
+
+FieldControlModelCoverage is the private owned G-only typed coverage accumulator described above. The additional concrete signatures are:
+
+```rust
+fn graph_paragraph(
+    &mut self, paragraph: &CT_P, graphs: &mut Vec<(String, String)>,
+    nested_fields: bool, coverage: Option<&mut FieldControlModelCoverage>,
+) -> Result<()>;
+fn graph_links(
+    &self, paragraph: &CT_P, graphs: &mut Vec<(String, String)>,
+    coverage: Option<&mut FieldControlModelCoverage>,
+);
+fn graph_control_links(
+    &self, control: &CT_Sdt, graphs: &mut Vec<(String, String)>,
+    coverage: Option<&mut FieldControlModelCoverage>,
+);
+```
+
+These are interface declarations, with substantive bodies to be implemented after approval. The six existing SourceMetadata run/paragraph/table/row/cell/control methods forward the same optional decision borrow as a final operand. They do not store it in returned state. paragraph_contains_fields passes None into its actual standalone paragraph walk. The other three body call sites are enumerated below. The two field metadata production sites own their actual optional sidecar, reborrow it with as_mut() for each source_without helper, then move it into field_source_metadata. That function owns a mutable local Option and reborrows it separately for the two reached child extraction sites. No shared-reference-to-mutable conversion or interior mutability is selected. The existing test helper passes None to the new field metadata projection operand and observes the exact legacy vector. source_without_text_properties has exactly two production call sites13305/13845 and one existing test47274, which pass Some/Some/None respectively. source_without_run_root_attributes has exactly one call13310 and forwards the same actual projection. The existing source_child interface and all its test bytes stay unchanged as explained above. There is no new callback, lifetime-owning context framework or argument-count overflow.
+
+FieldQualifiedControls is the owned current guard decision index keyed by actual live Field lookup key. Its bindings contain the already qualified structural domain, source-site address and display site handles. Live keys are used only while the original model/snapshots are alive. FieldMetadataGuardSite, stored in the GuardFieldObservation sidecar, owns address/domain, actual cursor/width, field-control record index and comparison-piece facts. It does not keep a model pointer. SourceMetadata returns an owned map of these sites alongside its existing field_records map.
+
+A selected four-piece opening/subtree is unchanged by the existing run-property and run-identity projections. Record its original node/path and source range during those existing reads. For metadata projection, carry sparse path-prefix/child-ordinal edits at the actual removed property/direct-Run boundaries. Join lower observed paths by these actual transformations. Namespace closure changes root plumbing, not descendant element ancestry. For eligible descendant control pieces, compare the observed selected bytes against the already selected original piece after the path proof. This is verification of a selected node, never selection by matching XML. Preserve the original field-relative address when views remove an envelope or a preceding Run. Build rebases with a single advancing cursor over the already ordered edits/sites, not a rescan or one full edit walk per site.
+
+No all-byte map is built. Retain only selected control/piece paths, required edit boundaries and the active depth stack. Total owned path entries H are measured, not presumed equal to the control count. Any namespace-only root rewrite uses the producer's actual input span/output framing and declared path transform. A transform that cannot prove selected ancestry/bytes is not repaired by a lexical QName search. The old unsupported legacy route remains unqualified.
+
+Keep new observation/index failures local and pending until the same creator's old source Result has completed. Do not let an added path/index check preempt the old namespace/attribute/residual error. In field_source_metadata, old Run reads still precede shell read even though final vector order is shell-first. A failed old read is returned unchanged, with no partially installed observation. An otherwise successful but contradictory admitted source-site record reaches the owning correlation failure. This is not a new sticky Source/Body budget or a way to continue as success after missing proof.
+
+## Fact partition within the existing protected carrier
+
+Use the EXISTING GuardItem.content_metadata BTreeMap carrier with two field-owned record kinds. The old "field" kind holds the protected NONPAYLOAD core. The narrowly new private kind "field-control" holds each selected qualified four-piece control payload. This is factorization of the existing Field record, not deletion of its protection or an independent replacement guard. GuardItem::eq remains unchanged and compares the entire same content_metadata map.
+
+A guard with display=None, unsupported source, missing proof or an unproved partition keeps the exact whole legacy "field" record and creates no "field-control" record. For a genuinely qualified Field, SourceMetadata::run replaces each complete proved partition's exact legacy ranges with its strict core remainder and emits EVERY selected payload under "field-control" at the SAME actual Field cursor/width. It validates the modeled-node coverage against the same actual guard source walk before installing that partition. This includes the entire old opaque-control fact only through the complete three-way coverage proof above, never by deletion. Each payload record encodes the structural control domain and all four piece presence/event-order/canonical-facts, including FULL old contexts for every opaque fact. Source form/declaration proof is validated separately, and only protected forms occur in canonical facts. No tag/id/value selects the record. Old ordinary/non-Field SourceMetadata consumers continue to use legacy facts.
+
+This specific split is necessary to avoid borrowing Field conversion authority. The existing encoding mapper at8600 replaces a "field" record wholesale after separate encoding/source proof. It must NOT be used to replace a formatting/control payload. Keeping payload cells under their own field-owned kind means the old encoding mapper remains unchanged and cannot overwrite them. It maps only the remaining core. The new payload records continue to participate in ordinary equality and receipt validation. No actual candidate fact is used to choose or manufacture an expected source policy.
+
+SourceMetadata gains an owned per-Field site map. Each entry records its actual field cursor/width, "field-control" record index, structural control domain, actual FieldPolicyAddress and the four source-bound comparison pieces. GuardFieldObservation gains the matching owned site handles beside, not inside, its existing metadata_record tuple. The old tuple remains the core encoding/cursor record. Nested control sites are recorded against the actual enclosing root Field metadata record even when a descendant Field has no separate core entry. The nearest input Field address remains explicit in each site.
+
+SourceMetadata::body gains an optional qualified-site input. Only guard_source_body_at supplies the actual qualified GuardProjection field/site decisions from state.field_keys and state.fields. Its other two actual calls, compare_body_impl14418 and the projected-host facts collector32060, pass None and retain exact legacy behavior. Nested GuardHost bodies use their own actual guard call and source inventory. No default SourceSnapshots or map can make a legacy caller qualified.
+
+The current simple-field Run/shell combination preserves its old fact ordering and current Result order. A control's source path and final fact record index are different units. The former supplies input ownership, the latter locates the expected comparison copy. Both must be checked. Absent pieces still have an explicit qualified cell. Extra same-local metadata occurrences and all unrelated facts remain in the core and cannot be swept into the first selected payload.
+
+## Atomic expected-only dual consumer
+
+Extend reconcile_field_expected_policy's staged plan to validate and update BOTH the display payload site and "field-control" site. Apply only for a committed revision2 ControlPayload receipt after actual successful original-root publication. Run receipts remain property-only. Rejection/direct guards receive no reconciliation. Ignored stories/Fields create no receipts or policy sites.
+
+For each receipt, resolve the edited role1 pool owner against expected guard role0 through the existing actual source association and structural domain. Require one logical metadata payload site, exact field cursor/width, valid record index, four complete pieces, current scope/dependency facts and actual matching edited source proof. All display representations of the same logical control, including an outer and a descendant Field display, must agree. They are representations of one site, not duplicate receipts. Conversely repeated receipt use, overlapping ownership, a second metadata target, missing piece, stale index or cross-control association is the owning correlation failure. Do not deduplicate or repair it.
+
+Validate the existing edited fact record against its captured edited payload before staging. Use only the original input pool's captured four pieces for replacement. Preserve all expected text/content, graph, form/instruction, property/model state, nonpayload core and other metadata records. Stage each affected display/metadata record once, counting actual copied bytes. Validate all sites and intervals before installing any change. A failure leaves the original entire expected package unmodified and returns the existing exact Error::Other("comparison cannot correlate expected Field source policy"). No actual candidate package is modified by this consumer.
+
+Keep the current conversion validation call order before policy reconciliation. This amendment does not waive an actual earlier conversion, source-budget, graph or QName error, does not change conversion witnesses, and does not count one as support GREEN. The separate field-control kind prevents whole-core encoding mapping from erasing payload protection. Add an unchanged-control form-conversion counterpart and an old nested source-budget competitor. If the latter's actual old source/semantic check fails before reconciliation, preserve its exact result and unvisited policy tail. Do not reroute the check to make a new combination green. Every original mandatory positive remains required under its approved actual source domain.
+
+## Transaction, clones and transfer
+
+Observation records are immutable owned source data. Snapshot copies and prepared/clone bindings carry the Arc record together with the exact occurrence and namespace association. Save/install/reverse-restore/remove it on every existing normal/error path, including partial binds. Do not look up a later clone address to recover an origin. Existing live pointer keys remain frame-local lookups only.
+
+Original owner-pool and receipt transactions retain their revision2 marks. Control payloads are interned once per complete checked input role/address/association and are not reparsed per fragment. Nested Metadata transfer appends/remaps pool indices once. The payload/source-site addresses do not rebase with publication leaf offsets. Expected guard fact indices are resolved later from that guard's actual owned source records, never transported as indices from an earlier Metadata frame.
+
+Paragraph/control/paired/no-op/host failures roll back the same receipt and pool suffixes already required by revision2. Tentative output creates no metadata receipt. A projected no-op keeps only actual retained-source policy. Failed expected correlation installs no display OR metadata changes. Actual receiver/package publication remains under the existing final candidate commit. Earlier arbitrary callback/private partial effects retain their current contract, with no fabricated general rollback.
+
+## Error and work contracts
+
+The lower legacy read/attribute/decode/residual Result is completed in its old order. Optional source observation does not move a new namespace/value validation ahead of it. Unknown/unbound values that were opaque stay recorded opaque. No added schema/model parser, checked Field getter, SourceSnapshot::body capture, Field factory, map allowance or checked-work budget is introduced. The new helper substitutes for the old reader call at the same site. Namespace origin tracking and semantic payload facts are derived from the existing event/tree data.
+
+The new lower bridge's ordinary Result is EXACTLY the reached old parser/decoder Result. Observation-only contradictions do not add an early public parser Err. Preserve their unqualified partition state in the owned result. In Native, a missing unsupported site stays strict legacy. A contradictory required receipt/projection is retained as a pending owned correlation disposition, without installing a partition or returning during a newly reached metadata capture. Complete the existing source/guard/conversion reads in their original order first, including a later competing malformed source on another field. Only at the existing post-validation expected-policy seam may a required pending correlation disposition become the exact owning Other error. A direct no-receipt guard remains an unequal/strict legacy observation, not a new source constructor refusal. This is a local receipt-validation disposition, not a new sticky parser/resource channel or allowance.
+
+A Native observer/projection/site contradiction is checked only after the reached old source Result. It cannot mask that old Err. No Err is swallowed or classified by text. Existing caught optional source behavior is unchanged. An admitted supported ordinary case must not gain a new refusal merely because several owners or intervals exist. Genuine malformed original input and unsupported legacy geometry retain their old cause/fallback. A private corrupted-site sensitivity exercises only the new correlation boundary.
+
+For E actual reader events, F legacy fact bytes, C selected controls, P total selected metadata/opening bytes, N actual captured namespace bytes, H actual owned path entries, K actual partition-core bytes and D active depth, retain O(E+F+P+N+H+C+D+K) work/storage for this amendment. H is not treated as free or claimed to be C. A selected physical owner path is retained once, never once per scalar fragment. The existing residual emitter already traverses/owns source paths and full node scopes. Additional path/context observation must be bounded by those actual reached paths/scopes and independently measured, with no new allowance. Existing overlapping Field windows are charged as overlapping actual inputs. No full story/owner rescan is added. Existing source_without* and source_child readers perform the same number of invocations. The extra source-path and edit mapping is measured at those existing primitive sites. No property/control source subtree is interpreted once per scalar fragment. No complete Field/control text clone is added for metadata bookkeeping. Actual alternate core bytes K and modeled-node path entries are charged, including overlapping actual source windows. The extra emit visits are independently counted and bounded by the parsed nodes/events reached for each maximal partition, not one traversal per nested control or scalar fragment.
+
+Observe actual lower read_events/nodes/emit_visits and actual owned payload/path/namespace/fact copies. Native counters aggregate the returned physical work once per actual old call. G and P remain TWO real acquisitions. Their new metadata acquisition metrics are asserted as independently captured G plus P, alongside the unchanged original15 metric labels. A simple zero-Field paragraph still has two old captures/censuses and zero Field metadata observer calls/sites. The unchanged pure complex one-Field fixture's preprocessed residual input has five Runs, three Empty field markers, instrText and t under one paragraph. The lower residual wrapper gives24 read calls including EOF and12 nodes. These are source-derived prospective counts per old metadata call, not measured runtime. Both G and P have one such call per Field. Selected in-Field control sites remain0 on that fixture. Nested source-window/work expectations use independent actual G/P baselines, not a guard's observed failure.
+
+## Exact implementation and acceptance closure
+
+CALLERS.json is the finite proposed migration table. LITERALS.json freezes the complete original/edited/source-policy baselines, corrected exact old direct pair and independent true positives/strict controls. All tests are prospective. Preserve Q1335's exact accepted diff, full Q1329, Q1336 independent G/P candidate, original seven/44/Q195/Q1305/N194, all A1-A12 and full old/new control obligations. Existing failed/passing/runtime/diagnostic evidence remains attributed to its old source. No new RED/GREEN is claimed.
+
+Add one lower test in properties.rs::tests, proposed selector properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts. It compares new observation.facts against the OLD public helper for every row, verifies exact source paths/ranges/presence/owned fact partitions and actual counters, and checks that unrelated facts remain in the core. It does not use expected strings derived from candidate output. Extend the existing Native controls for sdt_entry/content_entry/direct alias, complete pending/save/reopen/A-R/Q195, strict unknown/QName/nonpayload/error controls and source-bound sensitivities. No new test binary/module is needed.
+
+Future lower supported configuration is pinned cargo test -p rdocx-oxml --all-features --lib --no-run with --locked --offline --jobs2, stack8388608, actual Cargo JSON artifact selection, copied executable and exact positive catalogue before the one new body. Existing Native all-features lib and original selected lower/Native/integration/Python/CLI contracts stay required as Root grants. Changed-crate scoped strict Clippy now includes rdocx-oxml and rdocx. No build/target or runtime action is authorized by this proposal. Sensitivities require exact restoration and affected GREEN before gate credit.
+
+HLD impact remains the existing five-file list. 03 describes field core plus control-payload fact partition and the narrow pure lower bridge. 04 describes source-site projection, real original namespace meanings and exact original physical preservation. 10 distinguishes unchanged Native/Python/CLI signatures from the additive Rust lower observation API and explicit alias/opaque boundaries. 12 adds dual-carrier controls, lower legacy-output differential, source work and failed atomic correlation. 14 describes the adopted bounded support once implemented, without premature completion. Public API/SemVer/installed/WASM/compiler, independent microscope/scoped, final native/Word/schema/hash49/RSS/full and every inherited provider/final rider remain due.
+
+## Risk routing additions and compatibility
+
+This amendment additionally matches parser/serializer, published Rust API, raw XML input, cached projection, shared semantic consumers and performance routing. Read docs/hld/04-opc-and-packaging.md, 06-presentationml-model.md, 10-bindings-spec.md and the existing design/differential-testing references. It adds no physical writer, XML placement, package format, numeric policy or binding method. The old raw API remains tokenization plus its current namespace/value/error policy, not a new schema/well-formedness promise. Supported opaque/unbound inputs remain preserved. The new helper is a minor additive Rust API surface in a published crate, even though doc-hidden. It is not stable fact-string serialization. Root must explicitly adopt this material API scope and preserve the published-crate dry-run/package-size rider, installed/import/API checks and compiler/WASM compatibility at the final integrated gate. No per-worker publication is authorized.
+
+The deterministic local controls include zero/one/nested/many partitions, supported/legacy owner contexts, independent G/P acquisition, each selected metadata piece plus strict remainder, held captured record/clone/fresh guard/save-reopen concordance and old malformed first-error competitors. Typed/refreshed model/source mutation captures a NEW immutable snapshot record. No accessor mutates an already held observation, and no stale frame record is shared into a changed model without the existing explicit clone binding. Source replacements and prepared/clone field frames are the only addressed writers and are enumerated in CALLERS.json. Every inherited native/Python/CLI, Word/schema/hash49, RSS and final full-acceptance rider stays due. No baseline is re-recorded.
+
+Q1350 and Q1357 remain separately registered findings under the same F387 feature. No existing public signature changes, old generic caller migration, physical writer delta, baseline rerecord, new product file/module or approval is implied. The new additive doc-hidden Rust function and concrete data types are the one explicit public API exception requiring review/adoption. Canonical remains unchanged by this packet. END proposed amendment.
+
+
+# Q1361 sparse mutable projection ownership correction
+
+NONAUTHORITATIVE successor contract. This section replaces only the inconsistent XML/projection ownership chain in the preceding complete amendment. All lower API, maximal partition, strict remainder, four-piece policy, actual model coverage, original-biased dual-consumer reconciliation and inherited acceptance remain operative. No implementation or independent approval is claimed.
+
+## Selected owners and fields
+
+The existing returned String owns every produced XML buffer exactly once. FieldMetadataProjection is a separate owned sparse sidecar. It contains no full XML buffer, borrowed XML slice, CT_Sdt, complete Field/control-text clone, Rc/RefCell, lock or raw pointer. Scalar view/token handles index owned vectors and are never used as model identity. Keep the existing concrete FieldMetadataOrigin and field-control source-site/partition records from the preceding amendment. Their actual owner/role/story/path/slot/occurrence/publication meanings are unchanged.
+
+The following private record envelope closes the mutable storage and handle units. The token payload below is the preceding amendment's selected physical path, selected opening/form/declaration and real-scope proof, retained once. It does not retain control content XML. The existing lower observation remains the owner of emitted payload/strict-core comparison facts. Native moves those facts into the one final metadata record rather than cloning a complete qualified Field vector.
+
+```rust
+struct FieldMetadataProjection {
+    origin: FieldMetadataOrigin,
+    tokens: Vec<FieldMetadataTokenProjection>,
+    views: Vec<FieldMetadataView>,
+    current_view: Option<usize>,
+    pending_correlation: bool,
+}
+struct FieldMetadataTokenProjection {
+    control_slot: usize,
+    piece_slot: Option<usize>,
+    original_path: Vec<usize>,
+    original_span: Range<usize>,
+    original_opening: Range<usize>,
+    real_scope: NamespaceBindings,
+    ordered_attributes: Vec<(String, String)>,
+    declarations: NamespaceBindings,
+    empty_form: bool,
+}
+struct FieldMetadataView {
+    produced_len: usize,
+    transform: FieldMetadataTransform,
+}
+enum FieldMetadataTransform {
+    Input,
+    Edits { parent: usize, edits: Vec<FieldMetadataEdit> },
+    Child {
+        parent: usize, selected: Range<usize>,
+        selected_path: Vec<usize>, opening_growth: usize,
+    },
+    Splice {
+        parent: usize, replaced: Range<usize>,
+        replaced_path: Vec<usize>, replacement: usize,
+    },
+}
+struct FieldMetadataEdit {
+    source: Range<usize>,
+    produced_len: usize,
+    parent_path: Vec<usize>,
+    removed_children: Range<usize>,
+    produced_children: usize,
+}
+```
+
+All paths are physical element ordinals, not a metadata value or the lower emitter's relative fact path. control_slot/piece_slot are local source-observation slots in the current Field, not tag/id equality keys or a global control index. The four piece slots have the preceding amendment's fixed ordering. Source and produced byte coordinates are separate from typed scalar intervals and output-leaf cursor coordinates. NamespaceBindings and attribute values are bounded owned namespace/opening facts charged at their real copies, not a hidden XML buffer. Declaration origin is determined by the existing producer plus origin/path proof: real source declarations remain source-owned, and the known generated wrapper/closure edits remain producer-owned. No decision is inferred from a binding's spelling, URI or equality to w.
+
+The Input view is the exact initial preprocessing argument. origin retains its already selected real payload range and generated shell relationship, so Input is not an assertion that all wrapper bytes came from Source. A helper may append zero or more transforms during its existing production and set current_view only after its old successful return value is available. In particular source_without_text_properties records its existing source_fragment closure as a Child over the whole input range, then its property/identity Edits. source_without_run_root_attributes records actual emitted root-opening Edits during its existing loop. Empty replacements have produced_len0. Each edit retains its actual parent physical path and element-child ordinal interval, observed in the same existing event/depth walk. removed_children is an empty interval and produced_children0 for an opening-only rewrite. A removed property or direct Run has its real child interval and produced_children0. Splice and Child record the actual selected physical path while the old scanner runs, not a later path search. The shell splice keeps its selected fldSimple root and applies the recorded descendant removals. Generated framing has a separately known path relationship in origin. These path facts are copied and charged as H, not reconstructed by a new XML reader. A Child's opening_growth comes from that actual namespace-closure output, not a new parser. The untouched descendant suffix and generated opening distinction are those already proved by the namespace producer and selected token/edit record. Necessary source-local declarations are never stripped from the real-scope proof.
+
+No view duplicates the token arena. Edits store ranges/lengths, not replacement text. For each selected site the join resolves its actual transform chain and checked path-prefix/ordinal edits. Each chain has the fixed helper/extraction/splice depth of this call sequence. Distribute the already ordered selected sites among direct-Run intervals with advancing cursors and retained enclosing-node stack. Do not walk every Run for every site, scan all previous views, clone all tokens for each Run or construct a byte map. A nested control retains its distinct original path/piece slots inside its one maximal partition. Any missing required handle, overflow, disagreement or ambiguous selected ancestry sets pending_correlation, not a new earlier Result.
+
+FieldSourceMetadata's complete fields are the preceding legacy vector, controls and maximal partitions plus projection: Option<FieldMetadataProjection>. The latter is moved once at final return and thereafter immutable under Arc. A source site stores local token/view handles and its owned comparison pieces/checked source address. These handles refer only to vectors owned by the same final record, with no Rust self-reference. A clone/binding copies the enclosing Arc, not its XML, paths or token arena. Origin and site addresses remain original-source facts under the existing association rules.
+
+## Exact signatures and compatibility
+
+```rust
+fn source_child(parent: &str, span: Range<usize>) -> Result<String>;
+fn source_child_observed(
+    parent: &str, span: Range<usize>,
+    projection: Option<(&mut FieldMetadataProjection, usize)>,
+) -> Result<(String, Option<usize>)>;
+fn source_without_text_properties(
+    xml: &str, inherited: &NamespaceBindings,
+    projection: Option<&mut FieldMetadataProjection>,
+) -> Result<String>;
+fn source_without_run_root_attributes(
+    xml: &str, projection: Option<&mut FieldMetadataProjection>,
+) -> Result<String>;
+fn field_source_metadata(
+    view: &str, complex: bool,
+    projection: Option<FieldMetadataProjection>,
+) -> Result<FieldSourceMetadata>;
+```
+
+source_child keeps the exact old signature and calls source_child_observed(parent, span, None).map(|(xml, _)| xml). Move the existing scanner body into the observed core. This is the selected substantive core with actual metadata and compatibility consumers, not a second scanner or a new forwarding layer elsewhere. The original scanner's wrapped allocation, resolver iteration, source_fragment call and ordinary Result order stay exact. On success with None it returns (old_xml, None). On success with Some((p, parent_view)) it appends the bounded Child transform and returns (old_xml, Some(child_view)) when proof is complete. On new proof failure it returns the same old XML with None, marking p pending. No observer error preempts the old scanner/namespace/source_fragment error. The returned tuple borrows neither parent nor p. This explicit parent handle does not depend on a mutable current-view cursor shared between sibling extractions.
+
+The two preprocessing helpers keep String returns, reborrow the sidecar for only their call, record actual already executed event/edit information, and end that borrow on return. They never hand ownership of XML to p. A creator owns its optional p, then moves it into field_source_metadata. That function declares a mutable local projection and supplies successive exclusive borrows with projection.as_mut(). No shared reference is converted to mutable, no lifetime parameter is added and no helper stores a borrow beyond its call.
+
+## Two actual creators and transfer
+
+At comparison.rs13305-13315, preserve the existing real detached/source_replacement/fallback raw selection, UTF8 validation, actual root bindings, field_scopes insertion and generated opening/closing. After capture_field_occurrence has succeeded, construct an owned optional projection from that exact captured occurrence and display association. End that snapshot borrow before preprocessing. Missing ordinary geometry stays the old strict unqualified route. New proof inconsistencies are pending only. Preserve the old generated format String allocation and its payload range. Invoke source_without_text_properties on that same argument with projection.as_mut(). Its returned String is view. If shared_fields contains the actual live Field key, invoke source_without_run_root_attributes(&view, projection.as_mut()) and move its returned String into the replacement view. Otherwise move view unchanged. Finally call field_source_metadata(&view, field.is_complex(), projection), moving p, and insert Arc::new(facts) at the same successful insertion seam. The String view remains a local borrower input only until that call returns, then drops. No completed record borrows it.
+
+At comparison.rs13844-13851, hoist the existing nested expression without changing its evaluation order. First execute field_result_source_paragraph(&source, &scope)? into an owned local input. This is the existing XML-producing call, not a new one. Construct the optional owned sparse projection from the already successful capture_field_occurrence and actual content owner/range/closure proof. Its initial view is that exact input, including its generated paragraph relationship. Execute source_without_text_properties(&input, &Vec::new(), projection.as_mut())? into local view. Then move projection into field_source_metadata(&view, field.is_complex(), projection)?. Only after success insert Arc::new(facts) under the existing Field key. No mutable borrow of self.fields encloses projection construction or the helper calls. The existing field_scopes insertion and its scope.clone occur in their old order. Neither input nor view is cloned into the sidecar.
+
+The existing test at47273 passes None to both new optional operands and checks facts.legacy against its unchanged exact expected vector. The sole source_without_run_root_attributes caller is13310. source_without_text_properties has exactly the two production callers above and this one test. The only two source_child migrations are9056 and9060 inside field_source_metadata. All68 existing textual source_child call sites retain their two operands and all old test bytes. No new field extraction call or reader is added.
+
+## Simple extraction, ownership and first errors
+
+Inside field_source_metadata, own mutable projection and save main_view = projection.as_ref().and_then(|p| p.current_view). Preserve remainder = view.to_owned() as the EXISTING allocation. Preserve direct_word_element_spans(view, "fldSimple") and its exact uniqueness error first. Build the optional observer argument with projection.as_mut().zip(main_view). This expression is Option<(&mut FieldMetadataProjection, usize)> and cannot manufacture a parent handle. Call the observed core at old9056 to obtain (field_xml, field_view). The field_xml String is the sole owner of that closed child. No p borrow remains after return.
+
+Preserve direct_word_element_spans(&field_xml, "r") and the existing direct-Run ordering. At old9060, for each actual span call source_child_observed(&field_xml, span.clone(), projection.as_mut().zip(field_view)). Every Run deliberately uses the same field_view scalar, not the previous Run view. The owned (actual, run_view) tuple survives only for this iteration. Replace old9061 with exactly one new lower observed bridge on actual.as_bytes(). Bind its owned observation against run_view and the original sparse token record while actual is alive. Move its exact legacy vector into the existing Run-fact staging vector. Move selected payload/core observations and local fact spans into bounded staging records, without cloning the vector or retaining actual. Then drop actual. Any lower ordinary error returns immediately exactly where the old call did, before a later Run or shell read.
+
+After every direct Run succeeds, move field_xml into shell exactly as today. Remove the actual saved direct-Run spans in reverse order, preserving old XML operations. Record one Edits view of field_view for these removals. This appends shell_view without altering field_view or prior run_view descriptors. Preserve remainder.replace_range(simple_span, &shell), including its existing copy of shell bytes. Record a Splice view of main_view at that actual simple_span with shell_view as replacement. The remainder String remains the sole XML owner for the shell residual input. No XML is retained in either transform.
+
+Only now replace old9072 with its one observed lower call over remainder.as_bytes(). Join its observation through remainder_view. Old shell parsing therefore still follows all old Run calls. Its legacy fact vector comes FIRST in the final record. Save its length, move the staged Run facts after it in original Run order, and rebase Run observation ranges with checked shell length plus preceding Run fact lengths. Lengths are actual Vec lengths, not XML lengths or output-leaf offsets. The old vector is moved with append/extend, never cloned for indexing. Each staged site is moved once into its final partition/site record. A failed checked rebase becomes pending correlation only after all old reads have succeeded. No receipt is constructed by a fact-index coincidence.
+
+For complex form, replace old9076 with exactly one observed lower call on view.as_bytes(), join through main_view and move its legacy/partition/site data into the final record. There is no simple extraction, remainder clone, direct-Run loop or shell view on this branch. Test None returns the exact old facts with no eligible sites. For either form, move the now completed optional projection into FieldSourceMetadata at return. The caller's view is never returned or borrowed by that record.
+
+A contradictory record does not enable a partition. Missing unsupported occurrence/empty geometry is the unchanged strict legacy route. For an admitted required policy join, pending correlation is reported only at the existing owning correlation disposition after the creator's entire old source Result and all earlier guard/conversion errors complete. Direct/rejection no-receipt routes keep strict complete legacy facts and gain no new source-constructor refusal. If any old call fails, drop every local p, String and observation staging value and return that exact old error. No partial FieldSourceMetadata is inserted. Existing earlier field_scopes/occurrence writes retain their old behavior and are not represented as a new transaction rollback.
+
+## Final consumers, copies and restoration
+
+SourceSnapshots.fields12139 owns Arc<FieldSourceMetadata>. Prepared bind12840 copies the complete Arc only after the existing actual child association is proved. FieldCloneBinding.facts13914/13941 saves the whole Option<Arc<_>>. Installation carries the same immutable source proof with its already checked association, and reverse restore14082 restores exact prior Some/None and pointer value on every existing exit. No view handle is ever rebased to clone address or candidate text. The six SourceMetadata recursive routes, G decision borrow, field_source_facts14142 and both display/independent metadata consumers remain precisely the preceding amendment. field_source_facts returns only the exact legacy vector. Copy-out to comparison-piece/guard facts is at the preceding substantive consumer sites, with all copied strings/paths/scopes/expected staged facts measured. Projection ownership itself grants no qualified G decision or P publication receipt.
+
+Existing source_child wrapped-parent allocations, source_fragment output, preprocessing closed/output Strings, remainder clone, shell move and shell-to-remainder copy retain their actual old accounting. Additional owned origin/path/namespace/attribute copies, sparse descriptors, staging entries and lower alternate emit work are charged at their actual sites. No additional XML buffer clone is permitted. Zero observer None performs no sidecar allocation. Each Some input owns one token arena and origin descriptor. Each Run adds only its actual Child descriptor and moved observation, not another arena or Field XML. Checked work, real G and P producers, actual getter counts and full prior limits remain unchanged. No counter is a constant justified by a failure, and no Source/output credit or quota is added.
+
+## Affected controls and remaining gate
+
+LITERALS.json retains all27 complete rows byte-exact. COMMANDS.json and the legacy caller census are byte-exact. Do not rename selectors, replace independent baselines, weaken strict negatives, alter the Q1329 block, relabel an epoch or claim a runtime pass. All inherited tests remain required without new selectors, fixtures or control assertions in this ownership-only revision. The ownership correction changes only the callable producer/sidecar chain and its exact fields/signatures.
+
+A different affected reviewer must assess this complete effective contract and actual callsites before Root adoption and implementation. No self-review result is provided. All prior full mechanism, A1-A12, original7/44/Q195/Q1305/N194, complete Q1329, Q1335/Q1336, old b98 public17 passing epoch, failed fcc epoch, both diagnostic epochs, API/HLD/scoped/microscope/Word/native/schema/hash49/RSS/installed/final debt remain. END ownership correction.
+
+
+## Finite embedded LITERALS.json
+
+```json
+{
+  "authority": "prospective source-shaped literal discriminators, UNCOMPILED/UNRUN",
+  "inherited_public_rows_exact": true,
+  "changed_direct_classification_only": "exact retained_old_direct_alias_pair is strict negative by INT source-preservation disposition",
+  "rows": {
+    "sdt_entry": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-edited\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "accept_baseline": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "reject_baseline": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "configurations": [
+        "Run",
+        "Word",
+        "Character"
+      ],
+      "direct_guards": "unequal without receipts",
+      "public_policy": "both destinations retain actual original openings"
+    },
+    "content_entry": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"fixed\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"fixed\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-edited\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "accept_baseline": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"fixed\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "reject_baseline": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"fixed\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "configurations": [
+        "Run",
+        "Word",
+        "Character"
+      ],
+      "direct_guards": "unequal without receipts",
+      "public_policy": "both destinations retain actual original openings"
+    },
+    "nonempty_alias_control": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"root-edited\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-edited\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "accept_baseline": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "reject_baseline": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "configurations": [
+        "Run",
+        "Word",
+        "Character"
+      ],
+      "additional_direct_alias_positive": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"root-original\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-original\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "source_context": "q binds W on actual control, w locally foreign, original physical owner uses w=W"
+    },
+    "retained_old_direct_alias_pair": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"root-original\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-original\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "direct_equal": false,
+      "classification": "INT-selected correction, unchanged exact prior additional_direct_alias_positive input. Full opaque contexts differ. Never passed or deleted."
+    },
+    "known_only_shadow_alias_positive": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "direct_equal": true,
+      "premise": "Only known Word/tag/typed text facts, no foreign opaque opening values/subtrees. q=Word/w=foreign is actual local source context."
+    },
+    "opaque_alias_identical_complete_maps_positive": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"root-original\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-original\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><r:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"root-original\"><r:sdtPr><r:tag r:val=\"fixed\"/></r:sdtPr><r:sdtContent x:note=\"content-original\"><r:r><r:rPr><r:b/></r:rPr><r:t>A</r:t></r:r></r:sdtContent></r:sdt></w:fldSimple></w:p>",
+      "direct_equal": true,
+      "premise": {
+        "actual_control_maps_both": {
+          "q": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+          "r": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+          "w": "urn:f387:foreign",
+          "x": "urn:f387:opaque"
+        },
+        "no_binding_deleted": true,
+        "opaque_names_values_and_encoded_values_equal": true,
+        "element_alias": "q to r, both actual Word",
+        "actual_assertion": "Assert ENTIRE actual source namespace maps equal, then all four specified entries. Do not assert only a subset or discard inherited bindings."
+      }
+    },
+    "opaque_qname_context_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:type=\"w:Kind\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:type=\"w:Kind\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-original\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "direct_equal": false,
+      "premise": "No new x:type QName grammar. The old complete effective maps already differ."
+    },
+    "opaque_literal_change_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"changed-opaque\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "unselected_field_root_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \" x:outside=\"left\"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \" x:outside=\"right\"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false,
+      "premise": "Outside all four control pieces, remains exact legacy core"
+    },
+    "unselected_content_child_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><x:opaque x:value=\"left\"/></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><x:opaque x:value=\"right\"/></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false,
+      "premise": "Content descendant is not owned by its sdtContent OPENING"
+    },
+    "metadata_order_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtEndPr><w:rPr><w:i/></w:rPr></w:sdtEndPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtEndPr><w:rPr><w:i/></w:rPr></w:sdtEndPr><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "metadata_comment_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/><!--changed--></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "metadata_pi_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/><?changed keep?></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "metadata_absent_empty_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr/><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "modeled_id_spelling_positive": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:id w:val=\"01\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:id w:val=\"1\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": true,
+      "premise": "Existing parsed numeric id normalization, not a new lexical guard"
+    },
+    "foreign_same_local_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><f:tag xmlns:f=\"urn:f387:foreign\" f:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "unbound_attribute_legacy_compatibility": {
+      "source": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt z:note=\"keep\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "scope": "pure lower helper compatibility input only, not Native/Source support",
+      "expect": "new observation.facts equals actual old helper Result including existing tolerated unbound representation, no new schema Err"
+    },
+    "old_attribute_error_before_later_marker": {
+      "source": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"&bad;\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"content-original\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType=\"later-bad\"/></w:r></w:fldSimple></w:p>",
+      "expect": "actual old helper enum/cause exactly, observation cannot replace it with a site/index error",
+      "scope": "valid real Native model first, corrupted raw helper source only. No constructor/setup refusal credit"
+    },
+    "private_site_sensitivities": {
+      "mutations": [
+        "omit one selected piece",
+        "overlap owned legacy ranges",
+        "repeat selected control site",
+        "redirect a site to equal-text neighbor",
+        "change current role/story/path/slot/result route",
+        "corrupt fact-index rebase",
+        "use a stale metadata record after rollback",
+        "give content descendants to content OPENING",
+        "reuse a cell from another actual source scope",
+        "drop one required metadata consumer"
+      ],
+      "expect": "owning Error::Other comparison cannot correlate expected Field source policy, staged display AND metadata unchanged",
+      "authority": "private actual captured objects only, never new Source/owner factory"
+    },
+    "conversion_and_first_error": {
+      "positive": "existing genuine unchanged-control simple/complex counterpart, all actual source/conversion proof retained",
+      "negative": "existing nested conversion source-budget competitor remains prior to receipt reconciliation; no waiver, no GREEN from old Err",
+      "limits": "Do not infer unexecuted compound runtime outcomes or manufacture a new whole-record conversion allowance"
+    },
+    "known_tag_form_equivalence": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"></w:tag></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": true,
+      "premise": "Known tag lexical form is source proof, not an invented stricter guard"
+    },
+    "modeled_binding_attribute_order_equivalence": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:dataBinding w:prefixMappings=\"xmlns:a='urn:a'\" w:xpath=\"/a:root\" w:storeItemID=\"{00000000-0000-0000-0000-000000000001}\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:dataBinding w:storeItemID=\"{00000000-0000-0000-0000-000000000001}\" w:xpath=\"/a:root\" w:prefixMappings=\"xmlns:a='urn:a'\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": true,
+      "premise": "Known modeled attribute ordering follows CT_DataBinding typed equality, all ordered source attrs still observed"
+    },
+    "opaque_unicode_same_context_positive": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"\u00e9\ud83d\ude42\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-original\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><r:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"\u00e9\ud83d\ude42\"><r:sdtPr><r:tag r:val=\"fixed\"/></r:sdtPr><r:sdtContent x:note=\"content-original\"><r:r><r:rPr><r:b/></r:rPr><r:t>A</r:t></r:r></r:sdtContent></r:sdt></w:fldSimple></w:p>",
+      "direct_equal": true,
+      "premise": "Entire actual maps equal, UTF8 source offsets checked, no new foreign QName grammar"
+    },
+    "opaque_unicode_value_negative": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><q:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"\u00e9\ud83d\ude42\"><q:sdtPr><q:tag q:val=\"fixed\"/></q:sdtPr><q:sdtContent x:note=\"content-original\"><q:r><q:rPr><q:b/></q:rPr><q:t>A</q:t></q:r></q:sdtContent></q:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><r:sdt xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:f387:foreign\" x:note=\"\u00e9\ud83d\ude43\"><r:sdtPr><r:tag r:val=\"fixed\"/></r:sdtPr><r:sdtContent x:note=\"content-original\"><r:r><r:rPr><r:b/></r:rPr><r:t>A</r:t></r:r></r:sdtContent></r:sdt></w:fldSimple></w:p>",
+      "direct_equal": false
+    },
+    "simple_opaque_partition_retains_core": {
+      "original": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><!--core--><?keep same?><x:opaque x:value=\"same\"/></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "edited": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><!--core--><?keep same?><x:opaque x:value=\"changed\"/></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "direct_equal": false,
+      "lower_premise": "(fldSimple,sdt) is legacy opaque. New observation.facts equals old helper byte-for-byte. The sole maximal control partition owns its old fact, retains comment/PI/complete opaque child in core, and models only genuinely qualified typed routes. No partition is installed without Native actual model/display coverage."
+    },
+    "partition_coverage_missing_negative": {
+      "source_literal_ref": "simple_opaque_partition_retains_core.original",
+      "mutation": "Remove exactly one captured modeled-node coverage path after real capture. No Source construction or input modification.",
+      "expected": "Private new correlation error, no partial expected display or metadata mutation; strict original legacy view remains available. Missing proof cannot count as support or a lower observer setup refusal."
+    },
+    "partition_nested_control_ownership": {
+      "source": "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:f387:opaque\"><w:fldSimple w:instr=\" PAGE \"><w:sdt x:note=\"root-original\"><w:sdtPr><w:tag w:val=\"fixed\"/></w:sdtPr><w:sdtContent x:note=\"fixed\"><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val=\"inner\"/></w:sdtPr><w:sdtContent><w:r><w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:sdtContent></w:sdt></w:fldSimple></w:p>",
+      "premise": "One old opaque outer fact, one maximal alternative partition, two actual nested structural control sites, each four-piece payload once. No overlapping legacy ranges, one linear coverage/emit walk, distinct actual domains. Mutation of inner opaque/nonpayload remainder stays strict.",
+      "expected": "Lower legacy identity exact, Native typed coverage required. Genuine matched original-biased publication then both consumers and destinations remain mandatory, no lower-only success."
+    }
+  },
+  "historical_name_notice": "The inherited nonempty_alias_control.additional_direct_alias_positive string is retained byte-exact under its historical name. Only retained_old_direct_alias_pair determines its new strict-negative expectation.",
+  "literal_authentication": {
+    "inherited_three_records_byte_equivalent": true,
+    "exact_old_alias_operands_preserved": true,
+    "row_count": 27,
+    "runtime_observations": 0
+  }
+}
+```
+
+
+## Finite embedded CALLERS.json
+
+```json
+{
+  "authority": "complete retained caller map plus Q1361 owned sparse-sidecar migration",
+  "product_files": [
+    "crates/rdocx-oxml/src/properties.rs",
+    "crates/rdocx/src/comparison.rs"
+  ],
+  "public_addition": "one doc-hidden pure observation function and its concrete owned data types, material review required",
+  "old_public_signature_changes": [],
+  "callers": [
+    [
+      "lower properties.rs:791",
+      "protected_source_residual",
+      "signature/output/Result unchanged, Legacy mode in shared existing parser/emitter"
+    ],
+    [
+      "lower properties.rs:791-976",
+      "existing residual reader",
+      "optional concrete FieldControls observation in same event/attribute/scope loop, no second reader"
+    ],
+    [
+      "lower properties.rs:1085-1151",
+      "residual_emit_children",
+      "same legacy output plus exact source-owned fact-index ownership, piece-relative observations from same parsed nodes"
+    ],
+    [
+      "lower text.rs:1021",
+      "root_attribute_value_prefixes",
+      "existing crate-private known MC/xsi roles unchanged, no foreign QName grammar or added public API here"
+    ],
+    [
+      "comparison.rs:9047",
+      "field_source_metadata",
+      "three old residual call sites use new observed bridge, preserve run-read then shell-read and shell-first result order; owns Option<FieldMetadataProjection>, mutable local reborrows for both child extractions, moves final sparse proof into result"
+    ],
+    [
+      "comparison.rs:9081 and9179",
+      "source_without_text_properties/source_without_run_root_attributes",
+      "same actual reads/edits, retain selected token/path projection during existing event loop; sole XML owner is returned String, caller supplies projection.as_mut() temporary borrow, successful production appends actual sparse transforms"
+    ],
+    [
+      "comparison.rs:4185",
+      "source_child",
+      "existing namespace-closure producer exposes actual selected-span/opening-growth projection to metadata path, no added source scan"
+    ],
+    [
+      "comparison.rs:13314/13844",
+      "two production field metadata creators",
+      "owned observed FieldSourceMetadata with original actual field/source projection binding; own local optional sidecar, preprocess by mutable reborrow then move sidecar into metadata function, Arc insert only after success, hoist inline expression at13844"
+    ],
+    [
+      "comparison.rs:47273",
+      "existing field metadata test",
+      "compare the exact legacy view, add explicit site checks separately"
+    ],
+    [
+      "comparison.rs:12139",
+      "SourceSnapshots.fields",
+      "Arc<FieldSourceMetadata>, exact legacy view remains dispatch/source predicate input"
+    ],
+    [
+      "comparison.rs:12840",
+      "prepared bind",
+      "copy complete owned record with existing proved child association"
+    ],
+    [
+      "comparison.rs:13914/13941/14082",
+      "FieldCloneBinding save/install/reverse restore",
+      "Some/None and complete immutable record restored on every existing exit"
+    ],
+    [
+      "comparison.rs:14142/17590/27459",
+      "field_source_facts and old equality/dispatch",
+      "legacy facts only, no weakened shortcut or unproved fast-path receipt"
+    ],
+    [
+      "comparison.rs:9277",
+      "SourceMetadata::run",
+      "qualified sites factor old field core and field-control records at same field cursor/width, nonqualified legacy exact"
+    ],
+    [
+      "comparison.rs:9481",
+      "SourceMetadata::body",
+      "optional actual qualified-site decisions, no default qualification"
+    ],
+    [
+      "comparison.rs:10952",
+      "guard_source_body_at",
+      "actual GuardProjection fields/sites decide factorization, own sidecar maps after current qualification"
+    ],
+    [
+      "comparison.rs:14418/32060",
+      "two other SourceMetadata::body callers",
+      "None, exact old legacy SourceMetadata behavior"
+    ],
+    [
+      "comparison.rs:9676",
+      "GuardField::qualify_display",
+      "use prior source-bound control observation, no second container interpretation; preserve structural domains"
+    ],
+    [
+      "comparison.rs:10361",
+      "GuardFieldObservation",
+      "owned metadata-site handles beside old conversion tuple"
+    ],
+    [
+      "comparison.rs:10380",
+      "GuardItem::eq",
+      "unchanged full content_metadata conjunct, no guard deleted"
+    ],
+    [
+      "comparison.rs:8600/8564/8849",
+      "map_field_metadata_record and encoding consumers",
+      "unchanged core field allowance, field-control not mapped by conversion authority; old early Results remain"
+    ],
+    [
+      "revision2 reconcile_field_expected_policy",
+      "expected-only dual consumer",
+      "validate and stage display plus field-control together, never actual candidate as authority"
+    ],
+    [
+      "revision2 tracked/control/paired/paragraph/host",
+      "all existing receipt transactions",
+      "same pool/receipt rollback/transfer, source addresses never rebase by output leaf offsets"
+    ],
+    [
+      "comparison.rs:9265/9314/9353/9381/9409/9432",
+      "six SourceMetadata recursive methods",
+      "final optional qualified decision operand, same borrow only, no stored frame reference"
+    ],
+    [
+      "comparison.rs:9475",
+      "paragraph_contains_fields",
+      "None on its standalone paragraph walk, no source qualification"
+    ],
+    [
+      "lower text.rs:8911 and17629, content_control.rs:178/1296/1304",
+      "existing typed equality",
+      "eligible ordered owner/CT_P/control slots plus exact legacy source facts cover the new canonical metadata view; no extra getter or fast receipt"
+    ],
+    [
+      "comparison.rs:12612-12658",
+      "graph_owner cached owner/physical runs acquisition",
+      "retain selected typed physical paths and modeled coverage during same existing acquisition, no second getter, no inferred control on physical-run-only legacy"
+    ],
+    [
+      "lower properties.rs:1027-1060/1085-1151",
+      "observation-only actual control root and maximal partition",
+      "legacy known flags/output unchanged; optional root-relative classification uses same tables/tree; strict remainder and modeled coverage required before replacing old indivisible opaque control fact"
+    ],
+    [
+      "comparison.rs:10892/11347/12665",
+      "G versus P actual checked-owner lifetime",
+      "G guard_graphs true retains coverage at already reached getter, ordinary P adds no getter; original policy pool binds only reached actual publisher typed operands/source/publication proof"
+    ],
+    [
+      "comparison.rs:12458-12526",
+      "graph_paragraph/graph_links/graph_control_links",
+      "proposed final Option<&mut FieldControlModelCoverage> operand; G graph_owner Some arm supplies actual accumulator; existing accepted-path/control loops retain facts; all other paragraph entries None, recursion reborrow; graphs/results unchanged"
+    ],
+    [
+      "comparison.rs:4185-4230, field metadata calls9056/9060",
+      "source_child_observed proposed substantive scanner core",
+      "existing source_child two-operand compatibility entry delegates None, no68-call/test migration; only reached metadata extraction uses Some; no duplicate parser; actual source namespace origins and produced root opening growth retained; explicit Option<(&mut FieldMetadataProjection, usize)> parent view and owned (String, Option<usize>) result, successive sibling child views do not overwrite their parent handle"
+    ]
+  ],
+  "no_new_source_getter_or_quota": true,
+  "legacy_parser_invocations": "same actual old source sites, replacement not parallel read",
+  "material_corrected_direct_classification": "Exact old additional_direct_alias_positive input is retained as strict negative. New known-only and identical-full-map positives are independently frozen.",
+  "opaque_policy": "Complete old effective context for opaque values/subtrees. No new foreign QName grammar.",
+  "primitive_counts": "No new Source/getter/capture/whole-source reader invocation. Same residual call sites use observed mode.",
+  "legacy_census_file": "LEGACY-CALLER-CENSUS.txt",
+  "legacy_unchanged_calls": {
+    "comparison_nonfield": [
+      3429,
+      3436,
+      9040,
+      9468,
+      9884,
+      10086,
+      16505
+    ],
+    "comparison_existing_test_or_diagnostic": [
+      13104,
+      13442,
+      13509,
+      13576,
+      13641,
+      34030,
+      51820,
+      51848
+    ],
+    "revision": [
+      4212
+    ],
+    "lower_existing_test": [
+      1160
+    ]
+  },
+  "migrate_only_existing_field_metadata_calls": [
+    9061,
+    9072,
+    9076
+  ],
+  "projection_helper_callers": {
+    "source_without_text_properties": {
+      "Some": [
+        13305,
+        13845
+      ],
+      "None": [
+        47274
+      ]
+    },
+    "source_without_run_root_attributes": {
+      "same_projection": [
+        13310
+      ]
+    },
+    "source_child": "68 existing textual sites unchanged interface; only field_source_metadata extraction adopts substantive observed core",
+    "graph_paragraph": {
+      "Some": [
+        12628
+      ],
+      "None": [
+        12533,
+        12566,
+        12586,
+        12602
+      ]
+    },
+    "graph_links_control_links": "same actual recursive accumulator, no new walk"
+  },
+  "q1361_exact_signatures": {
+    "source_child": "fn source_child(parent: &str, span: Range<usize>) -> Result<String>",
+    "source_child_observed": "fn source_child_observed(parent: &str, span: Range<usize>, projection: Option<(&mut FieldMetadataProjection, usize)>) -> Result<(String, Option<usize>)>",
+    "field_source_metadata": "fn field_source_metadata(view: &str, complex: bool, projection: Option<FieldMetadataProjection>) -> Result<FieldSourceMetadata>",
+    "source_without_text_properties": "fn source_without_text_properties(xml: &str, inherited: &NamespaceBindings, projection: Option<&mut FieldMetadataProjection>) -> Result<String>",
+    "source_without_run_root_attributes": "fn source_without_run_root_attributes(xml: &str, projection: Option<&mut FieldMetadataProjection>) -> Result<String>"
+  },
+  "q1361_ownership": "OWNERSHIP2.md, embedded in full image. Projection owns no full XML buffer. Existing returned String is sole XML owner. Temporary as_mut reborrows end at each call. Source metadata consumes projection and moves it into immutable Arc-backed record.",
+  "q1361_sites": [
+    {
+      "line": 13305,
+      "input": "existing format opening/raw/closing",
+      "projection": "owned real-occurrence sidecar, as_mut for preprocessing",
+      "output": "owned view plus owned sparse p"
+    },
+    {
+      "line": 13310,
+      "input": "&view if shared actual Field",
+      "projection": "same p.as_mut()",
+      "output": "replacement owned view and sparse Edits"
+    },
+    {
+      "line": 13314,
+      "input": "&view",
+      "projection": "move p",
+      "output": "owned record into Arc at existing successful insertion"
+    },
+    {
+      "line": 13844,
+      "input": "hoisted existing field_result_source_paragraph result then preprocessing",
+      "projection": "owned real occurrence p, as_mut then move p",
+      "output": "owned metadata record into Arc after success"
+    },
+    {
+      "line": 9056,
+      "input": "view and unique actual simple span",
+      "projection": "projection.as_mut().zip(main_view)",
+      "output": "owned field_xml plus scalar field_view"
+    },
+    {
+      "line": 9060,
+      "input": "&field_xml and each actual Run span",
+      "projection": "projection.as_mut().zip(field_view)",
+      "output": "owned actual plus scalar run_view, no held p borrow"
+    },
+    {
+      "line": 9061,
+      "input": "actual.as_bytes()",
+      "projection": "owned lower observation joined to run_view after old Result",
+      "output": "moved staged facts/sites, actual drops"
+    },
+    {
+      "line": 9072,
+      "input": "existing remainder after shell move/removals/splice",
+      "projection": "remainder_view from actual sparse transform",
+      "output": "shell-first vector and checked rebased staged Runs"
+    },
+    {
+      "line": 9076,
+      "input": "complex view.as_bytes()",
+      "projection": "main_view",
+      "output": "single observed old read and final moved p"
+    },
+    {
+      "line": 47273,
+      "input": "unchanged old test",
+      "projection": "None for both optional operands",
+      "output": "exact facts.legacy"
+    }
+  ]
+}
+```
+
+
+## Finite embedded COMMANDS.json
+
+```json
+{
+  "execution_granted": false,
+  "authority": "prospective only, separate source review and Root compiler grant required",
+  "workdir": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex",
+  "environment": {
+    "PATH_prefix": "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin",
+    "RUST_MIN_STACK": "8388608",
+    "CARGO_TARGET_DIR": "/private/tmp/rdocx-s961-f387-target"
+  },
+  "cargo": "/Users/atulsharma/.rustup/toolchains/1.97.1-aarch64-apple-darwin/bin/cargo",
+  "builds": [
+    {
+      "crate": "rdocx-oxml",
+      "argv": [
+        "test",
+        "-p",
+        "rdocx-oxml",
+        "--all-features",
+        "--lib",
+        "--no-run",
+        "--locked",
+        "--offline",
+        "--jobs",
+        "2",
+        "--message-format=json"
+      ],
+      "selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts"
+    },
+    {
+      "crate": "rdocx",
+      "argv": [
+        "test",
+        "-p",
+        "rdocx",
+        "--all-features",
+        "--lib",
+        "--no-run",
+        "--locked",
+        "--offline",
+        "--jobs",
+        "2",
+        "--message-format=json"
+      ],
+      "affected_existing_selectors": [
+        "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+        "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains",
+        "comparison::tests::protected_formatting_guard_and_snapshot_first_errors",
+        "comparison::tests::protected_formatting_field_guard_source_work_is_bounded"
+      ]
+    }
+  ],
+  "original_seven_preserved": [
+    "comparison::tests::protected_formatting_q194_owner_maps_keep_real_optional_bridges",
+    "comparison::tests::protected_formatting_complex_paragraph_publishes_supported_run_delta",
+    "comparison::tests::protected_formatting_inline_control_publishes_supported_run_delta",
+    "comparison::tests::protected_formatting_shared_field_results_keep_physical_owners",
+    "comparison::tests::protected_formatting_mixed_field_keeps_cached_control",
+    "comparison::tests::protected_formatting_untyped_shared_markers_keep_ordinary_policy",
+    "comparison::tests::protected_formatting_field_and_outer_control_keep_separate_ignore_policies"
+  ],
+  "safeguards": [
+    "one compiler lane granted by Root",
+    "actual successful build-finished and exact manifest/lib/test artifact",
+    "copy/hash real executable",
+    "positive exact catalogue then body",
+    "no stale fallback",
+    "stop first unexpected setup/compile/semantic frontier",
+    "no inference that101 is RED or old Err is support GREEN"
+  ],
+  "strict_scoped": [
+    "rdocx-oxml",
+    "rdocx"
+  ],
+  "full_acceptance": "all inherited Native/Python/CLI/schema/Word/hash49/resource/RSS/installed/SemVer/full riders retained",
+  "artifact_selection": {
+    "successful_build_finished": true,
+    "compiler_artifact_manifest_path": "exact corresponding workdir/crates/<crate>/Cargo.toml",
+    "target_kind": [
+      "lib"
+    ],
+    "profile_test": true,
+    "executable": "non-null unique actual artifact, copied and hashed before exact positive --list --exact catalogue/body",
+    "package_id": "record actual JSON value, no guessed suffix",
+    "fallback": "none if build/setup fails"
+  }
+}
+```
+
+
+## Finite embedded LEGACY-CALLER-CENSUS.txt
+
+```text
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx-oxml/src/properties.rs:791:pub fn protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx-oxml/src/properties.rs:1160:        protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:3429:                    rdocx_oxml::properties::protected_source_residual(source.as_bytes(), &[])?,
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:3436:                held.section_source = Some(rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:9040:    Ok(rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:9061:            result_facts.extend(rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:9072:            rdocx_oxml::properties::protected_source_residual(remainder.as_bytes(), &[])?;
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:9076:        rdocx_oxml::properties::protected_source_residual(view.as_bytes(), &[])?
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:9468:                rdocx_oxml::properties::protected_source_residual(contextual.as_bytes(), &[])?,
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:9884:                    residual.extend(rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:10086:                        property_residual = rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:13104:                serde_json::json!({"kind":"paragraph","source":xml,"model":format!("{paragraph:?}"),"existing_owning_residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(xml.as_bytes(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:13442:                serde_json::json!({"kind":"table","source":xml,"model":format!("{table:?}"),"existing_owning_residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(xml.as_bytes(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:13509:                serde_json::json!({"kind":"row","source":xml,"model":format!("{row:?}"),"existing_owning_residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(xml.as_bytes(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:13576:                serde_json::json!({"kind":"cell","source":xml,"model":format!("{cell:?}"),"existing_owning_residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(xml.as_bytes(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:13641:                serde_json::json!({"kind":"control","source":xml,"model":format!("{control:?}"),"existing_owning_residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(xml.as_bytes(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:16505:    Ok(rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:34030:                            rdocx_oxml::properties::protected_source_residual(
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:39640:    fn prior_absent_reject_uses_shared_protected_source_residual() {
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:51820:                "source_residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(original.package.get_part(&original.doc_part_name).unwrap(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/comparison.rs:51848:                            "residual":format!("{:?}",rdocx_oxml::properties::protected_source_residual(reopened.package.get_part(&reopened.doc_part_name).unwrap(),&[]))}),
+/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x387-codex/crates/rdocx/src/revision.rs:4212:            if !rdocx_oxml::properties::protected_source_residual(&current, &inherited)?.is_empty()
+```
+
+
+## Finite embedded ACTUAL-CALLS2.txt
+
+```text
+comparison.rs:3437:                    source_child(&source, span.clone())?.as_bytes(),
+comparison.rs:4185:fn source_child(parent: &str, span: Range<usize>) -> Result<String> {
+comparison.rs:4739:                    let closed = source_child(source, node.start..node.end)?;
+comparison.rs:9047:fn field_source_metadata(view: &str, complex: bool) -> Result<Vec<String>> {
+comparison.rs:9056:        let field_xml = source_child(view, simple[0].clone())?;
+comparison.rs:9060:            let actual = source_child(&field_xml, span.clone())?;
+comparison.rs:9081:fn source_without_text_properties(xml: &str, inherited: &NamespaceBindings) -> Result<String> {
+comparison.rs:9179:fn source_without_run_root_attributes(xml: &str) -> Result<String> {
+comparison.rs:9459:            let child = source_child(xml, span)?;
+comparison.rs:10602:        let closed = source_child(&source.scoped, span)?;
+comparison.rs:11229:    let scoped = source_child(xml, span.clone())?;
+comparison.rs:13161:                        &source_child(&parent, span)?,
+comparison.rs:13305:                    let view = source_without_text_properties(
+comparison.rs:13310:                        source_without_run_root_attributes(&view)?
+comparison.rs:13314:                    let facts = field_source_metadata(&view, field.is_complex())?;
+comparison.rs:13406:            self.control(control, &source_child(xml, span)?)?;
+comparison.rs:13472:            self.row(row, &source_child(xml, span)?)?;
+comparison.rs:13499:            self.control(control, &source_child(xml, span)?)?;
+comparison.rs:13539:            self.cell(cell, &source_child(xml, span)?)?;
+comparison.rs:13566:            self.control(control, &source_child(xml, span)?)?;
+comparison.rs:13599:            let source = source_child(xml, span.clone())?;
+comparison.rs:13664:        let payload = source_child(xml, span.clone())?;
+comparison.rs:13725:            let source = source_child(&payload, span.clone())?;
+comparison.rs:13844:                                field_source_metadata(
+comparison.rs:13845:                                    &source_without_text_properties(
+comparison.rs:14934:                let raw = source_child(&wrapper, span.clone())?;
+comparison.rs:15368:            let source = source_child(xml, span.clone())?;
+comparison.rs:15551:            let child = source_child(source, span.clone())?;
+comparison.rs:15571:        let child = source_child(after, span.clone())?;
+comparison.rs:16807:                        output.push_str(&source_child(&content_source.scoped, source_span)?);
+comparison.rs:16831:                let closed = source_child(generated, span.clone())?;
+comparison.rs:17079:        let properties = source_child(paragraph, properties_span.clone())?;
+comparison.rs:17098:        let run_properties = source_child(properties, run_span.clone())?;
+comparison.rs:17735:                || source_child(captured, span)? != actual.scoped
+comparison.rs:19092:            || source_child(actual, qualified.run.clone()).ok()? != record.scoped
+comparison.rs:21867:            &source_child(output, control_spans[index].clone())?,
+comparison.rs:24429:                        Some(&source_child(&source, row_spans[i].clone())?),
+comparison.rs:24468:                &source_child(&output, spans[index].clone())?,
+comparison.rs:24601:    let actual_content = source_child(original_xml, content_span)?;
+comparison.rs:24684:        .map(|span| marked_cell_xml(&source_child(&xml, span)?, kind, metadata))
+comparison.rs:24701:            let source = source_child(cell, span)?;
+comparison.rs:24707:                    let scoped = source_child(&paragraph, span.clone())?;
+comparison.rs:24720:            let scoped_table = source_child(&cell, span)?;
+comparison.rs:24724:                .map(|span| marked_row_xml(&source_child(table, span)?, kind, metadata))
+comparison.rs:24821:                &source_child(&output, cell_spans[index].clone())?,
+comparison.rs:24855:                &source_child(&output, control_spans[index].clone())?,
+comparison.rs:25350:                let source = source_child(original_xml, spans[i].1.clone())?;
+comparison.rs:25762:                let source = source_child(original_xml, span.clone())?;
+comparison.rs:25910:            let scoped_content = source_child(original_xml, content_span.clone())?;
+comparison.rs:26047:        let scoped_content = source_child(original_xml, content_span.clone())?;
+comparison.rs:28959:            .map(|span| source_child(&source.scoped, span.clone()))
+comparison.rs:30033:        let old = source_child(&source, old.clone())?;
+comparison.rs:30034:        let generated = source_child(&output, generated.clone())?;
+comparison.rs:31902:            let closed = source_child(&source.scoped, span.clone())?;
+comparison.rs:31935:            let closed = source_child(&source.scoped, span.clone())?;
+comparison.rs:33653:                source_child(&source, span.clone()).unwrap()
+comparison.rs:33894:        let pxml = source_child(
+comparison.rs:40062:        let body = source_child(xml, start..end).unwrap();
+comparison.rs:40063:        let paragraph_xml = source_child(
+comparison.rs:40450:        let body_xml = source_child(xml, body_start..body_end).unwrap();
+comparison.rs:40457:        let paragraph = source_child(&body_xml, paragraphs[0].clone()).unwrap();
+comparison.rs:40460:        let run = source_child(&paragraph, runs[0].clone()).unwrap();
+comparison.rs:41228:            let closed = source_child(raw, span).unwrap();
+comparison.rs:42954:        let run = source_child(
+comparison.rs:45925:                                    source_child(capture, r.run.clone()).ok().as_deref()
+comparison.rs:47273:                super::field_source_metadata(
+comparison.rs:47274:                    &super::source_without_text_properties(view, &vec![]).unwrap(),
+comparison.rs:49918:                                    &source_child(
+comparison.rs:54088:                let closed = source_child(xml, element.start..element.end).unwrap();
+comparison.rs:54767:                    source_child(xml, element.start..element.end)
+comparison.rs:55764:                                source_child(xml, e.start..e.end).unwrap().as_bytes(),
+comparison.rs:56275:                            source_child(xml, e.start..e.end).unwrap().as_bytes(),
+comparison.rs:59451:                    source_child(footer_xml, spans[0].clone())
+comparison.rs:61506:                            let closed = source_child(actual, element.start..element.end).unwrap();
+comparison.rs:64352:            let body = source_child(xml, body_span).unwrap();
+comparison.rs:64517:                    let paragraph_source = source_child(&source[0], span.clone()).unwrap();
+comparison.rs:64542:                    let field_source = source_child(&source[0], children[1].1.clone()).unwrap();
+comparison.rs:64561:                    let later_source = source_child(&source[0], children[2].1.clone()).unwrap();
+```
+
+
+## F-X387 complete Q1350 and Q1361 mechanism adoption
+
+Root adopts the complete lower observation, strict residual partition, actual source projection and original-biased dual guard mechanism after independent material pass1 and changed ownership pass2 close the sole defect at zero defects, smells and nitpicks. The current complete amendment and inherited controls are operative in the sole approved plan. Actual worker source remains the frozen fcc epoch until normal source implementation begins. No compile, test, Source, LOCAL or final acceptance credit follows this design reconciliation. Preserve all original and new controls, failed epochs, source applicability, separate implementation review and final riders.

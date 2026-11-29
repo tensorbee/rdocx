@@ -17267,3 +17267,8 @@ Independent sensitivity protocol pass1 D1 finds that the proposed child launcher
 ## Q-S961-INT-1363, F-X404 share final restored test compilation
 
 Independent sensitivity protocol pass1 S1 finds that six per-variant restored GOOD builds repeat the same unchanged compilation for four unique selectors. Root adopts exact known-source restoration after each of six independently granted variants and a manually read causal disposition for each, followed by one separately granted fresh restored GOOD artifact running all four exact catalogues and bodies. Bind all six restoration, precondition and disposition records before that final cohort. Preserve every named semantic assertion, current source/configuration guard and final acceptance requirement. No source restoration or affected GREEN gate is waived. The existing S96.1 F-X404 story owns this finding.
+
+
+## F-X387 complete Q1350 and Q1361 mechanism adoption
+
+Root adopts the complete lower observation, strict residual partition, actual source projection and original-biased dual guard mechanism after independent material pass1 and changed ownership pass2 close the sole defect at zero defects, smells and nitpicks. The current complete amendment and inherited controls are operative in the sole approved plan. Actual worker source remains the frozen fcc epoch until normal source implementation begins. No compile, test, Source, LOCAL or final acceptance credit follows this design reconciliation. Preserve all original and new controls, failed epochs, source applicability, separate implementation review and final riders.
