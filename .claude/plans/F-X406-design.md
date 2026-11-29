@@ -499,3 +499,10 @@ Independent assertion source pass2 cites comparison.rs.candidate:59769 and59777,
 ## Root adoption of the exact Q1402 assertion successor
 
 Different affected source pass3 reports0 defects,0 smells and0 nitpicks, SHA4515c09cc0fb92cb4a1230e87817036564c0b6075bc06cf7f630eba3886bb951. Root adopts exact assertions2 comparison8916dd34 under manifest179c4bd1. The complete F406 assertion translation remains as reviewed in pass2, while both unrelated identifier changes are restored to OLD. Revision remains exact0738074a and Product2 production is unchanged. Root may apply this exact assertion-only image with full actual guard authentication and progress acknowledgement. Fresh identified build, completed positive exact catalogue and actual44 compatibility qualification remain required before any new production amendment. The12 separate new-domain OLD failures retain their causal RED status. No FIXED, LOCAL or completion is granted.
+
+
+## Root disposition of actual OLD44 asserted compatibility
+
+Different actual runtime pass5 reports0 new defects,0 smells and0 nitpicks, SHA94b6ba788e3b9ef07f789252378cadbc0c5709cd1c02b539f0ab1c3a038490ec. Root adopts the actual64-case ledger under runtime manifest85b18f90: original8 PASS, all44 exact OLD compatibility assertions PASS,12 required new-domain cases still reach their admitted old terminal failure. They are classified by actual label and stage, including the two mixed cases scheduled later. The aggregate101 is not a compatibility failure and is not FIXED success. Complete actual source/config guard maps and copied artifact remain exact.
+
+The mandatory unchanged-production OLD44 assertion prerequisite is now earned. Root authorizes completing the bounded Q1391 production candidate for independent full affected source/contract review. Actual application still requires that review to end clean and a separate exact Root grant. Preserve the canonical six-value getter, all44 existing behaviors and all prior native/private/publication obligations. No repair, LOCAL/provider readiness or completion is implied by this disposition.
