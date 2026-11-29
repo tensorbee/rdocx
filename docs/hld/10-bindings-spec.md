@@ -5492,6 +5492,34 @@ The native canonicalization behind both picture insertion bindings may reconcile
 
 General fragment import and Python insert_document preserve each selected ordinary comment's qualified relationship id through inherited root bindings, aliases and local shadows. The same entry closure reaches rich merge and the existing Source and Bytes template-copy branches. Relationship-bearing hyperlink anchors keep their external-document target semantics, while local-only anchors follow the copied bookmark. Foreign id lookalikes remain opaque attributes. No method signature, insertion default, formatter order or return shape changes. Successful changed Python insertion retires held destination handles, while empty insertion and validation refusal preserve them and the source stays unchanged. A later existing namespace publication refusal discards the candidate before any live model or package is installed.
 
+General fragment import and Python insertion select ordinary companion owners
+through the actual chosen body and header/footer references. The shared
+importer retains original owner/definition storage, completes the existing
+allocation and error prefix, then conditionally extends maps for newly reached
+notes and comments. Final transported references use original source keys
+once, including where a source id equals an earlier generated destination id.
+Selected comments retain the real allocator's definition owner, source-order
+selection and final comment/paragraph maps. Reused host parts stay unchanged,
+with a fresh owned copy and narrowly repointed imported references when final
+maps require an edit.
+
+Rich merge keeps its existing prohibition on external companion edges. Legacy
+and versioned template callers retain grammar, formatter order, occurrence
+counts, original callback locations and zero/one/many publication behavior.
+Scoped companion work carries the same actual operation and lineage through
+production and publication. Genuine original Source is required for its
+Source branch, while actual ordinary None retains its separate caller mode.
+A forced missing source is not evidence for a public None ingress. Native
+`Document::insert_document` remains body-only, without the appended companion
+traversal. No signature, default, Python export, public Source API or new
+refusal policy is introduced. The actual production Bytes continuation uses
+the same evaluation and current comments owner after ordinary preparation,
+with a complete writer/read handoff only when that owner changes. A fresh
+uncoupled negative must retain the strict guard. Complete Native32, meaningful
+sensitivity, scoped checks, independent review and an integrated ancestor
+qualify only the approved LOCAL provider boundary. Same-input installed Python
+execution and the original final riders remain feature acceptance debt.
+
 ## Word tables, physical pictures and internal links
 
 Table exposes signed removable indent, autofit, actual table style ID or display-name resolution, six look flags and checked empty-row, logical-column and complete-cell-split operations. Undefined, ambiguous and wrong-type styles refuse without publication. Existing nested Cell.add_table uses the checked physical owner provider. Structural edits invalidate held rows and cells, while a no-op split preserves their revision.

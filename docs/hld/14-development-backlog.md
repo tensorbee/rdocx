@@ -10188,7 +10188,7 @@ Adopt supported selected-body dependency closure through the existing authentica
 
 Require actual original/fixed Native cases with single/root/reply comments and ordinary notes, destination collisions, malformed or unsupported closure, source and destination held-state checks, exact package graph and save/reopen. Keep plain-body insertion and unaffected styles/numbering controls. Refusals must retain old mandatory priority and publish nothing. Use existing modules/test entrypoints, normal design/claim/independent microscope/scoped gates, HLD intent and final schema/Word/binding/hash49/resource/CI/SemVer/F286 union. Registration grants no Source, completion or native compatibility.
 
-F-X378 owns the newly confirmed existing shared-importer selected-story companion discovery/remap defect. Its approved contract and genuine completed provider checkpoint must precede F374 implementation. F374 retains its Native caller/style/imported-cardinality decisions and does not repair the shared producer implicitly.
+F-X378 owns shared ordinary selected-owner discovery and final note/comment reference-map transport. Its full 32-row LOCAL gate, clean implementation review and integrated source ancestor must precede F374 claim. F374 retains the Native caller, style and imported-cardinality decisions. F378 preserves the current Native body-only exclusion and does not enable this future companion policy. Partial Native, design or internal agreement cannot substitute for that provider checkpoint.
 
 
 F374 also consumes F380's real selected-header/footer style/list dependency and final-map publisher. F380 must have an explicitly approved genuine LOCAL provider gate actually passed, clean implementation review and integrated source ancestor before F374 claim. Native caller style policy and its intentional selected-modern refusal remain F374, with no F381 edge.
@@ -10268,14 +10268,52 @@ Independent implementation microscope pass1 finds1defect/0smells/0nitpicks. D1 b
 **Test gate**: regression
 **Spec reference**: 03-architecture.md selected fragment ownership, 04-opc-and-packaging.md companion and relationship closure, 10-bindings-spec.md import_fragment and Python insertion closure, 12-testing-strategy.md complete consumer and source-bound regression evidence.
 
-Q-S961-INT-116 registers the current shared-importer dataflow defect exposed by independent F374 contract pass1 and a separate read-only applicability trace. Existing HLD10:1840-1847 promises import_fragment note/comment/reachable companion closure and conflicting identity remap. HLD10:5203 promises complete Python insertion closure. General import_fragment at document.rs40776 reaches field.rs5615/5843. Python document.rs14491-14520 selects General for_insert_document. Rich field.rs5595 uses the same importer with its separate external=false policy. A full-shape body root and its full-shape reply in an already selected internal section header/footer are not excluded by the partial-count guard at field.rs15964-15997. Body root selection at5981-6000 and comments.rs2472-2517 includes the descendant definition.
+The shared importer owns selected ordinary companion discovery and final
+note/comment reference transport for General import, Python insertion and
+existing supported rich/template callers. Inventory actual selected physical
+body and header/footer owners, then close ordinary notes, comments and reply
+metadata using their original StoryId, storage, namespace and owner-local
+relationship authority. Unselected stories remain excluded.
 
-Copied header/footer stories are patched at field.rs6817-6838 before import_fragment_comments_staged at6858-6866 allocates fresh definition IDs. Final comment_remap patches main6872/6905 and notes6881-6889, not copied_stories. allocate_copied_story7696 and identity allocation15179-15229 do not provide that later comment map. Marker-family freshening8239/8310 excludes comment atoms. Existing note/comment dependency discovery6165-6177/8164 also lacks an explicit inventory of separately copied selected header/footer source XML. These are current static source facts. No actual public return, panic, admission or RED has been executed for this finding.
+Retain original definition/storage handles before pruning. Preserve the
+complete old fallible allocation, error and Source prefix. Append only newly
+required note/comment definitions and work, retaining actual
+style/abstract/instance and comment/paragraph/marker results. Header/footer
+roster membership alone does not import header-only style/list definitions,
+which remain F-X380. Earlier main/selected-note reference scalars use a
+bounded original-occurrence/current-carrier handoff only after complete A,
+with actual old map prediction and newly owned B targets. Identity definitions
+are never replayed against generated output. The production Bytes callee couples a changed current-comments writer/read
+handoff to its same evaluation after ordinary preparation, without a new
+public None origin claim, synthetic input, fallback or new refusal. Allocate and retain every new note/comment owner's own
+bookmark/control/drawing results before final cross-owner references, with
+own-owner precedence and the completed old map prefix preserved. Finalize an affected transported owner once
+from original keys with simultaneous complete maps. Reused host parts stay
+immutable, with a fresh owned copy and only operation-imported parent
+references repointed when required. Source-backed work uses genuine original
+same-operation Source, full-part coordinates and the existing checked
+publisher, with no new API, role, quota or fallback. Missing original ingress
+remains an explicit qualification boundary.
 
-Adopt one complete selected-owner discovery and final reference-map flow through the existing importer. Discover required note/comment dependencies from the actual selected body and every already selected copied story, preserve source StoryId and part-local relationship authority, and apply final owned comment and applicable note maps to each actual transported owner. Handle recursive selected companion dependencies with the existing closure machinery rather than another copier or global rId lookup. Preserve existing General/Python full-shape admission and partial-count refusals, rich external prohibition, source-order and opaque payload, caller-specific policy, allocation/error priority, staged publication and held-state behavior. Do not import unrelated stories or silently substitute a validator refusal for a supported valid transport. Native-only accepted imported cardinalities and legacy append style remain F374, which depends on this provider.
+The existing Native 32-row aggregate is the LOCAL gate, including actual
+returned maps and owner roster, style suffix/identity cascade, original-source
+versus generated-destination comment collision, shared abstracts, nonidentity
+numbering, real Native body-only exclusion, actual Some/B publication,
+selected/omitted scope, safe reuse, old error priority and rollback. All rows
+are required, including the F-X341 zero-copy owner, actual production Bytes
+continuation and a fresh uncoupled strict negative. A public missing-Source
+origin remains unproved and is not inferred from private importer None.
+Actual source-bound RED/GREEN, meaningful compiled mutations, independent
+clean implementation microscope and scoped gates remain required. Same-input
+installed binding evidence and full schema/Word/Source/resource/hash49/CI/
+SemVer/F286/final qualification are separate gates.
 
-Design actual full-shape body root plus selected header and footer reply cases with colliding destination IDs, distinct source/destination owners and unrelated destination stories. Include note references introduced only by an already selected story, transitive and repeated references, own relationship targets, unsupported and late-refusal controls. Require current Base admission and first-cause characterization, fixed graph/physical-marker equality, save/reopen and unchanged source/destination state through public General, actual Python and supported internal rich routes. No narrowed marker policy, new API/module/binary, new credit or unproved public success. Normal approved design, claim, source-bound RED/GREEN, meaningful compiled mutations, independent clean contract/microscope and scoped HLD gates apply. Any genuine LOCAL provider exception must be explicitly approved and actually pass on the integrated ancestor before F374 starts. Full schema/Word/binding/Source/resource/hash49/CI/SemVer/F286/final union remains pending. Registration supplies no Source, dependency completion, baseline repin, push or tag.
-
+Native companion/cardinality and append policy remain F-X374, implicit
+selected-style/list work remains F-X380, and modern-comment scope remains
+F-X381. This provider does not expand those caller policies or claim their
+completion. F-X374 requires the explicitly approved whole LOCAL gate actually
+passed, clean implementation review and integrated source ancestor before
+claim. A partial row result or design approval supplies none of those facts.
 
 ### F-X379, Preserve inherited numbering when consuming grid-edit cells
 

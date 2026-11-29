@@ -5281,6 +5281,72 @@ The lower f382_comment_namespace_publication_paths aggregate has ten named rows 
 
 Four installed test_fragment_comment_namespace_lifetime nodes read five additive Native-qualified external-hyperlink companion files, with exact owner-local type, External mode and literal URL assertions. The original internal-target Native inputs and payload-part graph observations remain immutable. Companion donor load/import/save/reopen and companion late-host baseline/refusal/atomicity must qualify through Native before installed use. The four donor topologies and full111 ownership, anchors, qualified ids and namespace state stay the same. They compare public insertion return/default/refusal behavior, held and fresh handles, real qualified own graphs, source preservation and save/reopen. Meaningful compiled mutation sensitivity, scoped source checks and independent clean microscope remain required. These internal observations do not replace final SDK, Word, full binding/typing, Source/performance or immutable hash qualification.
 
+### Selected ordinary companion transport
+
+The existing Native aggregate
+`document::tests::f378_selected_story_companions_preserve_all_local_contracts`
+requires all 32 named rows to pass on the exact final source. Its labels cover
+General header/footer import, note families and transitive/repeated closure,
+rich consumer routes, legacy/versioned/formatter template cases, actual
+SourceSome and None contexts, reused parts and exact early/late refusals.
+Partial passes do not qualify this provider. Zero-copy template ownership
+requires its F-X341 provider boundary. S-NONE exercises the actual private
+production Bytes callee, actual importer None and returned program source None,
+with the same evaluation carrying the changed-comments publication handoff.
+It is not a genuine public missing-Source origin witness. One Some factory
+does not establish global unreachability. The fresh uncoupled context must
+retain its strict source guard and unchanged caller state.
+
+Deciding assertions inspect actual returned physical owners and actual
+style/abstract/instance/note/comment/paragraph maps, preserving their real old
+allocation prefix and final source-definition order. A conflicting old style
+A and newly reached source AMerge1 distinguish suffix reservation and
+simultaneous mapping from cascading renames. Old and new numbering instances
+share an actual original abstract. A new original source comment3 equal to an
+old generated destination3 must preserve both physical111 graphs and their
+separate final definitions and parent linkage. New note/comment bookmarks
+must give every selected referencing owner its actual final anchor target.
+New comment control and drawing identities must remain distinct from actual
+host identities. Earlier main/note references add original-A/generated-B
+versus original-B/new-C controls, repeated occurrences, simple and physically
+split complex instructions, current first/full versus later/empty carriers,
+foreign same-local XML and relationship-id-over-anchor precedence. A
+normally admitted unmatched field has no-new-B and unrelated-new-B partners
+that preserve the same marker, instruction, opaque tail and source bytes.
+Only completed references may be edited, while unmatched-tail correspondence
+checks remain active. No-new-B
+controls require no correspondence parser, and actual empty edits require no
+additional Source producer/read/publication. Real current note SourceSome and
+ordinary None, clone correspondence and scoped-comments producer availability
+need their own deciding evidence. Header-only style/list controls retain the
+F-X380 exclusion.
+Formatter callbacks must each equal the actual pre-render typed location,
+not merely each other. The actual Native insertion
+control proves its body-only companion exclusion through the real public
+caller. Actual Some/B control requires genuine original Source, observed
+conditional full-part publication and saved/reopened note correspondence.
+No-source setup, compiler failure or an earlier error is not semantic RED.
+
+Required controls retain owner-local relationships, inherited aliases and
+foreign/opaque bytes, safe reused-host immutability and owned fresh-copy
+repoint, no-new-work Source scheduling, old first-error priority, once-only
+publication, source preservation and held-state lifetime. Refusals observe
+full rollback after real setup and admission. Meaningful compiled mutations
+must discriminate the supported wrong implementations. The existing
+`test_fragment_selected_story_companion_maps` Python test carries the Native
+literal donor/host comment, header/footer, note and owner-edge data through
+fragment import and document insertion. It independently checks saved/reopened
+physical graphs, retained owners, source preservation and held/fresh handles.
+Its package construction and installed binding execution require actual
+qualification, including current wheel member/origin and strict typing checks. Native-only
+agreement does not supply that binding evidence.
+
+Full schema and Word save/reopen, immutable 49 deterministic hash entries,
+Source/resource/RSS/timing qualification, affected archives/WASM/CLI, hosted
+CI, three-host SemVer union and final sprint verification/review remain
+separate required gates. The local aggregate does not waive them or close a
+pending provider/context row.
+
 ## Word live-story and page-authoring controls
 
 Section controls compare inherited resolved geometry without cloned story

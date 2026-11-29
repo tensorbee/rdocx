@@ -2882,6 +2882,41 @@ controls resolve their enclosing control content. Source and destination keep
 their physical part's relationship scope. Inline items and split owners are
 invalid fragment boundaries.
 
+The shared `rdocx` fragment importer identifies actual selected physical
+owners, including already selected header and footer parts, before closing
+required ordinary note and comment dependencies. Source StoryId, original
+storage, physical ranges, namespace scope and owner-local relationships remain
+separate from generated destination identities. Unselected final-section
+stories are not selected by a matching relationship id or payload.
+
+Original definition and storage handles survive destructive dependency pruning.
+The original import prefix completes its fallible work, Source calls and
+allocations before appended dependencies are merged. Its actual style,
+abstract-numbering, instance, comment, paragraph and marker maps remain the
+prefix of the final results. A conditional continuation allocates only new
+owned dependencies and finalizes affected imported owners once from original
+source keys. An original key equal to an earlier destination value is not a
+second substitution. No body insertion, old allocator or Source producer is
+replayed merely to recover proof.
+
+Earlier main/note reference scalars use a bounded original-occurrence handoff
+when a newly selected owner defines their target. The original occurrence,
+actual completed A map and current physical field carrier distinguish an
+original A reference already mapped to B from an original B reference newly
+mapped to C. This is a reference-only conditional update, not a second
+identity pass over provisional output. New correspondence parsing starts only
+after complete A and is absent when there are no appended bookmark names.
+
+General import and Python insertion share ordinary companion transport. Rich
+merge retains its separate external-edge prohibition. Template transport uses
+its actual operation and lineage, with genuine original Source for scoped
+production and the complete final related-part frame for publication. Current
+part bytes check publication state and never create Source authority. Native
+`insert_document` retains its body-only exclusion, with no new companion
+inventory, parsing or Source work. Its future companion/cardinality policy is
+owned separately by F-X374. Header/footer-only style and list dependency repair, including implicit
+styling, remains F-X380. Modern comment scope remains F-X381.
+
 Import closes only dependencies reachable from selected XML and its required
 note and comment companions. Style and numbering references reach a fixpoint
 across those companions, including cyclic style links and numbering overrides.

@@ -2576,6 +2576,74 @@ cycles, and copies reachable payloads with exact content types and part-local
 relationship IDs. External edges retain their target, mode and type and are
 never fetched.
 
+Selected ordinary companion closure starts from actual physical body and
+selected header/footer owners, then reaches normal notes, comments and reply
+metadata to a fixed point. Each note family and definition owner retains its
+own numeric and relationship scope. Source-definition order for selected
+comments is distinct from the actual old-prefix-then-appended allocation order.
+The single comment allocator returns its real completed comment and paragraph
+maps, and appended calls preserve those results instead of allocating old
+identities again.
+
+Retained original owner storage and definition handles provide the source-key
+frame after the old complete import prefix. The continuation selects appended definitions only from newly reached note
+and comment payloads. Retaining a header/footer in the physical roster does
+not import a header-only style or list definition, which remains F-X380.
+The continuation joins actual old and new maps before finalizing an affected
+imported owner. Style, number,
+note, comment and identity edits are simultaneous original-key edits, not a
+global patch over provisional output. Actual completed marker allocations are
+retained. Unchanged owners keep their existing output and Source schedule.
+New owner-local resources use the existing OPC closure, copier, checked
+relationship allocators and opaque-payload refusals.
+
+A reused host part remains immutable for its original users. If a final map
+requires different references, the operation creates a fresh owned copy and
+repoints only its imported parent references using the actual old parent
+output and allocated correspondence. Alias references share that new owner.
+Only a changed returned parent is read again through its actual ordinary or
+scoped reader. Scoped related-part publication composes a complete final part
+from genuine original same-operation Source and checked original-coordinate
+edits, preserving root framing and unmodelled payload. The existing full-part
+publisher checks actual current destination bytes before installing that
+produced Source. Missing original ingress is an unqualified callability
+boundary, not authority supplied by equal bytes, a new input role or fallback.
+All additional work consumes the existing operation budgets.
+Successful appended normal-note publication returns the existing allocation
+record with its actual kind, original part/id and destination part/id. Template
+program preparation binds the complete returned batch before replaying copied
+note programs. Both note families share this handoff and existing owner
+selection deduplication. Header records keep their distinct story handoff.
+Comment programs are excluded from this note-program consumer and receive no
+note allocation tuple.
+
+
+A required earlier-owner bookmark-reference update uses its inert pre-first-
+transform input, actual completed owner map and current output. Qualified
+local anchors, simple instructions and grouped complex instructions are
+matched by original occurrence and expanded-name owner/carrier path. The
+current logical instruction must equal the predicted A result, including the
+first/full and later/empty carrier effect of A's complex-field mapping. Only
+newly B-owned original targets receive a reference edit. Definitions and
+identity values are not replayed or matched by generated string equality. Unmatched
+complex-field tails are compared by actual pending stack, logical content and
+physical carrier path, without being treated as completed editable references.
+An unrelated new bookmark does not impose a new complete-field admission rule.
+
+Main edits use the current fragment Source and conditional typed reread.
+Selected-note edits prove actual allocated clone/physical owner correspondence
+and rebase namespace-closed child coordinates only after proving that closure
+changed the opening declarations alone. Scoped publication requires that
+note part's genuine current full-part Source and checked current destination.
+No edit means no additional producer/read/publication work. Actual census
+bytes remain counted even when no new target matches. The existing production Bytes template callee snapshots the actual comments
+owner before ordinary preparation. Only a newly published comments owner is
+written and read into the same evaluation before later scoped refresh. The
+complete produced bytes must equal the current comments part. Unchanged and
+absent owners add no handoff work. A fresh uncoupled context retains its strict
+refusal. This continuation neither forces a Source nor supplies a public
+missing-Source origin witness.
+
 Style aliases and links, numbering overrides and custom XML binding stores
 are resolved with their companions. Store collisions rewrite the selected
 bindings and copied item-property IDs together. Note references are rewritten
