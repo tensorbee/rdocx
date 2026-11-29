@@ -8680,3 +8680,11 @@ Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:10471. The existi
 ## Q-S961-INT-1317, F-X404 retained reference owner and cut oracle
 
 Independent initial test preflight D1 identifies global reference-ID checks without the approved physical owner and offset36 assertions. The existing S96.1 F-X404 story owns this verification repair. Root adopts literal Accept paragraph2/id2/offset36 and Reject paragraph1/id1/offset36, exactly one qualified reference and none outside the retained owner, preserving every existing predicate. This is a test-source gap before any OLD run, not an observed product failure or acceptance waiver.
+
+## Q-S961-INT-1318, F-X387 Field postcondition representation
+
+The actual fixed SB and MX diagnostic equality differs in GuardField display properties despite the required italic being present, with namespace-closed retained property XML versus bare modeled property. MX additionally fragments the same owner text into word segments. Root adopts a bounded source-aware postcondition representation amendment under F-X387, preserving opaque and qualified-property residuals, real owner boundaries and every existing acceptance guard. Blanket retained-property clearing or cross-owner concatenation is forbidden. The diagnostic packet retains all actual failed101 observations and exact source/artifact guards. Material contract closure and independent review precede source changes. No input, expected output or LOCAL requirement is weakened.
+
+## Q-S961-INT-1319, F-X387 snapshot outer-control source association
+
+The actual fixed MX-plus-Z candidate contains an in-Field result control followed by an ordinary outside control. SourceSnapshots::paragraph zips the outside model with the first physical in-Field control and reaches the exact source ownership mismatch. Root adopts an input-physical Field extent partition at the snapshot association under F-X387, with consistent roots, paths, origins and budget holes, strict outside cardinality and old first errors. Emitted ranges are not input Source authority. The diagnostic packet retains all actual failed101 observations and exact source/artifact guards. Material contract closure and independent review precede source changes. No input, expected output or LOCAL requirement is weakened.
