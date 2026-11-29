@@ -364,3 +364,121 @@ The first actual Product2 run passes all private donor premises and independent 
 ## Q-S961-INT-1392, F-X406 publication graph must retain the independent cobalt paragraph
 
 Actual Product2 publication cases pass count9, held state, all five complete root mappings, real later-error atomicity, save/reopen and note definitions, then fail frozen comparison.rs.after:64183. The expected main literal omits the fixture cobalt paragraph. The immutable input builder inserts cobalt between source and destination arms, so its independent complete destinations retain amber/cobalt/moved/jade for Accept and amber/moved/cobalt/jade for Reject. The reference is in paragraph2 for Accept and1 for Reject at the unchanged offset17. Root adopts those source-derived full literals and action-specific reference indices, preserving every existing count, root, property, note, special, relationship, atomicity and lifecycle assertion. This corrects the fixture oracle, not product output or donor identity, and cannot be learned merely from failed output. Preserve the failed attempt and independently preflight the exact correction before affected runtime. The existing S96.1 F-X406 story owns this finding.
+
+
+# F406 Q1391 paired-only passive paragraph metadata amendment
+
+DRAFT complete bounded contract amendment. Normal causal diagnosis and author proposal only. Requires different actual contract review and Root adoption before implementation. Product2 worker remains frozen, current Product2 source artifacts are not changed, and no new Native/Cargo/Word action occurred. Keep the full existing F406 contract and independent literal destinations, except the precise private callable/ordering extension below. No global F391 grammar widening is selected.
+
+## First decline and unchanged actual history
+
+Product2 private A/R both pass actual A1 and both independent Native2/1 comparands, then retain the terminal note guard. In contrast all76 controlled cells in bodies2/3/4/6 pass. These are actual Root outcomes, not proof that the donor's shape reached the new pair path. Q1392 separately concerns BODY5's late main-graph oracle after its actual positive count9/five-root/held/later-error/note-graph frontiers pass.
+
+Authorized raw3 structural inspection isolates an earlier donor condition. In frozen Product2 revision.rs.after:2680, ordinary_note_shape permits paragraph Word rsidR/rsidRDefault/rsidRPr and qualified w14 paraId/textId only. At:2687 it declines the owner when any attribute is outside that set. Normal1's actual paragraph has Word rsidDel, normal2's has Word rsidP. STRUCTURE records namespace/name/owner IDs and existing eight-hex booleans only. Both new values satisfy the old eight-hex lexical predicate. The normal owner itself has only qualified id, and the disallowed paragraph attribute is reached before its note revision content. No private text, author/date or metadata value is disclosed.
+
+comparison.rs.after:5813 immediately skips a None shape, before reference extraction or inventory. The controlled f406_pair_input note paragraphs omit these attributes. The existing MAIN F404 pair classifier already permits rsidDel/rsidP at revision.rs.after:2051, but it cannot repair the earlier independent note grammar. This is the first source-backed decline on the actual preserved donor note shape. No inference from the terminal error alone or claim of an executed new diagnostic is supplied.
+
+ENTIRE-NOTE-TRACE records the ENTIRE two-owner counterfactual admission, not only the first metadata condition. For each current normal owner it preserves exact authorized XML owner/paragraph/revision/node ranges and IDs, qualified attribute names and 19 guard booleans. All are true under ONLY the proposed two additional valid metadata names: owner identity, Word qualification, direct paragraph/properties/mark order, complete same-direction mark/content metadata, finite run attributes, marker/scalar structure, text token class, whitespace gaps, property order, ParagraphMarks cardinality and marker position. Existing actual A1 supplies the typed two-revision memberships per owner. No second later unsupported shape was found statically. This is not the result of calling the new Rust helper, source-origin proof from bytes or runtime GREEN. Actual current prepared Source/Arc and fixed whole-donor resolution remain mandatory.
+
+F391's canonical exhaustive paragraph row at plan:76 explicitly omits those two names. Therefore adding them globally would change existing ordinary/zero-reference removal and is a real scope extension. Select paired-only treatment instead. Both old-helper Result semantics and the old strict grammar must remain available unchanged. The original failed Q1352/Q1365 and all subsequent donor receipts remain immutable.
+
+## Exact private callable changes and current census
+
+Change the existing grammar method, not add a duplicate parser:
+
+```rust
+pub(crate) fn ordinary_note_shape(
+    &self,
+    owner: Range<usize>,
+    paired_paragraph_metadata: bool,
+) -> Result<Option<OrdinaryNoteShape>>;
+```
+
+false means EXACT old grammar and old Results. true additionally permits ONLY qualified Word rsidDel/rsidP on an otherwise admitted ordinary note paragraph, under the SAME existing length8 ASCII-hex check. All other owner/paragraph/run/property/namespace/gap/marker/special/opaque/scalar/definition rules are identical. The mode is not Source privilege or a default. It does not allow either name on any other element, ignore an unknown attribute, normalize a value or authorize movement from metadata.
+
+Current Product2 census is one method definition at revision.rs:2600, one production caller comparison.rs:5813 and two existing direct grammar tests comparison.rs:32318/:32655. Every current call migrates mechanically with false, preserving its existing assertions and outcomes. The ONLY true call is the new paired fallback specified below. That is a second real use of the same substantive parser, not a forwarding facade. No public/binding signature changes, generic, trait, module, file, type or new note-shape representation.
+
+Factor the existing extractor's substantive direct chain check into one shared same-tree helper:
+
+```rust
+pub(crate) fn paired_note_reference_paragraph(
+    &self,
+    element: Range<usize>,
+) -> Option<(bool, usize)>;
+```
+
+It finds the exact qualified current footnoteReference span, actual qualified modeled run, direct qualified modeled MoveFrom/MoveTo wrapper with matching actual revision kind, and immediate qualified p. It returns actual direction (true for MoveTo) and actual paragraph element index. It returns None for plain/foreign/unsupported intervening ancestry. Copy the current extractor checks exactly, deriving direction from the real wrapper instead of an expected note direction. No parse/error/source object is introduced. Numeric element indices never escape the immutable tree's operation-local consumer.
+
+There are TWO concrete consumers: the existing paired_ordinary_note_reference_revisions and the new strict-declined owner gate. The extractor keeps its existing signature and Option<OrdinaryNoteRevisions> return. It calls this helper, compares actual direction to its existing addition operand, then retains its existing unique-pair search and every actual occurrence from both paragraphs. Same-tree/counterpart/private-field policy stays. This helper is substantive shared validation, not forwarding-only indirection. All old renderer calls and ParagraphMove initializer remain unchanged.
+
+## Complete owner control flow and Result ordering
+
+Keep the current part borrowed-tree map and optional cached current-scope Accept inventory, all existing marked exclusions, full qualified census and one-reference rule. For each current normal owner:
+
+1. Call ordinary_note_shape(span,false) at its CURRENT position, BEFORE per-owner reference matching. Its Err propagates unchanged. Save its Option. This preserves every original strict Err and every strict Some result.
+2. Gather the same admitted references and compare the same complete physical census exactly as current code. More than one actual reference or any mismatch declines. Keep actual part/Arc/definition association, not equal bytes.
+3. For strict Some, execute the existing Product2 path unchanged: old ordinary_note_reference_revisions first, Err unchanged, Some direct, and only its None with complete closed-note selection may obtain the inventory/new extractor. Old zero-reference and partial selected-proof behavior stays. Do not reroute a healthy old Some or add new calls on its ordinary ins/del path.
+4. For strict None, zero references declines with its OLD behavior. For the sole actual reference, call paired_note_reference_paragraph on its actual retained reference tree. Plain ins/del, no-pair ancestry or foreign/intervening wrappers decline here. Do not invoke the old ordinary-reference helper in this branch: it was NOT called after strict shape None before this amendment, and newly exercising an ins/del helper Err could change an unrelated old Result.
+5. For an actual direct move candidate, lazily obtain that same part's qualified_paragraph_moves(Accept,current_scope), reusing Some(empty) or the existing nonempty inventory. Call the existing extractor ONCE with the actual direction obtained in step4. If it returns None, decline before trying extended note grammar. The successful owned revision vector is retained and reused below, never extracted/copied a second time for the same fallback candidate.
+6. Only AFTER this actual complete selected pair proof succeeds, call ordinary_note_shape(span,true). Err remains a discovery Result consumed at the existing deferred point after main rendering, with no catch/optional success or arbitrary new error. None declines. A Some must have shape.addition equal to the actual reference direction and every actual closed note revision selected in current scope. An incomplete note definition declines even though the MAIN pair is fully selected. Metadata cannot choose direction or make an unselected note complete.
+7. Construct the SAME existing OrdinaryFootnoteOwner with that actual closed shape/current source/ref/census and the retained pair occurrence vector. Its existing final selected conjunction still covers every real note and pair occurrence. Use the existing removal/count/publication/late all-story reference validation/settlement/sole commit unchanged.
+
+The actual pair proof may be reused directly as the prepared reference_revisions branch, using only ordinary local variables/Option<Vec> and the existing owner representation. The strict Some branch still computes its original reference vector once. No duplicate parser, note clone, ticket, Source mapping, registry or new public guard is selected.
+
+Existing discovery errors remain DEFERRED as before: actual main rendering still wins over a discovery error. This extension can newly reach the extended parser's existing attribute/XML Result only AFTER strict None and a genuine complete selected direct pair. It may therefore expose an existing note parse error in that narrow attempted paired metadata domain where old strict grammar declined earlier. This is explicitly disclosed, not a guarantee of unchanged competing malformed-note diagnostics. Plain ins/del/no-reference paths never call true or exercise new reference-helper errors. No valid input gains an invented refusal, generic None/Source bypass or broadened acceptable terminal error.
+
+## Lazy work exception and actual observations
+
+For strict Some, the Product2 closed-complete-note-before-inventory rule stays unchanged. For strict None direct-move candidates, genuine complete pair qualification/extraction now precedes knowing that extended note shape and full note selection succeed. This is an EXPLICIT narrow ordering/work exception. A partial or unsupported such candidate may build an inventory and copy pair metadata before it declines. Do not claim it inherits an old zero-inventory predicate. Marked, repeated/mismatched-census, zero-reference and plain ins/del candidates remain outside this new inventory request.
+
+Cache actual qualification once per reached part, including empty inventory. The shared chain helper's actual element visits are counted at EACH real invocation. On this fallback it can be called by preliminary gate and again inside the extractor, so count both searches, rather than assuming a single traversal. The successful pair occurrence vector is copied only once and reused. Do not call the extractor again after true shape admission. Existing actual pair-candidate predicate counter covers each search evaluation and uniqueness next(), including work eventually discarded with an unsupported/partial candidate. Existing metadata/range/string-copy accounting records real temporary copies. Extend passive numeric-only observations if necessary to distinguish the two actual chain consumers, without changing production policy or imposing a quota.
+
+No budget, Source authority or XML ingress credit is created. The parser retries only an actually selected pair candidate's current note owner and uses existing immutable tree/raw ranges. This is at most the strict grammar scan plus one bounded true-mode scan per such owner, one actual qualifier per reached reference part and actual per-reference candidate search. Account both attempts and copied metadata. Do not replace actual counters with roster sizes.
+
+### Live resource bound and exact passive observation extension
+
+Retained proof storage alone is NOT the bound for the new branch. Let K_proved be all actual reference vectors retained by previously admitted owners in this discovery, K_candidate the CURRENT attempted pair vector with its actual allocated capacity and author/timestamp capacities, and N_candidate the current extended parser's actual note-node maps/ranges/shape metadata. Live storage includes borrowed immutable trees/source Arcs, per-part qualified pair inventories, K_proved PLUS the maximum currently in-flight (K_candidate + N_candidate + conversion storage). Failed/partial candidates incur their real searches, copies and temporary K_candidate even when they add zero to K_proved. Discovery is serial, so it does not retain every failed candidate vector across owners. Drop it on decline.
+
+When converting the successful pair Vec<(Range,Metadata)> into the existing Vec<(String,Range,Metadata)>, account both actual vector buffers while conversion is in flight, plus the actual cloned part strings. Move each metadata/string value into the destination rather than cloning it again. The temporary source vector and new destination vector may coexist until consumption completes. Neither that overlap nor extended grammar scratch is free. Existing owner storage/part keys, current source Arcs, old strict scan and qualified inventory work remain in the total. No Source/input capacity funds them.
+
+Actual attempted time includes strict-note scanning, preliminary direct-chain search, lazy qualification once per part, extractor's own chain search, full visited cached candidates, pair subtree visits/copies and the true-note grammar scan. Sum copies/work over ALL attempts, not just successful owners. Cache qualification and reuse the one successful candidate metadata vector. Do not perform a second pair search to populate the final owner. Unsupported/partial true-mode candidates explicitly record work before decline.
+
+Extend ONLY existing cfg(test) ParagraphMoveWork with f406_extended_shape_attempts and f406_pair_metadata_peak_bytes. Increment the first at each actual ordinary_note_shape(...,true) entry. Update the second from the actual extractor Vec allocation capacity and actual cloned author/timestamp String capacities after each real push, including vectors later declined. Maintain a test-only running cloned-string capacity total to avoid rescanning the whole Vec after every push. Actual existing node/candidate/revision-copy/string-length counters retain their current meanings and include failed attempts. The shared chain helper records real visits each invocation.
+
+The existing cfg(test) f406_take_pair_work changes from an optional array of four usize values to six usize values, preserving indices0/1/2/3 and appending true-shape attempts at4 and actual candidate metadata peak bytes at5. The exact new private signature is:
+
+```rust
+pub(crate) fn f406_take_pair_work() -> Option<[usize; 6]>;
+```
+
+Existing five call sites stay source-compatible through their indexed/ignored usage. No public or release API changes. Add numeric diagnostics for these fields. New partial-note/unsupported tests require actual complete-pair proof work and true-mode attempt, then declining ownership as appropriate, with nonzero actual candidate storage where metadata was really copied. Keep existing zero ordinary/no-reference observations0 and add corresponding new-field checks.
+
+Positive tests independently measure retained returned vectors/capacities and part/author/timestamp strings, then combine those retained terms with the actual attempted candidate peak and the documented single-candidate parser/conversion terms for bounded work assertions. They must not claim peak RSS from a sum of scalar counters. Final RSS/timing/resource gates remain actual final-source observations. No new hard quota, refusal, panic or capacity is proposed by this accounting.
+
+## Required test-only OLD phase before production amendment
+
+Freeze controlled fixtures and independent expectations against CURRENT Product2 BEFORE this new production change. Root alone owns the actual source-only test batch, independent preflight, build/CAT/BODY grant and disposition. No actual OLD outcomes for these newly constructed metadata cases exist yet. They MUST be measured and frozen, not guessed from a terminal string. Preserve safe partial successes as well as precise refusals. The existing76 controlled GREEN cells and actual donor failures are retained evidence, not substitutes for these new cases.
+
+Add subcases within the existing six carriers, without changing existing literal destinations:
+
+- Controlled complete pair with closed note paragraphs carrying independent valid Word rsidDel/rsidP eight-hex literals, both directions/actions and both attributes swapped between directions. Only real pair role/shape chooses ownership. Actual OLD preserves the strict-grammar frontier. FIXED must resolve count8 and complete independent destination/lifecycle. Donor Native2/1 and ALL existing A1 premises remain mandatory.
+- The same complete MAIN pair selection with note MARK-ONLY and note CONTENT-ONLY definition selection, each direction, while every main pair occurrence is selected. These MUST reach successful pair proof and then the extended note-selection gate. Freeze their actual Product2 Result/residual graph first. FIXED preserves that exact old behavior and immediate receiver policy. Include a meaningful compiled omit-extended-note-selection sensitivity whose selected complete main pair passes, so it cannot be killed solely by earlier incomplete-pair decline.
+- Additional incomplete MAIN pair with a fully selected extended note: current qualifier declines before true grammar. Freeze exact old Result, which may be a safe partial success. No blanket new refusal or changed successful partial operation.
+- Normal ordinary ins/del references with the same two passive paragraph attributes and no moves, both actions, plus an actual zero-reference owner and an empty/no-note input. Freeze Product2 exact count/error/residual graph and preserve it. These never invoke true grammar or pair qualification. Existing strict direct grammar tests mechanically pass false and retain old assertions.
+- Qualified Word metadata with invalid seven/nine-digit/nonhex values, namespace-foreign same-local attributes, extra opaque attribute, unsupported property/owner and counterpart note mismatch. Keep every old exclusion and exact actual OLD outcome. Valid rsid values do not excuse an unrelated opaque/foreign/structural defect. Include mixed one healthy extended owner plus one unsupported counterpart to prove per-owner behavior.
+- Lazy zero/one/multiple-pair and multiple-owner controls include successful extended candidates and strict-declined unsupported/partial candidates. Assert actual once-per-part qualification, real chain/candidate visits and exact metadata copies, with actual discarded proof work explicit. Keep Product2 ordinary/zero-reference zero-search controls and every current two/four/eight measured search.
+
+After actual OLD is independently disposed, implement only the adopted amendment and obtain fresh FIXED Native/graphs/held/atomicity/source/work. Required sensitivities omit true metadata admission, admit an invalid/foreign value, bypass true-shape note selection, mismatch reference direction and disable whole-pair proof, each with a reached independent assertion and exact restored GREEN. This adds no default-refusal assumption. Full scoped/HLD/microscope to0/0/0/integration/provider LOCAL and installed/final riders remain.
+
+## Q1392 independent tiny oracle correction
+
+The separate candidate image in this packet changes ONLY the late publication test's main paragraph array and Accept reference paragraph. The immutable f406_pair_input inserts cobalt between source and destination arms, and existing f406_controlled_destination independently codifies that order. Actual BODY5 already passes the nine count/five exact roots/properties/held/later-error/immediate atomicity/save-reopen/note graph before its incorrect three-paragraph assertion. Both actions' deeper main-reference assertion was unvisited.
+
+Independent expectation is Accept amber,cobalt,moved,jade with reference paragraph2, Reject amber,moved,cobalt,jade with reference paragraph1. Char offset17, selected9/header1, note42, five roots, relationships/specials and every other assertion stay exact. No production policy or pair proof is changed by this candidate. Keep its separate inverse/full-image proof and obtain different affected preflight before any APPLY. Its corrected tails still need actual execution, not credit from the earlier partial pass.
+
+Root owns metadata registration/adoption and HLD current-intent reconciliation in the existing five files. No new dependency or provider completion status is implied. This proposed extension affects paired closed-note proof only. F391 ordinary/zero-reference grammar remains strict, and all earlier evidence retains its exact original source applicability. END DRAFT.
+
+
+## Root adoption of the complete paired-only metadata amendment
+
+Root adopts the entire preceding Q1391 amendment and independently reviewed Q1392 tiny oracle correction after the different full contract review reports0 defects,0 smells and0 nitpicks. The approved metadata extension is limited to an actual complete selected pair after strict shape None. Existing ordinary and zero-reference grammar remains strict. All explicit callable migrations, strict-None work and error-order exceptions, failed-attempt capacity accounting and full discriminating matrix apply. The actual new test-only Product2 OLD phase must complete and receive causal disposition BEFORE production changes. This adoption authorizes preparing that test-only candidate and the exact reviewed Q1392 correction. It does not authorize skipping OLD, claim donor success or grant LOCAL completion. The final reviewed implementation remains subject to normal verification and microscope.
