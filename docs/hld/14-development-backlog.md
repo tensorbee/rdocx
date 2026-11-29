@@ -17257,3 +17257,13 @@ The prepared complete approval candidate passes prose and adapter checks but git
 ## Q-S961-INT-1361, F-X387 metadata projection ownership chain
 
 Independent material contract pass1 D1 finds that proposed field_source_metadata receives an immutable optional FieldMetadataProjection while its two mandated source_child_observed calls require mutable recording. The same proposal ambiguously makes the projection own XML while source_without helpers also return owned String under a no-full-text-clone requirement. Root adopts one concrete coherent sparse-sidecar or owned-result ownership chain, with explicit mutable access, returned XML transfer, child call sites and copy-out. Preserve actual-source custody, strict residual remainder, complete dual consumer policy, G/P/error/work semantics and all controls. No code may implement this affected mechanism until a different independent assessment closes the amendment. The existing S96.1 F-X387 story owns this finding.
+
+
+## Q-S961-INT-1362, F-X404 test child wait coverage
+
+Independent sensitivity protocol pass1 D1 finds that the proposed child launcher starts the compiler or test, then writes its started receipt outside wait protection. A write failure could enter source restoration while that child still reads the source. Root adopts complete wait coverage from successful child creation through every subsequent recording operation and exit, preserving actual child completion before restoration. Do not overwrite unknown source or infer test success. The unexecuted old protocol remains immutable and needs different affected reassessment after correction. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1363, F-X404 share final restored test compilation
+
+Independent sensitivity protocol pass1 S1 finds that six per-variant restored GOOD builds repeat the same unchanged compilation for four unique selectors. Root adopts exact known-source restoration after each of six independently granted variants and a manually read causal disposition for each, followed by one separately granted fresh restored GOOD artifact running all four exact catalogues and bodies. Bind all six restoration, precondition and disposition records before that final cohort. Preserve every named semantic assertion, current source/configuration guard and final acceptance requirement. No source restoration or affected GREEN gate is waived. The existing S96.1 F-X404 story owns this finding.

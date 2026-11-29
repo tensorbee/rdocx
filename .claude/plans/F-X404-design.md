@@ -267,3 +267,13 @@ The first Source7 strict-check launcher stops before any Cargo command because i
 ## Q-S961-INT-1355, F-X404 singleton Range test containers
 
 Actual Source7 formatting passes and changed-crate strict lint stops101 on four single_range_in_vec_init diagnostics at revision.rs:10234,10251,10270,10402. These tests intentionally pass one Range value, including the invalid empty 0..0 range, rather than a sequence of scalar indices. Root adopts equivalent one-item iterator collection for the two Vec values and slice::from_ref for the two borrowed arguments. Preserve every exact range bound, container cardinality, invalid-setup Result and downstream assertion. Do not apply scalar-collection or empty-array suggestions, suppress the lint or change production. Preserve the failed strict epoch. Different affected review, fresh strict checks and affected local cases remain required. The existing S96.1 F-X404 story owns this source finding.
+
+
+## Q-S961-INT-1362, F-X404 test child wait coverage
+
+Independent sensitivity protocol pass1 D1 finds that the proposed child launcher starts the compiler or test, then writes its started receipt outside wait protection. A write failure could enter source restoration while that child still reads the source. Root adopts complete wait coverage from successful child creation through every subsequent recording operation and exit, preserving actual child completion before restoration. Do not overwrite unknown source or infer test success. The unexecuted old protocol remains immutable and needs different affected reassessment after correction. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1363, F-X404 share final restored test compilation
+
+Independent sensitivity protocol pass1 S1 finds that six per-variant restored GOOD builds repeat the same unchanged compilation for four unique selectors. Root adopts exact known-source restoration after each of six independently granted variants and a manually read causal disposition for each, followed by one separately granted fresh restored GOOD artifact running all four exact catalogues and bodies. Bind all six restoration, precondition and disposition records before that final cohort. Preserve every named semantic assertion, current source/configuration guard and final acceptance requirement. No source restoration or affected GREEN gate is waived. The existing S96.1 F-X404 story owns this finding.
