@@ -2054,6 +2054,15 @@ Positively bound comparison owners are excluded independently of selection.
 Unsupported or opaque owners retain the existing ordinary renderer and its final
 paragraph rule, without manufactured comparison provenance.
 
+A closed owner with one current reference can also join a complete selected
+paragraph-move pair in the same borrowed tree. Its actual reference run must be
+directly inside the matching MoveFrom or MoveTo wrapper. The existing ordinary
+ancestry proof runs first and retains its errors and successful results. Only
+its absent proof can request a lazy pair inventory, once per reached part.
+Both pair paragraphs contribute every actual revision occurrence to selection,
+alongside every closed-definition occurrence. Distinct note owners can share a
+pair, while repeated references to one owner retain their existing policy.
+
 Marked and ordinary retirement share one validated original-coordinate removal
 batch and one note publication update. Physical removed revision occurrences add
 to the actual story renderer count. Actual ordinary removal only prevents an

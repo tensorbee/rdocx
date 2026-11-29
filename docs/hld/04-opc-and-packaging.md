@@ -2354,6 +2354,18 @@ incomplete selection decline that optional proof. Actual revision metadata and
 complete reference ancestry are distinct from comparison bookmark custody.
 Qualified references in opaque or excluded story positions block the proof too.
 
+The optional paired-reference proof reuses the complete selected paragraph-move
+classifier on that same immutable reference tree. Accept-oriented classification
+identifies physical source and destination roles for either outer action.
+Deletion-shaped definitions require the source wrapper and insertion-shaped
+definitions the destination wrapper. The extractor retains both paragraphs'
+actual revision ranges and metadata without deduplicating ids. Complete note
+selection and the unchanged all-story census precede this fallback. Each reached
+part retains its lazy inventory, including an empty result, until discovery ends.
+No pair or tree association survives the operation. The existing common removal
+batch transports valid retained complete-field publication roots before related
+rendering, with unchanged terminal protection and immediate-input atomicity.
+
 Both retirement policies collect disjoint owner ranges from the same original
 note bytes before one publication removal, then edit in reverse order. Retained
 relationships and their shared targets survive actual owned-link cleanup. Source

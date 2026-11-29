@@ -3650,6 +3650,14 @@ special, unowned, settings and shared-target predicates. Ignored footnote storie
 retain original parts without dangling new references. Endnote text comparison
 remains supported, while endnote topology keeps its refusal.
 
+Complete paragraph moves can retire closed ordinary normal-note owners when
+each sole current reference has the actual matching directional wrapper and
+both pair paragraphs and the definition are completely selected. Native, Python
+and CLI share this bounded resolver behavior and its physical occurrence count.
+Partial or unsupported proof retains its existing result, including safe
+partial successes. Retained owners keep final-paragraph protection. No selector,
+signature, comparison custody, note renumbering or public ownership API is added.
+
 Callable signatures, result counts, selector conflicts and held-handle policies
 are unchanged. A failed Native/Python action preserves its immediate receiver,
 and a refused CLI action does not publish or overwrite output. Earlier real

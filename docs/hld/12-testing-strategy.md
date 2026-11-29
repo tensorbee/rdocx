@@ -19,6 +19,17 @@ remaining revisions and exact saved/reopened graphs. An empty pending getter
 alone proves neither removal nor successful resolution. Keep ordinary text
 insertions within an existing note distinct from insertion of a new note.
 
+Paired paragraph-move note qualification requires both pristine resolver
+directions after complete public admission and independently fixed destination
+comparands. Assert physical owner identity, every selected revision occurrence,
+the complete saved/reopened graph and immediate and held state. Keep Native
+owner ids distinct from independently observed Word serialization. Controlled
+cases cover partial selection, multiple owners and wrappers, the complete
+all-story reference census, exact old refusals and valid retained complete-field
+publication roots. Lazy classifier, extractor and metadata-copy work remain real
+costs. Compiled semantic sensitivities and restored GREEN are separate from
+setup failures, catalogue membership and successful compilation.
+
 Imported paragraph section regressions assert literal header/footer IDs, types and order before mutation, then exercise zero/one/many, inherited/local aliases, child shadow restoration and missing/foreign/unqualified/default-namespace partners. Ordinary reader vectors and existing checked-entry refusal causes are distinct outcomes. Extracted section write/reopen checks retain their required canonical publication parent and are separate from complete Native package owner lifecycles. Preservation controls keep literal opaque payload and independently closed revisions, resolve published relationship attributes against a fixed URI and preserve each entry point's mandatory error cause. Local regression results do not replace final hash, installed consumer or native/schema qualification.
 
 Word signature regressions retain the complete five-member Issue447 factory and all three original BOM selections. Native opening, raw slicing and namespace-closed projection are separate assertions. Installed Python exercises open and from_bytes, the real header paragraph getter and body Markdown. CLI checks actual related header content and warnings rather than treating exit0 as semantic success. Independent controls cover first-event offsets without a declaration, multibyte and interior-signature text, aliases, nested table/control and opaque bytes, comment post-read-to-end spans and revision-tree joins. Existing container fixtures cover footer, normal/special notes and comments. A paired header-cell edit preserves unrelated members and compares actual held/refusal/reopen policy. Malformed-input controls preserve existing refusal and EOF distinctions. Final integrated schema, archive, binding/typing, WASM and hash evidence remains distinct from local functional regression. No native Word/render or performance campaign is added.
