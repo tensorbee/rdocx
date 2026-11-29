@@ -3175,3 +3175,8 @@ The frozen checkpoint18 text.rs16199 possible_nested branch calls the inactive o
 ## Q-S961-INT-1478, ordinary populated simple Field return omits its enclosing binding
 
 The frozen checkpoint18 text.rs16323 plain populated simple branch assigns the old successful Field and returns without installing the actual containing producer slot. Root adopts reserving and binding that real root through the same approved Initial context and only at old successful return. Preserve original input, output, errors, real arena sharing and all metadata work. Keep caller None inactive and do not infer origin from later serialization. Retain the exact old branch and independent fixed ordinary-constructor controls before actual qualification. No new Source, arena, public API or parser is approved.
+
+
+## Q-S961-INT-1480, attribute handbacks must use actual event ranges without pointer-derived origin
+
+Automatic approval review rejected a proposed attribute-handback shell edit before execution because it derived provenance through raw pointer arithmetic, contrary to the standing no-pointer-origin rule. No command in that rejected call ran, and checkpoint19 source remains the latest frozen implementation. Root adopts a direct executing-event lexical-range alternative using actual writer operands and already proved source frames. Do not retry the rejected script, execute it indirectly, infer origin from addresses or equality, or relax generic partial-cut refusal. Freeze the safer candidate with actual caller/range correspondence before qualifying it. Preserve the rejection as an authorization frontier, not a product failure or semantic RED.

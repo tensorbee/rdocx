@@ -6,7 +6,7 @@
 **Depends on**: F-X378
 **Test gate**: regression
 
-The approved implementation has passed its named local Native and installed Python regressions at documenta166, field9a7, template834 and Python8113. Full working microscope pass3 and independent installed5 runtime assessment report zero defects, smells and nitpicks. Current scoped format and strict changed-crate Clippy pass. Historical attempts below retain their actual source identities and first frontiers. Root is preparing the source-bound scoped evidence and handoff. Integration and the genuine downstream provider checkpoint remain pending, with this plan approved and every named final sprint rider retained.
+The approved implementation and source-bound scoped LOCAL regression components passed at source Head ece7a430. Normal prepare and handoff validation completed, and integration3f68df3e retains the exact four reviewed source files with no semantic conflict. Root records the approved provider-prefix implementation checkpoint in the shared delivery records, with the actual post-status policy pass of256 tests and2 skipped. This plan remains approved. Every named final sprint rider and final delivery ledger remains pending. Earlier attempts below retain their actual source identities and first frontiers.
 
 ## Problem
 
@@ -455,7 +455,7 @@ change blocks completion. Never re-record a hash baseline.
 - [x] Retain actual old P closure/results/maps, run existing prefix once and append only S work through existing substantive private seams, with literal unchanged prefix deciders and no separate copier/API.
 - [x] Prove simultaneous final edits, immutable reused owners, own relationships and unchanged Source/first-error policy.
 - [x] Complete actual fixed/mutants/installed cases, scoped HLD checks and independent microscope until clean.
-- [ ] Prepare/integrate normally, retain full final native/application/runtime/resource/CI acceptance debt.
+- [x] Prepare/integrate normally, retain full final native/application/runtime/resource/CI acceptance debt.
 
 
 ## Adopted design decisions
@@ -1348,3 +1348,15 @@ Actual Q1469 OLD Native2 LIB0 and CAT1 pass, but BODY1 stops all original24 rows
 ## Q-S961-INT-1475, prepared commit messages must use standing subject and trailer syntax
 
 The unexecuted staging proposal uses subjects without the required comma and Tests/Harness colon trailers. Root adopts correcting only the actual commit message files to the standing F-ID comma subject and Tests, plus Harness, trailers before any commit. Preserve the sealed proposal and exact source staging composition. No commit using the incorrect syntax occurred. This is metadata correction, with no source or gate change.
+
+
+## Q-S961-INT-1479, post-integration policy suite needs its ordinary native test environment
+
+Actual post-reviewed policy run executes256 tests with2 skipped but has7 environmental errors. The workspace sandbox denies the suite's existing fixed owned-child ps query and the published crate archive read cannot resolve its host. Root adopts rerunning the identical required Python3.12 policy suite with its ordinary authorized test permissions, preserving the failed epoch and all existing tests. The child query selects only the child just launched by the fixture, with no broad process inventory. The archive check is a fixed read of the published rdocx-layout lock. No test skip, source change, new process controller, external mutation or expanded product scope is approved. Provider completion still waits for the actual complete policy pass.
+
+
+## Actual integrated LOCAL provider checkpoint
+
+Qualified source Head ece7a430 and metadata tip0a039685 are integrated at3f68df3e. Current Native227 packet48106a, installed272 packete263d577, current scoped lint, full working pass3 and independent installed runtime pass1 supply the source-bound local evidence. Historical Source and sensitivity observations retain their explicitly examined bounded applicability. The failed sandbox policy epoch is preserved, and its unchanged ordinary-permission rerun passes256 tests with2 skipped. The same required policy suite passes256 tests with2 skipped after the actual done-table and completed-state transition.
+
+This is implementation completion of the approved dependency prefix. It does not close final acceptance. F374 must claim from an actual descendant of integration3f68df3e and retain its own Native caller/defaults/append acceptance. Schema/SDK, Word, rendering, hash49 and seven samples, Source/Field/resource/performance, full installed typing, WASM, SemVer/F321, F286 NativeAll/PythonAll/quiet RSS timing, hosted CI and final integrated full verify/sprint review remain pending. No AS_BUILT or SPRINT_TRACKER entry is written by this prefix.

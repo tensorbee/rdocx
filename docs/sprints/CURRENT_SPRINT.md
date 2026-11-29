@@ -117,7 +117,7 @@
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
 | F-X378 | Remap note and comment references in copied fragment stories | M | done | - |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | in-progress | codex |
-| F-X380 | Keep selected fragment story styles and numbering owned | M | in-progress | codex |
+| F-X380 | Keep selected fragment story styles and numbering owned | M | done | - |
 | F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
 | F-X382 | Preserve namespace context through copied comment serialization | M | in-progress | codex |
 | F-X383 | Compare changed text leaves containing XML character references | M | in-progress | codex |
@@ -9177,3 +9177,8 @@ Normal git rm refuses a newly staged handoff because it has no committed canonic
 ## Q-S961-INT-1414, F-X406 provider status must reconcile the shared dependency tables
 
 The run-state mark-feature command records completed but does not change the two shared status tables. Root found both F406 rows still in-progress before granting any dependent action. Root adopts setting only those rows done, clearing the current sprint owner and regenerating the existing backlog summary from all actual milestone rows. Preserve the approved plan, final debt and untouched delivery ledgers. Recheck live capability ownership and run the mandatory policy suite against the actual done-table metadata before accepting the prefix checkpoint. The prior two policy runs retain only their exact run-state and table applicability. The existing S96.1 F-X406 story owns this reconciliation finding.
+
+
+## F-X380 actual LOCAL provider implementation checkpoint
+
+Source Head ece7a430 and metadata tip0a039685 integrate at3f68df3e with the four reviewed source files exact and no semantic conflict. The named source-bound LOCAL components pass: five Native focused bodies, four fresh installed Python bodies, current scoped lint and independent zero-finding working/runtime reviews, with bounded historical Source and sensitivity applicability retained. The actual post-reviewed and post-completed policy runs each pass256 tests with2 skipped. F380 is done in both status tables and completed in run state solely as the approved dependency prefix. F374 must claim from a descendant of integration3f68df3e. The F380 plan stays approved and every named final sprint rider remains pending. No final AS_BUILT or SPRINT_TRACKER entry is written.
