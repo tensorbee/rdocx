@@ -241,7 +241,7 @@ Only the final authorized workflow handles merges/tags/publication. F406 cannot 
 - [x] Actual OLD semantic RED and baseline controls, then only the approved private proof extension.
 - [x] Actual fixed positives/old controls, source-restored meaningful sensitivities and all HLD impact.
 - [x] Scoped checks and independent working microscope until clean.
-- [ ] Prepare/integrate/checkpoint under the workflow.
+- [x] Prepare/integrate/checkpoint under the workflow.
 - [ ] Grant later F392 diagnostic separately and retain every named final acceptance debt.
 
 ## Open questions and contract state
@@ -552,3 +552,25 @@ Keep this plan approved. Every named requirement in Hash harness and final accep
 ## Q-S961-INT-1412, F-X406 handoff gate fields need exact terminal statuses
 
 The first uncommitted prepare handoff is refused because Test gate and Final checks contain their status words before additional prose rather than the validator's exact terminal status. Root preserves that rejected draft and adopts formatting each named field with its required final comma-pass or comma-pending suffix. Preserve the actual named evidence, source Head and final debt. Revalidate before committing or consuming the handoff. No product source, implementation gate, formal status or phase changes. The existing S96.1 F-X406 story owns this preparation metadata finding.
+
+
+## Q-S961-INT-1413, F-X406 staged handoff consumption must remain non-forced
+
+Normal git rm refuses a newly staged handoff because it has no committed canonical counterpart. Root preserves the exact durable consumed copy, then adopts normal index-only git rm --cached followed by unlinking only the byte-identical working file. The resulting integration stages only the two reviewed Rust files. No forced Git, history rewrite or custody deletion is used. Record this preparation handling correction with the actual5551f541 integration, preserving the source Head and all final debt. No product source or gate behavior changes. The existing S96.1 F-X406 story owns this integration metadata finding.
+
+
+## Root approval of actual dependency-prefix completion
+
+Root explicitly approves the workflow local provider-prefix completion for F406 after exact integration5551f541. The genuine eight-element Native donor LOCAL, controlled136, five meaningful compiled mutations with exact restoration, current affected64, strict scoped checks and clean working microscope2 have actually passed and are independently disposed. Integration preserves all355 crate and30 configuration inputs from the reviewed worker. The mandatory reviewed-status policy run passes256 tests with2 skipped.
+
+Record F406 completed in the existing run state and done in the two shared dependency tables to permit the F392 edge. This is provider implementation completion only. Keep the plan approved, all named final riders pending, delivery ledgers untouched and the worker branch retained. Run the mandatory policy suite after this actual status change before the checkpoint is accepted. F392 still needs its own separately approved diagnostic/protocol and normal design/claim lifecycle. No final Word/schema/installed/resource/hash/SemVer/release acceptance is granted here.
+
+
+## Q-S961-INT-1414, F-X406 provider status must reconcile the shared dependency tables
+
+The run-state mark-feature command records completed but does not change the two shared status tables. Root found both F406 rows still in-progress before granting any dependent action. Root adopts setting only those rows done, clearing the current sprint owner and regenerating the existing backlog summary from all actual milestone rows. Preserve the approved plan, final debt and untouched delivery ledgers. Recheck live capability ownership and run the mandatory policy suite against the actual done-table metadata before accepting the prefix checkpoint. The prior two policy runs retain only their exact run-state and table applicability. The existing S96.1 F-X406 story owns this reconciliation finding.
+
+
+## Accepted local provider-prefix checkpoint
+
+Root accepts the actual5551f541 source integration and reconciled done-table checkpoint after mandatory policy3 exits0 with256 tests and2 skipped on2026-11-29 at13:56:22 UTC. The earlier policy runs retain their exact applicability. Source and final rider debt remain as recorded above. The plan stays approved and delivery ledgers remain untouched. F392 may now receive its separate diagnostic data and protocol assessment, with no full design or runtime approval implied. Retain work/f-x406-codex through final sprint review.
