@@ -553,3 +553,11 @@ INT test-gate adoption, 2026-11-29: Q1324 requires the active opaque-reference a
 
 
 INT test-gate adoption, 2026-11-29: Q1328 adds a genuine relationship-free equivalent header/footer leaf discriminator for the existing late-map fresh-owner contract. Actual Source6 M05 survived all32 rows because the equal-header fixture has its own relationship and is already copied by the old phase. Preserve that actual survivor and the original U rows. Added coverage must prove real leaf eligibility, distinct old users, required final map, fresh final owner/repoint and exact saved/reopened graphs. No new product behavior or Source authority is selected.
+
+
+INT test-gate adoption, 2026-11-29: Q1332 adds the old-bookmark versus mandatory-main-relationship first-cause discriminator. Existing old/new-note competitors remain unchanged. Preserve actual Source6 M07 all32 survivor and use the same exact old identity-guard relocation only after a fresh fixed baseline and independent test review. No product or Source policy changes.
+
+
+## Q-S961-INT-1343, F-X378 comments observation strict lint
+
+Actual Source8 formatting passes, then changed-crate strict lint stops101 on eight collapsible_if diagnostics in the new test-only comments work observations at document.rs:19099,19108,56596,56610,56619,56628,56637,56646. Root adopts the equivalent let-chain form at these eight closures only. Preserve counter conditions, increments, actual call sites, runtime fixture expectations and production bytes. Preserve the failed Source8 epoch. Independent affected review and fresh strict checks precede Native qualification. The existing S96.1 F-X378 story owns this finding.

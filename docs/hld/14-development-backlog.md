@@ -17055,3 +17055,80 @@ Actual Source6 M05 builds and catalogues successfully, all32 rows pass, and exac
 ## Q-S961-INT-1329, F-X387 first-error and strict fallback coverage
 
 Independent seven-control source preflight D1 identifies absent deciding rows for reached malformed property/namespace causes and strict legacy segment comparison when occurrence or geometry proof is unavailable. Existing cases instead exercise earlier source mismatch, an unreachable later malformed attribute and structural closing mismatch. Root adopts tests-only completion of the approved first-error body through real captured objects, actual old callable causes and independently unequal legacy segments. Preserve the seven-function set, old affca8 tail and actual-site observer semantics. Do not count constructor/setup refusal as the reached property reader, swallow an owning error, fabricate Source authority or accept unequal segments after missing proof. This is unexecuted test-contract coverage, not an observed shipping defect. The existing S96.1 F-X387 story owns the finding. Independent affected review precedes the first new-control compile/runtime grant.
+
+
+## Q-S961-INT-1330, F-X405 held-input MODEL capacity
+
+Independent full combined contract pass1 D1 finds that accounting proposal4 uses normalization allowance and standalone normalization_work_budget while the explicitly normative F352 Q504 MODEL contract forbids that credit and selects actual held raw/context storage once per genuine owner/storage slot. Root adopts retention of the selected held-input MODEL envelope and exact independent-root acquisition/coverage/finalization. Reconcile the account mechanism and all callers without deriving new capacity from normalization or emitted XML. This is a draft contract contradiction, not an observed product failure. Preserve the independently assessed None and raw-map remedies, every A1-A12/LOCAL and Body storage obligation. The existing S96.1 F-X405 story owns the finding and remains draft.
+
+## Q-S961-INT-1331, F-X405 Body refusal channel and old Result priority
+
+Independent full combined contract pass1 D2 finds that reusing NormalizedOutputWork.refused changes the old resource checker's inputs, contrary to the normative separate Body poison/refusal owner and old escaping Result priority. Immediate propagation before optional fallback also conflicts with the selected accepting-root or mutation/publication boundary. Root adopts the separate selected channel with exact old-result, optional fallback, poison/finalization and retry controls. Do not mark a new Body refusal as an old Field resource refusal or swallow an old escaping error. Preserve short-borrow lifetimes and actual transformed-map receipt mechanics while reconciling the sole draft. The existing S96.1 F-X405 story owns the finding and remains draft.
+
+## Q-S961-INT-1332, F-X378 old-prefix order sensitivity coverage
+
+Actual Source6 M07 returns all32 passing rows after moving the original identity guard later. This is a real survivor, not first-error sensitivity credit. Existing old-bookmark versus new missing-note competition retains its cause because later new roster processing also validates the original Body owner. Root adopts an additional genuine old-prefix competition with both an invalid bookmark and a missing mandatory main relationship, preserving isolated owning baseline causes and the original new-note competitors. The current first guard precedes mandatory relationship lookup, while the exact original M07 moves it after that lookup. Require the literal old bookmark cause and full refusal state preservation. Keep all32 and the original operator unchanged, preserve the Source6 survivor, independently review the added case and qualify fixed success before rerunning this invalidated sensitivity on the new source. No new product policy or stronger mutation is selected. The existing S96.1 F-X378 story owns this test-gate finding.
+
+
+## Q-S961-INT-1333, F-X387 ordinary opaque comparison postcondition
+
+Actual controls2 BODY2 exits101 at comparison.rs:33398 after its direct opaque guard negatives pass. Ordinary default comparison with modeled bold-to-italic and opaque original-to-changed fails the required original-biased policy at the final edited-story postcondition. Existing-flag diagnostic on the same authenticated fcc artifact confirms candidate/current modeled italic and original x:note, while expected edited guard retains changed x:note. Root adopts bounded source-aware expected-policy reconciliation using the actual selected original/edited property owners. Keep direct raw guards strict and preserve modeled-right plus opaque-original publication and prior-original rejection. No diagnostic-string authority, blanket residual erasure or arbitrary expected Err is permitted. Preserve actual failed runtime and diagnostic epochs. Normal mechanism closure and independent affected review precede source remediation if owner/caller representation changes are material.
+
+## Q-S961-INT-1334, F-X387 cached control metadata guard
+
+Actual controls2 BODY3 exits101 at comparison.rs:33523 because independently captured c0/c1 control metadata changes yield equal qualified guards despite the approved domain/boundary discriminator. Both guards have display Some, so this is not missing-proof fallback. Root adopts preservation of actual admitted container metadata at semantic boundaries while keeping structural role/ordinal paths as domains. Names, tags, IDs or text must not become source/domain identity heuristics. Do not ignore actual SDT property metadata or reject legal namespace-only spelling changes by whole-byte equality. Preserve the original direct negative, actual cache/opaque/source controls and failed epoch. No new Source or public API is selected.
+
+## Q-S961-INT-1335, F-X387 first-error baseline input
+
+Actual controls2 BODY6 exits101 at comparison.rs:33900 before the new Q1329 assertions. PAGE-to-DATE leaves the old modeled_paragraph_run_spans geometry valid and returns Ok([76..300]), so it cannot be a claimed owning old error. Root adopts an independently discriminating literal that actually reaches the old correlation refusal, retaining a valid setup and later property/namespace competitor. Freeze the real old callable Result before comparing new snapshot behavior. Keep the Q1329 reached-property and strict-fallback controls unchanged unless a later actual observation independently invalidates them. No constructor refusal, arbitrary Err or changed expected product behavior earns credit.
+
+## Q-S961-INT-1336, F-X387 work observation cardinality
+
+Actual controls2 BODY7 exits101 at comparison.rs:34258 with control_censuses2 versus expected1, already in the zero-Field fixture. Existing-flag diagnostics confirm one empty paragraph. The current guard path captures SourceSnapshots at guard_source_body_at:10912 and again at project_source_body:11351. Root adopts a truthful producer/owner acquisition census for the actual existing two operations and all subsequent copy/namespace/read observations. Keep counters at their actual sites and preserve separate existing source obligations. Do not delete an old snapshot or replace expected values with the last observed number to force a pass. Derive zero/one/many and nested expectations from the actual independent call/owner graph, including both existing captures and cumulative copied bytes. Preserve the failed count and diagnostic epoch.
+
+
+## Q-S961-INT-1337, F-X404 moved-earlier geometry
+
+Independent remaining-source4 preflight D1 finds that approved A5 moved-earlier input is missing. New contextual/related fixtures and preserved original/A10 keep physical moveFrom before moveTo, and mirrored Reject does not change that geometry. Root adopts one bounded independently expected destination-before-source positive in the existing A5 body, with both Accept and Reject, actual owning shells, counts, neighbors, lifecycle and applicable source/publication predicates. Preserve all original Source3 prefix, the other eight new bodies and every old expectation. This is unexecuted test-contract coverage, not an observed product failure. Independent affected review precedes the first remaining-body compiler/runtime grant. The existing S96.1 F-X404 story owns the finding.
+
+
+## Q-S961-INT-1338, F-X378 leaf test comments-extension type path
+
+Actual Source7 formatting passes, then strict changed-crate lint stops101 on E0433 at document.rs:63585. The new leaf test names CT_CommentsEx in comments, while the existing concrete type is in comments_extended. Root adopts only that module qualification correction, preserving the actual parser/type, fixture, reply-parent assertions, production and all other tests. Preserve the failed Source7 epoch and unvisited native bodies. Run affected strict checks and fresh actual Native qualification on the corrected source before any semantic or provider credit. The existing S96.1 F-X378 story owns this source finding.
+
+
+## Q-S961-INT-1339, F-X405 ordered cached projection and unit refresh
+
+Independent full contract pass2 closes prior MODEL capacity and separate-channel contradictions but finds an omitted actual ordered parser route. nested_cached_projection remains explicitly on None, while refresh_cached_field_projection mutates both caches through it before Native field normalization, and direct cached-view overrides also reach it. Root adopts complete standalone fallback/refusal coverage and a concrete inherited same-parent mutation seam under the normative F352 cached-view/unit-refresh policy. The stored-only effective-segment proof remains valid only for its narrower caller. Close actual cross-crate callers, input acquisition, ownership/lifetimes, old Result priority and pre-mutation finalization without new Source credit or a guessed parent. Preserve proposal5's selected capacity/channel and Q1325/Q1326 remedies. Any necessary public bridge or signature change is material and must be explicitly reconciled before approval. F-X405 remains draft.
+
+## Q-S961-INT-1340, F-X387 omitted paired run receipt publisher
+
+Independent bounded new-mechanism contract pass1 D1 identifies paired_run_replacement as an actual original-biased property publisher omitted from the proposed receipt creator map. Root adopts complete publisher coverage through the same genuine selected input-owner receipt, retaining original-owned payload and unchanged error/work order. No source-owned expected-policy view may depend on a diagnostic string or a missing default receipt. Preserve failed runtime evidence and the source-only proposal. The existing S96.1 F-X387 story owns the mechanism finding.
+
+## Q-S961-INT-1341, F-X387 receipt fragment fan-in
+
+Independent bounded new-mechanism contract pass1 D2 identifies legal Word/Character projection of multiple original physical owners onto distinct fragments of one edited run as a false receipt conflict. Root adopts explicit actual fragment intervals, complete producer/consumer correspondence and nonoverlapping coverage for that existing granular publication. Do not replace actual owner proof with tag, text or clone address, combine overlapping owners, or discard receipt use on a failed lookup. Preserve real current/prior properties, opaque payload and ordinary unsupported cases. The existing S96.1 F-X387 story owns the mechanism finding.
+
+## Q-S961-INT-1342, F-X387 original control entry facts
+
+Independent bounded new-mechanism contract pass1 D3 identifies new sdt/sdtContent entry-attribute guard facts without original-owned receipt payload, while ControlProperties covers only sdtPr/sdtEndPr. Root adopts a concrete complete original-owned container payload and actual selected publication coverage, with exact namespace meanings, local shadows and structural domains. Do not authorize entry metadata from an unrelated property record or clear the new facts to force equality. Preserve compatible alias positives and strict direct/rejection guards. The existing S96.1 F-X387 story owns the mechanism finding.
+
+
+## Q-S961-INT-1343, F-X378 comments observation strict lint
+
+Actual Source8 formatting passes, then changed-crate strict lint stops101 on eight collapsible_if diagnostics in the new test-only comments work observations at document.rs:19099,19108,56596,56610,56619,56628,56637,56646. Root adopts the equivalent let-chain form at these eight closures only. Preserve counter conditions, increments, actual call sites, runtime fixture expectations and production bytes. Preserve the failed Source8 epoch. Independent affected review and fresh strict checks precede Native qualification. The existing S96.1 F-X378 story owns this finding.
+
+
+## Q-S961-INT-1344, F-X404 declined move grammar legacy outcomes
+
+Actual Source5 remaining BODY2 stops101 at revision.rs:9206 after the missing-source-start Accept and Reject cases pass. The missing-source-end fixture declines the new paired proof but the existing renderer returns Ok with count4, contradicting the new blanket unwrap_err oracle. Root adopts a per-input, per-resolution legacy decision oracle derived from the unchanged renderer geometry, with independent literal output/count for admitted old behavior and exact owning errors for old refusal. Preserve proof-declined checks, endpoint/opaque preservation and every later grammar case. Do not change production merely to force the new uniform refusal assumption. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1345, F-X404 special note direct renderer baseline
+
+Actual Source5 remaining BODY3 reaches revision.rs:9741 after positive main/block/table/control/note/textbox owners and different-owner refusals pass, then the synthetic special separator-note direct resolver returns the old paragraph adjacency error where the new test expected unchanged success. Root adopts an independently derived special-note exclusion discriminator at the actual intended public/direct boundary. Preserve special-note exclusion from new paired ownership and the existing direct renderer decision. Do not promote special notes to normal owners or replace a real owning error with a fabricated zero-count success. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1346, F-X404 whole donor relationship hash setup
+
+Actual Source5 remaining BODY8 and BODY9 stop101 at revision.rs:10456 and10805 on get_part(name).unwrap in the three-member private hash setup. OpcPackage ingestion stores relationship XML in its relationship representation and deliberately excludes .rels from its parts map at oxml-opc/src/package.rs:758. Root adopts exact raw donor ZIP member hash qualification for all three already authorized private XML inputs, followed by unchanged typed relationship/reference checks. Keep the frozen whole donor hash, size, all three expected hashes and Native composition expectations. No additional donor member inspection or new oracle is authorized by this correction. Native Accept/Reject frontiers remain unvisited. The existing S96.1 F-X404 story owns this finding.

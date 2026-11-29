@@ -455,3 +455,9 @@ Q460 now has concrete proposed context/merger/opening signatures and lifetimes, 
 
 
 INT draft disposition, 2026-11-29: bounded recursive-publication contract pass1 reports D1/Q1325, an absent observable selector between parsed/mutated and separately assigned Body None values, and D2/Q1326, missing concrete active-account/map/receipt operands at the raw publication boundary. Root adopts both recommendations for normal design remediation. Supporting complete image76717f13 is not approved or applied. The sole plan remains draft with all original acceptance and dependency obligations.
+
+
+INT draft disposition, 2026-11-29: full independent combined contract pass1 finds Q1330 MODEL held-input capacity and Q1331 separate Body refusal/old Result priority contradictions. Root selects retention of both explicitly normative Q504 policies, with concrete acquisition, account/channel and caller reconciliation before approval. No replacement output-derived capacity or old-checker input changes are authorized. Q1325 uniform None and Q1326 actual map/receipt closure remain supported. Full image9196e630 is not approved or applied. All original contracts, LOCAL and final riders remain.
+
+
+INT draft disposition, 2026-11-29: full independent contract pass2 closes prior Q1330/Q1331 proposed policy conflicts and identifies Q1339, the actual ordered cached projection/unit-refresh creator and inherited-parent seam. Retain selected held MODEL capacity and separate Body channel. Extend the concrete caller/acquisition/fallback/mutation-finalizer closure before approval, including actual Native crossing and direct ordered override views. Proposed image4bf6d8cc remains unapproved and unapplied. All prior None/map remedies, A1-A12/LOCAL and final riders remain.

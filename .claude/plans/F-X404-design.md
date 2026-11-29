@@ -234,3 +234,21 @@ Root verified that current revision.rs has root-level cfg(test) test functions a
 ## Q1322 and Q1323 amendment disposition
 
 Root adopted the corrected scalar qualification record, no-endpoint early return and complete E/R/D/L/B/H resource contract on 2026-11-29 after independent affected contract pass3 reported zero defects, smells and nitpicks. Prior pass1/pass2 findings and supporting proposal wording retain their historical attribution. Actual source corrections, all fixed-body outcomes, real allocation/namespace/raw-byte counters and A10 vectors remain unperformed until separately qualified. No Source allowance, error-order exception or final rider is waived. Sourcebe8 and all original tests remain unchanged by this plan adoption.
+
+
+INT test-gate adoption, 2026-11-29: Q1337 completes the already approved moved-earlier A5 discriminator using actual destination-before-source physical geometry and independent Accept/Reject output. Mirrored resolution over the moved-later fixture is insufficient. Preserve Source3 core and old8+A10, the other new acceptance controls and all original requirements. No product policy, Source authority or error changes are selected.
+
+
+## Q-S961-INT-1344, F-X404 declined move grammar legacy outcomes
+
+Actual Source5 remaining BODY2 stops101 at revision.rs:9206 after the missing-source-start Accept and Reject cases pass. The missing-source-end fixture declines the new paired proof but the existing renderer returns Ok with count4, contradicting the new blanket unwrap_err oracle. Root adopts a per-input, per-resolution legacy decision oracle derived from the unchanged renderer geometry, with independent literal output/count for admitted old behavior and exact owning errors for old refusal. Preserve proof-declined checks, endpoint/opaque preservation and every later grammar case. Do not change production merely to force the new uniform refusal assumption. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1345, F-X404 special note direct renderer baseline
+
+Actual Source5 remaining BODY3 reaches revision.rs:9741 after positive main/block/table/control/note/textbox owners and different-owner refusals pass, then the synthetic special separator-note direct resolver returns the old paragraph adjacency error where the new test expected unchanged success. Root adopts an independently derived special-note exclusion discriminator at the actual intended public/direct boundary. Preserve special-note exclusion from new paired ownership and the existing direct renderer decision. Do not promote special notes to normal owners or replace a real owning error with a fabricated zero-count success. The existing S96.1 F-X404 story owns this finding.
+
+
+## Q-S961-INT-1346, F-X404 whole donor relationship hash setup
+
+Actual Source5 remaining BODY8 and BODY9 stop101 at revision.rs:10456 and10805 on get_part(name).unwrap in the three-member private hash setup. OpcPackage ingestion stores relationship XML in its relationship representation and deliberately excludes .rels from its parts map at oxml-opc/src/package.rs:758. Root adopts exact raw donor ZIP member hash qualification for all three already authorized private XML inputs, followed by unchanged typed relationship/reference checks. Keep the frozen whole donor hash, size, all three expected hashes and Native composition expectations. No additional donor member inspection or new oracle is authorized by this correction. Native Accept/Reject frontiers remain unvisited. The existing S96.1 F-X404 story owns this finding.

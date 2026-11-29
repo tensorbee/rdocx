@@ -598,3 +598,9 @@ This selects the concrete representation needed by the already approved semantic
 
 
 INT test-gate adoption, 2026-11-29: Q1329 completes the already required reached property/namespace cause and strict legacy comparison rows in the seven new controls. Independent source preflight1 identifies the missing discriminators. Use genuine captured operands and owning old callable causes, missing occurrence and unsupported geometry with unequal legacy segments. Preserve source/model/property/state and every old/new acceptance predicate. No product contract, Source authority or error waiver changes.
+
+
+INT runtime disposition, 2026-11-29: Q1333 ordinary original-biased opaque expected-policy and Q1334 actual cached-control metadata guard findings require bounded normal remediation with strict source ownership. Q1335 corrects an invalid old-error fixture and Q1336 corrects the acquisition census for both existing snapshot producers. Retain all actual controls2 results, three new passing bodies and old drawing control, all unvisited tails and original b98 public support evidence. No opaque/domain erasure, Source credit, old snapshot removal or acceptance relaxation is authorized. Independent mechanism/source assessment and affected fresh qualification remain required.
+
+
+INT mechanism disposition, 2026-11-29: bounded Q1333-Q1336 proposal review identifies Q1340 missing paired-run publisher, Q1341 legal granular receipt fan-in and Q1342 missing original-owned control entry facts. Root adopts complete concrete closure of these three points before mechanism approval or product remediation. Preserve source-only proposal49819dd4 and actual fcc failed/passing outcomes. Q1335 old-source geometry correction and Q1336 independent G/P accounting direction have no additional finding in that pass. No source, input or acceptance weakening is selected.
