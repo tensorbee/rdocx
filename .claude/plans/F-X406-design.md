@@ -251,3 +251,8 @@ No unresolved product choice is delegated to the absent user. Root has adopted t
 ## Root complete contract adoption
 
 Root approves this complete consumer contract after independent full pass1 babfbcee18fb2ad22b0c375ac99c90e22290baeed6486d9e37baa1349e5284e8 records zero defects, smells and nitpicks and independently checks the actual registration delta. Historical candidate/DRAFT statements describe preparation and are superseded by this adoption only at design level. Q1365 registers F406 M/regression with formal F404/F391 prerequisites and no F392 dependency. The registration policy passed256 tests with2 skipped. Both provider contracts are approved, while actual completed LOCAL checkpoints and integrated ancestor checks remain mandatory before claim. No test, source, provider or final acceptance credit is inferred. Every implementation, actual ignored-donor LOCAL, review, HLD and final obligation remains.
+
+
+## Q-S961-INT-1367, Regenerate the registered backlog summary
+
+Root finds the generated backlog summary still reports761 features and627 done after the F378 provider checkpoint and F406 registration. The actual unique generated-table rows are762, with628 done,53 in-progress,77 pending-equivalent and4 archived. Root adopts mechanical regeneration of the existing summary from its actual milestone row blocks, retaining archived rows in totals and the established omission from active status sums. No feature row, owner, plan behavior or acceptance status changes in this repair. Future claim and completion actions must regenerate this same block from current rows. The existing S96.1 F-X406 registration owns this metadata finding.

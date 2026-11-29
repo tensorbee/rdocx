@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 430 | 345 | 54 | 27 |
-| **Total** | 761 | 627 | 54 | 76 |
+| X, Cross-cutting | 431 | 346 | 53 | 28 |
+| **Total** | 762 | 628 | 53 | 77 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
