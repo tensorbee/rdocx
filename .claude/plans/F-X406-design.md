@@ -547,3 +547,8 @@ The genuine donor LOCAL and controlled implementation evidence passed on the act
 F404 source68431352 and F391 source095db14f are actual ancestors of claimed Base109fa850, and both shared provider rows are done. Root verified these ancestor checks again before preparation. Local implementation is ready for the normal sprint-final-acceptance handoff and batch integration. Formal provider completion still requires recording the actual integrated source and the normal prefix checkpoint. No F392 diagnostic is granted here.
 
 Keep this plan approved. Every named requirement in Hash harness and final acceptance remains pending at the final integrated union, including both Word families and F391/F392 original donor/producer debt, SDK, installed consumers/typing/CLI/WASM/package, immutable49 hashes and deterministic rendering, Source/composition/resource riders, F286 final campaigns, SemVer, F321 and the single hosted CI gate. Do not append delivery ledgers or claim final acceptance at this local checkpoint.
+
+
+## Q-S961-INT-1412, F-X406 handoff gate fields need exact terminal statuses
+
+The first uncommitted prepare handoff is refused because Test gate and Final checks contain their status words before additional prose rather than the validator's exact terminal status. Root preserves that rejected draft and adopts formatting each named field with its required final comma-pass or comma-pending suffix. Preserve the actual named evidence, source Head and final debt. Revalidate before committing or consuming the handoff. No product source, implementation gate, formal status or phase changes. The existing S96.1 F-X406 story owns this preparation metadata finding.

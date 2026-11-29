@@ -8271,3 +8271,8 @@ The existing S test first checks an imported K REF at document.rs.after:66320, b
 ## Q-S961-INT-1411, F-X406 partial-note test must remove its single-element loop
 
 Actual scoped all-features Clippy fails with clippy::single_element_loop at comparison.rs:65057 for for accept in [note == 1]. Formatting passes and all product source remains unchanged. Root adopts replacing only that redundant loop with the same lexical block and a local accept = note == 1 binding. Preserve all four existing partial-note cases, labels, selections, literal Results, graphs and lifecycle assertions. Add no lint suppression or new test. Complete the active independent working review before remediation, then rerun affected formatting, strict Clippy and actual work-body qualification. Prior136 and five-mutation/restored64 evidence retain exact source applicability. The existing S96.1 F-X406 story owns this scoped gate finding.
+
+
+## Q-S961-INT-1412, F-X406 handoff gate fields need exact terminal statuses
+
+The first uncommitted prepare handoff is refused because Test gate and Final checks contain their status words before additional prose rather than the validator's exact terminal status. Root preserves that rejected draft and adopts formatting each named field with its required final comma-pass or comma-pending suffix. Preserve the actual named evidence, source Head and final debt. Revalidate before committing or consuming the handoff. No product source, implementation gate, formal status or phase changes. The existing S96.1 F-X406 story owns this preparation metadata finding.
