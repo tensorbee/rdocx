@@ -308,6 +308,14 @@ pub(crate) enum RunPropertyState {
 #[cfg(test)]
 #[derive(Debug, Default)]
 struct ParagraphMoveWork {
+    f406_calls: usize,
+    f406_extract_calls: usize,
+    f406_pair_candidates: usize,
+    f406_extended_shape_attempts: usize,
+    f406_pair_metadata_peak_bytes: usize,
+    f406_extract_nodes: usize,
+    f406_revision_copies: usize,
+    f406_metadata_bytes: usize,
     precheck: usize,
     inventory: usize,
     child_edges: usize,
@@ -343,7 +351,45 @@ thread_local! {
     static F404_MOVE_WORK: std::cell::RefCell<Option<ParagraphMoveWork>> = const { std::cell::RefCell::new(None) };
 }
 
-struct ParagraphMove {
+// Passive crate-local access to the existing test observer. No release API.
+#[cfg(test)]
+pub(crate) fn f406_begin_pair_work() {
+    F404_MOVE_WORK.with(|work| {
+        assert!(
+            work.borrow().is_none(),
+            "F406 observer must not replace an active observer"
+        );
+        *work.borrow_mut() = Some(ParagraphMoveWork::default());
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn f406_take_pair_work() -> Option<[usize; 6]> {
+    F404_MOVE_WORK.with(|work| {
+        work.borrow_mut().take().map(|work| {
+            eprintln!(
+                "F406_EXTRACTION calls={} nodes={} revisions={} metadata_bytes={} pair_candidates={} extended_shape_attempts={} pair_metadata_peak_bytes={}",
+                work.f406_extract_calls,
+                work.f406_extract_nodes,
+                work.f406_revision_copies,
+                work.f406_metadata_bytes,
+                work.f406_pair_candidates,
+                work.f406_extended_shape_attempts,
+                work.f406_pair_metadata_peak_bytes
+            );
+            [
+                work.f406_calls,
+                work.precheck,
+                work.side_nodes,
+                work.f406_pair_candidates,
+                work.f406_extended_shape_attempts,
+                work.f406_pair_metadata_peak_bytes,
+            ]
+        })
+    })
+}
+
+pub(crate) struct ParagraphMove {
     removed: usize,
     retained: usize,
     ranges: [usize; 4],
@@ -1690,11 +1736,17 @@ fn snapshot_field_transition_from(
 impl<'a> XmlTree<'a> {
     /// Qualify only complete, selected single-paragraph move pairs in this tree.
     /// Unknown metadata declines the new route without adding an earlier error.
-    fn qualified_paragraph_moves(
+    pub(crate) fn qualified_paragraph_moves(
         &self,
         resolution: Resolution,
         scope: &RevisionScope<'_>,
     ) -> Vec<ParagraphMove> {
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.f406_calls += 1;
+            }
+        });
         let is_endpoint = |element: &XmlElement| {
             element.word
                 && matches!(
@@ -2451,10 +2503,147 @@ impl<'a> XmlTree<'a> {
         Ok(None)
     }
 
+    /// Return actual direction and paragraph only for this direct qualified
+    /// reference/run/move-wrapper chain. It creates no pair or source authority.
+    pub(crate) fn paired_note_reference_paragraph(
+        &self,
+        element: Range<usize>,
+    ) -> Option<(bool, usize)> {
+        let reference = self.elements.iter().position(|node| {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.f406_extract_nodes += 1;
+                }
+            });
+            node.word
+                && node.local == "footnoteReference"
+                && node.start == element.start
+                && node.end == element.end
+        })?;
+        let run = self.elements[reference].parent?;
+        let run_node = &self.elements[run];
+        if !run_node.word || !run_node.modeled || run_node.local != "r" {
+            return None;
+        }
+        let wrapper = run_node.parent?;
+        let wrapper_node = &self.elements[wrapper];
+        if !wrapper_node.word || !wrapper_node.modeled {
+            return None;
+        }
+        let addition = match (
+            wrapper_node.local.as_str(),
+            wrapper_node.revision.as_ref()?.kind,
+        ) {
+            ("moveFrom", RevisionKind::MoveFrom) => false,
+            ("moveTo", RevisionKind::MoveTo) => true,
+            _ => return None,
+        };
+        let paragraph = wrapper_node.parent?;
+        if !self.elements[paragraph].word || self.elements[paragraph].local != "p" {
+            return None;
+        }
+        Some((addition, paragraph))
+    }
+
+    /// Bind a single current reference to the complete qualified pair in this tree.
+    /// Pair inventories are obtained by the caller from this same immutable tree.
+    pub(crate) fn paired_ordinary_note_reference_revisions(
+        &self,
+        element: Range<usize>,
+        addition: bool,
+        pairs: &[ParagraphMove],
+    ) -> Option<OrdinaryNoteRevisions> {
+        #[cfg(test)]
+        F404_MOVE_WORK.with(|work| {
+            if let Some(work) = work.borrow_mut().as_mut() {
+                work.f406_extract_calls += 1;
+            }
+        });
+        let (actual_addition, paragraph) = self.paired_note_reference_paragraph(element)?;
+        if actual_addition != addition {
+            return None;
+        }
+        let mut matching = pairs.iter().filter(|pair| {
+            #[cfg(test)]
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.f406_pair_candidates += 1;
+                }
+            });
+            (if addition {
+                pair.retained
+            } else {
+                pair.removed
+            }) == paragraph
+        });
+        let pair = matching.next()?;
+        if matching.next().is_some() {
+            return None;
+        }
+        let mut paragraphs = [pair.removed, pair.retained];
+        paragraphs.sort_unstable();
+        let mut revisions = Vec::new();
+        #[cfg(test)]
+        let mut f406_owned_capacity = 0usize;
+        for paragraph in paragraphs {
+            let end = self.elements[paragraph].end;
+            let mut at = paragraph;
+            while at < self.elements.len() && self.elements[at].start < end {
+                #[cfg(test)]
+                F404_MOVE_WORK.with(|work| {
+                    if let Some(work) = work.borrow_mut().as_mut() {
+                        work.f406_extract_nodes += 1;
+                    }
+                });
+                let node = &self.elements[at];
+                if let Some(metadata) = &node.revision {
+                    if !self.semantic_element(at) {
+                        return None;
+                    }
+                    #[cfg(test)]
+                    F404_MOVE_WORK.with(|work| {
+                        if let Some(work) = work.borrow_mut().as_mut() {
+                            work.f406_revision_copies += 1;
+                            work.f406_metadata_bytes += metadata.author.len()
+                                + metadata.timestamp.as_ref().map_or(0, String::len);
+                        }
+                    });
+                    revisions.push((node.start..node.end, metadata.clone()));
+                    #[cfg(test)]
+                    if let Some((_, copied)) = revisions.last() {
+                        f406_owned_capacity += copied.author.capacity()
+                            + copied.timestamp.as_ref().map_or(0, String::capacity);
+                        let bytes = revisions.capacity()
+                            * std::mem::size_of::<(Range<usize>, RevisionMetadata)>()
+                            + f406_owned_capacity;
+                        F404_MOVE_WORK.with(|work| {
+                            if let Some(work) = work.borrow_mut().as_mut() {
+                                work.f406_pair_metadata_peak_bytes =
+                                    work.f406_pair_metadata_peak_bytes.max(bytes);
+                            }
+                        });
+                    }
+                }
+                at += 1;
+            }
+        }
+        (revisions.len() == pair.revision_count).then_some(revisions)
+    }
+
     pub(crate) fn ordinary_note_shape(
         &self,
         owner: Range<usize>,
+        paired_paragraph_metadata: bool,
     ) -> Result<Option<OrdinaryNoteShape>> {
+        #[cfg(test)]
+        if paired_paragraph_metadata {
+            F404_MOVE_WORK.with(|work| {
+                if let Some(work) = work.borrow_mut().as_mut() {
+                    work.f406_extended_shape_attempts += 1;
+                }
+            });
+        }
         const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
         const W16DU: &str = "http://schemas.microsoft.com/office/word/2023/wordml/word16du";
         let Some(root) = self.elements.iter().position(|node| {
@@ -2532,7 +2721,10 @@ impl<'a> XmlTree<'a> {
                                     && matches!(
                                         key.as_str(),
                                         "rsidR" | "rsidRDefault" | "rsidRPr"
-                                    ))
+                                    )
+                                    || (ns == WORD_NS
+                                        && paired_paragraph_metadata
+                                        && matches!(key.as_str(), "rsidDel" | "rsidP")))
                                     || (ns == W14 && matches!(key.as_str(), "paraId" | "textId")))
                         }) {
                             return Ok(None);

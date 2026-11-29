@@ -5801,7 +5801,7 @@ pub(crate) fn ordinary_footnote_owners(
                 .ok_or_else(|| Error::Other("ordinary reference part is missing".into()))?;
             reference_trees.insert(
                 reference.part.clone(),
-                crate::revision::XmlTree::parse(bytes)?,
+                (crate::revision::XmlTree::parse(bytes)?, None),
             );
         }
     }
@@ -5810,44 +5810,130 @@ pub(crate) fn ordinary_footnote_owners(
         if marked.contains(&id) {
             continue;
         }
-        let Some(shape) = tree.ordinary_note_shape(owner.span.clone())? else {
-            continue;
-        };
-        let references = sites
-            .iter()
-            .filter(|site| site.id == id)
-            .cloned()
-            .collect::<Vec<_>>();
-        let actual = census.get(&id).map(Vec::as_slice).unwrap_or_default();
-        if references.len() > 1
-            || actual.len() != references.len()
-            || actual.iter().any(|(part, range)| {
-                !references
+        let strict_shape = tree.ordinary_note_shape(owner.span.clone(), false)?;
+        let (shape, references, reference_revisions) = match strict_shape {
+            Some(shape) => {
+                let references = sites
                     .iter()
-                    .any(|site| site.part == *part && site.element == *range)
-            })
-        {
-            continue;
-        }
-        let mut reference_revisions = Vec::new();
-        let mut admitted = true;
-        for reference in &references {
-            let reference_tree = &reference_trees[&reference.part];
-            let Some(revisions) = reference_tree
-                .ordinary_note_reference_revisions(reference.element.clone(), shape.addition)?
-            else {
-                admitted = false;
-                break;
-            };
-            reference_revisions.extend(
-                revisions
-                    .into_iter()
-                    .map(|(range, metadata)| (reference.part.clone(), range, metadata)),
-            );
-        }
-        if !admitted {
-            continue;
-        }
+                    .filter(|site| site.id == id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                let actual = census.get(&id).map(Vec::as_slice).unwrap_or_default();
+                if references.len() > 1
+                    || actual.len() != references.len()
+                    || actual.iter().any(|(part, range)| {
+                        !references
+                            .iter()
+                            .any(|site| site.part == *part && site.element == *range)
+                    })
+                {
+                    continue;
+                }
+                let mut reference_revisions = Vec::new();
+                let mut admitted = true;
+                for reference in &references {
+                    let (reference_tree, pairs) = reference_trees
+                        .get_mut(&reference.part)
+                        .expect("reference tree retained from the actual admitted site");
+                    let ordinary = reference_tree.ordinary_note_reference_revisions(
+                        reference.element.clone(),
+                        shape.addition,
+                    )?;
+                    let revisions = match ordinary {
+                        Some(revisions) => Some(revisions),
+                        None if !shape.revisions.is_empty()
+                            && shape
+                                .revisions
+                                .iter()
+                                .all(|(_, metadata)| scope.matches(metadata)) =>
+                        {
+                            let pairs = pairs.get_or_insert_with(|| {
+                                reference_tree.qualified_paragraph_moves(
+                                    crate::revision::Resolution::Accept,
+                                    scope,
+                                )
+                            });
+                            reference_tree.paired_ordinary_note_reference_revisions(
+                                reference.element.clone(),
+                                shape.addition,
+                                pairs,
+                            )
+                        }
+                        None => None,
+                    };
+                    let Some(revisions) = revisions else {
+                        admitted = false;
+                        break;
+                    };
+                    reference_revisions.extend(
+                        revisions
+                            .into_iter()
+                            .map(|(range, metadata)| (reference.part.clone(), range, metadata)),
+                    );
+                }
+                if !admitted {
+                    continue;
+                }
+                (shape, references, reference_revisions)
+            }
+            None => {
+                // Borrow the one actual site until proof succeeds. Unknown
+                // ordinary/zero-reference owners do not acquire movement.
+                let mut matching = sites.iter().filter(|site| site.id == id);
+                let Some(reference) = matching.next() else {
+                    continue;
+                };
+                if matching.next().is_some() {
+                    continue;
+                }
+                let actual = census.get(&id).map(Vec::as_slice).unwrap_or_default();
+                if actual.len() != 1
+                    || actual[0].0 != reference.part
+                    || actual[0].1 != reference.element
+                {
+                    continue;
+                }
+                let (reference_tree, pairs) = reference_trees
+                    .get_mut(&reference.part)
+                    .expect("reference tree retained from the actual admitted site");
+                let Some((addition, _)) =
+                    reference_tree.paired_note_reference_paragraph(reference.element.clone())
+                else {
+                    continue;
+                };
+                let pairs = pairs.get_or_insert_with(|| {
+                    reference_tree
+                        .qualified_paragraph_moves(crate::revision::Resolution::Accept, scope)
+                });
+                let Some(revisions) = reference_tree.paired_ordinary_note_reference_revisions(
+                    reference.element.clone(),
+                    addition,
+                    pairs,
+                ) else {
+                    continue;
+                };
+                // The real pair is proved BEFORE the extended note parse.
+                // Its owned occurrence vector is reused once, including all
+                // metadata allocated before a later grammar/selection decline.
+                let Some(shape) = tree.ordinary_note_shape(owner.span.clone(), true)? else {
+                    continue;
+                };
+                if shape.addition != addition
+                    || shape.revisions.is_empty()
+                    || !shape
+                        .revisions
+                        .iter()
+                        .all(|(_, metadata)| scope.matches(metadata))
+                {
+                    continue;
+                }
+                let mut reference_revisions = Vec::with_capacity(revisions.len());
+                for (range, metadata) in revisions {
+                    reference_revisions.push((reference.part.clone(), range, metadata));
+                }
+                (shape, vec![reference.clone()], reference_revisions)
+            }
+        };
         let mut proof = OrdinaryFootnoteOwner {
             part: part.name.clone(),
             id,
@@ -32293,7 +32379,7 @@ mod tests {
                     .unwrap()
                     .span
                     .clone();
-                let shape = tree.ordinary_note_shape(span)?;
+                let shape = tree.ordinary_note_shape(span, false)?;
                 let wanted = matches!(
                     case,
                     "N" | "M"
@@ -32630,7 +32716,7 @@ mod tests {
         let owner = notes.normal()[&id].span.clone();
         let mut tree = crate::revision::XmlTree::parse(notes.xml.as_bytes()).unwrap();
         tree.qualify_note_revisions().unwrap();
-        assert!(tree.ordinary_note_shape(owner).unwrap().is_some());
+        assert!(tree.ordinary_note_shape(owner, false).unwrap().is_some());
         assert!(
             ordinary_footnote_owners(&document, &marked, &scope)
                 .unwrap()
@@ -62061,6 +62147,3182 @@ mod tests {
         assert_eq!(attempted, 5);
         assert_eq!(completed, 5);
         assert!(failures.is_empty());
+    }
+
+    // F406 controlled imports use ordinary public package admission. They are
+    // constructed policy inputs, not Word outputs or contributor documents.
+    fn f406_pair_input(
+        pairs: usize,
+        owners: usize,
+        wrappers: usize,
+    ) -> crate::Result<crate::Document> {
+        use super::*;
+        let mut document = Document::new();
+        document.add_paragraph("F406 seed");
+        for expected in 1..=2 * pairs * owners {
+            assert_eq!(
+                document.add_footnote("F406 seed note"),
+                (expected + 1) as i32
+            );
+        }
+        let part = FootnotePart::of(&document)?.unwrap().name;
+        let mut body = String::from("<w:p><w:r><w:t>F406 amber</w:t></w:r></w:p>");
+        let mut notes = format!(
+            "<w:footnotes xmlns:w=\"{W_NS}\" xmlns:x=\"urn:f406:opaque\"><!--F406 root sentinel--><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+        );
+        for pair in 0..pairs {
+            for destination in [false, true] {
+                if destination {
+                    body.push_str("<w:p><w:r><w:t>F406 cobalt</w:t></w:r></w:p>");
+                }
+                let base = 1000 * pair + if destination { 20 } else { 10 };
+                let range = 2000 + 2 * pair + usize::from(destination);
+                let direction = if destination { "moveTo" } else { "moveFrom" };
+                let scalar = if destination { "t" } else { "delText" };
+                body.push_str(&format!("<w:p><w:pPr><w:rPr><w:{direction} w:id=\"{base}\" w:author=\"F406 selected\" w:date=\"2026-11-29T00:00:00Z\"/></w:rPr></w:pPr><w:{direction}RangeStart w:id=\"{range}\" w:name=\"F406Pair{pair}\"/>"));
+                for wrapper in 0..wrappers {
+                    let revision = base + 1 + wrapper;
+                    body.push_str(&format!("<w:{direction} w:id=\"{revision}\" w:author=\"F406 selected\" w:date=\"2026-11-29T00:00:00Z\"><w:r><w:{scalar}>F406 pair {pair} arm {wrapper}</w:{scalar}></w:r>"));
+                    if wrapper == 0 {
+                        for owner in 0..owners {
+                            let id = 2 * (pair * owners + owner) + if destination { 2 } else { 1 };
+                            body.push_str(&format!(
+                                "<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>"
+                            ));
+                            let mark =
+                                1000 * pair + 30 + 10 * (2 * owner + usize::from(destination));
+                            let content = mark + 1;
+                            let tag = if destination { "ins" } else { "del" };
+                            notes.push_str(&format!("<w:footnote w:id=\"{id}\"><w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/><w:rPr><w:{tag} w:id=\"{mark}\" w:author=\"F406 selected\" w:date=\"2026-11-29T00:00:00Z\"/></w:rPr></w:pPr><w:{tag} w:id=\"{content}\" w:author=\"F406 selected\" w:date=\"2026-11-29T00:00:00Z\"><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:{scalar}>F406 note {id}</w:{scalar}></w:r></w:{tag}></w:p></w:footnote>"));
+                        }
+                    }
+                    body.push_str(&format!("</w:{direction}>"));
+                }
+                // End markers are actual body siblings. A declined pair cannot
+                // silently acquire a merge partner through the old mark route.
+                body.push_str(&format!("</w:p><w:{direction}RangeEnd w:id=\"{range}\"/>"));
+            }
+        }
+        body.push_str("<w:p><w:r><w:t>F406 jade</w:t></w:r></w:p>");
+        notes.push_str("</w:footnotes>");
+        let name = document.doc_part_name.clone();
+        let main = replace_body_inner(document.package.get_part(&name).unwrap(), &body)?;
+        crate::document::set_story_source_xml(&mut document, &name, main.into_bytes())?;
+        crate::document::set_story_source_xml(&mut document, &part, notes.into_bytes())?;
+        reopen_staged(document)
+    }
+
+    fn f406_hash(bytes: &[u8]) -> String {
+        use sha2::Digest;
+        sha2::Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    // This reads qualified physical source. It does not call an ownership
+    // planner or borrow expected values from a publication under test.
+    fn f406_physical_graph(document: &crate::Document) -> crate::Result<serde_json::Value> {
+        use super::*;
+        let source =
+            std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                .map_err(|_| Error::Other("F406 main UTF8".into()))?;
+        let tree = crate::revision::XmlTree::parse(source.as_bytes())?;
+        let body = tree
+            .elements
+            .iter()
+            .position(|e| e.word && e.local == "body")
+            .unwrap();
+        let paragraphs = tree.elements[body]
+            .children
+            .iter()
+            .copied()
+            .filter(|&i| tree.elements[i].word && tree.elements[i].local == "p")
+            .collect::<Vec<_>>();
+        let mut texts = Vec::new();
+        let mut references = Vec::new();
+        for (paragraph, &index) in paragraphs.iter().enumerate() {
+            let owner = &tree.elements[index];
+            let mut text = String::new();
+            for (at, node) in tree.elements.iter().enumerate() {
+                if !node.word || node.start < owner.start || node.end > owner.end {
+                    continue;
+                }
+                if matches!(node.local.as_str(), "t" | "delText") && !node.empty {
+                    let raw = &source[node.open_end..node.close_start];
+                    text.push_str(
+                        &quick_xml::escape::unescape(raw)
+                            .map_err(|_| Error::Other("F406 text decode".into()))?,
+                    );
+                }
+                if node.local == "footnoteReference" {
+                    let id = tree
+                        .word_attribute(at, "id")?
+                        .unwrap()
+                        .parse::<i32>()
+                        .map_err(|_| Error::Other("F406 reference id".into()))?;
+                    let run = node.parent.unwrap();
+                    let only = tree.elements[run].word
+                        && tree.elements[run].local == "r"
+                        && tree.elements[run]
+                            .children
+                            .iter()
+                            .filter(|&&i| tree.elements[i].local != "rPr")
+                            .count()
+                            == 1;
+                    references.push(serde_json::json!({"id":id,"paragraph":paragraph,"offset":text.chars().count(),"reference_only_run":only}));
+                }
+            }
+            texts.push(text);
+        }
+        let mut definitions = Vec::new();
+        let mut specials = Vec::new();
+        let mut physical_revisions = tree
+            .elements
+            .iter()
+            .filter(|e| e.revision.is_some())
+            .count();
+        let ranges = tree
+            .elements
+            .iter()
+            .filter(|e| {
+                e.word
+                    && matches!(
+                        e.local.as_str(),
+                        "moveFromRangeStart"
+                            | "moveFromRangeEnd"
+                            | "moveToRangeStart"
+                            | "moveToRangeEnd"
+                    )
+            })
+            .count();
+        if let Some(notes) = FootnotePart::of(document)? {
+            let nt = crate::revision::XmlTree::parse(notes.xml.as_bytes())?;
+            physical_revisions += nt.elements.iter().filter(|e| e.revision.is_some()).count();
+            for (at, owner) in nt
+                .elements
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.word && e.local == "footnote")
+            {
+                let id = nt
+                    .word_attribute(at, "id")?
+                    .unwrap()
+                    .parse::<i32>()
+                    .map_err(|_| Error::Other("F406 definition id".into()))?;
+                let kind = nt
+                    .word_attribute(at, "type")?
+                    .unwrap_or_else(|| "normal".into());
+                let mut text = String::new();
+                let mut markers = 0;
+                for node in &nt.elements {
+                    if !node.word || node.start < owner.start || node.end > owner.end {
+                        continue;
+                    }
+                    if matches!(node.local.as_str(), "t" | "delText") && !node.empty {
+                        text.push_str(
+                            &quick_xml::escape::unescape(
+                                &notes.xml[node.open_end..node.close_start],
+                            )
+                            .map_err(|_| Error::Other("F406 note text decode".into()))?,
+                        );
+                    }
+                    markers += usize::from(node.local == "footnoteRef");
+                }
+                if kind == "normal" {
+                    definitions.push(serde_json::json!([id, text, markers]));
+                } else {
+                    specials.push(serde_json::json!([
+                        id,
+                        kind,
+                        f406_hash(&notes.xml.as_bytes()[owner.start..owner.end])
+                    ]));
+                }
+            }
+        }
+        definitions.sort_by_key(|v| v[0].as_i64());
+        specials.sort_by_key(|v| v[0].as_i64());
+        let relationships = document
+            .package
+            .get_part_rels(&document.doc_part_name)
+            .unwrap()
+            .items
+            .iter()
+            .filter(|rel| rel.rel_type == rel_types::FOOTNOTES)
+            .map(|rel| {
+                serde_json::json!([
+                    rel.id,
+                    rel.target,
+                    rel.target_mode,
+                    OpcPackage::resolve_rel_target(&document.doc_part_name, &rel.target)
+                ])
+            })
+            .collect::<Vec<_>>();
+        Ok(
+            serde_json::json!({"paragraphs":texts,"references":references,"definitions":definitions,"specials":specials,"relationships":relationships,"physical_revisions":physical_revisions,"ranges":ranges}),
+        )
+    }
+
+    fn f406_case<F>(failures: &mut Vec<String>, label: &str, private: bool, run: F)
+    where
+        F: FnOnce(&mut &'static str) -> crate::Result<()>,
+    {
+        let mut stage = "setup";
+        eprintln!("F406_CASE_BEGIN {label}");
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut stage)));
+        let failed = match result {
+            Ok(Ok(())) => false,
+            Ok(Err(error)) => {
+                if private {
+                    eprintln!(
+                        "F406_CASE_ERROR {label} stage={stage} cause_hash={}",
+                        f406_hash(error.to_string().as_bytes())
+                    );
+                } else {
+                    eprintln!("F406_CASE_ERROR {label} stage={stage} cause={error}");
+                }
+                true
+            }
+            Err(_) => true,
+        };
+        eprintln!("F406_CASE_END {label} stage={stage} pass={}", !failed);
+        let _ = crate::revision::f406_take_pair_work();
+        if failed {
+            failures.push(label.to_owned());
+        }
+    }
+
+    fn f406_controlled_destination(
+        document: &crate::Document,
+        accept: bool,
+        pairs: usize,
+        owners: usize,
+        wrappers: usize,
+    ) -> crate::Result<()> {
+        use super::*;
+        let graph = f406_physical_graph(document)?;
+        let mut ids = Vec::new();
+        let mut paragraphs = vec![String::from("F406 amber")];
+        let mut refs = Vec::new();
+        for pair in 0..pairs {
+            if accept {
+                paragraphs.push("F406 cobalt".into());
+            }
+            let index = paragraphs.len();
+            let mut text = String::new();
+            for wrapper in 0..wrappers {
+                text.push_str(&format!("F406 pair {pair} arm {wrapper}"));
+            }
+            paragraphs.push(text);
+            for owner in 0..owners {
+                let id = 2 * (pair * owners + owner) + if accept { 2 } else { 1 };
+                ids.push(serde_json::json!([id, format!("F406 note {id}"), 1]));
+                refs.push(serde_json::json!({"id":id,"paragraph":index,"offset":17,"reference_only_run":true}));
+            }
+            if !accept {
+                paragraphs.push("F406 cobalt".into());
+            }
+        }
+        paragraphs.push("F406 jade".into());
+        assert_eq!(
+            graph["paragraphs"],
+            serde_json::json!(paragraphs),
+            "independent retained paragraph order/text"
+        );
+        assert_eq!(
+            graph["references"],
+            serde_json::json!(refs),
+            "independent owner/placement graph"
+        );
+        assert_eq!(
+            graph["definitions"],
+            serde_json::json!(ids),
+            "independent exact retained normal owners"
+        );
+        assert_eq!(graph["physical_revisions"], 0);
+        assert_eq!(graph["ranges"], 0);
+        assert!(document.story_revisions()?.is_empty());
+        let notes = FootnotePart::of(document)?.unwrap();
+        for owner in notes.normal().keys() {
+            let facts = f391_retained_owner_text_and_styles(&notes, *owner)?.unwrap();
+            assert!(facts.2 && facts.3 && facts.1 == 1);
+        }
+        Ok(())
+    }
+
+    fn f406_rewrite_input(
+        document: &mut crate::Document,
+        part: &str,
+        from: &str,
+        to: &str,
+    ) -> crate::Result<()> {
+        let source = std::str::from_utf8(document.package.get_part(part).unwrap()).unwrap();
+        assert!(
+            source.contains(from),
+            "controlled edit has a real source occurrence"
+        );
+        let updated = source.replace(from, to);
+        crate::document::set_story_source_xml(document, part, updated.into_bytes())?;
+        *document = super::reopen_staged(document.clone_for_staging())?;
+        Ok(())
+    }
+
+    fn f406_atomic_snapshot(
+        document: &crate::Document,
+    ) -> (Vec<(String, Vec<u8>)>, String, String) {
+        let mut parts = document
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.clone(), bytes.as_ref().clone()))
+            .collect::<Vec<_>>();
+        parts.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut source_arcs = document
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.clone(), std::sync::Arc::as_ptr(bytes) as usize))
+            .collect::<Vec<_>>();
+        source_arcs.sort_by(|a, b| a.0.cmp(&b.0));
+        let paragraph_views = document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>();
+        let note_paragraph_views = document
+            .footnotes
+            .footnotes
+            .iter()
+            .map(|note| {
+                (
+                    note.id,
+                    note.paragraphs.iter().map(|p| p.text()).collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>();
+        (
+            parts,
+            format!("{:?}", document.document),
+            format!(
+                "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+                document.package,
+                document.styles,
+                document.numbering,
+                document.footnotes,
+                document.footnotes(),
+                paragraph_views,
+                note_paragraph_views,
+                source_arcs,
+                std::sync::Arc::as_ptr(&document.footnotes) as usize,
+                (
+                    std::sync::Arc::as_ptr(&document.styles) as usize,
+                    document
+                        .numbering
+                        .as_ref()
+                        .map(|value| std::sync::Arc::as_ptr(value) as usize)
+                ),
+            ),
+        )
+    }
+
+    #[test]
+    #[ignore = "private frozen Word fixture, mandatory LOCAL --ignored"]
+    fn f406_word_donor_complete_destinations() {
+        use super::*;
+        let config_path =
+            std::env::var_os("F406_CONFIG_PATH").expect("mandatory private F406 config path");
+        let config_bytes = std::fs::read(config_path).expect("F406 config reads");
+        let config_hash =
+            std::env::var("F406_CONFIG_SHA256").expect("mandatory frozen config hash");
+        assert!(
+            f406_hash(&config_bytes) == config_hash,
+            "exact scheduled private config"
+        );
+        let config: serde_json::Value =
+            serde_json::from_slice(&config_bytes).expect("F406 config JSON");
+        let read = |name: &str| {
+            std::fs::read(config["env"][name].as_str().expect("F406 configured path"))
+                .expect("F406 frozen file reads")
+        };
+        let pristine = read("F406_WORD_DONOR_PATH");
+        assert!(
+            f406_hash(&pristine)
+                == "7c2b7cae40687725d1c933b90843767cd2531bccced2530f523b062d71547642",
+            "exact frozen donor"
+        );
+        let expected_bytes = read("F406_EXPECTED_PATH");
+        assert!(
+            f406_hash(&expected_bytes) == config["env"]["F406_EXPECTED_SHA256"].as_str().unwrap(),
+            "independent expected graph hash"
+        );
+        let expected: serde_json::Value =
+            serde_json::from_slice(&expected_bytes).expect("F406 expected JSON");
+        let input_package = OpcPackage::from_reader(std::io::Cursor::new(&pristine))
+            .expect("F406 original OPC admission");
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&pristine))
+            .expect("F406 raw three-member archive opens");
+        for (member, hash) in [
+            (
+                "word/document.xml",
+                "a44054dc97012374f05b56db9c8fd0b7494ffb7894c5db4013118b8960a067f6",
+            ),
+            (
+                "word/footnotes.xml",
+                "e23f8ce7fd26043bd7ccdf192b37d6c7e183098c88523e699e20d7b1f8baaee2",
+            ),
+            (
+                "word/_rels/document.xml.rels",
+                "f1f89d1e0d4e24431e822b7d1a9626378327df2d90703623830f8cb79fc77e44",
+            ),
+        ] {
+            let mut raw = Vec::new();
+            std::io::Read::read_to_end(
+                &mut archive.by_name(member).expect("authorized raw member"),
+                &mut raw,
+            )
+            .expect("authorized raw member reads");
+            assert!(f406_hash(&raw) == hash, "actual raw member hash");
+        }
+        let original = Document::from_bytes(&pristine)
+            .unwrap_or_else(|_| panic!("F406 donor public admission failed"));
+        let initial_receiver = f406_atomic_snapshot(&original);
+        let public_membership = |document: &Document| -> Result<serde_json::Value> {
+            let mut rows = document
+                .story_revisions()?
+                .iter()
+                .map(|revision| {
+                    serde_json::json!([
+                        revision.story().part_name(),
+                        format!("{:?}", revision.story().kind()),
+                        revision.story().owner_index(),
+                        format!("{:?}", revision.kind()),
+                        revision.id()
+                    ])
+                })
+                .collect::<Vec<_>>();
+            rows.sort_by_key(serde_json::Value::to_string);
+            Ok(serde_json::json!(rows))
+        };
+        // Normal owner ordinals exclude the two special definitions. They are
+        // distinct public story identities, not inferred from note text.
+        let mut expected_membership = vec![
+            serde_json::json!(["/word/document.xml", "Body", 0, "MoveFrom", 0]),
+            serde_json::json!(["/word/document.xml", "Body", 0, "MoveFrom", 2]),
+            serde_json::json!(["/word/document.xml", "Body", 0, "MoveTo", 5]),
+            serde_json::json!(["/word/document.xml", "Body", 0, "MoveTo", 7]),
+            serde_json::json!(["/word/footnotes.xml", "Footnote", 0, "Deletion", 3]),
+            serde_json::json!(["/word/footnotes.xml", "Footnote", 0, "Deletion", 4]),
+            serde_json::json!(["/word/footnotes.xml", "Footnote", 1, "Insertion", 8]),
+            serde_json::json!(["/word/footnotes.xml", "Footnote", 1, "Insertion", 9]),
+        ];
+        expected_membership.sort_by_key(serde_json::Value::to_string);
+        let expected_membership = serde_json::json!(expected_membership);
+        assert!(
+            public_membership(&original).is_ok_and(|actual| actual == expected_membership),
+            "exact public story/kind/id membership before either action"
+        );
+        let expected_public_paragraphs = (0..5)
+            .map(|index| {
+                if index == 1 {
+                    String::new()
+                } else {
+                    expected["pending_physical"]["paragraphs_including_deleted"][index]
+                        .as_str()
+                        .unwrap()
+                        .to_owned()
+                }
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            original
+                .paragraphs()
+                .iter()
+                .map(|p| p.text())
+                .collect::<Vec<_>>()
+                == expected_public_paragraphs,
+            "pending main public accepted view excludes MoveFrom and retains the literal MoveTo payload"
+        );
+        assert!(
+            f406_atomic_snapshot(&original) == initial_receiver,
+            "standalone public read/list/getters preserve receiver models, source Arcs and views"
+        );
+        assert!(
+            original.footnotes() == vec![(1, String::new()), (2, String::new())],
+            "pending getter excludes both tracked payloads"
+        );
+        let graph = f406_physical_graph(&original)
+            .unwrap_or_else(|_| panic!("F406 private physical graph failed"));
+        assert!(
+            graph["physical_revisions"] == 8 && graph["ranges"] == 4,
+            "physical eight/four"
+        );
+        assert!(
+            graph["paragraphs"] == expected["pending_physical"]["paragraphs_including_deleted"],
+            "fixed pending paragraphs"
+        );
+        for (actual, want) in graph["references"].as_array().unwrap().iter().zip(
+            expected["pending_physical"]["references"]
+                .as_array()
+                .unwrap(),
+        ) {
+            for key in ["id", "paragraph", "offset", "reference_only_run"] {
+                assert!(actual[key] == want[key], "pending physical reference fact");
+            }
+        }
+        assert!(
+            graph["references"].as_array().unwrap().len() == 2,
+            "two pending references"
+        );
+        let expected_pending_definitions = expected["pending_physical"]["definitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|definition| definition["type"] == "normal")
+            .map(|definition| {
+                serde_json::json!([
+                    definition["id"],
+                    definition["full_physical_text"],
+                    definition["qualified_footnoteRef_count"]
+                ])
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            graph["definitions"] == serde_json::json!(expected_pending_definitions),
+            "private full physical pending definitions remain distinct from empty public getter"
+        );
+        let expected_specials = expected["pending_physical"]["exact_special_owner_bytes"]
+            .as_array()
+            .unwrap();
+        for (actual, fixed) in graph["specials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(expected_specials)
+        {
+            assert!(
+                actual[0] == fixed["id"] && actual[2] == fixed["sha256"],
+                "independent pending special owner bytes"
+            );
+        }
+        assert!(
+            graph["specials"].as_array().unwrap().len() == 2,
+            "exact pending specials"
+        );
+        let mut pending_for_save = Document::from_bytes(&pristine)
+            .unwrap_or_else(|_| panic!("independent pending-save public read failed"));
+        let pending_held = pending_for_save.clone_for_staging();
+        let pending_held_before = f406_atomic_snapshot(&pending_held);
+        let pending_saved = pending_for_save
+            .to_bytes()
+            .unwrap_or_else(|_| panic!("pending public save failed"));
+        let pending_reopened = Document::from_bytes(&pending_saved)
+            .unwrap_or_else(|_| panic!("pending saved bytes public reopen failed"));
+        let reopened_before_list = f406_atomic_snapshot(&pending_reopened);
+        assert!(
+            public_membership(&pending_reopened).is_ok_and(|actual| actual == expected_membership),
+            "pending save/reopen retains all eight public story/kind/id occurrences"
+        );
+        assert!(
+            pending_reopened.footnotes() == vec![(1, String::new()), (2, String::new())],
+            "pending reopened public note getters remain independently empty"
+        );
+        assert!(
+            pending_reopened
+                .paragraphs()
+                .iter()
+                .map(|p| p.text())
+                .collect::<Vec<_>>()
+                == expected_public_paragraphs,
+            "pending reopened public paragraph projection"
+        );
+        assert!(
+            f406_physical_graph(&pending_reopened).is_ok_and(|actual| actual == graph),
+            "pending save/reopen keeps complete physical graph and full tracked note text"
+        );
+        assert!(
+            f406_atomic_snapshot(&pending_reopened) == reopened_before_list
+                && f406_atomic_snapshot(&pending_held) == pending_held_before
+                && f406_atomic_snapshot(&original) == initial_receiver,
+            "pending listing and save preserve original/held receivers and current reopened input"
+        );
+        eprintln!("F406_PRIVATE_SETUP_PASS public_membership=8 pending_read_list_save_reopen=true");
+        let output_dir =
+            std::path::PathBuf::from(config["env"]["F406_OUTPUT_DIR"].as_str().unwrap());
+        assert!(
+            !output_dir.exists(),
+            "new unoccupied private output directory"
+        );
+        std::fs::create_dir_all(&output_dir).expect("F406 output directory");
+        let pending_main =
+            crate::revision::XmlTree::parse(input_package.get_part("/word/document.xml").unwrap())
+                .unwrap_or_else(|_| panic!("private main parse failed"));
+        let pending_note =
+            crate::revision::XmlTree::parse(input_package.get_part("/word/footnotes.xml").unwrap())
+                .unwrap_or_else(|_| panic!("private note parse failed"));
+        let mut main_ids = pending_main
+            .elements
+            .iter()
+            .filter_map(|e| e.revision.as_ref().map(|r| r.id))
+            .collect::<Vec<_>>();
+        main_ids.sort();
+        let mut note_ids = pending_note
+            .elements
+            .iter()
+            .filter_map(|e| e.revision.as_ref().map(|r| r.id))
+            .collect::<Vec<_>>();
+        note_ids.sort();
+        assert!(
+            main_ids == [0, 2, 5, 7] && note_ids == [3, 4, 8, 9],
+            "independent actual revision memberships"
+        );
+        for (id, direction) in [(1, "moveFrom"), (2, "moveTo")] {
+            let site = pending_main
+                .elements
+                .iter()
+                .enumerate()
+                .find(|(i, e)| {
+                    e.word
+                        && e.local == "footnoteReference"
+                        && pending_main
+                            .word_attribute(*i, "id")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            == Some(if id == 1 { "1" } else { "2" })
+                })
+                .expect("private real reference")
+                .1;
+            let run = site.parent.expect("private real run");
+            let owner = pending_main.elements[run]
+                .parent
+                .expect("private real directional owner");
+            assert!(
+                pending_main.elements[owner].word
+                    && pending_main.elements[owner].local == direction,
+                "qualified source/destination ancestry"
+            );
+        }
+        assert!(
+            graph["relationships"]
+                == serde_json::json!([["rId4", "footnotes.xml", null, "/word/footnotes.xml"]]),
+            "literal actual internal footnotes relationship"
+        );
+        for (name, hash, key) in [
+            (
+                "F406_WORD_ACCEPT_PATH",
+                "39a9888f9b919d148f086f3ff7eb6dae27162dfc519a9d4c9cb6a41cb15d49ab",
+                "word_accept_existing",
+            ),
+            (
+                "F406_WORD_REJECT_PATH",
+                "0661ec337a83272e666dc717ab0fcf46723d45b144b3b892029e7b29f94cc642",
+                "word_reject_existing",
+            ),
+        ] {
+            let bytes = read(name);
+            assert!(
+                f406_hash(&bytes) == hash,
+                "independently frozen Word endpoint hash"
+            );
+            let endpoint = Document::from_bytes(&bytes)
+                .unwrap_or_else(|_| panic!("private Word endpoint public admission failed"));
+            let endpoint_graph = f406_physical_graph(&endpoint)
+                .unwrap_or_else(|_| panic!("private Word endpoint physical graph failed"));
+            assert!(
+                endpoint_graph["paragraphs"] == expected[key]["paragraphs_including_deleted"],
+                "separate fixed Word paragraph endpoint"
+            );
+            assert!(
+                endpoint_graph["references"].as_array().unwrap().len() == 1
+                    && endpoint_graph["references"][0]["id"] == 1,
+                "Word endpoint ID1 is separate from Native2/1"
+            );
+        }
+        let mut independent_destinations = Vec::new();
+        for action in ["accept", "reject"] {
+            let mut package = input_package.clone();
+            for (key, part) in [
+                ("document.xml", "/word/document.xml"),
+                ("footnotes.xml", "/word/footnotes.xml"),
+            ] {
+                let item = &config["independent_comparators"][action]["literal_parts"][key];
+                let bytes = std::fs::read(item["path"].as_str().unwrap())
+                    .expect("fixed private literal reads");
+                assert!(
+                    f406_hash(&bytes) == item["sha256"].as_str().unwrap(),
+                    "fixed independent literal hash"
+                );
+                package.set_part(part, bytes);
+            }
+            let mut independent_bytes = std::io::Cursor::new(Vec::new());
+            package
+                .write_to_buffer(&mut independent_bytes)
+                .expect("independent literal OPC write");
+            let independent = Document::from_bytes(independent_bytes.get_ref())
+                .unwrap_or_else(|_| panic!("independent destination public admission"));
+            assert!(
+                independent.story_revisions().is_ok_and(|r| r.is_empty()),
+                "independent literal destination has no pending revisions"
+            );
+            independent_destinations.push(independent);
+        }
+        let check = |document: &Document, accept: bool| -> Result<()> {
+            let key = if accept {
+                "native_accept"
+            } else {
+                "native_reject"
+            };
+
+            let actual = f406_physical_graph(document)?;
+            assert!(
+                actual["paragraphs"] == expected[key]["paragraphs"],
+                "private exact destination paragraph order/text"
+            );
+            assert!(
+                actual["references"].as_array().unwrap().len() == 1,
+                "private one reference"
+            );
+            for field in ["id", "paragraph", "offset"] {
+                assert!(
+                    actual["references"][0][field] == expected[key]["references"][0][field],
+                    "private exact current identity/placement"
+                );
+            }
+            let wanted = expected[key]["normal_definitions"][0].as_array().unwrap();
+            assert!(
+                actual["definitions"].as_array().unwrap().len() == 1
+                    && actual["definitions"][0][0] == wanted[0]
+                    && actual["definitions"][0][1] == wanted[1]
+                    && actual["definitions"][0][2] == 1,
+                "private full physical note/marker"
+            );
+            assert!(
+                actual["specials"] == graph["specials"]
+                    && actual["relationships"] == graph["relationships"],
+                "private special and actual relationship custody"
+            );
+            assert!(
+                actual["ranges"] == 0
+                    && actual["physical_revisions"] == 0
+                    && document.story_revisions()?.is_empty(),
+                "private zero revisions/ranges"
+            );
+            let notes = FootnotePart::of(document)?.unwrap();
+            let styles =
+                f391_retained_owner_text_and_styles(&notes, wanted[0].as_i64().unwrap() as i32)?
+                    .unwrap();
+            assert!(
+                !styles.2 && !styles.3 && styles.1 == 1,
+                "private surviving note has actual absent styles and one marker"
+            );
+            assert!(
+                document.footnotes()
+                    == vec![(
+                        wanted[0].as_i64().unwrap() as i32,
+                        wanted[1].as_str().unwrap().to_owned()
+                    )],
+                "private surviving public full note text"
+            );
+            Ok(())
+        };
+        for (accept, independent) in [true, false].into_iter().zip(&independent_destinations) {
+            check(independent, accept).unwrap_or_else(|_| {
+                panic!("complete independent destination premise failed before either action")
+            });
+        }
+        eprintln!("F406_PRIVATE_COMPARANDS_PASS complete=2 before_actions=true");
+        let mut failures = Vec::new();
+        for (accept, independent) in [true, false].into_iter().zip(&independent_destinations) {
+            let action = if accept { "accept" } else { "reject" };
+            f406_case(&mut failures, action, true, |stage| {
+                *stage = "resolve";
+                let mut document = Document::from_bytes(&pristine)
+                    .map_err(|_| Error::Other("private pristine branch read".into()))?;
+                let held = document.clone_for_staging();
+                let before = f406_atomic_snapshot(&document);
+                let result = if accept {
+                    document.accept_all()
+                } else {
+                    document.reject_all()
+                };
+                if let Err(error) = result {
+                    assert!(
+                        f406_atomic_snapshot(&document) == before
+                            && f406_atomic_snapshot(&held) == before,
+                        "private failure is atomic"
+                    );
+                    return Err(error);
+                }
+                assert!(
+                    result.unwrap() == 8,
+                    "private actual eight resolution count"
+                );
+                *stage = "resolved-graph";
+                check(&document, accept)?;
+                assert!(
+                    f406_atomic_snapshot(&held) == before,
+                    "private held source unchanged"
+                );
+                let saved = document.to_bytes()?;
+                std::fs::write(output_dir.join(format!("{action}.docx")), &saved)
+                    .expect("private output write");
+                let mut reopened = Document::from_bytes(&saved)?;
+                *stage = "reopened-graph";
+                check(&reopened, accept)?;
+                assert!(
+                    if accept {
+                        reopened.accept_all()? == 0
+                    } else {
+                        reopened.reject_all()? == 0
+                    },
+                    "private actual repeat zero"
+                );
+                *stage = "second-comparison";
+                let diagnostics = reopened.compare_with_options(
+                    independent,
+                    "F406 oracle",
+                    "2026-11-29T00:00:00Z",
+                    &ComparisonOptions::default(),
+                )?;
+                assert!(
+                    diagnostics.is_empty(),
+                    "private second comparison diagnostics"
+                );
+                assert!(
+                    reopened.story_revisions()?.is_empty(),
+                    "private real second comparison zero"
+                );
+                let second = reopened.to_bytes()?;
+                check(&Document::from_bytes(&second)?, accept)?;
+                *stage = "complete";
+                Ok(())
+            });
+        }
+        eprintln!("F406_PRIVATE_LEDGER branches=2 failed={}", failures.len());
+        assert!(failures.is_empty(), "F406 private required branches failed");
+    }
+
+    #[test]
+    fn f406_complete_pair_note_selection() {
+        use super::*;
+        use crate::revision::{Resolution, RevisionScope};
+        let mut failures = Vec::new();
+        for accept in [true, false] {
+            for selector in [
+                "all",
+                "author",
+                "date",
+                "ids",
+                "repeated-id",
+                "diverse-ids",
+                "qualified-alias",
+                "signed-normal",
+            ] {
+                let label = format!("complete/{selector}/accept={accept}");
+                f406_case(&mut failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    if matches!(selector, "qualified-alias" | "signed-normal") {
+                        let main = document.doc_part_name.clone();
+                        let notes = FootnotePart::of(&document)?.unwrap().name;
+                        for (id, signed) in [(1, -7), (2, -8)] {
+                            let from = format!("<w:footnoteReference w:id=\"{id}\"/>");
+                            let reference = if selector == "signed-normal" {
+                                format!("<w:footnoteReference w:id=\"{signed}\"/>")
+                            } else {
+                                format!("<q:footnoteReference xmlns:q=\"{W_NS}\" q:id=\"{id}\"/>")
+                            };
+                            f406_rewrite_input(&mut document, &main, &from, &reference)?;
+                            let from = format!("<w:footnote w:id=\"{id}\">");
+                            let definition = if selector == "signed-normal" {
+                                format!("<w:footnote w:type=\"normal\" w:id=\"{signed}\">")
+                            } else {
+                                format!("<w:footnote xmlns:q=\"{W_NS}\" q:id=\"{id}\">")
+                            };
+                            f406_rewrite_input(&mut document, &notes, &from, &definition)?;
+                        }
+                        let mut revision_ids = document
+                            .story_revisions()?
+                            .iter()
+                            .map(|revision| revision.id())
+                            .collect::<Vec<_>>();
+                        revision_ids.sort();
+                        assert_eq!(
+                            revision_ids,
+                            vec![10, 11, 20, 21, 30, 31, 40, 41],
+                            "normal signed identities and aliases do not change revision IDs"
+                        );
+                        if selector == "qualified-alias" {
+                            let source = document.package.get_part(&main).unwrap();
+                            assert!(
+                                source
+                                    .windows(b"<q:footnoteReference".len())
+                                    .filter(|bytes| *bytes == b"<q:footnoteReference")
+                                    .count()
+                                    == 2,
+                                "actual admitted input retains both genuinely qualified alias references"
+                            );
+                        }
+                    }
+                    if selector == "repeated-id" || selector == "diverse-ids" {
+                        for part in [
+                            document.doc_part_name.clone(),
+                            FootnotePart::of(&document)?.unwrap().name,
+                        ] {
+                            let source =
+                                std::str::from_utf8(document.package.get_part(&part).unwrap())
+                                    .unwrap();
+                            let tree = crate::revision::XmlTree::parse(source.as_bytes())?;
+                            let mut edits = Vec::new();
+                            for (index, node) in tree
+                                .elements
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, node)| node.revision.is_some())
+                            {
+                                let id = tree.word_attribute(index, "id")?.unwrap();
+                                let opening = &source[node.start..node.open_end];
+                                let needle = format!("w:id=\"{id}\"");
+                                assert_eq!(opening.matches(&needle).count(), 1);
+                                let offset = opening.find(&needle).unwrap() + 6;
+                                if selector == "repeated-id" {
+                                    edits.push((
+                                        node.start + offset..node.start + offset + id.len(),
+                                        String::from("77"),
+                                    ));
+                                } else {
+                                    let position = opening.find("F406 selected").unwrap();
+                                    edits.push((
+                                        node.start + position..node.start + position + 13,
+                                        format!("F406 independent {id}"),
+                                    ));
+                                }
+                            }
+                            let mut updated = source.to_owned();
+                            for (range, value) in edits.into_iter().rev() {
+                                updated.replace_range(range, &value);
+                            }
+                            crate::document::set_story_source_xml(
+                                &mut document,
+                                &part,
+                                updated.into_bytes(),
+                            )?;
+                        }
+                        document = reopen_staged(document)?;
+                    }
+                    assert_eq!(
+                        document.story_revisions()?.len(),
+                        8,
+                        "real complete public admission"
+                    );
+                    assert_eq!(
+                        footnote_reference_sites(&document)?
+                            .iter()
+                            .map(|s| s.id)
+                            .collect::<Vec<_>>(),
+                        if selector == "signed-normal" {
+                            vec![-7, -8]
+                        } else {
+                            vec![1, 2]
+                        }
+                    );
+                    let check_destination = |document: &Document| -> Result<()> {
+                        if selector != "signed-normal" {
+                            return f406_controlled_destination(document, accept, 1, 1, 1);
+                        }
+                        let graph = f406_physical_graph(document)?;
+                        let (id, paragraph, text) = if accept {
+                            (-8, 2, "F406 note 2")
+                        } else {
+                            (-7, 1, "F406 note 1")
+                        };
+                        assert_eq!(graph["definitions"], serde_json::json!([[id, text, 1]]));
+                        assert_eq!(
+                            graph["references"],
+                            serde_json::json!([{"id":id,"paragraph":paragraph,"offset":17,"reference_only_run":true}])
+                        );
+                        assert_eq!(
+                            graph["paragraphs"],
+                            if accept {
+                                serde_json::json!([
+                                    "F406 amber",
+                                    "F406 cobalt",
+                                    "F406 pair 0 arm 0",
+                                    "F406 jade"
+                                ])
+                            } else {
+                                serde_json::json!([
+                                    "F406 amber",
+                                    "F406 pair 0 arm 0",
+                                    "F406 cobalt",
+                                    "F406 jade"
+                                ])
+                            }
+                        );
+                        assert!(
+                            graph["physical_revisions"] == 0
+                                && graph["ranges"] == 0
+                                && document.story_revisions()?.is_empty()
+                        );
+                        assert_eq!(document.footnotes(), vec![(id, text.to_owned())]);
+                        Ok(())
+                    };
+                    let held = document.clone_for_staging();
+                    let before = f406_atomic_snapshot(&document);
+                    *stage = "resolve";
+                    let count = match selector {
+                        "all" => {
+                            if accept {
+                                document.accept_all()?
+                            } else {
+                                document.reject_all()?
+                            }
+                        }
+                        "author" => {
+                            if accept {
+                                document.accept_revisions_by_author("F406 selected")?
+                            } else {
+                                document.reject_revisions_by_author("F406 selected")?
+                            }
+                        }
+                        "date" => {
+                            if accept {
+                                document.accept_revisions_in_date_range(
+                                    "2026-11-28T00:00:00Z",
+                                    "2026-11-30T00:00:00Z",
+                                )?
+                            } else {
+                                document.reject_revisions_in_date_range(
+                                    "2026-11-28T00:00:00Z",
+                                    "2026-11-30T00:00:00Z",
+                                )?
+                            }
+                        }
+                        "repeated-id" => {
+                            if accept {
+                                document.accept_revision_id(77)?
+                            } else {
+                                document.reject_revision_id(77)?
+                            }
+                        }
+                        _ => document.resolve_revisions_with_note_publication(
+                            if accept {
+                                Resolution::Accept
+                            } else {
+                                Resolution::Reject
+                            },
+                            RevisionScope::Ids(&HashSet::from([10, 11, 20, 21, 30, 31, 40, 41])),
+                            None,
+                        )?,
+                    };
+                    assert_eq!(count, 8, "all actual occurrences count, not distinct IDs");
+                    *stage = "destination";
+                    check_destination(&document)?;
+                    assert!(
+                        f406_atomic_snapshot(&held) == before,
+                        "held source before complete action"
+                    );
+                    let saved = document.to_bytes()?;
+                    let mut reopened = Document::from_bytes(&saved)?;
+                    check_destination(&reopened)?;
+                    assert_eq!(
+                        if accept {
+                            reopened.accept_all()?
+                        } else {
+                            reopened.reject_all()?
+                        },
+                        0
+                    );
+                    *stage = "complete";
+                    Ok(())
+                });
+            }
+            for partial in ["main-mark-only", "note-content-only"] {
+                let label = format!("partial/{partial}/accept={accept}");
+                f406_case(&mut failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    assert_eq!(document.story_revisions()?.len(), 8);
+                    let before = f406_atomic_snapshot(&document);
+                    let held = document.clone_for_staging();
+                    *stage = "old-partial-result";
+                    if partial == "main-mark-only" {
+                        let result = if accept {
+                            document.accept_revision_id(10)
+                        } else {
+                            document.reject_revision_id(20)
+                        };
+                        assert!(
+                            matches!(result,Err(Error::Other(ref message)) if message=="paragraph mark removal requires an adjacent paragraph"),
+                            "literal old incomplete pair result"
+                        );
+                        assert!(
+                            f406_atomic_snapshot(&document) == before
+                                && f406_atomic_snapshot(&held) == before
+                        );
+                    } else {
+                        let ids = HashSet::from([10, 11, 20, 21, 31, 41]);
+                        assert_eq!(
+                            document.resolve_revisions_with_note_publication(
+                                if accept {
+                                    Resolution::Accept
+                                } else {
+                                    Resolution::Reject
+                                },
+                                RevisionScope::Ids(&ids),
+                                None
+                            )?,
+                            6
+                        );
+                        let pending = document.story_revisions()?;
+                        assert_eq!(pending.len(), 2);
+                        let graph = f406_physical_graph(&document)?;
+                        assert_eq!(
+                            graph["definitions"].as_array().unwrap().len(),
+                            2,
+                            "incomplete notes retain both physical owners"
+                        );
+                        let note_xml = FootnotePart::of(&document)?.unwrap().xml;
+                        assert!(
+                            note_xml.contains("w:id=\"30\"") && note_xml.contains("w:id=\"40\""),
+                            "unselected actual note marks survive"
+                        );
+                    }
+                    *stage = "complete";
+                    Ok(())
+                });
+            }
+        }
+        eprintln!(
+            "F406_SELECTION_LEDGER attempted=20 failed={}",
+            failures.len()
+        );
+        assert!(failures.is_empty(), "F406 selection failures: {failures:?}");
+    }
+
+    #[test]
+    fn f406_multiple_pair_note_owners_and_wrappers() {
+        use super::*;
+        let mut failures = Vec::new();
+        // Literal physical counts: two notes in one pair, extra directional
+        // wrappers, and two independently named complete pairs respectively.
+        for (pairs, owners, wrappers, count) in [(1, 2, 1, 12), (1, 1, 2, 10), (2, 1, 1, 16)] {
+            for accept in [true, false] {
+                let label =
+                    format!("pairs={pairs}/owners={owners}/wrappers={wrappers}/accept={accept}");
+                f406_case(&mut failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(pairs, owners, wrappers)?;
+                    assert_eq!(
+                        document.story_revisions()?.len(),
+                        count,
+                        "actual metadata occurrences"
+                    );
+                    assert_eq!(
+                        footnote_reference_sites(&document)?.len(),
+                        2 * pairs * owners
+                    );
+                    let held = document.clone_for_staging();
+                    let before = f406_atomic_snapshot(&held);
+                    *stage = "resolve";
+                    assert_eq!(
+                        if accept {
+                            document.accept_all()?
+                        } else {
+                            document.reject_all()?
+                        },
+                        count
+                    );
+                    *stage = "destination";
+                    f406_controlled_destination(&document, accept, pairs, owners, wrappers)?;
+                    assert!(f406_atomic_snapshot(&held) == before);
+                    let saved = document.to_bytes()?;
+                    f406_controlled_destination(
+                        &Document::from_bytes(&saved)?,
+                        accept,
+                        pairs,
+                        owners,
+                        wrappers,
+                    )?;
+                    *stage = "complete";
+                    Ok(())
+                });
+            }
+        }
+        eprintln!("F406_MULTIPLE_LEDGER attempted=6 failed={}", failures.len());
+        assert!(
+            failures.is_empty(),
+            "F406 multiple-owner failures: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn f406_pair_note_unsafe_domains_keep_old_results() {
+        use super::*;
+        let mut failures = Vec::new();
+        for variant in [
+            "missing-from-end",
+            "duplicate-end",
+            "foreign-end",
+            "crossed-name",
+            "opaque-owner",
+            "plain-run",
+            "foreign-marker",
+            "header-extra",
+            "header-only",
+            "repeated-reference",
+            "opposite-note",
+            "special-note",
+        ] {
+            for accept in [true, false] {
+                let label = format!("{variant}/accept={accept}");
+                f406_case(&mut failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    let main = document.doc_part_name.clone();
+                    let notes = FootnotePart::of(&document)?.unwrap().name;
+                    match variant {
+                        "missing-from-end" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:moveFromRangeEnd w:id=\"2000\"/>",
+                            "",
+                        )?,
+                        "duplicate-end" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:moveFromRangeEnd w:id=\"2000\"/>",
+                            "<w:moveFromRangeEnd w:id=\"2000\"/><w:moveFromRangeEnd w:id=\"2000\"/>",
+                        )?,
+                        "foreign-end" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:moveFromRangeEnd w:id=\"2000\"/>",
+                            "<x:moveFromRangeEnd xmlns:x=\"urn:f406:foreign\" w:id=\"2000\"/>",
+                        )?,
+                        "crossed-name" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:moveToRangeStart w:id=\"2001\" w:name=\"F406Pair0\"/>",
+                            "<w:moveToRangeStart w:id=\"2001\" w:name=\"DifferentPair\"/>",
+                        )?,
+                        "opaque-owner" => f406_rewrite_input(
+                            &mut document,
+                            &notes,
+                            "<w:footnote w:id=\"1\">",
+                            "<w:footnote w:id=\"1\" x:keep=\"opaque\">",
+                        )?,
+                        "plain-run" => f406_rewrite_input(
+                            &mut document,
+                            &notes,
+                            "<w:del w:id=\"31\"",
+                            "<w:r><w:t>untracked retained note payload</w:t></w:r><w:del w:id=\"31\"",
+                        )?,
+                        "foreign-marker" => f406_rewrite_input(
+                            &mut document,
+                            &notes,
+                            "<w:footnoteRef/>",
+                            "<x:footnoteRef/>",
+                        )?,
+                        "repeated-reference" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:footnoteReference w:id=\"2\"/>",
+                            "<w:footnoteReference w:id=\"1\"/>",
+                        )?,
+                        "opposite-note" => {
+                            let source = String::from_utf8(
+                                document.package.get_part(&notes).unwrap().to_vec(),
+                            )
+                            .unwrap();
+                            let tree = crate::revision::XmlTree::parse(source.as_bytes())?;
+                            let at = tree
+                                .elements
+                                .iter()
+                                .enumerate()
+                                .find(|(i, e)| {
+                                    e.word
+                                        && e.local == "footnote"
+                                        && tree.word_attribute(*i, "id").unwrap().as_deref()
+                                            == Some("1")
+                                })
+                                .unwrap()
+                                .1;
+                            let replacement = source[at.start..at.end]
+                                .replace("delText", "t")
+                                .replace("w:del", "w:ins");
+                            let mut updated = source.clone();
+                            updated.replace_range(at.start..at.end, &replacement);
+                            crate::document::set_story_source_xml(
+                                &mut document,
+                                &notes,
+                                updated.into_bytes(),
+                            )?;
+                            document = reopen_staged(document)?;
+                        }
+                        "special-note" => {
+                            let source = document.package.get_part(&notes).unwrap().to_vec();
+                            let tree = crate::revision::XmlTree::parse(&source)?;
+                            let owner = tree
+                                .elements
+                                .iter()
+                                .enumerate()
+                                .find(|(index, node)| {
+                                    node.word
+                                        && node.local == "footnote"
+                                        && tree.word_attribute(*index, "id").unwrap().as_deref()
+                                            == Some("1")
+                                })
+                                .unwrap()
+                                .1;
+                            let range = owner.start..owner.end;
+                            let special = b"<w:footnote w:type=\"separator\" w:id=\"1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>";
+                            let mut updated = source.clone();
+                            updated.splice(range.clone(), special.iter().copied());
+                            assert_eq!(&updated[..range.start], &source[..range.start]);
+                            assert_eq!(
+                                &updated[range.start + special.len()..],
+                                &source[range.end..]
+                            );
+                            crate::document::set_story_source_xml(&mut document, &notes, updated)?;
+                            document = reopen_staged(document)?;
+                            assert_eq!(
+                                document.story_revisions()?.len(),
+                                6,
+                                "four main and two normal2 revisions remain after legal special replacement"
+                            );
+                            assert_eq!(
+                                FootnotePart::of(&document)?
+                                    .unwrap()
+                                    .normal()
+                                    .keys()
+                                    .copied()
+                                    .collect::<Vec<_>>(),
+                                vec![2]
+                            );
+                        }
+                        _ => {
+                            document.set_header("F406 unrelated header seed");
+                            let header = revision_story_parts(&document)?
+                                .into_iter()
+                                .find(|(kind, _)| *kind == StoryKind::Header)
+                                .unwrap()
+                                .1;
+                            let header_xml = format!(
+                                "<w:hdr xmlns:w=\"{W_NS}\"><w:p><w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p></w:hdr>"
+                            );
+                            crate::document::set_story_source_xml(
+                                &mut document,
+                                &header,
+                                header_xml.into_bytes(),
+                            )?;
+                            if variant == "header-only" {
+                                f406_rewrite_input(
+                                    &mut document,
+                                    &main,
+                                    "<w:r><w:footnoteReference w:id=\"1\"/></w:r>",
+                                    "",
+                                )?;
+                            } else {
+                                document = reopen_staged(document)?;
+                            }
+                        }
+                    }
+                    assert!(
+                        !document.story_revisions()?.is_empty(),
+                        "actual public import/list reached"
+                    );
+                    let before = f406_atomic_snapshot(&document);
+                    let held = document.clone_for_staging();
+                    let retained_partner = !accept
+                        && matches!(
+                            variant,
+                            "opaque-owner" | "plain-run" | "header-extra" | "header-only"
+                        );
+                    *stage = if variant == "special-note" {
+                        "early-reference-validation"
+                    } else if retained_partner {
+                        "per-owner-repaired-result"
+                    } else {
+                        "literal-old-result"
+                    };
+                    let actual = if accept {
+                        document.accept_all()
+                    } else {
+                        document.reject_all()
+                    };
+                    if variant == "special-note" {
+                        assert!(
+                            matches!(actual, Err(Error::Other(ref message)) if message == "footnote reference 1 targets a special owner"),
+                            "exact existing early special-owner refusal, not a renderer result"
+                        );
+                        assert!(
+                            f406_atomic_snapshot(&document) == before
+                                && f406_atomic_snapshot(&held) == before,
+                            "early special-owner refusal preserves all immediate input and held state"
+                        );
+                        *stage = "complete";
+                        return Ok(());
+                    }
+                    let healthy = retained_partner
+                        || (variant == "opposite-note" && accept)
+                        || (variant == "repeated-reference" && !accept);
+                    if healthy {
+                        assert_eq!(actual?, 8, "literal existing successful result");
+                        let graph = f406_physical_graph(&document)?;
+                        if variant == "repeated-reference" {
+                            assert_eq!(
+                                graph["definitions"],
+                                serde_json::json!([[1, "F406 note 1", 1]])
+                            );
+                            assert_eq!(graph["references"][0]["id"], 1);
+                        }
+                        if variant == "opposite-note" {
+                            assert_eq!(
+                                graph["definitions"],
+                                serde_json::json!([[1, "F406 note 1", 1], [2, "F406 note 2", 1]]),
+                                "opposite-direction old healthy notes retain exact independent payloads"
+                            );
+                        }
+                        if retained_partner {
+                            let note_text = if variant == "plain-run" {
+                                "untracked retained note payloadF406 note 1"
+                            } else {
+                                "F406 note 1"
+                            };
+                            assert_eq!(
+                                graph["definitions"],
+                                serde_json::json!([[1, note_text, 1]]),
+                                "only healthy insertion note2 removed, unsupported retained note1 exact"
+                            );
+                            let current_notes = FootnotePart::of(&document)?.unwrap();
+                            if variant == "opaque-owner" {
+                                assert!(current_notes.xml.contains("x:keep=\"opaque\""));
+                            }
+                            let all_sites = footnote_reference_sites(&document)?;
+                            assert!(all_sites.iter().all(|site| site.id == 1));
+                            assert_eq!(
+                                all_sites.len(),
+                                if variant == "header-extra" { 2 } else { 1 }
+                            );
+                            if matches!(variant, "header-extra" | "header-only") {
+                                let header = revision_story_parts(&document)?
+                                    .into_iter()
+                                    .find(|(kind, _)| *kind == StoryKind::Header)
+                                    .unwrap()
+                                    .1;
+                                let original_header =
+                                    before.0.iter().find(|(name, _)| *name == header).unwrap();
+                                assert_eq!(
+                                    document.package.get_part(&header).unwrap(),
+                                    original_header.1.as_slice(),
+                                    "unrelated retained header bytes remain independently unchanged"
+                                );
+                            }
+                        }
+                        let bytes = document.to_bytes()?;
+                        assert_eq!(
+                            f406_physical_graph(&Document::from_bytes(&bytes)?)?,
+                            f406_physical_graph(&document)?
+                        );
+                        let reopened = Document::from_bytes(&bytes)?;
+                        if retained_partner {
+                            let notes = FootnotePart::of(&reopened)?.unwrap();
+                            if variant == "opaque-owner" {
+                                assert!(notes.xml.contains("x:keep=\"opaque\""));
+                            }
+                            if matches!(variant, "header-extra" | "header-only") {
+                                let header = revision_story_parts(&reopened)?
+                                    .into_iter()
+                                    .find(|(kind, _)| *kind == StoryKind::Header)
+                                    .unwrap()
+                                    .1;
+                                assert_eq!(
+                                    reopened.package.get_part(&header).unwrap(),
+                                    before
+                                        .0
+                                        .iter()
+                                        .find(|(name, _)| *name == header)
+                                        .unwrap()
+                                        .1
+                                        .as_slice()
+                                );
+                            }
+                        }
+                    } else {
+                        let want =
+                            if matches!(variant, "duplicate-end" | "crossed-name" | "foreign-end")
+                                || (!accept && variant == "missing-from-end")
+                            {
+                                "paragraph mark removal requires an adjacent paragraph"
+                            } else {
+                                "cannot remove the final paragraph mark"
+                            };
+                        assert!(
+                            matches!(actual,Err(Error::Other(ref message)) if message==want),
+                            "literal old refusal for {label}: {actual:?}"
+                        );
+                        assert!(
+                            f406_atomic_snapshot(&document) == before
+                                && f406_atomic_snapshot(&held) == before,
+                            "immediate failed action fully atomic"
+                        );
+                    }
+                    *stage = "complete";
+                    Ok(())
+                });
+            }
+        }
+        for variant in [
+            "missing-source-name",
+            "numbering-shell",
+            "main-plain-run",
+            "different-cells",
+            "intervening-hyperlink",
+            "hidden-qualified-reference",
+            "removed-note-opaque",
+            "removed-note-plain",
+            "unreferenced-special",
+        ] {
+            for accept in [true, false] {
+                let label = format!("additional/{variant}/accept={accept}");
+                f406_case(&mut failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    let main = document.doc_part_name.clone();
+                    let notes = FootnotePart::of(&document)?.unwrap().name;
+                    let removed = if accept { 1 } else { 2 };
+                    let special=b"<w:footnote w:type=\"separator\" w:id=\"-2\"><w:p><w:r><w:separator/></w:r><x:keep x:val=\"F406 independent special\"/></w:p></w:footnote>";
+                    match variant {
+                        "missing-source-name" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:moveFromRangeStart w:id=\"2000\" w:name=\"F406Pair0\"/>",
+                            "<w:moveFromRangeStart w:id=\"2000\"/>",
+                        )?,
+                        "numbering-shell" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "<w:rPr><w:moveFrom w:id=\"10\"",
+                            "<w:numPr><w:numId w:val=\"1\"/></w:numPr><w:rPr><w:moveFrom w:id=\"10\"",
+                        )?,
+                        "main-plain-run" => f406_rewrite_input(
+                            &mut document,
+                            &main,
+                            "</w:pPr><w:moveFromRangeStart",
+                            "</w:pPr><w:r><w:t>F406 MAIN ordinary payload</w:t></w:r><w:moveFromRangeStart",
+                        )?,
+                        "different-cells" => {
+                            let source =
+                                std::str::from_utf8(document.package.get_part(&main).unwrap())
+                                    .unwrap();
+                            let tree = crate::revision::XmlTree::parse(source.as_bytes())?;
+                            let paragraph = |mark| {
+                                let mut at = tree
+                                    .elements
+                                    .iter()
+                                    .position(|node| {
+                                        node.revision
+                                            .as_ref()
+                                            .is_some_and(|revision| revision.id == mark)
+                                    })
+                                    .unwrap();
+                                while !(tree.elements[at].word && tree.elements[at].local == "p") {
+                                    at = tree.elements[at].parent.unwrap();
+                                }
+                                at
+                            };
+                            let source_p = paragraph(10);
+                            let destination_p = paragraph(20);
+                            let from_end = tree
+                                .elements
+                                .iter()
+                                .enumerate()
+                                .find(|(at, node)| {
+                                    node.word
+                                        && node.local == "moveFromRangeEnd"
+                                        && tree.word_attribute(*at, "id").unwrap().as_deref()
+                                            == Some("2000")
+                                })
+                                .unwrap()
+                                .1;
+                            let to_end = tree
+                                .elements
+                                .iter()
+                                .enumerate()
+                                .find(|(at, node)| {
+                                    node.word
+                                        && node.local == "moveToRangeEnd"
+                                        && tree.word_attribute(*at, "id").unwrap().as_deref()
+                                            == Some("2001")
+                                })
+                                .unwrap()
+                                .1;
+                            let from = &source[tree.elements[source_p].start..from_end.end];
+                            let to = &source[tree.elements[destination_p].start..to_end.end];
+                            let body = format!(
+                                "<w:p><w:r><w:t>F406 amber</w:t></w:r></w:p><w:tbl><w:tr><w:tc>{from}<w:p/></w:tc><w:tc>{to}<w:p/></w:tc></w:tr></w:tbl><w:p><w:r><w:t>F406 cobalt</w:t></w:r></w:p><w:p><w:r><w:t>F406 jade</w:t></w:r></w:p>"
+                            );
+                            let updated = replace_body_inner(source.as_bytes(), &body)?;
+                            crate::document::set_story_source_xml(
+                                &mut document,
+                                &main,
+                                updated.into_bytes(),
+                            )?;
+                            document = reopen_staged(document)?;
+                        }
+                        "intervening-hyperlink" => {
+                            let reference =
+                                format!("<w:r><w:footnoteReference w:id=\"{removed}\"/></w:r>");
+                            f406_rewrite_input(
+                                &mut document,
+                                &main,
+                                &reference,
+                                &format!("<w:hyperlink>{reference}</w:hyperlink>"),
+                            )?;
+                        }
+                        "hidden-qualified-reference" => {
+                            let opaque = format!(
+                                "<x:opaque xmlns:x=\"urn:f406:opaque-census\"><w:r><w:footnoteReference w:id=\"{removed}\"/></w:r></x:opaque>"
+                            );
+                            f406_rewrite_input(
+                                &mut document,
+                                &main,
+                                "<w:p><w:r><w:t>F406 amber",
+                                &format!("{opaque}<w:p><w:r><w:t>F406 amber"),
+                            )?;
+                        }
+                        "removed-note-opaque" => f406_rewrite_input(
+                            &mut document,
+                            &notes,
+                            &format!("<w:footnote w:id=\"{removed}\">"),
+                            &format!(
+                                "<w:footnote w:id=\"{removed}\" x:keep=\"removed-owner-opaque\">"
+                            ),
+                        )?,
+                        "removed-note-plain" => {
+                            let (tag, id) = if accept { ("del", 31) } else { ("ins", 41) };
+                            let old = format!("<w:{tag} w:id=\"{id}\"");
+                            f406_rewrite_input(
+                                &mut document,
+                                &notes,
+                                &old,
+                                &format!("<w:r><w:t>F406 removed-owner baseline</w:t></w:r>{old}"),
+                            )?;
+                        }
+                        _ => {
+                            let source =
+                                std::str::from_utf8(document.package.get_part(&notes).unwrap())
+                                    .unwrap();
+                            assert_eq!(source.matches("</w:footnotes>").count(), 1);
+                            let updated = source.replace(
+                                "</w:footnotes>",
+                                &format!("{}</w:footnotes>", std::str::from_utf8(special).unwrap()),
+                            );
+                            crate::document::set_story_source_xml(
+                                &mut document,
+                                &notes,
+                                updated.into_bytes(),
+                            )?;
+                            document = reopen_staged(document)?;
+                        }
+                    }
+                    assert_eq!(
+                        document.story_revisions()?.len(),
+                        8,
+                        "actual complete imported revision membership before additional decision"
+                    );
+                    let source = document.package.get_part(&main).unwrap();
+                    let tree = crate::revision::XmlTree::parse(source)?;
+                    let sites = footnote_reference_sites(&document)?;
+                    let (census, invalid) = ordinary_note_reference_census(&document)?;
+                    assert!(!invalid);
+                    if variant == "intervening-hyperlink" {
+                        let reference = tree
+                            .elements
+                            .iter()
+                            .enumerate()
+                            .find(|(at, node)| {
+                                node.word
+                                    && node.local == "footnoteReference"
+                                    && tree.word_attribute(*at, "id").unwrap().as_deref()
+                                        == Some(if accept { "1" } else { "2" })
+                            })
+                            .unwrap()
+                            .1;
+                        let run = reference.parent.unwrap();
+                        let parent = tree.elements[run].parent.unwrap();
+                        assert!(
+                            tree.elements[run].word
+                                && tree.elements[run].local == "r"
+                                && tree.elements[parent].word
+                                && tree.elements[parent].local == "hyperlink",
+                            "actual prepared reference still has unsupported intervening ancestry"
+                        );
+                    }
+                    if variant == "hidden-qualified-reference" {
+                        assert_eq!(
+                            sites.iter().filter(|site| site.id == removed).count(),
+                            1,
+                            "admitted site remains one"
+                        );
+                        assert_eq!(
+                            census[&removed].len(),
+                            2,
+                            "complete actual physical census sees the opaque extra reference"
+                        );
+                    }
+                    if variant == "different-cells" {
+                        let owners = tree
+                            .elements
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, node)| node.word && node.local == "footnoteReference")
+                            .map(|(_, node)| {
+                                let mut at = node.parent.unwrap();
+                                while !(tree.elements[at].word && tree.elements[at].local == "tc") {
+                                    at = tree.elements[at].parent.unwrap();
+                                }
+                                at
+                            })
+                            .collect::<Vec<_>>();
+                        assert_eq!(owners.len(), 2);
+                        assert_ne!(owners[0], owners[1], "actual different immediate cells");
+                    }
+                    let before_graph = f406_physical_graph(&document)?;
+                    if variant == "unreferenced-special" {
+                        assert!(
+                            sites.iter().all(|site| site.id != -2) && !census.contains_key(&-2)
+                        );
+                        let note_part = FootnotePart::of(&document)?.unwrap();
+                        assert_eq!(
+                            note_part.normal().keys().copied().collect::<Vec<_>>(),
+                            vec![1, 2]
+                        );
+                        assert!(note_part.owners.iter().any(|owner| owner.id == Some(-2)
+                            && matches!(owner.kind, RawNoteType::Separator)));
+                        assert!(
+                            note_part
+                                .xml
+                                .as_bytes()
+                                .windows(special.len())
+                                .any(|raw| raw == special),
+                            "independent special class and complete literal source payload"
+                        );
+                        assert_eq!(before_graph["physical_revisions"], 8);
+                        assert_eq!(before_graph["specials"].as_array().unwrap().len(), 3);
+                    }
+                    let before = f406_atomic_snapshot(&document);
+                    let held = document.clone_for_staging();
+                    *stage = "additional-decision";
+                    let actual = if accept {
+                        document.accept_all()
+                    } else {
+                        document.reject_all()
+                    };
+                    if variant == "unreferenced-special" {
+                        assert_eq!(
+                            actual?, 8,
+                            "normal pair resolves without borrowing special-owner authority"
+                        );
+                        f406_controlled_destination(&document, accept, 1, 1, 1)?;
+                        assert_eq!(
+                            f406_physical_graph(&document)?["specials"],
+                            before_graph["specials"]
+                        );
+                        let bytes = document.to_bytes()?;
+                        let mut reopened = Document::from_bytes(&bytes)?;
+                        f406_controlled_destination(&reopened, accept, 1, 1, 1)?;
+                        let part = FootnotePart::of(&reopened)?.unwrap();
+                        assert!(
+                            part.xml
+                                .as_bytes()
+                                .windows(special.len())
+                                .any(|raw| raw == special)
+                        );
+                        assert_eq!(
+                            f406_physical_graph(&reopened)?["specials"],
+                            before_graph["specials"]
+                        );
+                        assert_eq!(
+                            if accept {
+                                reopened.accept_all()?
+                            } else {
+                                reopened.reject_all()?
+                            },
+                            0
+                        );
+                        assert!(f406_atomic_snapshot(&held) == before);
+                    } else {
+                        let expected = if matches!(
+                            variant,
+                            "missing-source-name"
+                                | "numbering-shell"
+                                | "main-plain-run"
+                                | "different-cells"
+                        ) {
+                            "paragraph mark removal requires an adjacent paragraph"
+                        } else {
+                            "cannot remove the final paragraph mark"
+                        };
+                        assert!(
+                            matches!(actual,Err(Error::Other(ref message)) if message==expected),
+                            "exact additional refusal {label}: {actual:?}"
+                        );
+                        assert!(
+                            f406_atomic_snapshot(&document) == before
+                                && f406_atomic_snapshot(&held) == before,
+                            "additional failed action preserves every immediate model, source and held view"
+                        );
+                    }
+                    *stage = "complete";
+                    Ok(())
+                });
+            }
+        }
+
+        eprintln!("F406_UNSAFE_LEDGER attempted=42 failed={}", failures.len());
+        assert!(
+            failures.is_empty(),
+            "F406 old-result failures: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn f406_pair_note_immediate_input_and_publication() {
+        use super::*;
+        use crate::revision::{Resolution, RevisionScope};
+        let mut failures = Vec::new();
+        for accept in [true, false] {
+            f406_case(
+                &mut failures,
+                &format!("publication/accept={accept}"),
+                false,
+                |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    document.set_header("F406 header seed");
+                    let header = revision_story_parts(&document)?
+                        .into_iter()
+                        .find(|(kind, _)| *kind == StoryKind::Header)
+                        .unwrap()
+                        .1;
+                    crate::document::set_story_source_xml(&mut document, &header, format!("<w:hdr xmlns:w=\"{W_NS}\"><w:p><w:pPr><w:rPr><w:ins w:id=\"900\" w:author=\"F406 unrelated\"/></w:rPr></w:pPr><w:r><w:t>F406 unrelated header</w:t></w:r></w:p></w:hdr>").into_bytes())?;
+                    document = reopen_staged(document)?;
+                    assert_eq!(document.story_revisions()?.len(), 9);
+                    let part = FootnotePart::of(&document)?.unwrap().name;
+                    let selected = HashSet::from([10, 11, 20, 21, 30, 31, 40, 41]);
+
+                    // Preserve the former invalid roots as explicit, atomic negatives.
+                    let source = document.package.get_part(&part).unwrap();
+                    let tree = crate::revision::XmlTree::parse(source)?;
+                    let content = tree
+                        .elements
+                        .iter()
+                        .position(|node| {
+                            node.revision
+                                .as_ref()
+                                .is_some_and(|revision| revision.id == 31)
+                        })
+                        .unwrap();
+                    let invalid_roots = tree.elements[content]
+                        .children
+                        .iter()
+                        .map(|&child| tree.elements[child].start..tree.elements[child].end)
+                        .collect::<Vec<_>>();
+                    assert_eq!(invalid_roots.len(), 2);
+                    assert_eq!(&source[invalid_roots[0].clone()], b"<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r>");
+                    assert_eq!(
+                        &source[invalid_roots[1].clone()],
+                        b"<w:r><w:delText>F406 note 1</w:delText></w:r>"
+                    );
+                    let mut invalid =
+                        crate::revision::NotePublication::new(&part, 31, &invalid_roots);
+                    let before_invalid = f406_atomic_snapshot(&document);
+                    let held_invalid = document.clone_for_staging();
+                    *stage = "invalid-publication-atomic-refusal";
+                    let error = document
+                        .resolve_revisions_with_note_publication(
+                            if accept {
+                                Resolution::Accept
+                            } else {
+                                Resolution::Reject
+                            },
+                            RevisionScope::Ids(&selected),
+                            Some(&mut invalid),
+                        )
+                        .unwrap_err();
+                    assert!(
+                        matches!(error, Error::Other(ref message) if message == if accept {
+                            "publication root belongs to another or discarded revision"
+                        } else {
+                            "publication lacks one complete actual complex field"
+                        })
+                    );
+                    assert!(
+                        f406_atomic_snapshot(&document) == before_invalid
+                            && f406_atomic_snapshot(&held_invalid) == before_invalid
+                    );
+
+                    // The existing F391 mixed-publication carrier supports an
+                    // unreferenced normal42 with one complete retained field.
+                    let output_literals = [
+                        "<w:r><w:rPr><w:b/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r>",
+                        "<w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r>",
+                        "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>",
+                        "<w:r><w:rPr><w:color w:val=\"112233\"/></w:rPr><w:t>1</w:t></w:r>",
+                        "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>",
+                    ];
+                    let input_literals = output_literals
+                        .iter()
+                        .map(|run| {
+                            if accept {
+                                (*run).to_owned()
+                            } else {
+                                run.replace("w:instrText", "w:delInstrText")
+                                    .replace("w:t>", "w:delText>")
+                            }
+                        })
+                        .collect::<Vec<_>>();
+                    let tag = if accept { "ins" } else { "del" };
+                    let extra = format!(
+                        "<w:footnote w:id=\"42\"><w:p><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:{tag} w:id=\"300\" w:author=\"F406 retained field\">{}</w:{tag}></w:p></w:footnote>",
+                        input_literals.concat()
+                    );
+                    let notes =
+                        std::str::from_utf8(document.package.get_part(&part).unwrap()).unwrap();
+                    assert_eq!(notes.matches("</w:footnotes>").count(), 1);
+                    let updated =
+                        notes.replace("</w:footnotes>", &format!("{extra}</w:footnotes>"));
+                    crate::document::set_story_source_xml(
+                        &mut document,
+                        &part,
+                        updated.into_bytes(),
+                    )?;
+                    document = reopen_staged(document)?;
+                    assert_eq!(
+                        document.story_revisions()?.len(),
+                        10,
+                        "eight pair/note occurrences plus one field and one unrelated header"
+                    );
+                    assert_eq!(
+                        FootnotePart::of(&document)?
+                            .unwrap()
+                            .normal()
+                            .keys()
+                            .copied()
+                            .collect::<Vec<_>>(),
+                        vec![1, 2, 42]
+                    );
+                    assert!(
+                        footnote_reference_sites(&document)?
+                            .iter()
+                            .all(|site| site.id != 42)
+                    );
+                    let (census, invalid) = ordinary_note_reference_census(&document)?;
+                    assert!(
+                        !invalid && !census.contains_key(&42),
+                        "field42 is explicitly an unreferenced retained normal owner"
+                    );
+                    let before_graph = f406_physical_graph(&document)?;
+                    let held = document.clone_for_staging();
+                    let held_snapshot = f406_atomic_snapshot(&held);
+                    let source = document.package.get_part(&part).unwrap();
+                    let tree = crate::revision::XmlTree::parse(source)?;
+                    let content = tree
+                        .elements
+                        .iter()
+                        .position(|node| {
+                            node.revision
+                                .as_ref()
+                                .is_some_and(|revision| revision.id == 300)
+                        })
+                        .unwrap();
+                    assert_eq!(
+                        tree.elements[content].revision.as_ref().unwrap().kind,
+                        if accept {
+                            crate::revision::RevisionKind::Insertion
+                        } else {
+                            crate::revision::RevisionKind::Deletion
+                        }
+                    );
+                    let roots = tree.elements[content]
+                        .children
+                        .iter()
+                        .map(|&child| tree.elements[child].start..tree.elements[child].end)
+                        .collect::<Vec<_>>();
+                    assert_eq!(roots.len(), 5, "all five immediate complete field runs");
+                    let mut previous = 0;
+                    for (root, literal) in roots.iter().zip(&input_literals) {
+                        assert!(
+                            previous <= root.start
+                                && root.start < root.end
+                                && root.end <= source.len()
+                        );
+                        assert_eq!(
+                            &source[root.clone()],
+                            literal.as_bytes(),
+                            "independent original complete run payload and properties"
+                        );
+                        previous = root.end;
+                    }
+                    let mut publication = crate::revision::NotePublication::new(&part, 300, &roots);
+                    let selected = HashSet::from([10, 11, 20, 21, 30, 31, 40, 41, 300]);
+                    *stage = "first-success";
+                    assert_eq!(
+                        document.resolve_revisions_with_note_publication(
+                            if accept {
+                                Resolution::Accept
+                            } else {
+                                Resolution::Reject
+                            },
+                            RevisionScope::Ids(&selected),
+                            Some(&mut publication),
+                        )?,
+                        9,
+                        "four main, two removed-note, two retained-note and one retained-field revisions"
+                    );
+                    assert!(
+                        f406_atomic_snapshot(&held) == held_snapshot,
+                        "prior held input unchanged"
+                    );
+                    assert_eq!(publication.roots.len(), 5);
+                    let output = publication
+                        .output
+                        .as_ref()
+                        .expect("retained real field publication bytes");
+                    assert_eq!(output.as_slice(), document.package.get_part(&part).unwrap());
+                    let mapped = publication
+                        .roots
+                        .iter()
+                        .map(|root| root.clone().expect("retained complete field root"))
+                        .collect::<Vec<_>>();
+                    let output_tree = crate::revision::XmlTree::parse(output)?;
+                    previous = 0;
+                    for (root, literal) in mapped.iter().zip(output_literals) {
+                        assert!(
+                            previous <= root.start
+                                && root.start < root.end
+                                && root.end <= output.len()
+                        );
+                        assert_eq!(
+                            &output[root.clone()],
+                            literal.as_bytes(),
+                            "independent corresponding complete field run and properties"
+                        );
+                        let run = output_tree
+                            .elements
+                            .iter()
+                            .position(|node| node.start == root.start && node.end == root.end)
+                            .unwrap();
+                        assert!(
+                            output_tree.elements[run].word
+                                && output_tree.elements[run].local == "r"
+                        );
+                        let parent = output_tree.elements[run].parent.unwrap();
+                        assert!(
+                            output_tree.elements[parent].word
+                                && output_tree.elements[parent].local == "p"
+                        );
+                        previous = root.end;
+                    }
+                    let immediate = f406_atomic_snapshot(&document);
+                    let current_held = document.clone_for_staging();
+                    *stage = "later-error";
+                    assert!(
+                        matches!(document.reject_all(),Err(Error::Other(ref message)) if message=="cannot remove the final paragraph mark")
+                    );
+                    assert!(
+                        f406_atomic_snapshot(&document) == immediate
+                            && f406_atomic_snapshot(&current_held) == immediate,
+                        "later failure preserves actual earlier commit"
+                    );
+                    assert_eq!(document.story_revisions()?.len(), 1);
+                    let saved = document.to_bytes()?;
+                    let reopened = Document::from_bytes(&saved)?;
+                    assert_eq!(reopened.story_revisions()?.len(), 1);
+                    let graph = f406_physical_graph(&reopened)?;
+                    assert_eq!(
+                        graph["definitions"],
+                        if accept {
+                            serde_json::json!([[2, "F406 note 2", 1], [42, "1", 1]])
+                        } else {
+                            serde_json::json!([[1, "F406 note 1", 1], [42, "1", 1]])
+                        }
+                    );
+                    assert_eq!(
+                        graph["paragraphs"],
+                        if accept {
+                            serde_json::json!([
+                                "F406 amber",
+                                "F406 cobalt",
+                                "F406 pair 0 arm 0",
+                                "F406 jade"
+                            ])
+                        } else {
+                            serde_json::json!([
+                                "F406 amber",
+                                "F406 pair 0 arm 0",
+                                "F406 cobalt",
+                                "F406 jade"
+                            ])
+                        }
+                    );
+                    assert_eq!(
+                        graph["references"],
+                        serde_json::json!([{"id":if accept {2}else{1},"paragraph":if accept {2}else{1},"offset":17,"reference_only_run":true}])
+                    );
+                    assert_eq!(graph["specials"], before_graph["specials"]);
+                    assert_eq!(graph["relationships"], before_graph["relationships"]);
+                    assert_eq!(graph["physical_revisions"], 0);
+                    assert_eq!(graph["ranges"], 0);
+                    *stage = "complete";
+                    Ok(())
+                },
+            );
+        }
+        ordinary_note_mixed_marked_removal_uses_one_original_coordinate_batch();
+        ordinary_note_later_story_error_keeps_prior_success_and_immediate_bytes();
+        eprintln!(
+            "F406_PUBLICATION_LEDGER attempted=2 failed={}",
+            failures.len()
+        );
+        assert!(
+            failures.is_empty(),
+            "F406 publication failures: {failures:?}"
+        );
+    }
+
+    // Test-only construction: change only selected normal paragraph attributes
+    // at their actual source token, then use the real prepared public reader.
+    fn f406_note_metadata(
+        document: &mut crate::Document,
+        values: &[(i32, String)],
+    ) -> crate::Result<()> {
+        use super::*;
+        let part = FootnotePart::of(document)?.unwrap().name;
+        let source = document.package.get_part(&part).unwrap().to_vec();
+        let tree = crate::revision::XmlTree::parse(&source)?;
+        let mut edits = Vec::new();
+        for (id, attributes) in values {
+            let matches = tree
+                .elements
+                .iter()
+                .enumerate()
+                .filter(|(index, node)| {
+                    node.word
+                        && node.local == "footnote"
+                        && tree.word_attribute(*index, "id").unwrap().as_deref()
+                            == Some(id.to_string().as_str())
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                matches.len(),
+                1,
+                "exact current normal owner metadata target"
+            );
+            let owner = matches[0].1;
+            assert!(tree.word_attribute(matches[0].0, "type")?.is_none());
+            let paragraphs = owner
+                .children
+                .iter()
+                .filter(|&&at| tree.elements[at].word && tree.elements[at].local == "p")
+                .copied()
+                .collect::<Vec<_>>();
+            assert!(!paragraphs.is_empty());
+            for paragraph in paragraphs {
+                let node = &tree.elements[paragraph];
+                assert!(!node.empty && source[node.open_end - 1] == b'>');
+                edits.push((node.open_end - 1, format!(" {attributes}")));
+            }
+        }
+        edits.sort_by_key(|(at, _)| *at);
+        assert!(edits.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        let mut updated = source;
+        for (at, value) in edits.into_iter().rev() {
+            updated.splice(at..at, value.bytes());
+        }
+        crate::document::set_story_source_xml(document, &part, updated)?;
+        *document = reopen_staged(document.clone_for_staging())?;
+        Ok(())
+    }
+
+    // Measure returned proof storage through its real private operands. The
+    // isolated source-vector check below is not a destination/output oracle.
+    fn f406_extended_metadata_work(
+        document: &crate::Document,
+        pairs: usize,
+        owners: usize,
+        expected_proofs: usize,
+    ) -> crate::Result<()> {
+        use super::*;
+        use crate::revision::{Resolution, RevisionMetadata, RevisionScope};
+        use std::mem::size_of;
+        use std::ops::Range;
+        let sites = footnote_reference_sites(document)?;
+        assert_eq!(sites.len(), 2 * pairs * owners);
+        crate::revision::f406_begin_pair_work();
+        let result = ordinary_footnote_owners(document, &[], &RevisionScope::All);
+        let work = crate::revision::f406_take_pair_work().unwrap();
+        let proofs = result?;
+        assert_eq!(proofs.len(), expected_proofs);
+        assert!(proofs.iter().all(|proof| proof.selected));
+        assert_eq!(work[0], 1, "one real shared main-part inventory");
+        assert!(work[1] > 0 && work[2] > 0);
+        assert_eq!(
+            work[3],
+            pairs * sites.len(),
+            "full unique-match predicate scan per actual owner, including a declined owner"
+        );
+        assert_eq!(
+            work[4],
+            sites.len(),
+            "each actual complete pair reaches the true grammar once"
+        );
+        let metadata_capacity = |metadata: &RevisionMetadata| {
+            metadata.author.capacity() + metadata.timestamp.as_ref().map_or(0, String::capacity)
+        };
+        let mut independent_candidate_peak = 0;
+        // Observer is inactive. Verify its capacity reading against actual
+        // returned source operands, including the opaque owner's failed work.
+        for site in &sites {
+            let tree =
+                crate::revision::XmlTree::parse(document.package.get_part(&site.part).unwrap())?;
+            let inventory = tree.qualified_paragraph_moves(Resolution::Accept, &RevisionScope::All);
+            assert_eq!(inventory.len(), pairs);
+            let (addition, _) = tree
+                .paired_note_reference_paragraph(site.element.clone())
+                .unwrap();
+            let raw = tree
+                .paired_ordinary_note_reference_revisions(
+                    site.element.clone(),
+                    addition,
+                    &inventory,
+                )
+                .unwrap();
+            assert_eq!(raw.len(), 4, "all four real pair revision occurrences");
+            let capacity = raw.capacity() * size_of::<(Range<usize>, RevisionMetadata)>()
+                + raw
+                    .iter()
+                    .map(|(_, metadata)| metadata_capacity(metadata))
+                    .sum::<usize>();
+            independent_candidate_peak = independent_candidate_peak.max(capacity);
+        }
+        assert_eq!(
+            work[5], independent_candidate_peak,
+            "passive actual capacity peak agrees with independently acquired real operands"
+        );
+        assert!(work[5] > 0);
+        let mut retained = proofs.capacity() * size_of::<OrdinaryFootnoteOwner>();
+        let mut conversion_extra = 0;
+        for proof in &proofs {
+            assert_eq!(proof.references.len(), 1);
+            assert_eq!(proof.reference_revisions.len(), 4);
+            let destination_buffer = proof.reference_revisions.capacity()
+                * size_of::<(String, Range<usize>, RevisionMetadata)>();
+            let part_copies = proof
+                .reference_revisions
+                .iter()
+                .map(|(part, _, _)| part.capacity())
+                .sum::<usize>();
+            // During IntoIter conversion the source buffer and moved metadata
+            // can coexist with this full destination buffer and all part copies.
+            conversion_extra = conversion_extra.max(destination_buffer + part_copies);
+            retained += proof.part.capacity()
+                + proof.shape.revisions.capacity() * size_of::<(Range<usize>, RevisionMetadata)>()
+                + proof
+                    .shape
+                    .revisions
+                    .iter()
+                    .map(|(_, metadata)| metadata_capacity(metadata))
+                    .sum::<usize>()
+                + proof.references.capacity() * size_of::<FootnoteReferenceSite>()
+                + proof
+                    .references
+                    .iter()
+                    .map(|reference| reference.part.capacity())
+                    .sum::<usize>()
+                + destination_buffer
+                + part_copies
+                + proof
+                    .reference_revisions
+                    .iter()
+                    .map(|(_, _, metadata)| metadata_capacity(metadata))
+                    .sum::<usize>();
+        }
+        assert_eq!(
+            proofs
+                .iter()
+                .map(|proof| proof.reference_revisions.len())
+                .sum::<usize>(),
+            4 * expected_proofs
+        );
+        let serial_pair_storage_bound = retained + work[5] + conversion_extra;
+        assert!(
+            retained > 0 && conversion_extra > 0 && serial_pair_storage_bound > retained + work[5]
+        );
+        eprintln!(
+            "F406_METADATA_STORAGE retained_capacity_bytes={retained} actual_candidate_peak_bytes={} conversion_extra_capacity_bytes={conversion_extra} serial_pair_component_bound_bytes={serial_pair_storage_bound}",
+            work[5]
+        );
+        // Shared source/tree/inventory and one true-parser scratch remain
+        // separately bounded by current input. This is not a peak RSS claim.
+        Ok(())
+    }
+
+    // Root-adopted Product2 OLD compatibility, not a future-output oracle.
+    // The complete frozen literals are embedded in the calling test below.
+    fn f406_metadata_old_compatibility(
+        document: &mut crate::Document,
+        accept: bool,
+        selected: Option<&std::collections::HashSet<i32>>,
+        label: &str,
+        expected: &serde_json::Value,
+    ) -> crate::Result<()> {
+        use super::*;
+        use crate::revision::{Resolution, RevisionScope};
+        assert!(
+            expected.is_object(),
+            "every scheduled label has one frozen OLD row"
+        );
+        let input_graph = f406_physical_graph(document)?;
+        let input_revisions = document
+            .story_revisions()?
+            .iter()
+            .map(|revision| {
+                serde_json::json!([
+                    revision.id(),
+                    format!("{:?}", revision.kind()),
+                    revision.story().part_name(),
+                    revision.story().owner_index()
+                ])
+            })
+            .collect::<Vec<_>>();
+        let selected_ids = selected.map(|ids| {
+            let mut ids = ids.iter().copied().collect::<Vec<_>>();
+            ids.sort_unstable();
+            ids
+        });
+        assert_eq!(
+            serde_json::json!(accept),
+            expected["accept"],
+            "frozen action"
+        );
+        assert_eq!(
+            serde_json::json!(selected_ids),
+            expected["selected"],
+            "exact frozen selection"
+        );
+        assert_eq!(
+            input_graph, expected["input_graph"],
+            "full frozen input graph"
+        );
+        assert_eq!(
+            serde_json::json!(input_revisions),
+            expected["input_revisions"],
+            "exact input membership/order"
+        );
+        let before = f406_atomic_snapshot(document);
+        let held = document.clone_for_staging();
+        crate::revision::f406_begin_pair_work();
+        let marked = validate_footnote_custody(document, &RevisionScope::All)?;
+        let proof = ordinary_footnote_owners(
+            document,
+            &marked,
+            &selected.map_or(RevisionScope::All, RevisionScope::Ids),
+        )?;
+        let work = crate::revision::f406_take_pair_work().unwrap();
+        if label.contains("/removed-owner/direction/") {
+            assert_eq!(
+                proof.iter().map(|owner| owner.id).collect::<HashSet<_>>(),
+                HashSet::from([if accept { 2 } else { 1 }]),
+                "actual complete pair excludes the mismatched note direction while admitting its healthy companion"
+            );
+        }
+        let strict_old_route = label.contains("/plain-ordinary/")
+            || label.contains("/zero-reference/")
+            || label.contains("/no-note/");
+        if strict_old_route {
+            assert!(
+                proof.is_empty(),
+                "strict metadata grammar stays unavailable without a pair"
+            );
+            assert_eq!(
+                [work[0], work[3], work[4], work[5]],
+                [0, 0, 0, 0],
+                "plain/zero/no-note adds no inventory, pair search, true grammar or candidate storage"
+            );
+        } else {
+            // Do not freeze historical zero work for a new direct-move attempt.
+            // Bound actual repeated pair searches by the independent input roster.
+            let sites = footnote_reference_sites(document)?;
+            let parts = sites
+                .iter()
+                .map(|site| site.part.as_str())
+                .collect::<HashSet<_>>();
+            let mut source_pairs = 0;
+            for part in &parts {
+                let tree =
+                    crate::revision::XmlTree::parse(document.package.get_part(part).unwrap())?;
+                source_pairs += tree
+                    .elements
+                    .iter()
+                    .filter(|node| node.word && node.local == "moveFromRangeStart")
+                    .count();
+            }
+            assert!(
+                work[0] <= parts.len(),
+                "at most one actual discovery inventory per referenced part"
+            );
+            assert!(
+                work[3] <= source_pairs * sites.len(),
+                "actual candidate evaluations stay within the real pair/reference roster"
+            );
+            assert!(
+                work[4] <= sites.len(),
+                "at most one true grammar attempt per actual candidate reference"
+            );
+            if work[0] == 0 {
+                assert_eq!([work[3], work[4], work[5]], [0, 0, 0]);
+            }
+            if label.contains("/full-main/") {
+                assert_eq!(
+                    work[0], 1,
+                    "complete selected main pair acquires its real inventory"
+                );
+                assert!(
+                    work[3] > 0 && work[4] > 0 && work[5] > 0,
+                    "partial note selection is checked after real pair proof, not an earlier main-pair decline"
+                );
+            }
+            if work[4] > 0 {
+                assert!(
+                    work[0] > 0 && work[3] > 0 && work[5] > 0,
+                    "real true attempts carry actual pair/copy/storage work"
+                );
+            }
+        }
+        crate::revision::f406_begin_pair_work();
+        let result = document.resolve_revisions_with_note_publication(
+            if accept {
+                Resolution::Accept
+            } else {
+                Resolution::Reject
+            },
+            selected.map_or(RevisionScope::All, RevisionScope::Ids),
+            None,
+        );
+        let resolver_work = crate::revision::f406_take_pair_work().unwrap();
+        if strict_old_route {
+            // Existing renderer qualification can still run. Only new-route
+            // pair search/true grammar/candidate storage must remain absent.
+            assert_eq!(
+                [resolver_work[3], resolver_work[4], resolver_work[5]],
+                [0, 0, 0]
+            );
+        } else if resolver_work[4] > 0 {
+            assert!(resolver_work[3] > 0 && resolver_work[5] > 0);
+        }
+        assert!(
+            f406_atomic_snapshot(&held) == before,
+            "held immediate input stays exact"
+        );
+        if result.is_err() {
+            assert!(
+                f406_atomic_snapshot(document) == before,
+                "exact error remains fully atomic"
+            );
+        }
+        let actual_result = match result {
+            Ok(count) => serde_json::json!({"Ok":count}),
+            Err(error) => {
+                assert!(
+                    matches!(&error, Error::Other(_)),
+                    "the frozen guards retain their exact Error::Other class"
+                );
+                serde_json::json!({"Err":error.to_string()})
+            }
+        };
+        assert_eq!(
+            actual_result, expected["actual_result"],
+            "exact frozen OLD Result, not arbitrary Err"
+        );
+        let remaining = document
+            .story_revisions()?
+            .iter()
+            .map(|revision| {
+                serde_json::json!([
+                    revision.id(),
+                    format!("{:?}", revision.kind()),
+                    revision.story().part_name(),
+                    revision.story().owner_index()
+                ])
+            })
+            .collect::<Vec<_>>();
+        let graph = f406_physical_graph(document)?;
+        assert_eq!(
+            graph, expected["residual_graph"],
+            "full exact residual graph including both direction-mismatch definitions"
+        );
+        assert_eq!(
+            serde_json::json!(remaining),
+            expected["remaining_revisions"],
+            "exact remaining IDs/kinds/stories/owners"
+        );
+        assert_eq!(
+            serde_json::json!(f406_hash(
+                document.package.get_part(&document.doc_part_name).unwrap()
+            )),
+            expected["main_hash"],
+            "exact current main XML bytes"
+        );
+        assert_eq!(
+            serde_json::json!(
+                FootnotePart::of(document)?.map(|part| f406_hash(part.xml.as_bytes()))
+            ),
+            expected["note_hash"],
+            "exact current note XML bytes"
+        );
+        let current = f406_atomic_snapshot(document);
+        let current_held = document.clone_for_staging();
+        let saved = document.to_bytes()?;
+        let reopened = Document::from_bytes(&saved)?;
+        assert!(
+            f406_atomic_snapshot(document) == current
+                && f406_atomic_snapshot(&current_held) == current,
+            "current receiver and current held view survive real save/reopen"
+        );
+        assert_eq!(
+            f406_physical_graph(&reopened)?,
+            expected["residual_graph"],
+            "saved/reopened complete OLD graph"
+        );
+        let reopened_revisions = reopened
+            .story_revisions()?
+            .iter()
+            .map(|revision| {
+                serde_json::json!([
+                    revision.id(),
+                    format!("{:?}", revision.kind()),
+                    revision.story().part_name(),
+                    revision.story().owner_index()
+                ])
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            serde_json::json!(reopened_revisions),
+            expected["remaining_revisions"],
+            "saved/reopened exact membership"
+        );
+        eprintln!(
+            "F406_METADATA_COMPAT_PASS {}",
+            serde_json::json!({"label":label,"actual_result":actual_result,"discovery_work":work,"resolver_work":resolver_work,"full_frozen_predicates":true})
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn f406_pair_note_old_green_and_work() {
+        use super::*;
+        use crate::revision::RevisionScope;
+        let mut failures = Vec::new();
+        for (pairs, owners) in [(1, 1), (1, 2), (2, 1)] {
+            f406_case(
+                &mut failures,
+                &format!("lazy/pairs={pairs}/owners={owners}"),
+                false,
+                |stage| {
+                    let document = f406_pair_input(pairs, owners, 1)?;
+                    let marked = validate_footnote_custody(&document, &RevisionScope::All)?;
+                    assert!(marked.is_empty());
+                    let source = document.package.get_part(&document.doc_part_name).unwrap();
+                    let source_tree = crate::revision::XmlTree::parse(source)?;
+                    let source_pairs = source_tree
+                        .elements
+                        .iter()
+                        .filter(|node| node.word && node.local == "moveFromRangeStart")
+                        .count();
+                    let destination_pairs = source_tree
+                        .elements
+                        .iter()
+                        .filter(|node| node.word && node.local == "moveToRangeStart")
+                        .count();
+                    assert_eq!(source_pairs, pairs, "literal source pair roster");
+                    assert_eq!(destination_pairs, pairs, "literal destination pair roster");
+                    let reference_sites = footnote_reference_sites(&document)?;
+                    let reference_owners = reference_sites
+                        .iter()
+                        .map(|site| site.id)
+                        .collect::<HashSet<_>>();
+                    assert_eq!(reference_sites.len(), 2 * pairs * owners);
+                    assert_eq!(
+                        reference_owners.len(),
+                        reference_sites.len(),
+                        "one actual reference per distinct eligible closed owner"
+                    );
+                    let expected_candidates = source_pairs * reference_owners.len();
+                    crate::revision::f406_begin_pair_work();
+                    *stage = "actual-pair-inventory";
+                    let actual = ordinary_footnote_owners(&document, &marked, &RevisionScope::All);
+                    let work =
+                        crate::revision::f406_take_pair_work().expect("actual enabled work record");
+                    let actual = actual?;
+                    assert_eq!(
+                        actual.len(),
+                        2 * pairs * owners,
+                        "all actual new-domain owner proofs"
+                    );
+                    assert_eq!(
+                        work[0], 1,
+                        "one actual main-part pair inventory across distinct owners"
+                    );
+                    assert!(
+                        work[1] > 0 && work[2] > 0,
+                        "actual qualifier element/side visits"
+                    );
+                    assert_eq!(
+                        work[4], 0,
+                        "unchanged strict route never enters extended grammar"
+                    );
+                    assert!(
+                        work[5] > 0,
+                        "actual copied pair Vec and String capacity observed"
+                    );
+                    // One unique match must scan the entire cached inventory:
+                    // next() finds it, then next() rules out a second match.
+                    assert_eq!(
+                        work[3], expected_candidates,
+                        "actual predicate visits across the source pair/owner roster and shared inventory"
+                    );
+                    let metadata = actual
+                        .iter()
+                        .map(|owner| owner.reference_revisions.len())
+                        .sum::<usize>();
+                    assert_eq!(
+                        metadata,
+                        8 * pairs * owners,
+                        "all actual pair members copied per distinct note owner"
+                    );
+                    let copied_string_bytes = actual
+                        .iter()
+                        .flat_map(|owner| &owner.reference_revisions)
+                        .map(|(part, _, metadata)| part.len() + metadata.author.len())
+                        .sum::<usize>();
+                    assert!(
+                        copied_string_bytes > 0,
+                        "real copied part/author storage observed, not zero-copy"
+                    );
+                    eprintln!(
+                        "F406_WORK calls={} precheck={} nodes={} metadata={metadata} copied_string_bytes={copied_string_bytes}",
+                        work[0], work[1], work[2]
+                    );
+                    *stage = "complete";
+                    Ok(())
+                },
+            );
+        }
+        for addition in [true, false] {
+            for accept in [true, false] {
+                f406_case(
+                    &mut failures,
+                    &format!("old-ordinary/addition={addition}/accept={accept}"),
+                    false,
+                    |stage| {
+                        let (mut document, _, _) =
+                            f391_ordinary_note_input("native-shaped", addition, None)?;
+                        crate::revision::f406_begin_pair_work();
+                        let marked = validate_footnote_custody(&document, &RevisionScope::All)?;
+                        let proof =
+                            ordinary_footnote_owners(&document, &marked, &RevisionScope::All);
+                        let work = crate::revision::f406_take_pair_work().unwrap();
+                        assert_eq!(
+                            work[0], 0,
+                            "ordinary ins/del must not attempt paired inventory"
+                        );
+                        assert_eq!(
+                            work[3], 0,
+                            "old ordinary success performs no pair-candidate predicate"
+                        );
+                        assert_eq!(proof?.len(), 1);
+                        *stage = "old-resolution";
+                        assert_eq!(
+                            if accept {
+                                document.accept_all()?
+                            } else {
+                                document.reject_all()?
+                            },
+                            2
+                        );
+                        let saved = document.to_bytes()?;
+                        assert!(Document::from_bytes(&saved)?.story_revisions()?.is_empty());
+                        *stage = "complete";
+                        Ok(())
+                    },
+                );
+            }
+        }
+        f406_case(&mut failures, "zero-reference", false, |stage| {
+            let (mut document, _, id) = f391_ordinary_note_input("native-shaped", true, None)?;
+            let name = document.doc_part_name.clone();
+            let reference = format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>");
+            let actual_sites = footnote_reference_sites(&document)?;
+            assert_eq!(actual_sites.len(), 1);
+            assert!(
+                actual_sites[0].id == id && actual_sites[0].part == name,
+                "exact qualified reference belongs to the actual public allocator result"
+            );
+            let main_source =
+                std::str::from_utf8(document.package.get_part(&name).unwrap()).unwrap();
+            assert_eq!(
+                main_source.matches(&reference).count(),
+                1,
+                "delete exactly one real qualified reference run"
+            );
+            assert_eq!(
+                &main_source.as_bytes()[actual_sites[0].run.clone()],
+                reference.as_bytes()
+            );
+            f406_rewrite_input(&mut document, &name, &reference, "")?;
+            let (census, invalid) = ordinary_note_reference_census(&document)?;
+            assert!(
+                footnote_reference_sites(&document)?.is_empty() && census.is_empty() && !invalid,
+                "both admitted and complete physical reference census are genuinely zero"
+            );
+            crate::revision::f406_begin_pair_work();
+            let owners = ordinary_footnote_owners(&document, &[], &RevisionScope::All);
+            let work = crate::revision::f406_take_pair_work().unwrap();
+            assert_eq!(work[0], 0);
+            assert_eq!(
+                work[3], 0,
+                "zero references perform no pair-candidate predicate"
+            );
+            assert_eq!(owners?.len(), 1);
+            *stage = "old-zero-reference-resolution";
+            assert_eq!(document.reject_all()?, 2);
+            *stage = "complete";
+            Ok(())
+        });
+        let empty = Document::new();
+        crate::revision::f406_begin_pair_work();
+        assert!(
+            ordinary_footnote_owners(&empty, &[], &RevisionScope::All)
+                .unwrap()
+                .is_empty()
+        );
+        let empty_work = crate::revision::f406_take_pair_work().unwrap();
+        assert_eq!(empty_work[0], 0);
+        assert_eq!(
+            empty_work[3], 0,
+            "no note owner performs no pair-candidate predicate"
+        );
+        ordinary_note_unselected_n_lost_v1_owner_stays_outside_ordinary_domain();
+        eprintln!("F406_OLD_WORK_LEDGER attempted=8 failed={}", failures.len());
+        assert!(failures.is_empty(), "F406 work/old failures: {failures:?}");
+
+        // Every metadata case uses fresh public-admitted state. The exact OLD
+        // compatibility table below was independently reviewed before freezing.
+        let metadata_values = |ids: &[i32], mode: &str| {
+            ids.iter()
+                .map(|&id| {
+                    let attributes = match mode {
+                        "swapped" if id % 2 == 1 => "w:rsidP=\"1234ABCD\"",
+                        "swapped" => "w:rsidDel=\"89ABCDEF\"",
+                        "both" => "w:rsidDel=\"1234ABCD\" w:rsidP=\"89ABCDEF\"",
+                        "del" => "w:rsidDel=\"1234ABCD\"",
+                        "p" => "w:rsidP=\"89ABCDEF\"",
+                        _ if id % 2 == 1 => "w:rsidDel=\"1234ABCD\"",
+                        _ => "w:rsidP=\"89ABCDEF\"",
+                    };
+                    (id, attributes.to_owned())
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut future_failures = Vec::new();
+        let mut positive_attempted = 0;
+        for (pairs, owners, mode, expected_count) in [
+            (1, 1, "actual", 8),
+            (1, 1, "swapped", 8),
+            (1, 1, "both", 8),
+            (1, 2, "actual", 12),
+            (2, 1, "actual", 16),
+        ] {
+            for accept in [true, false] {
+                positive_attempted += 1;
+                let label = format!(
+                    "metadata-complete/pairs={pairs}/owners={owners}/mode={mode}/accept={accept}"
+                );
+                f406_case(&mut future_failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(pairs, owners, 1)?;
+                    let ids = FootnotePart::of(&document)?
+                        .unwrap()
+                        .normal()
+                        .keys()
+                        .copied()
+                        .collect::<Vec<_>>();
+                    f406_note_metadata(&mut document, &metadata_values(&ids, mode))?;
+                    assert_eq!(document.story_revisions()?.len(), expected_count);
+                    let sites = footnote_reference_sites(&document)?;
+                    assert_eq!(sites.len(), 2 * pairs * owners);
+                    let (census, invalid) = ordinary_note_reference_census(&document)?;
+                    assert!(
+                        !invalid
+                            && census.len() == ids.len()
+                            && census.values().all(|sites| sites.len() == 1)
+                    );
+                    *stage = "metadata-real-work-and-capacity";
+                    f406_extended_metadata_work(&document, pairs, owners, 2 * pairs * owners)?;
+                    let held = document.clone_for_staging();
+                    let before = f406_atomic_snapshot(&document);
+                    *stage = "metadata-new-domain-resolution";
+                    let actual = if accept {
+                        document.accept_all()
+                    } else {
+                        document.reject_all()
+                    };
+                    assert!(f406_atomic_snapshot(&held) == before);
+                    if actual.is_err() {
+                        assert!(f406_atomic_snapshot(&document) == before);
+                    }
+                    assert_eq!(
+                        actual?, expected_count,
+                        "independent full new metadata count"
+                    );
+                    f406_controlled_destination(&document, accept, pairs, owners, 1)?;
+                    let saved = document.to_bytes()?;
+                    let mut reopened = Document::from_bytes(&saved)?;
+                    f406_controlled_destination(&reopened, accept, pairs, owners, 1)?;
+                    assert_eq!(
+                        if accept {
+                            reopened.accept_all()?
+                        } else {
+                            reopened.reject_all()?
+                        },
+                        0
+                    );
+                    *stage = "complete";
+                    Ok(())
+                });
+            }
+        }
+        // Root-adopted immutable OLD44. Runtime a4823aca, review ab6d9a7b.
+        // Literal compatibility facts never calibrated from current/FIXED output.
+        let old_compatibility: serde_json::Value = serde_json::from_str(r####"{
+"metadata-baseline/full-main/note=1/mark-only/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,11,20,21,30,40,41],"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/full-main/note=1/content-only/accept=true":{"actual_result":{"Ok":7},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"",0],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":1,"ranges":0,"references":[{"id":2,"offset":17,"paragraph":2,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[30,"Deletion","/word/footnotes.xml",0]],"main_hash":"58a945dc0796a9c84fc9cf4cca4888f108644f51f28891358b0b119ed511f7c3","note_hash":"a0bc1a5beb625781a1d372b964a88ff8f8a78e22b14fd5df3dd4b88014c4e710","selected":[10,11,20,21,31,40,41],"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/full-main/note=2/mark-only/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,11,20,21,30,31,40],"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/full-main/note=2/content-only/accept=false":{"actual_result":{"Ok":7},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"",0]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 jade"],"physical_revisions":1,"ranges":0,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[40,"Insertion","/word/footnotes.xml",1]],"main_hash":"11eeed970d037a1c662107677d1c806629fd4640b93549bfc4e20b0269da1f5b","note_hash":"3d0cc983223028a36738e59c69d75bc2e84980459cff158b66cada19aa762495","selected":[10,11,20,21,30,31,41],"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/partial-main/mark-only/accept=true":{"actual_result":{"Err":"paragraph mark removal requires an adjacent paragraph"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,30,31,40,41],"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/partial-main/mark-only/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,30,31,40,41],"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/partial-main/source-arm/accept=true":{"actual_result":{"Err":"paragraph mark removal requires an adjacent paragraph"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,11,30,31,40,41],"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/partial-main/source-arm/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,11,30,31,40,41],"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/partial-main/missing-destination-content/accept=true":{"actual_result":{"Err":"paragraph mark removal requires an adjacent paragraph"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,11,20,30,31,40,41],"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/partial-main/missing-destination-content/accept=false":{"actual_result":{"Err":"paragraph mark removal requires an adjacent paragraph"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"697746d2f8431fb2fc2dd2b7078f9f40c5e2f8c80bf0ef1251fdfae4eb60b408","selected":[10,11,20,30,31,40,41],"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/plain-ordinary/addition=true/mode=del/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"08c9eab81f26b07d9858d112b8ffb8f72757aba70486af2ff5ab299211debfc2","note_hash":"b3512bd5728226749b506b670a8d2d5ca96f199da1f94292ef2442062c46fc4a","selected":null,"accept":true,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=true/mode=del/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"87695f53a95a0f1b55db81875a00a9ace79301d3dec01c9c2a38a430300afe67","selected":null,"accept":false,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=true/mode=p/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"08c9eab81f26b07d9858d112b8ffb8f72757aba70486af2ff5ab299211debfc2","note_hash":"d812f8860af85b44d57a124e9450bb3e8d3bf199ec4c38ac1bd74574dad799ab","selected":null,"accept":true,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=true/mode=p/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"df2f23d545334ea9ea6a4cf56d0537d3bee35685a3cbbdc6a2da706759f0f41b","selected":null,"accept":false,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=true/mode=both/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"08c9eab81f26b07d9858d112b8ffb8f72757aba70486af2ff5ab299211debfc2","note_hash":"b65edd34bba9c2b4dfa69b232723b7da7ed2cc3c3a9dc33978bc258189dc928c","selected":null,"accept":true,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=true/mode=both/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"0fe2f7c65269e8670e7ec5fec1fe40a8707d751495aed6b757e6748fe893ab76","selected":null,"accept":false,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/zero-reference/addition=true/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"b65edd34bba9c2b4dfa69b232723b7da7ed2cc3c3a9dc33978bc258189dc928c","selected":null,"accept":true,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/zero-reference/addition=true/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"0fe2f7c65269e8670e7ec5fec1fe40a8707d751495aed6b757e6748fe893ab76","selected":null,"accept":false,"input_revisions":[[100,"Insertion","/word/document.xml",0],[102,"Insertion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=false/mode=del/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"87695f53a95a0f1b55db81875a00a9ace79301d3dec01c9c2a38a430300afe67","selected":null,"accept":true,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=false/mode=del/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"08c9eab81f26b07d9858d112b8ffb8f72757aba70486af2ff5ab299211debfc2","note_hash":"b3512bd5728226749b506b670a8d2d5ca96f199da1f94292ef2442062c46fc4a","selected":null,"accept":false,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=false/mode=p/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"df2f23d545334ea9ea6a4cf56d0537d3bee35685a3cbbdc6a2da706759f0f41b","selected":null,"accept":true,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=false/mode=p/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"08c9eab81f26b07d9858d112b8ffb8f72757aba70486af2ff5ab299211debfc2","note_hash":"d812f8860af85b44d57a124e9450bb3e8d3bf199ec4c38ac1bd74574dad799ab","selected":null,"accept":false,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=false/mode=both/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"0fe2f7c65269e8670e7ec5fec1fe40a8707d751495aed6b757e6748fe893ab76","selected":null,"accept":true,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/plain-ordinary/addition=false/mode=both/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":16,"paragraph":0,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"08c9eab81f26b07d9858d112b8ffb8f72757aba70486af2ff5ab299211debfc2","note_hash":"b65edd34bba9c2b4dfa69b232723b7da7ed2cc3c3a9dc33978bc258189dc928c","selected":null,"accept":false,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/zero-reference/addition=false/accept=true":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2,"",0]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"0fe2f7c65269e8670e7ec5fec1fe40a8707d751495aed6b757e6748fe893ab76","selected":null,"accept":true,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/zero-reference/addition=false/accept=false":{"actual_result":{"Ok":2},"input_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":2,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[2," F391 note literal",1]],"paragraphs":["F391 body beforeF391 body after"],"physical_revisions":0,"ranges":0,"references":[],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"47f5fba4181a5fac2e4af61d798b08404041f2a50fa52a85714ae750e9b4da18","note_hash":"b65edd34bba9c2b4dfa69b232723b7da7ed2cc3c3a9dc33978bc258189dc928c","selected":null,"accept":false,"input_revisions":[[100,"Deletion","/word/document.xml",0],[102,"Deletion","/word/footnotes.xml",0]]},
+"metadata-baseline/removed-owner/width7/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"df44f841ab35d32f6ab349e141cbd3a6480011b29e0d38024b9ea84c1eb6ae85","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/width7/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"0aa22434ed25196f8557071aa56eab9d0d2f284ad7c6a9bb20bf8058ff6d889d","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/width9/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"5c0956986ce770b3776b45d3b6249dce2f83aad19d1d844097ee5495fc40af60","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/width9/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"7b837d9085d826abaed5059dc15fda6a8aaee71f10da6b2cf2cb5a2360ee6ea5","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/nonhex/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"062c0a27644a4d131de14c4ebb6abd4797cf00a3c9dffe86c7829992622d233e","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/nonhex/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"cf495faaec8bd1880e8b90698252d463a7916c6a7938a641c3079deab1a9fe24","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/foreign/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"17aa86dbb0c3cbfbc326522c96407dcc8555dd896aa9b9467ebcdeb7cf8e79bc","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/foreign/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"026475368ac8be0e69bf4108e07ef3fcd1e354f32ef7ad4ea7eda10fa34f1e8b","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/paragraph-opaque/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"02f4968150e07a848918d053f8a1d564b7bc68af3d9d4fb7ae7028b0fde9f823","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/paragraph-opaque/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"6eaa3105a162fdf55eeee71d3205fb03ef3139e7865ac8cfa142952c84d4d023","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/owner-opaque/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"fb238ce9aaaa4ac9d1d7baa85249ff4b2b6385f659ab4c75cba3f7d79b61d980","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/owner-opaque/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"2476c3cf3ebb58ff962fa1e78a5bea8f85159242ae402870b4eda6c18e22e43e","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/property/accept=true":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"c79e2bf6255055ff2dcd15be46e69ea0d296591f4842054d98c48846a57ec2e8","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/property/accept=false":{"actual_result":{"Err":"cannot remove the final paragraph mark"},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]],"main_hash":"764398f0eef02915e42460730098d51fd6be76d07f0901a930e4fcbae08a9eb8","note_hash":"34a9feb5072c0d0aae4ab1189c526a078fdab6d68ca2c2abf027f624349a7f5a","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/direction/accept=true":{"actual_result":{"Ok":8},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":0,"ranges":0,"references":[{"id":2,"offset":17,"paragraph":2,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"58a945dc0796a9c84fc9cf4cca4888f108644f51f28891358b0b119ed511f7c3","note_hash":"eb29f4f3cdb956efb75502980ae7b008b03182c6b405c15702d0ab110b4aeb4c","selected":null,"accept":true,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Insertion","/word/footnotes.xml",0],[31,"Insertion","/word/footnotes.xml",0],[40,"Insertion","/word/footnotes.xml",1],[41,"Insertion","/word/footnotes.xml",1]]},
+"metadata-baseline/removed-owner/direction/accept=false":{"actual_result":{"Ok":8},"input_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 pair 0 arm 0","F406 jade"],"physical_revisions":8,"ranges":4,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true},{"id":2,"offset":17,"paragraph":3,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"residual_graph":{"definitions":[[1,"F406 note 1",1],[2,"F406 note 2",1]],"paragraphs":["F406 amber","F406 pair 0 arm 0","F406 cobalt","F406 jade"],"physical_revisions":0,"ranges":0,"references":[{"id":1,"offset":17,"paragraph":1,"reference_only_run":true}],"relationships":[["rId1","footnotes.xml",null,"/word/footnotes.xml"]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]]},"remaining_revisions":[],"main_hash":"11eeed970d037a1c662107677d1c806629fd4640b93549bfc4e20b0269da1f5b","note_hash":"eb29f4f3cdb956efb75502980ae7b008b03182c6b405c15702d0ab110b4aeb4c","selected":null,"accept":false,"input_revisions":[[10,"MoveFrom","/word/document.xml",0],[11,"MoveFrom","/word/document.xml",0],[20,"MoveTo","/word/document.xml",0],[21,"MoveTo","/word/document.xml",0],[30,"Deletion","/word/footnotes.xml",0],[31,"Deletion","/word/footnotes.xml",0],[40,"Deletion","/word/footnotes.xml",1],[41,"Deletion","/word/footnotes.xml",1]]},
+"metadata-baseline/no-note/accept=true":{"actual_result":{"Ok":0},"input_graph":{"definitions":[],"paragraphs":[],"physical_revisions":0,"ranges":0,"references":[],"relationships":[],"specials":[]},"residual_graph":{"definitions":[],"paragraphs":[],"physical_revisions":0,"ranges":0,"references":[],"relationships":[],"specials":[]},"remaining_revisions":[],"main_hash":"aa2cc3b60de723c02781fb0729ebab43b690a1186c720c839c8cb6bdb130ec0e","note_hash":null,"selected":null,"accept":true,"input_revisions":[]},
+"metadata-baseline/no-note/accept=false":{"actual_result":{"Ok":0},"input_graph":{"definitions":[],"paragraphs":[],"physical_revisions":0,"ranges":0,"references":[],"relationships":[],"specials":[]},"residual_graph":{"definitions":[],"paragraphs":[],"physical_revisions":0,"ranges":0,"references":[],"relationships":[],"specials":[]},"remaining_revisions":[],"main_hash":"aa2cc3b60de723c02781fb0729ebab43b690a1186c720c839c8cb6bdb130ec0e","note_hash":null,"selected":null,"accept":false,"input_revisions":[]}
+}"####)
+            .expect("Root-adopted OLD44 literal JSON");
+        assert_eq!(old_compatibility.as_object().unwrap().len(), 44);
+        let mut compatibility_failures = Vec::new();
+        let mut baseline_attempted = 0;
+        for note in [1, 2] {
+            for member in ["mark-only", "content-only"] {
+                // Exercise each direction while this incomplete owner is the
+                // one the action would remove. The other complete note stays.
+                {
+                    let accept = note == 1;
+                    baseline_attempted += 1;
+                    let label =
+                        format!("metadata-baseline/full-main/note={note}/{member}/accept={accept}");
+                    f406_case(&mut compatibility_failures, &label, false, |stage| {
+                        let mut document = f406_pair_input(1, 1, 1)?;
+                        f406_note_metadata(&mut document, &metadata_values(&[1, 2], "actual"))?;
+                        let mut selected = HashSet::from([10, 11, 20, 21]);
+                        if note == 1 {
+                            selected.extend([40, 41]);
+                        } else {
+                            selected.extend([30, 31]);
+                        }
+                        selected.insert(if note == 1 {
+                            if member == "mark-only" { 30 } else { 31 }
+                        } else if member == "mark-only" {
+                            40
+                        } else {
+                            41
+                        });
+                        let main = document.package.get_part(&document.doc_part_name).unwrap();
+                        let tree = crate::revision::XmlTree::parse(main)?;
+                        assert_eq!(
+                            tree.qualified_paragraph_moves(
+                                crate::revision::Resolution::Accept,
+                                &RevisionScope::Ids(&selected)
+                            )
+                            .len(),
+                            1,
+                            "real complete selected main pair before incomplete note selection"
+                        );
+                        assert_eq!(document.story_revisions()?.len(), 8);
+                        *stage = "old-compatibility";
+                        f406_metadata_old_compatibility(
+                            &mut document,
+                            accept,
+                            Some(&selected),
+                            &label,
+                            &old_compatibility[label.as_str()],
+                        )
+                    });
+                }
+            }
+        }
+        for partial in ["mark-only", "source-arm", "missing-destination-content"] {
+            for accept in [true, false] {
+                baseline_attempted += 1;
+                let label = format!("metadata-baseline/partial-main/{partial}/accept={accept}");
+                f406_case(&mut compatibility_failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    f406_note_metadata(&mut document, &metadata_values(&[1, 2], "actual"))?;
+                    let mut selected = HashSet::from([30, 31, 40, 41]);
+                    selected.extend(match partial {
+                        "mark-only" => vec![10],
+                        "source-arm" => vec![10, 11],
+                        _ => vec![10, 11, 20],
+                    });
+                    *stage = "old-compatibility";
+                    f406_metadata_old_compatibility(
+                        &mut document,
+                        accept,
+                        Some(&selected),
+                        &label,
+                        &old_compatibility[label.as_str()],
+                    )
+                });
+            }
+        }
+        for addition in [true, false] {
+            for mode in ["del", "p", "both"] {
+                for accept in [true, false] {
+                    baseline_attempted += 1;
+                    let label = format!(
+                        "metadata-baseline/plain-ordinary/addition={addition}/mode={mode}/accept={accept}"
+                    );
+                    f406_case(&mut compatibility_failures, &label, false, |stage| {
+                        let (mut document, _, id) =
+                            f391_ordinary_note_input("native-shaped", addition, None)?;
+                        f406_note_metadata(&mut document, &metadata_values(&[id], mode))?;
+                        assert_eq!(document.story_revisions()?.len(), 2);
+                        *stage = "old-compatibility";
+                        f406_metadata_old_compatibility(
+                            &mut document,
+                            accept,
+                            None,
+                            &label,
+                            &old_compatibility[label.as_str()],
+                        )
+                    });
+                }
+            }
+            for accept in [true, false] {
+                baseline_attempted += 1;
+                let label =
+                    format!("metadata-baseline/zero-reference/addition={addition}/accept={accept}");
+                f406_case(&mut compatibility_failures, &label, false, |stage| {
+                    let (mut document, _, id) =
+                        f391_ordinary_note_input("native-shaped", addition, None)?;
+                    f406_note_metadata(&mut document, &metadata_values(&[id], "both"))?;
+                    let main = document.doc_part_name.clone();
+                    let reference = format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>");
+                    let sites = footnote_reference_sites(&document)?;
+                    assert_eq!(sites.len(), 1);
+                    assert_eq!(sites[0].id, id);
+                    f406_rewrite_input(&mut document, &main, &reference, "")?;
+                    let (census, invalid) = ordinary_note_reference_census(&document)?;
+                    assert!(
+                        !invalid
+                            && census.is_empty()
+                            && footnote_reference_sites(&document)?.is_empty()
+                    );
+                    *stage = "old-compatibility";
+                    f406_metadata_old_compatibility(
+                        &mut document,
+                        accept,
+                        None,
+                        &label,
+                        &old_compatibility[label.as_str()],
+                    )
+                });
+            }
+        }
+        for variant in [
+            "width7",
+            "width9",
+            "nonhex",
+            "foreign",
+            "paragraph-opaque",
+            "owner-opaque",
+            "property",
+            "direction",
+        ] {
+            for accept in [true, false] {
+                baseline_attempted += 1;
+                let label = format!("metadata-baseline/removed-owner/{variant}/accept={accept}");
+                f406_case(&mut compatibility_failures, &label, false, |stage| {
+                    let mut document = f406_pair_input(1, 1, 1)?;
+                    let removed = if accept { 1 } else { 2 };
+                    let mut values = metadata_values(&[1, 2], "actual");
+                    let attrs = match variant {
+                        "width7" => Some("w:rsidDel=\"1234567\""),
+                        "width9" => Some("w:rsidP=\"123456789\""),
+                        "nonhex" => Some("w:rsidDel=\"1234567G\""),
+                        "foreign" => Some("x:rsidDel=\"1234ABCD\""),
+                        "paragraph-opaque" => {
+                            Some("w:rsidDel=\"1234ABCD\" x:keep=\"F406 metadata opaque\"")
+                        }
+                        _ => None,
+                    };
+                    if let Some(attrs) = attrs {
+                        values.iter_mut().find(|(id, _)| *id == removed).unwrap().1 =
+                            attrs.to_owned();
+                    }
+                    f406_note_metadata(&mut document, &values)?;
+                    if matches!(variant, "owner-opaque" | "property" | "direction") {
+                        let part = FootnotePart::of(&document)?.unwrap();
+                        let normal = part.normal();
+                        let owner = normal.get(&removed).unwrap();
+                        let original = part.xml[owner.span.clone()].to_owned();
+                        let replacement = match variant {
+                            "owner-opaque" => original.replacen(
+                                "<w:footnote ",
+                                "<w:footnote x:keep=\"F406 metadata opaque owner\" ",
+                                1,
+                            ),
+                            "property" => {
+                                original.replacen("<w:rPr>", "<w:jc w:val=\"left\"/><w:rPr>", 1)
+                            }
+                            _ if removed == 1 => original
+                                .replace("w:delText", "w:t")
+                                .replace("w:del ", "w:ins ")
+                                .replace("</w:del>", "</w:ins>"),
+                            _ => original
+                                .replace("w:t>", "w:delText>")
+                                .replace("w:ins ", "w:del ")
+                                .replace("</w:ins>", "</w:del>"),
+                        };
+                        let name = part.name;
+                        f406_rewrite_input(&mut document, &name, &original, &replacement)?;
+                    }
+                    assert_eq!(document.story_revisions()?.len(), 8);
+                    *stage = "old-compatibility";
+                    f406_metadata_old_compatibility(
+                        &mut document,
+                        accept,
+                        None,
+                        &label,
+                        &old_compatibility[label.as_str()],
+                    )
+                });
+            }
+        }
+        for accept in [true, false] {
+            positive_attempted += 1;
+            let label = format!("metadata-mixed-retained-opaque/accept={accept}");
+            f406_case(&mut future_failures, &label, false, |stage| {
+                let mut document = f406_pair_input(1, 1, 1)?;
+                f406_note_metadata(&mut document, &metadata_values(&[1, 2], "actual"))?;
+                let retained = if accept { 2 } else { 1 };
+                let name = FootnotePart::of(&document)?.unwrap().name;
+                f406_rewrite_input(
+                    &mut document,
+                    &name,
+                    &format!("<w:footnote w:id=\"{retained}\">"),
+                    &format!(
+                        "<w:footnote w:id=\"{retained}\" x:keep=\"F406 independent retained opaque\">"
+                    ),
+                )?;
+                *stage = "metadata-real-work-and-capacity";
+                f406_extended_metadata_work(&document, 1, 1, 1)?;
+                let before = f406_atomic_snapshot(&document);
+                let held = document.clone_for_staging();
+                *stage = "metadata-new-domain-resolution";
+                let result = if accept {
+                    document.accept_all()
+                } else {
+                    document.reject_all()
+                };
+                assert!(f406_atomic_snapshot(&held) == before);
+                if result.is_err() {
+                    assert!(f406_atomic_snapshot(&document) == before);
+                }
+                assert_eq!(result?, 8);
+                f406_controlled_destination(&document, accept, 1, 1, 1)?;
+                let source = document.package.get_part(&name).unwrap();
+                assert!(
+                    source
+                        .windows(b"x:keep=\"F406 independent retained opaque\"".len())
+                        .any(|part| part == b"x:keep=\"F406 independent retained opaque\"")
+                );
+                let saved = document.to_bytes()?;
+                let reopened = Document::from_bytes(&saved)?;
+                f406_controlled_destination(&reopened, accept, 1, 1, 1)?;
+                *stage = "complete";
+                Ok(())
+            });
+        }
+        for accept in [true, false] {
+            baseline_attempted += 1;
+            let label = format!("metadata-baseline/no-note/accept={accept}");
+            f406_case(&mut compatibility_failures, &label, false, |stage| {
+                let mut document = Document::new();
+                *stage = "old-compatibility";
+                f406_metadata_old_compatibility(
+                    &mut document,
+                    accept,
+                    None,
+                    &label,
+                    &old_compatibility[label.as_str()],
+                )
+            });
+        }
+        eprintln!(
+            "F406_METADATA_FUTURE_LEDGER attempted={positive_attempted} failed={} native_positive_expectations=true",
+            future_failures.len()
+        );
+        eprintln!(
+            "F406_METADATA_COMPATIBILITY_LEDGER attempted={baseline_attempted} failed={} exact_OLD44=true",
+            compatibility_failures.len()
+        );
+        assert!(
+            future_failures.is_empty(),
+            "metadata new-domain expected positives: {future_failures:?}"
+        );
+        assert!(
+            compatibility_failures.is_empty(),
+            "frozen OLD44 compatibility failures: {compatibility_failures:?}"
+        );
     }
 }
 
