@@ -2959,3 +2959,8 @@ All original27/A1-A12, old actual Results/7/44/Q195/Q1305/N194/Q1329, clone/Debu
 ## Root adoption of the late-binding ownership amendment
 
 Different independent contract pass1 reports0 defects,0 smells and0 nitpicks at7664cf6796564a4bcad60b3cc91a65a0a2daec023ecf63709d37f264fec31fae. Root adopts the exact appended amendmentc808c7bf with one private single-assignment holder per actual containing-reader arena and real Field slots. No early origin, partial multi-holder publication, model clone or later identity search substitutes for successful global completion. All original old Result order, construction alias transport, real A/F/C work and decisive controls remain mandatory. This approves the bounded representation for normal lower implementation only. It supplies no implementation, runtime, Native27, LOCAL or final acceptance credit. The plan remains approved.
+
+
+## Q-S961-INT-1428, intermediate lower check must use finalized holder and stable APIs
+
+Actual checkpoint2 all-targets check exits101 with three concrete compilation causes: one remaining direct constructor field_inputs access bypasses the completed holder, a properties node mutation overlaps an existing borrowed parent_local, and six cfg(test) LocalKey Cell update calls require an unstable API on pinned1.97.1. Root adopts reading the finalized holder, narrowing the borrow without changing old parse/error order, and the existing stable with/get/set counter idiom. Preserve all failed compiler receipts and exact before/after source authentication. No test body ran and no semantic RED, Native27 or LOCAL is earned. Resume normal lower-only remediation and the unfinished producer chain, without suppression or upper-source edits. The approved semantic contract is unchanged.
