@@ -16999,3 +16999,16 @@ Pending normal-note identity, direct public text projection and retained inserte
 Register separate S96.1 F-X403 from independent getter-contract report808820e9f689efc1586e34b9db599727029959cae3e797e55c67a4e99ef64172. Actual F392 Native open succeeds on the immutable Word output, then the new test expects inserted B text from the pending footnotes getter and fails. The existing getter walks direct lower paragraph runs, while B text remains inside a paragraph-level insertion. Existing regression51561 explicitly distinguishes the empty pending public getter from retained B XML. This is one verification-oracle defect and no established product defect. Listing and both resolution branches remain unvisited in that attempt.
 
 INT adopts only the pending before_notes expectation correction: retain normal1 with exact A text and normal2 with empty text. Preserve exact current IDs1/2, immutable input980b3b69, literal full B source XML and actual B/current-reference binding. Keep all post-Accept full B, post-Reject B absence, exact physical graphs, required Ok(4), zero revisions, atomicity limits and save/reopen assertions unchanged. Do not turn an Err or an empty getter into proof of successful resolution or missing definition. F403 is S, regression, no formal dependency, pending design and unclaimed. No product/API/Source/selection change is selected. Preserve the failed test epoch and all F392/Q144 final debt. Next F-ID is F-X404 and next Q is1303.
+
+
+### F-X404, Resolve Word paragraph moves across paired native range boundaries
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md native revision/source preservation, 10-bindings-spec.md revision selectors and resolution, 12-testing-strategy.md source-bound native regression and first-frontier evidence.
+
+Q-S961-INT-1306 requires the ordinary renderer to handle a selected native moved paragraph and its positively paired range endpoint without treating that endpoint as an unrelated adjacent paragraph. Preserve actual paragraph-shell identity, retained neighbors and namespace context. Explicitly qualify complete removal versus justified merging, selected/unselected endpoint pairing and completed marker retirement. Unknown, mismatched, crossing, opaque, table and observed-leaf/publication cases retain their actual owned policy and error order. A blanket nonparagraph skip or deletion of the existing adjacency guard is not the repair.
+
+The genuine Word donor and an independently literal no-note counterpart provide distinct controls, with mirrored MoveTo/Reject observations required. Full note retirement remains under F391 and F392 contracts. A successful main-render boundary must not be relabeled as complete donor resolution or comparison-producer safety. Existing public APIs, incoming documents and actual partial-selection behavior remain preserved, with focused regression, meaningful sensitivity, independent microscope and final native/installed/schema/hash/full acceptance. No new public API is selected.

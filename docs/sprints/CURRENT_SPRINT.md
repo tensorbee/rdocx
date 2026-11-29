@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 120 registered stories comprise 49 S, 48 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 121 registered stories comprise 49 S, 49 M, 21 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -141,6 +141,7 @@
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
+| F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | pending | - |
 
 ## Sequencing note
 
@@ -8619,3 +8620,10 @@ The first actual donor qualification build stops with E0282 at the physical obse
 ## Q-S961-INT-1305, F-X387 ignored-owner destination oracle
 
 Independent OLD-test source preflight1 identifies a qualification gap under existing F-X387: direct property checks skip ignore-option cells, and the required second comparison uses the same ignore flags, which can hide a silent mutation of ignored properties. Adopt independent owner-qualified literal property and presence checks for Field A, inner control and outside Z in every option and both resolution destinations. Preserve the separately constructed baseline and actual Q195 second comparison. Keep the original source epoch and review, then assess the affected correction before OLD execution. No product defect or runtime RED is inferred.
+
+
+## Q-S961-INT-1306, native paragraph move range boundary
+
+Register S96.1 F-X404, M, regression, no formal dependency. Independent actual donor-resolution classification f9b91d34 identifies a general main renderer defect: accepting the selected moved paragraph reaches its legal direct moveFromRangeEnd sibling and rejects it as a nonparagraph neighbor. The actual Word donor read/save/reopen graph passes, Accept returns the adjacent-paragraph error, limited available public snapshots are unchanged, and Reject remains unvisited. This is not a note-removal diagnosis or a reason to replace successful resolution with expected Err.
+
+INT adopts a distinct bounded renderer design with the unchanged donor and a literal no-note counterpart, mirrored Reject coverage, actual paired range/paragraph ownership, selected and unselected endpoints, retained neighbors/tables/opaque content, existing leaf/publication consumers and original first-error boundaries. No blanket sibling skip, guard deletion or invented owner authority is selected. Keep F391 closed grammar and all F392 identity/producer/full qualification debt. Design closure and independent review precede claim or implementation. Capacity becomes121 stories. Policy is queued immediately after the active F387 Rust cohort so compiler and policy remain serialized. No source, baseline, ledger, push or tag follows registration.
