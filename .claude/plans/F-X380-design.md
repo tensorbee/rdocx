@@ -1323,3 +1323,30 @@ Actual strict Clippy2 reports type_complexity at document66371. Root adopts a lo
 ## Q-S961-INT-1467, use the existing exact Err assertion directly
 
 Actual strict Clippy2 reports err_expect at document67793. Root adopts expect_err with the same required-refusal diagnostic message and to_string use. The actual result is already printed with Debug, so no new Debug derive or public bound is needed. Unexpected Ok remains a failing control. Preserve exact public error-string assertions and every immediate-state check. Preserve the actual failed lint epoch and all source maps. No suppression or oracle relaxation is approved. Normal source preflight and affected strict lint follow the frozen remediation.
+
+
+## Q-S961-INT-1468, new old-prefix fixture bindings need existing serializer mutability
+
+Different material preflight identifies immutable initial donor/host bindings at OLDP-TESTS.fragment21 and22 and the admitted donor at157, although each calls existing Document::to_bytes with a mutable receiver. Root adopts adding mut only to those three test bindings in both OLD and FIXED candidates. Preserve every fixture, scope, fixed graph and assertion. This is a static readiness finding before any new-case compilation, not an observed compiler failure or semantic RED. Recheck the sealed complete successor before any execution grant.
+
+
+## Q-S961-INT-1469, distinguish actual comment serializer and numeric scanner frames
+
+Actual new old-prefix OLD1 has LIB0/CAT0/BODY101 with eight complete healthy rows, two admitted foot/endnote07-to1 semantic failures and two comment07 premise failures. Both comment rows observe numeric7 before the scalar patch where the candidate assumes07. Root adopts independent actual caller/serializer-frame reconciliation before changing code or an expectation. Distinguish original package spelling, ordinary constructor and snapshot output, copied comment model serialization and actual before-S scanner XML. Preserve existing normalization and errors rather than force07 into an old writer. Derive any corrected before/after/identity literals from the real producer policy, not failed outputs. No comment semantic RED or later graph is claimed by these premise failures. Preserve all actual source/archives and obtain different affected source review before the new observations.
+
+
+### Q1469 actual producer-frame disposition and extended comment controls
+
+Different causal reviewae5fc2d6 establishes that existing typed plain numeric leaves emit decimal7 before the comment scanner, as permitted by HLD04 unchanged-plain-leaf policy. Root adopts plain comment07 as a normalization compatibility control: original wire07, actual before7, rename after/final1 and identity after/final7. Do not call either plain-comment case a helper RED or change the existing typed writer. Foot/endnote raw-owner paths retain their independently observed lexical frames and existing expectations. Identity preservation is a property of the actual scanner frame, not reversal of earlier permitted typed emission.
+
+Add only two separately labelled extended comment07 rename/identity partners, using an actual retained local producer namespace declaration on the numeric leaf. The existing nonplain writer branch must preserve that real raw carrier. Require ordinary admission, explicit scanner-before07, exact retained declaration/foreign/opaque bytes, fixed definition/reference linkage and saved/reopened state. No production or Source mode changes are approved. Freeze and independently review the complete fourteen-case matrix, new56 archive membership and fourth installed node, preserving the twelve original inputs and actual failed receipts. Extended-case source reasoning is prospective until actual OLD/FIXED observations. All earlier original24/70/7 and PAIR7/28 remain distinct.
+
+
+### Q1469 successor5 adopted for actual qualification
+
+Different affected source/material pass65730057 authenticates successor5 manifest36 e92511db and closes at zero defects, smells and nitpicks. Root adopts this exact prospective composition for separate actual OLD and FIXED epochs. Production stays FIXED9a7 outside the explicitly bounded predecessor numeric-function experiment. Fourteen input rows,56 archive members and28 graph epochs remain required, with the original twelve wire pairs preserved. No compile, admission, semantic failure or complete runtime acceptance follows from this source review.
+
+
+## Q-S961-INT-1471, Root must create owned evidence directories before the body
+
+Actual Q1469 OLD Native2 LIB0 and CAT1 pass, but BODY1 stops all original24 rows at document.rs66196 because Root omitted its required evidence directory. The new fourteen rows and later tails are unvisited. Root adopts creating the three fresh empty owned directories already named by the frozen environment, then a new positive CAT2 and BODY2 on the same exact authenticated artifact and source. Preserve the setup failure and all guards. No source, test expectation or product behavior changes, and no semantic RED is claimed by this setup failure.
