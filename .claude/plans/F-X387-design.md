@@ -3243,3 +3243,715 @@ Root accepts different controller successor pass2 at zero defects, smells and ni
 Two separately granted actual omission epochs then compile successfully and fail only their intended substantive assertions. The notes ordinary Initial omission reaches text.rs39429 after real note admission and the earlier main case. The Observed table-cell paragraph omission reaches text.rs39670 after typed control/table/cell/Field admission. Each exact known inverse restores all7109 good inputs, and a fresh library build, positive exact catalogue and affected body return0. Different actual runtime assessment2ccc43b9 independently authenticates both bounded meaningful omissions and restored GREEN at zero defects, smells and nitpicks.
 
 Later mutant predicates remain unvisited. These facts qualify only the two reached factory/handoff sensitivities, not blanket101 credit, complete lower resource bounds, the upper bridge,27/all2134/A1-A12, working microscope, installed or any original final rider. No feature status changes.
+
+
+## Q-S961-INT-1495, the27 literal obligations need real lower and Native consumers
+
+Different upper bridge contract pass1 identifies that several frozen LITERALS rows require Native correlation, conversion/error priority, captured-object sensitivity or modeled coverage unavailable to the lower properties API. Root adopts an explicit complete lower/Native crosswalk retaining every literal and obligation. The lower properties selector must prove actual legacy parity and source observations through existing callable OXML APIs. Native-only typed joins, owning Error::Other, coverage mutations, source-budget competitors and lifecycle assertions remain actual Native controls. Do not add a reverse crate dependency, fake lower API, ignored case or documentary pass to claim all27 as lower execution. Different affected contract closure precedes bridge implementation, with exact row-to-selector/operand/assertion ownership and unchanged original gates.
+
+
+## Approved current-source upper bridge reconciliation
+
+Root adopts this complete current-source bridge after different full contract pass1 establishes its actual creator/parser/consumer mechanism and different literal distribution pass1 closes its sole Q1495 defect at zero defects, smells and nitpicks. The source union remains an implementation START image with inherited fcc behavior, not a completed bridge or runtime result. The actual approved Q1350/Q1357/Q1361/Q1366/Q1373, ingress and accounting semantics remain binding. All prior actual epochs and every original gate remain separate.
+
+## Exact current source ownership
+
+Current Root comparison is af4e8e3f465067023d59a8b39204edef8c8699b0ff4ad529098cd7aba1f23320. Worker comparisonfcc88369 is dirty owned F387 source against Base31c31b74. The actual three-way production merge is marker-free. Its only two conflicts are overlapping test insertions with Root F391 tests. Keep its marker-free production prefix. Preserve Root's entire existing test region, inserting the two complete, unique F387 additions in the existing module at its beginning and before its existing close. Removing just those two additions restores Root's complete test region byte-for-byte. Do not choose either interleaved raw conflict side as a complete source block.
+
+The two inherited additions are55076 and98973 bytes. Their exact assertions, fixtures, source-shaped domains,44 cells, Q195 lifecycle and original seven support selectors remain unchanged. The reconciled comparison START image is6b892be100c71fe6e3d3617989fac8bce1a2596f28bad2d05f749f387a727d5a. It parses with pinned standalone rustfmt, but has no actual typecheck or runtime qualification. Existing fcc raw-fixture trailing whitespace is preserved, not silently reformatted into different input text.
+
+Worker upper revision4acc8bac equals its claim Base exactly. It contributes NO owned revision hunk. Proposed revision remains current Root590b5635, including F406 extraction, paired whole-paragraph moves, original qualifying constructors, count, scope and RenderState behavior. Both revision diffs are intentionally empty. No stale upper revision transplant or duplicate lower revision-root capture is selected. Current lower observations come from frozen checkpoint22, never a transient sensitivity image. F380's other Root files remain outside this patch.
+
+## Actual two metadata creators
+
+The reconciled SourceSnapshots::paragraph source choice is at13379. It follows capture_field_occurrence at13365, which already binds the real input_role, story, current owner path, Field slot, local physical window, original result ancestry, root/parent scope, part span/hash and display association. Replace ONLY its old detached/source_replacement/fallback choice with one call to the actual lower Field::comparison_source_observed. That method exists in frozen22 text.rs12826. Detached and ParsedRaw move their actual returned Vec. PhysicalFallback uses the same captured physical bytes as before and supplies no lower input frame. Do not call an additional Field source getter or replay the discarded old writer.
+
+Construct the already approved owned FieldMetadataOrigin from bounded copies of this exact successful occurrence and display association. Do not clone FieldSourceOccurrence wholesale because its source String is an entire XML copy. The local source and returned XML remain local borrowers, not projection-owned XML. Move receipt into origin.producer exactly once. End the snapshots borrow before running mutable projection operations. Existing UTF8 conversion, actual_root_bindings, field_scopes insertion, paragraph framing and preprocessing preserve their old Result order.
+
+The second creator at13930 is the actual direct Field child of SourceSnapshots::control. It retains its existing physical source selection and producer=None. It does NOT acquire another lower getter or execute a Field writer. Hoist its existing field_result_source_paragraph and source_without_text_properties calls in the same order, construct the owned projection from the just-captured real content window/scope, and move it into field_source_metadata only after the same old Results succeed. Do not give this creator a made-up Detached frame.
+
+Both creators install Arc<FieldSourceMetadata> only after successful old residual construction and pending proof closure. Prepared descendant binding, FieldCloneBinding save/replace/reverse restoration and field_source_facts carry that complete Arc. field_source_facts still returns only &record.legacy to the existing compare_field_xml same-source shortcut. Actual Field equality plus exact old legacy facts remain that shortcut's predicates. Qualified metadata equality is not an early-return substitute.
+
+## Required private parser-coordinate handoff
+
+This is a concrete caller reconciliation, not a new Source API. Root story_document3338 calls story_wrapper but discards its actual body offset. Frozen22 paragraph Initial descriptors store executing-reader ranges at text3810. Body block-control Initial descriptors store the actual selected body event range at lower document15049. A paragraph inside such a control/table shares that enclosing root arena. Therefore immediate-paragraph length, a root name or an equal source buffer cannot identify every input root.
+
+Retain the existing successful story-wrapper body's exact parser range at the SAME actual read. A substantive private story_document_with_input shares the current wrapper/read body and returns `(CT_Document, Option<Range<usize>>)`. The range uses the actual returned wrapper offset and existing inner.len after the old successful CT_Document read, checked inside that actual Vec length. A metadata inconsistency yields None/pending, never a new earlier Oxml error. Existing story_document keeps its signature by moving out the same model for old standalone consumers. The new helper has real G and P callers, not a forwarding-only new facade. No second wrapper write, reader, model clone or public signature is added.
+
+The producing callers are the two actual main P reads in compare_with_options, the two ordinary related-story P reads in compare_story_inner_impl, main G normalization, related-story/note G normalization and the actual textbox G/P builders. Preserve each caller's existing story label, part/source coordinates and paired textbox host domain. Held-only reply checks and the converted-source structural witness keep their old legacy model-only result. Alignment-only reads retain their actual context when their snapshots can supply P metadata, without acquiring a G coverage decision. CURRENT-CALLERS lists every current production story_document reference. No remaining call may silently assume its model came from the whole raw part instead of the private wrapper.
+
+Carry this private parser range alongside the actual CT_Document read into its SourceSnapshots capture, separate from SourceCoordinates. Parser coordinates refer to the exact wrapped model input. SourceCoordinates and part_projection refer to the actual package part and existing masked/physical mapping. They are different units and must not be substituted for each other. Use the same existing selected body/child spans and owner ancestry to retain the actual parser-owner range. Preserve the active ancestor arena below an observed block control. A pure ordinary table starts no arena itself, while its actual Initial paragraph/control reader supplies that root. None and synthetic Field-cache/projection readers acquire no fabricated ordinary parser context.
+
+At an existing selected child extraction, source_child's old reader already reaches the exact selected Start/Empty event. It can retain that event's actual parent/child element ordinal path, input opening end and span before the same source_fragment call. The old namespace-closure producer is insertion-only: frozen22 lower document5479 writes the original prefix, actual declarations, then original suffix. It leaves every other byte untouched. Thus after the same successful call, its actual output-length increment measures ONLY the generated insertion length. This is a coordinate transform after actual event/parent selection, not origin inferred from length. Together with the same executing opening event, it transports the exact selected owner/path and namespace insertion without another XML read or new public helper. Existing namespace/error order remains first. None compatibility consumers retain no path/range rosters.
+
+Extend the ALREADY approved source_child_observed concrete core so its two real usages, FieldMetadataProjection and SourceSnapshots owner-coordinate capture, consume that same selected event and successful namespace-only transport. Record only sparse spans, opening edits and element ordinal paths. Do not create a byte map, duplicate scope strings per descendant, clone a model/root XML, or infer an ancestor by choosing a same-length root. The old source_child facade and all legacy callers keep their signature and semantics. Additional private return operands and their actual callers must be source-frozen before a compiler grant.
+
+Resolve every receipt Input only against the same actual read context and a uniquely corresponding captured source-owner range, then verify it contains the actual captured Field and control paths. Every Frame reference must be older, complete and in bounds. Piece lengths, final length, control/opening ranges and original source fragments must be checked. Generated pieces and openings never receive original payload ownership. Repeated input segments remain repeated occurrences. A mismatched role, story, parser range, selected current Field association, part/host context, path, order or multiplicity is pending correlation, never success by equal XML or a global pointer. Context from a different live SourceSnapshots frame cannot repair it.
+
+The current generic clipped-control and legacy unproved fallback remain strict. Missing required association for a promised positive is an implementation failure to close, not a new supported refusal or conversion to final-only debt.
+
+## Actual lower residual and display consumers
+
+The current frozen lower properties.rs892 function protected_source_residual_with_field_controls exists with the exact owned observation types at792-858. In field_source_metadata9133 replace each reached old residual call with this observed facade, rather than call both. Simple input still reads direct Run residuals before shell residuals, then emits shell-first legacy facts. Complex input retains its one whole-view read. Preserve complete opaque/QName/effective namespace context. Never parse a fact string or call a new XML interpreter to discover source controls.
+
+The approved projection owns one sparse arena and actual view/edit transforms. source_without_text_properties and source_without_run_root_attributes reborrow it at their existing event/removal sites. source_child_observed reborrows it at the two existing field metadata extractions. Attribute/property/removal/namespace transforms use those exact executing operands. A local XML String remains the sole XML owner and is dropped after final record construction. No projection or final record borrows it or a frame.
+
+The G-only typed coverage comes from the existing graph_owner actual Some(owner) arm and graph_paragraph/graph_links/graph_control_links traversals. Their final optional coverage borrow records the actual accepted run/control paths and normalized scalar/presence values during those SAME visits. Other graph callers pass None. Physical-run-only graph_owner has no invented CT_Sdt coverage. Current CT_Sdt.properties and CT_Sdt.content are public concrete fields, with CT_SdtPr alias/tag/id/type/data_binding and CT_DataBinding prefix_mappings/xpath/store_item_id at frozen control94/178/1305. No new model getter or full CT_P clone is necessary.
+
+GuardField::qualify_display keeps its existing source-aware NsReader, strict rPr residual and owner/fragment checks. It records the actual physical-node path concordance during that SAME successful walk, joining source observations and G typed coverage once. It cannot treat modeled_nodes as authority without that join. Store only immutable successful qualified decisions and guard-site facts, not a borrowed CT_Sdt/model/frame. Expose those decisions to SourceMetadata::body and its run/paragraph/table/row/cell/control recursion through the approved final optional borrow. The three current body consumers and standalone paragraph_contains_fields are explicitly inventoried. Standalone calls pass None and preserve legacy behavior.
+
+P snapshots carry observations without G coverage. Their original-biased policy can be bound only at the actual common/pair publisher with its retained original CT_Sdt and already checked occurrence/role/owner/slot/root proof. No extra graph_owner or checked Field getter is called in P to fabricate coverage. Both GuardItem.content_metadata field records and the independent GuardField/display channel must reconcile their four actual selected payload pieces, strict remainder and modeled coverage. A direct guard with no publisher receipt compares all four pieces and the strict core. Unknown attributes/children, unselected duplicate metadata, opaque sdtEndPr, nontext events, cross-owner structure and Field graphs remain protected. Exact old no-op/legacy shortcuts and ignore_fields left bias remain unchanged. Top-level ignore_formatting does not silently change cached-result inner policy.
+
+## Work, error and custody closure
+
+Actual source reads, two input captures, all old Field/Source numerical guards, parser admission, held and first-error ordering remain. New observation contradiction is retained pending until the complete creator's old source/UTF8/preprocessing/residual Result succeeds. No added check may preempt an old namespace, attribute, shape, graph or resource error. Candidate publication stays atomic, with actual held handles and input package bytes unchanged on Err.
+
+Count real parser-context scalar/path storage, sparse ancestor/path transforms, receipt DAG/frame/piece/control/opening visits, actual vector capacities, lower residual work fields, actual decoded/copy bytes and immutable Arc copies at their executing sites. Neither observations nor cached results grant Source or output credit. SourceCoordinates/part maps are not normalized-output budget maps. No limit, reset, extra allowance or test tuning is added. Shared Arc<FieldSourceMetadata> prevents full receipt/fact/projection cloning through the existing clone/restore path. Operation-only mutable holders and read contexts must not survive inside final records.
+
+Source-free and ignored/no-op cases keep their old selection and old Source read counts. New metadata work must be reported honestly where reached, including incomplete/early paths. No fictitious zero work follows merely from unchanged XML. Empty/new PhysicalFallback has no invented original input. Plain legacy getters and synthetic inactive routes stay inactive.
+
+## Concrete remaining execution and review gates
+
+The exact lower selector properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts is specified by the approved COMMANDS but is not yet applied in frozen22. Its reviewed prospective candidate covers the actual25 XML-bearing rows and53 frozen inputs with legacy Result/facts parity and independent source paths/ranges/order/opaque/namespace assertions. All27 complete obligations remain the conjunction of those actual lower projections and every remaining Native assertion in the adopted crosswalk below. Two rows are Native-only, and other rows require both layers. Do not claim a catalogue, lower execution, typed equality or complete-row support from documentary names or unvisited Native conjuncts. Preserve all existing lower tests and original2134 inventory, adding the focused controls without renaming away a gate.
+
+The fourteen unique existing upper F387 tests from the two complete insertions provide a single-binary batch. Retain original seven exact selectors,44 cells and Q195 lifecycle. Add directed actual-context subcases within their existing work/guard carriers: distinct wrapper prefix sizes, leading sibling/opaque elements, ordinary table versus observed block-control/table input roots, equal-text wrong role/story/owner/part, repeated detached source pieces, failed prior source Result and pending observation, generated openings, clone/restore and both metadata channels. Prove namespace-only coordinate changes after actual producer selection, not a second read or normalized expected output. Retain every original fixed input, direct negative and independent A/R baseline.
+
+A source freeze precedes any compiler. Root assigns one exclusive target/lane and actual build JSON artifact, exact manifest/lib/test/features and copied executable hash. Catalogue must be sole-positive before each actual body. Build/setup failure is not semantic RED. Finish scoped lower+upper typechecks and applicable all-features artifacts before accepting genuine27, original2134 and all fourteen upper outcomes. Required meaningful omissions and restored GREEN retain their actual source identity. Then independent full working microscope over current union, current owned HLD and actual tests, plus changed-crate strict/static. Installed Python/CLI, full union, Word/schema/hash49/resource/RSS/SemVer and all final riders remain pending as required. This proposal supplies none of those runtime gates.
+
+## Selected private coordinate interfaces for authoring
+
+The following Native types/methods are NOT current callable APIs. They are the finite private reconciliation selected for the next implementation phase. They add no public surface or numerical Source work contract. Original lower observation APIs remain exactly their existing adopted forms.
+
+```rust
+struct NativeParserCoordinates {
+    owner: Range<usize>,
+    arena: Option<Range<usize>>,
+    path: Vec<usize>,
+    opening_added: usize,
+}
+struct FieldOccurrenceSource<'a> {
+    owner: usize,
+    source: &'a str,
+    bounds: Range<usize>,
+    scopes: (NamespaceBindings, NamespaceBindings),
+    parser: Option<&'a NativeParserCoordinates>,
+}
+enum SourceChildObservationRequest<'a> {
+    FieldView(&'a mut FieldMetadataProjection, usize),
+    OwnerCoordinates(&'a NativeParserCoordinates),
+}
+fn story_document_with_input(
+    inner: &str, bindings: &[(String, String)],
+) -> Result<(CT_Document, Option<Range<usize>>)>;
+fn source_child_observed(
+    parent: &str, span: Range<usize>,
+    observation: Option<SourceChildObservationRequest<'_>>,
+) -> Result<(String, Option<usize>, Option<NativeParserCoordinates>)>;
+impl SourceSnapshots {
+    fn capture_field_occurrence(
+        &mut self, field: &rdocx_oxml::text::Field, slot: usize,
+        input: FieldOccurrenceSource<'_>,
+    ) -> Result<()>;
+}
+```
+
+The occurrence record has two actual consumers, the existing paragraph and direct-control Field creator. It groups their existing source/window/scope operands plus actual parser context rather than adding another ungrouped eighth operand or a lint suppression. It is borrowed only during capture. NativeParserCoordinates.owner is the original executing-reader owner range, arena is the actual containing Initial root range, path is physical element ancestry relative to that arena, and opening_added describes only the current view's root namespace insertion. It has no part name, Source object, model/XML storage, generation state or Source authority. Its actual path copies and capacities are charged, including zero-Field work if the actual capture reaches them.
+
+The optional concrete child request has two actual consumers, the sparse Field view projection and the existing SourceSnapshots typed-owner traversal. They share one substantive old child namespace read and one old namespace producer, not two readers or a generic observer callback. The old source_child compatibility facade passes None and returns only the first tuple member. Field view consumers receive the view handle. Owner-coordinate consumers receive the real child coordinates. No String is duplicated into either observation. Borrowing ends at the actual successful source_child call before recursive model dispatch or final record moves.
+
+SourceSnapshots::body, content, paragraph, table, row, cell and control gain a final optional parser-coordinate borrow, except body takes the actual optional parser-body range from the story read. Existing source_child calls in these methods request child coordinates only when their current actual read context exists. The body seeds coordinates from its actual selected original body span and parser body offset. Paragraph and block-control Initial roots establish the actual arena only where no incoming observed arena exists. Table/row/cell do not independently renew it. Inline/nested control and observed table descendants keep the same parent arena, exactly matching the adopted nine-file factory census. This is the known actual input construction path, not an arbitrary model passed to a standalone wrapper.
+
+The existing namespace scan records each reached element ordinal, including unknown/foreign siblings, while retained text/comments/PI do not consume an element index. No later QName search repairs a missing path. Correct the child parser range with the actual parent's namespace-only opening addition and preserve the actual old source window. For selected child namespace closure, generated insertion bytes alter geometry only after the actual same-call producer, never input identity. Track original and emitted paths separately where a view deletes/replaces nodes. Noncontiguous detached frames use their actual repeated lower pieces, not a single affine assumption across the whole Field.
+
+capture_result_descendants forwards the actual parent parser context with the existing result-origin transform. It does not pretend its synthetic prepared paragraph is a fresh Initial input. revision_result groups its existing parent/ordinal operands with this optional borrow in one tuple, avoiding argument-count inflation, and preserves both real paragraph/control callers. Clone binding saves/restores this bounded owned metadata through the same record Arc, not a new read context tied to another frame.
+
+compare_body replaces its existing document operand with `[(&CT_Document, Option<Range<usize>>); 2]`, without increasing its argument count. It installs the corresponding actual parser range for each existing original/edited source capture. guard_source_body_at and its old private facade similarly pair the model with that read's optional range. project_source_body adds the same explicit optional range as its final seventh operand for its original, source-faithful model. The normalized analysis clone cannot supply it. All production story_document consumers in CURRENT-CALLERS must either retain the actual returned range for these captures or explicitly discard it for their old held/conversion-only structural use. Existing test callers must obtain a range from their actual same model read when they assert a qualified source origin, not pass an invented zero offset.
+
+Existing SourceMetadata::body and its six recursive methods receive the already approved final `Option<&FieldQualifiedControls>` borrow. graph_paragraph, graph_links and graph_control_links receive the approved final mutable coverage borrow. qualify_display consumes coverage from its actual source snapshot and emits owned qualified decisions during its existing reader walk. field_source_metadata owns `Option<FieldMetadataProjection>` and returns the approved FieldSourceMetadata. The two preprocessing helpers temporarily reborrow that projection. Its two child extractions use SourceChildObservationRequest::FieldView, then move the one final projection into the immutable result. These are substantive actual capture/consumer operations, not forwarding-only new wrappers.
+
+This private handoff is the selected minimum for independent contract assessment. It does not claim these methods have been written, that the reconciliation START image implements them, or that a future call missing its actual operand may be accepted as positive. Freeze every actual changed signature/initializer and complete finite caller migration before compilation. No public Field getter, Source enrollment, original-input credit, arbitrary parser promotion, new quota, trait, file or module is selected.
+
+### Adopted complete literal layer crosswalk
+
+The exact original frozen LITERALS and every Native_remaining obligation in its identically named row remain unchanged above. This crosswalk adds actual layer and carrier ownership, never a substituted expected result. It is derived without alteration from independently reviewed crosswalkdbc46c9c and material manifest69b2ce5b. All53 XML operand hashes retain their original strings. The lower25/53 candidate is prospective until applied and run. Every Native typed, correlation, conversion, coverage, error, work and lifecycle assertion below is mandatory and unvisited until actual qualification. Seven named Native carrier families already exist in the reconciled source. Missing coverage row26 still requires its exact private error and atomic strict legacy state, never successful fallback credit.
+
+```json
+[
+  {
+    "row": "sdt_entry",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "efa3c7b9dd40a5be005c6227b426d898cf4d0d10e8103c0491490cea01cb59f6"
+      },
+      {
+        "side": "edited",
+        "sha256": "6a1a07a8439279fdcf35240803d63a8694ea08e9b1777de5cadf241575ce017c"
+      },
+      {
+        "side": "accept_baseline",
+        "sha256": "efa3c7b9dd40a5be005c6227b426d898cf4d0d10e8103c0491490cea01cb59f6"
+      },
+      {
+        "side": "reject_baseline",
+        "sha256": "efa3c7b9dd40a5be005c6227b426d898cf4d0d10e8103c0491490cea01cb59f6"
+      }
+    ],
+    "source_count": 4,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_mixed_field_keeps_cached_control",
+      "comparison::tests::protected_formatting_field_and_outer_control_keep_separate_ignore_policies"
+    ],
+    "Native_operands_assertions": "Exact frozen original/edited and A/R baseline literals, real independently captured Field/control consumers, Run/Word/Character modes and original ignore-policy combinations. Both destinations retain actual original openings under original-biased policy. Preserve Q195 held/save/reopen/no-op lifecycle and source-budget gates."
+  },
+  {
+    "row": "content_entry",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "5c43b536f041ee243ea1ec24649e5992cdf6e71aee4916872272c85976ab285d"
+      },
+      {
+        "side": "edited",
+        "sha256": "20aa2ac47b0c1291912c3a883ead692d24cd04afab53d57bea8a3e2d3bba7e3c"
+      },
+      {
+        "side": "accept_baseline",
+        "sha256": "5c43b536f041ee243ea1ec24649e5992cdf6e71aee4916872272c85976ab285d"
+      },
+      {
+        "side": "reject_baseline",
+        "sha256": "5c43b536f041ee243ea1ec24649e5992cdf6e71aee4916872272c85976ab285d"
+      }
+    ],
+    "source_count": 4,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_mixed_field_keeps_cached_control",
+      "comparison::tests::protected_formatting_field_and_outer_control_keep_separate_ignore_policies"
+    ],
+    "Native_operands_assertions": "Exact frozen original/edited and A/R baseline literals, real independently captured Field/control consumers, Run/Word/Character modes and original ignore-policy combinations. Both destinations retain actual original openings under original-biased policy. Preserve Q195 held/save/reopen/no-op lifecycle and source-budget gates."
+  },
+  {
+    "row": "nonempty_alias_control",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "edited",
+        "sha256": "8f40048737431f3d18d6d7da150a814fafefb2809b190d895a7c7ebaac4e325a"
+      },
+      {
+        "side": "accept_baseline",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "reject_baseline",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "additional_direct_alias_positive",
+        "sha256": "2c5cda92b1cca9af6d155ecca2c5016d94df94951283f20f4fb94218bb8ae2cb"
+      }
+    ],
+    "source_count": 5,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_mixed_field_keeps_cached_control",
+      "comparison::tests::protected_formatting_field_and_outer_control_keep_separate_ignore_policies"
+    ],
+    "Native_operands_assertions": "Exact frozen original/edited and A/R baseline literals, real independently captured Field/control consumers, Run/Word/Character modes and original ignore-policy combinations. Both destinations retain actual original openings under original-biased policy. Preserve Q195 held/save/reopen/no-op lifecycle and source-budget gates."
+  },
+  {
+    "row": "retained_old_direct_alias_pair",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "edited",
+        "sha256": "2c5cda92b1cca9af6d155ecca2c5016d94df94951283f20f4fb94218bb8ae2cb"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "known_only_shadow_alias_positive",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "f6a3eb8374ccd60a8e429cbce2378893f301fdc12557b87cac62222feca7ca54"
+      },
+      {
+        "side": "edited",
+        "sha256": "c780c6047718a6616bd3a09e4b7432cd5589c2152ddcbb43ac766d1b41f6ce9f"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "opaque_alias_identical_complete_maps_positive",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "058935e3534bb1804a8850859f43b03ac99dc7b1de0235ba948c3be8c66ab6a0"
+      },
+      {
+        "side": "edited",
+        "sha256": "0442e48b34f697533992af6fa2606c796a7c1a9a8a6bada8fc10c2ba9d3f1af9"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "opaque_qname_context_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "55552dfb5d780f97c7e2c87cc78b1c5f0c2df86e49c635250fbaaa617a0a0137"
+      },
+      {
+        "side": "edited",
+        "sha256": "36d40d56aaeecb324ba0208fc37a2133beed90a6bff8b2112edfbdb4fe2cdf52"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "opaque_literal_change_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "edited",
+        "sha256": "1d2cdb290b0cf0ad1b9d5a2a8a18770a98c0241884a49b078f9a3c84e46e4bf9"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "unselected_field_root_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "bfae2fe443bc6bd34b2fc24fdcb2f85ac7c311d6dda96cc9f8d8fab52b084516"
+      },
+      {
+        "side": "edited",
+        "sha256": "79c851aba7df3fb78d9f3d22f9e1f7f8364c8a5ce97449e1b1bed7c27119179f"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "unselected_content_child_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "f260f47bf80856080f290d27b4f5f4a7d55bc42679efee29b718d06bd11d9d6b"
+      },
+      {
+        "side": "edited",
+        "sha256": "38dc90501c344ea3df3379a47efe429c7f87d6ff20b40495159d9cc94b56ee72"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "metadata_order_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "ec777b4be38e3654c29407ef35416b8a5d5cd99b68443d9751421aaa378b5ee7"
+      },
+      {
+        "side": "edited",
+        "sha256": "ac567e669b2c39dc4e80a4765cfccb0fb5e6da7991e2ea1f7310b6b4404d46d9"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "metadata_comment_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "edited",
+        "sha256": "67db557b631685c560063b914e7258a2d5f93b72488dc817e1d32ad6c1bb24f2"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "metadata_pi_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "edited",
+        "sha256": "df34fd0584f9186ff26bcc8628f8eb0793e66bfa2fa6dd8093a6af3076aa5c66"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "metadata_absent_empty_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "548ead91ee49e01724d56d6f2147cd20938cc883805e85e31cacee737ab90c52"
+      },
+      {
+        "side": "edited",
+        "sha256": "b084b036a6f0d6f8034d30ba0b1a7224096a669619ee5dfa94dc3419427d41a7"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "modeled_id_spelling_positive",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "cc68d2286cf297c40ded88d9627c8e07133b248d56c7dd26793789bc3b57b203"
+      },
+      {
+        "side": "edited",
+        "sha256": "4122c895c7514d2dd1dc75eb2f751f6f31872a8294abb7958c05a6ee904696da"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "foreign_same_local_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "1a8fd382193bb8d54cce63fa2686cfa0a7cdd4c794875e791530d4d8f878f26d"
+      },
+      {
+        "side": "edited",
+        "sha256": "836f7da4e4bd1b9756bf9137cb64f6565dcf82818bde2b98d1897195d14de652"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "unbound_attribute_legacy_compatibility",
+    "lower_operands": [
+      {
+        "side": "source",
+        "sha256": "af13a0ddfa272aac5a4a436f2dd4268c33cdaf967680ef7fa263a762dc2c362a"
+      }
+    ],
+    "source_count": 1,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts"
+    ],
+    "Native_operands_assertions": "Preserve actual legacy direct helper compatibility for the frozen unknown prefix without inventing Native modeled-owner admission or claiming a qualified positive. No general XML-parser acceptance substituted for lower behavior."
+  },
+  {
+    "row": "old_attribute_error_before_later_marker",
+    "lower_operands": [
+      {
+        "side": "source",
+        "sha256": "44ce501e500d78a51870c68b6bc5ebe80b1dc9f88b8a8cd4bc9b9ae19e1ac4b1"
+      }
+    ],
+    "source_count": 1,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_guard_and_snapshot_first_errors"
+    ],
+    "Native_operands_assertions": "Admit valid actual model first, retain captured display/model state, then use the frozen malformed raw source only at the actual residual/guard seam. Actual old attribute enum and cause must precede the later marker competitor with state unchanged. No admission refusal or setup failure credit."
+  },
+  {
+    "row": "private_site_sensitivities",
+    "lower_operands": [],
+    "source_count": 0,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "No lower invocation. Complete row retained in this crosswalk only, never counted as lower execution.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_snapshot_refuses_unproved_control_spans"
+    ],
+    "Native_operands_assertions": "Real successful SourceSnapshots captured objects and independently selected physical Field/control windows. Apply every frozen private mutation individually, require exact owning Error::Other policy cause and unchanged staged display plus metadata. No constructed Source or inferred owner. Exact new reconciliation API remains prospective."
+  },
+  {
+    "row": "conversion_and_first_error",
+    "lower_operands": [],
+    "source_count": 0,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "No lower invocation. Complete row retained in this crosswalk only, never counted as lower execution.",
+    "Native_selectors": [
+      "comparison::tests::issue425_ordinary_field_result_and_conversion_source_contract",
+      "comparison::tests::protected_formatting_guard_and_snapshot_first_errors"
+    ],
+    "Native_operands_assertions": "Actual admitted nested QUOTE parent and controlled child DATE/TIME conversion, actual GuardItem/FieldConversionWitness source-budget competitor before reconciliation. Preserve original source-budget error and tail with no support credit for old Err. Existing controlled nested positive and full saved/reopened destinations remain. New competing-policy composition still unimplemented."
+  },
+  {
+    "row": "known_tag_form_equivalence",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "efa3c7b9dd40a5be005c6227b426d898cf4d0d10e8103c0491490cea01cb59f6"
+      },
+      {
+        "side": "edited",
+        "sha256": "fc36cccda5911428acf83874827e81c1cdc06204d6acfae316c9761f09117641"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "modeled_binding_attribute_order_equivalence",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "335767dfca404302d51dcdc64f0f1a7eb410bd8602d098963cb6aa8592e4a703"
+      },
+      {
+        "side": "edited",
+        "sha256": "6351cfea5142a976b535d19551b2cbc0215f846b647ff5f5329f2bbd00348629"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "opaque_unicode_same_context_positive",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "68b188332f1aad978e75444f23b46405a5f6d7559d51eed43f1948a3928c8bad"
+      },
+      {
+        "side": "edited",
+        "sha256": "3817360cf4b3f126c20944b6912f1db07f8b1ec4357ba0259f8a5031470e773e"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "opaque_unicode_value_negative",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "68b188332f1aad978e75444f23b46405a5f6d7559d51eed43f1948a3928c8bad"
+      },
+      {
+        "side": "edited",
+        "sha256": "1254d2c1a1dfce6359fc6678664ba7bea82f68f2c76af069e5dbf8cc5619eec8"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "simple_opaque_partition_retains_core",
+    "lower_operands": [
+      {
+        "side": "original",
+        "sha256": "ddbc48a1eb34f07912e0190e727e41b272e1938cccb56e4d36f4e9dcbb30f917"
+      },
+      {
+        "side": "edited",
+        "sha256": "c8f9373bf9a12df3401f16c20d2eec0b53b5f99c19837f7e3169ae53743ac449"
+      }
+    ],
+    "source_count": 2,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row."
+  },
+  {
+    "row": "partition_coverage_missing_negative",
+    "lower_operands": [
+      {
+        "side": "source_literal_ref",
+        "sha256": "ddbc48a1eb34f07912e0190e727e41b272e1938cccb56e4d36f4e9dcbb30f917"
+      }
+    ],
+    "source_count": 1,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_snapshot_refuses_unproved_control_spans"
+    ],
+    "Native_operands_assertions": "Use frozen reference source plus actual successful typed model/read coverage. Remove precisely one modeled coverage path in the owning Native captured object before qualification. Require strict legacy fallback and no Field-control record. Lower source candidate partition is not modeled coverage."
+  },
+  {
+    "row": "partition_nested_control_ownership",
+    "lower_operands": [
+      {
+        "side": "source",
+        "sha256": "cd6c2ec7f08b7de800368f4067e9060ac557214c45eadfffe402e0ad9f9bc891"
+      }
+    ],
+    "source_count": 1,
+    "lower_selector": "properties::tests::f387_field_control_sites_keep_legacy_and_opaque_facts",
+    "lower_assertion_ownership": "Actual old/new OXML Result and residual facts parity. Fixed literal geometry, path, event order, raw declaration values and complete effective namespace maps where namespace-valid. No Native typed or display equality assertion.",
+    "Native_selectors": [
+      "comparison::tests::protected_formatting_field_guard_keeps_opaque_and_qname_facts",
+      "comparison::tests::protected_formatting_field_guard_keeps_fragment_domains",
+      "comparison::tests::protected_formatting_field_and_outer_control_keep_separate_ignore_policies"
+    ],
+    "Native_operands_assertions": "Exact original/edited frozen operands and direct_equal literal where supplied. Real paired typed Field and content_metadata consumers, actual read coverage, qualified full namespace contexts and opaque residual before normalization. Typed value normalization is Native-owned. Preserve public policy destinations and original lifecycle/mode controls where required by row. Distinct actual outer and descendant owners must partition the one maximal opaque source root without stealing descendant metadata into content OPENING, preserve both typed consumers and original-biased A/R publication."
+  }
+]
+```
+
+### Implementation grant boundary
+
+Root authorizes normal implementation of this adopted bridge and its actual test crosswalk in the already claimed F387 worker. Preserve all nine lower production images from checkpoint22 except changes explicitly earned by this private handoff, and preserve all nineteen directed control predicates. Apply only the proved current Root comparison union, then implement the selected private bridge. Carry current Root revision590b into the older worker as provider context, with no F387-owned revision change, no stale4acc transplant and no duplicate lower revision-root capture. All Root F391/F406 tests and source behavior remain exact through the union. Root HLD and shared delivery records remain integrator-owned.
+
+The writer must acknowledge this sole current contract and freeze complete actual signatures/initializers/callers, source preservation, exact fixed literal ownership, actual source/work/error paths and prospective finite commands before requesting the serialized compiler lane. The existing properties candidate may be applied only as its reviewed lower projection, with all Native conjuncts retained. No Source allowance, public getter, new module/file/API, re-recorded hash baseline, compiler/policy/runtime, status, commit or final gate follows from this source-authoring grant. Whole working independent microscope and all scoped/final gates remain required after implementation.
+
+## Q-S961-INT-1504, generated result forests need explicit ordinal origin
+
+Actual capture_result_descendants and tracked_field_result create generated paragraph views over genuine enclosing parser arenas. FOREST-COORDINATES1 authenticates the two consumers and the simple fldData and complex separate-span origins. Adopt explicit private forest and first_child scalar facts produced by those executing constructors and existing enumerations. Preserve None, role-local arena ownership, existing errors, actual work accounting and the separate unresolved revision-result origin obligation. No application before the affected contract is closed.
+
+## Q-S961-INT-1505, generated opening bytes require their own exact rebase
+
+Independent forest contract pass 1 found one defect. Its cited child conversion subtracts opening_added, while a generated result paragraph requires subtraction of its complete actual opening rather than namespace growth alone. Adopt the existing scalar defined by mode, actual generated opening for a forest and actual namespace-only growth for a real owner. Subtract with checked arithmetic before adding the original selected interval base. Reset each extracted real child to real-owner mode. Freeze unequal opening and final-child-bound discriminators and retain pending metadata only after the complete old successful Result. A different affected contract pass must reach zero before this representation is applied.
+
+## Root adoption of bounded forest coordinates after affected pass 2
+
+Different affected contract pass2 reports zero defects, smells and nitpicks at98edaa62fde18b95032e37b51235514e648d3432d5dee091ae8d49df3e0b3193. Root adopts FOREST-COORDINATES2 manifest93ddf0fa41eef6567b48897616ecc62e0d55a0031f92b469f1e8a71da74276a9 for Q1504 and Q1505. The explicit forest and first_child facts and mode-dependent actual opening subtraction close this bounded representation decision. This grants implementation within the existing worker lease, preserving actual producer origins, role-local arenas, checked arithmetic, real-child reset, None and old errors, work accounting and separate revision-result custody. Full exact caller/initializer freeze and source assessment still precede compilation. No lower runtime result is promoted to new upper evidence.

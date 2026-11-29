@@ -315,3 +315,50 @@ Different Q1488 contract pass1 identifies omitted existing CI command consumers 
 ### Q1488 and Q1492 selection amendment adopted
 
 Root adopts the complete four-file amendment after different affected contract pass2 reaches zero defects, smells and nitpicks. Use exactly the s961_same_input marker on the six supplied-input functions named in pass1, declare it in the existing rdocx-py pytest marker list, and add its negative conjunction to the ordinary CI command. Update the three existing policy literals, including the negative F295-inversion replacement, without changing the required256 tests and2 skips. Preserve all six substantive bodies except the separately adopted new F374 uniqueness checks, all self-contained tests and mandatory explicit LOCAL/final outcomes. Different affected source assessment and actual policy/selection qualification remain due. No gate or status is closed by this adoption.
+
+
+## Q-S961-INT-1493, Python extended-owner membership needs its missing converse
+
+Different Source2 preflight finds unique extra commentEx owners remain invisible because the graph checks only that each actual comment paragraph has an extended entry. Root adopts requiring the complete qualified extended-entry keys to equal the actual valid comment paragraph-owner keys for these fixed complete-thread graphs, while preserving uniqueness, fixed payloads, parents, metadata, healthy inputs and all Native comparands. No output supplies new owner literals or changes product admission. The immutable Native Source2 may qualify separately because this unexecuted Python oracle gap does not affect its artifact. Preserve Source2 and obtain different affected source assessment before Python qualification.
+
+
+## Q-S961-INT-1494, C8 style lookup must select its actual direct body paragraph
+
+Actual Source2 OLD preservation C8-I reaches the style assertion after successful public insertion, but the whole-document pStyle vector last operand selects the imported table-cell paragraph's materialized NormalMerge1 rather than the explicitly styled direct body paragraph. Root adopts primary-source reconciliation and selecting that actual direct body paragraph through its supported structural location, retaining the expected SharedMerge1 policy and all source/host style literals. The corresponding Python whole-document last lookup needs the same fixed-role correction. Do not change the expected style to the measured Normal value, relax to membership or infer Source from text equality. Preserve this first frontier as an oracle-location issue, with later C8-I predicates unvisited, distinct from C1 companion-loss semantic RED and C8 append unused-numbering RED. Different affected material assessment precedes corrected execution.
+
+
+## Q-S961-INT-1496, C7 malformed package bytes do not fail the actual main-source reader
+
+Actual Source2 OLD C7-I reaches document.rs63266 and fails its source precondition because replacing package main bytes leaves the actual retained/model main-source path usable. The intended public Native source-before-destination branch is never reached. Root adopts reconciling direct_body_item_location through main_part_with_body_spans and serialized_main_part, then using a genuine existing canonical writer/read failure operand for both independently proved competitors. Preserve the exact source-first Native boundary and unchanged immediate-input assertions. Do not delete the branch, count the setup failure as semantic RED, fake Source/cache authority, add a product hook or modify old error order. Freeze corrected material for different assessment before execution. The old malformed-package attempt remains immutable and unqualified.
+
+
+## Q-S961-INT-1497, Native aggregate stage summary overwrites its child receipt
+
+Root's Native runner uses BODY2 both as the child label and stage phase. Its final phase summary overwrites BODY2-END.json, removing that first invocation's argv, timing and child pid record. Actual stdout/stderr, source guards, aggregate outcomes and the waited outer101 remain preserved, but complete child metadata cannot be reconstructed or invented. Root adopts distinct immutable stage-summary paths and one fresh exact positive catalogue plus replay of only the second aggregate on the same authenticated executable and unchanged source. Preserve the first incomplete epoch, record the evidence limitation and obtain different runner source assessment before replay. This is a capture defect, not product RED or permission to alter inputs or expected results.
+
+
+## Q-S961-INT-1498, replay stage scope must match its sole granted body
+
+Different replay controller source pass1 confirms separated child/stage receipt paths but finds its inherited other_body_not_granted flag evaluates false despite BODY2-only scope. Root adopts setting that field true in a preserved successor, with prior BODY1 remaining copied context and no new grant. All source, artifact, catalogue, body and child metadata remain unchanged. This is a pre-execution factual receipt correction, not a product finding or new runtime result. Different affected closure precedes replay.
+
+
+## Q-S961-INT-1502, successive insertion styles follow the existing same-original-id allocator
+
+Actual Source3 OLD C8-I passes the corrected first structural style assertion, then the second import reaches SharedMerge2 against the repeated SharedMerge1 literal. Primary source plan_fragment_style_collisions at field.rs10700-10772 looks up only the source's original style id in the destination, compares that actual same-id style and allocates the first unused Merge ordinal. It does not search prior renamed aliases for cross-operation reuse. With the fixed unequal Shared, RunShared and TableShared definitions, first and second insertions therefore independently require Merge1 and Merge2.
+
+Root adopts correcting only this frozen two-copy style schedule in Native and Python, preserving every host/source style value and the append destination-wins Shared/RunShared/TableShared policy. Select each actual structural paragraph/run/table role and require both exact copied-definition values. Do not change the shipping allocator to satisfy an incorrect reuse expectation, relax to membership or replace an expected value solely from measured output. Freeze the source-derived schedule and obtain different affected material assessment before execution. All other inputs, collision maps, defaults, numbering, held/source and lifecycle assertions remain mandatory.
+
+
+## Q-S961-INT-1503, selected comment publication loses inherited root compatibility context
+
+Primary reader/producer evidence in root-context material1 shows CT_Comments.root_attributes retains mc:Ignorable separately from each entry's extra_attributes. The selected source retains its root data through dependency extraction and remapping, but publish_fragment_comment_delta copies entries with namespace declarations only. An empty destination therefore loses the inherited directive for the fixed C1 opaque x:keep payload. The same actual publisher serves General full111, so a Native-only repair would leave required same-input parity unresolved. This is a source-established shared transport defect, not an executed output or permission to refuse C1.
+
+Root adopts a bounded shared preservation correction for actual selected comment and commentEx entries across General and Native, while keeping General strict count/shape admission, existing public policy and all old reached errors unchanged. Close source-derived effective namespace/compatibility context on new entries only, preserving destination roots and old users, real own overrides, colliding lexical bindings and opaque payload. Use actual loaded root/entry operands and completed maps, not a new Source, registry, public API, module, model/XML clone or second closure. Retain unsupported unknown-root policy separately and never generalize namespace-only context into a blanket refusal.
+
+The Native-only material checkpoint remains immutable. A revised precise shared creator/consumer, override/collision/error-order/work and discriminator contract needs different assessment before the root-context extension is applied. Preserve C1 as a supported positive, add actual effective-context checks beside payload/identity, and retain full111 General/Python plus strict point/pair controls. Any genuinely new required refusal or unresolved root directive must be explicitly disclosed and source-qualified rather than hidden by weaker equivalence.
+
+## Root adoption of shared selected-entry compatibility context
+
+Different affected context contract pass1 reports zero defects, smells and nitpicks. Root adopts ROOT-CONTEXT-MATERIAL2 manifest9772480bfed041dcc902d08cc693c87ed028e0f46a347e137c868761a9a9b75e for Q1503 and grants implementation under the existing worker lease. One substantive private attribute helper serves actual new normal and extended entries at the shared General and Native publisher. Accumulate actual resolved URI grants before own lexical overrides, preserve own attributes and opaque payloads, use fresh aliases without rebinding, and keep old destination roots/users unchanged. Install local vectors only after all old fallible remap/parent work. No new General admission, refusal, Source, clone, quota, framework or public API is introduced.
+
+The bounded extension preserves namespace declarations and resolved qualified Ignorable only. Unresolved inherited tokens and other MC directives retain disclosed legacy unqualified behavior, with no new error or preservation credit. Actual finite effective-context controls, same-input Python, meaningful omission sensitivity, complete source/caller freeze and independent applied-source review remain required before qualification. This contract decision does not supply runtime evidence or feature completion.
