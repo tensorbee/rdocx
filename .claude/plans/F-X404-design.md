@@ -1,0 +1,212 @@
+# F-X404, Resolve Word paragraph moves across paired native range boundaries
+
+**Status**: approved
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+
+## Problem
+
+Q-S961-INT-1306 registers the independently classified main renderer defect in `.claude/reviews/F-X392-word-donor-resolution-classification-pass-1.md`, SHAf9b91d3454a9ece6255b2104a0914f2dcfe4aead2dd380646cfd30b910ac7a41. The actual Word donor opens, lists eight revisions and survives pending save/reopen with its physical graph intact. Fresh Native Accept returns `paragraph mark removal requires an adjacent paragraph`. Reject is unvisited. The observed limited public snapshots are unchanged, not a full-package or held-object atomicity proof.
+
+At `crates/rdocx/src/revision.rs:3992`, a selected MoveFrom paragraph mark starts ordinary paragraph merging. Its next physical sibling is the legal moveFromRangeEnd, so `:4055` rejects it before reaching the following paragraph. The main render at `:679` precedes ordinary note removal at `:692`. F404 fixes this general renderer boundary. It does not select a comparison producer/refusal, widen F391 note-owner grammar, or claim complete F392 donor resolution.
+
+## Spec reference
+
+- `docs/hld/03-architecture.md`, operation-local physical owner/source lifetime and staged publication, opening section and current comparison/resolution source-owner policy.
+- `docs/hld/04-opc-and-packaging.md:2107-2117`, authoritative main source, namespace relocation, candidate reparse, atomic publication and preserved unrelated parts.
+- `docs/hld/10-bindings-spec.md:3320-3337`, all-story revision membership/count and Native/Python/CLI consumers, and `:3479-3482`, public selector boundary.
+- `docs/hld/12-testing-strategy.md`, opening source-sensitive/pending-note qualification rules and final integrated gate separation.
+- `docs/hld/14-development-backlog.md:17004`, complete F404 registration and Q1306 scope.
+- `.claude/plans/F-X391-design.md:63-98`, deliberately closed ins/del note-owner proof, not move-wrapper authority.
+- `.claude/plans/F-X392-design.md`, Exact input identity and ordinary consumer/selector boundaries. Its full donor/producer/notes gates remain separate.
+
+## Source applicability and native evidence
+
+Pinned actual donor7c2b7cae40687725d1c933b90843767cd2531bccced2530f523b062d71547642,15219 bytes, is in `.claude/scratch/F-X392-word-donor-protocol1-20261128/EXECUTION1`. Root authored it using installed Word16.115.2 build26112215 by actual tracked Cut/Paste, Save As, close/reopen without repair and final close. This is genuine Word action from a constructed controlled source, not an external/reference-only-swap donor or comparison output. UI receipts are Root's observations, not this designer's independent UI execution. AX range metadata and filesystem screenshot files were unavailable and are not invented.
+
+NATIVE2/HANDOVER.md was consumed before actual records. Manifest2725c69b1cd9e75529d3df9c57d0841c07c82f7ea36b500c9ca07fdaf4ff11f1 authenticates21 payloads. Corrected qualifier sourcee5ccb000, fresh no-default integration artifact71cb1f68, build/catalogue0 and body101 identify the actual epoch. Public read/save/reopen passes. The actual Accept error is at NATIVE2/BODY.stderr:19, limited available snapshots at :20, and first required-success assertion at :22. Reject and all later successful endpoint assertions are unvisited. An error is not successful support or automatically a complete renderer RED/GREEN pair.
+
+Current revision.rs4acc8bac81e01b2ccfa7da2e8f5d344e8645c252cf46ca189d9fca522189083a is byte-identical to executed archived83d revision.rs. Current comparison31c31b74 and executed c2c35641 have identical whole shipping prefixes before their test modules, SHA891ea257a26348ef430706d57915df275704581ffa3cffcdf13eb6ee966fa0e8. Reauthenticate these exact affected sources and call sites at eventual claim Base. No held/removed worker or historical archive campaign is required. F387's running worker and F378's comparison lease must be coordinated before any F404 source claim.
+
+The observed main graph has MoveFrom0/2, ref1 in source paragraph1, MoveTo5/7 and ref2 in destination paragraph3, both offset36. Source range1 and destination range6 share name move246802267. Each range end is a direct body sibling after its paragraph. Notes retain both physical normal definitions1/2, specials-1/0 and internal rId4 footnotes relation. These actual identities must never be normalized to the constructed original2. The independently fixed semantic destination order is amber/cobalt/A/jade for Accept and amber/A/cobalt/jade for Reject.
+
+## Behavior contracts and evidence
+
+| Boundary | Exact rule | Primary source or current owner | Required evidence |
+|---|---|---|---|
+| Range endpoint placement | Qualified moveFromRangeEnd and moveToRangeEnd may be direct block-container children, not paragraphs | ISO29500-1 clauses17.13.5.23 through17.13.5.28, Microsoft primary reference below | Actual native main topology plus independently literal no-note counterpart |
+| Paragraph move mark | pPr/rPr MoveFrom or MoveTo owns the paragraph's moved existence separately from its content wrappers | Microsoft MoveFrom/MoveTo paragraph references below | Different source/destination pPr/style/root metadata and retained sentinel shell |
+| Selection | Existing All, exact author, inclusive RFC3339 dates and i32 id semantics. No new selector or equality-based grouping | revision.rs:561-598 and RevisionScope::matches at :1241 | Full pair selected versus mark/content/counterpart partial selection |
+| Counts | Count actual selected revision elements once, never range markers or owners. Equal numeric ids do not collapse occurrences | Existing RenderState.resolved element-index set | Four main revisions for the fixed simple group,0 second resolution |
+| Unproved shape | No new exemption. Preserve existing renderer behavior and first errors | Existing paragraph merge/leaf/publication guards | Unknown/opaque/missing/crossing/unselected near twins |
+| Notes | No whole-note ownership or definition removal is inferred from a moved paragraph or equal text | F391 closed grammar and F392 identity contract | Genuine donor main boundary qualified separately from full-note result |
+
+Browsed primary Microsoft Open XML SDK3.0.1 reference pages on2026-11-29: [MoveFromRangeEnd](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.movefromrangeend?view=openxml-3.0.1), [MoveFrom paragraph](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.movefrom?view=openxml-3.0.1) and [MoveTo paragraph](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.moveto?view=openxml-3.0.1). They support legal parent placement, paired named ranges and distinct paragraph/content semantics. They are not evidence of Word Accept/Reject endpoints or a full SDK validation already performed.
+
+## Approach
+
+### Finite positive grammar
+
+Qualify a complete source/destination pair from the actual current XmlTree. Each side contains exactly one actual paragraph with one direct pPr/rPr move mark of the corresponding direction and nonempty same-direction direct content revision wrappers. Existing actual RevisionMetadata and namespace qualification apply. There must be exactly one start/end of that direction/id in the relevant story, and one unique opposite-direction range with the same nonempty qualified name. Source/destination paragraphs are distinct and belong to the same immediate admitted block container. Range attributes are namespace declarations and qualified id, start name, optional author/date and correctly bound optional w16du:dateUtc only. Unknown or foreign range metadata declines this proof, rather than authorizing deletion of opaque attributes. No matching by paragraph text, author/date equality, global pointer, note id or comparison provenance.
+
+For this initial bounded route, a range start is either the direct block sibling immediately before its paragraph or the first substantive paragraph child after pPr. The end is the direct block sibling immediately after that paragraph. XML whitespace may occupy these boundaries. A start/end enclosing several paragraphs, a crossing/overlapping range, additional independent boundary element or duplicate identity/name makes the new proof unavailable. Several disjoint complete pairs are supported. Inline-only ranges without a paragraph move mark remain the existing inline revision path.
+
+Substantive paragraph content outside the matching selected content wrappers is not silently removed. Unknown/foreign children, raw comments/PI, independent bookmark/permission/proofing ranges, conflicting marks, unselected nested changes or section/numbering changes outside the selected payload block this route. Namespace declarations and observed source-local paragraph metadata w:rsidR/rsidRDefault/rsidDel/rsidP and w14:paraId/textId are passive shell context. The initial shell grammar permits optional pStyle with its qualified val, and one rPr containing its one move mark plus optional finite rStyle/b/i values under the existing lexical rules. No sectPr, numPr, property-change wrapper or duplicate property child is admitted by the new whole-paragraph proof. These retained paragraph properties remain with their own paragraph. Other independent opaque shell payload prevents a new whole-paragraph removal rather than being discarded. Payload inside a wholly selected content revision retains the existing descendant validation/removal semantics. No new general revision grammar is introduced.
+
+Admitted block containers are actual modeled Word body, hdr, ftr, comment, normal footnote/endnote, txbxContent and tc, plus block sdtContent under those containers. A block sdtContent must have the actual paragraph/block ancestry with no intervening paragraph or row/table-only discriminator, not merely the same local name as inline sdtContent. Reuse existing story admission and semantic_element checks. Special notes, unmodeled wrappers and malformed placement remain existing behavior. Pairing never crosses containers, stories, cells, notes or textbox hosts. Within a normal note this route can remove only one moved paragraph while its paired retained paragraph remains in that same owner. It cannot retire the note definition or widen F391.
+
+The new positive rule requires the complete set of actual source/destination paragraph marks and content revisions to match the current scope. Partial selection does not authorize whole-pair cleanup. It returns to the existing renderer with unchanged behavior, even if that behavior is the old adjacency error. Missing/ambiguous pairing similarly does not create a new global refusal. Full-group completion, not selected text alone, authorizes retirement of its four actual range endpoints.
+
+### Concrete private mechanism and dataflow
+
+Use existing revision.rs and its tests. No new public method, binding payload, source file/module/crate, trait, generic or feature flag. One concrete private record and classifier are proposed to keep the two real renderer entry paths on one policy:
+
+```rust
+struct ParagraphMove {
+    removed: usize,
+    retained: usize,
+    ranges: [usize; 4],
+    revisions: Vec<usize>,
+}
+
+impl XmlTree<'_> {
+    fn qualified_paragraph_moves(
+        &self,
+        resolution: Resolution,
+        scope: &RevisionScope<'_>,
+    ) -> Vec<ParagraphMove>;
+}
+```
+
+All indices refer to elements of this one borrowed current XmlTree/source. The record supplies no persistent source authority, package ownership or note proof. The two current consumers are resolve_revisions_with_note_publication and render_with_source_ranges, which initialize RenderState for public and private/observed rendering. A complete positive record is indexed by its removed paragraph in an operation-local HashMap. Its four range indices populate an operation-local HashSet. Both are owned by RenderState and die before this tree/source is released. No global cache or new lifetime parameter is required.
+
+Build the classification once after each entry's existing parse/admission/leaf or publication-root validation, preserving those first errors. Inventory actual qualified endpoint names/id/name, paragraph indices and revision occurrences once. Existing word_attribute is sufficient for scoped attribute reads. Unavailable, malformed or duplicate candidate facts decline the new positive record rather than introducing a new eager error at an unrelated source location. Existing fallible parsing/render validation remains authoritative when reached. Do not search the whole document afresh for each paragraph or scan independently for each selector.
+
+Before the generic paragraph-mark merge branch in render_inner_with_namespaces, a positively indexed removed paragraph uses validate_selected_descendants exactly once with existing discarded semantics, then emits no paragraph bytes. It advances only over that exact paragraph, without consuming or merging the next paragraph or a table. Counts still come from existing rendering of its actual selected descendants. A retained paragraph follows ordinary rendering, preserving its actual QName, pPr, attributes, namespaces and content while selected wrappers/mark retire normally. The retained neighbor is never rewrapped inside the removed source shell.
+
+In render_with_namespaces, the four positively indexed completed range elements emit no bytes. No other range/opaque element is skipped. A start inside the removed paragraph is already discarded with its owned shell, and is not counted or removed twice. Range marker retirement contributes no revision count. Existing namespace relocation of retained descendants remains unchanged. The generic adjacency guard and table/merge code remain intact for every unqualified paragraph and ordinary ins/del paragraph mark.
+
+### Leaves, publication roots and errors
+
+The whole-paragraph route does not bypass setup validation for leaf ranges or publication roots. Complete selected leaves inside a positively removed paragraph map to None under existing discarded semantics. Actual retained leaves outside it keep their physical owner and shift through the existing render offsets. A retained destination leaf must not inherit the removed paragraph's namespace context. Crossing, partial, invalid, duplicate or unsupported roots retain their existing first setup/refusal. No observed leaf or publication root is manufactured from matching text.
+
+Existing nonempty-leaf merge restrictions remain unchanged outside the positive whole-move rule. A leaf/publication input that reaches the new rule needs its own actual mapping discriminator. Ordinary table-row removal, paragraphs merging across a removed table and terminal-paragraph protections keep their existing algorithm and errors. An unrelated table between range end and a neighbor is not a newly ignored token. Unknown interposed boundaries block the new proof and preserve the old source decision.
+
+Classification never validates an unselected property envelope eagerly. The positive record requires full scope matching but does not allocate revision ids or mutate source. Existing descendant/property/namespace errors execute at their normal rendering boundary. A failure anywhere before the existing sole candidate commit leaves incoming package/live document state unchanged. Local negative tests must inspect actual available part bytes, typed values and a meaningful held handle where supported. Equal unavailable projections or successful branches alone do not prove error atomicity.
+
+### Work budget
+
+For E parsed elements, R range endpoints and D ancestor depth, one inventory plus existing scoped attribute lookup costs O(E + R*D + endpoint opening bytes). This explicitly charges existing word_attribute ancestry work rather than claiming free namespace resolution. Pairing/indexing is expected O(R), with O(R) temporary records/indices. Candidate paragraph subtrees are disjoint and inspected at most once in the qualification pass. No E-by-R scan, per-pair package clone, per-paragraph reparse, source materialization or retained output clone is added. Existing parsing/depth/source/resource checks remain unchanged. Deterministic visit/lookup controls cover zero, one and many independent pairs before any timing claim. Final F286 resource qualification remains separate.
+
+## Consumer map
+
+| Consumer | Existing callable/output | Required context and lifecycle |
+|---|---|---|
+| Native public | accept_all/reject_all -> Result<usize>, author methods(&str), date methods(start:&str,end:&str), id methods(i32), all at revision.rs:561-598 | Same staged resolver and scope semantics, actual counts, held/fresh values, save/reopen, repeat resolution0 |
+| Main and related story renderer | resolve_revisions_with_note_publication -> Result<usize>, render_inner_with_namespaces -> Result<Vec<u8>> | Prepared authoritative bytes, actual same-container pair and old first errors, no note proof |
+| Private ordinary source | resolve_story_xml(source:&[u8],resolution,scope) -> Result<(Vec<u8>,usize)> | Genuine donor main component and literal no-note source, actual4/0 counts, not a full-package claim |
+| Observed leaves | resolve_story_xml_with_leaf_ranges(source,resolution,scope,leaves:&[Range<usize>]) -> Result<ResolvedStoryLeaves> through render_with_source_ranges | Actual qualified scalar roots inside removed and outside/retained paragraphs, disjoint output mappings |
+| Publication roots | resolve_story_xml_with_publication_roots(source,resolution,scope,publication:i32,roots:&[Range<usize>]) -> Result<ResolvedStoryLeaves> | Existing positive root setup and selected parent restrictions unchanged, retained independent publication beside moved pair |
+| Python | Document.accept_all(), reject_all(), accept/reject_revisions_by_author(author), accept/reject_revisions_in_date_range(start=...,end=...), accept/reject_revision_id(id), document.rs:17336-17389 | Existing usize-to-int return and errors, same literal no-note input and exact selectors, installed save/reopen final rider |
+| CLI | revision accept/reject with existing mutually exclusive --id, --author, --start-date/--end-date or omitted all, main.rs:676-691 and commands.rs:1821 | Actual output count/file using -o and optional --json, independently inspect saved graph |
+| WASM | Existing load/save preservation only | No new revision inspection/resolution method or payload, preserve resulting packages in final installed union |
+
+All public signatures/defaults remain unchanged. No added None/clear/unit/numeric conversion contract. Group qualification uses current selector predicates and physical occurrences, not new public selection behavior. Nested/private renderer callers at comparison.rs:8396 and :30740 must retain their existing publication/leaf context. Partial selectors are preserved explicitly, not promoted to All.
+
+## Dependency readiness
+
+No formal dependency. F391 and F392 remain separate owners and no completion is presumed. Source overlap in revision.rs/comparison.rs requires Root's normal lease scheduling. This draft gives no claim or compiler grant. Root must approve the sole contract after independent review and authenticate the actual Base before implementation. F387 comparison source and F392 isolated carriers are untouched by drafting.
+
+## Acceptance criteria
+
+| ID | Input | Exact observation | Consumers/local evidence | Final rider |
+|---|---|---|---|---|
+| A1 | Genuine Word7c2b main component, both directions | Actual4 main revisions resolve, Accept retains destination paragraph/ref2, Reject source/ref1. Correct amber/cobalt/A/jade or amber/A/cobalt/jade, exact sentinel shells,0 move revisions/ranges, second resolution0 | Native component test word_paragraph_move_resolves_native_paired_endpoints. Actual fresh OLD/FIXED outcomes required | Word/native and full donor notes remain distinct |
+| A2 | Independent literal no-note counterpart with different source/destination pPr, aliases and untouched raw neighbor | Public A/R Ok4, retained moved paragraph keeps its own shell, neighbors/opaque bytes unchanged, save/reopen, actual revisions0 and repeat0 | paragraph_move_keeps_the_retained_shell_and_neighbors | Installed Python/CLI and schema |
+| A3 | All, matching/nonmatching authors/dates, id-only mark/content, complete duplicate-id occurrence selection | Full group applies only when all actual occurrences match. Partial group preserves exact prior behavior/error and pending endpoints. Counts physical, never marker/id count | paragraph_move_selection_keeps_incomplete_ranges_pending | Cross-consumer selector union |
+| A4 | Missing/foreign/duplicate/crossed/name-mismatched endpoints, unrelated opaque/range boundary | No blanket skip or forced success, old first error unchanged where the old source refuses, incoming state unchanged on actual Err | paragraph_move_requires_unique_qualified_range_ownership | Namespace/schema imported corpus |
+| A5 | Zero/one/many independent pairs, moved earlier/later, direct/block-control/cell/related placement | Same positive policy in admitted same-container contexts. No cross-cell/story/note/host pairing, no inline/block confusion | paragraph_move_uses_its_immediate_block_owner | All-story installed corpus |
+| A6 | Table retained/removed, ordinary deleted mark, terminal mark and raw gaps near new pair | Existing merge/table/final-paragraph behavior and first errors remain, exact untouched source preserved | paragraph_move_does_not_skip_independent_boundaries | Existing structural resolution suite |
+| A7 | Real scalar leaves and independent publication roots before, inside and after moved pair | Retained exact source owners/map offsets, removed leaves None, old invalid/crossing setup first errors, no duplicated namespace or Source proof | paragraph_move_transports_only_qualified_retained_leaves | Integrated textbox/Field composition |
+| A8 | Whole genuine donor fresh public resolution, reached stages only | Preserve actual ReadPASS/AcceptErr history. After renderer repair record next actual first frontier, no automatic complete Ok8 claim or invented Reject. Keep note identities1/2 and full original eight-element obligation under F392 | Existing F392 donor qualifier, separately granted composition | F391/F392 full native identity/notes/producer acceptance |
+| A9 | Actual failing selected malformed property beside affected move and unrelated held owner | Old first error and exact package/typed/held state after Err. Successful repeat no-op checked separately | paragraph_move_failure_is_atomic_before_publication | Installed/held lifetime union |
+| A10 | Increasing unrelated paragraphs and independent pairs | Bounded inventory/namespace work, no repeated whole-story scans or per-pair copies, semantic outputs still correct | paragraph_move_inventory_has_bounded_work | Existing resource/RSS/timing acceptance |
+
+Q1306 maps separately to A1/A2 positive pairing and shell, A3 selection/count, A4/A6 old errors/opaque/table, A7 observed/publication, A8 owner-story boundary and A9/A10 lifetime/work. No part of the F392 donor obligation is silently discharged by a reduced no-note case.
+
+## Test matrix
+
+| Case | Combination | Wrong implementation rejected |
+|---|---|---|
+| M1 | Actual Word main XML and independent no-note, Accept and mirrored Reject | Note-only guess, blind expected Err, source-shell reuse |
+| M2 | Range start inside p versus direct before p, end direct after p, distinct source/destination namespace/property metadata | Hardcoded native numeric ids or merging into the next paragraph |
+| M3 | Complete All/author/date group, nonmatch, mark-only and content-only ids, repeated physical numeric id | Equality grouping, deleting unselected markers, counts by unique id |
+| M4 | Missing/name mismatch/duplicate/crossing, foreign QName/local shadow and independent bookmark/PI | Skip all zero-width tokens or treat text/name alone as ownership |
+| M5 | Zero/one/many pairs and block-control/cell, related normal owner, wrong row/inline context | Body-only copied policy or crossing owners |
+| M6 | Retained table, fully removed table, ordinary ins/del marks and final paragraph | Global adjacency/last-paragraph guard removal |
+| M7 | Nonempty before/retained/removed leaf vectors and genuine publication-root sibling | Empty-vector proof, wrong rebasing, publication-root setup bypass |
+| M8 | First malformed selected envelope and untouched held neighbor, A/R/save/reopen | Error-order change or committing a partial candidate |
+
+No Cartesian campaign is required. Representative different-parent and leaf/publication cases must genuinely reach the changed route. Unsupported grammar controls require the actual prior outcome, not arbitrary Err. Nested ranges and multi-paragraph-per-range are not new positive domain in this initial contract. Their bytes/old decisions remain unchanged and their omission is explicit.
+
+## Test plan and proposed LOCAL gate
+
+Regression is the single test gate. Add tests in existing revision.rs::tests and existing Native integration carrier modules only, no new binary or product file. Obtain an actual identified OLD semantic failure before source repair for the independent no-note and mirrored route. The actual donor Accept error is retained applicable historical evidence, not current candidate GREEN. A setup/compile failure stops dependent bodies. Assert exact source/target identities, actual catalogue/body/footer and successful current artifact join.
+
+The planned local binary is the existing rdocx libtest, built once for a coherent batch with pinned Rust1.97.1, `cargo test -p rdocx --all-features --lib --no-run --locked --offline --jobs 2 --message-format=json`, RUST_MIN_STACK=8388608 and an exclusive future claimed-tree target /private/tmp/rdocx-s961-f404-target. These are future commands, not an execution grant or target query. Require actual successful build-finished, exact claimed manifest/lib/test-profile executable, copied hash, positive exact catalogue and actual selected body footers. The public no-note Document cases can live in that same existing test module. Only if a required genuine integration caller cannot be represented there, use the existing no-default integration_test artifact under a separate bounded grant, with no new test binary. F392's independent donor qualifier retains its own source/configuration/evidence epochs.
+
+| Timing | Evidence | Required result |
+|---|---|---|
+| Tests first | A1/A2 actual OLD, A3/A4/A6 unchanged controls | Real main-render mismatch with reached first cause, honest unvisited later limits |
+| Fixed local | A1-A7/A9/A10 focused regression bodies | Actual semantic success/old refusals, exact preserved source and leaf maps, restored passes |
+| Sensitivity | Restore generic adjacency route, skip all boundaries, retain wrong shell, ignore counterpart selection, count range markers, omit observed-state initialization | Each plausible wrong implementation fails its named semantic assertion, not compilation. Exact restoration and affected GREEN |
+| Scoped | F404-bound verify, changed-crate strict lint, fmt/prose/adapters/diff and independent working microscope | Actual applicable scoped results and zero defects/smells before prepare |
+| Final integrated | Full Native, installed Python/CLI/typing/WASM preservation, schema, hash49, Word and resource/SemVer/full sprint review | Current integrated source and actual artifacts, no per-worker full/oracle repetition |
+
+If a formal renderer-provider prefix is needed, recommend an explicitly approved genuine LOCAL gate: all A1-A7/A9/A10 focused renderer regressions and no-note full public A/R/save/reopen must pass, meaningful sensitivities restore GREEN, strict scoped checks pass, independent microscope is clean and source is integrated. A1's actual native main-component A/R count4 is additionally required. A8 records full donor composition at its actual reached boundary and preserves any next distinct note error for its own owner. This is renderer-only LOCAL, never full F392 or Word endpoint completion. No formal dependency or completion permission is created by this draft. Root must explicitly adopt that prefix contract before using it.
+
+Actual Word Accept/Reject of a new output is final native evidence, separately authorized and version-bound. The existing Word7c2b observation already supplies genuine input/read facts and is not repeated to manufacture history. Preserve private author metadata and selected XML custody. No fixture binary is committed. Retain the native artifact externally and construct the no-note source as literal XML in an existing test carrier.
+
+## HLD impact
+
+- docs/hld/03-architecture.md: operation-local complete paragraph-move/range ownership and leaf/publication lifetime.
+- docs/hld/04-opc-and-packaging.md: whole moved paragraph removal, retained shell/neighbor/namespace behavior, paired marker retirement and atomic publication.
+- docs/hld/10-bindings-spec.md: unchanged APIs/selectors, physical counts and bounded positive resolution behavior across consumers.
+- docs/hld/12-testing-strategy.md: genuine donor versus literal counterpart, first-frontier/no-note prefix and full-note/final evidence separation.
+- docs/hld/14-development-backlog.md: implemented renderer support boundary and remaining F392/F391 acceptance separation.
+
+## Risk routing
+
+Matched canonical risk-routing rows: parser/serializer and XML relocation, shared multi-consumer semantics, grammar/scope/empty collections, external oracle, compatibility/ordering and bounded-work optimization. Mandatory readings include the cited packaging/source contracts, bindings selectors, PresentationML preservation conventions only as an unaffected family boundary, and differential-testing's provenance/composition rules. No PresentationML code or render/font behavior changes.
+
+Extra final checks are schema/order and opaque roundtrip on affected Word outputs, installed Native/Python/CLI selector/destination agreement, actual version/action/source-bound Word observation, existing WASM package preservation and resource/SemVer union. Scoped work still requires meaningful local regression, first-error and leaf/publication controls. No public signature, new getter/binding, feature/dependency or release script is proposed, so no new API/stub/factory/publication flow is invented. An intentional new successful resolution remains a reported behavior change even with unchanged signatures.
+
+## Hash harness
+
+Expected unchanged49 entries. No baseline rerecording. Any actual output delta on a baseline blocks integration until independently explained and reviewed. The renderer correction is a labelled behavior change on previously failing owned move inputs, never a file move. Full hash acceptance runs once over the integrated sprint.
+
+## Implementation checklist
+
+- [x] Root resolves Q1306 choices and independent contract closure before approval.
+- [ ] Claim actual Base, source overlap lease and current source/applicability pins.
+- [ ] Freeze tests and genuine OLD semantic outcomes, without rewriting prior donor/setup failures.
+- [ ] Implement one qualified pair policy and both RenderState initializations, retain fallback merge/first errors.
+- [ ] Earn all focused A1-A7/A9/A10, actual A8 composition frontier and sensitivity/restoration.
+- [ ] Update all five HLD current-intent files under coordinated ownership.
+- [ ] Pass scoped checks and independent working microscope, prepare normal handoff without shared ledgers.
+- [ ] Keep final Word/installed/schema/hash/resource/SemVer/full and F392 complete-donor debts explicit.
+
+## Open questions
+
+| ID | Scope | Recommendation | Status |
+|---|---|---|---|
+| Q-S961-INT-1306 | F404 A1-A10, F392 donor composition and F391 closed owner boundary | Adopt the finite complete paired whole-paragraph rule, current-scope completeness, exact retained shell and four-marker retirement above. Keep partial/unproved old policy and note-owner grammar separate. Permit renderer-only LOCAL only if its named genuine gate actually passes and is explicitly adopted | INT approved after independent full contract pass1 SHA99ecd1feb1b7ec23bed9a14857a7373600fd189f7c1c1320e6c780f1f590e983 reached zero defects, smells and nitpicks, under the standing recommendation ruling |
+
+This sole draft records all proposed private operations and lifetimes, supported/excluded imported shapes, counts, error/lifecycle and evidence boundaries. It is not implementation, approval, runtime or provider completion. No new user question is issued during the granted --draft phase. Any newly established source contradiction returns to this same plan, without a second live plan or a blind runtime campaign.
+
+
+## INT approval and genuine renderer LOCAL contract, 2026-11-29
+
+Root adopts the finite paired whole-paragraph grammar, exact selected occurrences and four-marker retirement after the actual independent full pass1 reached zero defects, smells and nitpicks. The preceding draft-stage language describes the reviewed proposal. The sole plan is approved. Root explicitly selects the proposed genuine renderer-only LOCAL gate: actual A1-A7/A9/A10, main-component A/R count4, complete literal no-note public A/R/save/reopen, meaningful compiled sensitivities with exact restored GREEN, applicable scoped checks, clean independent working microscope and integrated source ancestry. A8 preserves the actual full donor frontier and every remaining F391/F392 obligation. It does not count an unexpected public Err as successful full-donor resolution. No provider completion, Source credit or full/F392 acceptance is inferred. Claim and implementation still require their normal recorded lifecycle and the two-writer/one-compiler schedule.
