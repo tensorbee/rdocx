@@ -8676,3 +8676,7 @@ Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:10053. The existi
 ## Q-S961-INT-1316, F-X378 marker edits and maps result type
 
 Actual F-X378 scoped lint1 failed at crates/rdocx/src/field.rs:10471. The existing S96.1 F-X378 story owns this gate finding. Root adopts the minimal recommendation: Keep the exact concrete marker edits and identity maps together, with a function-local type-complexity rationale and no blanket lint allowance or new abstraction. Preserve actual failed exit101 and exact Source2 results at their source epoch. Rerun affected checks after repair, with no semantic success inferred from lint.
+
+## Q-S961-INT-1317, F-X404 retained reference owner and cut oracle
+
+Independent initial test preflight D1 identifies global reference-ID checks without the approved physical owner and offset36 assertions. The existing S96.1 F-X404 story owns this verification repair. Root adopts literal Accept paragraph2/id2/offset36 and Reject paragraph1/id1/offset36, exactly one qualified reference and none outside the retained owner, preserving every existing predicate. This is a test-source gap before any OLD run, not an observed product failure or acceptance waiver.
