@@ -2645,9 +2645,13 @@ maps, and appended calls preserve those results instead of allocating old
 identities again.
 
 Retained original owner storage and definition handles provide the source-key
-frame after the old complete import prefix. The continuation selects appended definitions only from newly reached note
-and comment payloads. Retaining a header/footer in the physical roster does
-not import a header-only style or list definition, which remains F-X380.
+frame after the old complete import prefix. The continuation selects appended
+definitions from newly reached note and comment payloads. Selected physical
+header/footer payloads also close explicit style and numbering dependencies
+against retained original definitions. The suffix excludes every completed
+prefix key and preserves original definition order. Its original scalar slots
+are translated through the actual prefix edits before final current-frame
+publication, without cascading substitutions over generated values.
 The continuation joins actual old and new maps before finalizing an affected
 imported owner. Style, number,
 note, comment and identity edits are simultaneous original-key edits, not a
@@ -2655,6 +2659,18 @@ global patch over provisional output. Actual completed marker allocations are
 retained. Unchanged owners keep their existing output and Source schedule.
 New owner-local resources use the existing OPC closure, copier, checked
 relationship allocators and opaque-payload refusals.
+
+The scoped fragment factory preserves its existing acquisition order, then adds
+missing qualified header/footer targets from the actual projected main source
+and candidate relationship table. Canonical cache keys do not replace the
+resolved spellings supplied to existing readers. Original association requires
+the actual frozen Arc, never equal bytes alone. After the prefix's final parent
+read, missing current producers complete their retained real edit recipes and
+register the actual current Arc before suffix discovery. Empty suffixes can
+therefore incur producer completion without suffix publication or typed reads.
+The added initial acquisition and post-prefix completion preserve their real
+error priority and resource costs. Neither phase supplies new quota or Source
+authority, and ordinary Bytes/None keeps its separate importer path.
 
 A reused host part remains immutable for its original users. If a final map
 requires different references, the operation creates a fresh owned copy and

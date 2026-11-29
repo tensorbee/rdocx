@@ -5524,6 +5524,15 @@ selection and final comment/paragraph maps. Reused host parts stay unchanged,
 with a fresh owned copy and narrowly repointed imported references when final
 maps require an edit.
 
+Selected header/footer-only explicit style and numbering dependencies use the
+same original-key closure and joined final maps. General/Python insertion, rich
+merge and Source/Bytes template-copy callers retain their own selection and
+relationship policies. Source uses genuine original and current producer
+associations, including completion needed before a later same-operation factory.
+None/Bytes acquires no scoped authority. A complete empty suffix adds no suffix
+publication or read, while actual missing producer completion remains charged.
+Existing signatures, source-owned numbering and staged failure atomicity remain.
+
 Rich merge keeps its existing prohibition on external companion edges. Legacy
 and versioned template callers retain grammar, formatter order, occurrence
 counts, original callback locations and zero/one/many publication behavior.

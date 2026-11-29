@@ -2908,6 +2908,19 @@ source keys. An original key equal to an earlier destination value is not a
 second substitution. No body insertion, old allocator or Source producer is
 replayed merely to recover proof.
 
+Selected header/footer style and numbering closure retains original definition
+keys through that complete prefix. Only dependencies absent from its completed
+maps enter the suffix. Their original reference slots are transported through
+actual ordered prefix edits before one simultaneous current-coordinate update.
+An imported owner needing changed final references receives a fresh owned copy
+rather than modifying an equivalent destination part behind existing users.
+Scoped ingress uses the actual original or current shared storage, canonical
+private cache identity and resolved wire spelling. A selected-source census can
+add qualified prior-section targets after projection and relationship remapping.
+An actual copied producer is completed before suffix discovery, including when
+the suffix is empty. This producer work is separate from suffix publication and
+uses the existing operation, lineage and limits without replaying allocators.
+
 Earlier main/note reference scalars use a bounded original-occurrence handoff
 when a newly selected owner defines their target. The original occurrence,
 actual completed A map and current physical field carrier distinguish an
