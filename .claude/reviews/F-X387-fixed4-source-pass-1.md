@@ -1,0 +1,13 @@
+# F-X387 fixed4 affected source preflight, pass 1
+
+Verdict: 0 defects, 0 smells, 0 nitpicks in this bounded static assessment. This is not the full working microscope, compilation or acceptance.
+
+Read the approved parent-context amendment, complete production diff, lifecycle inventory and full affected source. Authenticated the18 frozen payloads and29 source/configuration pins in .claude/scratch/F-X387-fixed4-source-20261129. Worker comparison.rs is b98aa8e4c4fb1772de12421f764700dbf3d6074945321ae195f53497f79a2a42. The original seven-test tail remains affca8ac1413aff4968ee2e8ac405305cdd4e28193069ab7f10ea0449cc1ed60.
+
+At comparison.rs:9517, manual equality retains every old nonsegment member and strict legacy segment comparison when either qualified projection is unavailable. The pointwise display comparison consumes Unicode scalars while preserving owner/property/residual and boundary distinctions. At :9642, qualification follows existing graph validation, matches actual capture association and retains source residuals before changing only a comparison copy. Its parent namespace operand is distinct from the existing first-root effective scope. Unsupported geometry and owner associations decline the additional representation. This static pass does not establish the mandatory namespace, opaque-property or fragmentation controls.
+
+At :12870, input-control selection uses captured local input windows, actual role/story/path/slot association, exact source equality and one physical control census. Ambiguous, crossing or cardinality-mismatched associations retain the existing source-control refusal. The selected vector feeds the existing paragraph control loop at :13219, including its paths, origins, roots and budget-hole handling. It does not supply emitted intervals as input authority.
+
+The association is captured at the two existing paragraph/control sites, forwarded with the existing prepared-result binding, and saved/restored beside existing clone bindings. Actual inherited parent scope is retained before first-root locals are folded at :13138. Existing occurrence.scope remains unchanged. No new caller prefix scan or public API is added. The real map, path, story, namespace, atom, source-window and residual copies remain resource obligations.
+
+Defects:0. Smells:0. Nitpicks:0. Seven new contract controls remain unauthored. Existing seven bodies,44 prospective cells, genuine nonempty leaves, first-error/work controls, sensitivities, scoped checks, full independent microscope and final riders remain due. A separately granted fresh build and positive catalogues may qualify only the actual subsequently reached bodies. No source or evidence was changed during this review. END.

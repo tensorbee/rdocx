@@ -8704,3 +8704,16 @@ Independent first production preflight D1 confirms three new E-sized arrays and 
 ## Q-S961-INT-1323, F-X404 unused selected revision vector
 
 Independent first production preflight S1 confirms stored selected revision IDs have only debug length consumers. Root adopts the smallest consumed representation, retaining the full selection walk and existing RenderState.resolved counts without persisting unused IDs. Reconcile the private record contract and a many-wrapper/fixed-endpoint discriminator before source remediation. The existing S96.1 F-X404 story owns this finding. Preserve frozen production1/sourcebe8, all eight unchanged tests and actual OLD evidence. Independent amendment closure and affected review remain required.
+
+
+## Q-S961-INT-1324, F-X378 active opaque reference controls
+
+Independent working microscope pass2 D1 identifies missing deciding controls for the new active unsupported-GeneralRef preservation and logical-check-before-skip branches. Root adopts tests-only remediation in the existing F-X378 field test carrier. Use a nonempty name map, actual completed qualified opaque instruction beside a supported editable partner, exact bytes and an unsupported unmatched tail. Require the existing exact logical-correspondence cause when a known original predicts its completed-A text but the current opaque instruction differs. Preserve supported Source5 actual GREEN, production and every old test. Direct callee coverage does not invent public unknown-entity admission. Meaningful flag/check-order sensitivities and a clean successor review remain due.
+
+## Q-S961-INT-1325, F-X405 glossary None input provenance
+
+Independent bounded recursive-publication contract pass1 D1 identifies indistinguishable parsed/mutated and separately assigned Body None values requiring different wrapper-input provenance. Root adopts a truthful uniform current None policy or an actually enforceable existing representation before approval. No model address, equality, wrapper coincidence or optional work may invent assignment history. Fix paired equal-current-value mutation/assignment literals and preserve explicit Some replacement/deletion and legacy behavior. F-X405 remains draft with full LOCAL and Body storage obligations intact.
+
+## Q-S961-INT-1326, F-X405 raw account and mapped-output bridge
+
+Independent bounded recursive-publication contract pass1 D2 identifies missing concrete fields/signatures/caller custody for the active borrowed capture account and transformed map at the proposed raw publication boundary. Root adopts a bounded private operand closure naming actual account lifetimes, original map geometry, foreign-preparation transform or owning refusal, output receipt and real callers. Legacy None is distinct from mandatory active-parent forwarding. No generated map, new Source enrollment, renewed output-derived limit or silent map discard is permitted. Require actual tracked raw insertion and active-account refusal controls, including standalone normalization. F-X405 remains draft pending revised independent assessment.
