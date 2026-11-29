@@ -27,8 +27,19 @@ owner ids distinct from independently observed Word serialization. Controlled
 cases cover partial selection, multiple owners and wrappers, the complete
 all-story reference census, exact old refusals and valid retained complete-field
 publication roots. Lazy classifier, extractor and metadata-copy work remain real
-costs. Compiled semantic sensitivities and restored GREEN are separate from
-setup failures, catalogue membership and successful compilation.
+costs. Paired passive-metadata controls cover valid rsidDel/rsidP values in
+both directions, invalid lengths/hex, foreign attributes and retained opaque
+owners. Freeze actual OLD Results and complete graphs before the extension.
+Exact compatibility assertions preserve safe partial successes as well as
+refusals. Complete-main/partial-note cases must reach pair proof before testing
+note selection. Direction controls inspect the actual proof owner set because
+an action filter can mask a wrongly admitted owner in the final public graph.
+Measure real true-parser attempts, failed candidate Vec/String capacities and
+retained/conversion components without claiming whole-process peak RSS.
+Compiled sensitivities omit admission, accept invalid metadata, bypass both
+selection gates, omit direction matching and discard pair proof. Their reached
+deciding assertions and restored GREEN are separate from setup failures,
+catalogue membership and successful compilation.
 
 Selected-fragment dependency regressions distinguish header/footer-only style
 and numbering closure from main, note and comment dependencies. Independent

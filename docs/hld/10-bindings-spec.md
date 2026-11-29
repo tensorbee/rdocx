@@ -3658,8 +3658,16 @@ Partial or unsupported proof retains its existing result, including safe
 partial successes. Retained owners keep final-paragraph protection. No selector,
 signature, comparison custody, note renumbering or public ownership API is added.
 
-Callable signatures, result counts, selector conflicts and held-handle policies
-are unchanged. A failed Native/Python action preserves its immediate receiver,
+A strict-shape absence can use qualified Word rsidDel/rsidP paragraph metadata
+only after a genuine complete selected moved-reference pair is proved. The
+existing eight-digit ASCII hexadecimal validation, matching actual direction
+and complete note selection remain required. Ordinary or zero-reference notes
+retain strict grammar. Unsupported and partial candidates keep their existing
+public outcomes, even when this narrow proof attempt now incurs pair work.
+Newly reached note-parser errors remain deferred until after main rendering.
+
+Callable signatures, physical counting rules, selector conflicts and held-handle
+policies are unchanged. A failed Native/Python action preserves its immediate receiver,
 and a refused CLI action does not publish or overwrite output. Earlier real
 successful actions remain committed. Final new-output Word-save two-family,
 maximum-name, actual public-runtime and SDK qualification remains pending under

@@ -2360,8 +2360,17 @@ identifies physical source and destination roles for either outer action.
 Deletion-shaped definitions require the source wrapper and insertion-shaped
 definitions the destination wrapper. The extractor retains both paragraphs'
 actual revision ranges and metadata without deduplicating ids. Complete note
-selection and the unchanged all-story census precede this fallback. Each reached
-part retains its lazy inventory, including an empty result, until discovery ends.
+selection and the unchanged all-story census precede this fallback for strict
+closed shapes. When strict shape is absent, the exact census and direct moved
+reference first qualify a complete selected pair before the same grammar can
+accept Word rsidDel/rsidP paragraph attributes with eight ASCII hexadecimal
+digits. Direction, complete definition selection and every other grammar rule
+still decide admission. Plain, zero-reference and strict ordinary routes gain
+no new metadata allowance. A partial or unsupported extended candidate can incur
+real pair work before declining. Its vector is extracted once and reused, with
+actual failed-attempt capacity and conversion overlap included in storage.
+Each reached part retains its lazy inventory, including an empty result, until
+discovery ends.
 No pair or tree association survives the operation. The existing common removal
 batch transports valid retained complete-field publication roots before related
 rendering, with unchanged terminal protection and immediate-input atomicity.

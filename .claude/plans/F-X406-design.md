@@ -518,3 +518,17 @@ Root authorizes only exact application under the exclusive worker lease with act
 ## Q-S961-INT-1405, F-X406 direction sensitivity needs a deciding proof assertion
 
 The production candidate compatibility helper at comparison.rs.candidate:64523 observes actual ownership proofs but does not assert exclusion of the mismatched direction owner. Source analysis shows removing only the direction comparison can still preserve the frozen Ok8 and both-definition result because common removal retains that action-opposite owner. Root adopts a separate bounded assertion-only successor excluding the actual action-removed mismatched owner from the observed proof vector. Preserve all44 literal results and graph/lifecycle assertions. Obtain independent affected preflight and qualify the unmutated assertion before running its meaningful omission sensitivity. Selection sensitivity must account for the existing redundant local and final selection checks rather than claim a masked omission was killed. No product policy change or mutant outcome follows this registration. The existing S96.1 F-X406 story owns this finding.
+
+
+## Root adoption of the Q1405 direction witness
+
+Different affected source pass1 reports0 defects,0 smells and0 nitpicks, SHAe08b2fc8928772d7fca8ce67f105832bcb7f60a05fa3a2e93e8550f3ee9f756e. Root adopts exact comparison7268829b under witness manifest16c8544e. The sole seven-line assertion requires actual direction-row proof IDs Accept2 andReject1, derived from the physical input roles. All44 literal Results/graphs/lifecycle and all production remain unchanged from independently reviewed8319/590. Root may apply this exact assertion before the fresh FIXED cohort, preserving the production all-targets check at its exact preceding source. Actual healthy assertion execution remains mandatory before its omission sensitivity. Prefer every sensitivity rebased onto the same qualified7268/590 baseline. No sensitivity kill, FIXED or LOCAL is claimed by this adoption.
+
+
+## Root disposition of the full136 FIXED cohort and sensitivity readiness
+
+Different actual runtime pass6 reports0 defects,0 smells and0 nitpicks, SHA9bc78f494fc0c274c6893550df1ce9fef182c7f2e98e37516bef5b63ba3f776b. Root adopts all136 actual PASS cases under manifestb50eabaa on7268/590, including both authentic donor branches, required12 metadata positives, exact44 OLD compatibility cases, publication lifecycles and healthy Q1405 proof sets. This is bounded FIXED evidence and does not itself establish LOCAL or completion.
+
+Different sensitivity source pass1 reports0/0/0, SHA9c7762d02ae6e2cd54e2a61262fbc864690cc7463f645c55939fdffb10ad7436. Affected rebase pass2 also reports0/0/0, SHA8d561b4dabc50d6c26444bc92e3f36c0df3432df6380bcc33c1ba64a82bce930. Root adopts the exact five proposals under successor manifest381d8493, all based on the qualified7268/590 pair with the direction witness preserved. Separate Root execution grants must bind each exact mutation, actual compiled artifact and completed positive catalogue, then classify the specific reached assertion. Compiler, setup, unrelated assertion or aggregate101 alone is no kill. Authenticate full exact restoration before any next mutation, then obtain restored healthy evidence.
+
+The five current HLD impact files are independently reviewed clean at4f0868277033722daaf4e2f182d77a8589aaca6816b451922c3f03703e07d959. They describe current intent and retain full pending feature/final gates. Scoped verification, actual independent working microscope and normal preparation/integration remain required.

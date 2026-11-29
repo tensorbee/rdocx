@@ -2056,12 +2056,26 @@ paragraph rule, without manufactured comparison provenance.
 
 A closed owner with one current reference can also join a complete selected
 paragraph-move pair in the same borrowed tree. Its actual reference run must be
-directly inside the matching MoveFrom or MoveTo wrapper. The existing ordinary
-ancestry proof runs first and retains its errors and successful results. Only
-its absent proof can request a lazy pair inventory, once per reached part.
+directly inside the matching MoveFrom or MoveTo wrapper. For a strict closed
+shape, the existing ordinary ancestry proof runs first and retains its errors
+and successful results. Its absent proof can request a lazy pair inventory,
+once per reached part.
 Both pair paragraphs contribute every actual revision occurrence to selection,
 alongside every closed-definition occurrence. Distinct note owners can share a
 pair, while repeated references to one owner retain their existing policy.
+
+When strict note shape is absent, one census-bound direct moved reference can
+first prove its complete selected same-tree pair, then retry the same note
+grammar with qualified Word rsidDel and rsidP paragraph metadata. Values retain
+the eight ASCII hexadecimal digit rule. Ordinary and zero-reference owners keep
+the strict grammar. Direction and complete note selection remain mandatory.
+This narrow route can acquire inventory and temporary pair metadata before an
+unsupported or partly selected note declines. Real work includes both direct
+chain searches, actual candidate scans and failed copies. Storage includes
+retained proofs, one current pair vector and parser scratch, plus overlapping
+source/destination conversion buffers. Discovery is serial and grants no new
+capacity or Source authority. Newly reached parser errors retain the deferred
+discovery boundary after main rendering.
 
 Marked and ordinary retirement share one validated original-coordinate removal
 batch and one note publication update. Physical removed revision occurrences add
