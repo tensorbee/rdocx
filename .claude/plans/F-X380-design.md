@@ -963,3 +963,13 @@ Actual Source9 check reports E0609 at template.rs:7857 and8055 because CT_P expo
 ## Q-S961-INT-1395, F-X380 atomicity controls must respect private model backing
 
 Actual Source9 check reports E0616 at template.rs:8708 and8721 because DocumentModel.value is private to its defining module. Root adopts using an existing accessible model/backing comparison if available, or a concrete supported public receiver and held-state snapshot that preserves the promised atomicity without exposing private storage. Do not widen fields, add a forwarding test API, infer Arc identity from equal values or silently remove an ownership assertion. Independently close the exact replacement against the real promised criterion before runtime. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1396, F-X380 new fixture styles require creation before updates
+
+Actual Source10 BODY1 and BODY2 stop in setup at template.rs:7749 and8183. Document::set_style replaces an existing style and correctly refuses missing HeaderOnly. Root adopts using the existing add_style API for genuinely new fixture definitions, while retaining set_style at intentional mutations of existing definitions. Audit every newly added fixture style initialization against its real current style graph, preserve all later nonidentity-S, collision, old-user and Source assertions, and change no product style policy. These setup failures supply no factory, linked-producer or semantic credit. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1397, F-X380 first-error controls must observe the actual pre-factory boundary
+
+Actual Source10 BODY3 returns the exact invalid story relationship id error for the first malformed selected relationship, before any F380 work record. Its receiver part, model and identifier identity assertions pass. The test at template.rs:8731 wrongly requires one factory record, and its later expected rich-mail error prefix also describes a later consumer. Root adopts an exact empty work ledger and the existing story relationship decoder diagnostic for this genuine earlier boundary. Keep the malformed target acquisition and old-P-after-ingress cases separate and trace their actual caller ordering before choosing work and error oracles. Do not insert instrumentation earlier, change product errors, accept arbitrary errors or count the remaining unvisited cases as tested. The existing S96.1 F-X380 story owns this finding.
