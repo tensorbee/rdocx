@@ -79,7 +79,7 @@ Numbers are identities and actual element counts, not converted units. No roundi
 
 ## Dependency readiness
 
-The registered formal dependency is **none**. Do not invent an F287 edge or mark it completed. At read time BACKLOG:869 and CURRENT_SPRINT:27 retain F287 in-progress. F392 is pending/unclaimed at BACKLOG:992 and CURRENT_SPRINT:132. F287 is a shared contract and native-evidence constraint, not an implicitly completed provider. Current source includes integrated F388 comparison changes which must survive any later claim.
+The registered formal dependency is **F-X406**. Root accepted its local provider prefix at7f1b02d3 after source integration5551f541 and the reconciled status policy run passed256 tests with2 skipped. This supplies the genuine donor-consumer prerequisite for separately reviewed F392 diagnostic preparation only. F287 remains a shared contract and native-evidence constraint, not a formal dependency or an implicitly completed provider. F392 remains draft and unclaimed, with Q144, its product choice, all acceptance rows and final gates open. Preserve the integrated F388 and F406 changes on any later claim.
 
 Before claim, reconcile the current integrated Base, approved mechanism and resource ownership with active workers. Approval of this draft would not supply native evidence, a Source lease or a compiler lane. No claim is authorized while the product choice remains open.
 
@@ -216,3 +216,32 @@ Actual F404 Source6 whole-donor Accept and Reject each pass the frozen whole has
 ## Q-S961-INT-1365, Separate the closed-note consumer readiness edge
 
 The selected F392 sequence has a lifecycle cycle: Q144 needs a marker diagnostic before full producer approval, that diagnostic requires actual genuine donor consumption first, and the needed Q1352 consumer repair belongs to the same still-draft F392. Root adopts the bounded normal-workflow split into S96.1 F-X406, M, regression, with completed F404 renderer LOCAL and F391 closed-owner LOCAL prerequisites and no F392 dependency. Q1352 implementation ownership moves to F406 while its actual failures and historical attribution remain. F392 gains the F406 prerequisite and preserves every original acceptance row, mandatory new-after and repeated-reference behavior, Q144 choice and final rider. No partial draft implementation, prototype waiver, inferred provider completion or global hold is selected. Both providers need actual normal prefix recording before claim, and F406 must earn the full genuine eight-element donor LOCAL before diagnostic runtime. Independent full design review and normal lifecycle remain mandatory.
+
+
+## Q-S961-INT-1416, dependency readiness must retain the adopted F406 edge
+
+Independent marker diagnostic pass1 finds a stale statement that no formal provider is registered. Root adopts the exact one-paragraph protocol2 correction, independently confirmed sound by pass2. F406 completed local prefix is accepted at7f1b02d3 after integration5551f541 and actual256 tests with2 skipped. F287 remains a shared contract, and F392 remains draft and unclaimed with Q144 and all original acceptance and final debt open. This correction does not approve a product mechanism or runtime.
+
+## Q-S961-INT-1420, endpoint protocol must reject intraparagraph reference displacement
+
+Independent protocol pass2 finds that full paragraph text hashes and reference IDs cannot distinguish moving reference2 from its fixed scalar offset36 to offset0. Retain the historical Q1137 invariant and adopt explicit physical text-relative offset and qualified paragraph/run containment for both independently frozen constructed endpoints. Preserve Word numeric mapping as an observed association, without requiring harmless run segmentation to match. Require a healthy endpoint and an in-memory wrong-placement discriminator before later source authoring. Root prepares immutable protocol3 for different affected assessment. No product, Word or runtime credit follows this registration.
+
+
+## Root adoption of precise marker-only diagnostic protocol
+
+Different protocol pass3 reports0 defects,0 smells and0 nitpicks at38abd8bec791cf6057076c2f559b4be495e048a1306bd284f2fa4a320f355a28. Both healthy endpoints and an unchanged-text offset0 counterexample distinguish required reference placement, while harmless text-run segmentation remains admissible. Root adopts protocol3 manifest8b7db5b8 for the bounded diagnostic. The exact dedicated Word grant and pristine branch paths are sealed in the existing scratch execution packet, with actual installed16.115.2 build26112215 and first unexpected frontier stops. This is diagnostic evidence collection only. Native source/catalogue/runtime, Q144, full draft approval, producer choice and all original acceptance/final debt remain pending.
+
+
+## Q-S961-INT-1422, marker-only candidate is refused by installed Word
+
+Actual dedicated Word16.115.2 build26112215 refuses pristine139efbbb at ordinary opening and offers recovery. Root declines repair, dismisses subsequent opening errors and verifies no task document remains open. All input hashes remain exact and no output exists. Later save, reopen, Accept and Reject branches remain UNVISITED. Adopt this bounded failed diagnostic and reject any claim that these four added markers alone qualify Word admission. It does not prove a Native result or choose the next safe comparison mechanism. Q144, all four shapes, new-after, repeated references and final acceptance remain open. Different actual evidence assessment is required before changing the product choice.
+
+
+## Q-S961-INT-1423, isolate revision identities in the next bounded diagnostic
+
+Different actual Word evidence pass1 reports0 defects,0 smells and0 nitpicks with Root-observed UI provenance retained at154ec36284abb1f8744df49f399c2cfd48fbdafa4849581fcbf366cd022c5e44. Root adopts its bounded next preparation recommendation: retain the refused marker-only input and separately make its eight revision element IDs distinct1 through8, preserving ranges and all note/reference ownership. Require exact inverse/member checks and different source-independent data/protocol assessment before any further execution. Neither this preparation nor the prior refusal chooses the safe full comparison mechanism. Q144 and all original acceptance/final obligations remain pending.
+
+
+## Q-S961-INT-1424, distinct-ID Word copies must use the new candidate
+
+Root exact-copy preflight finds one stale working-copy instruction naming refused139efbbb despite the new distinct-ID candidate. Adopt the sole operand correction toa4e32992 in a preserved successor protocol before independent assessment. No package or source changes and no runtime occurred. Preserve the old candidate and prior refusal outcome as separate evidence.
