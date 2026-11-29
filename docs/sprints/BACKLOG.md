@@ -8129,3 +8129,35 @@ Implementation exposes an unclosed production boundary in the accepted transport
 ## Q-S961-INT-1383, F-X406 temporary note seed starts at two
 
 Source inspection before any F406 build finds that f406_pair_input expects the first public add_footnote result to be1. Document::new has an empty footnote model, and the existing allocator uses max().unwrap_or(1)+1, so the temporary seed IDs start at2. Every controlled row would stop at that setup assertion. Root adopts only the seed expectation2 onward, preserving the independently authored replacement XML IDs1 onward, every final reference/definition graph and the actual public reopen. This reserves the real part before full controlled XML replaces it, with no allocator or product change and no semantic RED claim. Preserve Source1 and the unexecuted incorrect assumption. The existing S96.1 F-X406 story owns this finding.
+
+Q1383 same-invariant closure: the zero-reference control also discards the real f391 helper return ID and removes a literal reference1. Root adopts capturing that actual returned ID and removing exactly its qualified reference run, with actual one-match and zero-reference premises. Controlled imported XML IDs1 onward remain independent and unchanged. Audit other real allocator helper uses for this same assumption, without broad literal renumbering or a new product rule.
+
+
+## Q-S961-INT-1384, F-X380 scoped publisher needs a borrowed part name
+
+The bounded partial implementation check ends101 with E0308 at field.rs:7288. Existing OPC set_part expects a borrowed str, but the new current-frame publication passes an owned String clone. Root adopts borrowing the actual existing part name without allocation, preserving the selected part, bytes and publication order. Keep the compiler failure and exact checkpoint, perform the ordinary incremental correction and recheck the next coherent source. No Native body ran and no semantic RED or fixed result is inferred. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1385, F-X406 tests must live in the existing test module
+
+Actual Source2 first LIB ends101 with eight E0425 diagnostics and six cannot-test-inner-items warnings. The authored F406 block was inserted before the final file brace inside an existing root-level test function, rather than in comparison::tests. Its private F391 helpers are therefore out of scope, super::reopen_staged refers to the wrong parent, and the six requested selectors would not register. Root adopts relocating the complete unchanged authored block into the actual existing cfg(test) tests module and restoring the original containing test exactly. Preserve every fixture, oracle, imported ID, observer and old test. Do not widen old helper visibility, add a module/file, delete helper controls or count compiler failure as semantic RED. Preserve the full failed source and raw diagnostics, then obtain a different affected placement preflight and actual successful build/positive catalogue before any body. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1386, F-X380 preserve the existing P observation field
+
+The bounded instrumented checkpoint check ends101 with five E0609/E0560 diagnostics. FragmentImportObservation declares scoped_companion_publications while its existing initializer and original tests still use scoped_header_publications. The old P variable and increment remain unchanged. Root adopts restoring the existing field name and exact P meaning, with new S and producer-completion work recorded separately. Do not rename original test assertions, reinterpret old zero as new work, suppress diagnostics or claim a Native result. Preserve the failed partial checkpoint and recheck the corrected coherent source. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1387, F-X380 factory ingress must cover selected historical dependencies
+
+Independent Q1382 contract pass1 D1 finds that the factory enumerates current modeled H/F references, while the importer retains every qualified relationship attribute in projected main XML. A valid prior-section sectPrChange reference can therefore select a header that the factory never visits. Its original Arc exists, but neither name normalization nor cache fixes can recover a Source entry that was never acquired or transferred. Root adopts a bounded handoff from the actual projected selected-dependency relationship inventory to genuine factory/reader Source acquisition, retaining canonical part identity and actual storage provenance. Close this real inventory mismatch without a global Source-completeness assumption, new refusal, Bytes fallback, broad default materialization or Source inferred from equal bytes. Preserve and explicitly specify producer-completion work, old-error ordering and the actual later-factory case. A different affected complete contract assessment is required before implementing this ingress branch. The existing S96.1 F-X380 story owns this finding.
+
+
+## Q-S961-INT-1388, F-X406 pending main text follows its accepted-view getter
+
+Actual Source3 private BODY1 ends101 at comparison.rs:62550 before either resolver action. Its main paragraph oracle incorrectly makes both tracked-content paragraphs empty. ParagraphRef::text calls CT_P::accepted_text, whose accepted revision walker includes Insertion and MoveTo while excluding MoveFrom and Deletion. Root adopts the independent source-derived main view: exclude the moved-from payload and retain the literal moved-to payload, preserving the five physical paragraph slots, exact membership, immutability and pending save/reopen checks. The separate footnote getter still excludes both tracked note payloads and remains empty. Do not learn an oracle from arbitrary failed output, change product getters or count this setup failure as semantic RED. Preserve the failed private body and independently qualify the corrected prerequisite before resolution. The existing S96.1 F-X406 story owns this finding.
+
+
+## Q-S961-INT-1389, F-X406 publication fixture must satisfy the real field transport contract
+
+Actual Source3 BODY5 ends101 before its intended note-removal domain. Its two arbitrary marker and deleted-text roots under deletion31 fail the existing publication validator. Accept discards that parent at revision.rs:1049. Reject lacks a complete complex field at revision.rs:1206. Root adopts a source-derived legal action-retained complete field fixture with actual distinct ordered roots and independently derived counts, preserving held-input, immediate-input, root rebasing and later-error controls. Do not broaden the product validator or claim these failures as semantic RED. Any invalid discarded-publication expectation requires explicit contract reconciliation rather than silent removal. The existing S96.1 F-X406 story owns this finding.
