@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 431 | 346 | 53 | 28 |
-| **Total** | 762 | 628 | 53 | 77 |
+| X, Cross-cutting | 431 | 346 | 54 | 27 |
+| **Total** | 762 | 628 | 54 | 76 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -975,7 +975,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | S96.1 | M | in-progress |
 
-| F-X380 | Keep selected fragment story styles and numbering owned | S96.1 | M | pending |
+| F-X380 | Keep selected fragment story styles and numbering owned | S96.1 | M | in-progress |
 
 | F-X381 | Preserve selected modern comment metadata during fragment import | S96.1 | M | pending |
 
