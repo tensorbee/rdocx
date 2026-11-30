@@ -9822,3 +9822,8 @@ Affected39 runtime3 retains17passing library tests and2failed aggregates. GHR re
 ## Q-S961-INT-1636, F-X374 declare the paired-numbering evidence directory
 
 Affected39 runtime3 completes all24F380core,14OLDP and7extra witnesses, retaining56OLDP exports. Seven subsequent paired rows stop before create_new because F380_NUMBERING_PAIR_DIR is missing at document.rs72300. These are setup failures, not numeric product failures. Census the complete selected helper for mandatory runtime inputs before the next finite grant. Supply separate fresh owned OLDP and paired directories, retain actual generated file identities and END binding, preserve all previous failure receipts and forbid other undeclared overrides.
+
+
+## Q-S961-INT-1637, F-X407 regenerate the complete backlog summary
+
+The F407 claim exposed a prior one-row registration undercount in the generated backlog summary. Regenerate from actual per-milestone rows using their final status cell, exclude table headers and retain archived rows in total membership. Current complete totals are763stories,632done,55in-progress and72pending, including four archived rows. The isolated worker retains its immutable claim Base. Only the canonical integrator corrects these totals. No product evidence or delivery completion follows from this metadata repair.
