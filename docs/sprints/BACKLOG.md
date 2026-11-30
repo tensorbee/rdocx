@@ -9139,3 +9139,8 @@ Root queued the F374 stale-owner diagnostic with send_message after the recipien
 ## Q-S961-INT-1682, F-X387 retain actual prepared-child model coverage at alias binding
 
 The Mixed target trace identifies field_model_coverage built for a prepared cached child by graph_owner, while capture_result_descendants.bind transfers its occurrence, association, graph, scope and facts to the original alias without that coverage. The installed graph makes later graph_owner and graph_tree skip rebuilding it. FieldDisplayCapture.bind_run then cannot qualify the original field key, leaving target source capture pending and its index empty despite a semantic display and real part hashes. Transfer or move only the genuine corresponding already-built coverage at this same handoff, honoring existing one-use, collision, recursion, role and constructor proof. Preserve missing coverage as missing, all old Results and real storage accounting. No reconstructed Source, fabricated complete bitset, quota or weakened guard is permitted. Add genuine cached-alias and strict negative controls before affected runtime and independent review.
+
+
+## Q-S961-INT-1683, retain the stopped F374 test-preparation attempt honestly
+
+An automated classification stopped the agent turn preparing the next local Rust regression run. No execution handoff was returned, and no native execution was authorized or reported for Source8. Keep the frozen Source8 and its clean material review as uncompiled and unrun. Do not retry or reroute that stopped preparation or request broader access. Preserve prior genuine Source7 runtime evidence and continue the other document-library repairs and reviews. The pending F374 runtime requirement is not waived or relabeled as successful.
