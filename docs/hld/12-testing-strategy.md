@@ -5341,6 +5341,22 @@ semantic mutants and clean independent review qualify local behavior only.
 Schema, Word, complete installed typing, Source/resource measurements and the
 final integrated sprint gates remain separate requirements.
 
+Template retained-comment qualification keeps the exact destructive inputs
+through zero, one and repeated copies, public legacy/versioned/formatter calls
+and genuine Source/Bytes helpers. It requires final root refusal and complete
+original receiver, held and package custody, retaining actual import maps,
+first-copy and callback prefixes without exposing an uncommitted candidate.
+A purpose-built conditional retains an original reference and Header reply,
+proving healthy affected publication alongside full removal and partial-marker
+refusals. Main/glossary equal-ID, shared physical source, unrelated logical
+legacy and selected terminal/parent/durable alias controls distinguish logical
+selection from physical ownership. No-change and earlier-error controls require
+no new proof work. Actual work includes failed prefixes and preserves the old
+six-slot observation protocol. Installed Python uses the actual Rust-exported
+inputs, with source-bound wheel, import origin and individual case outcomes.
+These local observations do not replace final schema, Word, hash49, resource,
+SemVer, CI or integrated sprint gates.
+
 `whole_story_removal_and_replacement_preserve_comment_closure` demonstrates
 header replacement and glossary removal orphan failures against the exact
 claim Base. Separate compiled Base controls cover raw and image replacement,

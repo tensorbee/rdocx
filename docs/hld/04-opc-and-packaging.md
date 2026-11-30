@@ -3671,6 +3671,26 @@ comments factory. Returned-model facts commit only after factory success and
 remain paired with that installed package storage. Opaque record maps transport
 selected bytes without certifying their contents as ordinary or Field XML.
 
+Template comment publication inventories qualified start, end and reference
+markers on each physical main or glossary owner before and after staging.
+Normalized related targets are deduplicated within an owner. Shared marked
+sources or shared definition and companion targets cannot lend ownership
+between owners. A decrease affecting an originally defined comment selects its
+original/final connected parent and descendant component. Retained definitions
+must keep their parentage and valid marker multiplicity. Every retained root
+needs an anchor, including a legitimate reference-only anchor. Losing its last
+anchor refuses before publication with the original receiver and held package
+unchanged. Earlier preparation and reopen errors retain priority.
+
+The common logical reader's selected mode preserves raw declaring context and
+selected definition bytes through the existing typed parser. Selected paragraph,
+terminal and durable identities are checked against all physical claims before
+unrelated logical rows are skipped. Empty selection differs from the ordinary
+strict mode. Selection grants neither physical absence nor input authority.
+Actual scan prefixes, records, closure visits and observed storage are measured
+in the existing staging work owner. Retained uncompressed part extents are
+separate from unique heap or RSS, and the old six-value work protocol remains.
+
 ## Expanded input buffer ownership
 
 Package opening finishes content-type, XML-character and relationship checks

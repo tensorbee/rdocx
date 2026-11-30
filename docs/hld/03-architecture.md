@@ -4338,6 +4338,18 @@ the same operation and actual returned-model Source. Ordinary None paths keep
 the existing parser and writer behavior.
 
 
+Template final publication completes its existing staged preparation and reopen
+before proving affected retained comment ownership. The ordinary renderer and
+Source/Bytes copy helper share that final boundary. A no-change operation skips
+the new proof. Read-only original and prepared views keep main and glossary
+ownership separate. Physical marker decreases select defined affected roots,
+ancestors and retained descendants through the shared logical graph reader.
+Its explicit selection suppresses internal marker inventory only. Physical
+identity aliases remain deciding, while unrelated logical legacy rows do not
+become a global publication gate. The original strict reader mode keeps its
+existing validation and error order. Only a successful final proof permits
+commit, without garbage collection, reanchoring or new Source credit.
+
 The owned picture insertion support bridge can return the complete physical picture inventory from the same immutable prepared read used to reconstruct the inserted location. It shares the substantive pictures collector only for field-free prepared main and related sources. Field-bearing sources use the original fresh collection after staged finish. Ordinary insertion-only APIs do not collect pictures or acquire new inventory errors.
 
 

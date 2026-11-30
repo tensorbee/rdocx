@@ -9933,3 +9933,11 @@ Source review identifies a concrete receipt preservation risk: allocate_copied_s
 ## Q-S961-INT-1660, F-X407 reconcile existing F378 template success consumers
 
 Implementation census finds f378_public_template_row at worker document.rs64380to64447 and f378_scoped_row at64277 retaining successful-publication expectations for the same destructive retained-root geometry now owned by F407. Adopt the existing prove-or-refuse contract for these exact affected T/S inputs: when root0 loses its last anchor with retained definitions and Header reply ancestry, require atomic final refusal. Preserve actual import/map/Source/first-copy prefix observations and all unrelated General/rich controls. No padding, GC, reanchoring or fictitious successful candidate may satisfy the old rows. Historical completed F378 provider evidence and delivery records remain bound to their original source. F407 owns the new consumer reconciliation and its actual composed acceptance.
+
+## Q-S961-INT-1661, F-X381 finish installed capture before execution
+
+The unsealed installed preparation retains a borrowed F387 target label in its environment specification and anchors input fingerprints at the start of each line. Actual pytest verbose nocapture can prefix its first print with a node name. Before any grant, bind the specification to the dedicated F381 binding target and parse the exact fixed fingerprint token after an optional pytest prefix, retaining all16 critical member observations and exact Native agreement. Preserve actual pre and post installed RECORD, source guards, eight distinct collected cases and individual outcomes. This is capture preparation repair, with no product failure or installed acceptance claim.
+
+## Q-S961-INT-1662, F-X407 qualify the marker census closure type
+
+The first fixed-source CHECK reports E0282 and E0283 at comments.rs5440 because the fallible marker census closure's local Result has no explicit error type. Bind that existing local as Result<()> without changing its operations, error order, counters or tests. All three actual children ended with source guards qualified, while build, catalogues, bodies and new exports remain unvisited. This compiler setup failure supplies no semantic RED or GREEN. Independently review the one-line successor before a separate affected execution.

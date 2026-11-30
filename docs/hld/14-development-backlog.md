@@ -17368,6 +17368,25 @@ Independent tests-only source preflight pass1 D1 finds that the new archive help
 **Test gate**: regression
 **Spec reference**: 03-architecture.md current comment and template owner lifetime, 04-opc-and-packaging.md preserved comment graph and staged publication, 10-bindings-spec.md template first-copy and refusal contracts, 12-testing-strategy.md actual old/fixed graph and atomicity qualification.
 
-The independently authenticated F-X381 OLD Native2 run exposes Q1603 as an ordinary template defect: public render succeeds, then both live and reopened ownership checks report comment0 orphaned. The fixed bank retains original rows0/1/2, fresh copies allocate3/4, and an original header reply remains parent-linked to root0. Deleting only root0 breaks parent ownership, while reanchoring or adding anchors changes user content. Register F-X407 for the actual ordinary template removal/retention publication boundary. Adopt proving the affected retained ownership graph or atomic refusal when that proof fails, preserving old mandatory errors and unrelated owners. Do not add global garbage collection, synthesize anchors or accept invalid ownership. Its design must explicitly reconcile F-X381 template success/refusal rows before those rows can qualify, without holding unrelated General modern transport implementation.
+Template final publication preserves retained comment root ownership or
+refuses atomically after the existing preparation and reopen. The ordinary
+renderer and genuine Source/Bytes helper share the same read-only proof.
+Physical main and glossary marker counts select defined affected roots and
+their original/final ancestor and retained-descendant closure. Selected logical
+graph reads retain global physical alias and durable identity checks, while
+unrelated logical legacy rows stay outside the affected validation domain.
+Original strict graph reads retain their existing domain and error order.
+No-change operations skip the new proof. There is no garbage collection,
+reanchoring, extra marker, Source grant or quota increase.
 
-Inspect the actual affected physical owner and root/parent/marker graph through zero, one and repeated copies, versioned and formatter public calls and actual Source/Bytes publication. Preserve supported ordinary templates, preexisting unrelated owners, held state and exact earlier errors. Use existing ownership and transaction mechanisms with measured actual work. No new public API, parser framework, uncredited Source, larger quota or blanket validation of unrelated legacy owners. A staged proof is not native Word/schema evidence. An independent contract review and actual LOCAL gate must precede implementation completion. Original schema/Word, hash49, resource, installed binding, CI and final sprint gates remain pending. Size is provisional until source design closes the boundary.
+Qualification keeps the original destructive F378 and F381 consumer inputs,
+requiring exact final refusal and receiver, held and package custody. Genuine
+import maps, Source/Bytes, first-copy, note and callback prefixes remain
+observable where reached. Healthy conditional reference retention, unrelated
+owners, partial-marker refusal, old-error priority, actual staging work and
+same-input installed Python controls distinguish supported publication from
+refusal. The existing private staging work owner records actual failed-prefix
+work and observed storage without changing its six-value protocol. Independent
+review and actual LOCAL evidence govern implementation completion. Schema,
+Word, hash49, resource, installed typing, CI, SemVer and final sprint gates
+remain separate acceptance requirements.
