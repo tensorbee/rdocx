@@ -10159,3 +10159,33 @@ Source31 now passes the original Mixed test, but source inspection confirms that
 ## Q-S961-INT-1705, F-X387 identify the remaining two assertion frontiers
 
 Source31 passes thirteen selected functions, but the local-domain failure omits its actual geometry and first correspondence gate, while healthy reconciliation reports only the aggregate policy error. Preserve both failures and adopt the independently reviewed bounded observation proposal. Add temporary numeric context around the same two existing calls, retaining their inputs, assertions, single evaluations and short-circuit order. Use existing instrumentation storage only, preserve exact inverses and keep resource acceptance separate. Review the applied additions before a separately granted finite two-function run. Do not choose a product fix, weaken a guard or infer an unprinted cause.
+
+
+## Q-S961-INT-1706, F-X381 collapse the row-reader pending condition
+
+Actual Source12 scoped strict Clippy reports collapsible_if in this test-only block. document.rs62213 combines the depth check and existing pending.take pattern. Preserve its evaluation order and row payload. Apply the suggested let-chain without a lint allowance or shipping change, independently review the exact syntax repair and prior evidence applicability, then rerun affected formatting and strict lint checks. Preserve the failed scoped epoch and its unvisited prose/adapters phases.
+
+
+## Q-S961-INT-1707, F-X381 collapse the qualified attribute condition
+
+Actual Source12 scoped strict Clippy reports collapsible_if in this test-only block. document.rs62726 combines the existing bound-namespace pattern and URI/local-name checks. Preserve qualification and decoded value assertions. Apply the suggested let-chain without a lint allowance or shipping change, independently review the exact syntax repair and prior evidence applicability, then rerun affected formatting and strict lint checks. Preserve the failed scoped epoch and its unvisited prose/adapters phases.
+
+
+## Q-S961-INT-1708, F-X381 collapse the retained-root condition
+
+Actual Source12 scoped strict Clippy reports collapsible_if in this test-only block. document.rs64731 combines the existing old-root pattern and CID-kind check. Preserve the exact retained-prefix assertion. Apply the suggested let-chain without a lint allowance or shipping change, independently review the exact syntax repair and prior evidence applicability, then rerun affected formatting and strict lint checks. Preserve the failed scoped epoch and its unvisited prose/adapters phases.
+
+
+## Q-S961-INT-1709, F-X387 observe real enclosing instruction nodes for physical concordance
+
+Independent Source32 source-causal pass2 proves that the actual enclosing control partition requires nested instruction Run and instrText paths, but the current physical node observations omit them while the last Field is in instruction phase. Separate physical concordance from semantic display permission in the same reader. Preserve all required modeled paths, constructor and namespace proof, semantic atoms and actual work. The earliest dynamic aggregate decline remains unknown. Specify and independently review the exact bounded predicate and copy/storage accounting before code.
+
+
+## Q-S961-INT-1710, F-X387 capture the actual logical body context in the private policy test
+
+Independent Source32 source-causal pass2 proves that the healthy private claim uses word/document.xml as its logical story while normalized main inspection indexes body. Construct those test snapshots with the real operation context before genuine capture. Preserve package bytes, roles, physical proof, assertions and all negative partners. Audit the complete existing helper caller closure without rewriting claims or weakening story matching. Fresh affected qualification remains required.
+
+
+## Q-S961-INT-1711, F-X381 authenticate the Markdown review without JSON parsing
+
+Independent Source13 scoped material review finds that the new helper sends the working-pass-3 Markdown reference through its JSON-reading exact helper. This necessarily fails before command launch. Preserve the sealed unexecuted request and replace only that call with a hash-only identity check in a new successor. Independently reassess before granting execution. Keep current source, review contents, semantic evidence applicability and the four actual scoped commands unchanged.
