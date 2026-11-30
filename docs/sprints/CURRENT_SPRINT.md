@@ -9865,3 +9865,31 @@ The same-artifact regression16 group completes13passes and3failures. The incompl
 ## Q-S961-INT-1645, F-X381 complete equivalent opaque byte-view typing
 
 The second fixed CHECK succeeds past the first three repairs and reports E0282 at field.rs10479 on the Comment event byte clone. No library or tests run. Inspect all adjacent equivalent Comment, PI, GeneralRef and DocType arms together and use explicit borrowed byte slices while preserving each single clone, event tag and order. This is a coherent type-disambiguation repair, not permission to change opaque-envelope semantics. Preserve the second failed CHECK and independently assess the exact inverse before the next actual compile.
+
+
+## Q-S961-INT-1646, F-X407 select mandatory same-input binding tests explicitly
+
+Independent test-material pass1 identifies the unmarked eight-cell Python function at test_core.py28067 requiring F407_SHARED_INPUT_DIR at28077, while current CI555 excludes only f295_final_growth and the marker registry lacks s961_same_input. Adopt the already reviewed F374 Q1488/Q1492 four-file selection mechanism for this supplied-input test: mark the function, register the marker, update the current ordinary CI conjunction and all three exact policy operands including the negative F295 inversion. Preserve existing marker registrations, all eight substantive cells and mandatory explicit LOCAL/final execution. No skip or Python fixture generator is permitted. This owns current selection without assuming the pending F374 implementation is available.
+
+
+## Q-S961-INT-1647, F-X381 classify the actual BOM modern-row loss
+
+Source5 actual execution3 passes CHECK and runs all six independent standalone bodies. The BOM control stops at document.rs62129 with0actual modern rows versus4expected after reaching its printed preconditions. Preserve the whole input and all root/container/row assertions. Identify the actual BOM byte-frame and consumer cause before a minimal correction. No unprinted partner ordinal, output-derived map or reduced-input pass is inferred.
+
+## Q-S961-INT-1648, F-X381 reconcile actual retained root relationship observation
+
+The same execution reaches document.rs64069 with qualified root attribute observations empty versus expected rId0. Trace actual source/destination root attributes, relationship authority and the assertion helper before deciding product loss or test-premise error. Preserve rich atomic refusal and every retained envelope control. Prior source review and compilation supply no runtime proof of this expectation.
+
+## Q-S961-INT-1649, F-X381 repair the repeated Source range panic
+
+The genuine current-related Source repeat control reaches a panic at document.rs17365 because a slice begins1011 and ends555. Preserve actual Source/Bytes mode, current-related versus original-lineage assertions, both repeats and all coordinate/ownership checks. Identify the concrete range producer and consumer before fixing it. Do not clamp the range, fabricate Source from equal bytes or suppress the panic with a weakened control. The original51 aggregate remains unvisited because the six prerequisites did not all pass.
+
+
+## Q-S961-INT-1650, F-X374 label the temporary capture contract accurately
+
+Readback of runtime6 identifies copied unused F387 contract and acceptance labels in its request and end metadata, while its actual source guard correctly binds F374 plan75358ca4. Preserve that executed capsule. The separate Source2 successor must name F374's actual contract and own diagnostic scope, and parse its own numeric schema. This is capture metadata repair, not evidence that any source, output or LOCAL gate passed. Source2 already requires a fresh actual build for its added caller witness.
+
+
+## Q-S961-INT-1651, F-X387 initialize the new boundary work counters
+
+Independent nested-boundary source pass1 identifies three new F387GuardWork fields at comparison.rs159to161 missing from the explicit const F387_GUARD_WORK initializer at209to213. Add zero initializers for these actual counters while preserving all runtime increments, reset/read semantics and source-derived controls. No Cargo or libtest body has qualified this repair yet. The nested-boundary algorithm has no additional material finding in that bounded source pass, with old acceptance and Source guards retained.
