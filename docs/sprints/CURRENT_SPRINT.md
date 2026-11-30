@@ -129,7 +129,7 @@
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | done | - |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | in-progress | codex |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | done | - |
-| F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
+| F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | in-progress | codex |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | codex |
@@ -9317,3 +9317,8 @@ Register the independent full design review nitpick under existing S96.1 F-X392.
 ## F-X392 design approved after complete contract closure
 
 The sole plan is approved after independent full contract pass2 reaches0defects0smells0nitpicks atb8746b5d1811927407877151d436050beb833ca4e90de22147b0edb11d840a9f. The exact late common-normal-owner/new-move refusal and all success/identity/consumer/native obligations remain. HLD14 reconciles the existing completed F406 prerequisite. Implementation remains pending and unclaimed, with no source writer or compiler grant supplied by approval. No LOCAL, final delivery or release result is inferred. The mandatory actual approval-state policy run follows.
+
+
+## Q-S961-INT-1515, F-X392 claim summary regeneration must use actual sentinels
+
+The first updater changed the current-sprint row, then stopped before backlog publication because it expected X rather than the actual MX sentinel. Its next pre-write validation also rejected a numeric-only parser that omitted legitimate suffixed F-IDs. Preserve these failed checks and the partial current row. Adopt validating all25 actual milestone sections and every real F-ID, including suffixes while excluding the F-ID header, before publishing the reconciled backlog and summary. All762 unique registered stories determine the counts. No claim commit, worker creation or passing policy was asserted for either failed attempt. The completed claim still requires its normal policy run.

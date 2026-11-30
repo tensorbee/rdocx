@@ -557,3 +557,8 @@ This selects the bounded direction only. The complete concrete private signature
 ## Q-S961-INT-1514, active helper coordinates must match the mechanism source
 
 Independent full mechanism contract pass1 reports zero defects, zero smells and one nitpick at0b780eeca87b9d255550766aaac556ce988b90452decc07421fae5bdb5b502a1. Root adopts correcting only the four active helper coordinates to footnote_reference_sites4608, compare_footnote_parts7384, bind_note_reference_revisions7773 and verify_footnote_destination7935. The fully reviewed live mechanism sections replace preparation-only wording in this sole canonical draft. Every other proposed byte and the complete explicitly historical suffix remain unchanged. Different affected assessment must reach zero before normal approval. No claim, source grant, test or runtime result follows this document correction.
+
+
+## Q-S961-INT-1515, claim metadata regeneration must validate actual section and ID formats
+
+The first updater expected X instead of MX and stopped after changing only the current-sprint row. A further pre-write check correctly caught omitted suffixed IDs. Root preserves the partial attempt, validates all25 actual milestone sections and all762 unique F-IDs including suffixes, excludes the header and regenerates the complete summary before publication. Reconciled claim metadata and mandatory policy follow. No product contract, acceptance or source changes.
