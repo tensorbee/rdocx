@@ -8834,3 +8834,43 @@ The first F-X387 Q1598 runtime capture ends after its successful rustc version c
 ## Q-S961-INT-1617, F-X407 ordinary template comment ownership
 
 The independently authenticated F-X381 OLD Native2 run exposes Q1603 as an ordinary template defect: public render succeeds, then both live and reopened ownership checks report comment0 orphaned. The fixed bank retains original rows0/1/2, fresh copies allocate3/4, and an original header reply remains parent-linked to root0. Deleting only root0 breaks parent ownership, while reanchoring or adding anchors changes user content. Register F-X407 for the actual ordinary template removal/retention publication boundary. Adopt proving the affected retained ownership graph or atomic refusal when that proof fails, preserving old mandatory errors and unrelated owners. Do not add global garbage collection, synthesize anchors or accept invalid ownership. Its design must explicitly reconcile F-X381 template success/refusal rows before those rows can qualify, without holding unrelated General modern transport implementation.
+
+
+## Q-S961-INT-1618, F-X387 retain the opaque formatting diagnostic partition
+
+Actual Root-executed Q1598 runtime successor completes CHECK, fresh two-library build and the first seven directed bodies, then the unchanged opaque public regression reaches comparison.rs41541 with an empty diagnostic vector. The public comparison returns Ok before that assertion. All20 started children end with qualified guards. The later diagnostic-content, saved/reopened accept assertions and bodies9/10 remain unvisited. Preserve this actual advance beyond the old missing-part frontier. Trace and repair the original-biased unknown-property diagnostic path without injecting an unconditional diagnostic, changing fixed expectations or inferring lost output from an unvisited assertion.
+
+
+## Q-S961-INT-1619, F-X374 supply directed RAW adapter sensitivity witnesses
+
+Normal sensitivity source inspection finds that existing C3 fixtures use ordinary table cells and VML pict text boxes, the drawing resource control checks capture/geometry, and the revision control checks retained clone observations. They do not supply all required descendant effective URI/grant discriminators for SDT cell/row/table, Inline/Anchor and wrapper/revision handoffs. Author test-only candidates in existing modules using actual healthy admitted readers, genuine Field None/Some where available and detached descendants so ancestors cannot mask loss. Preserve all old32/public bodies and production bytes. Each one-fault mutation must later fail its specific reached semantic assertion after real healthy setup. Source preparation or arbitrary errors are not kills.
+
+
+## Q-S961-INT-1620, F-X381 reject selected paragraph ownership aliases
+
+Product applied pass1 D1 cites comments.rs4602. The selected projection skips unselected definitions before detecting their case-equivalent paragraph keys overlapping selected terminal or parent keys. Qualify the actual selected ownership against those other physical owners without validating unrelated distinct rows. Retain old None callers and add overlap negatives plus unrelated-identity positives with atomic state.
+
+
+## Q-S961-INT-1621, F-X381 resolve the current operation Source on repeated copies
+
+Product applied pass1 D2 cites field.rs10518 and document.rs1637. A current modern-part Arc published by the first copy has its real Source in evaluation.sources.related, while the new lookup consults only frozen original lineage. Reuse the existing operation-owned current-source resolution before original fallback at the same late point. Never recover Source by byte equality or fabricate an original Arc. Test repeated/shared current parts, lifetime and old errors.
+
+
+## Q-S961-INT-1622, F-X381 preserve retained root relationship authority
+
+Product applied pass1 D3 cites field.rs10569,10416 and10482. Fresh containers retain root payload beyond selected rows, but relationship copying scans rows only. Equal stripped root envelopes can also use equal rId spellings with different owner-local targets. Use existing supported relationship closure and actual modern-part owners for all retained payload, qualify equivalent envelopes by relationship meaning and preserve unrelated destination users plus General/rich policy. Add fresh and conflicting existing-envelope controls.
+
+
+## Q-S961-INT-1623, F-X381 use original byte offsets for BOM containers
+
+Product applied pass1 D4 cites field.rs10267 and existing comments.rs4013 displacement handling. New container positions must share the original-byte frame of qualified row spans and Source slices for UTF-8 BOM inputs. Reuse the existing displacement rule and add source/destination BOM partners with nonempty rows and self-closing roots. Preserve retained bytes and the complete saved/reopened graph.
+
+
+## Q-S961-INT-1624, F-X381 prove selected modern demand before destination validation
+
+Product applied pass1 D5 cites comments.rs1376. Selected legacy comments with modern rows only for an unselected source thread can have no modern work, yet destination durable validation currently runs first and rejects unrelated malformed rows. Establish actual selected modern demand before that destination scan. Retain zero-selection and inactive legacy Results, no modern parts or Source work, with separate genuinely selected modern refusal controls.
+
+
+## Q-S961-INT-1625, F-X407 reconcile the shared selected reader contract
+
+Independent F-X407 contract pass1 D1 cites its plan81. The proposed selected graph/definition migration must include the actual pending F-X381 Some consumer and distinguish selected-modern from affected-retained proof semantics. Specify one coherent shared private reader contract, all old None callers, both real Some consumers, selected-key ambiguity rules and actual integration readiness. Do not assume a pending provider is available, infer a formal dependency or create a cycle merely from shared files. Preserve separate caller ownership, errors, work and qualification. The draft remains unapproved until this exact contract receives independent reassessment.
