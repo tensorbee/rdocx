@@ -392,3 +392,11 @@ Actual C9-I/A/B first fails the fixed urn:F374-opaque metadata assertion. Its ow
 ## Q-S961-INT-1513, rich refusal oracle must match its established primary cause
 
 Actual C10-I/A/B reaches rich mail merge fragment has a non-internal relationship, while the test requires the substring external. Adopt the exact established primary Error::Other payload at the unchanged rich guard rather than changing product policy. Preserve the failing input, template/donor state checks and all control operations. These two oracle fixes are test-only and distinct from the C3 source-frame defect.
+
+## Q-S961-INT-1518, RAW-only facts need a reader handoff independent of Field transport
+
+Independent Q1511 contract pass1 reports one defect and zero smells or nitpicks at12784610327a8b65928707d6bef0eb189b3f9d3c2090b6d23cc167ddbe48195d. The new third capture member cannot reach parse_run_raw_with_observation or required wrapper/revision/control readers when their optional WordFieldInput is None. This includes the C3 textbox literal run RAW path. Adopt concrete private operands and cursor binding through those actual readers independently of the Field registry, preserving old results, map/constructor/error/typed dispatch and no extra parser or Source. A genuine Bytes/no-Field Run capture must reach its RAW writer and current MC assertions. Freeze every affected signature/caller in a preserved successor and obtain different zero-finding assessment before production.
+
+## Q-S961-INT-1522, table-control adapters belong to the RAW context union
+
+Independent affected contract pass2 reports one defect and zero smells or nitpicks atd9442d0ec23d545015cf6545cc11533ec44b988c9964a69a166d015a13ed32b9. Include existing table.rs and its three actual control captures in the declared source and F387 coordination union. Each actual capture must transport its independent RAW fact through its executing namespace-closure insertion into the control reader, even when Field transport is absent. Preserve old typed/property fallback and errors. Require an ordinary Bytes/no-Field nested table-control discriminator and its real Source/old-error partner. The complete seven-file successor still needs a different clean assessment before source application.

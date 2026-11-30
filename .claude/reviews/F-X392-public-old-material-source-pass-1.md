@@ -1,0 +1,33 @@
+# F-X392 public OLD material source pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+## Scope and authentication
+
+Independent source preflight of the initial public OLD test material, authored by a different agent. All 16 payloads authenticate against manifest SHA-256 `980b582b5fd7e822d2f039c99dd70889f15714a75c0047c61a7193f4f7c53c4f`. Handover authenticates as `bb6a7b0bad1b4890ab65d235d2eb6655c565c28f4f19712fb898a86b0dbd7e9a`. Worker branch and Base match work/f-x392-codex and e605fd10. Its complete comparison source matches the sealed afterimage `0efe79050597a6e46c8fa8164b92b0ff1aeaf1fb90b5920cd8dc3f16fa35209f`. All 355 source and 30 configuration guards reauthenticate. The governing Root plan remains the acknowledged approved ae7e2749 image. See `.claude/scratch/F-X392-public-old-source1-20261130/ACK.json:1` and `.claude/scratch/F-X392-public-old-source1-20261130/SOURCE-GUARDS.json:1`.
+
+Removing the exact 239-line fragment restores every beforeimage byte, including production, old tests and the original module closing delimiter. The insertion is at the actual end of the existing comparison tests module. The old one-argument helper declaration and all 37 calls remain exact. Two ordinary tests and two bounded helpers introduce no future guard/observer dependency or public API. See `.claude/scratch/F-X392-public-old-source1-20261130/CALLER-MAP.md:3` and `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:122`.
+
+## Fixtures and independent oracles
+
+I independently decoded only the Rust literal chunks as static data, without executing the helper or product. All four banks contain 11 chunks and reproduce their fixed complete hashes: 9899cf24, 1fd167a0, 287a1edd and 602cf149, respectively 2956/3253/3253/2956 bytes. An in-memory ZIP inspection confirms the exact five controlled member names, order and valid CRCs. This is source-literal correspondence, not Document admission or Native evidence. The containers remain explicitly synthetic. No Word-produced package, private metadata, old generator/controller or external fixture was read. See `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:3` and `.claude/scratch/F-X392-public-old-source1-20261130/ZIP-CORRESPONDENCE.json:1`.
+
+The literal role dispatch correctly shares the common original, assigns A/B versus B/A to new-after/new-before and swap, and uses the separately frozen moved-sentence edited endpoint. The constructor first checks the whole wire hash, then actual public from_bytes admission, then a fixed complete input graph. Expected paragraph vectors, direct reference positions, signed definitions, specials, relationships and zero initial revisions/ranges are literal input oracles. They are not learned from a comparison output. The existing f406_physical_graph reads physical package source rather than an ownership planner. See `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:76` and `.claude/scratch/F-X392-public-old-source1-20261130/comparison.before.rs:62225`.
+
+## Deciders and callable readiness
+
+The negative body separately attempts swap and moved-sentence through the existing f406_case aggregator. Its OLD Ok arm requires empty diagnostics, saved/reopened pending, fixed reference IDs and offset/run premises, eight physical/public revisions, four moves of each direction and the fixed revision ID. It preserves edited state and archives the actual pending before returning the explicit intended RED at required-error-versus-Ok. A constructor, hash, graph, output or unrelated Result failure remains a different recorded frontier. The full pending graph is logged for Root's independent actual-runtime assessment, not asserted to be qualified by this source review. See `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:126` through line 168 and `.claude/scratch/F-X392-public-old-source1-20261130/comparison.before.rs:62366`.
+
+The FIXED arm accepts only the exact planned Other message. It checks both immediate serialized operands, concrete package/model/cache snapshots and retained body Arc identity. An arbitrary Err does not pass. These assertions are presently unvisited and require actual implementation/qualification later. See `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:170` and `.claude/scratch/F-X392-public-old-source1-20261130/comparison.before.rs:62470`.
+
+The positive body independently requires successful new-before and mandatory new-after, seven physical/public members, seven actual resolved elements in each branch, saved/reopened empty revision membership and full graph equality against the corresponding independently constructed endpoint. It does not resolve an expected refusal or substitute a count-only destination. The existing helper/API types are available in this module and default configuration. The repeated-reference expansion remains explicitly pending despite the retained planned carrier name. See `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:192` through line 237.
+
+Optional output does not supply input, alter expectations or skip assertions. When requested it requires an existing absolute nonsymlink Root-owned directory and exclusive case/file creation. It saves only the actual pending and raw3. Output failures remain output frontiers. Root must bind a fresh owned output root for the actual epoch. See `.claude/scratch/F-X392-public-old-source1-20261130/TEST-ADDITION.rs:90` through line 119 and `.claude/scratch/F-X392-public-old-source1-20261130/FIXTURE-POLICY.md:11`.
+
+## Execution boundary and remaining scope
+
+REQUEST preserves scoped default-feature CHECK and one JSON libtest build, sole-positive catalogues and a positive body before the negative batch. It grants no execution. Root still needs the complete actual compiler/configuration/tool/source/input/artifact context, waited child records and deciding-stage classification. Compilation failure or aggregate 101 alone cannot qualify RED. No all-features result is implied by this default request. See `.claude/scratch/F-X392-public-old-source1-20261130/REQUEST.json:1`.
+
+The material is ready for Root's separately granted initial OLD source qualification. No Rust/helper/Native/Word runtime occurred in this review. There is no current RED, FIXED, complete mechanism or LOCAL credit. Private observer, repeated/mode/ignore/consumer/first-error/full lifetime/work coverage, meaningful mutants, strict gates, independent working microscope, Word/schema and every original final rider remain due. See `.claude/scratch/F-X392-public-old-source1-20261130/HANDOVER.md:15`.
+
+END.

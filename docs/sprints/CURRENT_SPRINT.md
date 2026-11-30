@@ -9327,3 +9327,27 @@ The first updater changed the current-sprint row, then stopped before backlog pu
 ## Q-S961-INT-1516 and Q-S961-INT-1517, F-X392 start readiness reconciliation
 
 Register the false status-column assertion and stale active draft sentence under existing S96.1 F-X392. F406 is actually done and an integrated ancestor. Adopt schema-aware table cells, checked dependent state operations, a complete start record and mandatory actual policy. Align the sole plan's active readiness prose with its approved header and clean assessment. Preserve both failed setup attempts and do not invent source, test or implementation results. Mechanism and acceptance are unchanged.
+
+
+## Q-S961-INT-1518, F-X374 independent RAW reader handoff
+
+Register the independent complete-context contract defect under existing S96.1 F-X374. Adopt explicit private RAW facts/cursor operands through captured Run, control and required wrapper/revision readers independently of optional Field transport. C3 textbox and actual Bytes without Field registry must retain known current context. Preserve the candidate and all old results/errors/dispatch, then require a different clean contract assessment. No source or gate result is inferred.
+
+## Q-S961-INT-1519, F-X392 standalone host control must use the actual flags
+
+Root's standalone check omitted re.M when testing the host expression against multiline rustc text, falsely suggesting an escape problem. The actual capture expression and multiline flag were already correct. Preserve that false probe and adopt controls using the actual AST literal and actual flags. Healthy, wrong and duplicate-host checks pass. Both capture sources remain byte-exact, with no compiler, child or helper execution. This corrects the check rather than manufacturing a product or capture defect.
+
+
+## Q-S961-INT-1520, F-X392 environment specification target must match the actual route
+
+Independent capture source pass1 finds the ENV specification still names the retired predecessor target. The actual request and helper already use the new F392 worker target. Preserve capture2 and adopt correcting only that stale specification literal in capture3, with helper and commands unchanged. Different affected assessment precedes any compiler grant. No actual compiler-route failure or semantic result is inferred.
+
+
+## Q-S961-INT-1521, F-X392 OLD helpers must remain inside the existing test module
+
+Actual first CHECK ends101 with18 E0425 references to inaccessible F406 helpers and3 warnings. The added test fragment is outside comparison::tests despite its declared placement and expected selectors. Adopt moving the unchanged fragment inside that existing module and removing its provably unused local import, with no new module, helper visibility, production or expected-value changes. Preserve the failed compile and unvisited build/catalogue/body tails. This is setup failure, not semantic RED. Reuse only the proven same-worker target under a separately bound owned-target grant.
+
+
+## Q-S961-INT-1522, F-X374 table-control RAW capture adapters
+
+Register the independent affected contract pass2 defect under existing S96.1 F-X374. Adopt the three actual table-control capture, namespace insertion and reader handoffs, adding existing table.rs to the shipping and F387 coordination union. Ordinary Bytes without Field transport must retain independently captured current RAW context. Preserve old capture, typed fallback and errors, with no inferred authority from a map or ambient equal bytes. Require a different clean assessment before source application. No formal story status or gate result changes.
