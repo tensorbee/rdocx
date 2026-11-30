@@ -8235,3 +8235,125 @@ All earlier pending final riders and known unrelated debt remain named above, in
 ## Q-S961-INT-1360, F-X405 prepared plan trailing blank line
 
 The prepared complete approval candidate passes prose and adapter checks but git diff check finds one new blank line at EOF. Root adopts removal of only trailing blank lines, preserving one final newline and every contract byte before that suffix. The canonical plan retains its complete independently reviewed mechanism and design-only approval. No source, acceptance or runtime claim changes. The existing S96.1 F-X405 story owns this formatting finding.
+
+
+## Q1694, current F407 publication and F381 shared-reader parent closure
+
+This is a NORMAL design-only Base/caller amendment authorized by Root on 2026-11-30. Preserve the entire approved27316698 prefix and its approved status. The additional mechanism below is prospective, UNIMPLEMENTED, UNCOMPILED and UNRUN until a different changed-contract assessment and explicit Root product grant. It is not an independent review, a provider checkpoint or a source/test lease. Every original A1-A12/T1-T12, all21 selectors/four configurations, complete LOCAL, fifteen lower files, layout/Table/HTML/Markdown, five-file HLD work list and final riders remain mandatory. No earlier outcome is relabelled.
+
+### Actual Base and source applicability
+
+The claimed F405 branch is work/f-x405-codex at Base2e83bcc50dbc1c3b9b7c9830cad5c34403da8ffd. The live implementing tree is /Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x405-codex. The plan's older source lines are epoch citations, not current callable availability. Current CT_Body still has only content and sect_pr at lower document.rs14532. Both general nonempty extractors at Native document.rs17557 and17613 retain their empty-body errors. Current replay_program_blocks1703, replay_program2207, both generated factories56583/56613, the three public render methods56100/56105/56119, validator30055, current-field preparation33257, staged package33603, layout/cache builders and the sampled Field preflight/preparation/update regions are byte-exact against their approved source-epoch function regions. All fifteen lower files and selected layout/HTML source files retain their snapshot bytes.
+
+The actual render_grammar2704 region has one changed continuation: template.rs3282 calls candidate.prepare_template_publication(document) instead of candidate.prepare_and_reopen_staged(). Current document.rs33733 first performs the old preparation/reopen, then calls prepared.validate_template_comment_publication(before) at33735. Only afterward do template.rs3283-3285 drop evaluation, commit and return. The second publication caller at template.rs6309 belongs to cfg(test) f378_publish_repeated_selected_story_fixture6102. It is a genuine operation/lineage fixture, not another production caller. Current comments.rs5138 owns the substantive proof. Its first old closure prefix clones before and calls source.flush_to_package(None) at5150. Its selected original/final graph calls5322/5325 can reach the two actual CT_Comments::from_xml branches4743/4745.
+
+The current Root Base has seven production graph calls and thirteen direct graph test calls, without the pending F381 bool or transport call. The separately approved F381 plan b98a3cfb93453d215eb622d941873ada759c1169f0421e5a305cb37f8c42edbe and F407 plan1af92b12f2bd0653eb34e86853282b769cbb22333b2920262e9e5359a122a903 select require_proven_unselected and an eighth production graph call. Their source is not integrated into this Base. No pending F381 result, clean status or ancestry is inferred. Root will integrate that genuinely qualified provider composition before executing the amended F405 consumer. Rebind the actual integrated source, exact signatures and full production/direct-test census before freezing F405 OLD source. This is a composition barrier, not a new completed dependency or a substitute for the exact proposed closure below.
+
+### Exact selected declarations
+
+Current Base declarations have no work operand. In particular comment_owned_graph_at has four explicit operands after self. The approved F381/F407 union has five, ending in require_proven_unselected. The prospective F405 union has six, in this exact order:
+
+```rust
+fn comment_owned_graph_at(
+    &self,
+    owner: &str,
+    parsed: Option<&CT_Comments>,
+    companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
+    selected: Option<&HashSet<i32>>,
+    require_proven_unselected: bool,
+    body_work: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<CommentOwnership>;
+
+pub(crate) fn prepare_template_publication(
+    self, before: &Document,
+    body_work: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<Self>;
+
+pub(crate) fn validate_template_comment_publication(
+    &self, before: &Document,
+    body_work: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<()>;
+
+pub(crate) fn flush_to_package_in(
+    &mut self,
+    template: Option<&mut TemplateMainWriter<'_, '_>>,
+    read_receipts: Option<&mut SavePartReadReceipts>,
+    body_work: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<()>;
+
+pub(crate) fn prepare_and_reopen_staged_in(
+    self, body_work: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<Self>;
+
+pub(crate) fn fragment_modern_comment_parts(
+    &self, source: &Document, imported: &FragmentCommentImport,
+    body_work: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<Vec<FragmentModernCommentPart>>;
+```
+
+All Result aliases above are the existing Native Result. These are substantive existing-file bodies, not new public APIs or forwarding-only wrappers. Move the actual old preparation/reopen implementation into the selected parent-taking prepare_and_reopen_staged_in core. Its existing no-work-signature facade remains a genuine independent adapter with the already selected Native acquisition and successful finalization, not a callable used to discard an inherited parent. All previously selected active staging continuations use the contextual core. Internal readers/reopens retain the preceding operative contract's same-parent contextual route, never acquire from generated output or call a true independent public opening to renew Body state. This names that existing selected staging migration without weakening its original acquisition, old Result or debug-reference obligations.
+
+The flush core is the existing substantive document.rs34894 body with one mandatory final operand and pub(crate) visibility. Both TemplateMainWriter12513 and SavePartReadReceipts10045 already are pub(crate), so comments.rs can call this real core with inferred None operands. Do not invent a flush bridge or bypass its body. Preserve the existing flush_to_package(read_receipts) independent facade and its genuine root policy. Current direct flush-core calls are document.rs33702,34891,56461 and56700. They respectively receive the enclosing staged parent, the independent facade's owned parent and the actual two Scoped template parents. The ordinary branch at33704 must use this same core with template=None and its supplied parent, instead of re-entering the independent facade. The new proof prefix uses source.flush_to_package_in(None,None,body_work). Those two None values mean no TemplateMainWriter and no SavePartReadReceipts. They never mean no numeric parent or a new independent root.
+
+The pending F381 fragment_modern_comment_parts is substantive comments.rs1287 in its current author tree. Its one call is inside import_fragment_modern_comments at field.rs10763. Keep that import helper's existing nine operands and its actual sole call from import_fragment_content_with_state at field.rs9758. No tenth operand or new context type is needed. At that existing call to fragment_modern_comment_parts, obtain an owned exporter view only from the actually present evaluation.operation, using the already approved prospective body_capture_work. Keep it in a local variable through the graph call. The imported-empty branch obtains no exporter and retains its existing immediate empty result. This can use the already held selected_comment_ids emptiness fact without another traversal. Ordinary General/rich evaluation=None remains an actual independent old reader path and supplies None. A genuinely present evaluation supplies Some(view), regardless of Source/Bytes payload or missing parser/map cursor. No switch on raw equality, map presence or the selected bool chooses a parent.
+
+The exported view retains the existing operation identity Arc and the same moved MODEL or independent Scoped Body mutex. It does not initialize state, finish the parent, acquire from fragment/candidate clones, or enlarge the allowance. Its creation is actual additional handle retention to observe, not an XML read or new account. The short immutable evaluation borrow ends when that owned view is obtained, before later mutable evaluation/operation use. A graph borrow ends when the graph returns. The local handle can then drop without resetting state. The import helper's existing source-part/owner guards, callback and ordinary import prefix stay ordered. The numeric exporter is not a Source getter or producer.
+
+### Complete common-reader call dispositions
+
+The following cites actual F405 Base lines. F381 Source10's corresponding future call identities are the eight-call table in its approved appendix, not guessed offsets in this tree.
+
+| Actual call | selected and parsed operands | Bool in approved union | Body parent in F405 union |
+|---|---|---|---|
+| comments.rs3459, prepared comment-source snapshot | None, parsed None | false, ignored | None, unchanged independent reader |
+| comments.rs4059, strict glossary ownership | None, parsed None | false, ignored | None, unchanged independent reader |
+| comments.rs4605, old paragraph publication precheck | None, parsed Some(old) | false, ignored | None, same borrowed-model path with no new parser |
+| comments.rs4692, next paragraph publication | None, parsed Some(next), actual updates | false, ignored | None, same borrowed-model path with no new parser |
+| comments.rs5087, strict public ownership consumer | None, parsed None | false, ignored | None, unchanged independent reader |
+| comments.rs5322, F407 original affected component | Some(actual closure), parsed None | false | Some(the supplied publication parent) |
+| comments.rs5325, F407 final affected component | Some(actual closure), parsed None | false | Some(the SAME supplied publication parent) |
+| Pending F381 modern transport, current author comments.rs1336 | Some(actual imported IDs), parsed None | true | Some(actual evaluation exporter) when present, otherwise genuine independent None |
+
+All thirteen current direct graph tests at comments.rs8857,8865,8896,8900,8906,8931,8936,8954,8959,8973,8982,8995 and9003 retain their original selected/parsed/override operands and fixed outcomes. Add false and None for their independent legacy calls. Preserve each additional F381 true/false control with its actual bool and an explicit independent None, rather than assuming the old thirteen-call count still describes the post-F381 carrier. New inherited-account tests explicitly pass Some. The single definition and every actual call must migrate together after the integration rebind. There is no overload or default argument.
+
+For nonempty Some(body_work), both current CT_Comments parse branches use the exact already approved CT_Comments::from_xml_with_body_work(xml,body_work) endpoint on the same projected or whole bytes. It is not currently callable in this Base. The lower endpoint preserves all original local parser/admission/error checks but inherits this parent and neither acquires nor finalizes another Body owner. Do not replace either parse with self.comments, skip its real cached Field reconstruction, serialize a model to gain capacity or treat projected bytes as a new XML-root seed. Each actual projected/full definition model, cache, retained blob and copy remains real work at its existing site. Derived models and duplicate visits add no new B_model. Original and final proof calls remain separate actual reads on the same parent.
+
+For body_work=None, keep the original CT_Comments::from_xml path, including parsed overrides and original full-inventory/selected ordering. No new numeric acquisition is inserted at the graph itself. selected=None does not become selective or grant a bypass. Some(empty) retains its existing empty local logical graph before parser/storage, for either bool and either numeric option. It is not a public final acceptance and does not finalize an inherited account. The actual outer root still gates success. Body work never changes require_proven_unselected, identity/physical alias checks, CID/CEX linkage, unknown-unrelated logical positives or the original-versus-final closure sets. Preserve F381's approved selected/selected duplicate deferral and ordered error, true transport refusals, false logical positives, modern legacy absence and strict None results.
+
+### Parent lifetime, actual Results and final publication
+
+At both actual prepare_template_publication callers, retain the operation's already selected exporter before mutable staging and pass its borrow. The original MODEL state has moved into the Scoped identity only once. The cfg(test) repeated fixture uses its real operation and the already selected contextual validator/constructor pattern, not a freshly constructed Field/model account. No Source/Bytes branch supplies a new Body seed.
+
+Within prepare_template_publication, perform contextual old prepare/reopen first, then validate_template_comment_publication(before,body_work), then check the same Body work only after their actual success and before returning the prepared candidate. The caller's actual commit remains later. Do not finalize/drop the owner after preparation and then acquire again for comment validation. A new output gate inside the existing preparation may legitimately prevent the later comment proof from being visited. This does not establish the cause of an unvisited old error.
+
+The proof's before.clone_for_staging remains the same old one shallow staging clone and exact source.flush prefix. That clone is derived input with zero new capacity. Inherited source flush preserves its existing numbering, styles, lower writers, field preparation, source/read-receipt and package effects inside that private candidate. It neither mutates before nor publishes an externally accepted clone on a new failure. Actual old clone/copy/cache and graph work is retained and measured, not made free by a borrowed numeric handle.
+
+Keep validate_template_comment_publication's existing result closure and its template_comment_proof_active(false) failure epilogue after every closure exit. Graph work's existing result/counter epilogue also runs on actual reader failure. Old graph_error mapping remains precisely where it is. A new lower Oxml Body diagnostic is not logical ownership and must pass through that existing mapping unchanged. Do not add a message classifier for new failure or replace F407's current logical mapping policy. Neither proof nor graph helper finalizes an inherited parent on local None/empty/no-decrease success. Do not insert an eager Body finish ahead of the old flush or graph order.
+
+An actually reached old preparation/reopen/comment Result escapes with its exact cause, and no otherwise-successful finalizer replaces Err. A caught Body refusal remains sticky through ordinary optional fallback and the next selected output. When the old chain actually returns Ok, the same parent refuses the prepared candidate before outer commit. Its lower old Field sink, original/map/copy checks and consumed receipt finish remain independent. Actual earlier callbacks and candidate-only effects are observed honestly, with no global rollback or later-error prediction. Fresh independent ordinary operations retain fresh acquisition, while a retry on the same operation cannot renew or clear Body state.
+
+### Discriminating controls, work and source freeze
+
+Extend the existing fx405_first_errors_and_retry and fx405_source_work_and_sticky bodies, not a new selector/module/binary. Preserve existing F407 f407_partial_marker_loss_is_refused_at_the_final_transaction at document.rs62821 as an independent old public refusal source. Its admitted input has counts[1,1,1], moves the end beside the surviving reference, then enabled=false removes only the start. Freeze the exact ordinary old Result before F405 source changes. The fixed expected template ownership category and duplicate-or-unmatched marker cause remain, with unchanged original model/package and held observations. Do not replace that expected cause with a Body error or a broad is_err assertion.
+
+Pair it with its healthy enabled=true topology, the existing F407 conditional111to001 success and both actual public publication callers. Include ordinary None, parsed old/next overrides, false unknown-unrelated logical success, true F381 proven-unselected success/refusals and Some(empty). For inherited graph cases observe one actual parent through both real CT_Comments reader branches, actual selected closure work, no factory inside proof and no parent loss when Source/map/template writer is absent. Mutating only a relevant raw/context slot changes the independent held-input ledger by its exact literal storage, while derived comment models/serialization do not change capacity. Keep the original input model/cache/normalized-blob alternatives in that ledger once per real storage owner/member.
+
+Preserve the existing exact callback and staged-reopen errors in f407_actual_template_comment_proof_work_preserves_protocol_and_failed_attempts at document.rs62854. The real FAIL_NEXT_STAGED_REOPEN path reports PackageLimitExceeded(entry count,0) before the proof, with its flag consumed and proof work0. On the actual reached partial-marker refusal, observe that no successful Body acceptance or commit runs after the old Err. A zero finalizer-call count proves this ordering only, not that an earlier Body refusal occurred.
+
+The new Body-failure partner must separately qualify actual default-bound setup/dispatch/independent B and real sticky refusal using the preceding fixed input protocol. Keep its literal/count unchanged on an unmet premise and report UNQUALIFIED. Lower-owned limit/poison controls remain mechanical, without a public test setter or dependency cfg(test) access. Where a real optional Body refusal and a later old comment error are both reached, assert the exact old Result and honest failure-prefix work. If the next selected source-flush output refuses first, record that actual earlier frontier and leave the comment-tail assertion unvisited. The otherwise-old-success partner must reject final candidate acceptance with the genuine Body cause. Never call an unvisited comment cause an observed precedence result.
+
+Observe actual exporter retention, original/final reader calls, projected model/cache construction, copied/retained source slots, namespace charges, unchanged old sink inputs, proof-active enter/exit, flush completion, reached old error and acceptance/commit calls. No fixed invoice, constant failed-counter surrogate, skipped old read or generated Source registration earns coverage. Meaningful sensitivities drop only this new proof parent, replace its contextual reader by the independent adapter, reseed only the F381 evaluation branch, remove only the final acceptance gate or move it before an actual old error. Each needs its specific same-parent/work/error/publication discriminator and genuine restored source/results under separate grants.
+
+The first bounded OLD source roster remains prospective: fx405_nested_empty_body_keeps_later_copy for both group orders across the three existing public render methods, and fx405_section_and_owner_boundaries for outer A/B/b1 plus the original C/S1/S2 literal oracles. Initial controls must use existing providers and separately classify constructor/setup, semantic guard, publication and save/reopen frontiers. No absent additive API is semantic RED. The graph and comment priority controls above remain full LOCAL obligations even if the first bounded baseline batch contains only the original core/metadata controls.
+
+### Scope, API8, HLD and remaining authority
+
+Add the EXISTING crates/rdocx/src/comments.rs to F405's Native product work list solely for these genuine same-parent proof/common-reader/F381 transport operands and the actual source flush. Existing Native document.rs, field.rs and template.rs already are in scope. The original fifteen lower files are unchanged. No new source file, module, trait, generic, flag, public method or public argument is selected. API8's public surfaces and the existing CT_Body source break remain exactly the prior contract. The newly specified interfaces above are crate-private/private. Existing public Native/Python/layout/render signatures stay unchanged. No Source, quota, receipt, root enrollment or allowance permission is added.
+
+The five HLD files remain the exact impact list. HLD03 states the actual F407 old-finalizer and F381 parent lifetime. HLD04 separates inherited numeric work from logical selection and genuine Source/map authority. HLD10 preserves public methods, exact old comment refusal and the existing new Body compatibility boundaries. HLD12 records actual first-frontier, copied-model/work, None/Some/bool and current integrated-caller qualification. HLD14 describes the complete provider scope and real composition barrier without marking provider completion. Root coordinates owned HLD hunks after actual implementation. No shared tracker/status/HLD update is performed by this appendix.
+
+- [ ] Obtain different changed-contract assessment of this complete appendix and Root adoption before affected product/test source.
+- [ ] Integrate the genuinely qualified F381 shared-reader mechanism, then rebind Base, all common callers/direct tests, exact signatures and ordinary/inherited routes before amended F405 OLD freeze.
+- [ ] Freeze and independently assess actual test-only OLD inputs/source/configuration, then obtain the serialized baseline native lane. No current Cargo/target access is granted.
+- [ ] Implement and qualify the complete original contract plus these bounded current callers, with actual work/error/acceptance controls, sensitivities/restoration, HLD, clean independent implementation microscope and integrated provider ancestry.
+- [ ] Retain every original LOCAL/composed/final debt and consumer-owned F338/F352/F362 acceptance. No partial provider completion or previous compile credit.

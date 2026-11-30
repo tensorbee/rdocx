@@ -10097,3 +10097,8 @@ Actual missing-ids succeeds when the CID relationship is absent but extensible r
 ## Q-S961-INT-1693, F-X405 run claim policy in its required native environment
 
 The first claim-policy invocation ran inside the restricted sandbox. Its actual256 tests ended with seven environment errors and two skips: six test process-observation permission errors and one network name-resolution error. Preserve that failed receipt and run the unchanged mandatory suite as a separate native attempt, with an actual waited END before acceptance. No product or policy source change is selected.
+
+
+## Q-S961-INT-1694, F-X405 forward its Body parent through integrated comment publication
+
+The actual claim Base includes F407 prepare_template_publication and its comment validator, beyond the older approved source snapshot. The validator clones the before document and flushes it before final publication. F405 must forward the same real Body parent through that current call and active writer, preserving the old prepare/reopen and comment refusal order. Extend the sole design with the exact minimal existing comments.rs signature and caller closure, retained ownership and discriminating priority controls before implementation. No independent work root, reseeded budget or suppressed comment error is selected.
