@@ -9144,3 +9144,48 @@ The Mixed target trace identifies field_model_coverage built for a prepared cach
 ## Q-S961-INT-1683, retain the stopped F374 test-preparation attempt honestly
 
 An automated classification stopped the agent turn preparing the next local Rust regression run. No execution handoff was returned, and no native execution was authorized or reported for Source8. Keep the frozen Source8 and its clean material review as uncompiled and unrun. Do not retry or reroute that stopped preparation or request broader access. Preserve prior genuine Source7 runtime evidence and continue the other document-library repairs and reviews. The pending F374 runtime requirement is not waived or relabeled as successful.
+
+
+## Q-S961-INT-1684, F-X387 count the actual whitespace eligibility scan
+
+The independent applied Source23 review finds normalized_content_width calls ignored_run_content before its observed scalar filter. Under ignore_whitespace, the eligibility chars().all scan is unobserved. All-whitespace text exits with zero recorded scalar visits, and a mixed value omits its eligibility prefix before the later filter scan. Observe each actually visited scalar at the existing eligibility predicate, preserving short-circuit order and Results without another traversal or inferred full length. Add all-whitespace, whitespace-prefix then non-whitespace, inactive and default partners. This is real classifier work observation, with no output, Source authority or allowance change.
+
+
+## Q-S961-INT-1685, F-X387 use a real structural refusal in the new failed-prefix test
+
+The new later-error-prefix control assumes changing PAGE to DATE makes modeled_paragraph_run_spans fail. The actual function correlates physical run coverage and returns valid spans for that equal-shape change, so the test stops before exercising any coverage move or failed prefix. Preserve the actual failed attempt. Use a genuine source-derived structural correlation failure after the earlier real cached-alias handoff, preserving existing mandatory errors and original inputs outside this new negative control. No semantic equality or Source proof is supplied by successful span correlation.
+
+
+## Q-S961-INT-1686, F-X381 preserve the existing modern row edit helper during composition
+
+The actual Source9 Cargo check reports fragment_modern_comment_row_edits missing at its existing field.rs caller. The bounded common-region adoption omitted that F381 helper from the Source8 beforeimage. Restore its exact existing implementation without changing common-reader policy or other carried code.
+
+
+## Q-S961-INT-1687, F-X381 place reused controls in the existing test module
+
+The actual Source9 check finds the two reused Root controls nested inside the existing top-level BOM test, making them unnamed inner tests and hiding the private fixture helper they use. Move the unchanged controls into the proper existing tests module, preserving their assertions and the original BOM test. Actual positive catalogues remain mandatory before execution.
+
+
+## Q-S961-INT-1688, F-X381 compare retained snapshots through their byte slices
+
+The actual Source9 check finds two new conditional assertions comparing byte slices with Arc Vec snapshots. Compare the actual borrowed snapshot slices, retaining the same bytes, custody and assertions. These compiler failures provide no semantic RED or execution credit.
+
+
+## Q-S961-INT-1689, F-X387 assert required policy evidence instead of an optional map handoff
+
+The independent control-retention review finds the new shared test universally requires part_tracked_result_handoffs although that counter observes only a successful optional result_part_coordinates handback. Valid paired Field policy origins are established separately. Preserve the actual body1/1 and control0/0 observations, diagnostic/custody/lifecycle assertions and every strict provenance join. Use source-derived route-specific policy evidence without dummy maps, inflated counters or forced extra handoffs. The control and cell lifecycle tails still require actual execution.
+
+
+## Q-S961-INT-1690, F-X381 preserve source-order refusal for all-selected durable duplicates
+
+The shared Some physical-claims prepass intercepts a duplicate wholly owned by selected comments before the old source-order durable map loop, changing the exact F381 refusal. Defer only groups proved wholly known and selected to the existing ordered loop. Keep selected-versus-unselected and unknown physical ambiguity refusals intact, with ordinary None order unchanged.
+
+
+## Q-S961-INT-1691, F-X381 require proof before dropping unmatched terminal metadata
+
+Actual E-LINKAGE terminal now succeeds because the shared Some unmatched-key continuation drops an unknown CID row and then its CEX row, leaving only a partial modern selection. Reconcile explicit caller roles: modern transport may skip only proven unselected rows, while affected-retained proof keeps its approved unrelated-logical-row behavior. Use the same qualified parser and identity census, preserving original fixtures, errors and Source limits.
+
+
+## Q-S961-INT-1692, F-X381 refuse unprovable extensible selection without its IDs mapping
+
+Actual missing-ids succeeds when the CID relationship is absent but extensible rows remain. Without a durable mapping the shared reader skips every extensible row, and the transport any-rows gate returns no modern parts. A physical orphan CID part is not authority. Require the transport role to prove selected-versus-unselected ownership or refuse, preserving the final-proof role and all ordinary None consumers. No global validator or synthetic metadata may replace this missing proof.

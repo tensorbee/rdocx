@@ -310,3 +310,103 @@ Independent full working pass1 identified Q1676 failed-prefix observation and Q1
 Independent working pass2 reports zero defects, zero smells and zero nitpicks in `.claude/reviews/F-X407-working-pass-2.md`. The separate INT final assessment does not substitute for that independence. The five current-intent HLD files are implemented and reviewed. No unperformed full harness, Word or external gate is claimed. Normal labelled preparation/integration remains an orchestration step, rather than an unimplemented product item.
 
 Prepare the sprint-final-acceptance checkpoint and integrate as reviewed. Actual F381 shared-reader union and its own consumer qualification remain explicit composition debt. Final native/comment/template and installed typing/WASM/package union, Word/schema, immutable49 harness and samples, Source/resource/RSS/timing, authorized hosted CI, SemVer/F286 and sprint verification/review remain pending. This checkpoint grants no provider completion, final delivery or publication credit.
+
+
+## Q1690-Q1692 current selected-transport proof amendment
+
+This is the current intended private contract for the three Source10 E-LINKAGE frontiers. It is prospective, unimplemented and unpassed. Root adopts the bounded direction, subject to a fresh different changed-contract assessment before any product grant. Status remains approved for the existing mechanism. Preserve every older mechanism, checklist, fixture, expected assertion and evidence epoch, except that the explicit signature and caller-sensitive unmatched-row rule below supersede older four-operand graph signature snippets and any inference that logical projection alone proves complete modern transport. No earlier checked item is new-source qualification.
+
+Integrated F4079b38dcbb is available Root code, including its shared selected reader and actual finalizer. It is not a pending provider assumption or a new formal dependency. F381 remains based atac8 with Source10 dirty composition and its historical1673 worker-plan snapshot. Do not transplant a retired F407 worktree or pretend9b38 is an ancestor of that old F381 Base. The future F381-owned common-hunk integration must preserve the current Root F407 mechanism. Root owns shared HLD and sprint state. This amendment changes neither formal F378 dependency nor delivery status.
+
+Source10 actual finite24 is sealed at `.claude/scratch/F-X381-Source10-native-preparation4-20261130/EXECUTION-MANIFEST.json`, SHA256 df210cf199c52bc1829de5f83c72a7bba0b1eb49032620864f34ca8d50801652. Actual51 is48PASS/3FAIL, with duplicate receiving a generic collision error and terminal/missing-ids returning Ok before their refusal assertions. Their later atomicity checks are unvisited. Nine other bodies, all14 T/S refusals, six conditional public partners and the current logical Some/None/work controls retain their source-bound results. Source8 installed Python8 remains historical. No amended implementation, repair GREEN, LOCAL, completion or final gate follows.
+
+### Exact private declarations and repeated-signature precedence
+
+The single inherent definition in existing `crates/rdocx/src/comments.rs` becomes:
+
+```rust
+fn comment_owned_graph_at(
+    &self,
+    owner: &str,
+    parsed: Option<&CT_Comments>,
+    companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
+    selected: Option<&HashSet<i32>>,
+    require_proven_unselected: bool,
+) -> Result<CommentOwnership>
+```
+
+The existing definition reader stays exactly:
+
+```rust
+fn comment_definition_entries_at(
+    &self,
+    owner: &str,
+    selected: Option<&HashSet<i32>>,
+) -> Result<Option<(String, Vec<CommentPartEntry>)>>
+```
+
+These declarations control every older repeated signature in either sole plan, including F407's earlier shared-reader code block. There is one implementation of each, no overload, forwarding wrapper, new public method, trait, generic, module or product file. Update the actual definition and all production/direct-test invocations together. The definition reader still receives only the actual selected Option, not the new operand. CommentOwnership, CommentPartEntry and CommentIdentityIndex retain their existing types and fields. There is no model, Source, publication or work-record initializer migration beyond the actual call argument.
+
+The bool is a private consumer requirement to prove a row unrelated before excluding it from selected transport. It is not a feature flag, public option, Source role, authority token or replacement for selected. `None` retains its full old marker inventory, reader/error domain and fallible order and ignores the bool. `Some(empty)` returns the same empty logical graph with an empty marker map before new scanning or storage, for either bool. Nonempty Some still projects exactly its supplied IDs and never gains physical marker authority or an automatic finalizer. Genuine Source and Bytes consumers are orthogonal to this logical Option and bool. No ambient observer/TLS flag, package equality, pointer, filename or QName spelling chooses the requirement.
+
+### Exact eight production calls
+
+Citations bind frozen F381 Source10 comments771b6b82. Current integrated Root F407 alone has the corresponding seven calls without F381's not-yet-integrated transport. The eight-call union is actual in that F381 worker, not an assertion that Root already contains F381 transport.
+
+| Existing call | Source10 line | selected | require_proven_unselected |
+|---|---:|---|---|
+| F381 fragment_modern_comment_parts, after completed ordinary import and actual owner check |1337|Some(imported selected IDs)|true|
+| Existing prepared comment-source snapshot |3680|None|false, ignored|
+| Existing strict owned-source check |4316|None|false, ignored|
+| Old paragraph publication precheck |4862|None, parsed old|false, ignored|
+| Next paragraph publication with actual staged overrides |4949|None, parsed next|false, ignored|
+| Existing strict public ownership consumer |5344|None|false, ignored|
+| F407 actual original affected-component proof |5579|Some(actual original closure)|false|
+| F407 actual final affected-component proof |5582|Some(actual candidate closure)|false|
+
+The three direct definition calls remain4315 None,4988 graph-forwarded selected and5797 None. There are thirteen existing direct graph test invocations in the common comments carrier. Migrate their current logical/None controls with false, preserving every old operand and expected result, including the unknown-unrelated positive at9883-9895. Add directed true/false comparisons only in existing test carriers. The real F38151 consumers reach true through the real production transport call, not a mock graph. No extra Field getter, callback, Source read, public parameter or hidden fallback is introduced.
+
+### Q1690 duplicate error and source-order contract
+
+At the existing Some physical durable-claims prepass, defer ONLY a duplicate group with more than one claim when EVERY claim has a uniquely resolved physical terminal owner and EVERY such owner belongs to the actual selected set. Let those groups reach the unchanged ordered owned-row loop and its existing lexical/numeric/duplicate validation. For the frozen selected0/1 input this retains row0's first valid durable and reports the old row1 error `comment 1 has invalid or duplicate durable identity`.
+
+Do not format an arbitrary ID in the prepass, prevalidate a later row, or permit an earlier malformed selected row to lose its old error. Mixed selected/unselected, selected/unknown and unresolved/ambiguous physical claims retain the existing generic early collision guard. Existing physical selected-key multiplicity, selected/unselected paragraph or parent overlap, and selected nonterminal linkage checks keep their current priority and meaning. In particular the Root selected0/unselected3 durable-collision test keeps its exact generic error. None does not enter this Some-only prepass and retains its old results. This is restoration of the original selected ordered error for an already-owned group, not a test-message update.
+
+### Q1691/Q1692 transport versus logical exclusion
+
+Retain the existing qualified entry parser, case-normalized physical identity census, selected definition projection and Extended/CID/CEX processing order. Do not run a whole strict None validation, prefetch a later part to decide an earlier error, or introduce another interpreter.
+
+For Some with true, an unmatched paragraph key may be skipped only when the existing physical definition census proves a nonempty owner set wholly outside selected. An unknown key is not proof of unrelated ownership. Do not validate the unrelated owners' logical thread/duplicate/terminal completeness merely to establish their IDs are outside the selected set. Existing selected/unselected alias guards still run first. A key naming a nonterminal paragraph of a selected definition remains an owning linkage refusal, not unselected evidence.
+
+In the same existing CID walk, retain durable keys of rows whose paragraph ownership has actually been proved unselected. A later unmatched CEX durable may be skipped only through that actual owner-derived evidence. Otherwise return the existing qualified-key linkage error at that source-order point. This uses the existing parser/identity facts and no inferred link from row order, numeric coincidence, opaque producer values or matching text. Some with false retains current F407 logical exclusion behavior, including its distinct unknown-unrelated row positive and all physical alias checks. It does not certify that excluded rows are safe for a transfer consumer.
+
+For the unchanged terminal input, DEADBEEF has no physical definition owner. True refuses with `comment companion paraId DEADBEEF has unprovable linkage` before modern publication. It must not drop that claim and its dependent CEX00000010 while copying only selected reply1 metadata. For missing-ids, the actual source owner has CEX and no CID relationship. The physically retained unlinked CID part is not an owner or mapping witness. With no proven unselected CID-derived durable, the first nonempty unmatched CEX00000010 refuses with `comment companion durableId 00000010 has unprovable linkage`. It must not become successful empty modern demand.
+
+Preserve valid legacy absence. All modern relations absent, empty owned parts, CID-only and complete known-unselected-only rows remain their existing admitted domains. No row is synthesized for a selected legacy definition. A selected definition lacking a modern row is not itself an error when no unproved modern claim is being excluded. F381's actual empty imported selection still returns before modern lookup. F407's boolfalse logical graph remains an affected proof input, with physical before/final inventories and policy owned by its existing finalizer. Neither flag authorizes garbage collection, reanchoring, root deletion or rescues a missing selected parent.
+
+### Existing Results, lifecycle and work
+
+F381 still reaches modern qualification only after every old ordinary import/allocation/bookmark/parent/relationship/callback cause and its actual owner check. Source parts are resolved from owner relationships before the graph exactly as now. Preserve source part/namespace ownership, old malformed-XML/attribute/value errors and the existing per-part parse-before-row-validation order. No new parser, serializer, getter, Source constructor or model read is added. None old results and Some(false) logical results stay unchanged except the specifically defined all-known-selected duplicate deferral. Both raw and already typed source views keep their existing parser/projection ordering. The bool does not select parsed models or overwrite raw companion bytes.
+
+All new exclusion evidence is operation-local to the graph call. Borrow the existing immutable physical index and selected set. A true/nonempty call may keep a local standard durable-key set for proven unselected CID rows, dropping it on every success/error. False and None must not allocate that added evidence. Do not retain it in Document, a cache, model, Source, registry, TLS or pending callback. No reader lock or borrowed XML event outlives its existing parse scope. Original/final F407 closures are separate actual arguments and may not borrow each other's authority. A failed or unavailable true proof never becomes a false-mode retry.
+
+Record actual extra claim visits/lookups, normalized string copies including transient discarded duplicate keys, usable HashSet capacity growth and failed-prefix retained storage in the existing private TemplateCommentWork owner. Keep its six-value public staging protocol, existing subsection meaning, checked additions and failure epilogue. Logical BTreeMap entries are not allocator capacity, and measured retained payload is not exact heap/RSS. Reuse parsed entry values where lifetimes permit rather than scanning or cloning package XML again. The bound remains the existing row/identity walks plus actual claim visits and local proven-unselected key storage, without a new global search. No parser/copy/failed-prefix work becomes free Source work, new allowance, reset, quota or revised resource threshold.
+
+Only successful publication commits the existing staged candidate. Refusal preserves original package/model/identifier/live-owner Arcs, ordered relationships/content types, selected and unselected payload and source. Old real callback side effects already reached remain observed, with no callback replay. No writer or XML placement change follows: qualified direct rows, source order, namespace context, unknown attributes/children, simultaneous identity maps and destination envelope rules remain exact.
+
+### Acceptance and retained evidence
+
+Keep every original51 input and exact oracle, including the three currently failed E-LINKAGE variants. No expected error string is changed to match Source10 output. Requalify the real common walk with true selected/selected duplicate, true terminal unknown and true CEX-without-CID, beside the unchanged false selected/unselected collision and false unknown-unrelated positive. Preserve None old errors and both modes' Some(empty), selected nonterminal/parent/alias negatives, valid legacy absence, CID-only, empty parts and known-unselected positives. Include actual namespace alias/foreign/encoded key partners under the same parser, no new grammar.
+
+Retain all original28 labels/51 variants, six standalone bodies, fourteen adopted destructive T/S refusal predicates, six conditional111to001/enabled111 public partners, General/rich/modern positives, genuine current Some/Bytes repeat and held/save/reopen/source assertions. Source10 nine passing bodies remain old-source evidence, not an amended-source pass. Installed Python8, Native all51, sensitivities, scoped/full working review, all Source/resource/capacity controls and named final Word/schema/hash49+7/compatibility/package/typing/WASM/CI/SemVer/F286/sprint riders remain due with their actual source applicability. No broad rerun or baseline re-record is authorized here. A future batch needs a frozen source/caller/initializer/preservation map, different applied assessment and separate Root lane grant.
+
+### HLD impact and risk-routing supplement
+
+The existing five-file HLD impact list remains the complete work list. Root coordinates current-intent owned hunks only, after implementation. `03-architecture.md` distinguishes selected transfer proof from affected logical proof and keeps actual provider ownership. `04-opc-and-packaging.md` states proven-unselected exclusion, exact old errors and unchanged direct-row/opaque namespace placement. `10-bindings-spec.md` keeps public signatures and Python mappings while describing modern selected complete-or-refuse and F407 final atomicity. `12-testing-strategy.md` retains the exact three frontiers, mode crosswalk, failure work, actual source epochs and installed/native obligations. `14-development-backlog.md` retains each story's owned mechanism/test gate and incomplete composition debt. No HLD, shared tracker or delivery update is made by this amendment.
+
+Matched risk rows remain shared semantics/cached projections, grammar/empty compatibility and parser/error/copy preservation. Follow differential-testing composition guidance with same actual caller/input, live/held/saved/reopened states, zero/one/many and true/false/None isolation. Existing HLD04/06 preservation and final schema/application checks remain, with no new writer or PresentationML behavior. No public Rust/Python surface or package feature is added. Existing final SemVer/WASM/packaging and binding exclusions remain rather than inventing a new public-API rider. Completion-policy checks occur only when Root changes shared delivery state.
+
+- [ ] Different changed-contract assessment of this entire amendment, then explicit Root product grant.
+- [ ] Implement the one common-walk operand and complete eight-call/direct-test migration with real work and old-error preservation.
+- [ ] Freeze complete source/inverses/caller and test preservation, obtain different applied assessment, then execute the separately granted affected batch.
+- [ ] Reconcile owned current HLD intent and remaining local/installed/final debt against the actual amended source, without relabeling old records.
