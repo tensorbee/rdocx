@@ -9229,3 +9229,8 @@ The first Q1696 mechanism review finds that requiring the same root and nested p
 ## Q-S961-INT-1700, F-X387 retain constructor-copy work on mapping refusal
 
 Independent Source29 applied review finds that control_physical_proof clones the constructor original before fallible interval mapping, but records the copied path and vector storage only after every mapping succeeds. Observe that actual copy when incurred, preserving its failed prefix on full or opening-map refusal. Keep the refusal and all ownership checks unchanged. Add a genuine captured-proof control that distinguishes a post-copy mapping refusal from a decline before the copy. Source29 remains uncompiled and unrun, and a separately reviewed Source30 repair must precede native qualification.
+
+
+## Q-S961-INT-1701, F-X387 pass the selected Field parser into descendant capture
+
+Independent Source30 causal review proves that paragraph capture computes the real selected field_parser but passes its enclosing paragraph parser into Field occurrence capture. Descendant capture interprets that operand as Field-relative, so the complex-field path pop can lose the parser. The direct-control creator similarly needs its already computed child_parser instead of the enclosing payload parser. Transfer the genuine existing selected coordinates through both creators, preserve old Results and strict missing-proof behavior, and verify simple/complex and recursive custody with actual incurred copy work. Keep the original Mixed and new control inputs and oracles unchanged. Current Mixed iteration and earliest dynamic gate remain unknown.
