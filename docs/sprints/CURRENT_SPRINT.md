@@ -10127,3 +10127,8 @@ The first Q1696 mechanism review finds that warning against blind role compariso
 ## Q-S961-INT-1699, F-X387 distinguish shared physical input from per-Field projections
 
 The first Q1696 mechanism review finds that requiring the same root and nested projection can reject valid different Field views. Require their actual shared physical part, validate each projection against its own captured occurrence, and compare independently mapped control and opening intervals. Do not require whole projection equality, create another source scan or normalize a missing view. Add different-view positive and missing or foreign mapping controls before independent reassessment.
+
+
+## Q-S961-INT-1700, F-X387 retain constructor-copy work on mapping refusal
+
+Independent Source29 applied review finds that control_physical_proof clones the constructor original before fallible interval mapping, but records the copied path and vector storage only after every mapping succeeds. Observe that actual copy when incurred, preserving its failed prefix on full or opening-map refusal. Keep the refusal and all ownership checks unchanged. Add a genuine captured-proof control that distinguishes a post-copy mapping refusal from a decline before the copy. Source29 remains uncompiled and unrun, and a separately reviewed Source30 repair must precede native qualification.
