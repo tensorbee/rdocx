@@ -175,7 +175,7 @@ No baseline is changed by design preparation. The selected refusal changes obser
 - [x] Freeze actual named old/fixed discriminators and obtain legitimate implementation/compiler leases.
 - [x] Implement the approved mechanism, named local consumer/selector/source/atomicity controls and meaningful mutants.
 - [x] Update the HLD impact list, complete scoped checks and independent microscope.
-- [ ] Prepare/integrate through the normal workflow, retaining final native/full-sprint debt.
+- [x] Prepare/integrate through the normal workflow, retaining final native/full-sprint debt.
 
 ## Open questions
 
@@ -656,6 +656,6 @@ The scoped implementation is ready for a sprint-final-acceptance handoff after c
 
 ### Final acceptance checklist
 
-- [ ] Complete prepare/integration and reconcile any actual semantic interaction against neighboring approved stories.
+- [x] Complete prepare/integration and reconcile any actual semantic interaction against neighboring approved stories.
 - [ ] Qualify successful-domain Word/schema, original45A/14G, RC3 and independent Q28, with actual native provenance and saved/reopened destinations.
 - [ ] Run the integrated source/lifetime/RSS and growth, immutable49/seven samples, compatibility/WASM/package/hosted CI/full sprint verification and review gates, preserving all original plan riders.

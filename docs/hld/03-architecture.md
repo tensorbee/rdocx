@@ -2014,6 +2014,14 @@ remain special. Empty and unknown types keep their legacy read projection, but
 their owner bytes and reference identity must remain unchanged. Classification
 uses each attribute's effective Word namespace, including local prefix shadows.
 
+Before the sole comparison commit, a late compatibility guard rejects a normal
+footnote owner present in both prepared inputs when a newly authored admitted
+move ancestor carries its physical reference. It observes this operation's
+actual new revision IDs in the existing parsed reference tree and preserves
+all old reference-site fields and errors. Added or removed owners, carried
+moves and repeated references without such new ancestry keep their existing
+domain. The original and edited inputs remain unchanged on refusal.
+
 Added and removed normal definitions use versioned standard bookmark endpoints.
 The canonical name `_rdocxCmpN1F<token>P<po><pe>D<do><de>O<owner8><B|N>`
 records an independent persistent token, actual transaction-local part presence,

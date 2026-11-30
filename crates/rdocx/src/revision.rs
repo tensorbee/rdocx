@@ -305,9 +305,223 @@ pub(crate) enum RunPropertyState {
     CurrentSelfClosing,
 }
 
+// F392 delegates to the existing passive test window. No release observer API.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct F392GuardWork {
+    pub(crate) namespace_new_owned_strings: [usize; 4],
+    pub(crate) namespace_owned_capacity: [usize; 4],
+    pub(crate) namespace_declaration_clone_calls: [usize; 4],
+    pub(crate) namespace_declaration_clone_capacity: [usize; 4],
+    pub(crate) namespace_working_map_entries: [usize; 4],
+    pub(crate) namespace_working_declaration_entries: [usize; 4],
+    pub(crate) namespace_working_map_strings: [usize; 4],
+    pub(crate) namespace_working_declaration_strings: [usize; 4],
+
+    pub(crate) discovery_blocks: [usize; 4],
+    pub(crate) discovery_seen_name_capacity: [usize; 4],
+    pub(crate) discovery_name_copy_bytes: [usize; 4],
+    pub(crate) discovery_sections: [usize; 4],
+    pub(crate) discovery_references: [usize; 4],
+    pub(crate) discovery_relationship_visits: [usize; 4],
+    pub(crate) discovery_matching_capacity: [usize; 4],
+    pub(crate) discovery_target_bytes: [usize; 4],
+    pub(crate) discovery_seen_attempts: [usize; 4],
+    pub(crate) discovery_seen_len: [usize; 4],
+    pub(crate) discovery_seen_capacity: [usize; 4],
+    pub(crate) discovery_stories_len: [usize; 4],
+    pub(crate) discovery_stories_capacity: [usize; 4],
+    pub(crate) discovery_name_capacity: [usize; 4],
+    pub(crate) discovery_kind_mappings: [usize; 4],
+    pub(crate) discovery_mapped_len: [usize; 4],
+    pub(crate) discovery_mapped_capacity: [usize; 4],
+    pub(crate) discovery_excluded_parts: [usize; 4],
+
+    pub(crate) tree_attribute_visits: [usize; 4],
+    pub(crate) tree_children_capacity: [usize; 4],
+    pub(crate) tree_children_reserved: [usize; 4],
+    pub(crate) tree_owned_bytes: [usize; 4],
+    pub(crate) tree_owned_capacity: [usize; 4],
+    pub(crate) tree_scalar_appended_bytes: [usize; 4],
+    pub(crate) scope_live_entries: [usize; 4],
+    pub(crate) scope_live_string_capacity: [usize; 4],
+    pub(crate) binding_retain_visits: [usize; 4],
+    pub(crate) word_attribute_visits: [usize; 4],
+    pub(crate) invalid: bool,
+    pub(crate) guard_calls: usize,
+    pub(crate) guard_ok: usize,
+    pub(crate) guard_errors: usize,
+    pub(crate) lookups: [usize; 4],
+    pub(crate) relationship_visits: [usize; 4],
+    pub(crate) links_len: [usize; 4],
+    pub(crate) links_capacity: [usize; 4],
+    pub(crate) copied_xmls: [usize; 4],
+    pub(crate) copied_xml_bytes: [usize; 4],
+    pub(crate) copied_xml_capacity: [usize; 4],
+    pub(crate) part_name_bytes: [usize; 4],
+    pub(crate) parse_attempts: [usize; 4],
+    pub(crate) parse_ok: [usize; 4],
+    pub(crate) tree_input_bytes: [usize; 4],
+    pub(crate) tree_read_attempts: [usize; 4],
+    pub(crate) tree_events: [usize; 4],
+    pub(crate) tree_advanced_bytes: [usize; 4],
+    pub(crate) tree_nodes: [usize; 4],
+    pub(crate) tree_child_edges: [usize; 4],
+    pub(crate) tree_elements_capacity: [usize; 4],
+    pub(crate) tree_stack_capacity: [usize; 4],
+    pub(crate) tree_stack_depth: [usize; 4],
+    pub(crate) tree_scopes_capacity: [usize; 4],
+    pub(crate) tree_buffer_capacity: [usize; 4],
+    pub(crate) tree_name_bytes: [usize; 4],
+    pub(crate) tree_name_capacity: [usize; 4],
+    pub(crate) tree_scalar_bytes: [usize; 4],
+    pub(crate) tree_scalar_capacity: [usize; 4],
+    pub(crate) namespace_clone_entries: [usize; 4],
+    pub(crate) namespace_clone_bytes: [usize; 4],
+    pub(crate) namespace_map_capacity: [usize; 4],
+    pub(crate) namespace_declaration_capacity: [usize; 4],
+    pub(crate) metadata_copy_bytes: [usize; 4],
+    pub(crate) word_attribute_calls: [usize; 4],
+    pub(crate) word_attribute_ancestors: [usize; 4],
+    pub(crate) word_attribute_capacity: [usize; 4],
+    pub(crate) word_attribute_reads: [usize; 4],
+    pub(crate) word_attribute_bytes: [usize; 4],
+    pub(crate) scope_read_attempts: [usize; 4],
+    pub(crate) scope_events: [usize; 4],
+    pub(crate) scope_advanced_bytes: [usize; 4],
+    pub(crate) scope_attribute_visits: [usize; 4],
+    pub(crate) binding_clone_entries: [usize; 4],
+    pub(crate) binding_clone_bytes: [usize; 4],
+    pub(crate) binding_vec_capacity: [usize; 4],
+    pub(crate) binding_owned_bytes: [usize; 4],
+    pub(crate) binding_owned_capacity: [usize; 4],
+    pub(crate) owner_visits: [usize; 4],
+    pub(crate) owners_len: [usize; 4],
+    pub(crate) owners_capacity: [usize; 4],
+    pub(crate) owner_binding_bytes: [usize; 4],
+    pub(crate) owner_binding_capacity: [usize; 4],
+    pub(crate) duplicate_id_attempts: [usize; 4],
+    pub(crate) duplicate_ids_len: [usize; 4],
+    pub(crate) duplicate_ids_capacity: [usize; 4],
+    pub(crate) normal_calls: [usize; 4],
+    pub(crate) normal_owner_visits: [usize; 4],
+    pub(crate) normal_entries: [usize; 4],
+    pub(crate) part_entries: [usize; 4],
+    pub(crate) parts_capacity: [usize; 4],
+    pub(crate) part_name_capacity: [usize; 4],
+    pub(crate) sort_comparisons: [usize; 4],
+    pub(crate) dedup_comparisons: [usize; 4],
+    pub(crate) admission_calls: [usize; 4],
+    pub(crate) admission_roots: [usize; 4],
+    pub(crate) admission_roots_capacity: [usize; 4],
+    pub(crate) admission_fold: [usize; 4],
+    pub(crate) admission_capacity: [usize; 4],
+    pub(crate) inventory_nodes: [usize; 4],
+    pub(crate) old_ancestor_visits: [usize; 4],
+    pub(crate) sites_len: [usize; 4],
+    pub(crate) sites_capacity: [usize; 4],
+    pub(crate) site_name_bytes: [usize; 4],
+    pub(crate) site_name_capacity: [usize; 4],
+    pub(crate) extra_ancestor_visits: [usize; 4],
+    pub(crate) new_id_probes: [usize; 4],
+    pub(crate) moved_insert_attempts: [usize; 4],
+    pub(crate) moved_len: [usize; 4],
+    pub(crate) moved_capacity: [usize; 4],
+    pub(crate) common_probes: [usize; 4],
+    pub(crate) common_insertions: [usize; 4],
+    pub(crate) common_len: [usize; 4],
+    pub(crate) common_capacity: [usize; 4],
+    pub(crate) final_probes: [usize; 4],
+}
+
+// One lexical phase/borrow gate shared by the two actual instrumentation sites.
+// The supplied numeric statements execute here, without retaining a callback.
+#[cfg(test)]
+macro_rules! f392_observe {
+    ($work:ident, $stage:ident, $body:block) => {
+        crate::revision::F404_MOVE_WORK.with(|state| {
+            let mut state = state.borrow_mut();
+            if let Some(work) = state.as_mut()
+                && let Some($stage) = work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+            {
+                let $work = &mut work.f392;
+                $body
+            }
+        });
+    };
+}
+#[cfg(test)]
+pub(crate) use f392_observe;
+
+#[cfg(test)]
+pub(crate) fn f392_add(value: &mut usize, amount: usize, invalid: &mut bool) {
+    match value.checked_add(amount) {
+        Some(next) => *value = next,
+        None => *invalid = true,
+    }
+}
+
+// Phase1/2 are actual original/edited note operations,3 candidate inventory,
+// and4 the late guard. This is reporting context, never source authority.
+#[cfg(test)]
+pub(crate) struct F392WorkScope {
+    previous: Option<usize>,
+    phase: usize,
+    success: bool,
+}
+#[cfg(test)]
+impl F392WorkScope {
+    pub(crate) fn enter(phase: usize) -> Self {
+        let previous = F404_MOVE_WORK.with(|state| {
+            let mut state = state.borrow_mut();
+            state.as_mut().map(|work| {
+                let previous = work.f392_phase;
+                work.f392_phase = phase;
+                if phase == 4 {
+                    f392_add(&mut work.f392.guard_calls, 1, &mut work.f392.invalid);
+                }
+                previous
+            })
+        });
+        Self {
+            previous,
+            phase,
+            success: false,
+        }
+    }
+    pub(crate) fn success(&mut self) {
+        self.success = true;
+    }
+}
+#[cfg(test)]
+impl Drop for F392WorkScope {
+    fn drop(&mut self) {
+        if let Some(previous) = self.previous {
+            F404_MOVE_WORK.with(|state| {
+                if let Some(work) = state.borrow_mut().as_mut() {
+                    if work.f392_phase != self.phase {
+                        work.f392.invalid = true;
+                    }
+                    if self.phase == 4 {
+                        let target = if self.success {
+                            &mut work.f392.guard_ok
+                        } else {
+                            &mut work.f392.guard_errors
+                        };
+                        f392_add(target, 1, &mut work.f392.invalid);
+                    }
+                    work.f392_phase = previous;
+                }
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 #[derive(Debug, Default)]
-struct ParagraphMoveWork {
+pub(crate) struct ParagraphMoveWork {
+    pub(crate) f392: F392GuardWork,
+    pub(crate) f392_phase: usize,
     f406_calls: usize,
     f406_extract_calls: usize,
     f406_pair_candidates: usize,
@@ -348,7 +562,7 @@ struct ParagraphMoveWork {
 
 #[cfg(test)]
 thread_local! {
-    static F404_MOVE_WORK: std::cell::RefCell<Option<ParagraphMoveWork>> = const { std::cell::RefCell::new(None) };
+    pub(crate) static F404_MOVE_WORK: std::cell::RefCell<Option<ParagraphMoveWork>> = const { std::cell::RefCell::new(None) };
 }
 
 // Passive crate-local access to the existing test observer. No release API.
@@ -2983,12 +3197,28 @@ impl<'a> XmlTree<'a> {
     // Fold ordinary modeled ancestry once. Only a positively admitted child
     // story may restart that ancestry across a drawing's opaque envelope.
     pub(crate) fn admitted_story_elements(&self, root_kind: crate::StoryKind) -> Result<Vec<bool>> {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.admission_calls[stage], 1, &mut w.invalid);
+        });
         let roots = crate::document::scan_story_owners(self.source, root_kind, true, None)?
             .into_iter()
             .map(|owner| (owner.full.start, owner.full.end))
             .collect::<HashSet<_>>();
         let mut admitted = Vec::with_capacity(self.elements.len());
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.admission_roots[stage] = w.admission_roots[stage].max(roots.len());
+            w.admission_roots_capacity[stage] =
+                w.admission_roots_capacity[stage].max(roots.capacity());
+            w.admission_capacity[stage] = w.admission_capacity[stage].max(admitted.capacity());
+        });
         for element in &self.elements {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.admission_fold[stage], 1, &mut w.invalid);
+            });
+
             let actual_root = roots.contains(&(element.start, element.end));
             let parent_admitted = element.parent.is_some_and(|parent| admitted[parent]);
             admitted.push(element.word && element.modeled && (actual_root || parent_admitted));
@@ -3776,108 +4006,320 @@ impl<'a> XmlTree<'a> {
     }
 
     fn parse_in_scope(source: &'a [u8], inherited: &NamespaceScope) -> Result<Self> {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.parse_attempts[stage], 1, &mut w.invalid);
+            crate::revision::f392_add(&mut w.tree_input_bytes[stage], source.len(), &mut w.invalid);
+        });
+
         let source_displacement = crate::document::story_xml_source_displacement(source);
         let mut reader = Reader::from_reader(source);
         reader.config_mut().trim_text(false);
         let mut elements: Vec<XmlElement> = Vec::new();
         let mut stack = Vec::new();
         let mut scopes = vec![inherited.clone()];
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.tree_scopes_capacity[stage] = w.tree_scopes_capacity[stage].max(scopes.capacity());
+            crate::revision::f392_add(
+                &mut w.namespace_clone_entries[stage],
+                inherited.len(),
+                &mut w.invalid,
+            );
+            crate::revision::f392_add(
+                &mut w.namespace_clone_bytes[stage],
+                inherited
+                    .iter()
+                    .map(|(k, v)| k.len() + v.len())
+                    .sum::<usize>(),
+                &mut w.invalid,
+            );
+        });
+
         let mut root = None;
         let mut buffer = Vec::new();
 
-        loop {
-            let before = source_displacement + reader.buffer_position() as usize;
-            let event = reader.read_event_into(&mut buffer).map_err(xml_error)?;
-            let after = source_displacement + reader.buffer_position() as usize;
-            match event {
-                Event::Start(start) => {
-                    let (scope, declarations) =
-                        element_scope(&start, scopes.last().expect("scope exists"))?;
-                    let index = push_element(
-                        &mut elements,
-                        &stack,
-                        &start,
-                        &scope,
-                        declarations,
-                        before,
-                        after,
-                        false,
-                    )?;
-                    root.get_or_insert(index);
-                    stack.push(index);
-                    scopes.push(scope);
-                }
-                Event::Empty(start) => {
-                    let (scope, declarations) =
-                        element_scope(&start, scopes.last().expect("scope exists"))?;
-                    let index = push_element(
-                        &mut elements,
-                        &stack,
-                        &start,
-                        &scope,
-                        declarations,
-                        before,
-                        after,
-                        true,
-                    )?;
-                    root.get_or_insert(index);
-                }
-                Event::End(_) => {
-                    let index = stack.pop().ok_or_else(|| {
-                        Error::Other("XML end element has no matching start".to_owned())
-                    })?;
-                    scopes.pop();
-                    elements[index].close_start = before;
-                    elements[index].end = after;
-                }
-                Event::Text(ref text) => {
-                    if let Some(index) = stack.last().copied()
-                        && elements[index].word
-                        && matches!(elements[index].local.as_str(), "t" | "delText")
-                    {
-                        elements[index]
-                            .snapshot_scalar
-                            .push_str(&oxml_core::xml_text::decode_plain(text));
+        let read_result = (|| -> Result<()> {
+            loop {
+                let before = source_displacement + reader.buffer_position() as usize;
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(&mut w.tree_read_attempts[stage], 1, &mut w.invalid);
+                });
+                let event = reader.read_event_into(&mut buffer).map_err(xml_error);
+                let after = source_displacement + reader.buffer_position() as usize;
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    if let Some(advanced) = after.checked_sub(before) {
+                        crate::revision::f392_add(
+                            &mut w.tree_advanced_bytes[stage],
+                            advanced,
+                            &mut w.invalid,
+                        );
+                    } else {
+                        w.invalid = true;
                     }
-                }
-                Event::GeneralRef(ref entity) => {
-                    if let Some(index) = stack.last().copied()
-                        && elements[index].word
-                        && matches!(elements[index].local.as_str(), "t" | "delText")
-                    {
-                        elements[index]
-                            .snapshot_scalar
-                            .push_str(&oxml_core::xml_text::resolve_entity(entity));
+
+                    if event.is_ok() {
+                        crate::revision::f392_add(&mut w.tree_events[stage], 1, &mut w.invalid);
                     }
-                }
-                Event::CData(ref data) => {
-                    if let Some(index) = stack.last().copied()
-                        && elements[index].word
-                        && matches!(elements[index].local.as_str(), "t" | "delText")
-                        && let Ok(text) = data.decode()
-                    {
-                        elements[index].snapshot_scalar.push_str(&text);
+                });
+                let event = match event {
+                    Ok(event) => event,
+                    Err(error) => {
+                        #[cfg(test)]
+                        crate::revision::F404_MOVE_WORK.with(|state| {
+                            let mut state = state.borrow_mut();
+                            if let Some(work) = state.as_mut()
+                                && let Some(stage) =
+                                    work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                            {
+                                let w = &mut work.f392;
+                                w.tree_buffer_capacity[stage] =
+                                    w.tree_buffer_capacity[stage].max(buffer.capacity());
+                            }
+                        });
+                        return Err(error);
                     }
+                };
+                match event {
+                    Event::Start(start) => {
+                        let (scope, declarations) =
+                            element_scope(&start, scopes.last().expect("scope exists"))?;
+                        let index = push_element(
+                            &mut elements,
+                            &stack,
+                            &start,
+                            &scope,
+                            declarations,
+                            before,
+                            after,
+                            false,
+                        )?;
+                        root.get_or_insert(index);
+                        stack.push(index);
+                        scopes.push(scope);
+                    }
+                    Event::Empty(start) => {
+                        let (scope, declarations) =
+                            element_scope(&start, scopes.last().expect("scope exists"))?;
+                        let index = push_element(
+                            &mut elements,
+                            &stack,
+                            &start,
+                            &scope,
+                            declarations,
+                            before,
+                            after,
+                            true,
+                        )?;
+                        root.get_or_insert(index);
+                    }
+                    Event::End(_) => {
+                        let index = stack.pop().ok_or_else(|| {
+                            Error::Other("XML end element has no matching start".to_owned())
+                        })?;
+                        scopes.pop();
+                        elements[index].close_start = before;
+                        elements[index].end = after;
+                    }
+                    Event::Text(ref text) => {
+                        if let Some(index) = stack.last().copied()
+                            && elements[index].word
+                            && matches!(elements[index].local.as_str(), "t" | "delText")
+                        {
+                            #[cfg(test)]
+                            let previous = (
+                                elements[index].snapshot_scalar.len(),
+                                elements[index].snapshot_scalar.capacity(),
+                            );
+                            elements[index]
+                                .snapshot_scalar
+                                .push_str(&oxml_core::xml_text::decode_plain(text));
+                            #[cfg(test)]
+                            crate::revision::F404_MOVE_WORK.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if let Some(work) = state.as_mut()
+                                    && let Some(stage) =
+                                        work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                                {
+                                    let w = &mut work.f392;
+                                    crate::revision::f392_add(
+                                        &mut w.tree_scalar_appended_bytes[stage],
+                                        elements[index].snapshot_scalar.len() - previous.0,
+                                        &mut w.invalid,
+                                    );
+                                    crate::revision::f392_add(
+                                        &mut w.tree_owned_bytes[stage],
+                                        elements[index].snapshot_scalar.len() - previous.0,
+                                        &mut w.invalid,
+                                    );
+                                    crate::revision::f392_add(
+                                        &mut w.tree_owned_capacity[stage],
+                                        elements[index].snapshot_scalar.capacity() - previous.1,
+                                        &mut w.invalid,
+                                    );
+                                }
+                            });
+                        }
+                    }
+                    Event::GeneralRef(ref entity) => {
+                        if let Some(index) = stack.last().copied()
+                            && elements[index].word
+                            && matches!(elements[index].local.as_str(), "t" | "delText")
+                        {
+                            #[cfg(test)]
+                            let previous = (
+                                elements[index].snapshot_scalar.len(),
+                                elements[index].snapshot_scalar.capacity(),
+                            );
+                            elements[index]
+                                .snapshot_scalar
+                                .push_str(&oxml_core::xml_text::resolve_entity(entity));
+                            #[cfg(test)]
+                            crate::revision::F404_MOVE_WORK.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if let Some(work) = state.as_mut()
+                                    && let Some(stage) =
+                                        work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                                {
+                                    let w = &mut work.f392;
+                                    crate::revision::f392_add(
+                                        &mut w.tree_scalar_appended_bytes[stage],
+                                        elements[index].snapshot_scalar.len() - previous.0,
+                                        &mut w.invalid,
+                                    );
+                                    crate::revision::f392_add(
+                                        &mut w.tree_owned_bytes[stage],
+                                        elements[index].snapshot_scalar.len() - previous.0,
+                                        &mut w.invalid,
+                                    );
+                                    crate::revision::f392_add(
+                                        &mut w.tree_owned_capacity[stage],
+                                        elements[index].snapshot_scalar.capacity() - previous.1,
+                                        &mut w.invalid,
+                                    );
+                                }
+                            });
+                        }
+                    }
+                    Event::CData(ref data) => {
+                        if let Some(index) = stack.last().copied()
+                            && elements[index].word
+                            && matches!(elements[index].local.as_str(), "t" | "delText")
+                            && let Ok(text) = data.decode()
+                        {
+                            #[cfg(test)]
+                            let previous = (
+                                elements[index].snapshot_scalar.len(),
+                                elements[index].snapshot_scalar.capacity(),
+                            );
+                            elements[index].snapshot_scalar.push_str(&text);
+                            #[cfg(test)]
+                            crate::revision::F404_MOVE_WORK.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if let Some(work) = state.as_mut()
+                                    && let Some(stage) =
+                                        work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                                {
+                                    let w = &mut work.f392;
+                                    crate::revision::f392_add(
+                                        &mut w.tree_scalar_appended_bytes[stage],
+                                        elements[index].snapshot_scalar.len() - previous.0,
+                                        &mut w.invalid,
+                                    );
+                                    crate::revision::f392_add(
+                                        &mut w.tree_owned_bytes[stage],
+                                        elements[index].snapshot_scalar.len() - previous.0,
+                                        &mut w.invalid,
+                                    );
+                                    crate::revision::f392_add(
+                                        &mut w.tree_owned_capacity[stage],
+                                        elements[index].snapshot_scalar.capacity() - previous.1,
+                                        &mut w.invalid,
+                                    );
+                                }
+                            });
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
                 }
-                Event::Eof => break,
-                _ => {}
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    w.tree_stack_capacity[stage] =
+                        w.tree_stack_capacity[stage].max(stack.capacity());
+                    w.tree_stack_depth[stage] = w.tree_stack_depth[stage].max(stack.len());
+                    w.tree_scopes_capacity[stage] =
+                        w.tree_scopes_capacity[stage].max(scopes.capacity());
+                });
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    if let Some(index) = stack.last().copied() {
+                        w.tree_scalar_bytes[stage] =
+                            w.tree_scalar_bytes[stage].max(elements[index].snapshot_scalar.len());
+                        w.tree_scalar_capacity[stage] = w.tree_scalar_capacity[stage]
+                            .max(elements[index].snapshot_scalar.capacity());
+                    }
+                });
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    w.tree_buffer_capacity[stage] =
+                        w.tree_buffer_capacity[stage].max(buffer.capacity());
+                });
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    w.scope_live_entries[stage] = w.scope_live_entries[stage]
+                        .max(scopes.iter().map(|scope| scope.len()).sum::<usize>());
+                    w.scope_live_string_capacity[stage] = w.scope_live_string_capacity[stage].max(
+                        scopes
+                            .iter()
+                            .flat_map(|scope| scope.iter())
+                            .map(|(k, v)| k.capacity() + v.capacity())
+                            .sum::<usize>(),
+                    );
+                });
+                buffer.clear();
             }
-            buffer.clear();
-        }
+
+            Ok(())
+        })();
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.tree_buffer_capacity[stage] = w.tree_buffer_capacity[stage].max(buffer.capacity());
+        });
+        read_result?;
 
         if !stack.is_empty() {
             return Err(Error::Other("XML has unclosed elements".to_owned()));
         }
+        let root = root.ok_or_else(|| Error::Other("XML has no root element".to_owned()))?;
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.parse_ok[stage], 1, &mut w.invalid);
+        });
         Ok(Self {
             source,
             elements,
-            root: root.ok_or_else(|| Error::Other("XML has no root element".to_owned()))?,
+            root,
             note_admission: None,
         })
     }
 
     /// Read a selected custody attribute in this tree's actual ancestor scope.
     pub(crate) fn word_attribute(&self, index: usize, wanted: &str) -> Result<Option<String>> {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.word_attribute_calls[stage], 1, &mut w.invalid);
+        });
+
         let mut ancestors = Vec::new();
         let mut current = Some(index);
         while let Some(at) = current {
@@ -3885,18 +4327,71 @@ impl<'a> XmlTree<'a> {
             current = self.elements[at].parent;
         }
         let mut scope = NamespaceScope::new();
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(
+                &mut w.word_attribute_ancestors[stage],
+                ancestors.len(),
+                &mut w.invalid,
+            );
+            w.word_attribute_capacity[stage] =
+                w.word_attribute_capacity[stage].max(ancestors.capacity());
+        });
         for at in ancestors.into_iter().rev() {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(
+                    &mut w.namespace_clone_entries[stage],
+                    self.elements[at].namespace_declarations.len(),
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.namespace_clone_bytes[stage],
+                    self.elements[at]
+                        .namespace_declarations
+                        .iter()
+                        .map(|(k, v)| k.len() + v.len())
+                        .sum::<usize>(),
+                    &mut w.invalid,
+                );
+            });
             scope.extend(self.elements[at].namespace_declarations.iter().cloned());
+
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                w.namespace_map_capacity[stage] =
+                    w.namespace_map_capacity[stage].max(scope.capacity());
+            });
         }
         let element = &self.elements[index];
         let mut reader = Reader::from_reader(&self.source[element.start..element.open_end]);
-        let (Event::Start(start) | Event::Empty(start)) = reader
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.word_attribute_reads[stage], 1, &mut w.invalid);
+        });
+        let event = reader
             .read_event()
-            .map_err(|error| Error::Other(error.to_string()))?
-        else {
+            .map_err(|error| Error::Other(error.to_string()));
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(
+                &mut w.word_attribute_bytes[stage],
+                reader.buffer_position() as usize,
+                &mut w.invalid,
+            );
+        });
+        let (Event::Start(start) | Event::Empty(start)) = event? else {
             return Err(Error::Other("note custody element has no start".into()));
         };
         for attribute in start.attributes() {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.word_attribute_visits[stage], 1, &mut w.invalid);
+            });
+
             let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
             let key = std::str::from_utf8(attribute.key.as_ref())
                 .map_err(|error| Error::Other(error.to_string()))?;
@@ -3904,12 +4399,27 @@ impl<'a> XmlTree<'a> {
                 continue;
             };
             if local == wanted && scope.get(prefix).map(String::as_str) == Some(WORD_NS) {
-                return Ok(Some(
-                    attribute
-                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
-                        .map_err(|error| Error::Other(error.to_string()))?
-                        .into_owned(),
-                ));
+                let value = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                    .map_err(|error| Error::Other(error.to_string()))?
+                    .into_owned();
+
+                #[cfg(test)]
+                crate::revision::F404_MOVE_WORK.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if let Some(work) = state.as_mut()
+                        && let Some(stage) =
+                            work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                    {
+                        let w = &mut work.f392;
+                        crate::revision::f392_add(
+                            &mut w.metadata_copy_bytes[stage],
+                            value.len(),
+                            &mut w.invalid,
+                        );
+                    }
+                });
+                return Ok(Some(value));
             }
         }
         Ok(None)
@@ -5728,6 +6238,20 @@ fn push_element(
     let local = std::str::from_utf8(start.local_name().as_ref())
         .map_err(|error| Error::Other(error.to_string()))?
         .to_owned();
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        crate::revision::f392_add(
+            &mut w.tree_name_bytes[stage],
+            name.len() + local.len(),
+            &mut w.invalid,
+        );
+        crate::revision::f392_add(
+            &mut w.tree_name_capacity[stage],
+            name.capacity() + local.capacity(),
+            &mut w.invalid,
+        );
+    });
     let word = element_namespace(&name, scope) == Some(WORD_NS);
     let parent = stack.last().copied();
     let mut modeled = (word && local == "txbxContent")
@@ -5763,6 +6287,11 @@ fn push_element(
         && parent.is_some_and(|parent| elements[parent].word && elements[parent].local == "r")
     {
         for attribute in start.attributes() {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.tree_attribute_visits[stage], 1, &mut w.invalid);
+            });
+
             let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
             let key = std::str::from_utf8(attribute.key.as_ref())
                 .map_err(|error| Error::Other(error.to_string()))?;
@@ -5809,8 +6338,72 @@ fn push_element(
         snapshot_scalar: String::new(),
     });
     if let Some(parent) = parent {
+        #[cfg(test)]
+        let previous_capacity = elements[parent].children.capacity();
         elements[parent].children.push(index);
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(
+                &mut w.tree_children_reserved[stage],
+                elements[parent].children.capacity() - previous_capacity,
+                &mut w.invalid,
+            );
+        });
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.tree_children_capacity[stage] =
+                w.tree_children_capacity[stage].max(elements[parent].children.capacity());
+        });
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.tree_child_edges[stage], 1, &mut w.invalid);
+        });
     }
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        crate::revision::f392_add(&mut w.tree_nodes[stage], 1, &mut w.invalid);
+        w.tree_elements_capacity[stage] = w.tree_elements_capacity[stage].max(elements.capacity());
+        w.namespace_declaration_capacity[stage] = w.namespace_declaration_capacity[stage]
+            .max(elements[index].namespace_declarations.capacity());
+    });
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        let element = &elements[index];
+        let metadata_bytes = element.revision.as_ref().map_or(0, |m| {
+            m.author.len() + m.timestamp.as_ref().map_or(0, String::len)
+        });
+        let metadata_capacity = element.revision.as_ref().map_or(0, |m| {
+            m.author.capacity() + m.timestamp.as_ref().map_or(0, String::capacity)
+        });
+        let marker_bytes = element.field_marker.as_ref().map_or(0, String::len)
+            + element
+                .snapshot_field_marker
+                .as_ref()
+                .map_or(0, String::len);
+        let marker_capacity = element.field_marker.as_ref().map_or(0, String::capacity)
+            + element
+                .snapshot_field_marker
+                .as_ref()
+                .map_or(0, String::capacity);
+        crate::revision::f392_add(
+            &mut w.tree_owned_bytes[stage],
+            element.name.len() + element.local.len() + metadata_bytes + marker_bytes,
+            &mut w.invalid,
+        );
+        crate::revision::f392_add(
+            &mut w.tree_owned_capacity[stage],
+            element.name.capacity()
+                + element.local.capacity()
+                + metadata_capacity
+                + marker_capacity,
+            &mut w.invalid,
+        );
+    });
     Ok(index)
 }
 
@@ -5820,18 +6413,142 @@ fn element_scope(
 ) -> Result<(NamespaceScope, NamespaceDeclarations)> {
     let mut scope = inherited.clone();
     let mut declarations = Vec::new();
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        w.namespace_working_map_entries[stage] =
+            w.namespace_working_map_entries[stage].max(scope.len());
+        w.namespace_working_map_strings[stage] = w.namespace_working_map_strings[stage].max(
+            scope
+                .iter()
+                .map(|(key, value)| key.capacity() + value.capacity())
+                .sum::<usize>(),
+        );
+    });
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        crate::revision::f392_add(
+            &mut w.namespace_clone_entries[stage],
+            inherited.len(),
+            &mut w.invalid,
+        );
+        crate::revision::f392_add(
+            &mut w.namespace_clone_bytes[stage],
+            inherited
+                .iter()
+                .map(|(k, v)| k.len() + v.len())
+                .sum::<usize>(),
+            &mut w.invalid,
+        );
+        w.namespace_map_capacity[stage] = w.namespace_map_capacity[stage].max(scope.capacity());
+    });
+
     for attribute in start.attributes() {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.tree_attribute_visits[stage], 1, &mut w.invalid);
+        });
+
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
         let key = std::str::from_utf8(attribute.key.as_ref())
             .map_err(|error| Error::Other(error.to_string()))?;
         if key == "xmlns" || key.starts_with("xmlns:") {
             let prefix = key.strip_prefix("xmlns:").unwrap_or("").to_owned();
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(
+                    &mut w.namespace_new_owned_strings[stage],
+                    1,
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.metadata_copy_bytes[stage],
+                    prefix.len(),
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.namespace_owned_capacity[stage],
+                    prefix.capacity(),
+                    &mut w.invalid,
+                );
+            });
+
             let value = attribute
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
                 .map_err(xml_error)?
                 .into_owned();
-            scope.insert(prefix.clone(), value.clone());
+
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(
+                    &mut w.namespace_new_owned_strings[stage],
+                    1,
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.metadata_copy_bytes[stage],
+                    value.len(),
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.namespace_owned_capacity[stage],
+                    value.capacity(),
+                    &mut w.invalid,
+                );
+            });
+            let map_prefix = prefix.clone();
+            let map_value = value.clone();
+
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(
+                    &mut w.namespace_declaration_clone_calls[stage],
+                    2,
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.namespace_declaration_clone_capacity[stage],
+                    map_prefix.capacity() + map_value.capacity(),
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(&mut w.namespace_clone_entries[stage], 1, &mut w.invalid);
+                crate::revision::f392_add(
+                    &mut w.namespace_clone_bytes[stage],
+                    map_prefix.len() + map_value.len(),
+                    &mut w.invalid,
+                );
+            });
+            scope.insert(map_prefix, map_value);
             declarations.push((prefix, value));
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                w.namespace_working_map_entries[stage] =
+                    w.namespace_working_map_entries[stage].max(scope.len());
+                w.namespace_working_declaration_entries[stage] =
+                    w.namespace_working_declaration_entries[stage].max(declarations.len());
+                w.namespace_working_map_strings[stage] = w.namespace_working_map_strings[stage]
+                    .max(
+                        scope
+                            .iter()
+                            .map(|(key, value)| key.capacity() + value.capacity())
+                            .sum::<usize>(),
+                    );
+                w.namespace_working_declaration_strings[stage] =
+                    w.namespace_working_declaration_strings[stage].max(
+                        declarations
+                            .iter()
+                            .map(|(key, value)| key.capacity() + value.capacity())
+                            .sum::<usize>(),
+                    );
+            });
+
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                w.namespace_map_capacity[stage] =
+                    w.namespace_map_capacity[stage].max(scope.capacity());
+                w.namespace_declaration_capacity[stage] =
+                    w.namespace_declaration_capacity[stage].max(declarations.capacity());
+            });
         }
     }
     Ok((scope, declarations))
@@ -6127,6 +6844,11 @@ fn revision_metadata(
     let mut author = None;
     let mut timestamp = None;
     for attribute in start.attributes() {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.tree_attribute_visits[stage], 1, &mut w.invalid);
+        });
+
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
         let key = std::str::from_utf8(attribute.key.as_ref())
             .map_err(|error| Error::Other(error.to_string()))?;
@@ -6140,6 +6862,14 @@ fn revision_metadata(
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
             .map_err(xml_error)?
             .into_owned();
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(
+                &mut w.metadata_copy_bytes[stage],
+                value.len(),
+                &mut w.invalid,
+            );
+        });
         match local {
             "id" => id = value.parse().ok(),
             "author" => author = Some(value),

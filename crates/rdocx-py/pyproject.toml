@@ -35,5 +35,6 @@ features = ["extension-module"]
 
 [tool.pytest.ini_options]
 markers = [
+    "gap: preexisting ordinary-release growth-gap classification, preserving per-case reasons",
     "f295_final_growth: original ordinary-release catalogue and audit, selected only for the consolidated final campaign",
 ]

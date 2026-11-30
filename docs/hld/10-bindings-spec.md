@@ -3604,6 +3604,22 @@ types preserve their legacy read result and exact source while changes to their
 owner or reference refuse. New unused definitions refuse, and original unused
 or still referenced definitions remain.
 
+A newly authored admitted move carrying a normal footnote owner common to both
+prepared inputs refuses with Error::Other and the exact message
+`comparison cannot safely move an existing footnote reference`. The guard runs
+after the existing comparison and destination checks and projected no-op,
+immediately before staged publication. Default, Run, Word and Character share
+this rule. Ignore options preserve their earlier errors and cannot suppress a
+real triggering move in a selected story. Added-only and removed-only owners,
+carried moves and ordinary repeated references keep their existing behavior.
+
+Python exposes the same RdocxError without replacing the receiver or invalidating
+preexisting handles on refusal. CLI failure emits no successful operation JSON
+and creates no absent output or replacement of preexisting output bytes. These
+are shared Native semantics with unchanged signatures, defaults and options.
+The narrowed successful domain is a behavioral compatibility change that needs
+release disclosure and the actual family compatibility assessment.
+
 Added and removed normal definitions carry V1 standard bookmark custody through
 the existing Native, Python and CLI comparison routes. Names persist token,
 actual original/edited part presence, actual definition presence and emitted

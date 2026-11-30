@@ -11020,3 +11020,471 @@ fn mixed_property_sources_keep_cli_projected_destinations() {
         }
     }
 }
+
+fn fx392_cli_input(shape: &str, edited: bool) -> (Vec<u8>, &'static str, Value) {
+    let (chunks, expected_hash, expected_graph): (&[&[u8]], &str, &str) =
+            match (shape, edited) {
+                ("new-after", false) | ("new-before", false) | ("moved-sentence", false) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\x0a\x00\x00\x00\x00",
+                    ],
+                    "9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence A carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":1,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("new-after", true) | ("swap", false) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00",
+                    ],
+                    "1fd167a08bf7f6275617a0cd9745d7de5989f1c49e5c8d817f7e2c4fcd8a8350",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence A carries its own note.","F392 sentence B carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":1,"offset":36,"reference_only_run":true},{"id":3,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1],[3,"F392 note B, distinct identity three, blueberry.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("new-before", true) | ("swap", true) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00",
+                    ],
+                    "287a1edd44b2a1b46396131242bd7d876cbcbf26abb3acedf5b08643d8dd304d",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence B carries its own note.","F392 sentence A carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":3,"paragraph":1,"offset":36,"reference_only_run":true},{"id":2,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1],[3,"F392 note B, distinct identity three, blueberry.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("moved-sentence", true) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\x0a\x00\x00\x00\x00",
+                    ],
+                    "602cf149f158b2b0a597c9c1dc2a21fea3fb9d763d082deb0ea5b0559c36657a",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 unchanged middle sentinel, cobalt.","F392 sentence A carries its own note.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                _ => panic!("F392 unknown frozen input role"),
+            };
+    let wire = chunks.concat();
+    let mut expected: Value = serde_json::from_str(expected_graph).unwrap();
+    for special in expected["specials"].as_array_mut().unwrap() {
+        special[2] = special[1].clone();
+    }
+    (wire, expected_hash, expected)
+}
+
+// F392 shared public comparison policy over exact controlled five-member wires.
+fn fx392_cli_word_attribute(
+    reader: &quick_xml::reader::NsReader<&[u8]>,
+    element: &quick_xml::events::BytesStart<'_>,
+    name: &[u8],
+) -> Option<String> {
+    use quick_xml::name::{Namespace, ResolveResult};
+    for attribute in element.attributes().with_checks(true) {
+        let attribute = attribute.unwrap();
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if matches!(namespace, ResolveResult::Bound(Namespace(ns))
+            if ns == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+            && local.as_ref() == name
+        {
+            return Some(
+                attribute
+                    .decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        reader.decoder(),
+                    )
+                    .unwrap()
+                    .into_owned(),
+            );
+        }
+    }
+    None
+}
+
+fn fx392_cli_graph(wire: &[u8]) -> Value {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use quick_xml::reader::NsReader;
+    use rdocx_oxml::document::CT_Document;
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::RunContent;
+    let package = OpcPackage::from_reader(std::io::Cursor::new(wire)).unwrap();
+    let main = package.get_part("/word/document.xml").unwrap();
+    let model = CT_Document::from_xml(main).unwrap();
+    let mut texts = Vec::new();
+    let mut references = Vec::new();
+    for (index, paragraph) in model.body.paragraphs().enumerate() {
+        let mut offset = 0;
+        for run in &paragraph.runs {
+            for content in &run.content {
+                if let RunContent::FootnoteRef { id, .. } = content {
+                    references.push(json!({"id":id,"paragraph":index,"offset":offset,
+                        "reference_only_run":run.content.len() == 1}));
+                }
+            }
+            offset += run.text().chars().count();
+        }
+        texts.push(paragraph.text());
+    }
+    let mut physical_revisions = 0;
+    let mut ranges = 0;
+    let mut raw_references = 0;
+    let mut raw_paragraphs = 0;
+    let mut markers = std::collections::BTreeMap::<i32, usize>::new();
+    let mut raw_specials = Vec::new();
+    for (part, notes) in [("/word/document.xml", false), ("/word/footnotes.xml", true)] {
+        let mut reader = NsReader::from_reader(package.get_part(part).unwrap());
+        let mut owner = None;
+        let mut special: Option<(i32, String, Vec<String>)> = None;
+        loop {
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(namespace, ResolveResult::Bound(Namespace(ns))
+                if ns == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+            let empty = matches!(&event, Event::Empty(_));
+            match event {
+                Event::Start(element) | Event::Empty(element) if word => {
+                    let local = element.local_name();
+                    let local = std::str::from_utf8(local.as_ref()).unwrap();
+                    physical_revisions += usize::from(matches!(
+                        local,
+                        "ins"
+                            | "del"
+                            | "moveFrom"
+                            | "moveTo"
+                            | "rPrChange"
+                            | "pPrChange"
+                            | "tblPrChange"
+                            | "trPrChange"
+                            | "tcPrChange"
+                            | "sectPrChange"
+                            | "tblGridChange"
+                            | "cellIns"
+                            | "cellDel"
+                            | "cellMerge"
+                            | "numberingChange"
+                    ));
+                    ranges += usize::from(matches!(
+                        local,
+                        "moveFromRangeStart"
+                            | "moveFromRangeEnd"
+                            | "moveToRangeStart"
+                            | "moveToRangeEnd"
+                    ));
+                    if let Some((_, _, tokens)) = special.as_mut() {
+                        assert!(element.attributes().next().is_none());
+                        tokens.push(format!("{}:{local}", if empty { "empty" } else { "start" }));
+                    }
+                    if !notes {
+                        raw_references += usize::from(local == "footnoteReference");
+                        raw_paragraphs += usize::from(local == "p");
+                    } else if local == "footnote" {
+                        let id = fx392_cli_word_attribute(&reader, &element, b"id")
+                            .unwrap()
+                            .parse::<i32>()
+                            .unwrap();
+                        let kind = fx392_cli_word_attribute(&reader, &element, b"type")
+                            .unwrap_or_else(|| "normal".into());
+                        assert!(matches!(
+                            kind.as_str(),
+                            "normal" | "separator" | "continuationSeparator"
+                        ));
+                        owner = (kind == "normal").then_some(id);
+                        if let Some(id) = owner {
+                            assert!(markers.insert(id, 0).is_none());
+                        } else {
+                            for attribute in element.attributes().with_checks(true) {
+                                let attribute = attribute.unwrap();
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                assert!(
+                                    matches!(namespace, ResolveResult::Bound(Namespace(ns))
+                                    if ns == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                                        && matches!(local.as_ref(), b"id" | b"type")
+                                );
+                            }
+                            special = Some((id, kind, Vec::new()));
+                        }
+                    } else if local == "footnoteRef" {
+                        *markers
+                            .get_mut(&owner.expect("normal marker has actual owner"))
+                            .unwrap() += 1;
+                    }
+                }
+                Event::End(element) if word && notes => {
+                    if element.local_name().as_ref() == b"footnote" {
+                        if let Some((id, kind, tokens)) = special.take() {
+                            assert_eq!(
+                                tokens.join("|"),
+                                format!("start:p|start:r|empty:{kind}|end:r|end:p")
+                            );
+                            raw_specials.push(json!([id, kind, kind]));
+                        }
+                        owner = None;
+                    } else if let Some((_, _, tokens)) = special.as_mut() {
+                        tokens.push(format!(
+                            "end:{}",
+                            std::str::from_utf8(element.local_name().as_ref()).unwrap()
+                        ));
+                    }
+                }
+                Event::Start(_) | Event::Empty(_) if special.is_some() => {
+                    panic!("unexpected foreign special payload")
+                }
+                Event::Text(text) if special.is_some() => {
+                    assert!(text.decode().unwrap().trim().is_empty())
+                }
+                Event::Comment(_) | Event::PI(_) if special.is_some() => {
+                    panic!("unexpected special metadata")
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(
+        raw_references,
+        references.len(),
+        "no hidden physical reference"
+    );
+    assert_eq!(
+        raw_paragraphs,
+        texts.len(),
+        "fixed main direct paragraph roster"
+    );
+    let notes = CT_Footnotes::from_xml(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let mut definitions = Vec::new();
+    let mut specials = Vec::new();
+    for note in notes.footnotes {
+        if note.note_type == NoteType::Normal {
+            let text = note.paragraphs.iter().map(|p| p.text()).collect::<String>();
+            definitions.push(json!([note.id, text, markers[&note.id]]));
+        } else {
+            let kind = match note.note_type {
+                NoteType::Separator => "separator",
+                NoteType::ContinuationSeparator => "continuationSeparator",
+                _ => panic!("unexpected special in frozen endpoint"),
+            };
+            assert!(
+                raw_specials
+                    .iter()
+                    .any(|value| value[0] == note.id && value[1] == kind)
+            );
+        }
+    }
+    definitions.sort_by_key(|value| value[0].as_i64());
+    specials.append(&mut raw_specials);
+    specials.sort_by_key(|value| value[0].as_i64());
+    let relationships = package
+        .get_part_rels("/word/document.xml")
+        .unwrap()
+        .items
+        .iter()
+        .filter(|rel| rel.rel_type == rel_types::FOOTNOTES)
+        .map(|rel| {
+            json!([
+                rel.id,
+                rel.target,
+                rel.target_mode,
+                OpcPackage::resolve_rel_target("/word/document.xml", &rel.target)
+            ])
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(relationships.len(), 1);
+    assert!(relationships[0][2].is_null());
+    json!({"paragraphs":texts,"references":references,"definitions":definitions,"specials":specials,
+        "relationships":relationships,"physical_revisions":physical_revisions,"ranges":ranges})
+}
+
+#[test]
+fn fx392_cli_shared_modes_refusal_and_both_positive_destinations() {
+    let modes: &[&[&str]] = &[
+        &[],
+        &["--granularity", "run"],
+        &["--granularity", "word"],
+        &["--granularity", "character"],
+        &["--ignore-formatting"],
+        &["--ignore-whitespace"],
+        &["--ignore-fields"],
+        &["--ignore-comments"],
+        &["--ignore-story", "footnote"],
+    ];
+    for (mode_index, mode) in modes.iter().enumerate() {
+        for shape in ["swap", "moved-sentence", "new-before", "new-after"] {
+            let temp = TempWorkspace::new("s961-f392-comparison");
+            let original = temp.path.join("original.docx");
+            let edited = temp.path.join("edited.docx");
+            let output = temp.path.join("output.docx");
+            let (old, old_digest, old_graph) = fx392_cli_input(shape, false);
+            let (new, new_digest, new_graph) = fx392_cli_input(shape, true);
+            // Literal records are source-bound to the frozen hashes. No new hash dependency.
+            assert_eq!(fx392_cli_graph(&old), old_graph);
+            assert_eq!(fx392_cli_graph(&new), new_graph);
+            fs::write(&original, &old).unwrap();
+            fs::write(&edited, &new).unwrap();
+            assert_eq!(
+                fs::read(&original).unwrap(),
+                old,
+                "whole frozen original {old_digest}"
+            );
+            assert_eq!(
+                fs::read(&edited).unwrap(),
+                new,
+                "whole frozen edited {new_digest}"
+            );
+            let error = if mode_index == 8 && matches!(shape, "new-before" | "new-after") {
+                Some("ignored footnotes cannot supply reference 3")
+            } else if matches!(shape, "swap" | "moved-sentence") {
+                Some("comparison cannot safely move an existing footnote reference")
+            } else {
+                None
+            };
+            let invoke = || {
+                let mut args = vec![
+                    "compare",
+                    path_text(&original),
+                    path_text(&edited),
+                    "--author",
+                    "F392-cli",
+                    "--timestamp",
+                    "2026-11-27T00:00:00Z",
+                    "--output",
+                    path_text(&output),
+                    "--json",
+                ];
+                args.extend_from_slice(mode);
+                cli(&args)
+            };
+            if let Some(expected) = error {
+                for sentinel in [false, true] {
+                    assert!(!output.exists());
+                    if sentinel {
+                        fs::write(&output, b"F392 existing nonempty output sentinel").unwrap();
+                    }
+                    let result = invoke();
+                    assert_eq!(result.status.code(), Some(1));
+                    let stderr = String::from_utf8(result.stderr).unwrap();
+                    assert_eq!(stderr.trim(), format!("Error: {expected}"));
+                    assert!(result.stdout.is_empty(), "no successful operation JSON");
+                    if sentinel {
+                        assert_eq!(
+                            fs::read(&output).unwrap(),
+                            b"F392 existing nonempty output sentinel"
+                        );
+                    } else {
+                        assert!(!output.exists());
+                    }
+                    assert_eq!(fs::read(&original).unwrap(), old);
+                    assert_eq!(fs::read(&edited).unwrap(), new);
+                }
+            } else {
+                let result = invoke();
+                assert_success(&result, "F392 positive comparison");
+                let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+                assert_eq!(record["scope"], "all-supported-stories");
+                assert_eq!(record["diagnostics"], json!([]));
+                assert!(record["revisions"].as_u64().unwrap() > 0);
+                assert_eq!(
+                    record["options"]["granularity"],
+                    match mode_index {
+                        2 => "word",
+                        3 => "character",
+                        _ => "run",
+                    }
+                );
+                let listed = cli(&["revision", "list", path_text(&output), "--json"]);
+                assert_success(&listed, "F392 positive public list");
+                let value: Value = serde_json::from_slice(&listed.stdout).unwrap();
+                assert!(!value["revisions"].as_array().unwrap().is_empty());
+                for (operation, graph) in [("accept", &new_graph), ("reject", &old_graph)] {
+                    let destination = temp.path.join(format!("{operation}.docx"));
+                    let resolved = cli(&[
+                        "revision",
+                        operation,
+                        path_text(&output),
+                        "--output",
+                        path_text(&destination),
+                        "--json",
+                    ]);
+                    assert_success(&resolved, "F392 positive fixed destination");
+                    let mut document = Document::open(&destination).unwrap();
+                    assert!(document.story_revisions().unwrap().is_empty());
+                    assert_eq!(fx392_cli_graph(&fs::read(&destination).unwrap()), *graph);
+                    assert_eq!(fx392_cli_graph(&document.to_bytes().unwrap()), *graph);
+                }
+                assert_eq!(fs::read(&original).unwrap(), old);
+                assert_eq!(fs::read(&edited).unwrap(), new);
+            }
+        }
+    }
+}
+
+#[test]
+fn fx392_cli_ignored_main_keeps_original_graph_and_inputs() {
+    for shape in ["swap", "moved-sentence"] {
+        let temp = TempWorkspace::new("s961-f392-main-ignore");
+        let original = temp.path.join("original.docx");
+        let edited = temp.path.join("edited.docx");
+        let output = temp.path.join("output.docx");
+        let (old, _, expected) = fx392_cli_input(shape, false);
+        let (new, _, other) = fx392_cli_input(shape, true);
+        assert_eq!(fx392_cli_graph(&old), expected);
+        assert_eq!(fx392_cli_graph(&new), other);
+        fs::write(&original, &old).unwrap();
+        fs::write(&edited, &new).unwrap();
+        assert_eq!(fs::read(&original).unwrap(), old);
+        assert_eq!(fs::read(&edited).unwrap(), new);
+        let result = cli(&[
+            "compare",
+            path_text(&original),
+            path_text(&edited),
+            "--author",
+            "F392-cli",
+            "--timestamp",
+            "2026-11-27T00:00:00Z",
+            "--ignore-story",
+            "body",
+            "--output",
+            path_text(&output),
+            "--json",
+        ]);
+        assert_success(&result, "F392 ignored main");
+        let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(record["revisions"], 0);
+        assert_eq!(record["diagnostics"], json!([]));
+        let reopened = Document::open(&output).unwrap();
+        assert!(reopened.story_revisions().unwrap().is_empty());
+        assert_eq!(fx392_cli_graph(&fs::read(&output).unwrap()), expected);
+        assert_eq!(fs::read(&original).unwrap(), old);
+        assert_eq!(fs::read(&edited).unwrap(), new);
+    }
+}
+// END F392 shared public comparison policy.

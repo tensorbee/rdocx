@@ -2288,6 +2288,14 @@ and unknown owners preserve legacy reading and exact imported bytes, with any
 owner or reference change refused. Namespace-qualified attributes use the actual
 inherited and local bindings.
 
+A comparison candidate cannot publish a newly authored admitted move carrying
+a normal footnote owner common to both prepared parts. The optional observation
+uses the actual admitted reference tree and every physical ancestor after the
+old site checks. It requires matching Word move kind and actual new revision
+membership. The complete reference inventory Result precedes the intersection
+refusal. No relationship, note identity, custody marker or source XML changes
+are used to make this candidate acceptable.
+
 Normal-definition topology custody uses qualified standard bookmark endpoints.
 V1 names carry token, actual original/edited part and definition presence, and
 signed owner provenance. The B pair encloses one reference-only run inside its

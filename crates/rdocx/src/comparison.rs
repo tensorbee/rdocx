@@ -1790,6 +1790,7 @@ impl Document {
         {
             return Ok(diagnostics);
         }
+        refuse_new_moves_of_common_footnote_references(&candidate, &original, &edited, &new_ids)?;
         self.commit_staged_mutation(candidate);
         Ok(diagnostics)
     }
@@ -1830,15 +1831,28 @@ fn story_parts_with_options(
         .body
         .content
         .iter()
-        .filter_map(|content| match content.as_ref() {
-            BodyContent::Paragraph(paragraph) => paragraph
-                .properties
-                .as_ref()
-                .and_then(|properties| properties.sect_pr.as_ref()),
-            BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => None,
+        .filter_map(|content| {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.discovery_blocks[stage], 1, &mut w.invalid);
+            });
+            match content.as_ref() {
+                BodyContent::Paragraph(paragraph) => paragraph
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref()),
+                BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => {
+                    None
+                }
+            }
         })
         .chain(document.document.body.sect_pr.iter());
     for section in sections {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.discovery_sections[stage], 1, &mut w.invalid);
+        });
+
         for (kind, references) in [
             (ComparisonStoryKind::Header, section.header_refs.as_slice()),
             (ComparisonStoryKind::Footer, section.footer_refs.as_slice()),
@@ -1847,6 +1861,15 @@ fn story_parts_with_options(
                 continue;
             }
             for reference in references {
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_references[stage],
+                        1,
+                        &mut w.invalid,
+                    );
+                });
+
                 let relationships = relationships.ok_or_else(|| {
                     Error::Other(format!(
                         "{} reference {} has no relationship set",
@@ -1857,8 +1880,24 @@ fn story_parts_with_options(
                 let matching = relationships
                     .items
                     .iter()
-                    .filter(|relationship| relationship.id == reference.rel_id)
+                    .filter(|relationship| {
+                        #[cfg(test)]
+                        crate::revision::f392_observe!(w, stage, {
+                            crate::revision::f392_add(
+                                &mut w.discovery_relationship_visits[stage],
+                                1,
+                                &mut w.invalid,
+                            );
+                        });
+                        relationship.id == reference.rel_id
+                    })
                     .collect::<Vec<_>>();
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    w.discovery_matching_capacity[stage] =
+                        w.discovery_matching_capacity[stage].max(matching.capacity());
+                });
                 if matching.len() != 1 {
                     return Err(Error::Other(format!(
                         "{} reference {} has {} relationships",
@@ -1887,8 +1926,51 @@ fn story_parts_with_options(
                         reference.rel_id
                     )));
                 }
-                if seen.insert((kind, part_name.clone())) {
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_target_bytes[stage],
+                        part_name.len(),
+                        &mut w.invalid,
+                    );
+                    crate::revision::f392_add(
+                        &mut w.discovery_seen_attempts[stage],
+                        1,
+                        &mut w.invalid,
+                    );
+                });
+                let fresh = seen.insert((kind, part_name.clone()));
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_name_copy_bytes[stage],
+                        part_name.len(),
+                        &mut w.invalid,
+                    );
+                    w.discovery_seen_len[stage] = w.discovery_seen_len[stage].max(seen.len());
+                    w.discovery_seen_capacity[stage] =
+                        w.discovery_seen_capacity[stage].max(seen.capacity());
+                    w.discovery_seen_name_capacity[stage] = w.discovery_seen_name_capacity[stage]
+                        .max(seen.iter().map(|(_, name)| name.capacity()).sum::<usize>());
+                });
+                if fresh {
                     stories.push(StoryPart { kind, part_name });
+                    #[cfg(test)]
+                    crate::revision::f392_observe!(w, stage, {
+                        w.discovery_seen_len[stage] = w.discovery_seen_len[stage].max(seen.len());
+                        w.discovery_seen_capacity[stage] =
+                            w.discovery_seen_capacity[stage].max(seen.capacity());
+                        w.discovery_stories_len[stage] =
+                            w.discovery_stories_len[stage].max(stories.len());
+                        w.discovery_stories_capacity[stage] =
+                            w.discovery_stories_capacity[stage].max(stories.capacity());
+                        crate::revision::f392_add(
+                            &mut w.discovery_name_capacity[stage],
+                            stories.last().unwrap().part_name.capacity(),
+                            &mut w.invalid,
+                        );
+                    });
                 }
             }
         }
@@ -1904,6 +1986,15 @@ fn story_parts_with_options(
                 continue;
             }
             for relationship in &relationships.items {
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_relationship_visits[stage],
+                        1,
+                        &mut w.invalid,
+                    );
+                });
+
                 if relationship.rel_type != relationship_type {
                     continue;
                 }
@@ -1919,13 +2010,56 @@ fn story_parts_with_options(
                         relationship.id
                     )));
                 }
-                if !seen.insert((kind, part_name.clone())) {
+
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_target_bytes[stage],
+                        part_name.len(),
+                        &mut w.invalid,
+                    );
+                    crate::revision::f392_add(
+                        &mut w.discovery_seen_attempts[stage],
+                        1,
+                        &mut w.invalid,
+                    );
+                });
+                let fresh = seen.insert((kind, part_name.clone()));
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_name_copy_bytes[stage],
+                        part_name.len(),
+                        &mut w.invalid,
+                    );
+                    w.discovery_seen_len[stage] = w.discovery_seen_len[stage].max(seen.len());
+                    w.discovery_seen_capacity[stage] =
+                        w.discovery_seen_capacity[stage].max(seen.capacity());
+                    w.discovery_seen_name_capacity[stage] = w.discovery_seen_name_capacity[stage]
+                        .max(seen.iter().map(|(_, name)| name.capacity()).sum::<usize>());
+                });
+                if !fresh {
                     return Err(Error::Other(format!(
                         "{} story part {part_name} is referenced more than once",
                         kind.label()
                     )));
                 }
                 stories.push(StoryPart { kind, part_name });
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    w.discovery_seen_len[stage] = w.discovery_seen_len[stage].max(seen.len());
+                    w.discovery_seen_capacity[stage] =
+                        w.discovery_seen_capacity[stage].max(seen.capacity());
+                    w.discovery_stories_len[stage] =
+                        w.discovery_stories_len[stage].max(stories.len());
+                    w.discovery_stories_capacity[stage] =
+                        w.discovery_stories_capacity[stage].max(stories.capacity());
+                    crate::revision::f392_add(
+                        &mut w.discovery_name_capacity[stage],
+                        stories.last().unwrap().part_name.capacity(),
+                        &mut w.invalid,
+                    );
+                });
             }
         }
     }
@@ -1934,9 +2068,18 @@ fn story_parts_with_options(
 
 pub(crate) fn revision_story_parts(document: &Document) -> Result<Vec<(StoryKind, String)>> {
     story_parts(document).map(|stories| {
-        stories
+        let mapped = stories
             .into_iter()
             .map(|story| {
+                #[cfg(test)]
+                crate::revision::f392_observe!(w, stage, {
+                    crate::revision::f392_add(
+                        &mut w.discovery_kind_mappings[stage],
+                        1,
+                        &mut w.invalid,
+                    );
+                });
+
                 let kind = match story.kind {
                     ComparisonStoryKind::Main => StoryKind::Body,
                     ComparisonStoryKind::Header => StoryKind::Header,
@@ -1948,7 +2091,14 @@ pub(crate) fn revision_story_parts(document: &Document) -> Result<Vec<(StoryKind
                 };
                 (kind, story.part_name)
             })
-            .collect()
+            .collect::<Vec<_>>();
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.discovery_mapped_len[stage] = w.discovery_mapped_len[stage].max(mapped.len());
+            w.discovery_mapped_capacity[stage] =
+                w.discovery_mapped_capacity[stage].max(mapped.capacity());
+        });
+        mapped
     })
 }
 
@@ -4198,10 +4348,33 @@ fn root_namespace_bindings(
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     loop {
-        match reader
+        #[cfg(test)]
+        let before = reader.buffer_position() as usize;
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.scope_read_attempts[stage], 1, &mut w.invalid);
+        });
+        let event = reader
             .read_event_into(&mut buffer)
-            .map_err(|error| Error::Other(format!("comparison namespace parse failed: {error}")))?
-        {
+            .map_err(|error| Error::Other(format!("comparison namespace parse failed: {error}")));
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            if let Some(advanced) = (reader.buffer_position() as usize).checked_sub(before) {
+                crate::revision::f392_add(
+                    &mut w.scope_advanced_bytes[stage],
+                    advanced,
+                    &mut w.invalid,
+                );
+            } else {
+                w.invalid = true;
+            }
+            if event.is_ok() {
+                crate::revision::f392_add(&mut w.scope_events[stage], 1, &mut w.invalid);
+            }
+        });
+        match event? {
             Event::Start(element) | Event::Empty(element) => {
                 if element.local_name().as_ref() != expected_local.as_bytes() {
                     return Err(Error::Other(format!(
@@ -4209,7 +4382,49 @@ fn root_namespace_bindings(
                     )));
                 }
                 let mut bindings = inherited.to_vec();
+                #[cfg(test)]
+                crate::revision::F404_MOVE_WORK.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if let Some(work) = state.as_mut()
+                        && let Some(stage) =
+                            work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                    {
+                        let w = &mut work.f392;
+                        crate::revision::f392_add(
+                            &mut w.binding_clone_entries[stage],
+                            inherited.len(),
+                            &mut w.invalid,
+                        );
+                        crate::revision::f392_add(
+                            &mut w.binding_clone_bytes[stage],
+                            inherited
+                                .iter()
+                                .map(|(k, v)| k.len() + v.len())
+                                .sum::<usize>(),
+                            &mut w.invalid,
+                        );
+                        w.binding_vec_capacity[stage] =
+                            w.binding_vec_capacity[stage].max(bindings.capacity());
+                    }
+                });
+
                 for attribute in element.attributes() {
+                    #[cfg(test)]
+                    crate::revision::F404_MOVE_WORK.with(|state| {
+                        let mut state = state.borrow_mut();
+                        if let Some(work) = state.as_mut()
+                            && let Some(stage) =
+                                work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                        {
+                            let w = &mut work.f392;
+                            crate::revision::f392_add(
+                                &mut w.scope_attribute_visits[stage],
+                                1,
+                                &mut w.invalid,
+                            );
+                        }
+                    });
+
                     let attribute = attribute.map_err(|error| {
                         Error::Other(format!("comparison namespace attribute failed: {error}"))
                     })?;
@@ -4218,6 +4433,19 @@ fn root_namespace_bindings(
                         continue;
                     }
                     let name = std::str::from_utf8(key).map_err(utf8_error)?.to_owned();
+                    #[cfg(test)]
+                    crate::revision::f392_observe!(w, stage, {
+                        crate::revision::f392_add(
+                            &mut w.binding_owned_bytes[stage],
+                            name.len(),
+                            &mut w.invalid,
+                        );
+                        crate::revision::f392_add(
+                            &mut w.binding_owned_capacity[stage],
+                            name.capacity(),
+                            &mut w.invalid,
+                        );
+                    });
                     let value = attribute
                         .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
                         .map_err(|error| {
@@ -4226,8 +4454,47 @@ fn root_namespace_bindings(
                             ))
                         })?
                         .into_owned();
-                    bindings.retain(|(existing, _)| existing != &name);
+                    bindings.retain(|(existing, _)| {
+                        #[cfg(test)]
+                        crate::revision::F404_MOVE_WORK.with(|state| {
+                            let mut state = state.borrow_mut();
+                            if let Some(work) = state.as_mut()
+                                && let Some(stage) =
+                                    work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                            {
+                                let w = &mut work.f392;
+                                crate::revision::f392_add(
+                                    &mut w.binding_retain_visits[stage],
+                                    1,
+                                    &mut w.invalid,
+                                );
+                            }
+                        });
+                        existing != &name
+                    });
                     bindings.push((name, value));
+                    #[cfg(test)]
+                    crate::revision::F404_MOVE_WORK.with(|state| {
+                        let mut state = state.borrow_mut();
+                        if let Some(work) = state.as_mut()
+                            && let Some(stage) =
+                                work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                        {
+                            let w = &mut work.f392;
+                            crate::revision::f392_add(
+                                &mut w.binding_owned_bytes[stage],
+                                bindings.last().map_or(0, |(_, v)| v.len()),
+                                &mut w.invalid,
+                            );
+                            crate::revision::f392_add(
+                                &mut w.binding_owned_capacity[stage],
+                                bindings.last().map_or(0, |(_, v)| v.capacity()),
+                                &mut w.invalid,
+                            );
+                            w.binding_vec_capacity[stage] =
+                                w.binding_vec_capacity[stage].max(bindings.capacity());
+                        }
+                    });
                 }
                 return Ok(bindings);
             }
@@ -4442,12 +4709,39 @@ struct FootnotePart {
 
 impl FootnotePart {
     fn of(document: &Document) -> Result<Option<Self>> {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.lookups[stage], 1, &mut w.invalid);
+        });
+
         let relationships = document.package.get_part_rels(&document.doc_part_name);
         let links = relationships
             .into_iter()
             .flat_map(|rels| &rels.items)
-            .filter(|rel| rel.rel_type == rel_types::FOOTNOTES)
+            .filter(|rel| {
+                #[cfg(test)]
+                crate::revision::F404_MOVE_WORK.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if let Some(work) = state.as_mut()
+                        && let Some(stage) =
+                            work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                    {
+                        let w = &mut work.f392;
+                        crate::revision::f392_add(
+                            &mut w.relationship_visits[stage],
+                            1,
+                            &mut w.invalid,
+                        );
+                    }
+                });
+                rel.rel_type == rel_types::FOOTNOTES
+            })
             .collect::<Vec<_>>();
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.links_len[stage] = w.links_len[stage].max(links.len());
+            w.links_capacity[stage] = w.links_capacity[stage].max(links.capacity());
+        });
         if links.is_empty() {
             return Ok(None);
         }
@@ -4470,6 +4764,18 @@ impl FootnotePart {
         )
         .map_err(utf8_error)?
         .to_owned();
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.copied_xmls[stage], 1, &mut w.invalid);
+            crate::revision::f392_add(&mut w.copied_xml_bytes[stage], xml.len(), &mut w.invalid);
+            crate::revision::f392_add(
+                &mut w.copied_xml_capacity[stage],
+                xml.capacity(),
+                &mut w.invalid,
+            );
+            crate::revision::f392_add(&mut w.part_name_bytes[stage], name.len(), &mut w.invalid);
+        });
         Self::parse(name, xml).map(Some)
     }
 
@@ -4479,6 +4785,11 @@ impl FootnotePart {
         let mut owners = Vec::new();
         let mut ids = HashSet::new();
         for &index in &tree.elements[tree.root].children {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.owner_visits[stage], 1, &mut w.invalid);
+            });
+
             let element = &tree.elements[index];
             if !element.word || element.local != "footnote" {
                 continue;
@@ -4487,7 +4798,28 @@ impl FootnotePart {
                 .word_attribute(index, "id")?
                 .and_then(|value| value.parse().ok());
             if let Some(id) = id
-                && !ids.insert(id)
+                && !{
+                    let inserted = ids.insert(id);
+                    #[cfg(test)]
+                    crate::revision::F404_MOVE_WORK.with(|state| {
+                        let mut state = state.borrow_mut();
+                        if let Some(work) = state.as_mut()
+                            && let Some(stage) =
+                                work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                        {
+                            let w = &mut work.f392;
+                            crate::revision::f392_add(
+                                &mut w.duplicate_id_attempts[stage],
+                                1,
+                                &mut w.invalid,
+                            );
+                            w.duplicate_ids_len[stage] = w.duplicate_ids_len[stage].max(ids.len());
+                            w.duplicate_ids_capacity[stage] =
+                                w.duplicate_ids_capacity[stage].max(ids.capacity());
+                        }
+                    });
+                    inserted
+                }
             {
                 return Err(Error::Other(format!(
                     "ambiguous duplicate footnote owner {id} in {name}"
@@ -4502,22 +4834,74 @@ impl FootnotePart {
                 bindings: root_namespace_bindings(owner_xml, "footnote", &bindings)?,
                 span,
             });
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                w.owners_len[stage] = w.owners_len[stage].max(owners.len());
+                w.owners_capacity[stage] = w.owners_capacity[stage].max(owners.capacity());
+                crate::revision::f392_add(
+                    &mut w.owner_binding_bytes[stage],
+                    owners
+                        .last()
+                        .unwrap()
+                        .bindings
+                        .iter()
+                        .map(|(k, v)| k.len() + v.len())
+                        .sum::<usize>(),
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.owner_binding_capacity[stage],
+                    owners
+                        .last()
+                        .unwrap()
+                        .bindings
+                        .iter()
+                        .map(|(k, v)| k.capacity() + v.capacity())
+                        .sum::<usize>(),
+                    &mut w.invalid,
+                );
+            });
         }
         drop(tree);
         Ok(Self { name, xml, owners })
     }
 
     fn normal(&self) -> BTreeMap<i32, &FootnoteOwner> {
-        self.owners
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.normal_calls[stage], 1, &mut w.invalid);
+        });
+        let normal = self
+            .owners
             .iter()
             .filter(|owner| {
+                #[cfg(test)]
+                crate::revision::F404_MOVE_WORK.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if let Some(work) = state.as_mut()
+                        && let Some(stage) =
+                            work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                    {
+                        let w = &mut work.f392;
+                        crate::revision::f392_add(
+                            &mut w.normal_owner_visits[stage],
+                            1,
+                            &mut w.invalid,
+                        );
+                    }
+                });
                 matches!(
                     owner.kind,
                     RawNoteType::Omitted | RawNoteType::ExplicitNormal
                 )
             })
             .filter_map(|owner| owner.id.map(|id| (id, owner)))
-            .collect()
+            .collect::<BTreeMap<_, _>>();
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            w.normal_entries[stage] = w.normal_entries[stage].max(normal.len());
+        });
+        normal
     }
 
     fn root_items(&self) -> Result<Vec<(Option<i32>, Range<usize>)>> {
@@ -4605,15 +4989,59 @@ struct FootnoteReferenceSite {
     revision: Option<Range<usize>>,
 }
 
-fn footnote_reference_sites(document: &Document) -> Result<Vec<FootnoteReferenceSite>> {
+fn footnote_reference_sites(
+    document: &Document,
+    mut new_move_observer: Option<(&HashSet<i32>, &mut HashSet<i32>)>,
+) -> Result<Vec<FootnoteReferenceSite>> {
+    #[cfg(test)]
+    let _phase = new_move_observer
+        .as_ref()
+        .map(|_| crate::revision::F392WorkScope::enter(3));
     let mut parts = vec![(StoryKind::Body, document.doc_part_name.clone())];
     parts.extend(
         revision_story_parts(document)?
             .into_iter()
-            .filter(|(kind, _)| !matches!(kind, StoryKind::Footnote | StoryKind::Endnote)),
+            .filter(|(kind, _)| {
+                let selected = !matches!(kind, StoryKind::Footnote | StoryKind::Endnote);
+                #[cfg(test)]
+                if !selected {
+                    #[cfg(test)]
+                    crate::revision::f392_observe!(w, stage, {
+                        crate::revision::f392_add(
+                            &mut w.discovery_excluded_parts[stage],
+                            1,
+                            &mut w.invalid,
+                        );
+                    });
+                }
+                selected
+            }),
     );
-    parts.sort_by(|left, right| left.1.cmp(&right.1));
-    parts.dedup_by(|left, right| left.1 == right.1);
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        w.part_entries[stage] = w.part_entries[stage].max(parts.len());
+        w.parts_capacity[stage] = w.parts_capacity[stage].max(parts.capacity());
+        crate::revision::f392_add(
+            &mut w.part_name_capacity[stage],
+            parts.iter().map(|(_, name)| name.capacity()).sum::<usize>(),
+            &mut w.invalid,
+        );
+    });
+    parts.sort_by(|left, right| {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.sort_comparisons[stage], 1, &mut w.invalid);
+        });
+        left.1.cmp(&right.1)
+    });
+    parts.dedup_by(|left, right| {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.dedup_comparisons[stage], 1, &mut w.invalid);
+        });
+        left.1 == right.1
+    });
     let mut sites = Vec::new();
     for (kind, part) in parts {
         let bytes = document
@@ -4623,6 +5051,11 @@ fn footnote_reference_sites(document: &Document) -> Result<Vec<FootnoteReference
         let tree = crate::revision::XmlTree::parse(bytes)?;
         let admitted = tree.admitted_story_elements(kind)?;
         for (index, element) in tree.elements.iter().enumerate() {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.inventory_nodes[stage], 1, &mut w.invalid);
+            });
+
             if !element.word || element.local != "footnoteReference" {
                 continue;
             }
@@ -4636,6 +5069,21 @@ fn footnote_reference_sites(document: &Document) -> Result<Vec<FootnoteReference
             let mut paragraph = None;
             let mut revision = None;
             while let Some(at) = parent {
+                #[cfg(test)]
+                crate::revision::F404_MOVE_WORK.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if let Some(work) = state.as_mut()
+                        && let Some(stage) =
+                            work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                    {
+                        let w = &mut work.f392;
+                        crate::revision::f392_add(
+                            &mut w.old_ancestor_visits[stage],
+                            1,
+                            &mut w.invalid,
+                        );
+                    }
+                });
                 let ancestor = &tree.elements[at];
                 if ancestor.revision.is_some() && revision.is_none() {
                     revision = Some(ancestor.start..ancestor.end);
@@ -4662,9 +5110,207 @@ fn footnote_reference_sites(document: &Document) -> Result<Vec<FootnoteReference
                 paragraph,
                 revision,
             });
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                w.sites_len[stage] = w.sites_len[stage].max(sites.len());
+                w.sites_capacity[stage] = w.sites_capacity[stage].max(sites.capacity());
+                crate::revision::f392_add(
+                    &mut w.site_name_bytes[stage],
+                    sites.last().unwrap().part.len(),
+                    &mut w.invalid,
+                );
+                crate::revision::f392_add(
+                    &mut w.site_name_capacity[stage],
+                    sites.last().unwrap().part.capacity(),
+                    &mut w.invalid,
+                );
+            });
+
+            if let Some((new_ids, moved_owner_ids)) = new_move_observer.as_mut() {
+                let mut parent = run.parent;
+                while let Some(at) = parent {
+                    #[cfg(test)]
+                    crate::revision::F404_MOVE_WORK.with(|state| {
+                        let mut state = state.borrow_mut();
+                        if let Some(work) = state.as_mut()
+                            && let Some(stage) =
+                                work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                        {
+                            let w = &mut work.f392;
+                            crate::revision::f392_add(
+                                &mut w.extra_ancestor_visits[stage],
+                                1,
+                                &mut w.invalid,
+                            );
+                        }
+                    });
+                    let ancestor = &tree.elements[at];
+                    if admitted[at]
+                        && ancestor.word
+                        && let Some(metadata) = &ancestor.revision
+                    {
+                        let matching_move = matches!(
+                            (ancestor.local.as_str(), metadata.kind),
+                            ("moveFrom", crate::revision::RevisionKind::MoveFrom)
+                                | ("moveTo", crate::revision::RevisionKind::MoveTo)
+                        );
+                        if matching_move && {
+                            #[cfg(test)]
+                            crate::revision::F404_MOVE_WORK.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if let Some(work) = state.as_mut()
+                                    && let Some(stage) =
+                                        work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                                {
+                                    let w = &mut work.f392;
+                                    crate::revision::f392_add(
+                                        &mut w.new_id_probes[stage],
+                                        1,
+                                        &mut w.invalid,
+                                    );
+                                }
+                            });
+                            new_ids.contains(&metadata.id)
+                        } {
+                            #[cfg(test)]
+                            crate::revision::F404_MOVE_WORK.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if let Some(work) = state.as_mut()
+                                    && let Some(stage) =
+                                        work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                                {
+                                    let w = &mut work.f392;
+                                    crate::revision::f392_add(
+                                        &mut w.moved_insert_attempts[stage],
+                                        1,
+                                        &mut w.invalid,
+                                    );
+                                }
+                            });
+
+                            moved_owner_ids.insert(id);
+                            #[cfg(test)]
+                            crate::revision::F404_MOVE_WORK.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if let Some(work) = state.as_mut()
+                                    && let Some(stage) =
+                                        work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                                {
+                                    let w = &mut work.f392;
+                                    w.moved_len[stage] =
+                                        w.moved_len[stage].max(moved_owner_ids.len());
+                                    w.moved_capacity[stage] =
+                                        w.moved_capacity[stage].max(moved_owner_ids.capacity());
+                                }
+                            });
+                        }
+                    }
+                    parent = ancestor.parent;
+                }
+            }
         }
     }
     Ok(sites)
+}
+
+fn refuse_new_moves_of_common_footnote_references(
+    candidate: &Document,
+    original: &Document,
+    edited: &Document,
+    new_ids: &HashSet<i32>,
+) -> Result<()> {
+    #[cfg(test)]
+    let mut observation = crate::revision::F392WorkScope::enter(4);
+    if new_ids.is_empty() {
+        #[cfg(test)]
+        observation.success();
+        return Ok(());
+    }
+    let Some(original_part) = ({
+        #[cfg(test)]
+        let _phase = crate::revision::F392WorkScope::enter(1);
+        FootnotePart::of(original)?
+    }) else {
+        #[cfg(test)]
+        observation.success();
+        return Ok(());
+    };
+    let Some(edited_part) = ({
+        #[cfg(test)]
+        let _phase = crate::revision::F392WorkScope::enter(2);
+        FootnotePart::of(edited)?
+    }) else {
+        #[cfg(test)]
+        observation.success();
+        return Ok(());
+    };
+    let original_normal = {
+        #[cfg(test)]
+        let _phase = crate::revision::F392WorkScope::enter(1);
+        original_part.normal()
+    };
+    let edited_normal = {
+        #[cfg(test)]
+        let _phase = crate::revision::F392WorkScope::enter(2);
+        edited_part.normal()
+    };
+    let common: HashSet<i32> = original_normal
+        .keys()
+        .filter(|id| {
+            #[cfg(test)]
+            crate::revision::f392_observe!(w, stage, {
+                crate::revision::f392_add(&mut w.common_probes[stage], 1, &mut w.invalid);
+            });
+            let retained = edited_normal.contains_key(*id);
+            #[cfg(test)]
+            if retained {
+                #[cfg(test)]
+                crate::revision::F404_MOVE_WORK.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if let Some(work) = state.as_mut()
+                        && let Some(stage) =
+                            work.f392_phase.checked_sub(1).filter(|stage| *stage < 4)
+                    {
+                        let w = &mut work.f392;
+                        crate::revision::f392_add(
+                            &mut w.common_insertions[stage],
+                            1,
+                            &mut w.invalid,
+                        );
+                    }
+                });
+            }
+            retained
+        })
+        .copied()
+        .collect();
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        w.common_len[stage] = w.common_len[stage].max(common.len());
+        w.common_capacity[stage] = w.common_capacity[stage].max(common.capacity());
+    });
+
+    if common.is_empty() {
+        #[cfg(test)]
+        observation.success();
+        return Ok(());
+    }
+    let mut moved_owner_ids = HashSet::new();
+    footnote_reference_sites(candidate, Some((new_ids, &mut moved_owner_ids)))?;
+    if moved_owner_ids.iter().any(|id| {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.final_probes[stage], 1, &mut w.invalid);
+        });
+        common.contains(id)
+    }) {
+        return Err(Error::Other(
+            "comparison cannot safely move an existing footnote reference".into(),
+        ));
+    }
+    #[cfg(test)]
+    observation.success();
+    Ok(())
 }
 
 fn note_references_have_same_owners(
@@ -4672,8 +5318,8 @@ fn note_references_have_same_owners(
     edited: &Document,
     id: i32,
 ) -> Result<bool> {
-    let left = footnote_reference_sites(original)?;
-    let right = footnote_reference_sites(edited)?;
+    let left = footnote_reference_sites(original, None)?;
+    let right = footnote_reference_sites(edited, None)?;
     let parts = left
         .iter()
         .chain(&right)
@@ -4799,8 +5445,8 @@ fn validate_footnote_reference_owners(
 fn preflight_footnote_inputs(original: &Document, edited: &Document, ignored: bool) -> Result<()> {
     let left = FootnotePart::of(original)?;
     let right = FootnotePart::of(edited)?;
-    let left_refs = footnote_reference_sites(original)?;
-    let right_refs = footnote_reference_sites(edited)?;
+    let left_refs = footnote_reference_sites(original, None)?;
+    let right_refs = footnote_reference_sites(edited, None)?;
     for document in [original, edited] {
         if let Some(part) = FootnotePart::of(document)?
             && part.normal().is_empty()
@@ -5542,7 +6188,7 @@ pub(crate) fn validate_footnote_custody(
             return Err(Error::Other("custody marker has no footnotes part".into()));
         }
         // Physical reference coherence is independent of the orphan bookmark.
-        validate_footnote_reference_owners(None, &footnote_reference_sites(document)?)?;
+        validate_footnote_reference_owners(None, &footnote_reference_sites(document, None)?)?;
         return Ok(markers
             .iter()
             .filter(|marker| marker.family == 'B')
@@ -5562,7 +6208,7 @@ pub(crate) fn validate_footnote_custody(
             .collect());
     };
     let normal = part.normal();
-    let sites = footnote_reference_sites(document)?;
+    let sites = footnote_reference_sites(document, None)?;
     validate_footnote_reference_owners(Some(&part), &sites)?;
     let mut note_tree = crate::revision::XmlTree::parse(part.xml.as_bytes())?;
     note_tree.qualify_note_revisions()?;
@@ -5781,7 +6427,7 @@ pub(crate) fn ordinary_footnote_owners(
         .clone();
     let mut tree = crate::revision::XmlTree::parse(&source)?;
     tree.qualify_note_revisions()?;
-    let sites = footnote_reference_sites(document)?;
+    let sites = footnote_reference_sites(document, None)?;
     let (census, invalid) = ordinary_note_reference_census(document)?;
     if invalid {
         return Ok(Vec::new());
@@ -6097,7 +6743,7 @@ pub(crate) fn footnote_work_pending(document: &Document) -> Result<bool> {
     } else {
         false
     };
-    let sites = footnote_reference_sites(document)?;
+    let sites = footnote_reference_sites(document, None)?;
     validate_footnote_reference_owners(part.as_ref(), &sites)?;
     Ok(note_pending || sites.iter().any(|site| site.revision.is_some()))
 }
@@ -6204,7 +6850,7 @@ fn retain_footnote_tombstones(
     if let Some(tree) = &mut note_tree {
         tree.qualify_note_revisions()?;
     }
-    let sites = footnote_reference_sites(document)?;
+    let sites = footnote_reference_sites(document, None)?;
     validate_footnote_reference_owners(part.as_ref(), &sites)?;
     let work_for = |id| -> Result<Option<FootnoteOwnerWork>> {
         if let (Some(part), Some(tree)) = (&part, &note_tree)
@@ -6605,7 +7251,7 @@ pub(crate) fn settle_footnote_custody(
             "footnotes part disappeared before custody settlement".into(),
         ));
     };
-    let refs = footnote_reference_sites(document)?;
+    let refs = footnote_reference_sites(document, None)?;
     let mut removals = Vec::new();
     for unit in units
         .iter()
@@ -7418,8 +8064,8 @@ fn compare_footnote_parts(
         .as_ref()
         .map(FootnotePart::normal)
         .unwrap_or_else(|| empty.clone());
-    let left_refs = footnote_reference_sites(original)?;
-    let right_refs = footnote_reference_sites(edited)?;
+    let left_refs = footnote_reference_sites(original, None)?;
+    let right_refs = footnote_reference_sites(edited, None)?;
     let added = right
         .as_ref()
         .map(|part| {
@@ -7777,7 +8423,7 @@ fn bind_note_reference_revisions(
     marker: &(String, String),
     metadata: &mut Metadata<'_>,
 ) -> Result<()> {
-    let sites = footnote_reference_sites(document)?
+    let sites = footnote_reference_sites(document, None)?
         .into_iter()
         .filter(|site| site.id == id)
         .collect::<Vec<_>>();
@@ -8001,9 +8647,27 @@ pub(crate) fn raw_note_attribute_in_scope(
     wanted: &str,
 ) -> Result<Option<String>> {
     let mut reader = Reader::from_str(xml);
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        crate::revision::f392_add(&mut w.scope_read_attempts[stage], 1, &mut w.invalid);
+    });
     let event = reader
         .read_event()
-        .map_err(|error| Error::Other(error.to_string()))?;
+        .map_err(|error| Error::Other(error.to_string()));
+
+    #[cfg(test)]
+    crate::revision::f392_observe!(w, stage, {
+        crate::revision::f392_add(
+            &mut w.scope_advanced_bytes[stage],
+            reader.buffer_position() as usize,
+            &mut w.invalid,
+        );
+        if event.is_ok() {
+            crate::revision::f392_add(&mut w.scope_events[stage], 1, &mut w.invalid);
+        }
+    });
+    let event = event?;
     let (Event::Start(element) | Event::Empty(element)) = event else {
         return Err(Error::Other("comparison note has no owner element".into()));
     };
@@ -8012,6 +8676,11 @@ pub(crate) fn raw_note_attribute_in_scope(
         .to_owned();
     let bindings = root_namespace_bindings(xml, &local, inherited)?;
     for attribute in element.attributes() {
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(&mut w.scope_attribute_visits[stage], 1, &mut w.invalid);
+        });
+
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
         let key = std::str::from_utf8(attribute.key.as_ref()).map_err(utf8_error)?;
         let Some((prefix, local)) = key.split_once(':') else {
@@ -8024,10 +8693,25 @@ pub(crate) fn raw_note_attribute_in_scope(
         {
             continue;
         }
-        return attribute
+        let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
-            .map(|value| Some(value.into_owned()))
-            .map_err(|error| Error::Other(error.to_string()));
+            .map_err(|error| Error::Other(error.to_string()))?
+            .into_owned();
+
+        #[cfg(test)]
+        crate::revision::f392_observe!(w, stage, {
+            crate::revision::f392_add(
+                &mut w.binding_owned_bytes[stage],
+                value.len(),
+                &mut w.invalid,
+            );
+            crate::revision::f392_add(
+                &mut w.binding_owned_capacity[stage],
+                value.capacity(),
+                &mut w.invalid,
+            );
+        });
+        return Ok(Some(value));
     }
     Ok(None)
 }
@@ -31863,7 +32547,7 @@ mod tests {
                             Error::Other("partial ordinary resolution lost incoming part".into())
                         })?;
                         let owner = notes.normal().contains_key(&id);
-                        let refs = footnote_reference_sites(&document)?
+                        let refs = footnote_reference_sites(&document, None)?
                             .iter()
                             .filter(|site| site.id == id)
                             .count();
@@ -31943,7 +32627,7 @@ mod tests {
                 let notes = FootnotePart::of(&reopened)?
                     .ok_or_else(|| Error::Other("selector removed part bundle".into()))?;
                 let owner = notes.normal().contains_key(&id);
-                let refs = footnote_reference_sites(&reopened)?
+                let refs = footnote_reference_sites(&reopened, None)?
                     .iter()
                     .filter(|site| site.id == id)
                     .count();
@@ -32045,7 +32729,7 @@ mod tests {
             let owner = normal.get(&id);
             let owner_exact =
                 owner.is_some_and(|owner| notes.xml[owner.span.clone()] == expected_owner);
-            let refs = footnote_reference_sites(&reopened)?
+            let refs = footnote_reference_sites(&reopened, None)?
                 .iter()
                 .filter(|site| site.id == id)
                 .count();
@@ -32156,7 +32840,11 @@ mod tests {
         let notes = FootnotePart::of(&reopened).unwrap().unwrap();
         assert_eq!(notes.normal().keys().copied().collect::<Vec<_>>(), vec![42]);
         assert!(reopened.story_revisions().unwrap().is_empty());
-        assert!(footnote_reference_sites(&reopened).unwrap().is_empty());
+        assert!(
+            footnote_reference_sites(&reopened, None)
+                .unwrap()
+                .is_empty()
+        );
         let output = publication.output.unwrap();
         assert_eq!(output, reopened.package.get_part(&part).unwrap());
         assert_eq!(publication.roots.len(), 5);
@@ -32263,7 +32951,7 @@ mod tests {
                 Some(FOOTNOTE_CONTENT_TYPE)
             );
             assert!(
-                footnote_reference_sites(&reopened)
+                footnote_reference_sites(&reopened, None)
                     .unwrap()
                     .iter()
                     .all(|site| site.id != id)
@@ -32658,7 +33346,7 @@ mod tests {
         pending.sort();
         assert_eq!(pending, vec![102, 501]);
         assert!(
-            footnote_reference_sites(&document)
+            footnote_reference_sites(&document, None)
                 .unwrap()
                 .iter()
                 .all(|reference| reference.id != id)
@@ -32675,7 +33363,7 @@ mod tests {
         assert!(notes.normal().contains_key(&id));
         assert!(notes.xml.contains("F391 note literal"));
         assert!(
-            footnote_reference_sites(&reopened)
+            footnote_reference_sites(&reopened, None)
                 .unwrap()
                 .iter()
                 .all(|reference| reference.id != id)
@@ -32969,7 +33657,7 @@ mod tests {
                         })?;
                         let notes = FootnotePart::of(&reopened)?.unwrap();
                         let owner = notes.normal().contains_key(&id);
-                        let refs = footnote_reference_sites(&reopened)?
+                        let refs = footnote_reference_sites(&reopened, None)?
                             .iter()
                             .filter(|site| site.id == id)
                             .count();
@@ -33264,7 +33952,7 @@ mod tests {
                             .flat_map(|node| node.children.iter())
                             .filter(|&&child| tree.elements[child].revision.is_some())
                             .count();
-                        let refs = footnote_reference_sites(&document)?;
+                        let refs = footnote_reference_sites(&document, None)?;
                         let pending = document.story_revisions()?;
                         let expected = if shape == "M" { 3 } else { 2 };
                         if pending.len() != expected
@@ -33340,7 +34028,7 @@ mod tests {
                                     )
                                 })?;
                                 let retained = notes.normal().contains_key(&id);
-                                let refs = footnote_reference_sites(&reopened)?
+                                let refs = footnote_reference_sites(&reopened, None)?
                                     .iter()
                                     .filter(|site| site.id == id)
                                     .count();
@@ -33461,7 +34149,7 @@ mod tests {
                     let pending = document.story_revisions()?.len();
                     let actual = FootnotePart::of(&document)?.unwrap();
                     let raw = &actual.xml;
-                    let references = footnote_reference_sites(&document)?;
+                    let references = footnote_reference_sites(&document, None)?;
                     let twin_present = match twin {
                         "untracked-run" => raw.contains("F391 baseline payload"),
                         "owner-attribute" => raw.contains("x:keep=\"F391 opaque owner\""),
@@ -63115,7 +63803,7 @@ mod tests {
                         "real complete public admission"
                     );
                     assert_eq!(
-                        footnote_reference_sites(&document)?
+                        footnote_reference_sites(&document, None)?
                             .iter()
                             .map(|s| s.id)
                             .collect::<Vec<_>>(),
@@ -63316,7 +64004,7 @@ mod tests {
                         "actual metadata occurrences"
                     );
                     assert_eq!(
-                        footnote_reference_sites(&document)?.len(),
+                        footnote_reference_sites(&document, None)?.len(),
                         2 * pairs * owners
                     );
                     let held = document.clone_for_staging();
@@ -63595,7 +64283,7 @@ mod tests {
                             if variant == "opaque-owner" {
                                 assert!(current_notes.xml.contains("x:keep=\"opaque\""));
                             }
-                            let all_sites = footnote_reference_sites(&document)?;
+                            let all_sites = footnote_reference_sites(&document, None)?;
                             assert!(all_sites.iter().all(|site| site.id == 1));
                             assert_eq!(
                                 all_sites.len(),
@@ -63829,7 +64517,7 @@ mod tests {
                     );
                     let source = document.package.get_part(&main).unwrap();
                     let tree = crate::revision::XmlTree::parse(source)?;
-                    let sites = footnote_reference_sites(&document)?;
+                    let sites = footnote_reference_sites(&document, None)?;
                     let (census, invalid) = ordinary_note_reference_census(&document)?;
                     assert!(!invalid);
                     if variant == "intervening-hyperlink" {
@@ -64109,7 +64797,7 @@ mod tests {
                         vec![1, 2, 42]
                     );
                     assert!(
-                        footnote_reference_sites(&document)?
+                        footnote_reference_sites(&document, None)?
                             .iter()
                             .all(|site| site.id != 42)
                     );
@@ -64353,7 +65041,7 @@ mod tests {
         use crate::revision::{Resolution, RevisionMetadata, RevisionScope};
         use std::mem::size_of;
         use std::ops::Range;
-        let sites = footnote_reference_sites(document)?;
+        let sites = footnote_reference_sites(document, None)?;
         assert_eq!(sites.len(), 2 * pairs * owners);
         crate::revision::f406_begin_pair_work();
         let result = ordinary_footnote_owners(document, &[], &RevisionScope::All);
@@ -64549,7 +65237,7 @@ mod tests {
         } else {
             // Do not freeze historical zero work for a new direct-move attempt.
             // Bound actual repeated pair searches by the independent input roster.
-            let sites = footnote_reference_sites(document)?;
+            let sites = footnote_reference_sites(document, None)?;
             let parts = sites
                 .iter()
                 .map(|site| site.part.as_str())
@@ -64743,7 +65431,7 @@ mod tests {
                         .count();
                     assert_eq!(source_pairs, pairs, "literal source pair roster");
                     assert_eq!(destination_pairs, pairs, "literal destination pair roster");
-                    let reference_sites = footnote_reference_sites(&document)?;
+                    let reference_sites = footnote_reference_sites(&document, None)?;
                     let reference_owners = reference_sites
                         .iter()
                         .map(|site| site.id)
@@ -64859,7 +65547,7 @@ mod tests {
             let (mut document, _, id) = f391_ordinary_note_input("native-shaped", true, None)?;
             let name = document.doc_part_name.clone();
             let reference = format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>");
-            let actual_sites = footnote_reference_sites(&document)?;
+            let actual_sites = footnote_reference_sites(&document, None)?;
             assert_eq!(actual_sites.len(), 1);
             assert!(
                 actual_sites[0].id == id && actual_sites[0].part == name,
@@ -64879,7 +65567,9 @@ mod tests {
             f406_rewrite_input(&mut document, &name, &reference, "")?;
             let (census, invalid) = ordinary_note_reference_census(&document)?;
             assert!(
-                footnote_reference_sites(&document)?.is_empty() && census.is_empty() && !invalid,
+                footnote_reference_sites(&document, None)?.is_empty()
+                    && census.is_empty()
+                    && !invalid,
                 "both admitted and complete physical reference census are genuinely zero"
             );
             crate::revision::f406_begin_pair_work();
@@ -64955,7 +65645,7 @@ mod tests {
                         .collect::<Vec<_>>();
                     f406_note_metadata(&mut document, &metadata_values(&ids, mode))?;
                     assert_eq!(document.story_revisions()?.len(), expected_count);
-                    let sites = footnote_reference_sites(&document)?;
+                    let sites = footnote_reference_sites(&document, None)?;
                     assert_eq!(sites.len(), 2 * pairs * owners);
                     let (census, invalid) = ordinary_note_reference_census(&document)?;
                     assert!(
@@ -65156,7 +65846,7 @@ mod tests {
                     f406_note_metadata(&mut document, &metadata_values(&[id], "both"))?;
                     let main = document.doc_part_name.clone();
                     let reference = format!("<w:r><w:footnoteReference w:id=\"{id}\"/></w:r>");
-                    let sites = footnote_reference_sites(&document)?;
+                    let sites = footnote_reference_sites(&document, None)?;
                     assert_eq!(sites.len(), 1);
                     assert_eq!(sites[0].id, id);
                     f406_rewrite_input(&mut document, &main, &reference, "")?;
@@ -65164,7 +65854,7 @@ mod tests {
                     assert!(
                         !invalid
                             && census.is_empty()
-                            && footnote_reference_sites(&document)?.is_empty()
+                            && footnote_reference_sites(&document, None)?.is_empty()
                     );
                     *stage = "old-compatibility";
                     f406_metadata_old_compatibility(
@@ -65324,6 +66014,1540 @@ mod tests {
             "frozen OLD44 compatibility failures: {compatibility_failures:?}"
         );
     }
+
+    // F392 public OLD source1. Exact constructed inputs, not Word-produced fixtures.
+    // Literal ZIP records plus ordinary XML preserve the existing frozen wires.
+    fn fx392_public_input(shape: &str, edited: bool) -> crate::Result<crate::Document> {
+        let (chunks, expected_hash, expected_graph): (&[&[u8]], &str, &str) =
+            match (shape, edited) {
+                ("new-after", false) | ("new-before", false) | ("moved-sentence", false) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\x0a\x00\x00\x00\x00",
+                    ],
+                    "9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence A carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":1,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("new-after", true) | ("swap", false) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00",
+                    ],
+                    "1fd167a08bf7f6275617a0cd9745d7de5989f1c49e5c8d817f7e2c4fcd8a8350",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence A carries its own note.","F392 sentence B carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":1,"offset":36,"reference_only_run":true},{"id":3,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1],[3,"F392 note B, distinct identity three, blueberry.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("new-before", true) | ("swap", true) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00",
+                    ],
+                    "287a1edd44b2a1b46396131242bd7d876cbcbf26abb3acedf5b08643d8dd304d",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence B carries its own note.","F392 sentence A carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":3,"paragraph":1,"offset":36,"reference_only_run":true},{"id":2,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1],[3,"F392 note B, distinct identity three, blueberry.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("moved-sentence", true) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\x0a\x00\x00\x00\x00",
+                    ],
+                    "602cf149f158b2b0a597c9c1dc2a21fea3fb9d763d082deb0ea5b0559c36657a",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 unchanged middle sentinel, cobalt.","F392 sentence A carries its own note.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                _ => panic!("F392 unknown frozen input role"),
+            };
+        let wire = chunks.concat();
+        assert_eq!(
+            f406_hash(&wire),
+            expected_hash,
+            "F392 {shape}/{edited} frozen wire"
+        );
+        let document = crate::Document::from_bytes(&wire)?;
+        let actual = f406_physical_graph(&document)?;
+        let expected: serde_json::Value =
+            serde_json::from_str(expected_graph).expect("F392 fixed input graph JSON");
+        assert_eq!(
+            actual, expected,
+            "F392 {shape}/{edited} admitted input graph"
+        );
+        eprintln!(
+            "F392_PUBLIC_INPUT {}",
+            serde_json::json!({
+                "case":shape, "edited":edited, "wire_sha256":expected_hash, "graph":actual
+            })
+        );
+        Ok(document)
+    }
+
+    // Optional evidence output never gates input collection or skips assertions.
+    fn fx392_archive_public_pending(shape: &str, wire: &[u8]) -> crate::Result<()> {
+        use std::io::Write;
+        let Some(root) = std::env::var_os("F392_PUBLIC_OLD_OUTPUT") else {
+            return Ok(());
+        };
+        let root = std::path::PathBuf::from(root);
+        if !root.is_absolute() || !root.is_dir() || root.is_symlink() {
+            return Err(crate::Error::Other(
+                "F392 evidence root must be an existing absolute nonsymlink directory".into(),
+            ));
+        }
+        assert!(matches!(
+            shape,
+            "new-before" | "new-after" | "swap" | "moved-sentence"
+        ));
+        let directory = root.join(shape);
+        std::fs::create_dir(&directory)?;
+        let mut output = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join("pending.docx"))?;
+        output.write_all(wire)?;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(wire))
+            .map_err(|error| crate::Error::Other(format!("F392 pending ZIP: {error}")))?;
+        for (member, name) in [
+            ("word/document.xml", "document.xml"),
+            ("word/footnotes.xml", "footnotes.xml"),
+            ("word/_rels/document.xml.rels", "document.xml.rels"),
+        ] {
+            let mut input = archive
+                .by_name(member)
+                .map_err(|error| crate::Error::Other(format!("F392 pending raw3: {error}")))?;
+            let mut output = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(directory.join(name))?;
+            std::io::copy(&mut input, &mut output)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn fx392_common_reference_moves_refuse_atomically() {
+        let mut failures = Vec::new();
+        for shape in ["swap", "moved-sentence"] {
+            f406_case(
+                &mut failures,
+                &format!("F392_PUBLIC_OLD/{shape}"),
+                false,
+                |stage| {
+                    *stage = "input-admission";
+                    let mut original = fx392_public_input(shape, false)?;
+                    let mut edited = fx392_public_input(shape, true)?;
+                    let original_bytes = original.to_bytes()?;
+                    let edited_bytes = edited.to_bytes()?;
+                    let original_before = f406_atomic_snapshot(&original);
+                    let edited_before = f406_atomic_snapshot(&edited);
+                    let held = original.body_children().to_vec();
+                    *stage = "public-compare";
+                    let result = original.compare(&edited, "F392-cli", "2026-11-27T00:00:00Z");
+                    match result {
+                        Ok(diagnostics) => {
+                            *stage = "old-success-graph";
+                            assert!(diagnostics.is_empty(), "F392 OLD successful diagnostics");
+                            let pending = original.to_bytes()?;
+                            let reopened = crate::Document::from_bytes(&pending)?;
+                            let graph = f406_physical_graph(&reopened)?;
+                            let expected_refs = if shape == "swap" {
+                                vec![2, 3, 2]
+                            } else {
+                                vec![2, 2]
+                            };
+                            assert_eq!(
+                                graph["references"]
+                                    .as_array()
+                                    .unwrap()
+                                    .iter()
+                                    .map(|r| r["id"].as_i64().unwrap())
+                                    .collect::<Vec<_>>(),
+                                expected_refs
+                            );
+                            assert!(
+                                graph["references"]
+                                    .as_array()
+                                    .unwrap()
+                                    .iter()
+                                    .all(|r| r["offset"] == 36 && r["reference_only_run"] == true)
+                            );
+                            assert_eq!(graph["physical_revisions"], 8);
+                            assert_eq!(graph["ranges"], 0);
+                            let revisions = reopened.story_revisions()?;
+                            assert_eq!(revisions.len(), 8);
+                            assert_eq!(
+                                revisions
+                                    .iter()
+                                    .filter(|r| r.kind() == crate::RevisionKind::MoveFrom)
+                                    .count(),
+                                4
+                            );
+                            assert_eq!(
+                                revisions
+                                    .iter()
+                                    .filter(|r| r.kind() == crate::RevisionKind::MoveTo)
+                                    .count(),
+                                4
+                            );
+                            assert!(revisions.iter().all(|r| r.id() == 1));
+                            assert_eq!(f406_atomic_snapshot(&edited), edited_before);
+                            assert_eq!(edited.to_bytes()?, edited_bytes);
+                            *stage = "old-pending-evidence";
+                            fx392_archive_public_pending(shape, &pending)?;
+                            eprintln!(
+                                "F392_PUBLIC_OLD_OK {}",
+                                serde_json::json!({
+                                    "case":shape, "pending_sha256":f406_hash(&pending),
+                                    "graph":graph, "public_revision_count":revisions.len(),
+                                    "receiver_unchanged":f406_atomic_snapshot(&original) == original_before,
+                                    "edited_unchanged":true
+                                })
+                            );
+                            *stage = "required-error-versus-Ok";
+                            return Err(crate::Error::Other(format!(
+                                "F392 intended RED {shape}: required late compatibility error, actual public compare returned Ok"
+                            )));
+                        }
+                        Err(crate::Error::Other(message))
+                            if message
+                                == "comparison cannot safely move an existing footnote reference" =>
+                        {
+                            *stage = "refusal-atomicity";
+                            assert_eq!(original.to_bytes()?, original_bytes);
+                            assert_eq!(edited.to_bytes()?, edited_bytes);
+                            assert_eq!(f406_atomic_snapshot(&original), original_before);
+                            assert_eq!(f406_atomic_snapshot(&edited), edited_before);
+                            assert_eq!(original.body_children().len(), held.len());
+                            assert!(
+                                original.body_children().iter().zip(&held).all(
+                                    |(current, before)| std::sync::Arc::ptr_eq(current, before)
+                                )
+                            );
+                            eprintln!(
+                                "F392_PUBLIC_REFUSAL {}",
+                                serde_json::json!({
+                                    "case":shape, "error":message, "immediate_operands_and_held_models_unchanged":true
+                                })
+                            );
+                        }
+                        Err(error) => return Err(error),
+                    }
+                    *stage = "complete";
+                    Ok(())
+                },
+            );
+        }
+        assert!(
+            failures.is_empty(),
+            "F392 exact late refusal cases: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx392_added_and_repeated_references_keep_destinations() {
+        // Initial OLD phase covers the two frozen additions. The approved repeated
+        // reference and private observer expansion stays pending after this cut.
+        let mut failures = Vec::new();
+        for shape in ["new-before", "new-after"] {
+            f406_case(
+                &mut failures,
+                &format!("F392_PUBLIC_POSITIVE/{shape}"),
+                false,
+                |stage| {
+                    *stage = "input-admission";
+                    let mut original = fx392_public_input(shape, false)?;
+                    let edited = fx392_public_input(shape, true)?;
+                    let edited_before = f406_atomic_snapshot(&edited);
+                    *stage = "public-compare";
+                    let diagnostics =
+                        original.compare(&edited, "F392-cli", "2026-11-27T00:00:00Z")?;
+                    assert!(diagnostics.is_empty());
+                    assert_eq!(f406_atomic_snapshot(&edited), edited_before);
+                    let pending = original.to_bytes()?;
+                    let reopened = crate::Document::from_bytes(&pending)?;
+                    let graph = f406_physical_graph(&reopened)?;
+                    assert_eq!(graph["physical_revisions"], 7);
+                    assert_eq!(reopened.story_revisions()?.len(), 7);
+                    assert_eq!(
+                        graph["references"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|r| r["id"].as_i64().unwrap())
+                            .collect::<Vec<_>>(),
+                        if shape == "new-after" {
+                            vec![2, 3]
+                        } else {
+                            vec![3, 2]
+                        }
+                    );
+                    *stage = "pending-evidence";
+                    fx392_archive_public_pending(shape, &pending)?;
+                    for accept in [true, false] {
+                        *stage = "resolve-fixed-destination";
+                        let mut resolved = crate::Document::from_bytes(&pending)?;
+                        let count = if accept {
+                            resolved.accept_all()?
+                        } else {
+                            resolved.reject_all()?
+                        };
+                        assert_eq!(count, 7, "F392 all-selector actual element count");
+                        let bytes = resolved.to_bytes()?;
+                        let saved = crate::Document::from_bytes(&bytes)?;
+                        assert!(saved.story_revisions()?.is_empty());
+                        let destination = fx392_public_input(shape, accept)?;
+                        assert_eq!(
+                            f406_physical_graph(&saved)?,
+                            f406_physical_graph(&destination)?,
+                            "F392 {shape} accept={accept} independent fixed destination"
+                        );
+                    }
+                    eprintln!(
+                        "F392_PUBLIC_POSITIVE {}",
+                        serde_json::json!({
+                            "case":shape, "pending_sha256":f406_hash(&pending), "graph":graph,
+                            "both_fixed_destinations":true, "actual_remaining_revisions":0
+                        })
+                    );
+                    *stage = "complete";
+                    Ok(())
+                },
+            );
+        }
+        assert!(
+            failures.is_empty(),
+            "F392 mandatory addition positives: {failures:?}"
+        );
+    }
+    // END F392 public OLD source1.
+
+    // F392 private same-tree observer controls. Synthetic operands only.
+    #[test]
+    fn fx392_qualified_move_ancestry_observer() -> crate::Result<()> {
+        use super::*;
+        type MoveCase = (&'static str, &'static [u8], &'static [i32], &'static [i32]);
+        let cases: &[MoveCase] = &[
+            ("moveFrom-only", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveFrom w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:moveFrom></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[2]),
+            ("moveTo-only", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:moveTo></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[2]),
+            ("carried-not-new", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:moveTo></w:p><w:sectPr/></w:body></w:document>"##, &[8], &[]),
+            ("outer-move-inner-ins", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:ins w:id="8" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:ins></w:moveTo></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[2]),
+            ("ordinary-repeated", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[]),
+            ("ins-only", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:ins w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:ins></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[]),
+            ("property-only-move-mark", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:pPr><w:rPr><w:moveFrom w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"/></w:rPr></w:pPr><w:r><w:footnoteReference w:id="2"/></w:r></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[]),
+            ("foreign-move-name", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><x:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></x:moveTo></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[]),
+            ("outer-move-nested-textbox", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:pict><v:shape><v:textbox><w:txbxContent><w:p><w:r><w:footnoteReference w:id="2"/></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:moveTo></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[2]),
+            ("opaque-unadmitted-descendant", br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><x:opaque><w:r><w:footnoteReference w:id="2"/></w:r></x:opaque></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[]),
+            ("Word-alias-moveTo", br##"<w:document xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><q:moveTo q:id="7" q:author="F392-cli" q:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></q:moveTo></w:p><w:sectPr/></w:body></w:document>"##, &[7], &[2]),
+        ];
+        for &(label, xml, new, expected) in cases {
+            let mut candidate = fx392_public_input("swap", false)?;
+            candidate
+                .package
+                .set_part(&candidate.doc_part_name, xml.to_vec());
+            let before = candidate.to_bytes()?;
+            if label == "outer-move-nested-textbox" {
+                // Establish the fixed nested story's actual admission first.
+                let tree = crate::revision::XmlTree::parse(
+                    candidate
+                        .package
+                        .get_part(&candidate.doc_part_name)
+                        .unwrap(),
+                )?;
+                let admitted = tree.admitted_story_elements(StoryKind::Body)?;
+                let references = tree
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, element)| element.word && element.local == "footnoteReference")
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>();
+                assert_eq!(references.len(), 1, "fixed actual reference roster");
+                let reference_index = references[0];
+                assert_eq!(
+                    tree.word_attribute(reference_index, "id")?
+                        .and_then(|value| value.parse::<i32>().ok()),
+                    Some(2)
+                );
+                let run_index = tree.elements[reference_index].parent.unwrap();
+                let run = &tree.elements[run_index];
+                assert!(run.word && run.local == "r" && admitted[run_index]);
+                let mut parent = run.parent;
+                let paragraph_index = loop {
+                    let at = parent.expect("fixed reference has a nearest paragraph");
+                    let ancestor = &tree.elements[at];
+                    if ancestor.word && ancestor.local == "p" {
+                        break at;
+                    }
+                    parent = ancestor.parent;
+                };
+                assert!(admitted[paragraph_index]);
+                let outer_moves =
+                    std::iter::successors(tree.elements[paragraph_index].parent, |&at| {
+                        tree.elements[at].parent
+                    })
+                    .filter(|&at| tree.elements[at].word && tree.elements[at].local == "moveTo")
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    outer_moves.len(),
+                    1,
+                    "fixed move is above nearest paragraph"
+                );
+                let move_index = outer_moves[0];
+                assert!(admitted[move_index]);
+                let metadata = tree.elements[move_index].revision.as_ref().unwrap();
+                assert_eq!(metadata.kind, crate::revision::RevisionKind::MoveTo);
+                assert_eq!(metadata.id, 7);
+                assert_eq!(new, &[7]);
+            }
+            let old = footnote_reference_sites(&candidate, None)?;
+            let new_ids = new.iter().copied().collect();
+            let mut observed = HashSet::new();
+            let actual = footnote_reference_sites(&candidate, Some((&new_ids, &mut observed)))?;
+            assert_eq!(observed, expected.iter().copied().collect(), "{label}");
+            let owned = |sites: Vec<FootnoteReferenceSite>| {
+                sites
+                    .into_iter()
+                    .map(|site| {
+                        (
+                            site.part,
+                            site.id,
+                            site.run,
+                            site.element,
+                            site.paragraph,
+                            site.revision,
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(owned(actual), owned(old), "{label}: old returned sites");
+            assert_eq!(candidate.to_bytes()?, before, "{label}: read only");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn fx392_common_normal_membership_and_old_error_priority() -> crate::Result<()> {
+        use super::*;
+        let new_ids = HashSet::from([7]);
+        let original = fx392_public_input("new-after", false)?;
+        let edited = fx392_public_input("new-after", true)?;
+        {
+            // added-only3: moved3 is not in common normal2.
+            let mut candidate = fx392_public_input("new-after", true)?;
+            candidate.package.set_part(&candidate.doc_part_name, br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="3"/></w:r></w:moveTo></w:p><w:sectPr/></w:body></w:document>"##.to_vec());
+            let mut observed = HashSet::new();
+            footnote_reference_sites(&candidate, Some((&new_ids, &mut observed)))?;
+            assert_eq!(observed, HashSet::from([3]));
+            refuse_new_moves_of_common_footnote_references(
+                &candidate, &original, &edited, &new_ids,
+            )?;
+        }
+        {
+            // removed-only3: moved3 is not in common normal2.
+            let mut candidate = fx392_public_input("new-after", true)?;
+            candidate.package.set_part(&candidate.doc_part_name, br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveFrom w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="3"/></w:r></w:moveFrom></w:p><w:sectPr/></w:body></w:document>"##.to_vec());
+            let mut observed = HashSet::new();
+            footnote_reference_sites(&candidate, Some((&new_ids, &mut observed)))?;
+            assert_eq!(observed, HashSet::from([3]));
+            refuse_new_moves_of_common_footnote_references(
+                &candidate, &edited, &original, &new_ids,
+            )?;
+        }
+        let mut candidate = fx392_public_input("swap", false)?;
+        candidate.package.set_part(&candidate.doc_part_name, br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:moveTo></w:p><w:sectPr/></w:body></w:document>"##.to_vec());
+        let error = refuse_new_moves_of_common_footnote_references(
+            &candidate, &original, &edited, &new_ids,
+        )
+        .unwrap_err();
+        assert!(matches!(error, Error::Other(ref message) if message ==
+            "comparison cannot safely move an existing footnote reference"));
+        refuse_new_moves_of_common_footnote_references(
+            &candidate,
+            &original,
+            &edited,
+            &HashSet::from([8]),
+        )?;
+        // Later old identity error wins over already collected triggering2.
+        candidate.package.set_part(&candidate.doc_part_name, br##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f392:foreign" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:moveTo w:id="7" w:author="F392-cli" w:date="2026-11-27T00:00:00Z"><w:r><w:footnoteReference w:id="2"/></w:r></w:moveTo></w:p><w:p><w:r><w:footnoteReference w:id="bad"/></w:r></w:p><w:sectPr/></w:body></w:document>"##.to_vec());
+        let error = refuse_new_moves_of_common_footnote_references(
+            &candidate, &original, &edited, &new_ids,
+        )
+        .unwrap_err();
+        assert!(matches!(error, Error::Other(ref message) if message ==
+            "invalid footnote reference identity in /word/document.xml"));
+        // No new IDs performs no inventory, even with malformed candidate XML.
+        candidate
+            .package
+            .set_part(&candidate.doc_part_name, b"<".to_vec());
+        refuse_new_moves_of_common_footnote_references(
+            &candidate,
+            &original,
+            &edited,
+            &HashSet::new(),
+        )?;
+        Ok(())
+    }
+    // END F392 private same-tree observer controls.
+
+    // F392 remaining approved Native controls. Public inputs retain exact identities.
+    fn fx392_check_public_mode(
+        shape: &str,
+        options: Option<&super::ComparisonOptions>,
+    ) -> crate::Result<()> {
+        use super::*;
+        let mut original = fx392_public_input(shape, false)?;
+        let mut edited = fx392_public_input(shape, true)?;
+        let before = original.to_bytes()?;
+        let edited_bytes = edited.to_bytes()?;
+        let snapshot = f406_atomic_snapshot(&original);
+        let edited_snapshot = f406_atomic_snapshot(&edited);
+        let held = original.body_children().to_vec();
+        let result = match options {
+            Some(options) => {
+                original.compare_with_options(&edited, "F392-cli", "2026-11-27T00:00:00Z", options)
+            }
+            None => original.compare(&edited, "F392-cli", "2026-11-27T00:00:00Z"),
+        };
+        let ignores_notes = options.is_some_and(|value| {
+            value
+                .ignored_stories
+                .contains(&ComparisonStoryKind::Footnote)
+        });
+        let error = if ignores_notes && matches!(shape, "new-before" | "new-after") {
+            Some("ignored footnotes cannot supply reference 3")
+        } else if matches!(shape, "swap" | "moved-sentence") {
+            Some("comparison cannot safely move an existing footnote reference")
+        } else {
+            None
+        };
+        if let Some(expected) = error {
+            assert!(
+                matches!(result, Err(Error::Other(ref message)) if message == expected),
+                "{shape}: exact public error, actual {result:?}"
+            );
+            assert_eq!(original.to_bytes()?, before);
+            assert_eq!(f406_atomic_snapshot(&original), snapshot);
+            assert_eq!(original.body_children().len(), held.len());
+            assert!(
+                original
+                    .body_children()
+                    .iter()
+                    .zip(&held)
+                    .all(|(current, previous)| Arc::ptr_eq(current, previous))
+            );
+        } else {
+            assert!(result?.is_empty(), "{shape}: successful diagnostics");
+            let pending = original.to_bytes()?;
+            let reopened = Document::from_bytes(&pending)?;
+            assert!(!reopened.story_revisions()?.is_empty());
+            for accept in [true, false] {
+                let mut resolved = Document::from_bytes(&pending)?;
+                let count = if accept {
+                    resolved.accept_all()?
+                } else {
+                    resolved.reject_all()?
+                };
+                assert!(count > 0);
+                let saved = Document::from_bytes(&resolved.to_bytes()?)?;
+                assert!(saved.story_revisions()?.is_empty());
+                assert_eq!(
+                    f406_physical_graph(&saved)?,
+                    f406_physical_graph(&fx392_public_input(shape, accept)?)?,
+                    "{shape}: independent fixed destination accept={accept}"
+                );
+            }
+        }
+        assert_eq!(edited.to_bytes()?, edited_bytes);
+        assert_eq!(f406_atomic_snapshot(&edited), edited_snapshot);
+        Ok(())
+    }
+
+    #[test]
+    fn fx392_mandatory_new_after_keeps_public_destination() -> crate::Result<()> {
+        // Separately invocable for M7. P3 cannot preempt the mandatory P4 observation.
+        fx392_check_public_mode("new-after", None)
+    }
+
+    #[test]
+    fn fx392_public_granularities_and_ignore_policies() {
+        use super::*;
+        let mut failures = Vec::new();
+        for granularity in [
+            None,
+            Some(ComparisonGranularity::Run),
+            Some(ComparisonGranularity::Word),
+            Some(ComparisonGranularity::Character),
+        ] {
+            for policy in [
+                "ordinary",
+                "formatting",
+                "whitespace",
+                "fields",
+                "comments",
+                "footnote",
+            ] {
+                for shape in ["swap", "moved-sentence", "new-before", "new-after"] {
+                    let label = format!("F392_MODE/{granularity:?}/{policy}/{shape}");
+                    f406_case(&mut failures, &label, false, |stage| {
+                        *stage = "exact-public-mode-result";
+                        let mut options = ComparisonOptions {
+                            granularity: granularity.unwrap_or_default(),
+                            ..Default::default()
+                        };
+                        match policy {
+                            "formatting" => options.ignore_formatting = true,
+                            "whitespace" => options.ignore_whitespace = true,
+                            "fields" => options.ignore_fields = true,
+                            "comments" => options.ignore_comments = true,
+                            "footnote" => {
+                                options.ignored_stories.push(ComparisonStoryKind::Footnote)
+                            }
+                            _ => {}
+                        }
+                        fx392_check_public_mode(
+                            shape,
+                            if granularity.is_none() && policy == "ordinary" {
+                                None
+                            } else {
+                                Some(&options)
+                            },
+                        )?;
+                        *stage = "complete";
+                        Ok(())
+                    });
+                }
+            }
+        }
+        assert!(failures.is_empty(), "F392 public mode cases: {failures:?}");
+    }
+
+    fn fx392_with_main(xml: &str) -> crate::Result<crate::Document> {
+        let mut document = fx392_public_input("swap", false)?;
+        let name = document.doc_part_name.clone();
+        crate::document::set_story_source_xml(&mut document, &name, xml.as_bytes().to_vec())?;
+        super::reopen_staged(document)
+    }
+
+    #[test]
+    fn fx392_one_and_many_references_keep_public_destinations() -> crate::Result<()> {
+        use super::*;
+        let mut failures = Vec::new();
+        for count in [1, 2] {
+            f406_case(
+                &mut failures,
+                &format!("F392_REPEAT/{count}"),
+                false,
+                |stage| {
+                    *stage = "literal-input-admission";
+                    let reference = "<w:r><w:footnoteReference w:id=\"2\"/></w:r>";
+                    let source = |word: &str| {
+                        format!(
+                            "<w:document xmlns:w=\"{W_NS}\" xmlns:x=\"urn:f392:foreign\" xmlns:v=\"urn:schemas-microsoft-com:vml\"><w:body><w:p><w:r><w:t>F392 retained repeat.</w:t></w:r>{}</w:p><w:p><w:r><w:t>F392 plain {word}.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>",
+                            reference.repeat(count)
+                        )
+                    };
+                    let mut original = fx392_with_main(&source("old"))?;
+                    let edited = fx392_with_main(&source("new"))?;
+                    let old_graph = f406_physical_graph(&original)?;
+                    let new_graph = f406_physical_graph(&edited)?;
+                    assert_eq!(old_graph["references"].as_array().unwrap().len(), count);
+                    assert!(
+                        old_graph["references"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .all(|r| r["id"] == 2)
+                    );
+                    assert_eq!(
+                        FootnotePart::of(&original)?
+                            .unwrap()
+                            .normal()
+                            .keys()
+                            .copied()
+                            .collect::<Vec<_>>(),
+                        vec![2, 3]
+                    );
+                    assert_eq!(old_graph["specials"].as_array().unwrap().len(), 2);
+                    *stage = "public-compare";
+                    assert!(
+                        original
+                            .compare(&edited, "F392-cli", "2026-11-27T00:00:00Z")?
+                            .is_empty()
+                    );
+                    let revisions = original.story_revisions()?;
+                    assert!(!revisions.is_empty());
+                    let new_ids = revisions.iter().map(|r| r.id()).collect::<HashSet<_>>();
+                    let mut observed = HashSet::new();
+                    footnote_reference_sites(&original, Some((&new_ids, &mut observed)))?;
+                    assert!(
+                        observed.is_empty(),
+                        "unchanged references have no new move ancestry"
+                    );
+                    let pending = original.to_bytes()?;
+                    for accept in [true, false] {
+                        *stage = "fixed-destinations";
+                        let mut resolved = Document::from_bytes(&pending)?;
+                        let resolved_count = if accept {
+                            resolved.accept_all()?
+                        } else {
+                            resolved.reject_all()?
+                        };
+                        assert_eq!(resolved_count, revisions.len());
+                        let saved = Document::from_bytes(&resolved.to_bytes()?)?;
+                        assert_eq!(
+                            f406_physical_graph(&saved)?,
+                            if accept {
+                                new_graph.clone()
+                            } else {
+                                old_graph.clone()
+                            }
+                        );
+                    }
+                    *stage = "complete";
+                    Ok(())
+                },
+            );
+        }
+        assert!(
+            failures.is_empty(),
+            "F392 one/many public references: {failures:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fx392_carried_move7_with_actual_new8_remains_admitted() -> crate::Result<()> {
+        use super::*;
+        let source = |word: &str| {
+            format!(
+                "<w:document xmlns:w=\"{W_NS}\"><w:body><w:p><w:bookmarkStart w:id=\"1\" w:name=\"F392Reserve1\"/><w:bookmarkEnd w:id=\"1\"/><w:bookmarkStart w:id=\"4\" w:name=\"F392Reserve4\"/><w:bookmarkEnd w:id=\"4\"/><w:bookmarkStart w:id=\"5\" w:name=\"F392Reserve5\"/><w:bookmarkEnd w:id=\"5\"/><w:bookmarkStart w:id=\"6\" w:name=\"F392Reserve6\"/><w:bookmarkEnd w:id=\"6\"/><w:moveTo w:id=\"7\" w:author=\"F392 prior\" w:date=\"2026-11-27T00:00:00Z\"><w:r><w:t>F392 carried.</w:t></w:r><w:r><w:footnoteReference w:id=\"2\"/></w:r></w:moveTo></w:p><w:p><w:r><w:t>F392 unrelated {word}.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"
+            )
+        };
+        let mut original = fx392_with_main(&source("old"))?;
+        let edited = fx392_with_main(&source("new"))?;
+        let prior = original.story_revisions()?;
+        assert_eq!(prior.len(), 1);
+        assert_eq!(prior[0].id(), 7);
+        assert_eq!(prior[0].kind(), crate::RevisionKind::MoveTo);
+        // Establish the actual main/related/note ID union used by this operation.
+        let options = ComparisonOptions::default();
+        let mut reserved = HashSet::new();
+        for document in [&original, &edited] {
+            reserved.extend(word_ids_with_options(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                &options,
+            )?);
+            for story in story_parts_with_options(document, &options)? {
+                reserved.extend(word_ids_with_options(
+                    story_xml(document, &story)?,
+                    &options,
+                )?);
+            }
+            if let Some(part) = FootnotePart::of(document)? {
+                reserved.extend(word_ids_with_options(part.xml.as_bytes(), &options)?);
+            }
+            reserved.extend(footnote_custody_reserved_ids(document)?);
+        }
+        assert_eq!(reserved, HashSet::from([-1, 0, 1, 2, 3, 4, 5, 6, 7]));
+        assert!(
+            !reserved.contains(&8),
+            "first genuinely free operation ID is8"
+        );
+        let prior_ids = prior
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<HashSet<_>>();
+        let mut admitted = original.clone_for_staging();
+        assert!(
+            admitted
+                .compare(&original, "F392-cli", "2026-11-27T00:00:00Z")?
+                .is_empty(),
+            "unchanged genuine carried input must first be admitted"
+        );
+        let before = f406_physical_graph(&original)?;
+        let destination = f406_physical_graph(&edited)?;
+        assert!(
+            original
+                .compare(&edited, "F392-cli", "2026-11-27T00:00:00Z")?
+                .is_empty()
+        );
+        let after = original.story_revisions()?;
+        let after_ids = after
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<HashSet<_>>();
+        let new_ids = after_ids
+            .difference(&prior_ids)
+            .copied()
+            .collect::<HashSet<_>>();
+        let mut logged_after = after_ids.iter().copied().collect::<Vec<_>>();
+        let mut logged_new = new_ids.iter().copied().collect::<Vec<_>>();
+        logged_after.sort_unstable();
+        logged_new.sort_unstable();
+        eprintln!(
+            "F392_CARRIED_ACTUAL_IDS {}",
+            serde_json::json!({
+                "after": logged_after, "new": logged_new,
+            })
+        );
+        assert_eq!(after.iter().filter(|r| r.id() == 7).count(), 1);
+        assert!(
+            new_ids.contains(&8),
+            "actual operation must allocate new8 beside carried7"
+        );
+        let mut observed = HashSet::new();
+        footnote_reference_sites(&original, Some((&new_ids, &mut observed)))?;
+        assert!(
+            observed.is_empty(),
+            "carried7 must not acquire new-ID eligibility"
+        );
+        let pending = original.to_bytes()?;
+        for accept in [true, false] {
+            let mut resolved = Document::from_bytes(&pending)?;
+            let count = if accept {
+                resolved.accept_revision_ids(&new_ids)?
+            } else {
+                resolved.reject_revision_ids(&new_ids)?
+            };
+            assert!(count > 0);
+            let saved = Document::from_bytes(&resolved.to_bytes()?)?;
+            assert_eq!(
+                f406_physical_graph(&saved)?,
+                if accept {
+                    destination.clone()
+                } else {
+                    before.clone()
+                }
+            );
+            assert_eq!(saved.story_revisions()?.len(), 1);
+            assert_eq!(saved.story_revisions()?[0].id(), 7);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn fx392_old_errors_and_staging_hook_keep_first_frontier() -> crate::Result<()> {
+        use super::*;
+        for case in ["timestamp", "options", "owner", "staging"] {
+            let mut original = fx392_public_input("swap", false)?;
+            let mut edited = fx392_public_input("swap", true)?;
+            if case == "owner" {
+                let part = FootnotePart::of(&edited)?.unwrap();
+                let xml = part.xml.replace("w:id=\"2\"", "w:id=\"42\"");
+                crate::document::set_story_source_xml(&mut edited, &part.name, xml.into_bytes())?;
+                edited = reopen_staged(edited)?;
+            }
+            let before = f406_atomic_snapshot(&original);
+            let other = f406_atomic_snapshot(&edited);
+            let held = original.body_children().to_vec();
+            let options = ComparisonOptions {
+                ignored_stories: if case == "options" {
+                    vec![ComparisonStoryKind::Footnote, ComparisonStoryKind::Footnote]
+                } else {
+                    Vec::new()
+                },
+                ..Default::default()
+            };
+            FAIL_AFTER_COMPARISON_STAGING.with(|fail| fail.set(case == "staging"));
+            let result = original.compare_with_options(
+                &edited,
+                "F392-cli",
+                if case == "timestamp" {
+                    "bad"
+                } else {
+                    "2026-11-27T00:00:00Z"
+                },
+                &options,
+            );
+            // Reset before any assertion, even if a mutant preempts the old hook.
+            FAIL_AFTER_COMPARISON_STAGING.with(|fail| fail.set(false));
+            let expected = match case {
+                "timestamp" => "invalid RFC 3339 revision timestamp: bad",
+                "options" => "comparison options contain a duplicate ignored story",
+                "owner" => "footnote reference 2 in /word/document.xml has no owner",
+                _ => "injected staged comparison postcondition failure",
+            };
+            assert!(
+                matches!(result, Err(Error::Other(ref message)) if message == expected),
+                "{case}: exact old first error, actual {result:?}"
+            );
+            assert_eq!(f406_atomic_snapshot(&original), before);
+            assert_eq!(f406_atomic_snapshot(&edited), other);
+            assert_eq!(original.body_children().len(), held.len());
+            assert!(
+                original
+                    .body_children()
+                    .iter()
+                    .zip(&held)
+                    .all(|(now, old)| Arc::ptr_eq(now, old))
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn fx392_main_ignore_and_projected_noop_preserve_old_policy() -> crate::Result<()> {
+        use super::*;
+        for shape in ["swap", "moved-sentence"] {
+            let mut original = fx392_public_input(shape, false)?;
+            let edited = fx392_public_input(shape, true)?;
+            let graph = f406_physical_graph(&original)?;
+            let options = ComparisonOptions {
+                ignored_stories: vec![ComparisonStoryKind::Main],
+                ..Default::default()
+            };
+            assert!(
+                original
+                    .compare_with_options(&edited, "F392-cli", "2026-11-27T00:00:00Z", &options)?
+                    .is_empty()
+            );
+            assert!(original.story_revisions()?.is_empty());
+            assert_eq!(f406_physical_graph(&original)?, graph);
+        }
+        let mut original = issue425_guard_fixture(
+            "<w:p><w:pPr><w:jc w:val=\"left\"/><w:rPr><w:b/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Stable.</w:t></w:r></w:p>",
+            "original",
+        );
+        let edited = issue425_guard_fixture(
+            "<w:p><w:pPr><w:jc w:val=\"right\"/><w:rPr><w:i/></w:rPr></w:pPr><w:r><w:rPr><w:i/></w:rPr><w:t>Stable.</w:t></w:r></w:p>",
+            "original",
+        );
+        let before = original.to_bytes()?;
+        let held = original.body_children().to_vec();
+        let options = ComparisonOptions {
+            ignore_formatting: true,
+            ..Default::default()
+        };
+        assert!(
+            original
+                .compare_with_options(&edited, "F392-cli", "2026-11-27T00:00:00Z", &options)?
+                .is_empty()
+        );
+        assert_eq!(original.to_bytes()?, before);
+        assert!(original.story_revisions()?.is_empty());
+        assert_eq!(original.body_children().len(), held.len());
+        assert!(
+            original
+                .body_children()
+                .iter()
+                .zip(&held)
+                .all(|(now, old)| Arc::ptr_eq(now, old))
+        );
+        Ok(())
+    }
+    #[test]
+    fn f392_late_move_guard_observes_actual_work_and_storage() -> crate::Result<()> {
+        use super::*;
+        use crate::revision::{F392GuardWork, F404_MOVE_WORK};
+        let finish = || {
+            let observed = F404_MOVE_WORK.with(|slot| {
+                let slot = slot.borrow();
+                let work = slot.as_ref().expect("actual existing observation window");
+                assert_eq!(work.f392_phase, 0, "every phase restored after old Result");
+                work.f392
+            });
+            let _ = crate::revision::f406_take_pair_work().expect("close the existing window");
+            assert!(
+                !observed.invalid,
+                "checked work observation must be complete"
+            );
+            observed
+        };
+        let observe =
+            |candidate: &Document, original: &Document, edited: &Document, ids: &HashSet<i32>| {
+                crate::revision::f406_begin_pair_work();
+                let result = refuse_new_moves_of_common_footnote_references(
+                    candidate, original, edited, ids,
+                );
+                let work = finish();
+                (result, work)
+            };
+        let original = fx392_public_input("moved-sentence", false)?;
+        let edited = fx392_public_input("moved-sentence", false)?;
+        let note = FootnotePart::of(&original)?.expect("fixed admitted normal owner2");
+        assert_eq!(note.normal().keys().copied().collect::<Vec<_>>(), [2]);
+        let note_bytes = note.xml.len();
+        let new_ids = HashSet::from([7]);
+        let body = |count: usize, nested: bool, moving: bool, padding: usize| {
+            let references = r#"<w:r><w:footnoteReference w:id="2"/></w:r>"#.repeat(count);
+            let references = if nested {
+                format!(r#"<w:ins w:id="8" w:author="F392-work">{references}</w:ins>"#)
+            } else {
+                references
+            };
+            let references = if moving {
+                format!(r#"<w:moveTo w:id="7" w:author="F392-work">{references}</w:moveTo>"#)
+            } else {
+                references
+            };
+            format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:unused="urn:F392:{}"><w:body><w:p>{references}</w:p></w:body></w:document>"#,
+                "x".repeat(padding)
+            )
+        };
+        let candidate = |xml: &str| -> crate::Result<Document> {
+            let mut document = fx392_public_input("moved-sentence", false)?;
+            document
+                .package
+                .set_part(&document.doc_part_name, xml.as_bytes().to_vec());
+            // Actual XmlTree/admission below owns this synthetic physical source.
+            Ok(document)
+        };
+        let raw = body(1, false, true, 0);
+        let candidate_one = candidate(&raw)?;
+        let before = f406_atomic_snapshot(&candidate_one);
+        let (result, empty) = observe(&candidate_one, &original, &edited, &HashSet::new());
+        result?;
+        assert_eq!(empty.guard_calls, 1);
+        assert_eq!(empty.guard_ok, 1);
+        assert_eq!(empty.lookups, [0; 4]);
+        assert_eq!(empty.parse_attempts, [0; 4]);
+        assert_eq!(empty.copied_xml_bytes, [0; 4]);
+        assert_eq!(empty.part_entries, [0; 4]);
+        for (label, kind, normal) in [
+            ("omitted", None, true),
+            ("explicit", Some("normal"), true),
+            ("empty", Some(""), false),
+            ("unknown", Some("mystery"), false),
+            ("special", Some("separator"), false),
+        ] {
+            let mut typed = fx392_public_input("moved-sentence", false)?;
+            let xml = match kind {
+                None => note.xml.clone(),
+                Some(kind) => note.xml.replacen(
+                    r#"<w:footnote w:id="2""#,
+                    &format!(r#"<w:footnote w:type="{kind}" w:id="2""#),
+                    1,
+                ),
+            };
+            typed.package.set_part(&note.name, xml.as_bytes().to_vec());
+            let (result, work) = observe(&candidate_one, &typed, &edited, &new_ids);
+            if normal {
+                assert!(
+                    matches!(result,Err(Error::Other(ref cause)) if cause=="comparison cannot safely move an existing footnote reference"),
+                    "{label}"
+                );
+            } else {
+                result?;
+                assert_eq!(
+                    work.part_entries, [0; 4],
+                    "{label}: no candidate scan without a common normal owner"
+                );
+            }
+            assert_eq!(
+                work.normal_entries,
+                [usize::from(normal), 1, 0, 0],
+                "{label}: independently fixed normal set"
+            );
+            assert_eq!(work.copied_xml_bytes[0], xml.len());
+        }
+        let absent = Document::new();
+        let (result, missing_original) = observe(&candidate_one, &absent, &edited, &new_ids);
+        result?;
+        assert_eq!(missing_original.lookups, [1, 0, 0, 0]);
+        assert_eq!(missing_original.parse_attempts, [0; 4]);
+        let (result, missing_edited) = observe(&candidate_one, &original, &absent, &new_ids);
+        result?;
+        assert_eq!(missing_edited.lookups, [1, 1, 0, 0]);
+        assert_eq!(missing_edited.copied_xmls, [1, 0, 0, 0]);
+        assert_eq!(missing_edited.parse_ok, [1, 0, 0, 0]);
+        assert_eq!(missing_edited.copied_xml_bytes, [note_bytes, 0, 0, 0]);
+        assert_eq!(missing_edited.normal_calls, [0; 4]);
+        assert_eq!(missing_edited.part_entries, [0; 4]);
+        let mut disjoint = fx392_public_input("moved-sentence", false)?;
+        assert_eq!(note.xml.matches(r#"w:id="2""#).count(), 1);
+        disjoint.package.set_part(
+            &note.name,
+            note.xml
+                .replacen(r#"w:id="2""#, r#"w:id="3""#, 1)
+                .into_bytes(),
+        );
+        let (result, no_common) = observe(&candidate_one, &original, &disjoint, &new_ids);
+        result?;
+        assert_eq!(no_common.copied_xmls, [1, 1, 0, 0]);
+        assert_eq!(no_common.parse_ok, [1, 1, 0, 0]);
+        assert_eq!(no_common.normal_calls, [1, 1, 0, 0]);
+        assert_eq!(no_common.normal_entries, [1, 1, 0, 0]);
+        assert_eq!(no_common.common_probes[3], 1);
+        assert_eq!(no_common.common_len[3], 0);
+        assert_eq!(no_common.part_entries, [0; 4]);
+        assert_eq!(no_common.extra_ancestor_visits, [0; 4]);
+        for (nested, moving, expected_ancestors) in
+            [(false, false, 3), (false, true, 4), (true, true, 5)]
+        {
+            let xml = body(1, nested, moving, 0);
+            let document = candidate(&xml)?;
+            let (result, work) = observe(&document, &original, &edited, &new_ids);
+            if moving {
+                assert!(
+                    matches!(result,Err(Error::Other(ref cause)) if cause=="comparison cannot safely move an existing footnote reference")
+                );
+                assert_eq!(work.guard_errors, 1);
+            } else {
+                result?;
+                assert_eq!(work.guard_ok, 1);
+            }
+            assert_eq!(work.extra_ancestor_visits[2], expected_ancestors);
+            assert_eq!(work.moved_insert_attempts[2], usize::from(moving));
+            assert_eq!(work.moved_len[2], usize::from(moving));
+            assert_eq!(work.copied_xml_bytes, [note_bytes, note_bytes, 0, 0]);
+            assert_eq!(work.parse_attempts, [1, 1, 1, 0]);
+            assert_eq!(work.parse_ok, [1, 1, 1, 0]);
+            assert_eq!(work.normal_entries, [1, 1, 0, 0]);
+            assert_eq!(work.common_len[3], 1);
+            assert_eq!(work.sites_len[2], 1);
+            assert_eq!(work.tree_input_bytes[2], xml.len());
+        }
+        for count in [1usize, 2, 4] {
+            let xml = body(count, true, true, 0);
+            let document = candidate(&xml)?;
+            let (result, work) = observe(&document, &original, &edited, &new_ids);
+            assert!(
+                matches!(result,Err(Error::Other(ref cause)) if cause=="comparison cannot safely move an existing footnote reference")
+            );
+            assert_eq!(
+                work.extra_ancestor_visits[2],
+                5 * count,
+                "ins,moveTo,p,body,document per actual reference"
+            );
+            assert_eq!(
+                work.old_ancestor_visits[2],
+                3 * count,
+                "old nearest-paragraph walk remains ins,moveTo,p"
+            );
+            assert_eq!(
+                work.word_attribute_ancestors[2],
+                7 * count,
+                "reference,r plus five actual ancestors"
+            );
+            assert_eq!(work.new_id_probes[2], count);
+            assert_eq!(work.moved_insert_attempts[2], count);
+            assert_eq!(work.moved_len[2], 1);
+            assert_eq!(work.tree_nodes[2], 5 + 2 * count);
+            assert_eq!(work.inventory_nodes[2], 5 + 2 * count);
+            assert_eq!(
+                work.tree_read_attempts[2],
+                11 + 3 * count,
+                "literal Start/End/Empty plus EOF sequence"
+            );
+            assert_eq!(work.tree_events[2], 11 + 3 * count);
+            assert_eq!(work.tree_advanced_bytes[2], xml.len());
+            assert_eq!(work.tree_stack_depth[2], 6);
+            assert_eq!(work.admission_calls[2], 1);
+            assert_eq!(work.admission_fold[2], 5 + 2 * count);
+            assert_eq!(work.sites_len[2], count);
+            assert!(work.sites_capacity[2] >= count);
+            assert!(work.tree_elements_capacity[2] >= 5 + 2 * count);
+            assert!(work.tree_children_reserved[2] >= work.tree_child_edges[2]);
+            assert!(work.tree_owned_capacity[2] >= work.tree_owned_bytes[2]);
+            assert!(work.owner_binding_capacity[0] >= work.owner_binding_bytes[0]);
+            assert!(work.copied_xml_capacity[0] >= note_bytes);
+        }
+        // None preserves its old sites and contributes no NEW F392 observation.
+        crate::revision::f406_begin_pair_work();
+        let old_sites = footnote_reference_sites(&candidate_one, None)?;
+        let none = finish();
+        assert_eq!(none, F392GuardWork::default());
+        #[cfg(debug_assertions)]
+        assert!(Document::begin_native_work_observation());
+        crate::revision::f406_begin_pair_work();
+        let mut moved = HashSet::new();
+        let actual_sites = footnote_reference_sites(&candidate_one, Some((&new_ids, &mut moved)))?;
+        let some = finish();
+        #[cfg(debug_assertions)]
+        {
+            let (rows, _, invalid) = Document::end_native_work_observation()
+                .expect("actual reused admission observation");
+            assert!(!invalid);
+            assert_eq!(
+                rows[2],
+                [1, 1, 0, 0],
+                "one preexisting admission scan, not an extra F392 parse"
+            );
+        }
+        assert_eq!(old_sites.len(), actual_sites.len());
+        for (old, actual) in old_sites.iter().zip(&actual_sites) {
+            assert_eq!(
+                (
+                    &old.part,
+                    old.id,
+                    &old.run,
+                    &old.element,
+                    &old.paragraph,
+                    &old.revision
+                ),
+                (
+                    &actual.part,
+                    actual.id,
+                    &actual.run,
+                    &actual.element,
+                    &actual.paragraph,
+                    &actual.revision
+                )
+            );
+        }
+        assert_eq!(some.parse_attempts, [0, 0, 1, 0]);
+        assert_eq!(some.discovery_kind_mappings[2], 1);
+        assert_eq!(some.discovery_excluded_parts[2], 1);
+        assert_eq!(some.discovery_stories_len[2], 1);
+        assert!(some.discovery_name_capacity[2] > 0);
+        assert!(some.discovery_relationship_visits[2] >= 1);
+        assert_eq!(some.extra_ancestor_visits[2], 4);
+        assert_eq!(moved, HashSet::from([2]));
+        // Namespace payload grows, logical normal-map and event counts stay fixed.
+        let mut previous = None;
+        for padding in [0usize, 8, 256] {
+            let mut padded = fx392_public_input("moved-sentence", false)?;
+            let namespace = format!("xmlns:padding=\"urn:F392:{}\" ", "x".repeat(padding));
+            let xml = note
+                .xml
+                .replacen("<w:footnotes ", &format!("<w:footnotes {namespace}"), 1);
+            assert!(xml.len() > note.xml.len());
+            padded.package.set_part(&note.name, xml.as_bytes().to_vec());
+            let (result, work) = observe(&candidate_one, &padded, &edited, &new_ids);
+            assert!(
+                matches!(result,Err(Error::Other(ref cause)) if cause=="comparison cannot safely move an existing footnote reference")
+            );
+            assert_eq!(work.copied_xml_bytes[0], xml.len());
+            assert_eq!(work.normal_entries, [1, 1, 0, 0]);
+            if let Some((old_bytes, old_bindings, old_events)) = previous {
+                assert!(work.copied_xml_bytes[0] > old_bytes);
+                assert!(work.owner_binding_bytes[0] > old_bindings);
+                assert_eq!(work.tree_events[0], old_events);
+            }
+            previous = Some((
+                work.copied_xml_bytes[0],
+                work.owner_binding_bytes[0],
+                work.tree_events[0],
+            ));
+            assert!(work.binding_vec_capacity[0] > 0);
+            assert!(work.namespace_clone_entries[0] > 0);
+            assert!(work.scope_read_attempts[0] > 0 && work.scope_advanced_bytes[0] > 0);
+            assert!(work.scope_live_string_capacity[0] >= work.scope_live_entries[0]);
+        }
+        // Actual old malformed-note causes precede candidate move refusal.
+        for malformed in [
+            note.xml.replacen("</w:footnotes>", "</w:broken>", 1),
+            note.xml.replacen(
+                "</w:footnotes>",
+                r#"<w:footnote w:id="2"><w:p/></w:footnote></w:footnotes>"#,
+                1,
+            ),
+        ] {
+            let mut bad = fx392_public_input("moved-sentence", false)?;
+            bad.package
+                .set_part(&note.name, malformed.as_bytes().to_vec());
+            let expected = FootnotePart::of(&bad)
+                .err()
+                .expect("actual preexisting note reader failure");
+            let (result, work) = observe(&candidate_one, &bad, &edited, &new_ids);
+            let actual = result.expect_err("owning note failure remains first");
+            assert_eq!(
+                std::mem::discriminant(&actual),
+                std::mem::discriminant(&expected)
+            );
+            assert_eq!(actual.to_string(), expected.to_string());
+            assert_eq!(work.guard_errors, 1);
+            assert_eq!(work.copied_xml_bytes[0], malformed.len());
+            assert_eq!(work.parse_attempts, [1, 0, 0, 0]);
+            assert_eq!(work.lookups, [1, 0, 0, 0]);
+            assert_eq!(work.normal_calls, [0; 4]);
+            assert_eq!(work.part_entries, [0; 4]);
+        }
+        // More normal definitions change logical map entries without inventing a capacity.
+        let mut more = fx392_public_input("moved-sentence", false)?;
+        let more_xml = note.xml.replacen("</w:footnotes>",r#"<w:footnote w:id="3"><w:p><w:r><w:t>third</w:t></w:r></w:p></w:footnote></w:footnotes>"#,1);
+        more.package.set_part(&note.name, more_xml.into_bytes());
+        let (result, more_work) = observe(&candidate_one, &more, &more, &new_ids);
+        assert!(
+            matches!(result,Err(Error::Other(ref cause)) if cause=="comparison cannot safely move an existing footnote reference")
+        );
+        assert_eq!(more_work.normal_entries, [2, 2, 0, 0]);
+        assert_eq!(more_work.common_len[3], 2);
+        assert_eq!(more_work.moved_len[2], 1);
+        // The second-note failure reaches its own real copy/tree, but no normal maps.
+        let mut bad_edited = fx392_public_input("moved-sentence", false)?;
+        let malformed = note.xml.replacen("</w:footnotes>", "</w:broken>", 1);
+        bad_edited
+            .package
+            .set_part(&note.name, malformed.as_bytes().to_vec());
+        let old_error = FootnotePart::of(&bad_edited)
+            .err()
+            .expect("old edited-note parser cause");
+        let (result, edited_error) = observe(&candidate_one, &original, &bad_edited, &new_ids);
+        assert_eq!(
+            result.expect_err("edited error stays first").to_string(),
+            old_error.to_string()
+        );
+        assert_eq!(
+            edited_error.copied_xml_bytes,
+            [note_bytes, malformed.len(), 0, 0]
+        );
+        assert_eq!(edited_error.parse_attempts, [1, 1, 0, 0]);
+        assert_eq!(edited_error.parse_ok, [1, 0, 0, 0]);
+        assert_eq!(edited_error.normal_calls, [0; 4]);
+        assert_eq!(edited_error.part_entries, [0; 4]);
+        // Root declaration decode and reached owner-type decode remain their old errors.
+        let bad_namespace = note.xml.replacen(
+            &format!(r#"xmlns:w="{W_NS}""#),
+            r#"xmlns:w="&badNamespace;""#,
+            1,
+        );
+        let bad_type = note.xml.replacen(
+            r#"<w:footnote w:id="2""#,
+            r#"<w:footnote w:type="&badType;" w:id="2""#,
+            1,
+        );
+        for (label, malformed, expected_parses) in [
+            ("namespace", bad_namespace, 0usize),
+            ("owner-type", bad_type, 1),
+        ] {
+            assert_ne!(
+                malformed, note.xml,
+                "authored {label} decode competitor exists"
+            );
+            let mut bad = fx392_public_input("moved-sentence", false)?;
+            bad.package
+                .set_part(&note.name, malformed.as_bytes().to_vec());
+            let old_error = FootnotePart::of(&bad)
+                .err()
+                .expect("reached preexisting decode cause");
+            let (result, work) = observe(&candidate_one, &bad, &edited, &new_ids);
+            let error = result.expect_err("owning decode Result must precede refusal");
+            assert_eq!(
+                std::mem::discriminant(&error),
+                std::mem::discriminant(&old_error)
+            );
+            assert_eq!(error.to_string(), old_error.to_string());
+            assert_eq!(work.parse_attempts, [expected_parses, 0, 0, 0]);
+            assert_eq!(work.copied_xml_bytes[0], malformed.len());
+            assert_eq!(work.normal_calls, [0; 4]);
+            assert_eq!(work.part_entries, [0; 4]);
+            assert_eq!(work.guard_errors, 1);
+        }
+        let later = raw.replace(
+            "</w:p>",
+            r#"<w:r><w:footnoteReference w:id="bad"/></w:r></w:p>"#,
+        );
+        let late = candidate(&later)?;
+        let (result, work) = observe(&late, &original, &edited, &new_ids);
+        assert!(
+            matches!(result,Err(Error::Other(ref cause)) if cause==&format!("invalid footnote reference identity in {}",late.doc_part_name))
+        );
+        assert_eq!(
+            work.sites_len[2], 1,
+            "first site was actually retained before later old error"
+        );
+        assert_eq!(work.extra_ancestor_visits[2], 4);
+        assert_eq!(work.moved_len[2], 1);
+        assert_eq!(
+            work.final_probes, [0; 4],
+            "complete collector error precedes refusal"
+        );
+        assert_eq!(f406_atomic_snapshot(&candidate_one), before);
+        // Q1580: direct nested element_scope, past the earlier note-root reader.
+        let namespace_input = |last: &str| {
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:q="urn:q" xmlns:w="{W_NS}" xmlns:r="{last}"><w:p/></w:body></w:document>"#
+            )
+        };
+        for (last, success) in [("&badNamespace;", false), ("urn:r", true)] {
+            let xml = namespace_input(last);
+            let baseline = crate::revision::XmlTree::parse(xml.as_bytes());
+            crate::revision::f406_begin_pair_work();
+            let measured = {
+                let _phase = crate::revision::F392WorkScope::enter(1);
+                crate::revision::XmlTree::parse(xml.as_bytes())
+            };
+            let work = finish();
+            let n = W_NS.len();
+            assert_eq!(work.parse_attempts, [1, 0, 0, 0]);
+            assert_eq!(work.parse_ok, [usize::from(success), 0, 0, 0]);
+            if success {
+                assert!(baseline.is_ok() && measured.is_ok());
+                assert_eq!(
+                    work.namespace_new_owned_strings[0], 8,
+                    "four actual prefix/value owners"
+                );
+                assert_eq!(work.metadata_copy_bytes[0], 14 + 2 * n);
+                assert_eq!(work.namespace_declaration_clone_calls[0], 8);
+                assert_eq!(
+                    work.namespace_clone_entries[0], 8,
+                    "new pairs plus actual inherited map entries"
+                );
+                assert_eq!(work.namespace_clone_bytes[0], 28 + 4 * n);
+                assert_eq!(work.namespace_working_declaration_entries[0], 3);
+                assert_eq!(work.namespace_working_map_entries[0], 3);
+            } else {
+                let old = baseline.err().expect("same existing nested decode failure");
+                let actual = measured
+                    .err()
+                    .expect("observation cannot replace that Result");
+                assert_eq!(
+                    std::mem::discriminant(&actual),
+                    std::mem::discriminant(&old)
+                );
+                assert_eq!(actual.to_string(), old.to_string());
+                assert_eq!(
+                    work.tree_nodes[0], 1,
+                    "body fails before its old push_element"
+                );
+                assert_eq!(
+                    work.namespace_new_owned_strings[0], 7,
+                    "failing r prefix exists, its value does not"
+                );
+                assert_eq!(work.metadata_copy_bytes[0], 9 + 2 * n);
+                assert_eq!(
+                    work.namespace_declaration_clone_calls[0], 6,
+                    "includes overwritten w key clone"
+                );
+                assert_eq!(work.namespace_clone_entries[0], 4);
+                assert_eq!(work.namespace_clone_bytes[0], 9 + 3 * n);
+                assert_eq!(work.namespace_working_declaration_entries[0], 2);
+                assert_eq!(work.namespace_working_map_entries[0], 2);
+                assert!(
+                    work.namespace_working_declaration_strings[0] >= 7 + n,
+                    "earlier q/w originals survive until old decode Err"
+                );
+                assert!(work.namespace_working_map_strings[0] >= 7 + n);
+            }
+            assert!(work.namespace_owned_capacity[0] >= work.metadata_copy_bytes[0]);
+            assert!(
+                work.namespace_declaration_clone_capacity[0]
+                    >= if success { 14 + 2 * n } else { 8 + 2 * n }
+            );
+        }
+        // Q1587: first root failure owns its name before value decoding.
+        let root_bad = r#"<w:footnotes xmlns:w="&badNamespace;"/>"#;
+        let old_root = root_namespace_bindings(root_bad, "footnotes", &[])
+            .expect_err("existing root namespace decode error");
+        crate::revision::f406_begin_pair_work();
+        let measured_root = {
+            let _phase = crate::revision::F392WorkScope::enter(1);
+            root_namespace_bindings(root_bad, "footnotes", &[])
+        };
+        let root_work = finish();
+        assert_eq!(
+            measured_root
+                .expect_err("same root decode error")
+                .to_string(),
+            old_root.to_string()
+        );
+        assert_eq!(root_work.binding_owned_bytes[0], b"xmlns:w".len());
+        assert!(root_work.binding_owned_capacity[0] >= b"xmlns:w".len());
+        assert_eq!(root_work.binding_vec_capacity[0], 0);
+        // A later oversized event must retain demand even when its decode fails.
+        for late in [false, true] {
+            let padding = "x".repeat(if late { 16384 } else { 0 });
+            let xml = if late {
+                format!(
+                    r#"<w:document xmlns:w="{W_NS}"><w:body padding="{padding}" xmlns:q="&badNamespace;"/></w:document>"#
+                )
+            } else {
+                r#"<w:document xmlns:w="&badNamespace;"/>"#.to_owned()
+            };
+            let old = crate::revision::XmlTree::parse(xml.as_bytes())
+                .err()
+                .expect("old event namespace failure");
+            crate::revision::f406_begin_pair_work();
+            let inactive = crate::revision::XmlTree::parse(xml.as_bytes());
+            let inactive_work = finish();
+            assert_eq!(
+                inactive
+                    .err()
+                    .expect("inactive error unchanged")
+                    .to_string(),
+                old.to_string()
+            );
+            assert_eq!(inactive_work, F392GuardWork::default());
+            crate::revision::f406_begin_pair_work();
+            let measured = {
+                let _phase = crate::revision::F392WorkScope::enter(1);
+                crate::revision::XmlTree::parse(xml.as_bytes())
+            };
+            let event_work = finish();
+            assert_eq!(
+                measured.err().expect("active error unchanged").to_string(),
+                old.to_string()
+            );
+            assert_eq!(event_work.parse_ok, [0; 4]);
+            assert_eq!(event_work.tree_nodes[0], usize::from(late));
+            assert!(
+                event_work.tree_buffer_capacity[0]
+                    >= if late {
+                        padding.len()
+                    } else {
+                        b"w:document xmlns:w=\"&badNamespace;\"".len()
+                    }
+            );
+            assert!(event_work.namespace_owned_capacity[0] >= 1);
+        }
+        crate::revision::f406_begin_pair_work();
+        assert_eq!(
+            root_namespace_bindings(root_bad, "footnotes", &[])
+                .expect_err("inactive root cause")
+                .to_string(),
+            old_root.to_string()
+        );
+        assert_eq!(finish(), F392GuardWork::default());
+        // Q1581: compare with THIS returned Vec, never a separately collected one.
+        crate::revision::f406_begin_pair_work();
+        let mapped = {
+            let _phase = crate::revision::F392WorkScope::enter(3);
+            revision_story_parts(&candidate_one)?
+        };
+        let actual_output = (mapped.len(), mapped.capacity());
+        let mapped_work = finish();
+        assert_eq!(
+            actual_output.0, 1,
+            "fixed candidate has one discovered footnote part"
+        );
+        assert_eq!(mapped_work.discovery_kind_mappings[2], actual_output.0);
+        assert_eq!(mapped_work.discovery_mapped_len[2], actual_output.0);
+        assert_eq!(mapped_work.discovery_mapped_capacity[2], actual_output.1);
+        assert!(
+            mapped_work.discovery_stories_capacity[2] >= 1,
+            "input owner remains separately measured"
+        );
+        drop(mapped);
+        eprintln!(
+            "F392_WORK_END prefixes=true repeated=1,2,4 depth=3,4,5 storage=true None=true admission_reused=true errors=true"
+        );
+        Ok(())
+    }
+
+    // END F392 remaining approved Native controls.
 }
 
 #[cfg(test)]

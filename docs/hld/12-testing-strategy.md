@@ -19,6 +19,31 @@ remaining revisions and exact saved/reopened graphs. An empty pending getter
 alone proves neither removal nor successful resolution. Keep ordinary text
 insertions within an existing note distinct from insertion of a new note.
 
+Moved-reference producer tests freeze four whole input pairs and independent
+physical destinations. Adding a note before or after an existing note remains
+a required successful comparison. Swapping existing notes and moving a sentence
+with a common footnote owner require their own actual predecessor success and
+exact atomic compatibility refusal. Retain native identities, text-relative
+reference placement, both resolution destinations and real second comparisons
+for successful outputs. A refusal has no new output to reopen or resolve.
+
+Exercise actual new revision membership, common signed normal owners, each move
+direction, admitted outer ancestors, carried moves, insertion-only ancestors,
+repeated references, old first errors and genuine no-op state. Meaningful
+compiled omissions must reach the intended semantic assertion and pass the
+same healthy case after exact source restoration. Installed Python and CLI use
+the same fixed inputs, with retained handles and absent or existing outputs.
+Their focused results do not replace the original note lifecycles, real work
+and storage observations, Word/schema qualification or final integrated gates.
+
+Deterministic guard work controls distinguish actual note XML copies and
+parser/event/attribute ancestry work, logical normal/common/moved entries,
+real vector/string reservations and the reused admission scan. Repeated
+references and depth count every reached ancestor. Hash-map/set capacity units
+and BTreeMap logical entries do not claim exact allocator bytes. Failed
+prefixes retain their reached work. Existing Native admission work is observed
+once, while unknown heap overhead retains its resource gate.
+
 Paired paragraph-move note qualification requires both pristine resolver
 directions after complete public admission and independently fixed destination
 comparands. Assert physical owner identity, every selected revision occurrence,
