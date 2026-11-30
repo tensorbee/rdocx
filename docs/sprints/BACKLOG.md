@@ -8597,3 +8597,13 @@ Independent resource contract review reports one defect: the Q1562 hunk uses is_
 ## Q-S961-INT-1567 and Q-S961-INT-1568, F-X387 capture metadata truth
 
 Independent Source6/capture pass1 finds zero source correction defects and two capture metadata defects. Q1567 replaces the false successful receipt claim that all Source4 tests remain unchanged with the exact Source6 expected-slot correction and unchanged shipping scope. Q1568 removes the unused grant template that still pins an old helper and OLD body scope. Adopt these minimal capture-only corrections, preserve all immutable earlier packets and require a different affected assessment before a fresh separate Root execution grant. All source, compiler, artifact, catalogue and successful body predicates remain unchanged. No GREEN or execution follows from this metadata correction.
+
+
+## Q-S961-INT-1569, F-X374 outer part readers must settle RAW work
+
+Implementation tracing identifies ordinary CT_Footnotes::from_xml at footnotes.rs98 to104 and CT_HdrFtr::from_xml at header_footer.rs247 to252 as actual AdmittedWordSource reader Result owners outside the prior eight-file union. Settling a new bounded RAW resource refusal inside a nested paragraph or run can preempt a later old part-reader error. Adopt extending the source-cited implementation scope to those two existing files solely for successful outer Result settlement, retaining old errors first. No Drop, global state or Field registry workaround qualifies. Inventory all actual outer reader owners and independently assess the bounded contract amendment before source application. No runtime or source result is claimed.
+
+
+## Q-S961-INT-1570, F-X392 direct Python capture must bind Cargo compiler routing
+
+Independent direct-capture pass1 identifies that the driver hashes literal rustc while Cargo can use inherited RUSTC, CARGO_BUILD_RUSTC or wrapper routes. Adopt the already reviewed CLI pattern: resolve the actual RUSTC operand and reject unapproved alternate Cargo compiler or wrapper routes. Preserve all fourteen generic functions and one-phase command, cwd, guard, predecessor and actual child-END behavior. Correct an immutable successor and require a different affected assessment before Root grant. No runtime was attempted and no compiler or installed result is inferred.
