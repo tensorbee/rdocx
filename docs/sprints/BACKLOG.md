@@ -1008,7 +1008,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | pending |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | done |
-| F-X407 | Prevent template publication from orphaning retained comment roots | S96.1 | M | pending |
+| F-X407 | Prevent template publication from orphaning retained comment roots | S96.1 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
