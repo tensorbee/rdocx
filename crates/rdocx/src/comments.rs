@@ -19,6 +19,10 @@ use rdocx_oxml::text::{CT_P, CT_R, RangeAnchor, RunContent};
 use rdocx_oxml::text::{CommentRangeMarker, HyperlinkSpan};
 
 use crate::document::{CommentParagraphValue, visit_body_paragraphs_lazy};
+#[cfg(debug_assertions)]
+use crate::document::{
+    TemplateCommentWork, note_template_comment_work, template_comment_proof_active,
+};
 use crate::{ContentLocation, Document, Error, Result};
 
 pub(crate) struct FragmentCommentImport {
@@ -3268,6 +3272,21 @@ struct CommentPartEntry {
     span: Range<usize>,
 }
 
+#[derive(Default)]
+struct CommentIdentityIndex {
+    ids: Vec<i32>,
+    paragraphs: BTreeMap<String, Vec<i32>>,
+    terminals: BTreeMap<String, Vec<i32>>,
+}
+
+type TemplateCommentMarkerCounts = (BTreeMap<i32, [usize; 3]>, HashSet<String>);
+
+struct TemplateCommentInventory {
+    owner: String,
+    original: BTreeMap<i32, [usize; 3]>,
+    candidate: BTreeMap<i32, [usize; 3]>,
+}
+
 struct CommentOwnership {
     markers: BTreeMap<String, Vec<CommentSourceMarker>>,
     parents: BTreeMap<i32, Option<i32>>,
@@ -3437,7 +3456,7 @@ struct CommentAnchorRead {
 
 impl CommentAnchorRead {
     fn from_prepared(source: &Document, selected: Option<i32>) -> Result<Self> {
-        let ownership = source.comment_owned_graph_at(&source.doc_part_name, None, None)?;
+        let ownership = source.comment_owned_graph_at(&source.doc_part_name, None, None, None)?;
         if let Some(id) = selected
             && !ownership.parents.contains_key(&id)
         {
@@ -3668,88 +3687,118 @@ pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMark
     let mut buffer = Vec::new();
     let mut markers = Vec::new();
     let mut preceding_run: Option<(usize, usize, Vec<u8>)> = None;
-    loop {
-        let start = source_displacement + reader.buffer_position() as usize;
-        match reader
-            .read_event_into(&mut buffer)
-            .map_err(|error| Error::Other(error.to_string()))?
-        {
-            Event::Start(element) | Event::Empty(element) => {
-                let preceding = preceding_run.take();
-                let end = source_displacement + reader.buffer_position() as usize;
-                let (namespace, local) = reader.resolver().resolve_element(element.name());
-                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
-                {
-                    if local.as_ref() == b"r"
-                        && xml.get(end.saturating_sub(2)..end) != Some(b"/>")
-                        && element.attributes().all(|attribute| {
-                            attribute.is_ok_and(|attribute| {
-                                attribute.key.as_ref() == b"xmlns"
-                                    || attribute.key.as_ref().starts_with(b"xmlns:")
-                            })
-                        })
+    let result = (|| {
+        loop {
+            let start = source_displacement + reader.buffer_position() as usize;
+            match reader
+                .read_event_into(&mut buffer)
+                .map_err(|error| Error::Other(error.to_string()))?
+            {
+                Event::Start(element) | Event::Empty(element) => {
+                    let preceding = preceding_run.take();
+                    let end = source_displacement + reader.buffer_position() as usize;
+                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
                     {
-                        preceding_run = Some((start, end, element.name().as_ref().to_vec()));
-                    }
-                    let family = match local.as_ref() {
-                        b"commentRangeStart" => Some(0),
-                        b"commentRangeEnd" => Some(1),
-                        b"commentReference" => Some(2),
-                        _ => None,
-                    };
-                    if let Some(family) = family {
-                        let mut ids = 0;
-                        for attribute in element.attributes() {
-                            let attribute =
-                                attribute.map_err(|error| Error::Other(error.to_string()))?;
-                            let (namespace, local) =
-                                reader.resolver().resolve_attribute(attribute.key);
-                            if local.as_ref() == b"id"
-                                && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
-                            {
-                                ids += 1;
+                        if local.as_ref() == b"r"
+                            && xml.get(end.saturating_sub(2)..end) != Some(b"/>")
+                            && element.attributes().all(|attribute| {
+                                attribute.is_ok_and(|attribute| {
+                                    attribute.key.as_ref() == b"xmlns"
+                                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                                })
+                            })
+                        {
+                            preceding_run = Some((start, end, element.name().as_ref().to_vec()));
+                        }
+                        let family = match local.as_ref() {
+                            b"commentRangeStart" => Some(0),
+                            b"commentRangeEnd" => Some(1),
+                            b"commentReference" => Some(2),
+                            _ => None,
+                        };
+                        if let Some(family) = family {
+                            let mut ids = 0;
+                            for attribute in element.attributes() {
+                                let attribute =
+                                    attribute.map_err(|error| Error::Other(error.to_string()))?;
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                if local.as_ref() == b"id"
+                                    && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
+                                {
+                                    ids += 1;
+                                }
                             }
+                            if ids != 1 {
+                                return Err(Error::Other(
+                                    "comment marker has missing or ambiguous qualified id".into(),
+                                ));
+                            }
+                            let id = word_marker_attribute(&reader, &element, b"id")?
+                                .and_then(|id| id.parse::<i32>().ok())
+                                .ok_or_else(|| {
+                                    Error::Other(
+                                        "comment marker has an invalid qualified id".into(),
+                                    )
+                                })?;
+                            if xml.get(end.saturating_sub(2)..end) != Some(b"/>") {
+                                {
+                                    let mut skipped = Vec::new();
+                                    let outcome = reader
+                                        .read_to_end_into(element.name(), &mut skipped)
+                                        .map_err(|error| Error::Other(error.to_string()));
+                                    #[cfg(debug_assertions)]
+                                    note_template_comment_work(TemplateCommentWork {
+                                        vec_capacity_bytes: skipped.capacity(),
+                                        ..Default::default()
+                                    });
+                                    outcome?;
+                                }
+                            }
+                            let marker_end =
+                                source_displacement + reader.buffer_position() as usize;
+                            let empty_run = preceding.and_then(|(run_start, run_end, name)| {
+                                let mut close = b"</".to_vec();
+                                close.extend(name);
+                                close.push(b'>');
+                                (family == 2
+                                    && run_end == start
+                                    && xml.get(marker_end..marker_end + close.len())
+                                        == Some(close.as_slice()))
+                                .then_some(run_start..marker_end + close.len())
+                            });
+                            markers.push(CommentSourceMarker {
+                                id,
+                                family,
+                                span: start..marker_end,
+                                empty_run,
+                            });
                         }
-                        if ids != 1 {
-                            return Err(Error::Other(
-                                "comment marker has missing or ambiguous qualified id".into(),
-                            ));
-                        }
-                        let id = word_marker_attribute(&reader, &element, b"id")?
-                            .and_then(|id| id.parse::<i32>().ok())
-                            .ok_or_else(|| {
-                                Error::Other("comment marker has an invalid qualified id".into())
-                            })?;
-                        if xml.get(end.saturating_sub(2)..end) != Some(b"/>") {
-                            reader
-                                .read_to_end_into(element.name(), &mut Vec::new())
-                                .map_err(|error| Error::Other(error.to_string()))?;
-                        }
-                        let marker_end = source_displacement + reader.buffer_position() as usize;
-                        let empty_run = preceding.and_then(|(run_start, run_end, name)| {
-                            let mut close = b"</".to_vec();
-                            close.extend(name);
-                            close.push(b'>');
-                            (family == 2
-                                && run_end == start
-                                && xml.get(marker_end..marker_end + close.len())
-                                    == Some(close.as_slice()))
-                            .then_some(run_start..marker_end + close.len())
-                        });
-                        markers.push(CommentSourceMarker {
-                            id,
-                            family,
-                            span: start..marker_end,
-                            empty_run,
-                        });
                     }
                 }
+                Event::Eof => break,
+                _ => {}
             }
-            Event::Eof => break,
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
+        Ok(())
+    })();
+    #[cfg(debug_assertions)]
+    {
+        let capacity = markers
+            .capacity()
+            .checked_mul(std::mem::size_of::<CommentSourceMarker>())
+            .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+        note_template_comment_work(TemplateCommentWork {
+            marker_bytes: source_displacement + reader.buffer_position() as usize,
+            marker_records: markers.len(),
+            vec_capacity_bytes: capacity.unwrap_or(0),
+            invalid: capacity.is_none(),
+            ..Default::default()
+        });
     }
+    result?;
     Ok(markers)
 }
 
@@ -3766,77 +3815,156 @@ fn comment_part_entries(
     let mut depth = 0usize;
     let mut saw_root = false;
     let mut entries = Vec::new();
-    loop {
-        let start = source_displacement + reader.buffer_position() as usize;
-        match reader
-            .read_event_into(&mut buffer)
-            .map_err(|error| Error::Other(error.to_string()))?
-        {
-            Event::Start(element) | Event::Empty(element) => {
-                let end = source_displacement + reader.buffer_position() as usize;
-                let empty = xml.get(end.saturating_sub(2)..end) == Some(b"/>");
-                let (resolved, local) = reader.resolver().resolve_element(element.name());
-                let qualified = matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes());
-                if depth == 0 {
-                    if saw_root || !qualified || local.as_ref() != root {
-                        return Err(Error::Other(
-                            "comment part has no unique qualified root".into(),
-                        ));
-                    }
-                    saw_root = true;
-                } else if depth == 1 && qualified && local.as_ref() == item {
-                    let mut attributes = BTreeMap::new();
-                    for attribute in element.attributes() {
-                        let attribute =
-                            attribute.map_err(|error| Error::Other(error.to_string()))?;
-                        let (resolved, local) = reader.resolver().resolve_attribute(attribute.key);
-                        if matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes())
-                        {
-                            let key = String::from_utf8_lossy(local.as_ref()).into_owned();
-                            let value = attribute
-                                .decoded_and_normalized_value(
-                                    XmlVersion::Implicit1_0,
-                                    reader.decoder(),
-                                )
-                                .map_err(|error| Error::Other(error.to_string()))?
-                                .into_owned();
-                            if attributes.insert(key, value).is_some() {
-                                return Err(Error::Other(
-                                    "comment part has duplicate qualified attributes".into(),
-                                ));
+    let result = (|| {
+        loop {
+            let start = source_displacement + reader.buffer_position() as usize;
+            match reader
+                .read_event_into(&mut buffer)
+                .map_err(|error| Error::Other(error.to_string()))?
+            {
+                Event::Start(element) | Event::Empty(element) => {
+                    let end = source_displacement + reader.buffer_position() as usize;
+                    let empty = xml.get(end.saturating_sub(2)..end) == Some(b"/>");
+                    let (resolved, local) = reader.resolver().resolve_element(element.name());
+                    let qualified = matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes());
+                    if depth == 0 {
+                        if saw_root || !qualified || local.as_ref() != root {
+                            return Err(Error::Other(
+                                "comment part has no unique qualified root".into(),
+                            ));
+                        }
+                        saw_root = true;
+                    } else if depth == 1 && qualified && local.as_ref() == item {
+                        let mut attributes = BTreeMap::new();
+                        for attribute in element.attributes() {
+                            let attribute =
+                                attribute.map_err(|error| Error::Other(error.to_string()))?;
+                            let (resolved, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes())
+                            {
+                                let key = String::from_utf8_lossy(local.as_ref()).into_owned();
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    copied_string_bytes: key.len(),
+                                    vec_capacity_bytes: key.capacity(),
+                                    ..Default::default()
+                                });
+                                let value = attribute
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .map_err(|error| Error::Other(error.to_string()))?
+                                    .into_owned();
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    copied_string_bytes: value.len(),
+                                    vec_capacity_bytes: value.capacity(),
+                                    ..Default::default()
+                                });
+                                let duplicate = attributes.insert(key, value).is_some();
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    map_entries: usize::from(!duplicate),
+                                    ..Default::default()
+                                });
+                                if duplicate {
+                                    return Err(Error::Other(
+                                        "comment part has duplicate qualified attributes".into(),
+                                    ));
+                                }
                             }
                         }
+                        if !empty {
+                            {
+                                let mut skipped = Vec::new();
+                                let outcome = reader
+                                    .read_to_end_into(element.name(), &mut skipped)
+                                    .map_err(|error| Error::Other(error.to_string()));
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    vec_capacity_bytes: skipped.capacity(),
+                                    ..Default::default()
+                                });
+                                outcome?;
+                            }
+                        }
+                        entries.push(CommentPartEntry {
+                            attributes,
+                            span: start..source_displacement + reader.buffer_position() as usize,
+                        });
+                        buffer.clear();
+                        continue;
                     }
                     if !empty {
-                        reader
-                            .read_to_end_into(element.name(), &mut Vec::new())
-                            .map_err(|error| Error::Other(error.to_string()))?;
+                        depth += 1;
                     }
-                    entries.push(CommentPartEntry {
-                        attributes,
-                        span: start..source_displacement + reader.buffer_position() as usize,
-                    });
-                    buffer.clear();
-                    continue;
                 }
-                if !empty {
-                    depth += 1;
+                Event::End(_) => {
+                    depth = depth
+                        .checked_sub(1)
+                        .ok_or_else(|| Error::Other("comment XML is unbalanced".into()))?;
                 }
+                Event::Eof => break,
+                _ => {}
             }
-            Event::End(_) => {
-                depth = depth
-                    .checked_sub(1)
-                    .ok_or_else(|| Error::Other("comment XML is unbalanced".into()))?;
-            }
-            Event::Eof => break,
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
+        if !saw_root || depth != 0 {
+            return Err(Error::Other("comment XML has no complete root".into()));
+        }
+        Ok(())
+    })();
+    #[cfg(debug_assertions)]
+    {
+        let capacity = entries
+            .capacity()
+            .checked_mul(std::mem::size_of::<CommentPartEntry>())
+            .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+        note_template_comment_work(TemplateCommentWork {
+            entry_bytes: source_displacement + reader.buffer_position() as usize,
+            entry_records: entries.len(),
+            definition_records: if namespace == rdocx_oxml::namespace::W_NS {
+                entries.len()
+            } else {
+                0
+            },
+            companion_records: if namespace != rdocx_oxml::namespace::W_NS {
+                entries.len()
+            } else {
+                0
+            },
+            vec_capacity_bytes: capacity.unwrap_or(0),
+            invalid: capacity.is_none(),
+            ..Default::default()
+        });
     }
-    if !saw_root || depth != 0 {
-        return Err(Error::Other("comment XML has no complete root".into()));
-    }
+    result?;
     Ok(entries)
+}
+
+fn template_comment_unproved(category: &str) -> Error {
+    Error::Other(format!(
+        "invalid template: template retained comment ownership cannot be proved ({category})"
+    ))
+}
+
+fn template_comment_graph_error(error: Error) -> Error {
+    // Preserve physical parser/reader failures. Only the existing graph's
+    // logical ownership refusals acquire this transaction's template category.
+    match error {
+        Error::Other(message)
+            if message.starts_with("comment ")
+                && !message.starts_with("comment XML")
+                && !message.starts_with("comment part")
+                && !message.starts_with("comment relationship")
+                && !message.starts_with("comment projection") =>
+        {
+            template_comment_unproved("affected logical graph")
+        }
+        other => other,
+    }
 }
 
 impl Document {
@@ -3927,8 +4055,8 @@ impl Document {
             }
             return Ok(None);
         };
-        self.comment_definition_entries_at(owner)?;
-        self.comment_owned_graph_at(owner, None, None)?;
+        self.comment_definition_entries_at(owner, None)?;
+        self.comment_owned_graph_at(owner, None, None, None)?;
         // Two review graphs cannot claim the same physical part.
         for local in self
             .package
@@ -4118,9 +4246,285 @@ impl Document {
         Ok(markers)
     }
 
+    /// Inventory physical qualified identity claims without validating unrelated
+    /// companion linkage, duplicates or thread topology.
+    fn comment_identity_index_at(&self, owner: &str) -> Result<CommentIdentityIndex> {
+        let Some(part) =
+            self.comment_relationship_part_at(owner, oxml_opc::relationship::rel_types::COMMENTS)?
+        else {
+            return Ok(CommentIdentityIndex::default());
+        };
+        let xml = self.package.get_part(&part).expect("checked part");
+        comment_part_entries(xml, rdocx_oxml::namespace::W_NS, b"comments", b"comment")?;
+        let mut index = CommentIdentityIndex::default();
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut depth = 0usize;
+        let mut current = None;
+        let mut last_paragraph = None;
+        let result = (|| {
+            loop {
+                let event = reader
+                    .read_event_into(&mut buffer)
+                    .map_err(|error| Error::Other(error.to_string()))?;
+                match event {
+                    Event::Start(ref element) | Event::Empty(ref element) => {
+                        let (namespace, local) = reader.resolver().resolve_element(element.name());
+                        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes());
+                        let empty = matches!(event, Event::Empty(_));
+                        if depth == 1 && word && local.as_ref() == b"comment" {
+                            let id = word_marker_attribute(&reader, element, b"id")?
+                                .and_then(|value| value.parse::<i32>().ok())
+                                .ok_or_else(|| {
+                                    Error::Other("comment definition has invalid id".into())
+                                })?;
+                            index.ids.push(id);
+                            current = Some(id);
+                            last_paragraph = None;
+                            if empty {
+                                current = None;
+                            }
+                        }
+                        if let Some(id) = current
+                            && word
+                            && local.as_ref() == b"p"
+                        {
+                            let mut key = None;
+                            for attribute in element.attributes() {
+                                let attribute =
+                                    attribute.map_err(|error| Error::Other(error.to_string()))?;
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == b"http://schemas.microsoft.com/office/word/2010/wordml")
+                                    && local.as_ref() == b"paraId"
+                                {
+                                    if key.is_some() {
+                                        return Err(Error::Other(
+                                            "comment paragraph identity is ambiguous".into(),
+                                        ));
+                                    }
+                                    key = Some(
+                                        attribute
+                                            .decoded_and_normalized_value(
+                                                XmlVersion::Implicit1_0,
+                                                reader.decoder(),
+                                            )
+                                            .map_err(|error| Error::Other(error.to_string()))?
+                                            .to_ascii_uppercase(),
+                                    );
+                                }
+                            }
+                            if let Some(key) = &key {
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    copied_string_bytes: key.len().checked_mul(2).unwrap_or(0),
+                                    invalid: key.len().checked_mul(2).is_none(),
+                                    ..Default::default()
+                                });
+                                index.paragraphs.entry(key.clone()).or_default().push(id);
+                            }
+                            if depth == 2 {
+                                last_paragraph = key;
+                            }
+                        }
+                        if !empty {
+                            depth = depth
+                                .checked_add(1)
+                                .ok_or_else(|| Error::Other("comment XML depth overflow".into()))?;
+                        }
+                    }
+                    Event::End(_) => {
+                        depth = depth
+                            .checked_sub(1)
+                            .ok_or_else(|| Error::Other("comment XML is unbalanced".into()))?;
+                        if depth == 1
+                            && let Some(id) = current.take()
+                            && let Some(key) = last_paragraph.take()
+                        {
+                            index.terminals.entry(key).or_default().push(id);
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        {
+            let capacity = index
+                .paragraphs
+                .values()
+                .chain(index.terminals.values())
+                .try_fold(index.ids.capacity(), |count, rows| {
+                    count.checked_add(rows.capacity())
+                })
+                .and_then(|count| count.checked_mul(std::mem::size_of::<i32>()))
+                .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+            note_template_comment_work(TemplateCommentWork {
+                identity_bytes: crate::document::story_xml_source_displacement(xml)
+                    + reader.buffer_position() as usize,
+                identity_records: index.ids.len(),
+                map_entries: index
+                    .paragraphs
+                    .len()
+                    .checked_add(index.terminals.len())
+                    .unwrap_or(0),
+                vec_capacity_bytes: capacity.unwrap_or(0),
+                invalid: capacity.is_none(),
+                ..Default::default()
+            });
+        }
+        result?;
+        Ok(index)
+    }
+
+    /// Keep the actual declaring root and exact selected raw definitions for
+    /// the existing typed parser. This is a read projection, never publication
+    /// or an origin capability.
+    fn comment_definition_projection(xml: &[u8], selected: &HashSet<i32>) -> Result<Vec<u8>> {
+        let entries =
+            comment_part_entries(xml, rdocx_oxml::namespace::W_NS, b"comments", b"comment")?;
+        let displacement = crate::document::story_xml_source_displacement(xml);
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut depth = 0usize;
+        let mut opening = None;
+        let mut closing = None;
+        loop {
+            let start = displacement + reader.buffer_position() as usize;
+            match reader
+                .read_event_into(&mut buffer)
+                .map_err(|error| Error::Other(error.to_string()))?
+            {
+                Event::Start(_) => {
+                    if depth == 0 {
+                        opening = Some(displacement + reader.buffer_position() as usize);
+                    }
+                    depth += 1;
+                }
+                Event::Empty(_) if depth == 0 => return Ok(xml.to_vec()),
+                Event::End(_) => {
+                    depth = depth
+                        .checked_sub(1)
+                        .ok_or_else(|| Error::Other("comment XML is unbalanced".into()))?;
+                    if depth == 0 {
+                        closing = Some(start);
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        let opening =
+            opening.ok_or_else(|| Error::Other("comment XML has no complete root".into()))?;
+        let closing =
+            closing.ok_or_else(|| Error::Other("comment XML has no complete root".into()))?;
+        let mut length = opening
+            .checked_add(xml.len() - closing)
+            .ok_or_else(|| Error::Other("comment projection size overflow".into()))?;
+        let selected_entries = entries
+            .iter()
+            .filter(|entry| {
+                entry
+                    .attributes
+                    .get("id")
+                    .and_then(|id| id.parse::<i32>().ok())
+                    .is_some_and(|id| selected.contains(&id))
+            })
+            .collect::<Vec<_>>();
+        for entry in &selected_entries {
+            length = length
+                .checked_add(entry.span.len())
+                .ok_or_else(|| Error::Other("comment projection size overflow".into()))?;
+        }
+        let mut projected = Vec::new();
+        projected
+            .try_reserve_exact(length)
+            .map_err(|_| Error::Other("comment projection allocation failed".into()))?;
+        projected.extend_from_slice(&xml[..opening]);
+        for entry in selected_entries {
+            projected.extend_from_slice(&xml[entry.span.clone()]);
+        }
+        projected.extend_from_slice(&xml[closing..]);
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            copied_xml_bytes: projected.len(),
+            vec_capacity_bytes: projected
+                .capacity()
+                .checked_add(buffer.capacity())
+                .unwrap_or(0),
+            invalid: projected
+                .capacity()
+                .checked_add(buffer.capacity())
+                .is_none(),
+            ..Default::default()
+        });
+        Ok(projected)
+    }
+
+    /// One physical edge census for closure discovery. Unrelated logical
+    /// errors are left to their owning selected graph rather than validated here.
+    fn comment_thread_edges_at(
+        &self,
+        owner: &str,
+        identities: &CommentIdentityIndex,
+    ) -> Result<Vec<(i32, i32)>> {
+        let Some(part) = self.comment_relationship_part_at(owner, COMMENTS_EXTENDED_REL_TYPE)?
+        else {
+            return Ok(Vec::new());
+        };
+        let xml = self.package.get_part(&part).expect("checked part");
+        let mut edges = Vec::new();
+        for entry in comment_part_entries(
+            xml,
+            rdocx_oxml::comments_extended::W15_NS,
+            b"commentsEx",
+            b"commentEx",
+        )? {
+            let children = entry
+                .attributes
+                .get("paraId")
+                .and_then(|key| identities.terminals.get(&key.to_ascii_uppercase()));
+            let parents = entry
+                .attributes
+                .get("paraIdParent")
+                .and_then(|key| identities.paragraphs.get(&key.to_ascii_uppercase()));
+            if let (Some(children), Some(parents)) = (children, parents) {
+                for &child in children {
+                    for &parent in parents {
+                        #[cfg(debug_assertions)]
+                        let old_capacity = edges.capacity();
+                        edges.push((child, parent));
+                        #[cfg(debug_assertions)]
+                        {
+                            let bytes =
+                                edges
+                                    .capacity()
+                                    .checked_sub(old_capacity)
+                                    .and_then(|count| {
+                                        count.checked_mul(std::mem::size_of::<(i32, i32)>())
+                                    });
+                            note_template_comment_work(TemplateCommentWork {
+                                parent_edges: 1,
+                                vec_capacity_bytes: bytes.unwrap_or(0),
+                                invalid: bytes.is_none(),
+                                ..Default::default()
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        Ok(edges)
+    }
+
     fn comment_definition_entries_at(
         &self,
         owner: &str,
+        selected: Option<&HashSet<i32>>,
     ) -> Result<Option<(String, Vec<CommentPartEntry>)>> {
         let Some(part) =
             self.comment_relationship_part_at(owner, oxml_opc::relationship::rel_types::COMMENTS)?
@@ -4132,13 +4536,34 @@ impl Document {
             }
             return Ok(None);
         };
-        let entries = comment_part_entries(
+        let mut entries = comment_part_entries(
             self.package.get_part(&part).expect("checked part"),
             rdocx_oxml::namespace::W_NS,
             b"comments",
             b"comment",
         )?;
         let mut ids = HashSet::new();
+        if let Some(selected) = selected {
+            if selected.is_empty() {
+                entries.clear();
+                return Ok(Some((part, entries)));
+            }
+            // Invalid physical IDs cannot be asserted unrelated. Logical duplicate
+            // checks apply only after selecting the actual requested definitions.
+            for entry in &entries {
+                if entry
+                    .attributes
+                    .get("id")
+                    .and_then(|id| id.parse::<i32>().ok())
+                    .is_none()
+                {
+                    return Err(Error::Other("comment definition has invalid id".into()));
+                }
+            }
+            entries.retain(|entry| {
+                selected.contains(&entry.attributes["id"].parse::<i32>().expect("checked id"))
+            });
+        }
         for entry in &entries {
             let id = entry
                 .attributes
@@ -4177,7 +4602,7 @@ impl Document {
         if !needs_publication {
             return Ok(false);
         }
-        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None)?;
+        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None)?;
         let next_ids = next
             .comments
             .iter()
@@ -4264,7 +4689,7 @@ impl Document {
         // Preserve the existing last-paragraph-only law. In particular a
         // present imported commentsIds part is never rewritten. If its old
         // target cannot remain valid, this staged publication refuses here.
-        self.comment_owned_graph_at(&self.doc_part_name, Some(next), Some(&updates))?;
+        self.comment_owned_graph_at(&self.doc_part_name, Some(next), Some(&updates), None)?;
         for (part, xml) in updates {
             self.package.set_part(&part, xml);
         }
@@ -4279,188 +4704,387 @@ impl Document {
         owner: &str,
         parsed: Option<&CT_Comments>,
         companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
+        selected: Option<&HashSet<i32>>,
     ) -> Result<CommentOwnership> {
+        if selected.is_some_and(HashSet::is_empty) {
+            return Ok(CommentOwnership {
+                markers: BTreeMap::new(),
+                parents: BTreeMap::new(),
+                entries: BTreeMap::new(),
+            });
+        }
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            graph_reads: 1,
+            ..Default::default()
+        });
         let mut ownership = CommentOwnership {
-            markers: self.comment_source_inventory_at(owner)?,
+            markers: if selected.is_some() {
+                BTreeMap::new()
+            } else {
+                self.comment_source_inventory_at(owner)?
+            },
             parents: BTreeMap::new(),
             entries: BTreeMap::new(),
         };
-        let source_definitions = self.comment_definition_entries_at(owner)?;
-        let owned;
-        let comments = if let Some(parsed) = parsed {
-            parsed
-        } else {
-            owned = if let Some((part, _)) = &source_definitions {
-                CT_Comments::from_xml(self.package.get_part(part).expect("checked part"))?
+        let result = (|| {
+            let source_definitions = self.comment_definition_entries_at(owner, selected)?;
+            let identities = selected
+                .map(|_| self.comment_identity_index_at(owner))
+                .transpose()?;
+            let owned;
+            let comments = if let Some(parsed) = parsed {
+                parsed
             } else {
-                CT_Comments::new()
+                owned = if let Some((part, _)) = &source_definitions {
+                    let xml = self.package.get_part(part).expect("checked part");
+                    if let Some(selected) = selected {
+                        let projected = Self::comment_definition_projection(xml, selected)?;
+                        CT_Comments::from_xml(&projected)?
+                    } else {
+                        CT_Comments::from_xml(xml)?
+                    }
+                } else {
+                    CT_Comments::new()
+                };
+                &owned
             };
-            &owned
-        };
-        let mut by_para = BTreeMap::new();
-        let mut by_parent_para = BTreeMap::new();
-        let mut definitions = Vec::new();
-        for entry in source_definitions
-            .as_ref()
-            .into_iter()
-            .flat_map(|(_, entries)| entries)
-        {
-            let id = entry
-                .attributes
-                .get("id")
-                .and_then(|id| id.parse::<i32>().ok())
-                .ok_or_else(|| Error::Other("comment definition has invalid id".into()))?;
-            if ownership.parents.insert(id, None).is_some() {
-                return Err(Error::Other(format!(
-                    "comment {id} has duplicate definitions"
-                )));
+            let mut by_para = BTreeMap::new();
+            let mut by_parent_para = BTreeMap::new();
+            let mut definitions = Vec::new();
+            for entry in source_definitions
+                .as_ref()
+                .into_iter()
+                .flat_map(|(_, entries)| entries)
+            {
+                let id = entry
+                    .attributes
+                    .get("id")
+                    .and_then(|id| id.parse::<i32>().ok())
+                    .ok_or_else(|| Error::Other("comment definition has invalid id".into()))?;
+                if ownership.parents.insert(id, None).is_some() {
+                    return Err(Error::Other(format!(
+                        "comment {id} has duplicate definitions"
+                    )));
+                }
+                #[cfg(debug_assertions)]
+                let old_capacity = definitions.capacity();
+                definitions.push((id, entry.span.clone()));
+                #[cfg(debug_assertions)]
+                {
+                    let bytes =
+                        definitions
+                            .capacity()
+                            .checked_sub(old_capacity)
+                            .and_then(|count| {
+                                count.checked_mul(std::mem::size_of::<(i32, Range<usize>)>())
+                            });
+                    note_template_comment_work(TemplateCommentWork {
+                        copied_range_records: 1,
+                        vec_capacity_bytes: bytes.unwrap_or(0),
+                        invalid: bytes.is_none(),
+                        ..Default::default()
+                    });
+                }
             }
-            definitions.push((id, entry.span.clone()));
-        }
-        if comments.comments.len() != definitions.len() {
-            return Err(Error::Other(
-                "comment definitions cannot be qualified without losing opaque ownership".into(),
-            ));
-        }
-        for comment in &comments.comments {
-            for para in para_ids(comment) {
-                if by_parent_para
-                    .insert(para.to_ascii_uppercase(), comment.id)
-                    .is_some()
+            if comments
+                .comments
+                .iter()
+                .filter(|comment| selected.is_none_or(|ids| ids.contains(&comment.id)))
+                .count()
+                != definitions.len()
+            {
+                return Err(Error::Other(
+                    "comment definitions cannot be qualified without losing opaque ownership"
+                        .into(),
+                ));
+            }
+            for comment in comments
+                .comments
+                .iter()
+                .filter(|comment| selected.is_none_or(|ids| ids.contains(&comment.id)))
+            {
+                if let Some(identities) = &identities {
+                    for para in para_ids(comment) {
+                        if parse_para_id(para).is_none() {
+                            return Err(Error::Other(format!(
+                                "comment {} has invalid paragraph identity",
+                                comment.id
+                            )));
+                        }
+                        if identities
+                            .paragraphs
+                            .get(&para.to_ascii_uppercase())
+                            .is_none_or(|owners| owners.as_slice() != [comment.id])
+                        {
+                            return Err(Error::Other(
+                                "comment paragraph identity is ambiguous".into(),
+                            ));
+                        }
+                    }
+                }
+                for para in para_ids(comment) {
+                    if by_parent_para
+                        .insert(para.to_ascii_uppercase(), comment.id)
+                        .is_some()
+                    {
+                        return Err(Error::Other(
+                            "comment paragraph identity is ambiguous".into(),
+                        ));
+                    }
+                }
+                if !ownership.parents.contains_key(&comment.id) {
+                    return Err(Error::Other(
+                        "comment model differs from qualified source definitions".into(),
+                    ));
+                }
+                if let Some(para) = last_para_id(comment)
+                    && by_para
+                        .insert(para.to_ascii_uppercase(), comment.id)
+                        .is_some()
                 {
                     return Err(Error::Other(
-                        "comment paragraph identity is ambiguous".into(),
+                        "comment last-paragraph identity is ambiguous".into(),
                     ));
                 }
             }
-            if !ownership.parents.contains_key(&comment.id) {
-                return Err(Error::Other(
-                    "comment model differs from qualified source definitions".into(),
-                ));
+            if let Some((part, _)) = source_definitions {
+                ownership.entries.insert(part, definitions);
             }
-            if let Some(para) = last_para_id(comment)
-                && by_para
-                    .insert(para.to_ascii_uppercase(), comment.id)
-                    .is_some()
-            {
-                return Err(Error::Other(
-                    "comment last-paragraph identity is ambiguous".into(),
-                ));
-            }
-        }
-        if let Some((part, _)) = source_definitions {
-            ownership.entries.insert(part, definitions);
-        }
-        const IDS_REL: &str =
-            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
-        const EXTENSIBLE_REL: &str =
-            "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
-        const IDS_NS: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
-        const CEX_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
-        let mut by_durable = BTreeMap::new();
-        for (relationship, namespace, root, item, key) in [
-            (
-                COMMENTS_EXTENDED_REL_TYPE,
-                rdocx_oxml::comments_extended::W15_NS,
-                b"commentsEx".as_slice(),
-                b"commentEx".as_slice(),
-                "paraId",
-            ),
-            (
-                IDS_REL,
-                IDS_NS,
-                b"commentsIds".as_slice(),
-                b"commentId".as_slice(),
-                "paraId",
-            ),
-            (
-                EXTENSIBLE_REL,
-                CEX_NS,
-                b"commentsExtensible".as_slice(),
-                b"commentExtensible".as_slice(),
-                "durableId",
-            ),
-        ] {
-            let Some(part) = self.comment_relationship_part_at(owner, relationship)? else {
-                continue;
-            };
-            let xml = companion_overrides
-                .and_then(|parts| parts.get(&part))
-                .map(Vec::as_slice)
-                .unwrap_or_else(|| self.package.get_part(&part).expect("checked part"));
-            let mut mapped = Vec::new();
-            let mut seen = HashSet::new();
-            for entry in comment_part_entries(xml, namespace, root, item)? {
-                let value = entry
-                    .attributes
-                    .get(key)
-                    .ok_or_else(|| Error::Other(format!("comment companion has no {key}")))?
-                    .to_ascii_uppercase();
-                if !seen.insert(value.clone()) {
-                    return Err(Error::Other(format!(
-                        "comment companion {key} {value} is ambiguous"
-                    )));
-                }
-                let id = if key == "paraId" {
-                    by_para.get(&value)
-                } else {
-                    by_durable.get(&value)
-                }
-                .copied()
-                .ok_or_else(|| {
-                    Error::Other(format!(
-                        "comment companion {key} {value} has unprovable linkage"
-                    ))
-                })?;
-                if relationship == COMMENTS_EXTENDED_REL_TYPE
-                    && let Some(parent) = entry.attributes.get("paraIdParent")
-                {
-                    let parent = by_parent_para
-                        .get(&parent.to_ascii_uppercase())
-                        .copied()
-                        .ok_or_else(|| {
-                            Error::Other(format!("comment {id} has unknown parent {parent}"))
-                        })?;
-                    ownership.parents.insert(id, Some(parent));
-                }
-                if relationship == IDS_REL {
-                    let durable = entry
-                        .attributes
-                        .get("durableId")
-                        .ok_or_else(|| {
-                            Error::Other(format!("comment {id} has no durable identity"))
-                        })?
-                        .to_ascii_uppercase();
-                    if durable.len() != 8
-                        || u32::from_str_radix(&durable, 16).is_err()
-                        || by_durable.insert(durable, id).is_some()
+            const IDS_REL: &str =
+                "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
+            const EXTENSIBLE_REL: &str =
+                "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+            const IDS_NS: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
+            const CEX_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
+            let mut by_durable = BTreeMap::new();
+            for (relationship, namespace, root, item, key) in [
+                (
+                    COMMENTS_EXTENDED_REL_TYPE,
+                    rdocx_oxml::comments_extended::W15_NS,
+                    b"commentsEx".as_slice(),
+                    b"commentEx".as_slice(),
+                    "paraId",
+                ),
+                (
+                    IDS_REL,
+                    IDS_NS,
+                    b"commentsIds".as_slice(),
+                    b"commentId".as_slice(),
+                    "paraId",
+                ),
+                (
+                    EXTENSIBLE_REL,
+                    CEX_NS,
+                    b"commentsExtensible".as_slice(),
+                    b"commentExtensible".as_slice(),
+                    "durableId",
+                ),
+            ] {
+                let Some(part) = self.comment_relationship_part_at(owner, relationship)? else {
+                    continue;
+                };
+                let xml = companion_overrides
+                    .and_then(|parts| parts.get(&part))
+                    .map(Vec::as_slice)
+                    .unwrap_or_else(|| self.package.get_part(&part).expect("checked part"));
+                let mut mapped = Vec::new();
+                let mut seen = HashSet::new();
+                let entries = comment_part_entries(xml, namespace, root, item)?;
+                if selected.is_some() {
+                    let selected_keys = if key == "paraId" {
+                        &by_para
+                    } else {
+                        &by_durable
+                    };
+                    let mut physical_keys = HashMap::<String, usize>::new();
+                    for entry in &entries {
+                        let value = entry
+                            .attributes
+                            .get(key)
+                            .ok_or_else(|| Error::Other(format!("comment companion has no {key}")))?
+                            .to_ascii_uppercase();
+                        *physical_keys.entry(value).or_default() += 1;
+                    }
+                    if selected_keys
+                        .keys()
+                        .any(|value| physical_keys.get(value).is_some_and(|count| *count != 1))
                     {
                         return Err(Error::Other(format!(
-                            "comment {id} has invalid or duplicate durable identity"
+                            "comment companion {key} is ambiguous"
                         )));
                     }
+                    if relationship == IDS_REL {
+                        let mut claims = HashMap::<String, Vec<Option<i32>>>::new();
+                        for entry in &entries {
+                            if let Some(durable) = entry.attributes.get("durableId") {
+                                let para = entry
+                                    .attributes
+                                    .get("paraId")
+                                    .map(|value| value.to_ascii_uppercase());
+                                let id = para
+                                    .as_ref()
+                                    .and_then(|para| identities.as_ref()?.terminals.get(para))
+                                    .and_then(|ids| (ids.len() == 1).then_some(ids[0]));
+                                claims
+                                    .entry(durable.to_ascii_uppercase())
+                                    .or_default()
+                                    .push(id);
+                            }
+                        }
+                        for entry in &entries {
+                            let para = entry
+                                .attributes
+                                .get("paraId")
+                                .map(|value| value.to_ascii_uppercase());
+                            if para.as_ref().is_some_and(|para| by_para.contains_key(para))
+                                && let Some(durable) = entry.attributes.get("durableId")
+                                && claims[&durable.to_ascii_uppercase()].len() != 1
+                            {
+                                return Err(Error::Other(
+                                    "comment has invalid or duplicate durable identity".into(),
+                                ));
+                            }
+                        }
+                    }
                 }
-                mapped.push((id, entry.span));
-            }
-            ownership.entries.insert(part, mapped);
-        }
-        for &id in ownership.parents.keys() {
-            let mut seen = HashSet::new();
-            let mut ancestor = Some(id);
-            while let Some(current) = ancestor {
-                if !seen.insert(current) {
-                    return Err(Error::Other(format!(
-                        "comment {id} has cyclic thread ownership"
-                    )));
+                for entry in entries {
+                    let value = entry
+                        .attributes
+                        .get(key)
+                        .ok_or_else(|| Error::Other(format!("comment companion has no {key}")))?
+                        .to_ascii_uppercase();
+                    if selected.is_some()
+                        && if key == "paraId" {
+                            !by_para.contains_key(&value)
+                        } else {
+                            !by_durable.contains_key(&value)
+                        }
+                    {
+                        if key == "paraId"
+                            && identities
+                                .as_ref()
+                                .and_then(|index| index.paragraphs.get(&value))
+                                .is_some_and(|owners| {
+                                    owners.iter().any(|id| {
+                                        selected.is_some_and(|selected| selected.contains(id))
+                                    })
+                                })
+                        {
+                            return Err(Error::Other(format!(
+                                "comment companion paraId {value} has unprovable linkage"
+                            )));
+                        }
+                        continue;
+                    }
+                    if !seen.insert(value.clone()) {
+                        return Err(Error::Other(format!(
+                            "comment companion {key} {value} is ambiguous"
+                        )));
+                    }
+                    let id = if key == "paraId" {
+                        by_para.get(&value)
+                    } else {
+                        by_durable.get(&value)
+                    }
+                    .copied()
+                    .ok_or_else(|| {
+                        Error::Other(format!(
+                            "comment companion {key} {value} has unprovable linkage"
+                        ))
+                    })?;
+                    if relationship == COMMENTS_EXTENDED_REL_TYPE
+                        && let Some(parent) = entry.attributes.get("paraIdParent")
+                    {
+                        if let Some(identities) = &identities
+                            && identities
+                                .paragraphs
+                                .get(&parent.to_ascii_uppercase())
+                                .is_none_or(|owners| owners.len() != 1)
+                        {
+                            return Err(Error::Other(
+                                "comment paragraph identity is ambiguous".into(),
+                            ));
+                        }
+                        let parent = by_parent_para
+                            .get(&parent.to_ascii_uppercase())
+                            .copied()
+                            .ok_or_else(|| {
+                                Error::Other(format!("comment {id} has unknown parent {parent}"))
+                            })?;
+                        ownership.parents.insert(id, Some(parent));
+                    }
+                    if relationship == IDS_REL {
+                        let durable = entry
+                            .attributes
+                            .get("durableId")
+                            .ok_or_else(|| {
+                                Error::Other(format!("comment {id} has no durable identity"))
+                            })?
+                            .to_ascii_uppercase();
+                        if durable.len() != 8
+                            || u32::from_str_radix(&durable, 16).is_err()
+                            || by_durable.insert(durable, id).is_some()
+                        {
+                            return Err(Error::Other(format!(
+                                "comment {id} has invalid or duplicate durable identity"
+                            )));
+                        }
+                    }
+                    #[cfg(debug_assertions)]
+                    let old_capacity = mapped.capacity();
+                    mapped.push((id, entry.span));
+                    #[cfg(debug_assertions)]
+                    {
+                        let bytes = mapped
+                            .capacity()
+                            .checked_sub(old_capacity)
+                            .and_then(|count| {
+                                count.checked_mul(std::mem::size_of::<(i32, Range<usize>)>())
+                            });
+                        note_template_comment_work(TemplateCommentWork {
+                            vec_capacity_bytes: bytes.unwrap_or(0),
+                            invalid: bytes.is_none(),
+                            ..Default::default()
+                        });
+                    }
                 }
-                ancestor = ownership.parents[&current];
+                ownership.entries.insert(part, mapped);
             }
-        }
+            for &id in ownership.parents.keys() {
+                let mut seen = HashSet::new();
+                let mut ancestor = Some(id);
+                while let Some(current) = ancestor {
+                    if !seen.insert(current) {
+                        return Err(Error::Other(format!(
+                            "comment {id} has cyclic thread ownership"
+                        )));
+                    }
+                    ancestor = ownership.parents[&current];
+                }
+            }
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            map_entries: ownership
+                .parents
+                .len()
+                .checked_add(ownership.entries.len())
+                .unwrap_or(0),
+            invalid: ownership
+                .parents
+                .len()
+                .checked_add(ownership.entries.len())
+                .is_none(),
+            ..Default::default()
+        });
+        result?;
         Ok(ownership)
     }
 
     fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {
-        let ownership = self.comment_owned_graph_at(owner, None, None)?;
+        let ownership = self.comment_owned_graph_at(owner, None, None, None)?;
         let counts = CommentOwnership::marker_counts(&ownership.markers);
         if !counts.is_empty()
             && self
@@ -4508,6 +5132,372 @@ impl Document {
         Ok(())
     }
 
+    /// Prove only original defined marker decreases after the old whole
+    /// candidate preparation. This does not mutate or globally validate either
+    /// package, and graph projection is separate from physical marker counts.
+    pub(crate) fn validate_template_comment_publication(&self, before: &Document) -> Result<()> {
+        #[cfg(debug_assertions)]
+        template_comment_proof_active(true);
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            invocations: 1,
+            staging_views: 1,
+            ..Default::default()
+        });
+        let result = (|| {
+            let mut source = before.clone_for_staging();
+            source.flush_to_package(None)?;
+            #[cfg(debug_assertions)]
+            {
+                let original = source
+                    .package
+                    .parts
+                    .values()
+                    .try_fold(0usize, |bytes, part| bytes.checked_add(part.len()));
+                let candidate = self
+                    .package
+                    .parts
+                    .values()
+                    .try_fold(0usize, |bytes, part| bytes.checked_add(part.len()));
+                note_template_comment_work(TemplateCommentWork {
+                    retained_original_bytes: original.unwrap_or(0),
+                    retained_candidate_bytes: candidate.unwrap_or(0),
+                    invalid: original.is_none() || candidate.is_none(),
+                    ..Default::default()
+                });
+            }
+            let old_glossary = source.comment_relationship_part_at(
+                &source.doc_part_name,
+                oxml_opc::relationship::rel_types::GLOSSARY_DOCUMENT,
+            )?;
+            let new_glossary = self.comment_relationship_part_at(
+                &self.doc_part_name,
+                oxml_opc::relationship::rel_types::GLOSSARY_DOCUMENT,
+            )?;
+            if source.doc_part_name != self.doc_part_name {
+                return Err(template_comment_unproved("main owner changed"));
+            }
+            let mut owners = vec![source.doc_part_name.clone()];
+            for owner in old_glossary.iter().chain(new_glossary.iter()) {
+                if !owners.iter().any(|existing| {
+                    crate::document::part_name_identity(existing)
+                        == crate::document::part_name_identity(owner)
+                }) {
+                    owners.push(owner.clone());
+                }
+            }
+            let owner_names = owners.clone();
+            let mut old_physical = HashMap::<String, HashSet<String>>::new();
+            let mut new_physical = HashMap::<String, HashSet<String>>::new();
+            let mut inventories = Vec::new();
+            for owner in owners {
+                let (old_counts, old_marked) =
+                    source.template_comment_marker_counts_at(&owner, old_glossary.as_deref())?;
+                let (new_counts, new_marked) =
+                    self.template_comment_marker_counts_at(&owner, new_glossary.as_deref())?;
+                for part in old_marked {
+                    old_physical.entry(part).or_default().insert(owner.clone());
+                }
+                for part in new_marked {
+                    new_physical.entry(part).or_default().insert(owner.clone());
+                }
+                inventories.push(TemplateCommentInventory {
+                    owner,
+                    original: old_counts,
+                    candidate: new_counts,
+                });
+            }
+            for TemplateCommentInventory {
+                owner,
+                original: old_counts,
+                candidate: new_counts,
+            } in inventories
+            {
+                let ambiguous = old_physical
+                    .values()
+                    .chain(new_physical.values())
+                    .any(|owners| owners.len() > 1 && owners.contains(&owner));
+                let decreased = old_counts
+                    .iter()
+                    .filter_map(|(&id, old)| {
+                        let next = new_counts.get(&id).copied().unwrap_or_default();
+                        old.iter()
+                            .zip(next)
+                            .any(|(old, next)| next < *old)
+                            .then_some(id)
+                    })
+                    .collect::<HashSet<_>>();
+                if decreased.is_empty() {
+                    continue;
+                }
+                let old_ids = source.comment_identity_index_at(&owner)?;
+                let new_ids = self.comment_identity_index_at(&owner)?;
+                let seeds = old_ids
+                    .ids
+                    .iter()
+                    .copied()
+                    .filter(|id| decreased.contains(id))
+                    .collect::<Vec<_>>();
+                // Undefined original markers retain their established old lifecycle.
+                if seeds.is_empty() {
+                    continue;
+                }
+                let owner_alias = old_glossary.as_deref().is_some_and(|local| {
+                    crate::document::part_name_identity(local)
+                        == crate::document::part_name_identity(&source.doc_part_name)
+                }) || new_glossary.as_deref().is_some_and(|local| {
+                    crate::document::part_name_identity(local)
+                        == crate::document::part_name_identity(&self.doc_part_name)
+                });
+                if ambiguous
+                    || owner_alias
+                    || source.template_comment_dependencies_shared(&owner, &owner_names)?
+                    || self.template_comment_dependencies_shared(&owner, &owner_names)?
+                {
+                    return Err(template_comment_unproved("shared marked physical source"));
+                }
+                let mut adjacent = HashMap::<i32, Vec<i32>>::new();
+                for (child, parent) in source
+                    .comment_thread_edges_at(&owner, &old_ids)?
+                    .into_iter()
+                    .chain(self.comment_thread_edges_at(&owner, &new_ids)?)
+                {
+                    adjacent.entry(child).or_default().push(parent);
+                    adjacent.entry(parent).or_default().push(child);
+                }
+                let mut proved = HashSet::new();
+                // Components are first considered in original physical definition
+                // order. A later unrelated logical failure cannot hide an earlier
+                // proved orphan. Reverse adjacency was built once for both sides.
+                for seed in seeds {
+                    if proved.contains(&seed) {
+                        continue;
+                    }
+                    let mut selected = HashSet::from([seed]);
+                    let mut pending = vec![seed];
+                    while let Some(id) = pending.pop() {
+                        #[cfg(debug_assertions)]
+                        note_template_comment_work(TemplateCommentWork {
+                            lookups: 1,
+                            ..Default::default()
+                        });
+                        for &related in adjacent.get(&id).into_iter().flatten() {
+                            if selected.insert(related) {
+                                pending.push(related);
+                            }
+                        }
+                    }
+                    proved.extend(selected.iter().copied());
+                    #[cfg(debug_assertions)]
+                    note_template_comment_work(TemplateCommentWork {
+                        affected_nodes: selected.len(),
+                        set_capacity_entries: selected
+                            .capacity()
+                            .checked_add(proved.capacity())
+                            .unwrap_or(0),
+                        map_entries: adjacent.len(),
+                        vec_capacity_bytes: pending
+                            .capacity()
+                            .checked_mul(std::mem::size_of::<i32>())
+                            .unwrap_or(0),
+                        invalid: pending
+                            .capacity()
+                            .checked_mul(std::mem::size_of::<i32>())
+                            .is_none(),
+                        ..Default::default()
+                    });
+                    #[cfg(debug_assertions)]
+                    {
+                        let capacity = adjacent
+                            .values()
+                            .try_fold(0usize, |count, rows| count.checked_add(rows.capacity()))
+                            .and_then(|count| count.checked_mul(std::mem::size_of::<i32>()));
+                        note_template_comment_work(TemplateCommentWork {
+                            vec_capacity_bytes: capacity.unwrap_or(0),
+                            invalid: capacity.is_none(),
+                            ..Default::default()
+                        });
+                    }
+                    let original = source
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                        .map_err(template_comment_graph_error)?;
+                    let remaining = self
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                        .map_err(template_comment_graph_error)?;
+                    for id in old_ids
+                        .ids
+                        .iter()
+                        .chain(
+                            new_ids
+                                .ids
+                                .iter()
+                                .filter(|id| !original.parents.contains_key(id)),
+                        )
+                        .filter(|id| selected.contains(id))
+                    {
+                        let count = new_counts.get(id).copied().unwrap_or_default();
+                        let Some(parent) = remaining.parents.get(id) else {
+                            if count != [0; 3] {
+                                return Err(template_comment_unproved(
+                                    "retained marker has no definition",
+                                ));
+                            }
+                            continue;
+                        };
+                        if original
+                            .parents
+                            .get(id)
+                            .is_some_and(|old_parent| old_parent != parent)
+                        {
+                            return Err(template_comment_unproved("retained parent changed"));
+                        }
+                        if count.iter().any(|value| *value > 1) || count[0] != count[1] {
+                            return Err(template_comment_unproved(
+                                "duplicate or unmatched markers",
+                            ));
+                        }
+                        if parent.is_none() && count == [0; 3] {
+                            return Err(Error::Other(format!(
+                                "invalid template: template publication would orphan retained comment root {id}"
+                            )));
+                        }
+                    }
+                }
+            }
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        template_comment_proof_active(false);
+        result
+    }
+
+    /// Physical definition/companion ownership cannot be shared between
+    /// review owners, even when those parts contain no markers. Resolve the
+    /// affected owner normally, then compare other owners' raw relationship
+    /// claims without validating their unrelated logical companion payload.
+    fn template_comment_dependencies_shared(&self, owner: &str, owners: &[String]) -> Result<bool> {
+        const RELATIONS: [&str; 4] = [
+            oxml_opc::relationship::rel_types::COMMENTS,
+            COMMENTS_EXTENDED_REL_TYPE,
+            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+            "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+        ];
+        let mut targets = HashSet::new();
+        for relationship in RELATIONS {
+            if let Some(part) = self.comment_relationship_part_at(owner, relationship)? {
+                targets.insert(crate::document::part_name_identity(&part));
+            }
+        }
+        for other in owners.iter().filter(|other| other.as_str() != owner) {
+            for relationship in self
+                .package
+                .get_part_rels(other)
+                .iter()
+                .flat_map(|rels| &rels.items)
+            {
+                if RELATIONS.contains(&relationship.rel_type.as_str())
+                    && crate::document::relationship_is_internal(relationship)
+                    && targets.contains(&crate::document::part_name_identity(
+                        &OpcPackage::resolve_rel_target(other, &relationship.target),
+                    ))
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// The same qualified marker parser as strict inventory, without invoking
+    /// its whole-glossary logical validator before selecting an affected graph.
+    fn template_comment_marker_counts_at(
+        &self,
+        owner: &str,
+        glossary: Option<&str>,
+    ) -> Result<TemplateCommentMarkerCounts> {
+        let main = owner == self.doc_part_name;
+        let mut parts = if main {
+            self.word_story_part_names()
+        } else {
+            vec![owner.to_owned()]
+        };
+        if !main {
+            for relationship in self
+                .package
+                .get_part_rels(owner)
+                .iter()
+                .flat_map(|rels| &rels.items)
+            {
+                if crate::document::relationship_is_internal(relationship)
+                    && matches!(
+                        relationship.rel_type.as_str(),
+                        oxml_opc::relationship::rel_types::HEADER
+                            | oxml_opc::relationship::rel_types::FOOTER
+                            | oxml_opc::relationship::rel_types::COMMENTS
+                            | oxml_opc::relationship::rel_types::FOOTNOTES
+                            | oxml_opc::relationship::rel_types::ENDNOTES
+                    )
+                {
+                    parts.push(OpcPackage::resolve_rel_target(owner, &relationship.target));
+                }
+            }
+        }
+        let mut visited = HashSet::new();
+        let mut marked = HashSet::new();
+        let mut counts = BTreeMap::<i32, [usize; 3]>::new();
+        #[cfg(debug_assertions)]
+        let part_capacity = parts.capacity().checked_mul(std::mem::size_of::<String>());
+        let result: Result<()> = (|| {
+            for part in parts {
+                let identity = crate::document::part_name_identity(&part);
+                if main
+                    && glossary.is_some_and(|local| {
+                        crate::document::part_name_identity(local) == identity
+                            && crate::document::part_name_identity(local)
+                                != crate::document::part_name_identity(owner)
+                    })
+                {
+                    continue;
+                }
+                if !visited.insert(identity.clone()) {
+                    continue;
+                }
+                if let Some(xml) = self.package.get_part(&part) {
+                    #[cfg(debug_assertions)]
+                    note_template_comment_work(TemplateCommentWork {
+                        physical_parts: 1,
+                        ..Default::default()
+                    });
+                    let markers = comment_source_markers(xml)?;
+                    if !markers.is_empty() {
+                        marked.insert(identity);
+                    }
+                    for marker in markers {
+                        let count = &mut counts.entry(marker.id).or_default()[marker.family];
+                        *count = count
+                            .checked_add(1)
+                            .ok_or_else(|| template_comment_unproved("marker count overflow"))?;
+                    }
+                }
+            }
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            vec_capacity_bytes: part_capacity.unwrap_or(0),
+            map_entries: counts.len(),
+            set_capacity_entries: visited
+                .capacity()
+                .checked_add(marked.capacity())
+                .unwrap_or(0),
+            invalid: part_capacity.is_none()
+                || visited.capacity().checked_add(marked.capacity()).is_none(),
+            ..Default::default()
+        });
+        result?;
+        Ok((counts, marked))
+    }
+
     /// Compare one unpublished destructive edit with its frozen source inventory.
     pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {
         let mut owners = vec![before.doc_part_name.clone()];
@@ -4547,7 +5537,7 @@ impl Document {
         // A demonstrably undefined source marker cannot orphan an absent
         // definition. Retain its established editing/comparison lifecycle.
         // Raw qualified entries prove absence even if typed projection omits one.
-        let definitions = source.comment_definition_entries_at(owner)?;
+        let definitions = source.comment_definition_entries_at(owner, None)?;
         let defined_decrease = definitions.as_ref().is_some_and(|(_, entries)| {
             entries.iter().any(|entry| {
                 let id = entry.attributes["id"]
@@ -4697,6 +5687,82 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn f407_parser_attribute_work_retains_failed_prefixes() {
+        use crate::document::{take_staging_work, take_template_comment_work};
+
+        for (case, tail, copied_bytes, map_entries, records, success) in [
+            (
+                "decode-error",
+                r#"<w:comment w:id="1" w:author="&F407missing;"/>"#,
+                12,
+                2,
+                1,
+                false,
+            ),
+            (
+                "attribute-error",
+                r#"<w:comment w:id="1" w:id="2"/>"#,
+                6,
+                2,
+                1,
+                false,
+            ),
+            (
+                "body-error",
+                r#"<w:comment w:id="1" w:author="A"></w:wrong>"#,
+                13,
+                3,
+                1,
+                false,
+            ),
+            (
+                "complete",
+                r#"<w:comment w:id="1" w:author="A"/>"#,
+                13,
+                3,
+                2,
+                true,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:comments xmlns:w="{}"><w:comment w:id="0"/>{tail}</w:comments>"#,
+                rdocx_oxml::namespace::W_NS,
+            );
+            let _ = take_staging_work();
+            let inactive = comment_part_entries(
+                xml.as_bytes(),
+                rdocx_oxml::namespace::W_NS,
+                b"comments",
+                b"comment",
+            )
+            .map(|entries| entries.len())
+            .map_err(|error| error.to_string());
+            assert_eq!(inactive.is_ok(), success, "{case}");
+            assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+
+            template_comment_proof_active(true);
+            let active = comment_part_entries(
+                xml.as_bytes(),
+                rdocx_oxml::namespace::W_NS,
+                b"comments",
+                b"comment",
+            )
+            .map(|entries| entries.len())
+            .map_err(|error| error.to_string());
+            template_comment_proof_active(false);
+            let work = take_template_comment_work();
+            assert_eq!(active, inactive, "{case}");
+            assert_eq!(work.copied_string_bytes, copied_bytes, "{case}");
+            assert_eq!(work.map_entries, map_entries, "{case}");
+            assert_eq!(work.entry_records, records, "{case}");
+            assert!(work.vec_capacity_bytes >= copied_bytes, "{case}");
+            assert!(!work.invalid, "{case}");
+            assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+        }
+    }
 
     // F-X298 stage 2e, review pass 3 D1: the comment anchoring walk detaches
     // only the slot holding the anchored paragraph. The literal guard that
@@ -7780,6 +8846,163 @@ mod tests {
         let mut bytes = std::io::Cursor::new(Vec::new());
         package.write_to(&mut bytes).unwrap();
         Document::from_bytes(bytes.get_ref()).unwrap()
+    }
+
+    #[test]
+    fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {
+        let source = multi_paragraph_threads();
+        let owner = source.doc_part_name.clone();
+        let selected = HashSet::from([0, 1]);
+        let strict = source
+            .comment_owned_graph_at(&owner, None, None, None)
+            .unwrap();
+        assert_eq!(strict.parents.len(), 5);
+        assert!(
+            !strict.markers.is_empty(),
+            "None retains its actual physical inventory"
+        );
+        let projected = source
+            .comment_owned_graph_at(&owner, None, None, Some(&selected))
+            .unwrap();
+        assert!(
+            projected.markers.is_empty(),
+            "Some suppresses only its internal marker inventory"
+        );
+        assert_eq!(projected.parents, BTreeMap::from([(0, None), (1, Some(0))]));
+        assert!(
+            !source
+                .comment_source_inventory_at(&owner)
+                .unwrap()
+                .is_empty(),
+            "logical projection never proves physical absence"
+        );
+
+        let mut unrelated = source.clone_for_staging();
+        let part = unrelated
+            .comment_relationship_part_at(&owner, COMMENTS_EXTENDED_REL_TYPE)
+            .unwrap()
+            .unwrap();
+        let original = std::str::from_utf8(unrelated.package.get_part(&part).unwrap()).unwrap();
+        unrelated.package.set_part(
+            &part,
+            original
+                .replace(
+                    "w15:paraIdParent=\"2A000002\"",
+                    "w15:paraIdParent=\"FFFFFFFF\"",
+                )
+                .into_bytes(),
+        );
+        assert!(
+            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
+        );
+        assert_eq!(
+            unrelated
+                .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                .unwrap()
+                .parents,
+            projected.parents
+        );
+        let empty = unrelated
+            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()))
+            .unwrap();
+        assert!(empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty());
+        assert!(
+            unrelated
+                .comment_definition_entries_at(&owner, Some(&HashSet::new()))
+                .unwrap()
+                .unwrap()
+                .1
+                .is_empty()
+        );
+
+        let comment_part = source
+            .comment_relationship_part_at(&owner, oxml_opc::relationship::rel_types::COMMENTS)
+            .unwrap()
+            .unwrap();
+        for collision in ["1A000001", "1B000001"] {
+            let mut ambiguous = source.clone_for_staging();
+            let original =
+                std::str::from_utf8(ambiguous.package.get_part(&comment_part).unwrap()).unwrap();
+            ambiguous.package.set_part(
+                &comment_part,
+                original.replace("3A000002", collision).into_bytes(),
+            );
+            assert!(
+                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected)), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
+                "selected terminal or nonterminal parent key must be compared with unselected owners"
+            );
+            assert!(
+                ambiguous
+                    .comment_owned_graph_at(&owner, None, None, None)
+                    .is_err()
+            );
+        }
+
+        let mut nonterminal = source.clone_for_staging();
+        let part = nonterminal
+            .comment_relationship_part_at(&owner, COMMENTS_EXTENDED_REL_TYPE)
+            .unwrap()
+            .unwrap();
+        let original = std::str::from_utf8(nonterminal.package.get_part(&part).unwrap()).unwrap();
+        nonterminal.package.set_part(
+            &part,
+            original
+                .replace("w15:paraId=\"1B000002\"", "w15:paraId=\"1B000001\"")
+                .into_bytes(),
+        );
+        assert!(
+            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected)), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
+            "a known selected nonterminal cannot be skipped as an unrelated row"
+        );
+        assert!(
+            nonterminal
+                .comment_owned_graph_at(&owner, None, None, None)
+                .is_err()
+        );
+
+        let mut durable = source.clone_for_staging();
+        let path = "/word/F407-selected-commentsIds.xml";
+        let rows = r#"<m:commentsIds xmlns:m="http://schemas.microsoft.com/office/word/2016/wordml/cid"><m:commentId m:paraId="1A000001" m:durableId="AA000001"/><m:commentId m:paraId="1B000002" m:durableId="AA000002"/><m:commentId m:paraId="2A000002" m:durableId="AA000003"/><m:commentId m:paraId="2B000001" m:durableId="AA000004"/><m:commentId m:paraId="3A000002" m:durableId="aa000001"/></m:commentsIds>"#;
+        durable.package.set_part(path, rows.as_bytes().to_vec());
+        durable.package.get_or_create_part_rels(&owner).add_with_id(
+            "rF407selectedIds",
+            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+            path,
+        );
+        assert!(
+            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected)), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
+        );
+        durable.package.set_part(
+            path,
+            rows.replace("durableId=\"aa000001\"", "durableId=\"AA000005\"")
+                .into_bytes(),
+        );
+        assert_eq!(
+            durable
+                .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                .unwrap()
+                .parents,
+            projected.parents
+        );
+        durable.package.set_part(
+            path,
+            rows.replace("paraId=\"3A000002\"", "paraId=\"FFFFFFFF\"")
+                .replace("durableId=\"aa000001\"", "durableId=\"AA000005\"")
+                .into_bytes(),
+        );
+        assert_eq!(
+            durable
+                .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                .unwrap()
+                .parents,
+            projected.parents,
+            "a distinct unknown unrelated logical row is preserved rather than globally validated"
+        );
+        assert!(
+            durable
+                .comment_owned_graph_at(&owner, None, None, None)
+                .is_err()
+        );
     }
 
     fn comment_extensions(document: &Document) -> Vec<(String, Option<String>, Option<bool>)> {

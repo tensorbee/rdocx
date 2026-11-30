@@ -9414,6 +9414,10 @@ pub(crate) struct DocumentModel {
 impl Clone for DocumentModel {
     fn clone(&self) -> Self {
         let observation = enter_native_work(0);
+        note_template_comment_work(TemplateCommentWork {
+            staging_model_arc_copies: 1 + usize::from(self.opening_clone.is_some()),
+            ..Default::default()
+        });
         let cloned = Self {
             value: Arc::clone(&self.value),
             opening_clone: self.opening_clone.clone(),
@@ -10049,6 +10053,195 @@ pub(crate) struct SavePartReadReceipts {
     custom_properties: Option<(String, Arc<Vec<u8>>, CustomProperties)>,
 }
 
+/// Private template-comment proof observations. Capacities are cumulative
+/// retained buffer observations, map entries are logical entries and set
+/// capacities are usable slots. Bytes are consumed scan prefixes or copied
+/// payload. Owner Arc copies are the actual upper clone calls at observed
+/// sites. Retained bytes sum uncompressed package part payload lengths in each
+/// simultaneous view, so shared payload may appear on both sides. Internal
+/// compressed archives and allocator overhead are not part of those lengths.
+/// These observations are not unique allocation totals or peak RSS.
+#[cfg(debug_assertions)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TemplateCommentWork {
+    pub(crate) invocations: usize,
+    pub(crate) staging_views: usize,
+    pub(crate) staging_model_arc_copies: usize,
+    pub(crate) physical_parts: usize,
+    pub(crate) marker_bytes: usize,
+    pub(crate) marker_records: usize,
+    pub(crate) entry_bytes: usize,
+    pub(crate) entry_records: usize,
+    pub(crate) definition_records: usize,
+    pub(crate) companion_records: usize,
+    pub(crate) identity_bytes: usize,
+    pub(crate) identity_records: usize,
+    pub(crate) lookups: usize,
+    pub(crate) parent_edges: usize,
+    pub(crate) affected_nodes: usize,
+    pub(crate) graph_reads: usize,
+    pub(crate) copied_string_bytes: usize,
+    pub(crate) copied_xml_bytes: usize,
+    pub(crate) copied_range_records: usize,
+    pub(crate) vec_capacity_bytes: usize,
+    pub(crate) map_entries: usize,
+    pub(crate) set_capacity_entries: usize,
+    pub(crate) retained_original_bytes: usize,
+    pub(crate) retained_candidate_bytes: usize,
+    pub(crate) invalid: bool,
+}
+
+#[cfg(debug_assertions)]
+fn add_template_comment_measurement(target: &mut usize, delta: usize, invalid: &mut bool) {
+    if let Some(value) = target.checked_add(delta) {
+        *target = value;
+    } else {
+        *invalid = true;
+    }
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn note_template_comment_work(delta: TemplateCommentWork) {
+    note_staging_work(|owner| {
+        if !owner.template_comment_active {
+            return;
+        }
+        let work = &mut owner.template_comments;
+        add_template_comment_measurement(
+            &mut work.invocations,
+            delta.invocations,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.staging_views,
+            delta.staging_views,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.staging_model_arc_copies,
+            delta.staging_model_arc_copies,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.physical_parts,
+            delta.physical_parts,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.marker_bytes,
+            delta.marker_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.marker_records,
+            delta.marker_records,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.entry_bytes,
+            delta.entry_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.entry_records,
+            delta.entry_records,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.identity_bytes,
+            delta.identity_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.identity_records,
+            delta.identity_records,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(&mut work.lookups, delta.lookups, &mut work.invalid);
+        add_template_comment_measurement(
+            &mut work.parent_edges,
+            delta.parent_edges,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.affected_nodes,
+            delta.affected_nodes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.graph_reads,
+            delta.graph_reads,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.copied_string_bytes,
+            delta.copied_string_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.copied_xml_bytes,
+            delta.copied_xml_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.copied_range_records,
+            delta.copied_range_records,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.vec_capacity_bytes,
+            delta.vec_capacity_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.map_entries,
+            delta.map_entries,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.set_capacity_entries,
+            delta.set_capacity_entries,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.retained_original_bytes,
+            delta.retained_original_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.retained_candidate_bytes,
+            delta.retained_candidate_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.definition_records,
+            delta.definition_records,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.companion_records,
+            delta.companion_records,
+            &mut work.invalid,
+        );
+        work.invalid |= delta.invalid;
+    });
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn template_comment_proof_active(active: bool) {
+    note_staging_work(|work| work.template_comment_active = active);
+}
+
+#[cfg(all(test, debug_assertions))]
+pub(crate) fn take_template_comment_work() -> TemplateCommentWork {
+    STAGING_WORK.with(|cell| {
+        let mut work = cell.get();
+        let observed = std::mem::take(&mut work.template_comments);
+        cell.set(work);
+        observed
+    })
+}
+
 /// Bytes staging touched on this thread. `serialized_children` counts child
 /// writes on the main-part block path, including a whole-writer fallback.
 /// `children_read` counts each one-child read attempt, including a failed
@@ -10058,6 +10251,10 @@ pub(crate) struct SavePartReadReceipts {
 /// separate costs.
 #[derive(Clone, Copy, Default)]
 struct StagingWork {
+    #[cfg(debug_assertions)]
+    template_comments: TemplateCommentWork,
+    #[cfg(debug_assertions)]
+    template_comment_active: bool,
     parsed: usize,
     scanned: usize,
     canonicalized: usize,
@@ -10069,6 +10266,34 @@ struct StagingWork {
 #[cfg(debug_assertions)]
 thread_local! {
     static STAGING_WORK: std::cell::Cell<StagingWork> = const { std::cell::Cell::new(StagingWork {
+        template_comments: TemplateCommentWork {
+            invocations: 0,
+            staging_views: 0,
+            staging_model_arc_copies: 0,
+            physical_parts: 0,
+            marker_bytes: 0,
+            marker_records: 0,
+            entry_bytes: 0,
+            entry_records: 0,
+            definition_records: 0,
+            companion_records: 0,
+            identity_bytes: 0,
+            identity_records: 0,
+            lookups: 0,
+            parent_edges: 0,
+            affected_nodes: 0,
+            graph_reads: 0,
+            copied_string_bytes: 0,
+            copied_xml_bytes: 0,
+            copied_range_records: 0,
+            vec_capacity_bytes: 0,
+            map_entries: 0,
+            set_capacity_entries: 0,
+            retained_original_bytes: 0,
+            retained_candidate_bytes: 0,
+            invalid: false,
+        },
+        template_comment_active: false,
         parsed: 0,
         scanned: 0,
         canonicalized: 0,
@@ -10247,7 +10472,15 @@ fn note_staging_work(count: impl FnOnce(&mut StagingWork)) {
 #[doc(hidden)]
 #[cfg(debug_assertions)]
 pub fn take_staging_work() -> [usize; 6] {
-    let work = STAGING_WORK.with(|cell| cell.replace(StagingWork::default()));
+    let work = STAGING_WORK.with(|cell| {
+        let work = cell.get();
+        cell.set(StagingWork {
+            template_comments: work.template_comments,
+            template_comment_active: work.template_comment_active,
+            ..StagingWork::default()
+        });
+        work
+    });
     [
         work.parsed,
         work.scanned,
@@ -29919,8 +30152,22 @@ impl Document {
             body_namespace_bindings: self.body_namespace_bindings.clone(),
             plain_local_edit_blocked: self.plain_local_edit_blocked,
             local_cell_source: self.local_cell_source.clone(),
-            parsed: self.parsed.clone(),
-            main_body_scans: Arc::clone(&self.main_body_scans),
+            parsed: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.parsed.is_some()),
+                    ..Default::default()
+                });
+                self.parsed.clone()
+            },
+            main_body_scans: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: 1,
+                    ..Default::default()
+                });
+                Arc::clone(&self.main_body_scans)
+            },
             main_part_blocks: self.main_part_blocks.clone(),
             unsavable_body_edit_cache: self
                 .unsavable_body_edit_cache
@@ -29928,9 +30175,23 @@ impl Document {
                 .cloned()
                 .map(OnceLock::from)
                 .unwrap_or_default(),
-            styles: Arc::clone(&self.styles),
+            styles: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: 1,
+                    ..Default::default()
+                });
+                Arc::clone(&self.styles)
+            },
             styles_part_cache: self.styles_part_cache.clone(),
-            numbering: self.numbering.clone(),
+            numbering: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.numbering.is_some()),
+                    ..Default::default()
+                });
+                self.numbering.clone()
+            },
             published_abstract_by_live: self.published_abstract_by_live.clone(),
             published_instance_by_live: self.published_instance_by_live.clone(),
             core_properties: self.core_properties.clone(),
@@ -29943,35 +30204,98 @@ impl Document {
             doc_part_name: self.doc_part_name.clone(),
             styles_part_name: self.styles_part_name.clone(),
             numbering_part_name: self.numbering_part_name.clone(),
-            settings: self.settings.clone(),
+            settings: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.settings.is_some()),
+                    ..Default::default()
+                });
+                self.settings.clone()
+            },
             settings_part_name: self.settings_part_name.clone(),
             settings_owned: self.settings_owned,
-            web_settings: self.web_settings.clone(),
+            web_settings: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.web_settings.is_some()),
+                    ..Default::default()
+                });
+                self.web_settings.clone()
+            },
             web_settings_part_name: self.web_settings_part_name.clone(),
             web_settings_owned: self.web_settings_owned,
-            theme: self.theme.clone(),
+            theme: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.theme.is_some()),
+                    ..Default::default()
+                });
+                self.theme.clone()
+            },
             theme_part_name: self.theme_part_name.clone(),
             theme_dirty: self.theme_dirty,
-            font_table: self.font_table.clone(),
+            font_table: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.font_table.is_some()),
+                    ..Default::default()
+                });
+                self.font_table.clone()
+            },
             font_table_part_name: self.font_table_part_name.clone(),
             font_table_dirty: self.font_table_dirty,
-            identifiers: self.identifiers.clone(),
-            footnotes: self.footnotes.clone(),
+            identifiers: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: 1,
+                    ..Default::default()
+                });
+                self.identifiers.clone()
+            },
+            footnotes: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: 1,
+                    ..Default::default()
+                });
+                self.footnotes.clone()
+            },
             footnotes_part_name: self.footnotes_part_name.clone(),
             footnotes_root_namespace_declarations: self
                 .footnotes_root_namespace_declarations
                 .clone(),
             footnotes_dirty: self.footnotes_dirty,
-            comments: self.comments.clone(),
+            comments: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.comments.is_some()),
+                    ..Default::default()
+                });
+                self.comments.clone()
+            },
             comments_part_name: self.comments_part_name.clone(),
             comments_dirty: self.comments_dirty,
-            comments_extended: self.comments_extended.clone(),
+            comments_extended: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.comments_extended.is_some()),
+                    ..Default::default()
+                });
+                self.comments_extended.clone()
+            },
             comments_extended_part_name: self.comments_extended_part_name.clone(),
             comments_owned: self.comments_owned,
             comments_extended_owned: self.comments_extended_owned,
             embedded_invalidated_signatures: self.embedded_invalidated_signatures.clone(),
             package_signatures_invalidated: self.package_signatures_invalidated,
-            glossary: self.glossary.clone(),
+            glossary: {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    staging_model_arc_copies: usize::from(self.glossary.is_some()),
+                    ..Default::default()
+                });
+                self.glossary.clone()
+            },
             glossary_part_name: self.glossary_part_name.clone(),
             glossary_dirty: self.glossary_dirty,
             layout_cache: Mutex::new(None),
@@ -33402,6 +33726,14 @@ impl Document {
                 != Some(comments);
         }
         self.prepare_staged_package(read_receipts)
+    }
+
+    /// Complete the old template preparation before proving affected retained comments.
+    /// Both callers still own their original operation and commit only this result.
+    pub(crate) fn prepare_template_publication(self, before: &Document) -> Result<Self> {
+        let prepared = self.prepare_and_reopen_staged()?;
+        prepared.validate_template_comment_publication(before)?;
+        Ok(prepared)
     }
 
     pub(crate) fn prepare_and_reopen_staged(mut self) -> Result<Self> {
@@ -61725,6 +62057,956 @@ mod tests {
         "E-OLD-REL-FIRST",
     ];
 
+    // F407 TEST-FIRST BEGIN. All literals precede OLD execution.
+    const F407_ORPHAN: &str =
+        "invalid template: template publication would orphan retained comment root 0";
+
+    fn f407_fixture(kind: &str) -> Document {
+        let mut seed = f378_fixture(false, false);
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let mut main =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        main = main.replace("<w:r><w:t>F378-unselected-tail</w:t></w:r>", "<w:commentRangeStart w:id=\"2\"/><w:r><w:t>F407 independent thread</w:t></w:r><w:commentRangeEnd w:id=\"2\"/><w:r><w:commentReference w:id=\"2\"/></w:r>");
+        let comments =
+            String::from_utf8(package.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
+        package.set_part("/word/comments.xml", comments.replace("</w:comments>", "<w:comment w:id=\"2\" w:author=\"F407 independent\"><w:p w14:paraId=\"00000012\"><w:r><w:t>F407 independent definition</w:t></w:r></w:p></w:comment></w:comments>").into_bytes());
+        let extended = String::from_utf8(
+            package
+                .get_part("/word/commentsExtended.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        package.set_part(
+            "/word/commentsExtended.xml",
+            extended
+                .replace(
+                    "</w15:commentsEx>",
+                    "<w15:commentEx w15:paraId=\"00000012\"/></w15:commentsEx>",
+                )
+                .into_bytes(),
+        );
+        if kind == "loop" {
+            let first_end = main.find("</w:p>").unwrap() + "</w:p>".len();
+            main.insert_str(first_end, "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>");
+            main = main
+                .replacen(
+                    "<w:body>",
+                    "<w:body><w:p><w:r><w:t>{% for row in rows %}</w:t></w:r></w:p>",
+                    1,
+                )
+                .replacen("F378-source</w:t>", "F378-source {{ row.name }}</w:t>", 1);
+        } else if kind == "conditional" {
+            main = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>{{% if enabled %}}</w:t></w:r></w:p><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>F407 conditional range</w:t></w:r><w:commentRangeEnd w:id="0"/></w:p><w:p><w:r><w:t>{{% endif %}}</w:t></w:r></w:p><w:p><w:r><w:commentReference w:id="0"/></w:r><w:r><w:t>F407 surviving {{{{ outside }}}}</w:t></w:r></w:p><w:p><w:commentRangeStart w:id="2"/><w:r><w:t>F407 independent thread</w:t></w:r><w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdSelected"/></w:sectPr></w:body></w:document>"#
+            );
+        } else {
+            assert_eq!(kind, "plain");
+        }
+        package.set_part("/word/document.xml", main.into_bytes());
+        for (part, relation, content_type, ns, root, child, key) in [
+            (
+                "/word/commentsIds.xml",
+                "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
+                "http://schemas.microsoft.com/office/word/2016/wordml/cid",
+                "commentsIds",
+                "commentId",
+                "paraId",
+            ),
+            (
+                "/word/commentsExtensible.xml",
+                "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml",
+                "http://schemas.microsoft.com/office/word/2018/wordml/cex",
+                "commentsExtensible",
+                "commentExtensible",
+                "durableId",
+            ),
+        ] {
+            let mut wire = format!(
+                "<m:{root} xmlns:m=\"{ns}\" xmlns:x=\"urn:F407:opaque\" x:owner=\"retained\">"
+            );
+            for (para, durable) in [
+                ("00000010", "00000010"),
+                ("00000011", "00000020"),
+                ("00000012", "00000030"),
+            ] {
+                let value = if key == "paraId" { para } else { durable };
+                let extra = if key == "paraId" {
+                    format!(" m:durableId=\"{durable}\"")
+                } else {
+                    String::new()
+                };
+                wire.push_str(&format!("<m:{child} m:{key}=\"{value}\"{extra}><x:payload x:literal=\"00000010\"/></m:{child}>"));
+            }
+            wire.push_str(&format!("</m:{root}>"));
+            package.set_part(part, wire.into_bytes());
+            package.content_types.add_override(part, content_type);
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .add_with_id(&format!("rF407{root}"), relation, part);
+        }
+        Document::from_bytes(&f378_package_bytes(&package)).unwrap()
+    }
+
+    fn f407_export(case: &str, bytes: &[u8]) {
+        if let Some(directory) = std::env::var_os("F407_SHARED_INPUT_DIR") {
+            let path = std::path::PathBuf::from(directory).join(format!("{case}.docx"));
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(path)
+                .unwrap();
+            std::io::Write::write_all(&mut file, bytes).unwrap();
+            file.sync_all().unwrap();
+        }
+    }
+
+    fn f407_add_glossary(mut source: Document) -> Document {
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap())).unwrap();
+        package.set_part("/word/glossary/document.xml", format!(r#"<w:glossaryDocument xmlns:w="{W_NS}"><w:docParts><w:docPart><w:docPartPr><w:name w:val="F407 independent"/></w:docPartPr><w:docPartBody><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>F407 glossary owned zero</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>"#).into_bytes());
+        package.content_types.add_override(
+            "/word/glossary/document.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document.glossary+xml",
+        );
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id(
+                "rF407Glossary",
+                rel_types::GLOSSARY_DOCUMENT,
+                "glossary/document.xml",
+            );
+        package.set_part("/word/glossary/comments.xml", format!(r#"<w:comments xmlns:w="{W_NS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:comment w:id="0" w:author="F407 glossary"><w:p w14:paraId="000000A0"><w:r><w:t>F407 glossary definition</w:t></w:r></w:p></w:comment></w:comments>"#).into_bytes());
+        package.content_types.add_override(
+            "/word/glossary/comments.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+        );
+        package
+            .get_or_create_part_rels("/word/glossary/document.xml")
+            .add_with_id("rF407LocalComments", rel_types::COMMENTS, "comments.xml");
+        Document::from_bytes(&f378_package_bytes(&package)).unwrap()
+    }
+
+    fn f407_counts(package: &OpcPackage, part: &str, id: &str) -> [usize; 3] {
+        let xml = package.get_part(part).unwrap();
+        [
+            b"commentRangeStart".as_slice(),
+            b"commentRangeEnd".as_slice(),
+            b"commentReference".as_slice(),
+        ]
+        .map(|name| {
+            f378_attributes(xml, name, b"id", W_NS)
+                .iter()
+                .filter(|value| value.as_str() == id)
+                .count()
+        })
+    }
+
+    fn f407_assert_unchanged(document: &mut Document, held: &mut Document, before: &[u8]) {
+        assert!(Arc::ptr_eq(&document.document.value, &held.document.value));
+        assert!(Arc::ptr_eq(&document.identifiers, &held.identifiers));
+        assert!(Arc::ptr_eq(
+            document.comments.as_ref().unwrap(),
+            held.comments.as_ref().unwrap()
+        ));
+        assert!(Arc::ptr_eq(
+            document.comments_extended.as_ref().unwrap(),
+            held.comments_extended.as_ref().unwrap()
+        ));
+        assert_eq!(document.package.parts, held.package.parts);
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert_eq!(held.to_bytes().unwrap(), before);
+    }
+
+    fn f407_assert_retained_graph(
+        document: &mut Document,
+        root_counts: [usize; 3],
+        original_parts: &BTreeMap<String, Vec<u8>>,
+    ) {
+        document.validate_comment_ownership().unwrap();
+        let saved = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        for bytes in [&saved, &reopened.to_bytes().unwrap()] {
+            let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+            assert_eq!(
+                f407_counts(&package, "/word/document.xml", "0"),
+                root_counts
+            );
+            assert_eq!(f407_counts(&package, "/word/document.xml", "2"), [1, 1, 1]);
+            assert_eq!(f407_counts(&package, "/word/header1.xml", "1"), [1, 1, 1]);
+            let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                package.get_part("/word/comments.xml").unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                comments
+                    .comments
+                    .iter()
+                    .map(|comment| comment.id)
+                    .collect::<Vec<_>>(),
+                [0, 1, 2]
+            );
+            let extended = rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(
+                package.get_part("/word/commentsExtended.xml").unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                extended
+                    .comments
+                    .iter()
+                    .find(|row| row.para_id == "00000011")
+                    .unwrap()
+                    .para_id_parent
+                    .as_deref(),
+                Some("00000010")
+            );
+            for (part, original) in original_parts {
+                assert_eq!(package.get_part(part).unwrap(), original);
+            }
+        }
+    }
+
+    #[test]
+    fn f407_template_retained_comment_graph_transaction() {
+        let mut failed = Vec::new();
+        for (case, copies, method) in [
+            ("legacy-0", 0, 0),
+            ("legacy-1", 1, 0),
+            ("legacy-2", 2, 0),
+            ("grammar1-2", 2, 1),
+            ("formatter-2", 2, 2),
+        ] {
+            println!("F407 BEGIN {case} stage=setup");
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut document = f407_fixture("loop");
+                document.validate_comment_ownership().unwrap();
+                let mut occupied = document
+                    .identifiers
+                    .comment_ids
+                    .iter()
+                    .copied()
+                    .collect::<Vec<_>>();
+                occupied.sort();
+                assert_eq!(
+                    occupied,
+                    [0, 1, 2],
+                    "fixed source allocator precondition before copy3/4 and5/6"
+                );
+                assert_eq!(
+                    f407_counts(&document.package, "/word/document.xml", "0"),
+                    [1, 1, 1]
+                );
+                let before = document.to_bytes().unwrap();
+                f407_export(case, &before);
+                let mut held = document.clone_for_staging();
+                let location = document
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .find(|(_, xml)| {
+                        xml.windows(b"{{ row.name }}".len())
+                            .any(|window| window == b"{{ row.name }}")
+                    })
+                    .unwrap()
+                    .0;
+                let data = serde_json::json!({"rows": (0..copies).map(|index| serde_json::json!({"name":format!("row{index}")})).collect::<Vec<_>>()});
+                let mut callbacks = Vec::new();
+                crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+                println!("F407 CALL {case} stage=public-render");
+                let rendered =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match method {
+                        0 => document.render_template(&data),
+                        1 => document.render_template_versioned(&data, 1),
+                        _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                            callbacks.push((
+                                context.path.to_owned(),
+                                context.occurrence,
+                                context.location.clone(),
+                            ));
+                            Ok(())
+                        }),
+                    }));
+                let observations = crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| slot.borrow_mut().take().unwrap());
+                let rendered = rendered.unwrap();
+                assert_eq!(observations.len(), copies);
+                for (index, observed) in observations.iter().enumerate() {
+                    assert_eq!(
+                        observed.source_comment_owner.as_deref(),
+                        Some("/word/comments.xml")
+                    );
+                    assert_eq!(observed.selected_comment_ids, [0, 1]);
+                    assert_eq!(
+                        observed.comment_ids,
+                        BTreeMap::from([
+                            ("0".into(), (3 + index * 2).to_string()),
+                            ("1".into(), (4 + index * 2).to_string())
+                        ])
+                    );
+                }
+                if method == 2 {
+                    assert_eq!(
+                        callbacks,
+                        (0..copies)
+                            .map(|index| ("row.name".to_owned(), index, location.clone()))
+                            .collect::<Vec<_>>()
+                    );
+                } else {
+                    assert!(callbacks.is_empty());
+                }
+                println!("F407 RESULT {case} stage=final-orphan-refusal actual={rendered:?}");
+                assert!(
+                    matches!(rendered, Err(Error::Other(ref message)) if message == F407_ORPHAN)
+                );
+                f407_assert_unchanged(&mut document, &mut held, &before);
+            }));
+            println!("F407 END {case} pass={}", result.is_ok());
+            if result.is_err() {
+                failed.push(case);
+            }
+        }
+        assert!(
+            failed.is_empty(),
+            "fixed orphan publication contract: {failed:?}"
+        );
+    }
+
+    #[test]
+    fn f407_conditional_retained_reference_is_a_genuine_affected_success() {
+        for enabled in [false, true] {
+            for method in 0..3 {
+                let name = ["legacy", "grammar1", "formatter"][method];
+                let case = format!("conditional-{name}-{enabled}");
+                let mut document = f407_fixture("conditional");
+                document.validate_comment_ownership().unwrap();
+                assert_eq!(
+                    f407_counts(&document.package, "/word/document.xml", "0"),
+                    [1, 1, 1]
+                );
+                let before = document.to_bytes().unwrap();
+                f407_export(&case, &before);
+                let mut held = document.clone_for_staging();
+                let retained = [
+                    "/word/comments.xml",
+                    "/word/commentsExtended.xml",
+                    "/word/commentsIds.xml",
+                    "/word/commentsExtensible.xml",
+                    "/word/header1.xml",
+                    "/word/excluded.xml",
+                ]
+                .into_iter()
+                .map(|name| {
+                    (
+                        name.to_owned(),
+                        document.package.get_part(name).unwrap().to_vec(),
+                    )
+                })
+                .collect();
+                let original_location = document
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .find(|(_, xml)| {
+                        xml.windows(b"{{ outside }}".len())
+                            .any(|window| window == b"{{ outside }}")
+                    })
+                    .unwrap()
+                    .0;
+                let data = serde_json::json!({"enabled":enabled,"outside":"kept"});
+                let mut callbacks = Vec::new();
+                println!("F407 CALL {case} stage=public-conditional");
+                let count = match method {
+                    0 => document.render_template(&data),
+                    1 => document.render_template_versioned(&data, 1),
+                    _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                        callbacks.push((
+                            context.path.to_owned(),
+                            context.occurrence,
+                            context.location.clone(),
+                        ));
+                        Ok(())
+                    }),
+                }
+                .unwrap();
+                assert_eq!(count, 1);
+                if method == 2 {
+                    assert_eq!(callbacks, [("outside".to_owned(), 0, original_location)]);
+                }
+                f407_assert_retained_graph(
+                    &mut document,
+                    if enabled { [1, 1, 1] } else { [0, 0, 1] },
+                    &retained,
+                );
+                assert_eq!(held.to_bytes().unwrap(), before);
+                println!("F407 END {case} pass=true");
+            }
+        }
+    }
+
+    #[test]
+    fn f407_template_source_bytes_final_comment_ownership() {
+        let mut failed = Vec::new();
+        for source in [false, true] {
+            println!("F407 BEGIN private-source-{source} stage=setup");
+            let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut document = f407_fixture("plain");
+                document.validate_comment_ownership().unwrap();
+                let before = document.to_bytes().unwrap();
+                let mut held = document.clone_for_staging();
+                crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+                let rendered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    crate::template::f378_publish_repeated_selected_story_fixture(
+                        &mut document,
+                        source,
+                    )
+                }));
+                let observed = crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| slot.borrow_mut().take().unwrap());
+                let rendered = rendered.unwrap();
+                assert_eq!(observed.len(), 1);
+                assert_eq!(observed[0].selected_comment_ids, [0, 1]);
+                assert_eq!(
+                    observed[0].comment_ids,
+                    BTreeMap::from([("0".into(), "3".into()), ("1".into(), "4".into())])
+                );
+                println!(
+                    "F407 RESULT private-source-{source} stage=final-orphan-refusal actual={rendered:?}"
+                );
+                assert!(
+                    matches!(rendered, Err(Error::Other(ref message)) if message == F407_ORPHAN)
+                );
+                f407_assert_unchanged(&mut document, &mut held, &before);
+            }));
+            println!("F407 END private-source-{source} pass={}", attempt.is_ok());
+            if attempt.is_err() {
+                failed.push(source);
+            }
+        }
+        assert!(
+            failed.is_empty(),
+            "actual independent Source/Bytes finalizer: {failed:?}"
+        );
+    }
+
+    #[test]
+    fn f407_older_errors_win_before_the_new_ownership_refusal() {
+        for version in [0, 2] {
+            println!("F407 BEGIN old-version-{version} stage=public-version-check");
+            let mut document = f407_fixture("loop");
+            let before = document.to_bytes().unwrap();
+            let mut held = document.clone_for_staging();
+            assert!(
+                matches!(document.render_template_versioned(&serde_json::json!({"rows":[]}), version), Err(Error::Other(message)) if message == format!("unsupported template grammar version {version}"))
+            );
+            f407_assert_unchanged(&mut document, &mut held, &before);
+            println!("F407 END old-version-{version} pass=true");
+        }
+        let mut document = f407_fixture("loop");
+        let before = document.to_bytes().unwrap();
+        let mut held = document.clone_for_staging();
+        let mut reached = 0;
+        println!("F407 BEGIN old-callback stage=actual-formatter");
+        let result = document.render_template_with_formatter(
+            &serde_json::json!({"rows":[{"name":"one"}]}),
+            &mut |_, _| {
+                reached += 1;
+                Err(Error::Other("F407 earlier formatter sentinel".into()))
+            },
+        );
+        assert_eq!(reached, 1);
+        assert!(
+            matches!(result, Err(Error::Other(message)) if message == "F407 earlier formatter sentinel")
+        );
+        f407_assert_unchanged(&mut document, &mut held, &before);
+        println!("F407 END old-callback pass=true");
+        let mut document = f407_fixture("loop");
+        let before = document.to_bytes().unwrap();
+        let mut held = document.clone_for_staging();
+        assert!(!FAIL_NEXT_STAGED_REOPEN.replace(true));
+        println!("F407 BEGIN old-reopen stage=actual-final-reopen");
+        let result = document.render_template(&serde_json::json!({"rows":[]}));
+        let unvisited = FAIL_NEXT_STAGED_REOPEN.replace(false);
+        assert!(
+            !unvisited,
+            "actual old staged reopen reached before new proof"
+        );
+        assert!(matches!(
+            result,
+            Err(Error::Opc(oxml_opc::OpcError::PackageLimitExceeded {
+                kind: "entry count",
+                limit: 0
+            }))
+        ));
+        f407_assert_unchanged(&mut document, &mut held, &before);
+        println!("F407 END old-reopen pass=true");
+    }
+
+    #[test]
+    fn f407_template_comment_scope_and_work() {
+        let mut failed = Vec::new();
+        for logical in [
+            "unrelated-orphan",
+            "unrelated-parent",
+            "selected-terminal-alias",
+            "selected-parent-alias",
+        ] {
+            let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut seed = f407_fixture("conditional");
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                        .unwrap();
+                if logical == "unrelated-orphan" {
+                    let main =
+                        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                            .unwrap()
+                            .replace("<w:commentRangeStart w:id=\"2\"/>", "")
+                            .replace("<w:commentRangeEnd w:id=\"2\"/>", "")
+                            .replace("<w:r><w:commentReference w:id=\"2\"/></w:r>", "");
+                    package.set_part("/word/document.xml", main.into_bytes());
+                } else if logical == "unrelated-parent" {
+                    let xml = String::from_utf8(
+                        package
+                            .get_part("/word/commentsExtended.xml")
+                            .unwrap()
+                            .to_vec(),
+                    )
+                    .unwrap()
+                    .replace(
+                        "<w15:commentEx w15:paraId=\"00000012\"/>",
+                        "<w15:commentEx w15:paraId=\"00000012\" w15:paraIdParent=\"000000FF\"/>",
+                    );
+                    package.set_part("/word/commentsExtended.xml", xml.into_bytes());
+                } else {
+                    let mut xml =
+                        String::from_utf8(package.get_part("/word/comments.xml").unwrap().to_vec())
+                            .unwrap()
+                            .replace("00000010", "000000a0")
+                            .replace("00000012", "000000A0");
+                    if logical == "selected-parent-alias" {
+                        xml = xml.replacen("</w:comment>", "<w:p w14:paraId=\"000000C0\"><w:r><w:t>actual terminal</w:t></w:r></w:p></w:comment>", 1);
+                    }
+                    package.set_part("/word/comments.xml", xml.into_bytes());
+                    let mut xml = String::from_utf8(
+                        package
+                            .get_part("/word/commentsExtended.xml")
+                            .unwrap()
+                            .to_vec(),
+                    )
+                    .unwrap()
+                    .replace("<w15:commentEx w15:paraId=\"00000012\"/>", "")
+                    .replace("00000010", "000000a0");
+                    if logical == "selected-parent-alias" {
+                        xml = xml.replacen("w15:paraId=\"000000a0\"", "w15:paraId=\"000000C0\"", 1);
+                    }
+                    package.set_part("/word/commentsExtended.xml", xml.into_bytes());
+                    for (part, item, selector) in [
+                        (
+                            "/word/commentsIds.xml",
+                            "commentId",
+                            "m:paraId=\"00000012\"",
+                        ),
+                        (
+                            "/word/commentsExtensible.xml",
+                            "commentExtensible",
+                            "m:durableId=\"00000030\"",
+                        ),
+                    ] {
+                        let mut wire =
+                            String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+                        let start = wire.find(&format!("<m:{item} {selector}")).unwrap();
+                        let end = start
+                            + wire[start..].find(&format!("</m:{item}>")).unwrap()
+                            + format!("</m:{item}>").len();
+                        wire.replace_range(start..end, "");
+                        if item == "commentId" {
+                            wire = wire.replacen(
+                                "m:paraId=\"00000010\"",
+                                if logical == "selected-parent-alias" {
+                                    "m:paraId=\"000000C0\""
+                                } else {
+                                    "m:paraId=\"000000a0\""
+                                },
+                                1,
+                            );
+                        }
+                        package.set_part(part, wire.into_bytes());
+                    }
+                }
+                let mut document = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+                let strict_message = match logical {
+                    "unrelated-orphan" => {
+                        "comment 2 is an orphan root with no source range or reference"
+                    }
+                    "unrelated-parent" => "comment 2 has unknown parent 000000FF",
+                    _ => "comment paragraph identity is ambiguous",
+                };
+                assert!(
+                    matches!(document.validate_comment_ownership(), Err(Error::Other(message)) if message == strict_message),
+                    "strict None oracle retains its exact complete-domain error"
+                );
+                let before = document.to_bytes().unwrap();
+                let mut held = document.clone_for_staging();
+                let retained = [
+                    "/word/comments.xml",
+                    "/word/commentsExtended.xml",
+                    "/word/commentsIds.xml",
+                    "/word/commentsExtensible.xml",
+                    "/word/header1.xml",
+                ]
+                .map(|part| (part, document.package.get_part(part).unwrap().to_vec()));
+                println!("F407 CALL {logical} stage=scoped-proof");
+                let result = document
+                    .render_template(&serde_json::json!({"enabled":false,"outside":"kept"}));
+                if logical.starts_with("selected-") {
+                    assert!(
+                        matches!(result, Err(Error::Other(ref message)) if message == "comment paragraph identity is ambiguous" || message.starts_with("invalid template: template retained comment ownership cannot be proved"))
+                    );
+                    f407_assert_unchanged(&mut document, &mut held, &before);
+                } else {
+                    assert_eq!(result.unwrap(), 1);
+                    assert_eq!(
+                        f407_counts(&document.package, "/word/document.xml", "0"),
+                        [0, 0, 1]
+                    );
+                    for (part, original) in retained {
+                        assert_eq!(document.package.get_part(part).unwrap(), original);
+                    }
+                    let saved = document.to_bytes().unwrap();
+                    let reopened = Document::from_bytes(&saved).unwrap();
+                    assert_eq!(
+                        f407_counts(&reopened.package, "/word/document.xml", "0"),
+                        [0, 0, 1]
+                    );
+                    assert!(
+                        matches!(reopened.validate_comment_ownership(), Err(Error::Other(message)) if message == strict_message),
+                        "unrelated legacy graph is preserved, not repaired"
+                    );
+                    assert_eq!(held.to_bytes().unwrap(), before);
+                }
+            }));
+            println!("F407 END {logical} pass={}", attempt.is_ok());
+            if attempt.is_err() {
+                failed.push(logical.to_owned());
+            }
+        }
+        for destructive in [false, true] {
+            let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                println!("F407 BEGIN glossary-{destructive} stage=physical-owner-isolation");
+                let mut document = f407_add_glossary(f407_fixture(if destructive {
+                    "loop"
+                } else {
+                    "conditional"
+                }));
+                document.validate_comment_ownership().unwrap();
+                assert_eq!(
+                    f407_counts(&document.package, "/word/glossary/document.xml", "0"),
+                    [1, 1, 1]
+                );
+                let before = document.to_bytes().unwrap();
+                let mut held = document.clone_for_staging();
+                let glossary = document
+                    .package
+                    .get_part("/word/glossary/document.xml")
+                    .unwrap()
+                    .to_vec();
+                let comments = document
+                    .package
+                    .get_part("/word/glossary/comments.xml")
+                    .unwrap()
+                    .to_vec();
+                let result = if destructive {
+                    document.render_template(&serde_json::json!({"rows":[]}))
+                } else {
+                    document.render_template(&serde_json::json!({"enabled":false,"outside":"kept"}))
+                };
+                if destructive {
+                    assert!(
+                        matches!(result, Err(Error::Other(ref message)) if message == F407_ORPHAN),
+                        "glossary id0 cannot lend its anchor to main id0"
+                    );
+                    f407_assert_unchanged(&mut document, &mut held, &before);
+                } else {
+                    assert_eq!(result.unwrap(), 1);
+                    document.validate_comment_ownership().unwrap();
+                    assert_eq!(
+                        f407_counts(&document.package, "/word/document.xml", "0"),
+                        [0, 0, 1]
+                    );
+                    assert_eq!(
+                        document
+                            .package
+                            .get_part("/word/glossary/document.xml")
+                            .unwrap(),
+                        glossary
+                    );
+                    assert_eq!(
+                        document
+                            .package
+                            .get_part("/word/glossary/comments.xml")
+                            .unwrap(),
+                        comments
+                    );
+                    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                    reopened.validate_comment_ownership().unwrap();
+                    assert_eq!(
+                        f407_counts(&reopened.package, "/word/glossary/document.xml", "0"),
+                        [1, 1, 1]
+                    );
+                    assert_eq!(held.to_bytes().unwrap(), before);
+                }
+            }));
+            println!("F407 END glossary-{destructive} pass={}", attempt.is_ok());
+            if attempt.is_err() {
+                failed.push(format!("glossary-{destructive}"));
+            }
+        }
+        for bytes in [0, 8192] {
+            let mut measurements = Vec::new();
+            for repeat in 0..2 {
+                let mut document = f407_fixture("conditional");
+                document
+                    .package
+                    .set_part("/word/unrelated-F407.bin", vec![7; bytes]);
+                document
+                    .package
+                    .content_types
+                    .add_override("/word/unrelated-F407.bin", "application/octet-stream");
+                let _ = take_staging_work();
+                assert_eq!(
+                    document
+                        .render_template(&serde_json::json!({"enabled":false,"outside":"kept"}))
+                        .unwrap(),
+                    1
+                );
+                let measured: [usize; 6] = take_staging_work();
+                println!("F407 WORK bytes={bytes} repeat={repeat} old-six-slot={measured:?}");
+                measurements.push(measured);
+                assert_eq!(
+                    document
+                        .package
+                        .get_part("/word/unrelated-F407.bin")
+                        .unwrap(),
+                    vec![7; bytes]
+                );
+            }
+            assert_eq!(
+                measurements[0], measurements[1],
+                "same-input actual old six-slot units remain deterministic, not a new graph-work counter"
+            );
+        }
+        let mut unchanged = f407_fixture("plain");
+        println!("F407 BEGIN no-change stage=no-template-match");
+        let before = unchanged.to_bytes().unwrap();
+        let mut held = unchanged.clone_for_staging();
+        assert_eq!(
+            unchanged.render_template(&serde_json::json!({})).unwrap(),
+            0
+        );
+        f407_assert_unchanged(&mut unchanged, &mut held, &before);
+        println!("F407 END no-change pass=true");
+        assert!(
+            failed.is_empty(),
+            "scoped selected and physical owner controls: {failed:?}"
+        );
+    }
+    // F407 TEST-FIRST END.
+
+    #[test]
+    fn f407_partial_marker_loss_is_refused_at_the_final_transaction() {
+        let mut seed = f407_fixture("conditional");
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let original =
+            std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        // A separate authored input keeps the existing end beside the surviving
+        // reference. Disabling the conditional removes only its original start.
+        let wire = original
+            .replace("<w:commentRangeEnd w:id=\"0\"/>", "")
+            .replace(
+                "<w:r><w:commentReference w:id=\"0\"/></w:r>",
+                "<w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r>",
+            );
+        package.set_part("/word/document.xml", wire.into_bytes());
+        let mut document = Document::from_package(package).unwrap();
+        document.validate_comment_ownership().unwrap();
+        assert_eq!(
+            f407_counts(&document.package, "/word/document.xml", "0"),
+            [1, 1, 1]
+        );
+        let before = document.to_bytes().unwrap();
+        let mut held = document.clone_for_staging();
+        let result =
+            document.render_template(&serde_json::json!({"enabled":false,"outside":"kept"}));
+        assert!(
+            matches!(result, Err(Error::Other(message)) if message.starts_with("invalid template: template retained comment ownership cannot be proved") && message.contains("duplicate or unmatched markers"))
+        );
+        f407_assert_unchanged(&mut document, &mut held, &before);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f407_actual_template_comment_proof_work_preserves_protocol_and_failed_attempts() {
+        // Setup is excluded. No-change and old mandatory failures never enter
+        // the new final proof, including the actual staged-reopen failure.
+        let mut plain = f407_fixture("plain");
+        let _ = take_template_comment_work();
+        assert_eq!(plain.render_template(&serde_json::json!({})).unwrap(), 0);
+        assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+        let mut invalid = f407_fixture("loop");
+        let _ = take_template_comment_work();
+        assert!(
+            invalid
+                .render_template_versioned(&serde_json::json!({"rows":[]}), 0)
+                .is_err()
+        );
+        assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+        let mut callback = f407_fixture("conditional");
+        let _ = take_template_comment_work();
+        assert!(
+            matches!(callback.render_template_with_formatter(&serde_json::json!({"enabled":true,"outside":"kept"}), &mut |_, _| Err(Error::Other("F407 observer older callback".into()))), Err(Error::Other(message)) if message == "F407 observer older callback")
+        );
+        assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+        let mut reopen = f407_fixture("loop");
+        let _ = take_template_comment_work();
+        FAIL_NEXT_STAGED_REOPEN.set(true);
+        let old = reopen.render_template(&serde_json::json!({"rows":[]}));
+        assert!(matches!(
+            old,
+            Err(Error::Opc(oxml_opc::OpcError::PackageLimitExceeded {
+                kind: "entry count",
+                limit: 0
+            }))
+        ));
+        assert!(!FAIL_NEXT_STAGED_REOPEN.replace(false));
+        assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+
+        let mut unaffected = f407_fixture("conditional");
+        let _ = take_template_comment_work();
+        assert_eq!(
+            unaffected
+                .render_template(&serde_json::json!({"enabled":true,"outside":"kept"}))
+                .unwrap(),
+            1
+        );
+        let unaffected_work = take_template_comment_work();
+        assert_eq!(unaffected_work.invocations, 1);
+        assert_eq!(unaffected_work.graph_reads, 0);
+        assert_eq!(unaffected_work.affected_nodes, 0);
+        assert!(unaffected_work.physical_parts > 0 && unaffected_work.marker_bytes > 0);
+        assert!(!unaffected_work.invalid);
+
+        let mut retained = Vec::new();
+        for bytes in [0, 8192] {
+            let mut repeated = Vec::new();
+            for _ in 0..2 {
+                let mut document = f407_fixture("conditional");
+                document
+                    .package
+                    .set_part("/word/F407-proof-unrelated.bin", vec![9; bytes]);
+                document
+                    .package
+                    .content_types
+                    .add_override("/word/F407-proof-unrelated.bin", "application/octet-stream");
+                let _ = take_staging_work();
+                let _ = take_template_comment_work();
+                assert_eq!(
+                    document
+                        .render_template(&serde_json::json!({"enabled":false,"outside":"kept"}))
+                        .unwrap(),
+                    1
+                );
+                let _old_protocol: [usize; 6] = take_staging_work();
+                let work = take_template_comment_work();
+                assert_eq!(work.invocations, 1);
+                assert_eq!(work.staging_views, 1);
+                assert_eq!(work.graph_reads, 2);
+                assert!(work.definition_records > 0 && work.companion_records > 0);
+                assert_eq!(work.affected_nodes, 2);
+                assert!(work.staging_model_arc_copies > 0 && work.parent_edges > 0);
+                assert!(
+                    work.identity_records > 0
+                        && work.marker_records > 0
+                        && work.entry_records > 0
+                        && work.definition_records > 0
+                        && work.companion_records > 0
+                );
+                assert!(
+                    work.vec_capacity_bytes > 0
+                        && work.map_entries > 0
+                        && work.set_capacity_entries > 0
+                );
+                assert!(
+                    work.copied_xml_bytes > 0
+                        && work.copied_string_bytes > 0
+                        && work.copied_range_records > 0
+                );
+                assert!(work.retained_original_bytes > 0 && work.retained_candidate_bytes > 0);
+                assert!(!work.invalid);
+                assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+                assert_eq!(
+                    document
+                        .package
+                        .get_part("/word/F407-proof-unrelated.bin")
+                        .unwrap(),
+                    vec![9; bytes]
+                );
+                repeated.push(work);
+            }
+            assert_eq!(
+                repeated[0], repeated[1],
+                "same input observes the same real proof work"
+            );
+            retained.push(repeated[0]);
+        }
+        assert_eq!(retained[1].marker_bytes, retained[0].marker_bytes);
+        assert_eq!(retained[1].entry_bytes, retained[0].entry_bytes);
+        assert_eq!(retained[1].identity_bytes, retained[0].identity_bytes);
+        assert_eq!(
+            retained[1].retained_original_bytes - retained[0].retained_original_bytes,
+            8192
+        );
+        assert_eq!(
+            retained[1].retained_candidate_bytes - retained[0].retained_candidate_bytes,
+            8192
+        );
+
+        for source in [None, Some(false), Some(true)] {
+            let mut document = f407_fixture(if source.is_none() { "loop" } else { "plain" });
+            let before = document.to_bytes().unwrap();
+            let mut held = document.clone_for_staging();
+            let _ = take_template_comment_work();
+            let result = match source {
+                None => document
+                    .render_template(&serde_json::json!({"rows":[]}))
+                    .map(|_| ()),
+                Some(mode) => crate::template::f378_publish_repeated_selected_story_fixture(
+                    &mut document,
+                    mode,
+                ),
+            };
+            assert!(matches!(result, Err(Error::Other(message)) if message == F407_ORPHAN));
+            let _old_protocol: [usize; 6] = take_staging_work();
+            let work = take_template_comment_work();
+            assert_eq!(work.invocations, 1);
+            assert_eq!(work.graph_reads, 2);
+            assert!(work.definition_records > 0 && work.companion_records > 0);
+            assert_eq!(work.affected_nodes, 2);
+            assert!(work.marker_bytes > 0 && work.identity_bytes > 0 && work.entry_bytes > 0);
+            assert!(work.vec_capacity_bytes > 0 && work.staging_model_arc_copies > 0);
+            assert!(
+                !work.invalid,
+                "failed proof retains its actual work, without Source credit"
+            );
+            f407_assert_unchanged(&mut document, &mut held, &before);
+        }
+    }
+
     fn f378_package_bytes(package: &OpcPackage) -> Vec<u8> {
         let mut bytes = std::io::Cursor::new(Vec::new());
         package.write_to(&mut bytes).unwrap();
@@ -62527,7 +63809,7 @@ mod tests {
         assert_eq!(donor.to_bytes().unwrap(), source_before);
     }
 
-    fn f378_header_only_dependencies_remain_outside_scope() {
+    fn f378_selected_header_dependencies_preserve_current_import_contract() {
         let mut seed = f378_fixture(false, false);
         let mut source =
             OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
@@ -62555,6 +63837,11 @@ mod tests {
         let before = donor.to_bytes().unwrap();
         let fragment = f378_selected_fragment(&donor);
         let mut host = f378_fixture(false, true);
+        assert!(
+            host.numbering.is_none(),
+            "fixture has no occupied numbering IDs"
+        );
+        assert!(host.style("F378HeaderOnly").is_none());
         let location = host.direct_body_item_location(0).unwrap().unwrap();
         let observation = f378_observed_import(
             &mut host,
@@ -62562,20 +63849,18 @@ mod tests {
             &fragment,
             FragmentConflictPolicy::reuse_equivalent(),
         );
-        assert!(
-            !observation.styles.contains_key("F378HeaderOnly"),
-            "header-only style definition belongs to F380, not this appended note/comment closure"
+        assert_eq!(
+            observation.styles.get("F378HeaderOnly").map(String::as_str),
+            Some("F378HeaderOnly"),
+            "selected Header retains its absent-host style name"
         );
-        assert!(
-            !observation.numbering.contains_key(&23),
-            "header-only list definition belongs to F380"
-        );
+        assert_eq!(observation.numbering.get(&23), Some(&1));
         let saved = host.to_bytes().unwrap();
         let mut reopened = Document::from_bytes(&saved).unwrap();
         for bytes in [&saved, &reopened.to_bytes().unwrap()] {
             let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
             assert!(
-                !f378_attributes(
+                f378_attributes(
                     package.get_part("/word/styles.xml").unwrap(),
                     b"style",
                     b"styleId",
@@ -62590,7 +63875,25 @@ mod tests {
                 f378_attributes(header, b"pStyle", b"val", W_NS),
                 ["F378HeaderOnly"]
             );
-            assert_eq!(f378_attributes(header, b"numId", b"val", W_NS), ["23"]);
+            assert_eq!(f378_attributes(header, b"numId", b"val", W_NS), ["1"]);
+            let numbering = package.get_part("/word/numbering.xml").unwrap();
+            assert_eq!(f378_attributes(numbering, b"num", b"numId", W_NS), ["1"]);
+            assert_eq!(
+                f378_attributes(numbering, b"abstractNum", b"abstractNumId", W_NS),
+                ["0"]
+            );
+            assert_eq!(
+                f378_attributes(numbering, b"abstractNumId", b"val", W_NS),
+                ["0"]
+            );
+            assert_eq!(
+                f378_attributes(numbering, b"numFmt", b"val", W_NS),
+                ["decimal"]
+            );
+            assert_eq!(
+                f378_attributes(numbering, b"lvlText", b"val", W_NS),
+                ["%1."]
+            );
         }
         assert_eq!(donor.to_bytes().unwrap(), before);
     }
@@ -62811,7 +64114,7 @@ mod tests {
             f378_comment_transport_collision();
         }
         if label == "G-F-N" {
-            f378_header_only_dependencies_remain_outside_scope();
+            f378_selected_header_dependencies_preserve_current_import_contract();
         }
         if label == "G-H-N" {
             f378_unmatched_reference_tail_is_not_new_admission();
@@ -62863,6 +64166,7 @@ mod tests {
             r#"<w:bookmarkStart w:id="71" w:name="F378ScopedTarget"/><w:r><w:t>F378 B-only scoped definition</w:t></w:r><w:bookmarkEnd w:id="71"/></w:p>"#, 1).into_bytes());
         let mut document = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
         let before = document.to_bytes().unwrap();
+        let mut held = document.clone_for_staging();
         assert!(
             f378_attributes(
                 document.package.get_part("/word/document.xml").unwrap(),
@@ -62900,11 +64204,7 @@ mod tests {
         }));
         let mut observations = crate::field::F378_IMPORT_OBSERVATIONS
             .with(|observations| observations.borrow_mut().take().unwrap());
-        assert_eq!(
-            result.unwrap().unwrap(),
-            1,
-            "actual public one-row scalar render count"
-        );
+        assert!(matches!(result.unwrap(), Err(Error::Other(message)) if message == F407_ORPHAN));
         assert_eq!(observations.len(), 1, "one actual public repeated import");
         let observation = observations.remove(0);
         let earlier_id = observation.notes[&StoryKind::Footnote]["5"]
@@ -62945,6 +64245,7 @@ mod tests {
             publication.published_frame_matches,
             "successful actual producer is bound to the published current package Arc"
         );
+        f407_assert_unchanged(&mut document, &mut held, &before);
         let saved = document.to_bytes().unwrap();
         let mut reopened = Document::from_bytes(&saved).unwrap();
         for bytes in [&saved, &reopened.to_bytes().unwrap()] {
@@ -62957,27 +64258,8 @@ mod tests {
                 output.get_part("/word/endnotes.xml").unwrap(),
             )
             .unwrap();
-            let mut copied = rdocx_oxml::footnotes::CT_Footnotes::new();
-            copied
-                .footnotes
-                .push(earlier.get_by_id(earlier_id).unwrap().clone());
-            let copied_xml = copied.to_xml_footnotes().unwrap();
-            let mut copied_target = rdocx_oxml::footnotes::CT_Footnotes::new();
-            copied_target
-                .footnotes
-                .push(later.get_by_id(later_id).unwrap().clone());
-            let target_xml = copied_target.to_xml_endnotes().unwrap();
-            let names = f378_attributes(&target_xml, b"bookmarkStart", b"name", W_NS);
-            assert_eq!(names.len(), 1);
-            assert_ne!(
-                names[0], "F378ScopedTarget",
-                "B-only definition is not kept by first-copy body names"
-            );
-            assert_eq!(
-                f378_attributes(&copied_xml, b"hyperlink", b"anchor", W_NS),
-                names,
-                "actual earlier cloned note targets the copied late definition"
-            );
+            assert!(earlier.get_by_id(earlier_id).is_none());
+            assert!(later.get_by_id(later_id).is_none());
             let mut original = rdocx_oxml::footnotes::CT_Footnotes::new();
             original
                 .footnotes
@@ -63004,12 +64286,11 @@ mod tests {
                 ),
                 ["F378ScopedTarget"]
             );
-            assert!(
-                !String::from_utf8_lossy(output.get_part("/word/document.xml").unwrap())
-                    .contains("{%")
-            );
         }
-        assert_ne!(saved, before, "actual public changed render");
+        assert_eq!(
+            saved, before,
+            "refusal preserves the original package rather than publishing the observed prefix"
+        );
     }
 
     fn f378_scoped_row(label: &str, source_branch: bool) {
@@ -63033,30 +64314,65 @@ mod tests {
         println!(
             "F378 {label} SETUP actual first paragraph sectPr selected header, final sectPr excluded"
         );
-        crate::template::f378_publish_repeated_selected_story_fixture(&mut document, source_branch)
-            .unwrap();
-        println!("F378 {label} ADMITTED actual import/publication/reopen/commit");
-        let saved = document.to_bytes().unwrap();
-        f378_verify_copied_graph(
-            &OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap(),
-            false,
-            1,
-            true,
-            &source_story,
+        let before = document.to_bytes().unwrap();
+        let mut held = document.clone_for_staging();
+        crate::field::F378_IMPORT_OBSERVATIONS
+            .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::template::f378_publish_repeated_selected_story_fixture(
+                &mut document,
+                source_branch,
+            )
+        }));
+        let observations =
+            crate::field::F378_IMPORT_OBSERVATIONS.with(|slot| slot.borrow_mut().take().unwrap());
+        assert_eq!(observations.len(), 1);
+        assert_eq!(
+            observations[0].source_comment_owner.as_deref(),
+            Some("/word/comments.xml")
         );
-        let mut reopened = Document::from_bytes(&saved).unwrap();
-        f378_verify_copied_graph(
-            &OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap())).unwrap(),
-            false,
+        assert_eq!(observations[0].selected_comment_ids, [0, 1]);
+        assert_eq!(
+            observations[0].comment_ids,
+            BTreeMap::from([("0".into(), "2".into()), ("1".into(), "3".into())])
+        );
+        let headers = observations[0]
+            .owners
+            .iter()
+            .filter(|owner| owner.story.kind() == StoryKind::Header)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            headers.len(),
             1,
-            true,
-            &source_story,
+            "actual original selected Header is nonvacuous"
+        );
+        assert_eq!(headers[0].part, "/word/header1.xml");
+        if source_branch {
+            assert!(headers[0].source_parent.is_some());
+        }
+        // The real helper asserted imported.source matches source_branch before
+        // its finalizer returned, so neither branch is inferred from a counter.
+        assert!(matches!(result.unwrap(), Err(Error::Other(message)) if message == F407_ORPHAN));
+        f407_assert_unchanged(&mut document, &mut held, &before);
+        assert_eq!(
+            document.package.get_part("/word/header1.xml").unwrap(),
+            source_story
+        );
+        document.validate_comment_ownership().unwrap();
+        Document::from_bytes(&document.to_bytes().unwrap())
+            .unwrap()
+            .validate_comment_ownership()
+            .unwrap();
+        println!(
+            "F378 {label} REFUSED actual Source={source_branch} prefix, original graph preserved"
         );
         if source_branch {
             let mut note_document = f378_note_fixture(false, true, false);
             crate::field::F378_IMPORT_OBSERVATIONS.with(|observations| {
                 assert!(observations.borrow_mut().replace(Vec::new()).is_none());
             });
+            let note_before = note_document.to_bytes().unwrap();
+            let mut note_held = note_document.clone_for_staging();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 crate::template::f378_publish_repeated_selected_story_fixture(
                     &mut note_document,
@@ -63065,7 +64381,9 @@ mod tests {
             }));
             let mut observations = crate::field::F378_IMPORT_OBSERVATIONS
                 .with(|observations| observations.borrow_mut().take().unwrap());
-            result.unwrap().unwrap();
+            assert!(
+                matches!(result.unwrap(), Err(Error::Other(message)) if message == F407_ORPHAN)
+            );
             assert_eq!(observations.len(), 1);
             let observation = observations.remove(0);
             assert!(
@@ -63085,27 +64403,22 @@ mod tests {
             );
             let mapped = observation.notes[&StoryKind::Endnote]["4"].clone();
             assert_ne!(mapped, "4");
+            f407_assert_unchanged(&mut note_document, &mut note_held, &note_before);
             let saved = note_document.to_bytes().unwrap();
             let mut reopened = Document::from_bytes(&saved).unwrap();
             for bytes in [&saved, &reopened.to_bytes().unwrap()] {
                 let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
-                let changed_headers = package.parts.iter().filter(|(part, xml)| {
-                    package.content_types.content_type_for(part)
-                        == Some("application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml")
-                        && f378_attributes(xml, b"endnoteReference", b"id", W_NS).contains(&mapped)
-                }).count();
-                assert_eq!(
-                    changed_headers, 1,
-                    "one actual published header uses the new note identity"
-                );
                 let notes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(
                     package.get_part("/word/endnotes.xml").unwrap(),
                 )
                 .unwrap();
-                assert!(notes.get_by_id(mapped.parse().unwrap()).is_some());
+                assert!(
+                    notes.get_by_id(mapped.parse().unwrap()).is_none(),
+                    "uncommitted fresh note never appears in the refused receiver"
+                );
                 assert!(
                     notes.get_by_id(4).is_some(),
-                    "original owner retained alongside new scoped owner"
+                    "the original user note is retained"
                 );
             }
         }
@@ -63165,25 +64478,70 @@ mod tests {
         } else {
             None
         };
+        let before = document.to_bytes().unwrap();
+        let mut held = document.clone_for_staging();
+        let mut occupied = document
+            .identifiers
+            .comment_ids
+            .iter()
+            .copied()
+            .collect::<Vec<_>>();
+        occupied.sort();
+        assert_eq!(
+            occupied,
+            [0, 1],
+            "original allocator input is unchanged before the real import prefix"
+        );
+        crate::field::F378_IMPORT_OBSERVATIONS
+            .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
         let mut callbacks = Vec::new();
         println!("F378 {label} SETUP actual public template mode, copies={copies}");
-        let count = if label == "T-FORMATTER-2" {
-            document.render_template_with_formatter(&data, &mut |context, _| {
-                callbacks.push((
-                    context.path.to_owned(),
-                    context.occurrence,
-                    context.location.clone(),
-                ));
-                Ok(())
-            })
-        } else if label == "T-GRAMMAR1-2" {
-            document.render_template_versioned(&data, 1)
-        } else {
-            document.render_template(&data)
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if label == "T-FORMATTER-2" {
+                document.render_template_with_formatter(&data, &mut |context, _| {
+                    callbacks.push((
+                        context.path.to_owned(),
+                        context.occurrence,
+                        context.location.clone(),
+                    ));
+                    Ok(())
+                })
+            } else if label == "T-GRAMMAR1-2" {
+                document.render_template_versioned(&data, 1)
+            } else {
+                document.render_template(&data)
+            }
+        }));
+        let observations =
+            crate::field::F378_IMPORT_OBSERVATIONS.with(|slot| slot.borrow_mut().take().unwrap());
+        let result = result.unwrap();
+        assert_eq!(
+            observations.len(),
+            copies,
+            "actual old import prefix completed before the final refusal"
+        );
+        for (index, observation) in observations.iter().enumerate() {
+            assert_eq!(
+                observation.source_comment_owner.as_deref(),
+                Some("/word/comments.xml")
+            );
+            assert_eq!(observation.selected_comment_ids, [0, 1]);
+            assert_eq!(
+                observation.comment_ids,
+                BTreeMap::from([
+                    ("0".to_owned(), (2 + index * 2).to_string()),
+                    ("1".to_owned(), (3 + index * 2).to_string())
+                ])
+            );
+            for (old, new) in &observation.phase_a_comments {
+                assert_eq!(observation.comment_ids.get(old), Some(new));
+            }
         }
-        .unwrap();
-        println!("F378 {label} ADMITTED actual public render count={count}");
-        assert_eq!(count, copies, "actual scalar occurrence count");
+        println!(
+            "F378 {label} RESULT final retained-root refusal after imports={}",
+            observations.len()
+        );
+        assert!(matches!(result, Err(Error::Other(message)) if message == F407_ORPHAN));
         if label == "T-FORMATTER-2" {
             assert_eq!(callbacks.len(), 2);
             for (_, _, location) in &callbacks {
@@ -63205,23 +64563,15 @@ mod tests {
                 "formatter retains the actual original typed location across distinct expanded occurrences"
             );
         }
-        let saved = document.to_bytes().unwrap();
-        f378_verify_copied_graph(
-            &OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap(),
-            false,
-            copies,
-            true,
-            &source_story,
+        f407_assert_unchanged(&mut document, &mut held, &before);
+        assert_eq!(
+            document.package.get_part("/word/header1.xml").unwrap(),
+            source_story
         );
-        let mut reopened = Document::from_bytes(&saved).unwrap();
-        f378_verify_copied_graph(
-            &OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap())).unwrap(),
-            false,
-            copies,
-            true,
-            &source_story,
-        );
-        println!("F378 {label} PASS");
+        document.validate_comment_ownership().unwrap();
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        println!("F378 {label} PASS atomic refusal, original graph and real prefix retained");
     }
 
     fn f378_rich_row(label: &str) {

@@ -552,7 +552,7 @@ jobs:
         run: |
           binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"
           binding_python="$binding_venv/bin/python"
-          "$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"
+          "$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth and not s961_same_input" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"
       - name: Require exact F295 installed PPT LOCAL outcomes
         if: matrix.package.distribution == 'rpptx'
         shell: bash

@@ -2994,7 +2994,7 @@ class SprintWorkflowTests(unittest.TestCase):
             (
                 'binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"',
                 'binding_python="$binding_venv/bin/python"',
-                '"$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"',
+                '"$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth and not s961_same_input" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"',
             ),
         )
         self.assert_no_success_short_circuit(build_lines + test_lines)
@@ -13144,7 +13144,7 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assert_no_success_short_circuit(self.yaml_run_lines(binding))
         self.assertLess(job.index(binding), job.index("- name: Build Python extension"))
         full = self.yaml_step(job, "Run full Python binding suite")
-        self.assertIn('-m "not f295_final_growth"', full)
+        self.assertIn('-m "not f295_final_growth and not s961_same_input"', full)
         self.assertIn('--junitxml', full)
         installed = self.yaml_step(job, "Require exact F295 installed PPT LOCAL outcomes")
         self.assertIn("if: matrix.package.distribution == 'rpptx'", installed)
@@ -13195,7 +13195,7 @@ Pedro Assumpcao and the rdocx maintainers.
             ("Collect exact F295 Native LOCAL members", "Removed F295 Native membership"),
             ('Collect exact F295 Native LOCAL members\n        env:\n          RUST_MIN_STACK: "8388608"\n', "Collect exact F295 Native LOCAL members\n"),
             ("f295_cargo_members('binding')", "f295_cargo_members('native')"),
-            ('-m "not f295_final_growth"', '-m "f295_final_growth"'),
+            ('-m "not f295_final_growth and not s961_same_input"', '-m "f295_final_growth and not s961_same_input"'),
             ("f295_installed_members", "print"),
             ("f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')", "print('${{ runner.temp }}/rpptx-binding-tests.xml')"),
             ("f295_cargo_members('native-workspace', sys.argv[1:])", "print(sys.argv[1:])"),

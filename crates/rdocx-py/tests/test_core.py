@@ -28049,3 +28049,80 @@ def test_fx392_ignored_main_keeps_noop_handles(shape):
     assert paragraph.text == text and run.text == text
     assert _fx392_graph(original.to_bytes()) == _FX392_ROLES[(shape, False)][1]
 # END F392 controlled public comparison inputs and shared refusal policy.
+
+
+@pytest.mark.s961_same_input
+@pytest.mark.parametrize(
+    "case,grammar,copies,enabled",
+    [
+        ("legacy-0", None, 0, None),
+        ("legacy-1", None, 1, None),
+        ("legacy-2", None, 2, None),
+        ("grammar1-2", 1, 2, None),
+        ("conditional-legacy-false", None, None, False),
+        ("conditional-legacy-true", None, None, True),
+        ("conditional-grammar1-false", 1, None, False),
+        ("conditional-grammar1-true", 1, None, True),
+    ],
+)
+def test_template_retained_comment_publication(case, grammar, copies, enabled):
+    import hashlib
+    import json
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    # The capture owns and inventories exact pre-call exports from the Rust bank.
+    # Missing files/manifest are setup failures, never skips or semantic RED.
+    directory = Path(os.environ["F407_SHARED_INPUT_DIR"])
+    name = f"{case}.docx"
+    manifest = json.loads((directory / "INPUT-MANIFEST.json").read_text())
+    wire = (directory / name).read_bytes()
+    assert len(wire) == manifest["files"][name]["bytes"]
+    assert hashlib.sha256(wire).hexdigest() == manifest["files"][name]["sha256"]
+    source = rdocx.Document.from_bytes(wire)
+    source_before = source.to_bytes()
+    source_held = source.paragraphs[0]
+    source_text = source_held.text
+    document = rdocx.Document.from_bytes(wire)
+    before = document.to_bytes()
+    held = document.paragraphs[0]
+    held_text = held.text
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    w15 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
+
+    def parts(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def counts(package, part, identifier):
+        tree = ET.fromstring(package[part])
+        return tuple(
+            sum(node.get(w + "id") == identifier for node in tree.iter(w + kind))
+            for kind in ("commentRangeStart", "commentRangeEnd", "commentReference")
+        )
+
+    original = parts(before)
+    assert counts(original, "word/document.xml", "0") == (1, 1, 1)
+    assert counts(original, "word/header1.xml", "1") == (1, 1, 1)
+    extended = ET.fromstring(original["word/commentsExtended.xml"])
+    assert extended.find(f"{w15}commentEx[@{w15}paraId='00000011']").get(w15 + "paraIdParent") == "00000010"
+    kwargs = {} if grammar is None else {"grammar_version": grammar}
+    if enabled is None:
+        with pytest.raises(ValueError, match=r"^invalid template: template publication would orphan retained comment root 0$"):
+            document.render_template({"rows": [{"name": f"row{index}"} for index in range(copies)]}, **kwargs)
+        assert document.to_bytes() == before
+        assert held.text == held_text
+    else:
+        assert document.render_template({"enabled": enabled, "outside": "kept"}, **kwargs) == 1
+        saved = document.to_bytes()
+        reopened = rdocx.Document.from_bytes(saved)
+        for package in [parts(saved), parts(reopened.to_bytes())]:
+            assert counts(package, "word/document.xml", "0") == ((1, 1, 1) if enabled else (0, 0, 1))
+            assert counts(package, "word/document.xml", "2") == (1, 1, 1)
+            assert counts(package, "word/header1.xml", "1") == (1, 1, 1)
+            for retained in ["word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml", "word/commentsExtensible.xml", "word/header1.xml", "word/excluded.xml"]:
+                assert package[retained] == original[retained]
+    assert source.to_bytes() == source_before
+    assert source_held.text == source_text

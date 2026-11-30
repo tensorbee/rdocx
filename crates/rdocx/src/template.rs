@@ -3279,7 +3279,7 @@ pub(crate) fn render_grammar(
     for (part, original, rendered) in charts {
         candidate.template_publish_scalar_part(&part, &original, rendered)?;
     }
-    let prepared = candidate.prepare_and_reopen_staged()?;
+    let prepared = candidate.prepare_template_publication(document)?;
     drop(evaluation);
     document.commit_template(prepared);
     Ok(count)
@@ -6306,7 +6306,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             candidate.template_publish_program(&fresh, bytes)?;
         }
     }
-    let prepared = candidate.prepare_and_reopen_staged()?;
+    let prepared = candidate.prepare_template_publication(document)?;
     drop(evaluation);
     document.commit_template(prepared);
     Ok(())

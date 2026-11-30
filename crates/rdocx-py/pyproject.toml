@@ -35,6 +35,7 @@ features = ["extension-module"]
 
 [tool.pytest.ini_options]
 markers = [
+    "s961_same_input: mandatory source-bound Native parity inputs, explicitly selected for LOCAL and consolidated final evidence",
     "gap: preexisting ordinary-release growth-gap classification, preserving per-case reasons",
     "f295_final_growth: original ordinary-release catalogue and audit, selected only for the consolidated final campaign",
 ]
