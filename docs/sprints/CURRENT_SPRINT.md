@@ -118,7 +118,7 @@
 | F-X378 | Remap note and comment references in copied fragment stories | M | done | - |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | in-progress | codex |
 | F-X380 | Keep selected fragment story styles and numbering owned | M | done | - |
-| F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
+| F-X381 | Preserve selected modern comment metadata during fragment import | M | in-progress | codex |
 | F-X382 | Preserve namespace context through copied comment serialization | M | in-progress | codex |
 | F-X383 | Compare changed text leaves containing XML character references | M | in-progress | codex |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |

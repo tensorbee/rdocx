@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 431 | 350 | 53 | 24 |
-| **Total** | 762 | 632 | 53 | 73 |
+| X, Cross-cutting | 431 | 350 | 54 | 23 |
+| **Total** | 762 | 632 | 54 | 72 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -977,7 +977,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X380 | Keep selected fragment story styles and numbering owned | S96.1 | M | done |
 
-| F-X381 | Preserve selected modern comment metadata during fragment import | S96.1 | M | pending |
+| F-X381 | Preserve selected modern comment metadata during fragment import | S96.1 | M | in-progress |
 
 | F-X382 | Preserve namespace context through copied comment serialization | S96.1 | M | in-progress |
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | in-progress |
