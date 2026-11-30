@@ -9827,3 +9827,8 @@ Affected39 runtime3 completes all24F380core,14OLDP and7extra witnesses, retainin
 ## Q-S961-INT-1637, F-X407 regenerate the complete backlog summary
 
 The F407 claim exposed a prior one-row registration undercount in the generated backlog summary. Regenerate from actual per-milestone rows using their final status cell, exclude table headers and retain archived rows in total membership. Current complete totals are763stories,632done,55in-progress and72pending, including four archived rows. The isolated worker retains its immutable claim Base. Only the canonical integrator corrects these totals. No product evidence or delivery completion follows from this metadata repair.
+
+
+## Q-S961-INT-1638, F-X387 qualify actual materialized composition work
+
+The frozen numeric-witness runtime completes all four independent bodies after successful CHECK, build and catalogues. Original opaque behavior and paired-host work pass. The composition-work body fails at comparison.rs41288 on its declared minimum eight real shell/content copy visits. Trace the actual materializer and counter owner before deciding whether implementation accounting or the source-authored premise is wrong. Preserve the failed receipt and all real work. No lowered threshold, fabricated count or kill credit follows from this finding. The separate mixed failure now identifies actual caller19197 and remains Q1632.
