@@ -9246,3 +9246,8 @@ Independent Source31 applied review finds four shipping optional coordinate-clon
 ## Q-S961-INT-1703, F-X381 bind named sensitivity values to the actual case
 
 The S08 executor handover generalized the earliest foreign-attribute mismatch to later named cases. Preserve that sealed handover and adopt its separate correction. Ordered raw case receipts and all twenty-one equality panics establish both C-DURABLE/occupied and X-ALIASES/primary observed 00000012 versus expected 00000010 at document.rs62643. Root independently verifies those exact case values before sensitivity disposition. No source, expectation or runtime result changes.
+
+
+## Q-S961-INT-1704, F-X387 delimit the actual Mixed test coverage
+
+Source31 now passes the original Mixed test, but source inspection confirms that function contains diagnostic-order and staging-work assertions without Accept, Reject or save/reopen calls. Earlier handover references to its unvisited Accept/Reject or save/reopen tails were inaccurate. Preserve the historical packets and record the exact source-bound correction in the current execution handover. Qualify only the assertions actually present and executed. Keep the broader lifecycle requirements independently pending, without inventing completed coverage or rerunning an unchanged test for this documentary correction.
