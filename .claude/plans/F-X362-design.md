@@ -1,10 +1,12 @@
 # F-X362, Borrow qualified template inventory Source ranges
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X331, F-X363, F-X393, F-X405
 **Test gate**: regression
+
+INT approves the operative consolidated contract on 2026-11-30 under the standing recommendation-adoption ruling, after the genuine independent whole-contract pass1 reports zero defects, zero smells and zero nitpicks. The reviewed prospective plan is SHA-256 `5a5cc21783b2123ee8257336d0d9574d9015beb033efee8cc63e4da25b34d493`, and the review is `.claude/reviews/F-X362-whole-contract-pass-1.md`, SHA-256 `93b573a4dabf0bd83de8413702e225d114c9a2386f0ba1f988e10cad1d5f99dd`. This approval record supersedes historical draft and design-approval stops below without changing the operative mechanism, acceptance, tests or provider contracts. Actual claim still waits for completed integrated F331, F363, F393 and F405 with the required genuine LOCAL ancestry. No source authority, implementation, runtime, funding, LOCAL or final-gate credit is granted.
 
 This canonical plan remains draft. The final current canonical contract closure and Q-S961-INT-1673 reconciliation govern the complete proposed implementation, API, provider, Result, work, test and HLD contract. Earlier narrower scope/signatures, private-source authorization and approval/readiness stops are historical where explicitly superseded there. All recorded source, failure, runtime and review evidence retains its original epoch. Approval requires a different whole-contract review. Claim separately requires actual integrated LOCAL predecessors.
 
