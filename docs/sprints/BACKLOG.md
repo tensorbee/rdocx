@@ -9336,3 +9336,8 @@ Cleanup preparation exposes a documentary census omission. The earlier function-
 ## Q-S961-INT-1721, F-X405 cite the actual optional Markdown import owner
 
 Independent Q1719 candidate review finds one documentary provenance nit. The handover cites document.rs36140 as gating from_markdown, but that attribute gates reserve_html_drawing_id. The actual from_markdown owner is html.rs1034 under lib.rs35's html-import module gate. Preserve the sealed candidate and supply a reviewed immutable citation correction. The four feature attributes, all test bodies, approved no-default configuration and proposed plan amendment remain unchanged. No runtime result or semantic RED follows from this correction.
+
+
+## Q-S961-INT-1722, F-X405 match the preparation manifest to its flat validator
+
+The resumed baseline stops before all tool, target and compiler work. Its new preparation manifest has a scope/files envelope, but the unchanged generic packet validator treats each top-level key as a member filename. Preserve the fully waited zero-child failed attempt. Create a separate successor with the exact flat twelve-member manifest expected by that validator, retaining identical helper, source, test rows, build configuration and ended-target ownership. Verify the exact validator lookup against all successor members before a fresh explicit native grant. No source fix, semantic RED, retry within the old attempt or provider credit follows.
