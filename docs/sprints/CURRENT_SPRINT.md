@@ -9672,3 +9672,28 @@ Actual native2 lower body reaches text.rs57609 with MissingElement("w:p root") a
 ## Q-S961-INT-1606, F-X374 destination output must retain its foreign reference
 
 Actual native2 lower R9 body reaches the shared assertion at document.rs38941 with no qualifying foreign reference visited. Multiple calls share the assertion and the capture identifies no specific call. Trace the actual caller and emitted bytes before repair. Preserve the independent namespace oracle and all original empty, occupied and alternative MC destination controls. Do not infer which destination failed or weaken the required reference.
+
+
+## Q-S961-INT-1607, F-X381 fingerprint bytes need supported hexadecimal formatting
+
+Actual first OLD CHECK ends101 at document.rs62598 with E0277 because the locked SHA256 result does not implement LowerHex. No library artifact, catalogue or body exists for this epoch. Adopt deterministic two-digit lowercase hexadecimal encoding of each actual digest byte, retaining the same member inputs and Native/Python fingerprint protocol. Preserve the failed checkpoint and repair only this test-formatting boundary.
+
+
+## Q-S961-INT-1608, F-X381 remove the unused test binding mutability
+
+The same actual CHECK reports unused_mut at document.rs62409 in the self-closing fixture setup. Remove only the unused mut qualifier. Preserve all fixture bytes, operations and graph assertions, then reauthenticate the tests-only inverse before the next actual check. No old-behavior or modern metadata conclusion follows from this compiler observation.
+
+
+## Q-S961-INT-1609, F-X387 observe the actual lower collection type
+
+Independent Q1598 applied pass1 D1 cites text.rs28729 calling capacity on the actual BTreeMap declared at text.rs2549. Adopt the supported factual collection units, retain the existing type and repair the cfg(test) compile contradiction before scheduling the test build. This source finding is not an executed compiler result.
+
+
+## Q-S961-INT-1610, F-X387 measure every newly executed metadata operation
+
+Independent applied pass1 D2 cites nested result and paired host part Arc copies, cloned replacement vectors, intermediate materialized composition storage, publication projection copies, raw replacement scans and lower outer observation Vec growth. Record actual operations at their executing owners with proper units and failure-prefix coverage. Preserve old Results and allowances. Directed controls must distinguish the enumerated paths, rather than merely show a nonzero aggregate. The report carries exact source citations and retains all original functional acceptance.
+
+
+## Q-S961-INT-1611, F-X387 preserve the inconsistent evidence epoch
+
+Independent applied pass1 D3 finds that the sealed LITERAL-PRESERVATION member changed from the manifest-bound311bytes to409bytes with a contradictory lexical result. The other42members and source match. Preserve the mismatch and actual scanner history, establish a separately sealed correct successor and reauthenticate it. Do not infer removed product literals or rewrite the old manifest to conceal the mismatch.

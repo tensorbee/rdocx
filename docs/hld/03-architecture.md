@@ -2203,8 +2203,14 @@ pre-marker snapshots travel through final, moved and controlled paragraphs.
 For an intact shared physical field span, the lower parser's doc-hidden
 `CT_P::field_source_run_fragments_at` supplies ordered outside-run source
 fragments and field slots with exact modeled coverage. The facade uses those
-actual shells for ordinary run-property ownership. It does not infer physical
-owners from field counts or serialize the typed projection as source. Changed
+actual shells for ordinary run-property ownership. Its additive doc-hidden
+observed companion records actual copy ranges during that same materialization.
+The original bytes-only path creates no receipt recorder. Private comparison
+metadata carries the actual selected part and an ordered projection of copied
+raw intervals, keeping the whole physical owner separate from the parser view.
+Generated namespace and replacement bytes cannot supply selected raw origin.
+It does not infer physical owners from field counts or serialize the typed
+projection as source. Changed
 or unproved spans return no source mapping. Control snapshots correlate all
 owned reader events, including raw marker boundaries, in their actual order. Run
 snapshots keep exact physical or materialized templates beside their scoped XML

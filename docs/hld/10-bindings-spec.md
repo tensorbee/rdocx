@@ -3728,6 +3728,13 @@ field span. Positive coverage equals the ordered vector length. Outside entries
 retain actual materialized run bytes, while field entries are absent. An absent,
 changed or unproved span returns no mapping. Both bridges are implementation
 carriers with no new model field, authoring operation or Python/WASM method.
+The additive native-only doc-hidden companion
+`CT_P::field_source_run_fragments_observed_at` returns a concrete observation
+beside the existing source fragments. Its metadata describes actual copies from
+the same executing materializer, without granting Field or Source authority.
+The original bytes-only getter retains its signature and inactive receipt path.
+This Rust API addition requires compatibility inventory and version review.
+There is no corresponding Python or WASM authoring method.
 The run fragments are operation-local source, not a persistent exchange format.
 Private comparison frames retain actual run templates and parent namespace
 bindings beside scoped snapshots. Existing insertion publishers keep edited

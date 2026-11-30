@@ -10609,6 +10609,14 @@ Independently define which qualified run-format differences become revisions ins
 Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
 
 
+The adopted source mapping contract includes one additive doc-hidden lower
+parser observation companion and an operation-private physical-part projection.
+Actual materialization, mask and namespace producers supply the copy receipts.
+The original bytes-only getter and old Results remain intact. Complete selected
+raw origin, whole-owner integrity, clone lifetime and resource accounting remain
+separate acceptance obligations. Implementation and qualification remain owned
+by F-X387, with Rust compatibility disclosure required before release.
+
 ### F-X388, Compare paragraph count and alignment changes inside table cells
 
 **Sprint**: S96.1

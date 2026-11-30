@@ -6329,6 +6329,17 @@ Raw container header changes are attributed separately from ordered member names
 
 ## Neutral input allocation controls
 
+Protected Field source mapping controls distinguish whole physical owners from
+selected raw intervals through unequal masking, namespace insertion and actual
+shared-run materialization. Test the original bytes-only getter against its
+observed companion, including absent receipts and unchanged old errors. Real
+main, related, nested and paired owners must supply their own part and copy
+receipts. Generated gaps, partial overlap, repeated or backward pieces, stale
+roles and unavailable metadata must not manufacture contiguous raw origin.
+Measure actual map copies, growth, hashing and failed-prefix work separately.
+Source review and geometry controls do not replace public comparison,
+save/reopen, accept/reject or the complete native and installed acceptance.
+
 Focused input controls compare exact package payloads, held clones and reopen
 results before inspecting actual buffer identity. Capture controls compare raw
 bytes and source ranges across BOM and reader modes before inspecting emitted
