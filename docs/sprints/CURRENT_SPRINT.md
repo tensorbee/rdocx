@@ -10154,3 +10154,8 @@ The S08 executor handover generalized the earliest foreign-attribute mismatch to
 ## Q-S961-INT-1704, F-X387 delimit the actual Mixed test coverage
 
 Source31 now passes the original Mixed test, but source inspection confirms that function contains diagnostic-order and staging-work assertions without Accept, Reject or save/reopen calls. Earlier handover references to its unvisited Accept/Reject or save/reopen tails were inaccurate. Preserve the historical packets and record the exact source-bound correction in the current execution handover. Qualify only the assertions actually present and executed. Keep the broader lifecycle requirements independently pending, without inventing completed coverage or rerunning an unchanged test for this documentary correction.
+
+
+## Q-S961-INT-1705, F-X387 identify the remaining two assertion frontiers
+
+Source31 passes thirteen selected functions, but the local-domain failure omits its actual geometry and first correspondence gate, while healthy reconciliation reports only the aggregate policy error. Preserve both failures and adopt the independently reviewed bounded observation proposal. Add temporary numeric context around the same two existing calls, retaining their inputs, assertions, single evaluations and short-circuit order. Use existing instrumentation storage only, preserve exact inverses and keep resource acceptance separate. Review the applied additions before a separately granted finite two-function run. Do not choose a product fix, weaken a guard or infer an unprinted cause.

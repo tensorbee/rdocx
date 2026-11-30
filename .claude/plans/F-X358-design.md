@@ -7760,3 +7760,92 @@ INT adopts only the source-backed finite separation: the original foreign-prefix
 Root fully read the finite namespace re-admission analysis and independent report. All5 analysis members,4 direct prior pins,2 source images and16 declared source extents authenticate. Independent pass1 reports0 defects,0 smells and0 nitpicks, report SHA256537cc50de18f503ffeed867f1ca8f6fc8de12f904d09783c9e661c867686e19e. Packet .claude/scratch/F-X358-q731-namespace-readmission-analysis-20261124 manifestcbb7d06973b1a878de8fc6b00214f13d326c129d58188264e05c482210f8ce02.
 
 INT adopts the bounded preservation result for the existing valid canonical Word Text/simple-Ruby family only. It does not establish every retained XML domain, a new runtime result or the original all-frontier old-error witness. Original required coverage and B1-B4/provider/funding/formal/final duties remain OPEN. No source, fixture, status or acceptance change is selected. F358 stays draft. NextQ795.
+
+
+## INT adoption of one prospective shrinking-text re-admission candidate
+
+Independent material pass1 reports0 defects,0 smells and0 nitpicks. INT adopts the exact bounded proposal below as investigation material in this sole draft. The original prefix remains unchanged. This adoption selects one prospective input and stop rules only. It does not approve F358, qualify Q731 or B3, close B1/B2/B4, change status or authorize source/runtime work. The following earlier pending-adoption wording is superseded only for that limited candidate selection. Actual source rebind, different test-material review and a separate native grant remain required.
+
+### Adopted prospective Q731 shrinking-text namespace re-admission material
+
+NORMAL design authorship only. This is bounded revision material for the existing sole draft, not a second plan, independent review or selected implementation. Preserve canonical plan f25f6cc0cda1f7f0802980e681a089513718e10321d1e5a705924a563a43d717 and its status. Root must independently assess and adopt any operative clause before a separate source/test grant. No source, Rust candidate, runtime, target, quota, Source or grammar change is made.
+
+## Remaining contract boundary
+
+The sole draft's B1-B4 at625-634 remain hard. Its latest finite Q731 adoptions at7750-7762 exclude only their named witness families. They do not close the required actual helper/write/admission/close/old-Err frontier, real ordinary delivered completion or typed/inherited old-error priority. All A1-A18 and LOCAL/final boundaries remain intact.
+
+The current Root also is not the private Ruby prototype. Root CT_Ruby at crates/rdocx-oxml/src/ruby.rs386 still exposes paragraph base_start/base_end. Its format_paragraph exists at lower document.rs8236, but that fact supplies neither natural RunContent::Ruby nor the proposed same-read Ruby provider. No source or provider availability is inferred by mixing those epochs.
+
+The following closure ledger makes the next source questions explicit:
+
+| Blocker | Concrete remaining closure, retaining the sole contract |
+|---|---|
+| B1 | Complete natural run-owned parse/write/edit/COW and current versus accepted/raw coordinates through copy/move/split/remove. Retain partial typed versus opaque decisions, nested Ruby ownership and qualified source correspondence. Actual RubyPosition/content_index is descriptive, with public client/migration and iterative unique/shared disposal proof. Finite prototype COW/import passes do not close the full publisher set. |
+| B2 | One actual outer-before-base style resolver and bounded deterministic measurement service, with empty/hidden/nested owner behavior, default/dirty/reset intent, signed extents and explicit-positive geometry continuity. No full pagination on save or invented ink-containment claim. Preserve exact old complete and partial imported properties rather than supplying broad defaults. |
+| B3 | Complete explicit/raw/legacy typed-level preservation, one-capture current/baseline sharing and exact comparator, all actual detach/namespace transcript and paid capture handbacks. Q731's all-frontier ordinary old error plus delivered completion is still missing. This proposal addresses only a distinct candidate for that one sub-obligation. |
+| B4 | Actual clear/new-cache/complete installer, both outer Field forms, same-projector complex inner run containers, simple/nested-wrapper refusals and ordered/current/scalar/lock/REF/error/held/fresh/reopen behavior. No universal completer, synthetic paragraph parse or existing three-method API availability is inferred from prose. |
+
+No new dependency or partial provider completion is proposed. F345 remains dependent on the genuinely completed integrated F337/F358 providers. HLD03/04/08/10/14 remain the exact five impact files. This note does not update them, add a new product file or replace the original final application/hash/resource/compatibility riders.
+
+## Exact source epochs
+
+D denotes ordinary frozen `.claude/scratch/F-X358-q731-early-error-discriminator-source-20261123/fixed/document.rs`,1663874 bytes,473e84e583352d64b58eebc453b43f47b43d63e225f853fb8e20b53ed263387b.
+
+T denotes ordinary frozen `.claude/scratch/F-X358-q713-q727-lint-source-20261123/fixed/text.rs`,2667671 bytes,fcfa76eb937a8168d81cb3da24a558cfb189ce03c9e44b4ca1d09dc06f79fdc4.
+
+New direct reads and their bounded extent hashes are in SOURCE-READSET.json. Whole-file identities do not claim a whole-file semantic audit. The adopted old-error/canonical-subset conclusions and separate normal noncanonical-owner note retain their documentary scope. No stopped controller, held tree, target or historical executor was read or invoked.
+
+## Distinct old-error producer
+
+Use the existing old capture-admission error, not Field publication-copy refusal and not a new Ruby metadata error. D10423-10432 compares actual needed capture bytes with retained_owner_work of the actual input length and pooled current facts. T36224-36239 defines the unchanged multiplier K=W_NS.len()+64=124.
+
+The relevant amplification is already exercised by D25622-25649: one shared long URI with200 distinct raw-owning runs causes an actual source-capture refusal, while20 runs are a separate admitted control. Pooling the URI once is intentional and not a bug. D3539-3579 charges one metadata record for each actual owner, while D3029-3033 deduplicates the shared namespace fact used by current_bytes at D10414-10420.
+
+A single noncanonical owner is too small for this obligation. Merely inserting a Field is incompatible with the delivered paired helper, and an empty Field publication set supplies no positive Field-copy demand. This proposal uses no Field and makes no claim against those finite exclusions.
+
+The new conjunction is legal same-item Text shrinkage with many real raw namespace owners. D16772-16785 already supports an empty replacement while retaining a genuine simple Ruby, and D6608-6625 accepts the direct old/current Text pair without requiring equal text length. D6689-6699 retains paired raw slots in order. The raw-owner namespace records and their returned maps must still be genuine. Nothing is assigned a Field role or enrolled as generated Original.
+
+## One frozen prospective literal
+
+LITERAL-MATERIAL.json contains the complete45199-byte prospective input and SHA-256ea9d639ea9fc6cc6a004120bdca0c58e7dd41a4929ba828b792555f00fa0a7ec. This is string material only, not a parsed Source or Rust candidate.
+
+Its exact paragraph has canonical w and x bound to `urn:` followed by400 ASCII u characters. Child order is one direct Text run containing40000 ASCII P scalars, one run containing the existing exact FX358_B3_RUBY literal from D36881, then200 copies of the exact existing stress run `<w:r><x:opaque/></w:r>`. These are200 actual run owners, not200 references to a fake Source. Ruby properties are explicit and unchanged. There is no Field, wrapper conversion, noncanonical Word namespace, QName-valued attribute or new accepted child grammar.
+
+The one operation has only that main XML input, no additional original Source, no children and the same immutable empty-string data value. The healthy partner makes no occurrence edit. The late candidate selects direct run0, scalar range0..40000 and the existing empty replacement with no property/delivery operand, using that actual data reference. Each mode starts a fresh independent operation from the same literal, rather than carrying a failed operation into another mode.
+
+The40000 real editable Text scalars are ordinary input, not a changed cap, artificial ledger credit or refunded work. Existing source reading, capture, constructor and model work must actually occur and remain paid. No mutation of an allowance/spent counter, extra parsed source, manually supplied map or new failure hook is selected.
+
+The fixed numbers have a source derivation, not a search protocol:
+
+- Shared URI length404, prefix length1. Existing declaration size9+1+1+404=415 and one shared owner record22+415=437.
+- Two hundred owner records need87400 bytes. The single pooled namespace fact is2+1+404=407 bytes, contributing50468 under unchanged K124.
+- Initial45199 source bytes plus50468 equals95667, leaving8267 over these declared records. Exact additional constructor/root demands and independent guards must still be checked, not waived by that margin.
+- The same records would exceed the late capture envelope if actual closed output length is below36932. Deleting the40000-scalar item makes such a short output plausible, but neither a serializer byte bound nor an actual result is asserted here. Actual emitted bytes/classification decide it.
+
+No count, URI length, padding, property or budget sweep is authorized. If this one literal reaches a different frontier or fails a premise, retain it as unqualified and stop for Root disposition.
+
+## Critical first-versus-late admission proof
+
+D9753-9758 installs the actual source binding scope. The paragraph/root emitter at T25966-25990 and run-root emitter at T14285-14311 may use an existing ambient noncanonical binding without redundantly putting it on each generated run. Namespace-only records and raw payload bytes must keep their actual existing policy.
+
+The decisive predicate is the shared x declaration's actual physical disposition. The first final-byte admission at D9808 uses empty inherited aliases. If x is still only ambient at that boundary, the ordinary capture planner cannot charge the same bound x record there. It derives membership from actual declarations at D10512-10543. This argument does not require canonical w to be absent: the missing shared x dependency is the distinction. If x is physically emitted early, that different result must be preserved and the proposed late witness may fail.
+
+The existing close at D9822 uses the saved real scope. Its lexical plan at D6168-6235 can insert missing x on the actual paragraph root. The nonzero insertion branch re-admits the real prefix/declaration/suffix chunks at D9038-9043. D10803-10814 recomputes capture admission from those actual input bytes and constructor facts. A resulting `original source capture exceeds admitted source work` is an old semantic admission error, reached before the new Ruby after-insertion metadata at D9070.
+
+Required proof remains OPEN: actual initial setup admits, unchanged/equal raw and metadata maps for all200 owners allow helper delivery, current Text shrink stays on the supported direct route, the bound writer succeeds, first admission succeeds, namespace close is reached, inserted input really has the declared owner/fact classification, and the exact old error occurs there. The count equation alone cannot prove those gates or every other close path.
+
+## Proposed operative test amendment for Root adoption
+
+Add one separately named prospective late discriminator in the existing lower document.rs test module. Preserve the old failed beforeimage, the revised early namespace discriminator, run31/run33 evidence, existing old controls and other16 new bodies. No new file/module/binary, alias selector or product behavior is selected.
+
+First require the no-edit healthy partner on the exact same input, operation data and source recipe to complete with its full Ruby/raw-map/custody assertions. It must deliver the real aggregate and complete once. With one Ruby, its expected existing eight-stage vector is `[1,1,1,1,1,1,1,0]`. Retain exact owner order, all200 raw payloads and their real source/metadata map classifications. Do not use this positive to credit later mutation or a default budget result by assumption.
+
+Then run the one empty-edit candidate in three independent metadata modes using only the already selected optional-map and association-reserve controls. Ordinary mode must observe helper/write/admission/close/old-Err plus actual validator/factory/delivered completion, expected existing vector `[1,1,1,1,1,1,1,1]`. The exact cause must be the old capture-admission InvalidValue message above.
+
+The typed optional-read-map and inherited terminal-association modes must consume their respective actual existing fault sites, remain distinct causal channels and return that same reached old error. Their expected prefix is helper/write/admission/close/Err1, with validator/factory/completion0. Do not require fake delivered completion for a missing aggregate. Require actual hook consumption and restored capture rather than crediting an unconsumed flag. No new late-old-error hook or message classifier is permitted.
+
+The existing stage order is useful without another XML read: D9821's close-entry counter occurs only after D9808 admission succeeded. D9828-9838 performs actual delivered completion after the owned old Result and returns old Err first. Exact source-bound counter assertions, causes and actual artifact/catalogue/body receipts are required. Stage entry alone is not a successful write/admission or a substitute for the exact old error.
+
+If the ordinary function returns early, helper returns None, a real source/map/copy/model refusal occurs first, the first final-byte admission fails, close inserts no relevant declaration, metadata alone fails, the candidate unexpectedly succeeds or any premise is unmet, record the actual frontier UNQUALIFIED. Do not alter the literal or expected stage vector to obtain GREEN. The all-frontier obligation remains open until it actually qualifies, and any different direction requires explicit Root review.
+
+This amendment selects only a reviewable candidate and stop rule. It does not prove B3, approve all close errors, close B1/B2/B4, qualify a provider or authorize a source/runtime phase. Rebind the actual integrated/prospective source and all unchanged source/work/error contracts before a separately reviewed test-only preparation and later isolated native grant. No final Word/schema/installed/NativeAll/PythonAll/resource/hash/CI/SemVer gate is required to decide this design candidate, and none is waived.
