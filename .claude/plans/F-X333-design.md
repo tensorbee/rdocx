@@ -1,12 +1,14 @@
 # F-X333, Credit template range header copies in the scoped Field work ledger
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X329, F-X353
 **Test gate**: regression
 
-**Design closure**: the restored canonical consumer contract has an independent clean assessment, with later selected Q560 producer-classification work and Q1667 current-caller reconciliation requiring affected review. F353 is still draft and pending, and its complete producer coverage is not closed. This consumer is not approval-ready. Source qualification, actual provider completion and all final acceptance remain unperformed. This is the ONE canonical F333 plan. Historical HOME draft8922b340 and partial review7c27342b are immutable evidence, not a second active plan or an approved implementation.
+INT approves the operative prospective contract on 2026-11-30 under the standing recommendation-adoption ruling after genuine independent whole-contract pass2 reports zero defects, zero smells and zero nitpicks. The assessed plan is SHA-256 `ee5c8f673dd4be9ad38c5fd5dd04c3cdb00d515226b5abf194b0d65dc329f4db`, and the review is `.claude/reviews/F-X333-whole-contract-pass-2.md`, SHA-256 `2de5ac88baefa9251481f48b3b14ff2480a9245caaa8df640db1af522e432296`. This approval supersedes historical draft and reconciled Q560 design stops while retaining all A1-A21, complete typed-provider/consumer, G3/G4, physical Source, funding, compatibility and test obligations. Actual F353 LOCAL completion and integrated ancestry remain required before claim, with the formal F329 prerequisite. No current callable availability, implementation, runtime, LOCAL or final-gate credit is asserted.
+
+**Design closure, current**: complete prospective Native consumer adoption is defined by the final Q560 complete Native consumer adoption section. It supersedes obsolete provider-draft/count and limited three-producer closure statements, including the former note receiver choice, while preserving their historical evidence and every A1-A21 obligation. F353 and F362 designs are approved. Actual integrated F353 completion and its F362 LOCAL ancestry remain claim/start barriers. This sole plan remains draft until different whole-contract review and INT approval. No callable availability, implementation, runtime, funding or LOCAL is inferred.
 
 ## Problem
 
@@ -549,3 +551,174 @@ The shared private plan must expose its merged sorted edits to all ordinary call
 Q560 is not closed by this census. The selected nested outcomes on three operation methods distinguish only their actual producer refusals. Current namespace completion at lower document7673, paragraph formatting8236, model/notes/comments writers and their real leases, and independent template text-copy reservation6541 remain separate named-refusal boundaries. Their ordinary, callback, registry, metadata and normalized causes must be classified at real producer/caller boundaries before the complete F333 named-refusal acceptance is approval-ready. No message, public variant, later sticky flag or outer render catch supplies that distinction.
 
 Next planning priority is the sole F353 provider contract and its actual caller/producer closure, not more F333 consumer rewrites. A material wider public or private provider signature/ownership change requires explicit provider-plan reconciliation and different independent assessment. All original test matrices, twenty-one acceptance rows, HLD impact, risk riders, actual OLD/FIXED/source/work/callback discrimination, full LOCAL and final49/Word/schema/installed/resource/CI/SemVer/F321 obligations remain unchanged and unperformed here. No product, status, progress, Cargo, tool probe, target, commit or publication action occurred.
+
+
+
+## Q560 complete Native consumer adoption, current
+
+NORMAL remediation of the retained whole-contract pass1 D1 under existing Q560. The ended review remains unchanged. The predecessor was97188 bytes, SHA-2565a59a097fa60fe55102dda019a2d875f8c3313f732d3745e8a7847455080486f. This is the one operative consumer adoption, superseding the earlier limited repeat/compose/rewrite coverage and its remaining-open statements. Earlier proposed six/seven-callable counts, metadata-only loader selection, untyped named_ledger_refusal declaration and F353/F362 draft-state descriptions are historical where they conflict with this section. No original acceptance, old error, producer authority, work or final gate is superseded.
+
+### Current provider and source authority
+
+F353 is approved on the independently reviewed189ffd91 operative contract, with status/provenance added separately. Its exact public39, changed existing core capture generic,19-file scope, private SourceCopyFailure/Legacy-Classified transport and309 enclosing-node propagation are the provider contract. F362 is approved design88872e56cc7eb8993b5ff8d1f57808fda3bec5933f235fd3881dbfb8120ec585. Neither is an implemented API by design approval. Actual F329 and integrated F353 completion are formal F333 claim prerequisites. F353 in turn requires actual F331/F360 ancestry and genuine integrated F362 LOCAL. F333 does not become a completion prerequisite for F353. Revalidate actual completed source/contract revisions at claim.
+
+Current Root after F407 integration9b38 is the concrete source census below. The prior2e9/3fd source rows retain their epoch and are not described as current. F374 and F387 workers are independent and not imported. Any later integration requires exact caller/constructor acknowledgment before implementation, preserving applicable evidence only for unchanged actual source.
+
+Current Root HEAD `60ee12c1f5c39582df1acd519a62cf94a70fe96b`.
+
+| Current source | Bytes | SHA-256 |
+|---|---|---|
+| `crates/rdocx/src/document.rs` | 5478022 | `b6523febad3144c424e15d8e0f117ada01ba20a1d453825dd0d7d4d90bfc1f05` |
+| `crates/rdocx/src/field.rs` | 1826022 | `9a7d8f62a7f60b2b9bd05ee80172ddf8ab22faf6fccf3fea8b2d5ff63e73f397` |
+| `crates/rdocx/src/template.rs` | 354486 | `39a186ebaca16ba549a3138df72a4978d92564bb8ae098a04cad6af5f99bb3ce` |
+| `crates/rdocx-oxml/src/document.rs` | 1543162 | `05b310c80bf75078136dcf463375ef958cba03d878821a8ab7e44a5470e4440c` |
+| `crates/rdocx-oxml/src/text.rs` | 2304347 | `558c79bbf65cfecd54078bdc00c4ded850126a9eece325d6ce47264c28c3fb51` |
+| `crates/rdocx-py/src/document.rs` | 899843 | `e6ba9c7ac30b7ee5da491443b7045ddc141136ca6451220321abf9d2deeae8b9` |
+
+### Exact transport and real consumers
+
+Select exactly the provider's crate-private Native transport in existing document.rs:
+
+```rust
+pub(crate) enum NativeProducerFailure {
+    Ordinary(crate::Error),
+    NormalizedWork(rdocx_oxml::OxmlError),
+}
+```
+
+This enum is private error data, not a public Error or source capability. Ordinary arbitrary Native/Oxml conversions create Ordinary only. A NormalizedWork value is constructed ONLY by consuming the actual inner failure from an approved producer-classified call. No callback, I/O kind, text, later resource_refused query or error supplied by a user can create that tag. No sticky/latest-error storage, TLS or second marker is introduced. F353 owns the actual private lower I/O marker and its immediate terminal decoding. Native never constructs or inspects that marker.
+
+For every shared helper in the following current table, move its SAME substantive algorithm into a private `_with_producer_outcome` core. Retain exactly its existing receiver, concrete arguments, lifetimes, generics and successful return T. Change only Result<T> to std::result::Result<T, NativeProducerFailure>. Its ordinary existing adapter keeps the exact old signature and returns Ordinary(e) as e or NormalizedWork(e) as crate::Error::Oxml(e). Template parents call the typed core and propagate the same error. This transformation applies through actual enclosing helper calls to the selected template policy owner, including nested local functions. A function already in the typed chain is not implemented twice. Pure parsers, validators, arithmetic, metadata and callback failures become Ordinary at their original question-mark point. An old catch/match examines the contained old error at the original point, makes the SAME choice and preserves the tag only for the exact returned error. If swallowed, that failure and its tag die there.
+
+The exact lower-call mapping for the table is deterministic: each listed original method with a selected `_with_work_outcome` sibling uses that sibling in the typed core. Ordinary compose_sources uses compose_sources_with_retained_note_fields with producer=None, except the genuine first-note binding uses its actual Some producer. repeat_source uses repeat_source_with_work_outcome. The template note factory uses the combined notes method specified below. Successful values, byte/maps, counts, role scopes, constructor order and old query priority are unchanged. General/rich/ordinary adapters still invoke the same substantive body and flatten, without template activation or earning just because the call is typed internally.
+
+The table is a production pre-test-bank method census. Actual receivers were checked against their surrounding operation/template bindings. It includes the real scoped paragraph read in paired_text_box_projection and both serialized-main/canonical-source repeat paths, rather than borrowing an older table's omission. restart_numbering is explicitly unrelated. Same-name model methods and test functions are not migrated by text matching.
+
+| Actual owner and declaration line | Actual selected lower calls in source order | Consumer policy |
+|---|---|---|
+| `document.rs:5474 namespace_replay_copy` | `repeat_source@5484` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:5584 replay_nested_namespace_declarations_in` | `compose_sources@6070`, `compose_sources@6156`, `repeat_source@6157` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:8459 apply_borrowed_template_source_edits` | `compose_sources@8485` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:12416 read_document` | `source_document@12427` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:12540 document_source` | `source_model_document_from_read@12559`, `source_model_document@12566` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:12975 serialize_in` | `source_model_body_item_from_read@13055`, `repeat_source@13062`, `source_model_body_item@13073`, `repeat_source@13083`, `repeat_source@13139` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:13175 assemble_in` | `compose_sources@13198`, `declare_source_w14_on_root@13199`, `repeat_source@13200`, `repeat_source@13245` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:17612 package_authoritative_body_source` | `compose_sources@17633`, `compose_sources@17639`, `close_source_namespaces@17640`, `compose_sources@17643`, `compose_sources@17667`, `close_source_namespaces@17668`, `compose_sources@17670`, `compose_sources@17680` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:19291 set_story_source_xml_in` | `declare_source_w14_on_root@19327`, `repeat_source@19328`, `source_comments@19428`, `source_notes@19458` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:19681 serialized_note_fragment_in` | `source_model_note_from_read@19697`, `source_model_notes@19716`, `compose_sources@19732`, `close_source_namespaces@19736` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:19928 append_story_sources_to_root` | `compose_sources@19982` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:20158 append_generated_note_sources_to_root` | `compose_sources@20223` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:20701 paired_text_box_projection` | `document_block@20790`, `paragraph@20831` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:21012 copy_template_source_range` | `compose_sources@21022` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:21028 retain_template_source_range` | `compose_sources@21037` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:21046 prepare_template_source_programs_in` | `compose_sources@21255`, `close_source_namespaces@21257` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:21619 paired_scoped_edits` | `replace_block_with_literal_input@21651` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:31100 canonicalize_all_drawing_ids` | `repeat_source@31664` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:31913 canonicalize_related_story_relationships` | `repeat_source@32105` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:32498 from_package_reusing` | `source_document@32568`, `source_notes@32760`, `reserve_template_text_copy@32763`, `source_comments@32791` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:33256 prepare_current_field_models` | `prepare_template_field_from_read@33299`, `prepare_template_field@33305`, `install_template_prepared_fields@33331` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:34063 serialized_main_part_with_scans` | `repeat_source@34079` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:34114 canonical_source_in` | `repeat_source@34124` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:35351 flush_dirty_related_story_models_in` | `source_notes@35382`, `repeat_source@35410`, `repeat_source@35431`, `source_model_notes@35455`, `repeat_source@35463`, `source_model_comments_from_read@35500`, `source_model_comments@35506`, `repeat_source@35513` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:35820 refresh_related_story_caches_in` | `source_notes@35831`, `source_comments@35849` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:36924 project_fragment_part_source` | `compose_sources@36943`, `repeat_source@36952` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:44313 omit_glossary_selected_body_comments_in` | `compose_sources@44396`, `close_source_namespaces@44401`, `compose_sources@44440`, `repeat_source@44449` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:44469 omit_glossary_fragment_note_comments_in` | `compose_sources@44515`, `close_source_namespaces@44520`, `compose_sources@44524`, `repeat_source@44533` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:44556 fragment_note_dependency_in` | `compose_sources@44582`, `close_source_namespaces@44583`, `repeat_source@44584` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:44704 ensure_fragment_note_part_staged_in` | `source_model_notes@44736`, `repeat_source@44744` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:44782 publish_fragment_note_staged_in` | `compose_sources@44822`, `source_notes@44831`, `repeat_source@44836` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:49532 restart_numbering` | `paragraph@49540` | Ordinary only, unrelated numbering API. Keep existing adapter. |
+| `document.rs:55570 replace_scoped_candidate` | `replace_block_with_literal_input@55794` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:56508 template_note_identities` | `source_notes@56546` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:56612 template_fragment_program_from_source` | `close_source_namespaces@56620`, `compose_sources@56623` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:56645 template_require_cell_source` | `repeat_source@56652`, `close_source_namespaces@56670`, `compose_sources@56677` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:56683 template_publish_program_source` | `compose_sources@56744`, `repeat_source@56749` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:56892 template_import_repeated_blocks` | `compose_sources@56940`, `close_source_namespaces@56947`, `repeat_source@57000`, `source_model_comments@57133`, `repeat_source@57156` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `document.rs:57331 template_publish_scalar_source` | `repeat_source@57363` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `field.rs:5805 apply_fragment_xml_edits` | `compose_sources@5838`, `repeat_source@5846` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `field.rs:6283 import_fragment_content_with_state` | `repeat_source@6356`, `source_notes@6683`, `source_notes@6707`, `repeat_source@7336`, `source_notes@7734`, `compose_sources@7778`, `close_source_namespaces@7786`, `repeat_source@7788`, `repeat_source@8240`, `compose_sources@8497`, `repeat_source@9355`, `source_model_comments@9485`, `source_comments@9521`, `source_model_comments@9577`, `repeat_source@9668` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `field.rs:10809 remap_fragment_style_collisions` | `repeat_source@10908` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `field.rs:11781 remap_fragment_companion` | `compose_sources@11789`, `compose_sources@11806`, `repeat_source@11812` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `field.rs:11918 fragment_selected_dependency_owners` | `source_notes@12047` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `field.rs:21496 patch_bookmark_source` | `compose_sources@21524` | Template typed body and transitive callers, ordinary adapter for every other path. |
+| `template.rs:233 reserve` | `reserve_template_text_copy@246` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:1094 parse_program` | `compose_sources@1112`, `close_source_namespaces@1113`, `template_replaceable_texts@1114`, `compose_sources@1140`, `close_source_namespaces@1141`, `template_row_replaceable_texts@1143`, `reserve_template_text_copy@1148`, `reserve_template_text_copy@1154` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:1280 evaluate_program_blocks` | `reserve_template_text_copy@1302` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:1489 validate_program_numbering` | `compose_sources@1508`, `close_source_namespaces@1513`, `source_paragraph@1514` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:1555 format_program_execution` | `reserve_template_text_copy@1599` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:1702 replay_program_blocks` | `compose_sources@1750`, `compose_sources@1789`, `compose_sources@1857`, `close_source_namespaces@1871`, `format_paragraph@1894`, `reserve_template_text_copy@1915`, `compose_sources@1941`, `compose_sources@1978`, `compose_sources@1984`, `close_source_namespaces@1993`, `compose_sources@2002`, `repeat_source@2030`, `compose_sources@2083`, `compose_sources@2100`, `compose_sources@2141` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:2150 restore_paired_copy_root` | `compose_sources@2164` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:2206 replay_program` | `repeat_source@2226`, `compose_sources@2271` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:2585 exclusions` | `replace_original_template_literals@2632`, `replace_original_template_literals@2691`, `repeat_source@2693` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:3540 evaluate_expression` | `reserve_template_text_copy@3570`, `reserve_template_text_copy@3612`, `reserve_template_text_copy@3674` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+| `template.rs:4492 scalar_text` | `reserve_template_text_copy@4500` | Template typed body and transitive callers. Callback/parser errors remain Ordinary. |
+
+The table contains56 actual owners and159 selected method calls, including the one explicitly ordinary restart_numbering call. The original nine Q1667 body_identity_edits callers remain independently binding with their merged-versus-non-Field dispositions. They do not become a credit or error-transport authority. body_identity_values continues the same semantic selector and actual event-validation order.
+
+Template cfg(test) methods outside the production owner table retain ordinary adapters unless a new genuine discriminator intentionally calls a typed entry. Their actual existing tests and fixtures remain unchanged, including the F378 two-import helper, F380/Q1646 banks and older scoped preparation/replay helpers. The cfg(test) f378_publish_repeated_selected_story_fixture still calls the same real finalizer at template.rs6309. Its direct lower calls are ordinary test setup, not named-refusal production evidence. Other Native source callers beyond the three-file F333 scope keep the ordinary adapters and unchanged public signatures. Every final caller, initializer and cfg branch must be reconciled against these pinned actual owners before source freeze. That is implementation qualification of this selected rule, not a choice to leave a producer uncovered.
+
+Methods of public39 not reached by these current production Native owners retain their provider ordinary adapters and their F353 per-root tests. F333 adds no artificial call merely to exercise a public signature. The actual free pure selector and recipe remain error ordinary and supply no Source, Field identity or credit. enter_template_story remains the exact nonallocating filter and is called only at the previously selected genuine expanded-original boundary.
+
+### Combined note receiver and exact branch priority
+
+The scoped factory at current document.rs32760 uses exactly this already selected F353 public method:
+
+```rust
+pub fn source_notes_with_producer_metadata_and_work_outcome(
+    &mut self,
+    source: &ScopedWordSource,
+) -> Result<Result<(rdocx_oxml::footnotes::CT_Footnotes, Result<()>)>>;
+```
+
+This is a reference to F353's public declaration, not a new F333 public method. The three existing channels are distinct. Outer Err is the actual old ordinary error and preserves the old zero-text reservation followed by Default only if that reservation succeeds. Invoke reserve_template_text_copy_with_work_outcome(0) at the SAME actual old location32763. Its outer error remains Ordinary, its actual inner field-work refusal becomes NormalizedWork, and successful zero reservation allows the original Default. Its independent template-copy budget failure stays ordinary. No model Read or retained binding is recorded for that fallback.
+
+Ok(Err(old_work)) from the combined note reader is the actual normalized-work refusal and immediately propagates as NativeProducerFailure::NormalizedWork through the actual template caller. It has no returned notes and never takes the old malformed-note Default path. The old ordinary reader and non-template factory adapter still keep their old ordinary behavior. Ok(Ok((notes, metadata))) installs the SAME actual returned notes. Inner metadata success permits only the existing actual current package/Source/model binding. Actual Allocation/Size is staged in ScopedNoteReadCompletion with persistent incomplete status and delivered into the actual Native owner on both outcomes. It is not guessed from an old I/O Result and cannot be dropped into Default or classified as work. No second reader, fresh model, replay or new source input is added.
+
+Other actual source_notes callers use the selected work-outcome method in their typed core, with their own original fallback/error branch retained. They do not claim the note factory's metadata completion merely because they read the same part. from_fragment_read, take/put, refresh, direct replacement/COW and physical locator validation preserve the previously specified real Weak triple and invalidation. Field/source/package borrows end before pending delivery and are reborrowed only from the current actual entry. Existing ordinary None paths store no completion and allocate no new binding.
+
+### Named owner policy, callbacks and old finalization
+
+Replace the obsolete proposed named_ledger_refusal(Error) mechanism. At each actual template policy boundary, match NativeProducerFailure directly: Ordinary(e) returns that SAME e, while NormalizedWork(old) maps only that actual producer cause to the existing invalid-template reason `a rendered field needs more work than the template admitted`. A shared helper never flattens before that owner. Public non-template adapters return the actual old Oxml payload. The F336 suffix is selected only by its genuine checked related-story owner, with its real physical part. Main or unrelated paths keep F333's unsuffixed reason. No filename guess, optional part alone or error-message inference establishes related ownership.
+
+Actual policy boundaries are the private render_grammar owner and its actual related-owner replay/import paths. The public Document render methods at current document.rs56100/56105/56119 retain exactly their arguments and Result<usize>, and keep their one existing render_grammar invocation. Move render_grammar's substantive body into render_grammar_with_producer_outcome with its exact existing document/data/versioned/formatter operands and callback lifetimes, returning std::result::Result<usize, NativeProducerFailure>. Existing render_grammar keeps its exact signature and performs the actual template-owner match after that one substantive invocation. This is real class-to-policy conversion, not an ordinary flattening adapter or another execution. The checked related-owner branch may map its own NormalizedWork to its selected F336 error at that physical owner and propagate that resulting already-selected Native error as Ordinary. The main owner maps only a remaining actual NormalizedWork tag. Invalid grammar version still refuses at its existing check before grammar/candidate work. Native callback results are Ordinary immediately and retain exact invocation order, mutation, location and reached effects. A successful earlier producer is no retained cause. A swallowed real producer error cannot tag a later callback. No private enum or marker escapes Native or Python.
+
+Current F407 finalization is mandatory old work. document.rs33733 prepare_template_publication consumes the candidate, first runs prepare_and_reopen_staged, then validates affected template comment publication against the original Document, then returns the real prepared candidate. The actual production template.rs3282 and genuine helper6309 keep this SAME finalizer and order. Their errors remain Ordinary and win over later new Native metadata refusal. Do not bypass the comment proof, replace the helper with a plain reopen, add a global gate, reanchor, garbage collect or introduce a F333-to-F407 completion cycle. The F407 code is current integrated old behavior, not a new F333 provider API.
+
+For the changed production path, retain all existing old work through chart publication and prepare_template_publication. Only AFTER that complete old finalizer succeeds select any pending Native Allocation/Size as its existing payload-free Oxml Io error, then drop evaluation and commit_template exactly once if no pending remains. The returned prepared candidate is private until this decision. For the existing no-change early return, keep its original absence of finalization and check pending after all reached old work, immediately before returning the original count. The test helper's existing finalizer likewise precedes pending selection and commit. Existing lower public metadata Err under Q432 still exits at that earlier selected boundary and does not supply an unavailable Source for later continuation. Callback side effects and reached old work are not rolled back.
+
+The existing Python dict/optional grammar-version dispatcher and template_render_pyerr mapping remain unchanged. Python gets no new method or callback form. Invalid-template/unsupported-version Other still maps to ValueError, other errors keep the actual shared conversion. Both original document bytes and held state stay atomic on refusal, with actual final-source Native and installed Python tests required.
+
+### Source, funding and conditional coverage retained
+
+F353 owns exact OriginalFieldKey/facts/current relation, complete exclusive Simple or isolated Complex images, measured final Summary, actual map demand and physical source recipe. Native supplies only actual allocator maps, current installed Source/model custody and selected activation. The same one operation stages G3/G4 prepared versus old-only reservation and consumes one real destination packet. Unknown pays base first, exact owner pays only its remainder, converted allowance is spent by that same debit and no spare global balance or renewed input exists. Q745's live structural/balance exclusion and complete demand domain remain mandatory under actual shared owners. Q750 later same-key G=0 scalar spend stays outside that live seam. Normalized source copying, inner XML and scalar prepayment remain distinct actual costs with exact once-prepaid transport.
+
+A bytes-only or generated arm gets no invented Source or earning from its name, map, equal bytes or typed return. A required actual unbound note/endnote/import or generated inside-root positive needing nonzero credit remains a design stop until its real supported producer/custody mechanism is selected and reviewed. No whole mandatory positive is repinned Unknown. The original A1-A21 denominator, all49 baselines and previously qualified/failed epochs remain unchanged. Existing F353 design selection is not runtime evidence for these cases.
+
+### Added genuine error and publication discriminators
+
+Keep every original A1-A21, C1-C10 and meaningful N1-N12 obligation. Add the following finite named cases in existing Native unit/integration banks and use actual available producer inputs, not assigned flags or forged errors:
+
+| Case | Actual required discriminators | Proves and wrong implementation rejected |
+|---|---|---|
+| Q560-C01 | Same genuine namespace zero/nonzero insertion, actual formatter final write and source-model/read/notes/comments families under independent operations | Actual value/maps/bytes match ordinary counterpart and real normalized refusal remains tagged through its listed Native owner |
+| Q560-C02 | Actual constructor/output refusal versus registry, invalid Source/range/map and independent template-copy budget competitors | Exact old first error and second writer_error payload, no classify-by-message or shared resource flag |
+| Q560-C03 | The real combined note reader's ordinary failure, actual normalized middle failure and old successful notes with metadata failure | Old ordinary zero-check/Default only, exact zero-reservation competitor, no fallback on work or metadata and no successful binding on Pending |
+| Q560-C04 | Actual shared serializer/assembly/current cache path reached by template and ordinary public consumer | Same substantive algorithm, ordinary adapter public compatibility, no tag lost at serialized_main_part_with_scans/canonical_source_in or paired paragraph read |
+| Q560-C05 | Genuine formatter returns every identical historical public error before and after actual producer success | Exact callback class/payload/order unchanged, no Source admission for callback Err |
+| Q560-C06 | Old optional catch swallows a reached producer failure and later callback or ordinary work fails | Later error remains ordinary and no residual tag or second producer execution |
+| Q560-C07 | Real classified failure across actual event/direct-I/O and nested shading/section/Math producer route | F353 private marker decoded only there, Native never sees it and no public replay can forge work classification |
+| Q560-C08 | Existing final prepare/reopen refusal, F407 affected-comment refusal and new Native metadata pending | Complete old finalizer error wins, no bypass, source publication/custody exact and no partial commit |
+| Q560-C09 | Real no-change old success with Native pending and genuine changed success without pending | Correct original count/early-return policy, no unnecessary finalizer, pending checked at its exact owner completion |
+| Q560-C10 | Ordinary None/bytes/General/rich and selected empty/same-name edit controls beside scoped consuming path | No extra scan/reader/copy/callback/binding allocation, no new credit and unchanged old error |
+| Q560-C11 | Versioned, legacy, formatter, loop-only and identical installed Python input across all original named refusal/success promises | Full actual final provider/Native surface, no three-root-only acceptance or narrowed A-ID |
+| Q560-C12 | Actual checked related owner versus main/unrelated normalized refusal and malformed owner provenance | F336 part suffix only for proved owner, F333 unsuffixed reason elsewhere, original provenance error precedes activation |
+
+Mutants independently drop one real namespace/format/model/read/writer/text-copy tag, flatten in a shared helper, use metadata-only note reader in the factory, route normalized note refusal through Default, classify independent-budget/callback/registry errors as work, leak swallowed tag, bypass old prepare or F407 comment validation, select Native metadata before the old finalizer, omit actual pending before no-change return, renew a bytes/ordinary credit or double-apply the Field recipe. A kill requires a real admitted semantic assertion failure after valid setup, with actual per-case artifact/input/source and restoration. Compilation/setup failure is not a kill. No additional oracle, baseline rewrite or product edit is authorized by this design.
+
+### Current closure and gates
+
+The complete selected producer/caller mechanism is now specified, not left to the earlier remaining-open three-method proposal. Public39/private309 and the exact Native owner table are the selected contract, with current source receiver/type/cfg, transitive-call and lifetime verification still required before source freeze. A concrete inability to preserve an old callback/fallback/result, required positive, one-buffer transaction or current Source custody reopens design before implementation continuation. Missing implementation or runtime alone does not make this prospective contract undefined.
+
+Existing HLD04/10/14 are still the work list. Document the complete39-root coordination, combined note receiver, private cause/ordinary adapter boundary, old F407 publication law and installed behavior there before verification. F353 owns its HLD03/04/10/14 provider accounting/API scope, without a second accounting rule or circular completion dependency. Keep existing parser/raw XML, current/frozen/cache projection, resource, error/API/SemVer, packaging and family risk riders. No public F333 API, binding, unit/default conversion or wider quota is selected. All49 hash entries remain immutable, and final Native/Python/Word/schema/oracle/resource/CI/SemVer/F321/sprint gates remain the integrated union.
+
+Different whole-contract review precedes INT approval. Actual completed F329/F353 and required provider LOCAL/formal ancestry precede claim. Exact legitimate Base re-census and test-first OLD precede implementation, followed by fixed source/GREEN/discriminating work and failure controls, meaningful mutants, independent microscope to0D/0S/0N, scoped LOCAL, normal prepare/integrate and final riders. All existing evidence keeps its original source epoch. This plan remains draft and grants no source, runtime, status or publication action.

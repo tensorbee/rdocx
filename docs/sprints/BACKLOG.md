@@ -9129,3 +9129,13 @@ Root preapplication authentication expected a flat file map while the actual OLD
 ## Q-S961-INT-1680, F-X353 reconcile the operative design approval boundary
 
 The genuine whole-contract review finds current opening and dependency clauses that still make exact-demand and pre-debit factual investigation an approval blocker, while later G3/G4/Q745/Q750 clauses select prospective mechanisms without reconciling those stops. A retained clause also calls F362 draft despite its approved contract. Write one explicit current closure mapping for each old blocker, distinguishing selected prospective mechanism from any genuine remaining factual unknown. Keep approved provider contracts separate from actual LOCAL and ancestry needed for implementation. Preserve all original acceptance and future type, runtime, resource and final qualification. Status-only erasure is insufficient. The typed writer closure under Q1670 remains clean.
+
+
+## Q-S961-INT-1681, start idle-agent assignments with the task tool
+
+Root queued the F374 stale-owner diagnostic with send_message after the recipient had completed F407 review. That tool delivers a message but does not start an idle agent. The live inventory still showed the completed review, so no diagnostic source or runtime credit exists for that interval. Reassign the isolated diagnostic with followup_task, explicitly cancel the stale assignment and verify active ownership. Use followup_task for new work on idle agents, preserving send_message for steering an already active task. Root has assigned F374 diagnostic authoring and F333 review to distinct active agents, with at most two product-source writers.
+
+
+## Q-S961-INT-1682, F-X387 retain actual prepared-child model coverage at alias binding
+
+The Mixed target trace identifies field_model_coverage built for a prepared cached child by graph_owner, while capture_result_descendants.bind transfers its occurrence, association, graph, scope and facts to the original alias without that coverage. The installed graph makes later graph_owner and graph_tree skip rebuilding it. FieldDisplayCapture.bind_run then cannot qualify the original field key, leaving target source capture pending and its index empty despite a semantic display and real part hashes. Transfer or move only the genuine corresponding already-built coverage at this same handoff, honoring existing one-use, collision, recursion, role and constructor proof. Preserve missing coverage as missing, all old Results and real storage accounting. No reconstructed Source, fabricated complete bitset, quota or weakened guard is permitted. Add genuine cached-alias and strict negative controls before affected runtime and independent review.
