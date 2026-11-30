@@ -9832,3 +9832,36 @@ The F407 claim exposed a prior one-row registration undercount in the generated 
 ## Q-S961-INT-1638, F-X387 qualify actual materialized composition work
 
 The frozen numeric-witness runtime completes all four independent bodies after successful CHECK, build and catalogues. Original opaque behavior and paired-host work pass. The composition-work body fails at comparison.rs41288 on its declared minimum eight real shell/content copy visits. Trace the actual materializer and counter owner before deciding whether implementation accounting or the source-authored premise is wrong. Preserve the failed receipt and all real work. No lowered threshold, fabricated count or kill credit follows from this finding. The separate mixed failure now identifies actual caller19197 and remains Q1632.
+
+
+## Q-S961-INT-1639, F-X381 resolve actual byte-view type inference
+
+The first fixed Native execution reaches CHECK and reports E0282 at field.rs10323 and10474 on ambiguous text.as_ref() uses. No library or test catalogue/body runs. Preserve the sealed49member actual execution and make the smallest explicit byte-view typing correction with the same whitespace and opaque-event semantics. Independent static review did not supply compilation proof. Requalify the actual CHECK before any semantic claim.
+
+## Q-S961-INT-1640, F-X381 qualify the test helper package type
+
+The same actual CHECK reports E0433 at template.rs6209 because the genuine repeated-current-Source test helper refers to undeclared OpcPackage. Use the existing concrete package type with explicit qualification in that test-only helper. Preserve its actual current-related and original-lineage assertions, all source fixtures and shipping behavior. No Source availability or test pass is inferred from this compiler setup failure.
+
+
+## Q-S961-INT-1641, F-X374 correct the capture checkpoint manifest decoder
+
+Root affected39 runtime4 stops before its first compiler probe because the runner expects a flat hash map while the current source packet uses files mapped to byte-count and hash records. No child starts and no product result follows. Preserve that failed attempt and qualify the actual23-member decoder before a separate finite successor grant. Product source, assertions and archive requirements remain unchanged.
+
+
+## Q-S961-INT-1642, F-X374 trace the reached GHR General source capture refusal
+
+Affected39 runtime5 completes18library tests and all52F380 core, oldP, extra and paired checks with both required export directories. GHR passes the corrected owner roster and then its later observed General import returns original source capture exceeds admitted source work at document.rs64863. Preserve the full input and old quota. Trace the actual operation, capture demand and owning budget before a minimal causal correction. No fixture padding, limit increase, invented Source authority or semantic pass credit follows. The integration4 and regression16 bodies remain separately unvisited.
+
+
+## Q-S961-INT-1643, F-X374 classify reached rich merge aggregate differences
+
+The separately granted same-artifact integration4 group completes1pass and3failures. Header/footer rich acceptance at integration_test.rs34781 returns72actual rows versus74expected and changed reuse and authored drawing-id outcomes. Section rich acceptance at33039 has46rows with13differences including early panics. Preserve complete source-authored expectations and classify each differing row against actual approved providers and predecessor behavior before changing code or literals. No learned golden replacement or assignment of causality to F374 follows from the aggregate mismatch. The third template/typed failure at30723 is another observed source-capture refusal under Q1642.
+
+## Q-S961-INT-1644, F-X374 trace the incomplete graph test stale owner
+
+The same-artifact regression16 group completes13passes and3failures. The incomplete-graph test stops at regression_test.rs40860 with Story::Stale before its intended refusal assertion. Trace the location construction and actual revision publisher, preserving atomicity and the intended incomplete-graph oracle. The other two failures reach source-capture refusal at50163 and are additional Q1642 observations, not admitted semantic passes. Do not relax stale-owner validation or rewrite expectations from output.
+
+
+## Q-S961-INT-1645, F-X381 complete equivalent opaque byte-view typing
+
+The second fixed CHECK succeeds past the first three repairs and reports E0282 at field.rs10479 on the Comment event byte clone. No library or tests run. Inspect all adjacent equivalent Comment, PI, GeneralRef and DocType arms together and use explicit borrowed byte slices while preserving each single clone, event tag and order. This is a coherent type-disambiguation repair, not permission to change opaque-envelope semantics. Preserve the second failed CHECK and independently assess the exact inverse before the next actual compile.
