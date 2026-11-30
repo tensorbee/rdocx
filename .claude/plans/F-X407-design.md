@@ -1,12 +1,12 @@
 # F-X407, Prevent template publication from orphaning retained comment roots
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X378
 **Test gate**: regression
 
-Sole draft under `/design F-X407 --draft` and Q-S961-INT-1617. Registration and the INT recommendation authorize this design, not approval, implementation, runtime or a provider checkpoint. Independent complete contract review is required. No second plan or tracker is created.
+Sole draft under `/design F-X407 --draft` and Q-S961-INT-1617. Registration and the INT recommendation authorize this design, not approval, implementation, runtime or a provider checkpoint. Independent contract passes2 and3 are clean. No second plan or tracker is created.
 
 ## Problem
 
@@ -258,8 +258,8 @@ Expected all49 baselines and seven samples unchanged. New refusal of an otherwis
 
 ## Implementation checklist
 
-- [ ] Independently review full draft, settle Q1617 and source/caller proof before approval.
-- [ ] INT reconciles the active F381 A5 T/S contract without rewriting historical1673/OLD51.
+- [x] Independently review full draft and settle Q1617 through contract passes2 and3, with source/caller contract closure before approval.
+- [x] INT reconciles the active F381 A5 T/S contract through Q1634 without rewriting historical1673/OLD51.
 - [ ] Reauthenticate actual F378 completion/Base/source and obtain normal claim/start/source grants.
 - [ ] Author/freeze complete OLD literal graph/error/atomicity bank in existing carriers and qualify actual first frontiers.
 - [ ] Implement the shared finalizer and logical projection contract, preserving all old None roles and F381 Some semantics, alias checks and separate external physical counts.
@@ -278,3 +278,10 @@ Expected all49 baselines and seven samples unchanged. New refusal of an otherwis
 | Q-S961-INT-1617, consumer adoption | Coupled sole-plan amendment is draft-reconciled pending Root final adoption and different changed-contract review. Conditional111->001 public positive feasibility is source-backed above, its exact literals/admission/runtime remain pending. No destructive repeated-public success is promised. Original51 is historical/interim until actual guard/consumer bank qualification. Separately qualify Q1615's corrected Header roster and new modern transport, preserving actual OLD SourceSome success. | Pending, no dependent approval/status change authored here. |
 
 The source-grounded decision is explicit, while its new callable implementation and tests remain prospective. A draft cannot be started. No user confirmation is requested in draft mode, and no code/runtime/source lease or independent approval follows from this author END.
+
+
+## INT approval, 2026-11-30
+
+Approved under the standing user ruling adopting INT recommendations. Independent contract pass2 closes the shared-reader mechanism and pass3 closes the coupled F381 consumer amendment, each with0defects,0smells and0nitpicks. Q1617, Q1625 and Q1634 are answered and adopted. This approval supersedes the preceding historical pending-review wording. The two actual final publication callers, strict None and separate Some roles, no-change and old-error priority, affected physical ownership, bounded public success/refusal domain, actual work and installed LOCAL requirements form the approved contract. Numeric public additions and new XML placement are inapplicable because neither is introduced.
+
+F378 is actually completed and integrated. F381 remains a running consumer with its current modern mechanism independently reviewed, not a completed or assumed provider. Both real integration orders still require explicit shared-hunk reconciliation and actual callable-source qualification. The F381 owner must acknowledge this revision before affected work. Claim/start, authored fixtures, all actual LOCAL and final acceptance remain unperformed. The factual readiness row above is an implementation preflight obligation, not an unresolved product decision or permission to broaden the parser.

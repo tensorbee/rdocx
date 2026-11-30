@@ -8917,3 +8917,12 @@ The separately granted same-artifact capture F-X387-Q1632-remaining-runtime1-202
 ## Q-S961-INT-1634, F-X381 and F-X407 reconcile public template success and refusal domains
 
 Adopt atomic refusal for the original destructive repeat inputs when they would orphan a retained ordinary comment root. Preserve those original inputs and Header reply parent ownership, without garbage collection, reanchoring or padding. Do not promise an unproved public repeated-copy success. Verify a separate source-authored affected-success input that removes paired range markers while retaining a genuine reference outside the conditional, then reconcile both sole plans and obtain an independent changed-contract review. F381 private repeated append proves importer lifecycle only and cannot supply public render parity. Approval remains pending actual contract closure.
+
+
+## Q-S961-INT-1635, F-X374 retain the actual main physical owner in GHR
+
+Affected39 runtime3 retains17passing library tests and2failed aggregates. GHR reaches an exact roster assertion omitting the genuine main document owner. The importer constructs that Body owner before selected H/F and comment closure at field.rs11927to11945. Reconcile the test-only expected physical roster from that source contract, retaining selected Header/comments and unselected-state assertions. The prior clean source review did not prove this runtime expectation. No product map or identifier may be inferred from output.
+
+## Q-S961-INT-1636, F-X374 declare the paired-numbering evidence directory
+
+Affected39 runtime3 completes all24F380core,14OLDP and7extra witnesses, retaining56OLDP exports. Seven subsequent paired rows stop before create_new because F380_NUMBERING_PAIR_DIR is missing at document.rs72300. These are setup failures, not numeric product failures. Census the complete selected helper for mandatory runtime inputs before the next finite grant. Supply separate fresh owned OLDP and paired directories, retain actual generated file identities and END binding, preserve all previous failure receipts and forbid other undeclared overrides.

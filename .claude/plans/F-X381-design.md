@@ -458,3 +458,8 @@ and all local/final evidence remain unchanged. Implementation still requires
 actual completed LOCAL, scoped evidence, clean independent microscope and an
 integrated F378 ancestor. No F380 dependency, Source fix, RED/GREEN or provider
 completion is inferred. Shared-file writers remain exclusive.
+
+
+## INT adoption of the coupled A5 amendment, 2026-11-30
+
+Q1634 and the coupled Q1617/Q1625 mechanism are adopted after independent F407 contract pass3 reports0defects,0smells and0nitpicks. This adoption supersedes the preceding proposal and pending-adoption wording. Original destructive T/S inputs require final atomic refusal when retained root ownership would be lost. The separately authored conditional111to001 affected-success topology and enabled111 partner retain genuine public success coverage. Private repeated append proves importer lifecycle only. All existing General, Python and rich modern transport, exact original-bank custody, installed LOCAL, Source and final acceptance obligations remain. F407 is an approved contract with implementation still pending, not an available provider. The active F381 owner must acknowledge this canonical revision and its limited affected-consumer scope before continuing.
