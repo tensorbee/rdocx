@@ -8607,3 +8607,33 @@ Implementation tracing identifies ordinary CT_Footnotes::from_xml at footnotes.r
 ## Q-S961-INT-1570, F-X392 direct Python capture must bind Cargo compiler routing
 
 Independent direct-capture pass1 identifies that the driver hashes literal rustc while Cargo can use inherited RUSTC, CARGO_BUILD_RUSTC or wrapper routes. Adopt the already reviewed CLI pattern: resolve the actual RUSTC operand and reject unapproved alternate Cargo compiler or wrapper routes. Preserve all fourteen generic functions and one-phase command, cwd, guard, predecessor and actual child-END behavior. Correct an immutable successor and require a different affected assessment before Root grant. No runtime was attempted and no compiler or installed result is inferred.
+
+
+## Q-S961-INT-1571 and Q-S961-INT-1572, F-X392 installed setup access and successor metadata
+
+The first installed Python attempt passes five tool probes, then VENV exits2 because the ordinary uv cache is outside the writable sandbox. Preserve its six actual ended children and all unvisited build/install/collection/body stages. Q1571 adopts a fresh owned-path execution epoch using explicit escalation for the already authorized ordinary tool/cache writes, with no cache-policy override or retry over old receipts. Different access-successor review finds zero defects and zero smells, plus one nit: the nested mechanical proof pins the handover before its final operational appendix. Q1572 corrects that nested provenance after final handover bytes, retaining the authoritative manifest and every validator, source, wire and fixed semantic predicate. Require a clean affected successor assessment before a fresh grant. No installed product result is claimed.
+
+
+## Q-S961-INT-1573, F-X374 scoped parser receipts must survive old higher-caller errors
+
+Independent reader-boundary contract review identifies early settlement in parse_source_paragraph_with_properties before three actual callers complete later old fallible work. source_paragraph still normalizes and registers fields, template_replaceable_texts still produces block inputs and runs its template reader, and format_paragraph still replaces, normalizes, registers and closes its final source. Adopt explicit receipt and debit ownership through these actual higher Result/publication boundaries. Returning early from the shared parser cannot preempt those later old errors, and dropping its local owner cannot lose pending bounded work. Revise the bounded proposal with the complete fallible caller chains and concrete private ownership handoffs, preserving all old errors and every resource domain. Different affected review precedes canonical adoption and product application. No implementation or runtime result is claimed.
+
+
+## Q-S961-INT-1574, declare the existing final-growth gap marker
+
+The actual installed F392 collection and forty passing bodies disclose PytestUnknownMarkWarning at test_core.py22223 for the preexisting F295 gap marker. The shared pytest marker table declares f295_final_growth but omits gap. Adopt declaring the existing marker and its tracked-growth meaning in the existing Python project configuration after the active frozen campaigns finish. Preserve the marked cases, reasons, selection and original final-growth acceptance debt. Registration removes a configuration warning and cannot make a growth gap pass. Keep this bounded verification metadata correction explicit until an affected strict collection check and review. Installed forty-case success remains valid and is not described as warning-free.
+
+
+## Q-S961-INT-1575, seal the final sensitivity capture log after process completion
+
+All seven intended sensitivity failures and all seven restored healthy cases qualify, with44 actual ended children and exact FIXED source restored. Root final authentication finds the helper sealed its execution inventory before printing its last stdout summary. Only ROOT.log differs, from the recorded empty file to the actual88-byte final summary. Adopt preserving that original inventory and recording this precise ordering defect, then sealing a separate Root final inventory after actual helper completion and log closure. Keep every original child, semantic, source and recovery receipt unchanged. The final inventory authenticates the complete actual raw capture, including the original inventory and the explicit disposition. A different evidence assessment precedes acceptance. No rerun of unaffected checks or rewritten original receipt is required.
+
+
+## Q-S961-INT-1576, format the affected F-X392 Rust carriers
+
+The first actual scoped cargo fmt check exits1 and reports formatting changes in the affected F392 Rust carriers. Preserve the actual79057-byte format log and unchanged source used by completed functional checks. Adopt pinned formatting of only those affected existing files after the active independent review ends and an explicit writer lease is available, followed by the whole-workspace format check. Do not alter frozen literals, behavior, caller policy or runtime expectations to satisfy formatting. Reconcile evidence applicability against the exact formatting delta. Scoped readiness remains incomplete until this check passes.
+
+
+## Q-S961-INT-1577, F-X387 original-biased opaque policy loses expected source correlation
+
+The actual Source6 existing-carrier batch passes Q194 owner maps and modeled guard qualification. Its third body completes the eight private opaque/QName distinctions, then the real public original-biased opaque comparison fails at comparison.rs38619 with Other, comparison cannot correlate expected Field source policy. All six started children end and source7109/config30 guards qualify. The remaining twenty-two children, including every six public support body and issue425 conversion, stay unvisited. Adopt a source-cited correction of actual expected Field policy correlation under the approved full G/P/source contract. Preserve the current input, opaque original-bias expectation, actual error and immutable failed epoch. No selector skip, weakened policy, forged Source or arbitrary error acceptance qualifies. A bounded diagnosis and independent affected source direction precede implementation.
