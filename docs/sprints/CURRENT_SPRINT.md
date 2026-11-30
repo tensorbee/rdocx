@@ -9597,3 +9597,58 @@ The same preflight finds actual namespace key, undo and stack allocations unobse
 ## Q-S961-INT-1591, preserve review-only output scope
 
 The independent F387 Source2 reviewer disclosed redirecting a repository-rules read to an extra temporary file outside the review-only output scope. No product, candidate or progress file changed. Root authenticated the entire unused file as an exact concatenation of current repository rules and removed that single file during normal cleanup, retaining its identity receipt. Adopt reading rules directly through tool output during reviews and writing only the required review report. The source assessment remains tied to the unchanged reviewed bytes. Its report is preserved immutable while the diagnostic capture consumes its hash. This process finding is resolved without claiming the earlier scope violation did not occur.
+
+
+## Q-S961-INT-1592, F-X374 migrate actual test Field source-pair operands
+
+The first applied F374 check reports old test operands at document.rs19339/19653 and text.rs35361 no longer match the already selected source-pair signature. Adopt the real returned pair from the same old setup, preserving Field and RAW authority separately. Keep all old fixture/error assertions.
+
+
+## Q-S961-INT-1593, F-X374 migrate cached constructor loan operands
+
+Compiler diagnostics at document.rs20524/20526 require the actual coupled admission cache and scoped-loan tuple. Adopt the genuine existing provider operands without a fabricated loan, fresh quota or changed setup policy.
+
+
+## Q-S961-INT-1594, F-X374 supply the existing concrete RunRawContext receipt
+
+Compiler diagnostics at text.rs9748/42248/42270 identify missing new concrete receipt operands. Forward the applicable actual owner receipt under the approved outer-result contract, retaining unbound behavior and original signatures outside the approved private migration.
+
+
+## Q-S961-INT-1595, F-X374 clone the actual RAW capture representation
+
+The compiler identifies a stale Arc clone at text.rs33266 after the selected RawMcCapture representation change. Adopt its real concrete clone/borrow semantics without wrapper indirection, renewed Source authority or altered ownership.
+
+
+## Q-S961-INT-1596, F-X374 correct new repeat_source control arity
+
+Three new controls at document.rs39101/39426/39443 pass an obsolete extra argument. Use the actual existing callable while retaining the same source, counts, selected witnesses, expected results and real resource path.
+
+
+## Q-S961-INT-1597, F-X374 name intentionally unused test RAW facts explicitly
+
+The new test tuple destructuring at document.rs36290/36404 leaves two RAW facts unused. Adopt explicit unused bindings while preserving the actual returned values and all original tests, without suppressing warnings or dropping actual authority checks.
+
+
+## Q-S961-INT-1598, F-X387 close actual transformed-fragment receipt handoffs
+
+The missing-part proposal traces the real shared-Field outside-run producer. Its existing public hidden getter returns bytes after materialization and drops the ordered input ranges. Ordinary-main coordinate seeding cannot prove that transformed route or a full Field overlapping a mask. Adopt a complete bounded revision with exact per-role private handoffs and actual piecewise producer mapping. Permit one explicit additive hidden Rust parser-metadata companion while preserving the existing getter and its old work/error contract. No Source permission, allowance, quota, persistent model fact, public Source-input API or new module is selected. Exact signatures, consumer census, costs, full-source residual agreement and directed controls require independent contract closure before implementation.
+
+
+## Q-S961-INT-1599, F-X374 diagnose the shared text fixture grant frontier
+
+The first real lower runtime batch visits all30 controls and exits101 with18passed and12failed. Six text controls first fail the shared fixture empty-grant assertion at text.rs56763. Preserve their actual inputs, source85d, fresh binary and panic frontiers. Diagnose whether actual admission, reader proof or the fixture setup loses the required grant. No namespace-as-permission shortcut or assertion calibration qualifies.
+
+
+## Q-S961-INT-1600, F-X374 diagnose reached owning capture refusals
+
+Four controls fail with an owning capture refusal at document.rs39292, placeholder.rs7951 and text.rs57091/57113. Preserve the actual old-error and success prerequisites and determine real demand, owner forwarding and reached refusal order. Do not raise quotas, manufacture Source credit, swallow the resource error or change fixtures solely to make these tests pass.
+
+
+## Q-S961-INT-1601, F-X374 restore the actual fieldless resolved grant
+
+The R1 control reaches its missing resolved-grant assertion at document.rs38925. Register this actual frontier separately until its cause is established, retaining its connection to the shared grant failure if proved. Repair genuine executing-reader and admitted-scope correspondence under the approved fieldless contract, without borrowing Field authority.
+
+
+## Q-S961-INT-1602, F-X374 retain the actual optional scope fact
+
+The R8 control reaches None at document.rs39216 where its real scope fact is required. Diagnose the actual scope query, coordinates and lifetime before changing code. Unknown context cannot be promoted to a fabricated fact. Earlier18passing controls and the new drawing/admission accounting partners remain their own exact outcomes. Upper public21/9cohorts remain unvisited after the lower batch failure.
