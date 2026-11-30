@@ -8656,3 +8656,23 @@ Independent accounting-source pass1 reports two narrow defects and no smells or 
 ## Q-S961-INT-1582, F-X374 aliases require actual emitted bindings
 
 Implementation tracing finds the earlier lower text helper selects MC aliases from an effective table initially containing source-context bindings, then treats source membership as proof no xmlns declaration is needed. With raw f:leaf, an f source binding, an mc source binding and an empty emitted scope, it can produce mc:Ignorable without an emitted xmlns:mc. A required grant whose source prefix is unused by the raw can likewise lack a real alias binding. Adopt the existing actual-emitted-scope invariant: keep source bindings for own-token URI resolution and collision avoidance, but reuse aliases only from the actual emitted destination and actual closed-root declarations. Otherwise plan fresh noncapturing declarations. Fold this into the current segment plan with fixed empty and foreign-mc destination controls, without a new file, API, quota or source authority. No runtime result is claimed.
+
+
+## Q-S961-INT-1583, F-X374 absent context cannot carry namespace grants
+
+Implementation tracing finds text.rs441 to443 treats mc=absent as incomplete, then text.rs482 onward still accepts nonzero grant entries. Materialization uses the grant set independently of complete, so an inconsistent absent record could introduce grants. Under the existing R16 metadata vocabulary contract, adopt refusing absent with nonzero g using the existing invalid RAW context metadata error. Preserve known and partial records, genuine empty absent behavior, lexical payload, source allowances and public APIs. Add a fixed corrupt-record partner in the existing carrier. The current ten-file candidate includes the refusal and test, both unrun and unapplied pending independent assessment. This is source-derived correction, not runtime evidence.
+
+
+## Q-S961-INT-1584, F-X392 collapse nested accounting observer conditions
+
+The actual scoped strict Clippy run exits101. Eighteen collapsible-if diagnostics identify new cfg(test) observer gates in comparison.rs4388 onward and revision.rs4074 onward. Adopt equivalent let-chain conditions preserving original evaluation order, phase checks, observation units and borrow lifetimes. Do not add lint suppression or alter functional control flow. Preserve the actual failed epoch, then rerun affected strict lint and reconcile affected test applicability.
+
+
+## Q-S961-INT-1585, F-X392 simplify the ancestry fixture case representation
+
+The same strict run reports type-complexity at comparison.rs66362 for the nested slice tuple case table in the existing F392 ancestry carrier. Adopt the smallest concrete test representation that keeps every case and literal unchanged, without a new module, public abstraction or warning suppression. Require actual typing and strict lint before accepting the cleanup.
+
+
+## Q-S961-INT-1586, F-X392 assert actual error results directly
+
+The same strict run reports three err-expect diagnostics at comparison.rs67277,67312 and67350. Adopt direct error-result assertions while preserving exact owning errors, messages and reached-prefix work assertions. Avoid introducing a Debug implementation solely for an assertion. The six native bodies already passed at their frozen Source2 epoch. Preserve those outcomes and rerun only affected assertions when the cleanup requires it.
