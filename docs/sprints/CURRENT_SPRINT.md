@@ -9404,3 +9404,82 @@ Adopt tracing each field against the approved actual consumer. Remove provably r
 ## Q-S961-INT-1541, F-X392 focused capture request state
 
 Independent Native1 helper review finds stale active candidate-only and pending-compile fields in REQUEST despite the exact source having been applied and passing its actual compile-only check. Adopt correcting only those state and pending-work fields in a preserved Native2 successor. Helper code, finite commands, predicates, source/config/input bindings and all unperformed semantic work remain unchanged. Different affected assessment precedes execution. No runtime or status result is inferred from the metadata correction.
+
+
+## Q-S961-INT-1542, F-X387 original direct-control span concordance
+
+Register the source-derived nonempty direct-control join mismatch under existing S96.1 F-X387. CORE2 control_original uses the opening-only token span when no producer receipt exists, while qualify_control_sites requires the observed complete control interval. Adopt independently confirming the actual reached route and carrying its real whole-control span from the already executing admitted parser or retained input fact. Preserve opening scope separately, old errors, typed ancestry, real Source/work limits and exact expected-only identity. No guessed end, equal-byte reassociation or new XML parser is authorized. Keep this distinct from warning cleanup and do not label it runtime RED. A bounded assessed correction follows actual confirmation. No status change.
+
+
+## F-X387 direct physical control-span correction adopted
+
+Independent source review confirms Q1542 and the bounded direction reaches zero defects, smells and nitpicks. Root adopts separate full and opening projections from the same token's retained pre-removal view, with real contiguity/owner bounds and the producer branch unchanged. The sole plan contains the complete direction and direct-route discriminator. Source3's clean scoped compile remains its actual earlier source and plan epoch, with no Native or repair result inferred. Implementation waits for the next writer lease.
+
+## Q-S961-INT-1543, F-X374 source-census utility cost
+
+Register the inefficient source-only lexical masking call under existing S96.1 F-X374. Its owned session7170 was deliberately stopped with exit130 and no product execution or mutation. Adopt targeted existing caller inventories, simple exact preservation and a coherent actual compiler check instead of repeated expensive masking of large fixture strings. The revised scratch utility supplies no completion or semantic credit until an actual bounded successful read. No Source, scope or test requirement changes.
+
+
+## Q-S961-INT-1544, F-X392 shared mode serialization binding
+
+Independent remaining-Native source review finds the shared mode helper binds edited immutably before two existing to_bytes calls requiring mutable access. Adopt the sole mut keyword in that helper, preserving all production, literals, assertions and selectors. No compiler run or semantic RED is inferred from the static defect. Root used a brief explicitly yielded writer lease and sealed a separate corrected source packet.
+
+## Q-S961-INT-1545, F-X392 exact fragment preservation includes its separator
+
+The new252-line fragment has a separately added one-byte newline separator. Fragment-only removal retains it, so Source1's stronger byte-exact wording is imprecise. Adopt precise removal of both fragment and added separator for exact applied1 restoration. Preserve the old report and all substantive source bytes. No fixture, oracle or shipping change is involved.
+
+## Q-S961-INT-1546, F-X392 correction artifact must use the same helper scope
+
+Root's first Source2 preparation applied the correct scoped mut keyword, then stopped on an artifact-wide occurrence assertion because the full fragment has another intentionally immutable binding in Main-ignore. Adopt generating the artifact within the same exact helper boundaries and reauthenticating all355 source and30 configuration files before sealing. Preserve the partial-state receipt. No incorrect artifact or product execution followed the failed assertion.
+
+
+## Q-S961-INT-1547 to Q-S961-INT-1557, F-X374 first RAW transport compile frontiers
+
+Actual first compile-only CHECK exits101 with seven errors and six warnings. All7333 source/config/tool guards qualify and all three children end. Register each distinct cause under existing S96.1 F-X374:
+
+- Q1547, mapped operand binding at text.rs18473/18494/18502. Adopt restore the old Field operand from the selected independent sources tuple.
+- Q1548, undefined raw operand at text.rs20912. Adopt use the actual admitted member argument with its current-buffer provenance.
+- Q1549, placeholder.rs2586 old reader operand. Adopt supply both independent current operands, with legacy None only where actually unproved.
+- Q1550, text.rs18456 legacy None reader operand. Adopt use the explicit legacy pair preserving old no-context policy.
+- Q1551, text.rs30247 captured reader operand. Adopt forward the actual same-capture RAW operand alongside the old Field operand.
+- Q1552, placeholder.rs4333 unused RAW capture. Adopt trace the actual consumer and explicitly discard only a proved legacy or already-closed owner context.
+- Q1553, placeholder.rs4382 unused RAW capture. Adopt trace the actual consumer and explicitly discard only a proved legacy or already-closed owner context.
+- Q1554, placeholder.rs4549 unused RAW capture. Adopt trace the actual consumer and explicitly discard only a proved legacy or already-closed owner context.
+- Q1555, placeholder.rs4812 unused RAW capture. Adopt trace the actual consumer and explicitly discard only a proved legacy or already-closed owner context.
+- Q1556, text.rs10806 unused RAW capture. Adopt retain required actual transport or document its valid owner-record disposition.
+- Q1557, text.rs22589 unused RAW capture. Adopt retain required actual transport or document its valid owner-record disposition.
+
+Preserve all first diagnostics and unvisited Native tails. Correct the private tuple/caller migration without weakening current-input or no-Field transport. No blind None, warning suppression or dummy read qualifies a required capture. Resource accounting, reservations, focused controls and complete source review remain separate pending work. No semantic RED, GREEN or LOCAL result is inferred.
+
+
+## Q-S961-INT-1558, F-X392 finite runner source-guard schema adapter
+
+The remaining Native1 attempt exits before its first child because the new author source guard contains governing_plan but not the older worker_historical_plan key expected by the reused wrapper. Adopt retaining the unchanged actual worker-plan check through a separate owned manifest-bound payload, rather than dropping it. The only helper expression changes its lookup to that payload. Preserve the failed setup, zero started children and all unvisited compiler/catalogue/body stages. Source, fixtures and semantic predicates remain unchanged. Different affected assessment precedes Native2 execution.
+
+
+## Q-S961-INT-1559, F-X392 carried fixture must establish actual new8 allocation
+
+The actual expanded Native run passes independent P4, all96 mode cases and both repeated-reference cases. P6 successfully admits its unchanged carried7 and completes public comparison, then fails its expected new8 membership. The existing allocator starts at0 and chooses the first unoccupied ID, rather than advancing from the largest carried ID. Adopt tracing that unchanged policy and constructing valid unchanged reserved-ID premises so the real unrelated operation genuinely allocates8. Preserve carried7, fixed observer literals, all other inputs, production and the actual new8 assertion. Compute actual new revision membership from before/after identities. No arbitrary allocator override or learned expected ID is permitted. Preserve this fixture frontier and unvisited old-error/no-op tails, with no product RED or whole GREEN claim.
+
+
+## Q-S961-INT-1560, F-X387 prior check identity punctuation
+
+Independent Source4 test review confirms the historical CHECK3 manifest literal has an appended0, producing65 characters. Adopt the actual64-character identity388179dec6e3a3ac36acc904370c190f98355bbd797aa14ed02690c63218b894 in the successor active capture handoff. Preserve the immutable earlier source packet and its typo. Source3's real compile result and Source4's test/shipping bytes do not change. The source review finds no additional test defect.
+
+## Q-S961-INT-1561, F-X374 RAW context work needs its existing budget owner
+
+The source resource trace identifies that OriginalCaptureWork::admit returns Result<()> and drops remaining capture budget, cached admission bypasses that planner, RAW-only cursors have no Field registry/map, Option-returning RAW transforms have no refusal owner, and ordinary Vec emission disables the existing reservation hook. Adopt a source-cited private operand design carrying the applicable existing work budget and refusal/result path through all these real consumers. Do not invent an independent quota, Source credit or zero-cost Bytes claim. Preserve old errors and actual allocations. A bounded independent contract assessment precedes source changes.
+
+## Q-S961-INT-1562, F-X374 new metadata cannot enlarge the old copy allowance
+
+The trace finds new RAW metadata currently contributes to CT_R source_budget raw_bytes at the existing estimator. Adopt excluding only the newly introduced private metadata from that old allowance while separately charging its real retained/copy/emission work. Preserve prior raw payload and prior metadata accounting. No quota increase, reset or new Source allowance is permitted. This is distinct from budget-operand transport and still has no Native result.
+
+
+## Q-S961-INT-1563 and Q-S961-INT-1564, F-X392 CLI test material corrections
+
+Independent Python/CLI candidate review finds two CLI material defects. Q1563 adds the required mutable binding to the endpoint document before to_bytes. Q1564 replaces the deprecated locked quick-xml attribute method with its supported API while preserving the same fixed attribute values and graph predicates. Adopt these minimal test-only corrections in an immutable candidate successor. Native shipping policy, Python cases, wire literals, all endpoints and error/atomicity expectations stay unchanged. Candidate compilation and installed/CLI execution remain pending.
+
+
+## Q-S961-INT-1565, F-X387 fixed control-payload oracle order
+
+Actual first Source5 FIXED run passes setup and the formerly failing full-span assertion, then fails the later four-piece expected vector. The actual root, sdtPr, absent sdtEndPr, sdtContent order agrees with the sole plan line891 and the existing lower producer at properties.rs1585 to1587. The new test mistakenly places content before end properties. Adopt swapping only those expected slots to their independently fixed source contract, preserving every value, namespace, presence, full-span/strict check and shipping byte. Preserve all actual diagnostics and the unvisited original tail. No runtime-learned payload or weaker qualifier is permitted. This remains a partial attempt, not full GREEN.
