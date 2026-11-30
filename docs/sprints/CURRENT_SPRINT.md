@@ -10139,3 +10139,13 @@ The same Q1700 invariant also applies to direct qualifier constructor, index-key
 ## Q-S961-INT-1701, F-X387 pass the selected Field parser into descendant capture
 
 Independent Source30 causal review proves that paragraph capture computes the real selected field_parser but passes its enclosing paragraph parser into Field occurrence capture. Descendant capture interprets that operand as Field-relative, so the complex-field path pop can lose the parser. The direct-control creator similarly needs its already computed child_parser instead of the enclosing payload parser. Transfer the genuine existing selected coordinates through both creators, preserve old Results and strict missing-proof behavior, and verify simple/complex and recursive custody with actual incurred copy work. Keep the original Mixed and new control inputs and oracles unchanged. Current Mixed iteration and earliest dynamic gate remain unknown.
+
+
+## Q-S961-INT-1702, F-X387 correct the optional parser-clone census
+
+Independent Source31 applied review finds four shipping optional coordinate-clone sites, including materialized_group_part_source, while the source packet census claims three. The manual NativeParserCoordinates Clone already observes that fourth site outside a work borrow. Correct the documentary census with an immutable supplement naming all four actual callers, preserving the frozen Source31 source and evidence packet. Obtain a clean independent documentary closure before native qualification. No product change or new runtime result follows from this correction.
+
+
+## Q-S961-INT-1703, F-X381 bind named sensitivity values to the actual case
+
+The S08 executor handover generalized the earliest foreign-attribute mismatch to later named cases. Preserve that sealed handover and adopt its separate correction. Ordered raw case receipts and all twenty-one equality panics establish both C-DURABLE/occupied and X-ALIASES/primary observed 00000012 versus expected 00000010 at document.rs62643. Root independently verifies those exact case values before sensitivity disposition. No source, expectation or runtime result changes.
