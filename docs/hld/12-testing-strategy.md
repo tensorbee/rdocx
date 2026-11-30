@@ -5432,9 +5432,14 @@ ordinary None, clone correspondence and scoped-comments producer availability
 need their own deciding evidence. Header-only style/list controls retain the
 F-X380 exclusion.
 Formatter callbacks must each equal the actual pre-render typed location,
-not merely each other. The actual Native insertion
-control proves its body-only companion exclusion through the real public
-caller. Actual Some/B control requires genuine original Source, observed
+not merely each other. Native insertion, append and break-append controls
+prove actual ordinary companion transport, complete selected owner maps and
+operation-specific style policy through all three real public callers. Full
+and partial imported comment graphs, selected versus unrelated modern metadata,
+real header/footer dependencies, foreign namespace grants, destination
+collisions and old first-error/held-state partners have separate assertions.
+A Native same-input archive binds the installed Python comparison to the actual
+saved inputs. Local controls do not replace final schema or Word acceptance. Actual Some/B control requires genuine original Source, observed
 conditional full-part publication and saved/reopened note correspondence.
 No-source setup, compiler failure or an earlier error is not semantic RED.
 

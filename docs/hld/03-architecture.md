@@ -2972,9 +2972,14 @@ merge retains its separate external-edge prohibition. Template transport uses
 its actual operation and lineage, with genuine original Source for scoped
 production and the complete final related-part frame for publication. Current
 part bytes check publication state and never create Source authority. Native
-`insert_document` retains its body-only exclusion, with no new companion
-inventory, parsing or Source work. Its future companion/cardinality policy is
-owned separately by F-X374. Selected header/footer explicit style and list
+insertion and both append operations consume the same selected companion
+closure and completed owner maps. Native insertion retains effective body
+defaults and equivalent style reuse. Append retains its mandatory bundle/style
+prefix and destination-wins style graph. Both use distinct numbering instances.
+Native caller admission proves the complete selected ordinary comment graph
+and all physical transported atoms, including supported partial descendants.
+Selected modern comment metadata refuses before the outer public commit.
+General, Python and rich callers retain their separate admission policies. Selected header/footer explicit style and list
 dependencies use the shared importer while implicit styling retains its existing
 consumer policy. Modern comment scope remains F-X381.
 

@@ -1061,6 +1061,16 @@ captured marker multiset, including when preservation made an inherited use
 self-contained. Same-URI and different-URI decoys, duplicate owners, fixed
 prefix shadows, and undeclared nested prefixes remain fail-closed.
 
+Native document insertion and append select body content with its reachable
+ordinary notes, comment threads and selected header/footer dependencies through
+the shared fragment importer. Each transported owner receives the provider's
+final comment, paragraph, note, style and numbering maps in its own relationship
+scope. Reused destination parts remain immutable behind existing users. A
+required final-map edit forces a fresh copy. Unselected owners and unrelated
+stories remain unchanged. Opaque payload and inherited URI-qualified markup
+compatibility grants retain their actual scope through relocation. Native
+selected modern metadata remains an atomic unsupported case.
+
 Word table readers carry ancestor bindings through tables, rows, cells,
 content controls, borders, and raw properties. Their writers retain unknown
 table, row, and cell facts at insertion-aware schema boundaries and keep
