@@ -9182,3 +9182,119 @@ The run-state mark-feature command records completed but does not change the two
 ## F-X380 actual LOCAL provider implementation checkpoint
 
 Source Head ece7a430 and metadata tip0a039685 integrate at3f68df3e with the four reviewed source files exact and no semantic conflict. The named source-bound LOCAL components pass: five Native focused bodies, four fresh installed Python bodies, current scoped lint and independent zero-finding working/runtime reviews, with bounded historical Source and sensitivity applicability retained. The actual post-reviewed and post-completed policy runs each pass256 tests with2 skipped. F380 is done in both status tables and completed in run state solely as the approved dependency prefix. F374 must claim from a descendant of integration3f68df3e. The F380 plan stays approved and every named final sprint rider remains pending. No final AS_BUILT or SPRINT_TRACKER entry is written.
+
+
+## S96.1 finding registration reconciliation, Q1415 to Q1505
+
+These findings belong to the existing S96.1 stories below. Their sole design plans and RunState retain the adopted remedies, actual failed and successful epochs, independent review dispositions and remaining gates. This reconciles the shared delivery index without changing story states, totals, dependencies or final debt. Q1499 is the existing integrator hourly custody item. No finding is silently closed by this index.
+
+| Finding | Existing owner | Registered scope |
+|---|---|---|
+| Q-S961-INT-1415 | [F-X380](../../.claude/plans/F-X380-design.md) | strict carrier context digest must match its source map |
+| Q-S961-INT-1416 | [F-X392](../../.claude/plans/F-X392-design.md) | dependency readiness must retain the adopted F406 edge |
+| Q-S961-INT-1417 | [F-X380](../../.claude/plans/F-X380-design.md) | Native input digest must use supported byte formatting |
+| Q-S961-INT-1418 | [F-X380](../../.claude/plans/F-X380-design.md) | final owner channel witness stops at its public call |
+| Q-S961-INT-1419 | [F-X380](../../.claude/plans/F-X380-design.md) | external descendant graph needs exact failure disposition |
+| Q-S961-INT-1420 | [F-X392](../../.claude/plans/F-X392-design.md) | endpoint protocol must reject intraparagraph reference displacement |
+| Q-S961-INT-1421 | [F-X380](../../.claude/plans/F-X380-design.md) | focused installed collection needs its declared test dependency |
+| Q-S961-INT-1422 | [F-X392](../../.claude/plans/F-X392-design.md) | marker-only candidate is refused by installed Word |
+| Q-S961-INT-1423 | [F-X392](../../.claude/plans/F-X392-design.md) | isolate revision identities in the next bounded diagnostic |
+| Q-S961-INT-1424 | [F-X392](../../.claude/plans/F-X392-design.md) | distinct-ID Word copies must use the new candidate |
+| Q-S961-INT-1425 | [F-X380](../../.claude/plans/F-X380-design.md) | installed reader stops before the first General operation |
+| Q-S961-INT-1426 | [F-X380](../../.claude/plans/F-X380-design.md) | current-comment contract must name the actual scoped handoff |
+| Q-S961-INT-1427 | [F-X392](../../.claude/plans/F-X392-design.md) | distinguish data packet membership from revision count |
+| Q-S961-INT-1428 | [F-X387](../../.claude/plans/F-X387-design.md) | intermediate lower check must use finalized holder and stable APIs |
+| Q-S961-INT-1429 | [F-X380](../../.claude/plans/F-X380-design.md) | admitted internal hyperlink editing must retain first-ID semantics |
+| Q-S961-INT-1430 | [F-X392](../../.claude/plans/F-X392-design.md) | distinct revision IDs are insufficient for Word admission |
+| Q-S961-INT-1431 | [F-X392](../../.claude/plans/F-X392-design.md) | obtain a genuine Word comparison over the fixed pair |
+| Q-S961-INT-1432 | [F-X380](../../.claude/plans/F-X380-design.md) | inventory closure needs an explicit Result error type |
+| Q-S961-INT-1433 | [F-X380](../../.claude/plans/F-X380-design.md) | HLD retargeting must qualify external in-place eligibility |
+| Q-S961-INT-1434 | [F-X380](../../.claude/plans/F-X380-design.md) | edit controls must assert target content-type preservation |
+| Q-S961-INT-1435 | [F-X387](../../.claude/plans/F-X387-design.md) | ordinary paragraph complex ingress needs explicit ownership and cost closure |
+| Q-S961-INT-1436 | [F-X380](../../.claude/plans/F-X380-design.md) | assertion handover must name the actual content-type constructor |
+| Q-S961-INT-1437 | [F-X387](../../.claude/plans/F-X387-design.md) | observed table routes must preserve their actual incoming producer context |
+| Q-S961-INT-1438 | [F-X387](../../.claude/plans/F-X387-design.md) | fragment wrappers cannot infer ordinary provenance for synthetic inputs |
+| Q-S961-INT-1439 | [F-X380](../../.claude/plans/F-X380-design.md) | malformed negative snapshots stop before their intended inventory check |
+| Q-S961-INT-1440 | [F-X380](../../.claude/plans/F-X380-design.md) | duplicate-table editing must respect existing allocator admission |
+| Q-S961-INT-1441 | [F-X387](../../.claude/plans/F-X387-design.md) | ordinary related factories need actual initial-origin disposition |
+| Q-S961-INT-1442 | [F-X380](../../.claude/plans/F-X380-design.md) | public setter Rustdoc must qualify external in-place eligibility |
+| Q-S961-INT-1443 | [F-X380](../../.claude/plans/F-X380-design.md) | Python serialized duplicate admission precedes live inventory and editing |
+| Q-S961-INT-1444 | [F-X392](../../.claude/plans/F-X392-design.md) | del ins pending graph is five paragraphs with tracked reference ancestry |
+| Q-S961-INT-1445 | [F-X392](../../.claude/plans/F-X392-design.md) | del ins candidate also refuses ordinary Word admission |
+| Q-S961-INT-1446 | [F-X387](../../.claude/plans/F-X387-design.md) | directed route-vector assertion must not demand a product Debug derive |
+| Q-S961-INT-1447 | [F-X394](../../.claude/plans/F-X394-design.md) | bounded local progress punctuation cleanup |
+| Q-S961-INT-1448 | [F-X387](../../.claude/plans/F-X387-design.md) | test work-counter size expression has an extra closing bracket |
+| Q-S961-INT-1449 | [F-X387](../../.claude/plans/F-X387-design.md) | inline constructor inventory name is shadowed by an old scalar |
+| Q-S961-INT-1450 | [F-X392](../../.claude/plans/F-X392-design.md) | Native CLI help readiness must match each actual subcommand |
+| Q-S961-INT-1451 | [F-X380](../../.claude/plans/F-X380-design.md) | admitted numeric spellings must select the same suffix numbering slot |
+| Q-S961-INT-1452 | [F-X380](../../.claude/plans/F-X380-design.md) | selected numbering level character-style references need the final style map |
+| Q-S961-INT-1453 | [F-X380](../../.claude/plans/F-X380-design.md) | reconcile numbering rStyle across the actual import policy callers |
+| Q-S961-INT-1454 | [F-X392](../../.claude/plans/F-X392-design.md) | compiler environment proof must cover the promised build inputs |
+| Q-S961-INT-1455 | [F-X380](../../.claude/plans/F-X380-design.md) | new note witness uses the wrong existing paragraph member |
+| Q-S961-INT-1456 | [F-X380](../../.claude/plans/F-X380-design.md) | private initial-P witness needs actual numbering package wiring |
+| Q-S961-INT-1457 | [F-X387](../../.claude/plans/F-X387-design.md) | ordered owner roots need actual late-bound recipe operands |
+| Q-S961-INT-1458 | [F-X380](../../.claude/plans/F-X380-design.md) | pair the same selected body through both public consumers |
+| Q-S961-INT-1459 | [F-X387](../../.claude/plans/F-X387-design.md) | count actual ordered-root holder reads |
+| Q-S961-INT-1460 | [F-X380](../../.claude/plans/F-X380-design.md) | format the corrected note assertion |
+| Q-S961-INT-1461 | [F-X380](../../.claude/plans/F-X380-design.md) | adopt numeric identity correction across actual raw import callers |
+| Q-S961-INT-1462 | [F-X380](../../.claude/plans/F-X380-design.md) | reconcile actual paired note-special ownership before changing the assertion |
+| Q-S961-INT-1463 | [F-X380](../../.claude/plans/F-X380-design.md) | remove the unnecessary part reference |
+| Q-S961-INT-1464 | [F-X380](../../.claude/plans/F-X380-design.md) | borrow retained imported-parent tuples without iterator clones |
+| Q-S961-INT-1465 | [F-X380](../../.claude/plans/F-X380-design.md) | name the copied-story allocation tuple |
+| Q-S961-INT-1466 | [F-X380](../../.claude/plans/F-X380-design.md) | name the test definition-control snapshot tuple |
+| Q-S961-INT-1467 | [F-X380](../../.claude/plans/F-X380-design.md) | use the existing exact Err assertion directly |
+| Q-S961-INT-1468 | [F-X380](../../.claude/plans/F-X380-design.md) | new old-prefix fixture bindings need existing serializer mutability |
+| Q-S961-INT-1469 | [F-X380](../../.claude/plans/F-X380-design.md) | distinguish actual comment serializer and numeric scanner frames |
+| Q-S961-INT-1470 | [F-X387](../../.claude/plans/F-X387-design.md) | completed producer handbacks leave an unused private forwarding method |
+| Q-S961-INT-1471 | [F-X380](../../.claude/plans/F-X380-design.md) | Root must create owned evidence directories before the body |
+| Q-S961-INT-1472 | [F-X387](../../.claude/plans/F-X387-design.md) | frame-aware consumers leave an unused private result adapter |
+| Q-S961-INT-1473 | [F-X387](../../.claude/plans/F-X387-design.md) | focused revision-constructor source receipt is absent |
+| Q-S961-INT-1474 | [F-X387](../../.claude/plans/F-X387-design.md) | simple Field output controls disagree on instruction padding |
+| Q-S961-INT-1475 | [F-X380](../../.claude/plans/F-X380-design.md) | prepared commit messages must use standing subject and trailer syntax |
+| Q-S961-INT-1476 | [F-X387](../../.claude/plans/F-X387-design.md) | sparse simple Field publication lacks a complete retained recipe |
+| Q-S961-INT-1477 | [F-X387](../../.claude/plans/F-X387-design.md) | ordinary nested simple Field construction loses its actual Initial context |
+| Q-S961-INT-1478 | [F-X387](../../.claude/plans/F-X387-design.md) | ordinary populated simple Field return omits its enclosing binding |
+| Q-S961-INT-1479 | [F-X380](../../.claude/plans/F-X380-design.md) | post-integration policy suite needs its ordinary native test environment |
+| Q-S961-INT-1480 | [F-X387](../../.claude/plans/F-X387-design.md) | attribute handbacks must use actual event ranges without pointer-derived origin |
+| Q-S961-INT-1481 | [F-X374](../../.claude/plans/F-X374-design.md) | adopted current-provider reconciliation before claim |
+| Q-S961-INT-1482 | [F-X387](../../.claude/plans/F-X387-design.md) | actual nested-owner edit still lacks its complete writer receipt |
+| Q-S961-INT-1483 | [F-X387](../../.claude/plans/F-X387-design.md) | legacy-form control reaches an old malformed-owner refusal |
+| Q-S961-INT-1484 | [F-X387](../../.claude/plans/F-X387-design.md) | final constructor route and input indexes need complete real-work observation |
+| Q-S961-INT-1485 | [F-X387](../../.claude/plans/F-X387-design.md) | completed bitmap construction needs complete real-work observation |
+| Q-S961-INT-1486 | [F-X387](../../.claude/plans/F-X387-design.md) | unrun related-factory slot literal omits its ordered-result root |
+| Q-S961-INT-1487 | [F-X387](../../.claude/plans/F-X387-design.md) | omission runner must restore a known mutation through guard failures |
+| Q-S961-INT-1488 | [F-X374](../../.claude/plans/F-X374-design.md) | ordinary Python selection must distinguish supplied Native parity inputs |
+| Q-S961-INT-1489 | [F-X374](../../.claude/plans/F-X374-design.md) | Python comment graph must retain physical uniqueness |
+| Q-S961-INT-1490 | [F-X374](../../.claude/plans/F-X374-design.md) | Native bookmark fixture calls methods on the wrong carrier |
+| Q-S961-INT-1491 | [F-X374](../../.claude/plans/F-X374-design.md) | unused test template mutability |
+| Q-S961-INT-1492 | [F-X374](../../.claude/plans/F-X374-design.md) | selection amendment must migrate existing policy operands |
+| Q-S961-INT-1493 | [F-X374](../../.claude/plans/F-X374-design.md) | Python extended-owner membership needs its missing converse |
+| Q-S961-INT-1494 | [F-X374](../../.claude/plans/F-X374-design.md) | C8 style lookup must select its actual direct body paragraph |
+| Q-S961-INT-1495 | [F-X387](../../.claude/plans/F-X387-design.md) | the27 literal obligations need real lower and Native consumers |
+| Q-S961-INT-1496 | [F-X374](../../.claude/plans/F-X374-design.md) | C7 malformed package bytes do not fail the actual main-source reader |
+| Q-S961-INT-1497 | [F-X374](../../.claude/plans/F-X374-design.md) | Native aggregate stage summary overwrites its child receipt |
+| Q-S961-INT-1498 | [F-X374](../../.claude/plans/F-X374-design.md) | replay stage scope must match its sole granted body |
+| Q-S961-INT-1499 | INT hourly resource and intake custody | Hourly worker eligibility floor must match the actual next due time |
+| Q-S961-INT-1500 | [F-X392](../../.claude/plans/F-X392-design.md) | actual Cargo configuration boundaries need per-child reauthentication |
+| Q-S961-INT-1501 | [F-X392](../../.claude/plans/F-X392-design.md) | strict pending graph parsing must observe comment and PI events |
+| Q-S961-INT-1502 | [F-X374](../../.claude/plans/F-X374-design.md) | successive insertion styles follow the existing same-original-id allocator |
+| Q-S961-INT-1503 | [F-X374](../../.claude/plans/F-X374-design.md) | selected comment publication loses inherited root compatibility context |
+| Q-S961-INT-1504 | [F-X387](../../.claude/plans/F-X387-design.md) | generated result forests need explicit ordinal origin |
+| Q-S961-INT-1505 | [F-X387](../../.claude/plans/F-X387-design.md) | generated opening bytes require their own exact rebase |
+
+Q1499 preserves hourly222 actual results and the original stale worker floor, while hourly223 corrects both worker floors and the launcher to actual completion plus one hour. No unqualified rerun or deletion is inferred. Q1504 and Q1505 adopt the independently clean forest2 coordinate contract. Q1503 adopts the independently clean shared selected-entry context contract. Both implementations still require source, runtime and normal completion gates.
+
+
+## Q-S961-INT-1506, F-X387 actual publication and split producer continuation
+
+Register the source-cited missing P publication receipt under existing S96.1 F-X387. A previous comparison-choice receipt does not describe the later synthetic paragraph Publication or its complex split/repeated-head chain. Adopt the minimal actual recorder and role-local sparse view direction in the sole plan, explicitly allowing the proposed revision of the one new unshipped doc-hidden method for independent assessment. Preserve all old legacy paths, cached-child/N194 ordering, actual input authority, real work and final gates. Source application remains subject to a different clean affected contract pass. Formal story states and totals are unchanged.
+
+
+## Q-S961-INT-1507, F-X374 runtime request must match applied Source1
+
+Register inherited stale request metadata under existing S96.1 F-X374. Preserve the frozen original and adopt a separate actual-source request with its real355-source digest, three catalogues and three bodies. No production, fixture or expected semantic result changes. A compile-only check remains distinct from all ungranted Native bodies and LOCAL gates. Formal story states and totals are unchanged.
+
+
+## Q-S961-INT-1508, F-X374 public extended-comment context discriminator
+
+Register the independent applied-source coverage finding under existing S96.1 F-X374. Adopt a fixed extended-part namespace/grant and opaque mapped-entry payload through the public full111 fixture and actual same-input Python route, with immediate and reopened effective-context checks. Preserve all30 card memberships and normal controls. The direct publisher unit alone is insufficient. No shipping production change or completed gate is inferred. Formal story states and totals are unchanged.
