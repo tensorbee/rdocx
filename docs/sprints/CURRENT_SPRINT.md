@@ -9322,3 +9322,8 @@ The sole plan is approved after independent full contract pass2 reaches0defects0
 ## Q-S961-INT-1515, F-X392 claim summary regeneration must use actual sentinels
 
 The first updater changed the current-sprint row, then stopped before backlog publication because it expected X rather than the actual MX sentinel. Its next pre-write validation also rejected a numeric-only parser that omitted legitimate suffixed F-IDs. Preserve these failed checks and the partial current row. Adopt validating all25 actual milestone sections and every real F-ID, including suffixes while excluding the F-ID header, before publishing the reconciled backlog and summary. All762 unique registered stories determine the counts. No claim commit, worker creation or passing policy was asserted for either failed attempt. The completed claim still requires its normal policy run.
+
+
+## Q-S961-INT-1516 and Q-S961-INT-1517, F-X392 start readiness reconciliation
+
+Register the false status-column assertion and stale active draft sentence under existing S96.1 F-X392. F406 is actually done and an integrated ancestor. Adopt schema-aware table cells, checked dependent state operations, a complete start record and mandatory actual policy. Align the sole plan's active readiness prose with its approved header and clean assessment. Preserve both failed setup attempts and do not invent source, test or implementation results. Mechanism and acceptance are unchanged.

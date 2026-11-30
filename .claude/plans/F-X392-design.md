@@ -26,7 +26,7 @@ Root selects a bounded late atomic compatibility refusal for actual newly author
 
 ### Selected late atomic compatibility direction
 
-Root selected the narrow refusal after actual current Native/Word discrimination. Exact signatures,37 old caller migrations, same-tree ancestry/current-normal-owner predicate, work/lifetimes and finite tests are frozen below. They are proposed implementation requirements, not current methods or execution permission. The whole plan remains draft pending different full assessment. Current source coordinates bind comparison.rsaf4e8e3f/revision.rs590b5635, historical appendices keep their own epochs.
+Root selected the narrow refusal after actual current Native/Word discrimination. Exact signatures,37 old caller migrations, same-tree ancestry/current-normal-owner predicate, work/lifetimes and finite tests are frozen below. They are approved implementation requirements, not current methods or execution permission. Different full contract assessment is complete at zero findings, while implementation qualification remains pending. Current source coordinates bind comparison.rsaf4e8e3f/revision.rs590b5635, historical appendices keep their own epochs.
 
 ### Selected mechanism decision table
 
@@ -310,7 +310,7 @@ Preserving an imported/carried Native state is not a new Word-safety claim for a
 
 For E1 retain the actual comparison Result, then reset the existing test-only injection flag before asserting its exact error, including when a mutant preempts the old hook. A leftover flag affecting a later case is not a meaningful kill. No new hook or product cleanup path is introduced.
 
-O3's admission premise remains a planned real source assertion, not proof from this draft or a Word-validity claim. Helper-level literals do not replace P1-P4 public source/artifact tests. Actual malformed/opaque/related/nested tests preserve original admission and earlier error distinctions. No late error takes precedence merely because its message matches.
+O3's admission premise remains a planned real source assertion, not proof from design approval or a Word-validity claim. Helper-level literals do not replace P1-P4 public source/artifact tests. Actual malformed/opaque/related/nested tests preserve original admission and earlier error distinctions. No late error takes precedence merely because its message matches.
 
 ### Seven meaningful omission/restoration obligations
 
@@ -562,3 +562,12 @@ Independent full mechanism contract pass1 reports zero defects, zero smells and 
 ## Q-S961-INT-1515, claim metadata regeneration must validate actual section and ID formats
 
 The first updater expected X instead of MX and stopped after changing only the current-sprint row. A further pre-write check correctly caught omitted suffixed IDs. Root preserves the partial attempt, validates all25 actual milestone sections and all762 unique F-IDs including suffixes, excludes the header and regenerates the complete summary before publication. Reconciled claim metadata and mandatory policy follow. No product contract, acceptance or source changes.
+
+
+## Q-S961-INT-1516, start preflight must parse the actual table columns
+
+Root's first preflight incorrectly required the F406 current-sprint row to end in done, overlooking its trailing Owner column. The provider is actually done in both tables and an ancestor. A following shell command advanced run state despite that Python assertion, then policy setup failed because preflight had not created its directory. Preserve this failed preparation. Adopt explicit schema-aware status cells and execute dependent state changes only after a checked successful preflight in the same owned control flow. No worker source or semantic test ran. Complete the actual start record and mandatory policy without inventing a failed provider or passing gate.
+
+## Q-S961-INT-1517, active approach readiness must match approved status
+
+The worker's read-only preflight found one active Approach sentence still describing the whole plan as draft after approval. Root corrects that readiness sentence to approved requirements and completed zero-finding assessment, retaining unimplemented APIs and pending runtime. The O3 statement likewise refers to design approval. No mechanism, literal, acceptance or historical evidence changes. The implementing worker must acknowledge this canonical revision before source authoring.
