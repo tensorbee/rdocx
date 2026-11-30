@@ -8455,3 +8455,56 @@ Actual first CHECK ends101 with18 E0425 references to inaccessible F406 helpers 
 ## Q-S961-INT-1522, F-X374 table-control RAW capture adapters
 
 Register the independent affected contract pass2 defect under existing S96.1 F-X374. Adopt the three actual table-control capture, namespace insertion and reader handoffs, adding existing table.rs to the shipping and F387 coordination union. Ordinary Bytes without Field transport must retain independently captured current RAW context. Preserve old capture, typed fallback and errors, with no inferred authority from a map or ambient equal bytes. Require a different clean assessment before source application. No formal story status or gate result changes.
+
+
+## Q-S961-INT-1523, tracked review prose punctuation
+
+The tracked prose gate finds one prose semicolon in the completed F392 capture source pass1. Adopt replacing it with a full stop in a separate normal remediation phase. Preserve the original review at local checkpoint c1af64d0 and its actual assessment identity. No finding, source, command, expectation, status or gate conclusion changes. Rerun the affected tracked prose gate.
+
+
+## Q-S961-INT-1524, F-X392 edited serialization needs its existing mutable binding
+
+Actual Source2 CHECK reaches the corrected test module and exits101 with E0596 at the edited document binding. Its existing to_bytes calls require mutable access. Adopt adding mut to that binding only, preserving every assertion, fixture and production byte. Keep both failed compiles and unvisited BUILD/catalogue/body evidence, with no semantic RED claim. Reauthenticate current source and separately reuse the same owned worker target. No formal status changes.
+
+
+## Q-S961-INT-1525, F-X374 drawing capture caller union
+
+Independent contract5 pass3 closes the table handoff but identifies two existing drawing.rs capture callers omitted from the declared source union and pins. Adopt including that existing eighth file, its true-mode and tuple migrations, and an explicit RAW handoff or correctly bounded legacy disposition. Reconcile every repeated union declaration against the complete caller census before the next assessment. Preserve clean table adapters and all old Field/read/map behavior. No source or gate result is inferred.
+
+
+## Q-S961-INT-1526 to Q-S961-INT-1529, F-X387 first core compile findings
+
+Register four concrete first-CHECK findings under existing S96.1 F-X387. Q1526 removes three obsolete fourth operands from the unchanged three-argument RunSource capture. Q1527 supplies the paragraph fact reader's actual qualified-control operand, retaining strict None only where the real old consumer has no such observation. Q1528 resolves the reader namespace borrow before querying the next buffer position, preserving the same event and namespace meaning. Q1529 removes the unreachable RunContent wildcard after its already complete explicit variants. Adopt these minimal compiler and warning corrections without changing fixtures, Source credit, old errors, receipt policy or consumer requirements. Actual CHECK exits101 with5 distinct errors and one warning, source7109/config guards qualified. No semantic RED or Native result follows. Freeze and rerun the affected check after correction.
+
+
+## F-X374 complete RAW context amendment adopted
+
+The bounded complete contract6 reaches independent pass4 zero defects, smells and nitpicks. Root incorporates its actual eight-file reader/capture/namespace/drawing union into the sole canonical plan. Earlier failures and unqualified origins remain explicit. This is an amendment to the running story, with source-owner coordination and an available writer lease required before implementation. No status, semantic GREEN or completed rider is inferred.
+
+
+## Q-S961-INT-1530, F-X392 nested observer admission premise
+
+Independent candidate source pass1 finds one test-material defect and no additional production defect. Adopt the fixed nested-textbox control's actual XmlTree and admitted-story proof before its observer assertion, identifying reference2, its nearest paragraph and genuine admitted outer Word move7 with existing metadata. Preserve the literal, parity, expected collection and exact late guard. Setup failure cannot earn an omission kill. Candidate compilation and FIXED remain pending. No status changes.
+
+
+## Q-S961-INT-1531 to Q-S961-INT-1540, F-X387 unused retained observations
+
+The corrected first core source passes the actual scoped CHECK with all source/config guards qualified, but reports ten unused-data warnings. Register each warning under existing S96.1 F-X387:
+
+- Q1531, FieldControlModelValue.path, comparison.rs:9886.
+- Q1532, FieldDisplayModelRun.path, comparison.rs:9935.
+- Q1533, FieldMetadataGuardSite address/cursor/width, comparison.rs:10034.
+- Q1534, FieldMetadataOrigin result_ancestors/bounds/parent_scope, comparison.rs:10047.
+- Q1535, FieldMetadataToken.scope, comparison.rs:10076.
+- Q1536, FieldControlSourceSite.view, comparison.rs:10871.
+- Q1537, FieldMetadataPartition.view, comparison.rs:10877.
+- Q1538, FieldDisplayNodeObservation.opening, comparison.rs:11952.
+- Q1539, FieldDisplayPropertySource field/path/model_run/parent, comparison.rs:11968.
+- Q1540, FieldDisplaySlotSource.path, comparison.rs:11986.
+
+Adopt tracing each field against the approved actual consumer. Remove provably redundant retained storage and its real copy/work cost, or connect a required observation to its already promised consumer. Do not suppress warnings, add dummy reads or weaken provenance, coverage or expected-only validation. Material contract changes need their normal distinct assessment. No Native, semantic GREEN or LOCAL result is inferred.
+
+
+## Q-S961-INT-1541, F-X392 focused capture request state
+
+Independent Native1 helper review finds stale active candidate-only and pending-compile fields in REQUEST despite the exact source having been applied and passing its actual compile-only check. Adopt correcting only those state and pending-work fields in a preserved Native2 successor. Helper code, finite commands, predicates, source/config/input bindings and all unperformed semantic work remain unchanged. Different affected assessment precedes execution. No runtime or status result is inferred from the metadata correction.

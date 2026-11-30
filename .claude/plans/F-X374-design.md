@@ -400,3 +400,380 @@ Independent Q1511 contract pass1 reports one defect and zero smells or nitpicks 
 ## Q-S961-INT-1522, table-control adapters belong to the RAW context union
 
 Independent affected contract pass2 reports one defect and zero smells or nitpicks atd9442d0ec23d545015cf6545cc11533ec44b988c9964a69a166d015a13ed32b9. Include existing table.rs and its three actual control captures in the declared source and F387 coordination union. Each actual capture must transport its independent RAW fact through its executing namespace-closure insertion into the control reader, even when Field transport is absent. Preserve old typed/property fallback and errors. Require an ordinary Bytes/no-Field nested table-control discriminator and its real Source/old-error partner. The complete seven-file successor still needs a different clean assessment before source application.
+
+## Q-S961-INT-1525, drawing capture callers complete the declared union
+
+Independent contract pass3 closes the table adapters but finds existing drawing.rs calls at2436 and2482 absent from the declared union and pins. Adopt the eighth existing lower file, both true-mode and tuple migrations, and an explicit actual RAW handoff or correctly bounded legacy disposition. Reconcile every repeated union and the complete caller census before the next different assessment. Preserve all prior clean table/reader/namespace clauses, old Field/read/map behavior and F387 provenance. No source application is authorized until the affected contract reaches zero findings and the actual source-owner union is acknowledged.
+
+## Q1511 approved complete RAW context contract
+
+Root adopts the following complete contract6 clauses after independent affected pass4 reaches zero defects, zero smells and zero nitpicks atf73f86716c1e8f6c9de84fb591cbcd0147c9233579fb25f9777c9a9e74bd36aa. Immutable successor manifesteafa1ab90ec5200af28acade761526c6ace05926911ed5da42e410adf8890b40 and all earlier nonzero reviews remain evidence. The proposal and review-required wording reproduced below describes the historical author boundary. This adoption supplies the now completed contract assessment, not runtime or an automatic worker write grant. The eight existing lower files and both existing test carriers are approved implementation scope. Actual F387 source-owner acknowledgment and the two-writer limit still govern application. No pending Native, Python, sensitivity, HLD, microscope, LOCAL or final rider is waived.
+
+### Q1511 private RAW context transport candidate
+
+Nonauthoritative normal design successor6 candidate. Root owns registration, the sole F374 plan and adoption. This packet writes no product source and grants no implementation. It preserves contract4's clean material and closes independent pass3 D1 under Root Q1525. Contract3, its review and Source3/Source4 evidence remain immutable. All thirty cards, eight same-input roles, General policy, exact source/held state and final riders remain required.
+
+#### Actual defect and scope
+
+Source3 independently proves foreign reference991 before the public C3 call, then all three Native modes fail the missing-definition guard after that atom acquires Word meaning. The source diagnosis identifies model serialization after actual fragment preparation as the context-losing producer. The dependency scanner's qualified interpretation is correct. Preserve the original foreign991 input, every missing-definition guard and actual failed receipts. C9 and C10 are separate Source4 test fixes. Source3 Native21PASS9FAIL is not GREEN.
+
+Read-only source-owner coordination confirms F387 changes no WordFieldInput or ControlSourceCursor fields. Its lower Source22 remains frozen. Its new FieldProducerRead and actual same-reader route must survive the eventual union. F387 has no MC grant operand today. No implementation is authorized until Root owns that source union and a different reviewer assesses this contract.
+
+Shipping scope is existing lower document.rs and text.rs, plus the actual capture/rebind adapters in content_control.rs, revision.rs, placeholder.rs, lower comments.rs, table.rs and drawing.rs. The latter has two actual capture tuple destructurings at114 and331. The three table.rs Cell/Row/Table capture/namespace/control adapters and two drawing.rs Inline/Anchor capture adapters are shipping changes, as frozen in TABLE-ADAPTERS.md and DRAWING-ADAPTERS.md. Existing numbering.rs, footnotes.rs and header_footer.rs are providers/caller checks and need no new context argument because their current cursor carries it. Existing Native document.rs and Python test_core.py carry tests. No new module/file/crate, public method or struct field, Source kind, quota, trait, registry or generic is selected. In particular do not add a private field to the public CT_P or CT_R structs and thereby break their existing struct-literal API.
+
+#### Current-input representation
+
+Add these private concrete facts in lower document.rs, separate from WordSourceMap, ConstructorFailures, Field origins, FieldProducerRead and original Source caches:
+
+```rust
+struct RawMcPool {
+    uris: Vec<String>,
+    links: Vec<(Option<usize>, usize)>,
+}
+struct RawMcRegion {
+    span: Range<usize>,
+    scope: Option<usize>,
+    complete: bool,
+}
+struct RawMcInput {
+    pool: Arc<RawMcPool>,
+    regions: Vec<RawMcRegion>,
+    length: usize,
+    inherited: Option<(Option<usize>, bool)>,
+}
+```
+
+A link means one resolved URI contribution plus its previous immutable chain. None scope with complete=true means a known empty contribution, not missing information. None inherited means an unavailable external ancestor context. Unknown is distinct from known empty. URI strings are interned once per current admission. Regions are source-coordinate element intervals from the actual existing admission events. No XML is retained by this metadata. Regions share parent chains rather than cloning a complete grant vector at every depth. Each actual Start creates a region whose eventual complete span is filled only by its matching old End event. Empty regions finish at the actual Empty event. Scope at a cut before an opening excludes that element's own declaration, while the owner snapshot after its opening includes its own contribution because it is inherited by its RAW children. Use the real admission nesting/parent stack to distinguish these two queries, never interval length or QName guesses. Incomplete/crossing bounds cannot produce a complete result. A scoped query returns owned resolved URIs only when a RAW owner actually needs a retained record. This type has two substantive consumers: the existing paragraph RAW capture and run RAW capture, followed by their two literal writers.
+
+Build this pool during admit_word_input_classified's already executing Reader/namespace-depth loop at document.rs9573 onward. Its actual namespace declarations establish lexical bindings before resolving a qualified MC Ignorable attribute. Resolve token prefixes at that declaration's physical scope and append their URI contributions to the parent chain. A blank list adds none. Prefix rebinding does not alter earlier URI links. End/Empty events restore the actual parent chain. Synthetic admission envelope declarations do not create MC grants. Track current-input coordinates with the already known source_start, excluding envelope bytes. Keep this fact on AdmittedWordSource as raw_mc: Option<Arc<RawMcInput>> after the entire old admission Result succeeds. Reused ConstructorFailures do not reuse old current-input MC authority.
+
+Existing malformed-attribute/namespace/input errors retain their old Result and order. New optional MC decoding never turns previously accepted unresolved/malformed context into a new input refusal. An unresolved token or unsupported directive marks that contribution incomplete, retains already established resolved ancestors, and keeps the unresolved part explicitly legacy/unqualified. Decode values once. Do not interpret arbitrary QName-valued opaque attributes or grant unknown Word children permission. ProcessContent, PreserveElements, PreserveAttributes, MustUnderstand and other compatibility constructs are not added to this helper's domain.
+
+#### Private carriers and exact transforms
+
+Add raw_mc: Option<Arc<RawMcInput>> to WordFieldInput and ControlSourceCursor. AdmittedWordSource also owns the current admission fact. These are private types. WordSourceMap is unchanged and never supplies MC authority. field_origins=None is independent of raw_mc=Some.
+
+The private signatures selected for implementation are:
+
+```rust
+fn WordFieldInput::produced(
+    map: WordSourceMap,
+    registry: Arc<Mutex<FieldOriginRegistry>>,
+    raw_mc: Option<Arc<RawMcInput>>,
+) -> Self;
+fn ControlSourceCursor::bind_capture<'b>(
+    self, input: &'b [u8], map: Option<Arc<WordSourceMap>>,
+    raw_mc: Option<Arc<RawMcInput>>,
+) -> ControlSourceCursor<'b> where 'a: 'b;
+fn ControlSourceCursor::capture_element(
+    &self, reader: &mut Reader<&[u8]>, start: &BytesStart<'_>, opening_start: u64,
+    capture_field_input: bool,
+) -> Result<(Vec<u8>, Option<WordFieldInput>, Option<Arc<RawMcInput>>)>;
+```
+
+Capture's third member is independent RAW context. The only additional cursor representation change selected in successor4 is source_map: Option<Arc<WordSourceMap>>. All old constructors wrap their exact existing map in Some. New RAW-only cursors alone use None, with no manufactured Generated map or Field registry. Every old map-consuming method retains its old behavior for Some and returns its original unavailable observation for None. The exact new reader handoff below is mandatory, not an unqualified produced-map exception. Only capture's third member is new RAW context. It exists independently of the second member and cannot create a Field registry. All destructuring callers explicitly forward or discard the third member according to the matrix below. Retain existing method names and substantive bodies. No forwarding-only adapter is introduced.
+
+- controls retains the pool but input=None means no physical query authority. controls_for binds the exact current admitted input at its existing call site. Same-reader origin and actual consumed event boundaries establish each query. Length equality alone cannot join unrelated input or renew an arena.
+- empty clears physical input and RAW query authority. take retains the parent fact only as latent context for the selected actual capture, with input=None until the real capture is bound. It does not turn the old control occurrence's original span into a new current coordinate.
+- capture_element enters its already existing source-range capture body whenever either the old Field transport or RAW MC transport is available. In the RAW-only case field_origins stays None and the returned WordFieldInput stays None. The existing raw capture executes once. Its actual opening, consumed physical window and successful source/output transcript produce the third member. Source-range failure leaves RAW context unavailable, without a second capture or new Result. Do not call captured_map to fabricate MC from SourceMap.
+- The captured root inherits the actual original parent's resolved URI chain. Its own/internal declaration regions are clipped and translated through the executing capture's source/output transcript. Generated punctuation is not an original element. The actual captured root opening supplies its explicit root context even when punctuation is emitted separately. All descendant regions need a unique proved translation. Any unproved region is incomplete, not a guessed affine relation. No extra XML parse is selected.
+- field_input and captured_map keep their old source roles. When their exact unchanged-capture predicate succeeds, RAW context uses that already established physical interval in parallel. Equality is only the old verification of a known capture, never a search for MC origin.
+- slice uses the actual selected current interval. Its root inherited contribution is the actual containing parent chain at that cut. Contained regions translate by checked subtraction. Boundary-crossing/cut declarations retain only proved enclosing contributions and mark the rest incomplete. It must not turn a partial declaration into an independently qualified MC attribute.
+- with_shell keeps the actual payload facts, shifts their current regions by the known generated prefix and supplies the generated owner with the payload's real inherited contribution only for the existing known paragraph/revision wrapper role. The wrapper does not manufacture a grant or an Initial input. Old prefixes/suffixes and errors remain. No invented root declaration or original-part offset is used.
+- close_namespaces preserves this independent MC fact through its existing insertion transcript. Added namespace bytes are generated and confer no grant. Its map and registry behavior remain unchanged.
+- record_publication retains the same current RAW fact alongside its old map/coverage operation. No numeric receipt or collector produces a grant.
+- bind_capture installs only the third member from that exact successful capture or an explicitly preserved same-input slice/shell. Existing Some-map validation retains its old order and outcome. Map=None is the new explicit RAW-only state, never a fabricated map. RAW context is independently bound only to the actual captured bytes. Wrong length/range invalidates optional RAW context after the old checks, not an old map or Result. It never borrows an unrelated prior fact by equal XML.
+- WordFieldInput::produced receives an explicit third operand at every current call. Existing synthetic/manual tests pass None unless they separately exercise a genuine current MC capture. Map-only revision refresh, field normalization and placeholder output remain explicitly None/legacy unless their actual current producer also retained a MC fact. No full MC preservation is claimed for those origins. Their original grammar/errors/writes remain unchanged. A later requirement to qualify them is a separate material handoff, not permission to infer MC from source_map or old constructor classification.
+
+The 49 textual transform rows and all 21 CT_P production textual callers are frozen in the two caller JSON files. Counts are textual source inventories, not runtime counts. The adapter chain in text.rs21990-22032 is also an explicit consumer, including from_xml_with_word_input's consumed-root None mode.
+
+#### Necessary C3 routes and caller migration
+
+The supported Q1511 repair must reach these actual current routes before any qualification claim:
+
+| Route | Required RAW operand |
+|---|---|
+| Ordinary full CT_Document and body/table/cell p | Actual AdmittedWordSource.controls_for current XML, including field_origins=None. The old full MC declaring document/body is in the same admission pass |
+| Header/footer, footnote/endnote and comment constructors | Their existing actual admitted cursor plus exact full rich prefixes. No assumption that a part name or normal note grants MC |
+| C3 table and nested table paragraphs | Same current cursor propagated through existing table/row/cell/control dispatch. No fresh context at the paragraph |
+| C3 textbox and inline/raw captured controls | Exact capture third member through content_control's bind_capture and placeholder's real captured/rebound readers. Cursor input=None is never treated as a physical root until this bind |
+| Actual revision/Field-result slice and generated p shell | Carry the independent fact through the existing known slice/shell path when present. Preserve F387's produced mode, opening override, route, bitmap and reader relation. None stays legacy |
+| Standalone full-root CT_P/CT_R input | Current admission can record directives physically present in its own input. External prefixes alone supply namespaces, not unobserved ancestor grants |
+| Consumed-root/ruby/wrapper/default/analysis probes without actual context | No inherited MC invention. Local declarations may remain self-contained. Preserve existing old behavior and mark inherited-context preservation unqualified |
+| Produced map-only revision, normalization and placeholder callers | Explicit None unless an exact current fact is already being forwarded. Do not silently extend Q1511 into another producer framework |
+
+Every listed CT_P caller retains its old public/private signature unless it actually destructures the changed capture tuple or participates in the concrete private reader handoff below. Existing cursor arguments transport this new private fact. Run raw capture must take the already available event_start when either ordinary facts or the actual RAW cursor needs it, rather than requiring ordinary/Field origins. It performs no extra reader call. Root context joins use actual owner opening/read boundaries, including BOM displacement through reader_input_origin. A consumed opening without that operand stays unqualified.
+
+#### RAW-only retained record
+
+Use the existing private rdocxRootAttributes record vocabulary with a distinct reserved RAW-only carrier position. For CT_P reserve RAW_CONTEXT_POSITION=usize::MAX-1, separate from ROOT_ATTRIBUTES_POSITION. For CT_R encode RAW_ROOT_ATTRIBUTES_FLAG | RAW_CHILD_POSITION_MASK, reserving that impossible-under-existing-resource-limits child ordinal only for this metadata. Do not change the flag mask or add a public helper. Source root-attribute capture continues using its existing old metadata position and can never create the new reserved RAW context position. Its attributes encode actual inherited namespace pairs and ordered distinct resolved Ignorable URIs, plus whether inherited MC is complete. The exact version1 format is a single Empty element with attributes v="1", mc="known|partial|absent", n="N", g="G", followed by p0/u0 through p(N-1)/u(N-1) namespace pairs and g0 through g(G-1) resolved URI values. N and G are checked decimal usize counts bounded by the actual attribute roster, with no speculative preallocation. The existing XML Writer escapes each string once. Namespace pairs and URI grants retain their captured order with duplicate URI contributions removed at the snapshot, not by rewriting source payload. Decode exactly this schema after reserved-position recognition, reject duplicate/missing/private-schema attributes through the existing metadata InvalidValue path, and charge actual record bytes/capacity. This is a private format revision, not an XML vocabulary recognized from document payload. One record describes the actual paragraph/run owner's inherited external RAW context, not typed root attributes or arbitrary descendant context. Own raw-root declarations and directives remain in the payload and are interpreted at that actual root.
+
+The record is not a complete paragraph namespace frame. It does not set paragraph_namespace_records.complete, paragraph_frame, generated Word-name qualification or ordinary modified-save admission. No root/source property is replayed onto the modeled p or r. Only the final literal RAW consumers can use it. Install it after old constructor/projection success when a literal RAW slot exists. A typed equation, revision or hyperlink placeholder alone is not a reason to install a complete frame. Preserve their original branch precedence.
+
+Extend existing metadata recognition without changing public signatures: CT_P::raw_is_root_attributes and CT_R::raw_child_is_root_attributes continue identifying non-content metadata at their reserved positions. is_root_attribute_record keeps its existing vocabulary and behavior. The new reserved positions are recognized by the existing position-aware public predicates without new signatures, before private RAW schema decoding. paragraph_namespace_records, push_root_attribute_record, merge/replay helpers and ordinary source equality readers must distinguish the two tag kinds and skip RAW-only records rather than replaying their attributes. An input element or owner attribute with the same private spelling cannot create the new reserved position. Keep the existing is_root_attribute_record lexical vocabulary unchanged, so no newly reserved document tag is filtered by value alone. Recognize the RAW context schema only after the exact new reserved position check. Ordinary payload handling remains the old behavior.
+
+Existing model clone/shift/filter/accepted-view helpers preserve the owner record as metadata. Replace existing single-position comparisons at text.rs17508/20430 and all remaining such CT_P paths with the existing position-aware metadata predicate, so neither reserved metadata position is shifted or counted as a boundary child. Audit CT_R raw_child_position consumers to ensure metadata is filtered before position arithmetic. Existing Native run/comparison fallback filters already use is_root_attribute_record and retain their old lexical behavior. No new public metadata accessor is necessary. It contains no raw-slot indices, XML copies, object IDs, registry or mutable reader, so ordinary raw-slot insertion/removal cannot reassign context to a different ordinal. When a model transformation moves a raw fragment to a different physical owner, its existing extraction/emission must close the fragment under its actual source owner before losing that owner context. A synthetic owner assembled from distinct unproved ambient contexts gets no complete owner record. Those map-only paths retain explicit legacy status rather than borrowing one constituent's context for all RAW siblings. This is not a full-F387 provenance claim.
+
+#### Literal emission and destination context
+
+The actual two consumers are write_paragraph_boundary's final literal branch at text.rs30647 and write_run_raw_source at11657, after their old typed/special branches and existing modified-save checks. Extend their concrete context operands with a borrowed optional RAW record. Reuse the current raw root materializer and source map handback. Namespace closure compares actual used bindings, including default namespace and own local shadows, to the actual emitted destination. No change to the rich/General dependency scanners is allowed.
+
+Known source grants can always be represented locally on the actual RAW root. Resolve the RAW root's own qualified Ignorable attribute and own namespace declarations at that root. Source inherited URI grants remain cumulative, including when an own list is blank or a prefix is rebound. Retain own token order and add only missing grants, using an existing correctly bound nonempty alias or a fresh unused alias. Preserve a foreign occupied mc and all own bindings. Add no duplicate expanded Ignorable attribute. Never rewrite an opaque QName-valued attribute or child bytes. Only required opening declarations/directive tokens change. The selected same-call namespace/MC insertion transcript supplies Generated header bytes and unchanged retained body/source-map pieces to the existing emitter. It is not new input authority.
+
+For byte-stable compatible cases, extend only existing EmittedBindings/RootBindingScope with optional resolved Ignorable URI contributions obtained from actual emitted start attributes and its existing parent frame. Real emitted starts resolve their own tokens after local namespace bindings, union with known parents and restore on RAII exit. An actual part replacement drops unrelated parent facts. root_binding_scope bit guarantees and emitted_ancestor_scope(namespace pairs) do not mint MC grants. No new global state, source snapshot or producer recorder is introduced. Absent/unknown destination MC facts are not a grant. They permit conservative local source-grant closure, never a false no-change decision.
+
+If actual namespace meaning is already compatible and known destination URI contributions cover the source contribution, retain exact raw bytes and old map. Empty known source MC adds no directive. Missing source MC preserves the old namespace-only behavior and remains explicitly unqualified for inherited MC, with no new refusal. All unrelated typed/canonical/no-context paths retain old bytes. If destination MC is unknown, local closure may add redundant but semantically required-safe source directives only to the affected known-context RAW root. Do not claim byte identity for that affected header. Existing complete-frame modified-save shadow refusals remain first and unchanged.
+
+No global MC processor or new admission rule is introduced. Unresolved inherited tokens/other MC constructs remain legacy and are not claimed preserved. Known C3 source grants must not use this fallback. An explicit unavailable-origin case cannot be labeled a positive Q1511 preservation result.
+
+#### Error, storage and work
+
+Retain all existing parsing, typed dispatch, map, field/control/source resource, selected-child and modified-save errors at their original positions. New RAW metadata installation follows old complete constructor success. Metadata inability does not mask an older error or create a new valid-input MC refusal. Existing malformed synthetic metadata retains its owning metadata error, not a panic or arbitrary acceptance. No quota increase, Source allowance, reset, default-limit override or new Source read is authorized.
+
+Count actual admission attribute/token visits, URI interning and link/region capacity, scope queries and depth, Arc clones, clipped/translated region vectors, metadata serialization and model clone bytes, root alias searches, header planning, map/payload copies and overlap. Retain namespaces and MC in separate arithmetic. Add real planned metadata/header sizes to existing source-copy planning and output reservations before allocation using existing owning resource paths. No whole-input XML clone, duplicated parser, per-byte map or fixed fake counter is selected. Do not call field_origins=None zero total work. Bytes never receives Source credit.
+
+#### Fixed deciding evidence
+
+Keep actual Source3 foreign991 admission and missing-definition failures immutable. On repaired source require all C3 shapes0/1/2/3 separately through NativeInsert, NativeAppend and NativeAppendBreak: foreign expanded URI/value991, source inherited Ignorable URI, unchanged Word-qualified companion markers, no invented comment991 owner, same raw QName/payload and no dependency widening. Exercise immediate, saved/reopened, subsequent operation and held source/host state. General full111 and the same-input installed Python use the same fixed operands and independently check effective URI contributions. Strict General point/pair and Native modern refusals remain.
+
+Add focused existing lower controls for ordinary Bytes with no Field registry, genuine current Source, standalone/default/consumed-None, capture/slice/shell and BOM, inherited grants plus own blank/additional/rebound prefix, foreign occupied mc, alternative MC alias, sibling restoration, escaped URI/value spelling and opaque QName-valued payload. Include real emitted-parent compatible grants for byte-exact raw/map and a different/missing emitted context requiring only a local opening fix. Preserve typed math/revision/hyperlink precedence, complete-frame refusal, no-raw/empty cases and other MC/unresolved legacy controls. Source scope alone cannot qualify a new typed child.
+
+Meaningful omissions independently remove namespace transport, current MC transport at capture/rebind, or local MC closure. Namespace omission must fail public C3 after actual foreign991 setup. MC omission must retain public success/foreign namespace and then fail the exact effective URI assertion, not a private-record parse or arbitrary error. Bypass of real-source capture checks must fail a genuine mismatched/current-input negative. Restore exact reviewed source and affected GREEN after every compiled mutation. No runtime, broad rerun, controller, fixture generation or harness baseline update occurs in this design phase.
+
+#### Adoption boundary
+
+This is the concrete minimum RAW-only direction and private operand revision proposed for different assessment. It deliberately leaves map-only/unproved MC origins legacy and does not claim to close F387 producer origins. The required captured Run, control, wrapper, hyperlink and revision routes in the successor4 handoff below are qualified paths, not the map-only legacy exception. Root must reconcile this finite scope with F374's actual required supported cases, adopt this exact record encoding and caller signatures and coordinate the eight-file union with F387 before source changes. A different reviewer must challenge complete C3 route coverage and every None/legacy boundary. Source4 remains frozen, no complete Native8 manifest or installed outcome exists, and all LOCAL/HLD/full microscope/final gates remain due. END.
+
+### Q1518 independent RAW reader handoff
+
+This preserves the contract4 reader handoff and adds TABLE-ADAPTERS.md to close review d9442d0e. It is not a new product implementation or test result. CONTRACT.md retains all prior clean pool/region, RAW record, local MC/namespace closure, error/work and Source bounds. This file owns the needed private signature and carrier replacements where contract3 stopped one consumer too early.
+
+#### Concrete cursor representation and construction
+
+ControlSourceCursor.source_map becomes Option<Arc<WordSourceMap>>. All existing initializers in WordFieldInput::cursor, AdmittedWordSource::controls, empty, take and bind_capture preserve their exact existing map under Some. The new RAW-only state alone uses None. It has input=Some(actual captured bytes), raw_mc=Some(the actual third capture fact), field_origins=None, initial_field_delivery=false, occurrences/simple_headers/simple_selectors empty, next/end zero and projected_aliases/selector flags false. It does not create a generated map, constructor occurrence, Field registry or Source role.
+
+Select one substantive private constructor in existing document.rs:
+
+```rust
+fn ControlSourceCursor::for_captured_input<'b>(
+    input: &'b [u8],
+    sources: (Option<&WordFieldInput>, Option<&Arc<RawMcInput>>),
+) -> Result<Option<ControlSourceCursor<'b>>>;
+```
+
+With Field input Some, execute its old cursor(input) Result first at the old position. The old map/length/resource error cannot be suppressed by RAW fallback. Independently attach the explicit RAW fact from this same capture, or the Field input's already retained RAW fact when that is the supplied actual capture path. No XML or pool equality discovers a match. With no Field input and a proved RAW fact, construct the concrete RAW-only state above. With neither, return None and retain the old parser path. RAW bounds inconsistency makes only the optional RAW fact incomplete/unavailable after old errors, never a new MC input refusal. All fact lifetimes come from the owned Arc and the actual same-call byte borrow, not another reader or original part offsets.
+
+Every map-dependent cursor observation checks Some before using the map. In RAW-only mode captured_map, field_input, paragraph_word_facts, simple_header/selector and Field/property-source observations remain unavailable. They cannot use input=Some as a substitute for a map or registry. has_field_origins keeps its old meaning. A new private has_raw_context requires a real bound current input and RAW fact, not only a latent pool. empty/take do not mint physical authority. CURSOR-MAP-USES.json freezes all21 affected textual initializer/map-use rows. Preserve old Some behavior and all existing counters/Results exactly.
+
+capture_element now requires real input, then independently determines whether requested old Field transport and/or RAW transport exists. Its explicit final capture_field_input argument is true for all existing reached Field-output paths. The added RAW-only inline branch in DRAWING-ADAPTERS.md uses false without changing any prior Field-output mode. The three new table adapter calls pass false, preserving their separate old captured_map operation without allocating a duplicate WordFieldInput/map. False suppresses only the second return member, never RAW or the underlying capture. This is a private mode with actual named consumers, not a new Source/grammar flag. It invokes the existing same-reader capture once. The old field map is constructed only when the actual old map and registry are present. Its independent third RAW member is produced from the successful current capture transcript even when the second WordFieldInput is None. No Field registry gate may discard that third member. bind_capture's optional map accepts this exact None state, retains its old Some-map validation and receives the actual third fact independently. An invalid Field map cannot generate Field observations merely because RAW input is bound.
+
+#### Captured Run: exact next consumer
+
+Replace only the existing input operand in the substantive private helper:
+
+```rust
+fn parse_run_raw_with_observation(
+    raw: &[u8], word_prefixes: &[String],
+    text_facts: Option<&mut Vec<ParsedWordText>>,
+    sources: (Option<&WordFieldInput>, Option<&Arc<RawMcInput>>),
+    ordinary: Option<&mut Option<WordOrdinaryFact>>,
+) -> Result<CT_R>;
+```
+
+At text.rs22125 capture the triple. The call at22131 passes (mapped.as_ref(), raw_mc.as_ref()). Build the cursor through for_captured_input(raw, sources) before the unchanged Reader loop. Pass that cursor into the existing CT_R::from_xml_with_property_observation, whose signature stays unchanged. Thus an actual ordinary Bytes Run with no Field registry still has a genuine current RAW cursor when CT_R captures its w:pict at10750 and installs the Run RAW record. An enclosing paragraph with no direct literal RAW slot is not a substitute.
+
+The compatibility parse_run_raw_with_input helper supplies (input, its actual retained RAW fact), while parse_run_raw supplies (None,None). The actual field_span_parts reparse at17077 keeps its existing generated/map-only status unless it has a separately retained current RAW fact. The actual hyperlink child Run at29620 must pass the third member from its own successful capture. All production and test references, including the two existing document observation tests, receive explicit tuples without changing assertions or source/getter policy. No new Field/property observation is enabled by the RAW-only cursor.
+
+#### Hyperlink and inline-control transitive path
+
+parse_hyperlink_children's existing input operand becomes the same borrowed sources tuple. It uses for_captured_input on its actual raw hyperlink buffer, then forwards each actual child capture triple into the Run or revision reader. The paragraph hyperlink caller supplies its just-captured third member. Actual tests/legacy callers use explicit None when no capture fact exists. collect_texts/collect_properties, old source facts, link admission, field results and error order do not change.
+
+Likewise parse_inline_run and parse_inline_run_with_property in content_control.rs replace their existing input operand with this tuple. The latter constructs its actual cursor through for_captured_input(xml, sources), before its unchanged Reader and actual Run/simple-Field dispatch. The parse_content call at3456 forwards the real captured child triple. No new raw context grants a simple Field constructor origin. Existing later model-edit reparses with no retained current fact remain legacy, rather than borrowing another Run's descriptor. Cloned CT_R values retain their own RAW record for serialization through the existing model path.
+
+#### Control rebind without Field origins
+
+from_raw_with_mapped_context and from_raw_with_mapped_context_and_maps replace their captured_map operand by:
+
+```rust
+(Option<Arc<WordSourceMap>>, Option<Arc<RawMcInput>>)
+```
+
+Their argument count is unchanged. Preserve all old projected-alias/take and property-measurement-failure branches first. The fallback at content_control.rs2539 retains a parent with actual Field origins OR an actual bound RAW context. It must not filter out the latter. After old checks, bind the exact current raw bytes with the supplied actual optional map and independent third RAW member. When there is no parent cursor but this exact capture has a RAW fact, construct RAW-only state through for_captured_input after the old fallback checks. No unproved whole-parent interval is rebound as a child fact.
+
+The actual callers in text.rs22205, content_control.rs3746 and placeholder.rs3125/3486 forward their existing captured map together with the actual same-capture RAW member. Existing no-context facade calls pass (None,None). Subsequent parse_content gets the real current cursor and captures its nested child context normally. It does not condition RAW transport on has_field_origins, mapped.is_some or source_maps collection. Typed control acceptance and the old property failure still decide their old branches. RAW presence itself cannot promote an otherwise declined control.
+
+#### Wrapper slice and shell, independently of mapped
+
+run_wrapper_paragraph_in replaces its existing mapped operand with the sources tuple. Unpack the old mapped value for wrapper_resource_failure, collect_properties and all old Field/source work. Execute those old checks exactly as before. Separately derive raw_mc.slice(content_start..content_end).with_shell(5,6) from the actual supplied fact after the existing bounds checks. These are the concrete private RawMcInput slice/shell operations defined by CONTRACT.md, not WordFieldInput methods gated on Some. They return optional/incomplete metadata on an unproved transform rather than a new old-path error.
+
+Build paragraph_xml once in the same old order. Obtain paragraph_controls through for_captured_input(&paragraph_xml, (wrapped_field.as_ref(), wrapped_raw.as_ref())). This works when wrapped_field=None. Pass it to the existing CT_P read. The ordinary compatibility run_wrapper_paragraph facade passes (None,None) and retains its exact Result-to-Option policy.
+
+The existing public raw_run_wrapper_content_in(self, raw) retains its exact complete-member pointer/range admission and namespace checks at text.rs19286. After those checks, its already captured owner RAW record can supply the actual member's ambient context to this private parser. Construct only the RAW fact for that actual retained member and known external owner context, not a Field map or original Source identity. Do not use an equal copy or arbitrary caller slice. Its public signature, None/error behavior and standalone raw_run_wrapper_content remain unchanged. The existing placeholder wrapper_text_runs caller at2058 forwards a current captured RAW operand where present. Genuine produced-map-only rewrites without it remain the separately disclosed legacy domain.
+
+#### Revision immediate and deferred handoffs
+
+The existing private input operand of CT_Revision::from_raw_with_input, from_raw_with_read_output, try_from_raw_with_read_output, try_from_raw, parse_accepted_revision_content and parse_revision_content_with_facts becomes the same sources tuple. Their public comparison/resolution APIs do not change. Resource/registry checks and old staged-map collection use sources.0 only. Do not allocate WordBlockSourceMaps merely because sources.1 is Some. The old Result/Option distinction, require_author and physical/semantic revision modes remain unchanged.
+
+Both actual paragraph projection functions derive their RAW slice/shell independently of sources.0. After their old boundary/admission checks and one old paragraph buffer construction, for_captured_input receives the real paragraph bytes plus the two independently transformed operands. It supplies RAW-only controls when no Field input exists. This closes revision.rs2113 and the corresponding semantic projection at2065 without an artificial Field registry.
+
+Add a private raw_mc: Option<Arc<RawMcInput>> to CT_Revision, whose existing fields are private. Install only after that actual revision constructor succeeds. Do not place it behind RevisionReadContext's weak Field registry. The existing read_context and its raw_map/maps/resource lifecycle are unchanged. physical_content_paragraph_mut at891 forwards this independent fact even when its old Field input is None. A stale Field registry is not permission to drop a still-current captured RAW fact or to revive a Field origin. Actual raw replacement invalidates this fact unless its known same-call slice/capture transform supplies the replacement. Genuine map-only normalization may remain None, but unmodified required actual captured revisions cannot be downgraded.
+
+Initialize the private field at every existing CT_Revision literal. Preserve manual PartialEq's old semantic fields, without adding this transport record to revision identity. Clone performs the real additional Arc clone and charges it. Debug reports presence/extent if needed without changing old semantic identity. The actual nested revision calls pass each current capture's own third member, never their parent's unrelated raw fact. No external struct-literal API is broken because CT_Revision was not externally constructible by fields.
+
+#### Caller freeze and directed controls
+
+READER-CALLERS.json contains all76 textual references to the changed private families, including declarations and tests. Each legacy call's input becomes (old_input,None), or the old input's actual retained RAW fact when it is the same executing capture. Necessary Run/control/hyperlink/wrapper/revision captures pass their own explicit third member. These required cases are not the unproved produced-map exception. Preserve the original21 paragraph and49 transform inventories and all existing test assertions.
+
+Add directed lower existing-carrier positives for actual ordinary Bytes with field_origins=None reaching captured Run -> w:pict RAW, the C3 textbox partner, actual inline control and hyperlink child, real wrapper content slice/shell and actual immediate/deferred revision content slice/shell. Require actual third RAW fact Some, Field member None and no Field registry/map/origin created, then exact foreign991 namespace and resolved inherited grant after serialization/reopen. Parent paragraph with no literal RAW slot must still succeed through the Run record. Exercise a real full source counterpart separately without equating its numeric budget with Bytes.
+
+Retain old parser/typed refusal, map/resource and property failure partners for every changed reader family. Observe no new Field registry, original Source registration, Initial arena or constructor identity. A None fact, copied raw member or wrong current buffer cannot create preservation authority. A mutant discarding only the third member at the Run, control or wrapper/revision bridge must fail its specific effective-context assertion after real healthy setup. Restore exact source and existing scoped counters/old Results. No metadata parse failure, fake generated map or source/hash setup failure earns a semantic kill.
+
+All other contract3 requirements remain unchanged, including pool/region arithmetic, exact RAW record format, no complete-root promotion, local cumulative URI closure, namespace/own-attribute preservation, real work/copy/capacity charges, no Source/quota credit, legacy unresolved/other-MC and genuinely unproved produced-map limits, all thirty cards, same-input Native/General/Python and final riders. Different affected assessment and Root union adoption remain necessary before any source application. END.
+
+### Q1522 three table capture adapters
+
+Affected successor only. Independent contract4 pass2 d9442d0ec23d545015cf6545cc11533ec44b988c9964a69a166d015a13ed32b9 has one remaining defect, missing actual table adapters and their namespace-insertion handback. All other contract4 clauses retain their scope. Root owns adoption. No product implementation or runtime occurs here.
+
+#### Actual shipping union and source facts
+
+The eight existing shipping lower files are document.rs, text.rs, content_control.rs, revision.rs, placeholder.rs, comments.rs, table.rs and drawing.rs. Native document.rs and Python test_core.py remain existing test carriers. No new module/file/public API is selected.
+
+The frozen table source has three distinct actual sdt consumers:
+
+| Existing capture | Existing namespace closure | Existing control call | Exact retained operands |
+|---|---|---|---|
+| table.rs3798 | 3806 | 3820 | Cell, raw_owner_bindings, prefixes, current control_facts, existing child_maps |
+| table.rs4216 | 4224 | 4238 | Row, owner_bindings, prefixes, current control_facts, existing child_maps |
+| table.rs4764 | 4772 | 4786 | Table, raw_owner_bindings, prefixes, current control_facts, existing child_maps |
+
+Each old branch captures once, obtains its old captured_map, performs namespace closure, then attempts typed control construction and retains its existing fallback. The three references are already present in READER-CALLERS.json. They are shipping adapters, not merely a read-only table provider or a legacy None exception.
+
+Read-only F387 source-owner coordination confirms its actual lower table.rs is the unchanged frozen Source22 and has no pending table edit. Its current bridge changes only lower text's adopted Publication mode and Native comparison. Future Q1511 application still requires explicit union acknowledgment, preserving actual selected Input, base, reader_prefix, physical_path and the old fallible call order through these insertions. No MC field is presumed to exist today.
+
+#### Capture once without changing the old Field map
+
+At each listed old capture, use the existing actual parent cursor when present to execute capture_element(reader,e,event_start,false). False is the concrete private capture_field_input mode. The actual capture still executes exactly once and returns captured bytes plus independent RAW fact. Its second Field output is None by request. When the parent is absent, execute the same old free capture_element once and use RAW None. Do not reparse or invoke a second capture to obtain MC.
+
+Then execute the old facts.captured_map(reader,event_start..reader.buffer_position(),&captured) at its same old position. Its optional map, exact unchanged-capture proof, registry/resource behavior and numeric/source provenance are unchanged. In particular do not replace it with a newly built observed Field map and do not create then discard an extra Field input. Existing source and capture-map errors retain their old precedence.
+
+Every old cursor.capture_element call retains capture_field_input=true for its existing reached Field-output mode. DRAWING-ADAPTERS.md specifies the additional RAW-only inline branch without changing the three table false modes, as frozen in CAPTURE-MODE-CALLERS.json. This preserves its old numeric transport. False only avoids the unnecessary second tuple member at these three new adapters. It never gates the third RAW member or the real capture. Actual additional source-range/MC metadata work is charged separately. No Source read or grammar mode is added.
+
+#### Actual namespace producer, independent RAW sidecar
+
+Keep the existing four-operand raw_with_external_bindings_and_map callable and return type for its existing users. Add one substantive shared private core in text.rs:
+
+```rust
+pub(crate) fn raw_with_external_bindings_and_context_map(
+    raw: &[u8], external_bindings: &[(String,String)],
+    emission: Option<&FieldXmlEmission>,
+    source_map: Option<Arc<WordSourceMap>>,
+    raw_mc: Option<&Arc<RawMcInput>>,
+) -> Result<(Vec<u8>, Option<Arc<WordSourceMap>>, Option<Arc<RawMcInput>>)>;
+```
+
+The old helper delegates with RAW None and returns its original two members without another buffer or namespace scan. This is an existing compatibility facade, not a newly introduced forwarding-only construct. The new core owns the actual existing namespace-use scan, output decision, reservation and emission. Its two concrete consumer classes are the existing map-only callers and the three table RAW-context adapters. WordFieldInput::close_namespaces and the already affected document-body control route can reuse this same actual observer to satisfy their contract4 transport requirement.
+
+At each table closure replace only the helper call, passing the same captured bytes, exact old binding vector, None emission, old captured_map and actual captured RAW member. Do not infer MC from the old map. With no binding additions, retain the old bytes/map and the current RAW fact. With additions, use the same executing raw_with_root_bindings_and_map_in producer at text.rs31868. Extend that existing private producer by one optional borrowed observation operand carrying the incoming RAW fact and an output slot. The exact new final operand is raw_mc_observation: Option<(&Arc<RawMcInput>, &mut Option<Arc<RawMcInput>>)>. Keep its existing first five operands and two-member return unchanged. The new context core requests that borrowed observation only when its incoming RAW fact exists, then returns the completed output slot as its third member. All old internal calls pass None. This producer already has start/end, the actual emitted element payload, delimiter positions, final length and exact output construction. No new reader or output search is required.
+
+After its complete old output/map Result succeeds, record the actual copied prefix, replaced/generated opening interval and copied suffix. For the existing insertion-only shape, shift regions through the actual insertion point/length. For the existing canonicalized-opening branch, keep the real source root context associated with the actual same-call root event and translate suffix/descendant regions through the concrete replacement interval. The root's copied semantic attributes are the actual event operands. New namespace declarations and canonicalized punctuation do not create a grant. Any unproved coordinate becomes incomplete optional metadata, not a new error or new Source origin. The old no-root/empty-binding Results remain unchanged.
+
+The RAW transform uses these executing producer positions even when source_map=None. It must not obtain a fake Generated map merely to represent MC, nor infer the transform from numerical Source pieces, byte equality or old original offsets. Keep both the old numeric map and RAW sidecar separate. Old map errors finish before optional RAW completeness is considered. Count the actual observer storage and checked transform work, not an assumed constant.
+
+#### Typed control handback
+
+After the same old namespace call succeeds, pass the resulting pair (old captured_map, transformed_raw_mc) into the revised from_raw_with_mapped_context_and_maps, preserving the exact Cell/Row/Table owner and old prefixes/parent cursor/child_maps. The real transformed raw buffer is the input to the RAW-only cursor bind. No same-length parent context substitutes for this fact.
+
+Typed control acceptance, property failures, child source maps and fallback/raw placement stay in their old order. If there is no Field registry, the old map remains None while actual known RAW context still reaches the control reader. If the old control is declined, retain the old fallback and its correctly owned RAW context as contract4 already requires. The extension cannot make a declined control typed or qualify unknown Word/foreign grammar. Generated namespace bytes never renew FieldProducerRead or alter F387's actual selected/base/reader-prefix/path context.
+
+#### Directed existing-carrier discriminators
+
+Add an ordinary Bytes case with field_origins=None and actual inherited foreign namespace plus resolved MC grant on the containing physical part/body. Include a control nested through a real table cell, with a Run RAW w:pict/textbox and the fixed foreign reference991. Exercise the three actual Cell/Row/Table adapter owners separately, not just a document-body sdt. Require the independent capture RAW fact and transformed RAW fact Some, old captured_map None and no Field registry/input/map manufactured. After serialization/reopen require exact foreign expanded name/value991, actual inherited Ignorable URI, unchanged raw QName/payload, normal companion IDs and successful unchanged typed property/control semantics.
+
+Use a separately real current Source partner on the same physical shapes. Assert old numeric map, actual selected Input/base/reader prefix/path and resource behavior alongside the independent RAW predicate. Do not call Bytes equivalent to Source because XML agrees. Retain fixed old malformed/property/control and namespace errors, and verify the exact old first error when a later impossible RAW fact is paired with it. No new error or arbitrary Err passes the positive.
+
+An omission of only this table RAW capture or only the namespace-produced RAW handback must leave healthy setup and old typed/map premises intact, then fail the effective namespace/MC predicate at that specific adapter. It must not kill through a tuple compile failure, private-record parse, source hash or fake registry check. Preserve same-input Native modes, General/Python roles, immediate/reopen/held state, old actual Source3 frontiers and all thirty cards. Exact compiled mutations, restoration and runtime remain future separately granted work.
+
+#### Unchanged boundaries
+
+All contract4 pool/regions, RAW reserved encoding, tuple readers, None/legacy limits, old typed/Field Results, local cumulative URI closure, ordinary modified-save guards, real work/storage/copies, no Source/quota/credit, F387 provenance separation and final riders remain binding. This successor changes only the missing adapter union, concrete namespace observation and the private capture output mode needed to preserve the old map path. Different affected assessment and Root adoption are required before application. END.
+
+### Q1525 drawing capture adapter closure
+
+Affected successor only, after independent pass3 D1. Existing drawing.rs is the eighth lower shipping file. Contract5's three table false-mode adapters, old captured_map and namespace/control handoff are unchanged. All other clean contract4/5 clauses retain their bounded applicability. No implementation or runtime is performed.
+
+#### Existing two capture sites
+
+At drawing.rs2436 the existing Inline branch captures only when read_output and cursor are both present. At2482 the Anchor branch captures whenever cursor exists. Both existing calls receive capture_field_input=true and destructure all three members. The fallback remains one old free capture and unavailable RAW fact. Numeric maps and Field inputs are never synthesized for the third member.
+
+The Inline branch additionally needs RAW capture when read_output=None but the actual cursor has known current RAW context. In that new branch only, use capture_field_input=false. This retains its actual third member without activating old numeric output collection or constructing a Field map. The old reached branch remains true, with its exact captured map semantics. No cursor or no actual RAW fact preserves the old free capture and explicit unavailable context. CAPTURE-MODE-CALLERS.json records this mode split, rather than falsely describing every new branch as old true behavior.
+
+Namespace closure reuses the same real context-aware core selected in TABLE-ADAPTERS.md. Do not re-run the capture or infer a fact from captured.projection_parts(). The exact current capture's RAW member accompanies its actual closure, independently of whether the old Field input exists. Keep bindings versus lost_bindings at their current two distinct uses. Preserve the old namespace/error/reservation order and all actual docPr/image/chart observations.
+
+#### Inline retained owner
+
+CT_Inline::from_xml_admitted at2449 stays the same typed reader with no new recursive textbox admission. Its inline shape text remains the existing opaque domain, not a newly supported text-body parser. The known RAW member is nevertheless not silently dropped: the actual retained inline raw_xml producer closes known inherited MC locally on that real root through the already selected RAW materializer, using the same source namespace operands and actual namespace insertion transcript. The old numeric retained.inline map remains exactly the old map role. Newly generated header bytes remain generated and obtain no original Source credit. Own namespaces, attributes, MC tokens, opaque QName values and child bytes retain the contract's local closure laws.
+
+No public model field or new context getter is needed: the stored raw XML becomes self-contained for its known source grants. The fact drops after the actual stored owner is produced. Unknown/unresolved/absent origin keeps the expressly unqualified legacy behavior, not a false full MC claim. A future edited inline model that abandons retained raw XML stays its existing typed writer path. There is no blanket foreign or inline-text admission extension.
+
+#### Anchor reparse and real textbox body
+
+The actual CT_Anchor::from_xml_admitted_in at1013 is private. Replace its current mapped operand by:
+
+```rust
+sources: Option<(
+    Option<&WordFieldInput>, Option<&Arc<RawMcInput>>, &[u8]
+)>
+```
+
+The actual call at2503 supplies the scoped_raw slice and the two independent same-call operands. The old Field-Some namespace path still executes its old close_namespaces Result first. It carries the independent RAW fact through that actual producer. Field-None plus RAW-Some uses the same context-aware namespace core with numeric map None. Field/RAW both absent leaves cursor unavailable as before. The private from_xml_admitted facade still passes None. No public signature changes.
+
+At1018 construct the cursor with the already selected for_captured_input(scoped_raw,(field,raw_mc)), retaining the old Field error first. The RAW-only state has actual current bytes, no map, no registry and no new Source. AnchorAttributes and all existing child classification remain in their old order. Its actual TextBox action at1194 forwards that cursor to text_box_body, so a genuine known RAW capture is not downgraded merely because no Field input exists.
+
+#### Existing namespace capture inside text_box_body
+
+text_box_body at1928 currently captures through capture_ns_element, obtains only field_input and builds controls only through that optional Field input. Extend this actual same NsReader capture and writer, rather than replacing it with a second parser or bypassing its namespace resolver.
+
+The private capture_ns_element gains one optional borrowed observation:
+
+```rust
+Option<(&ControlSourceCursor<'_>, u64, &mut Option<Arc<RawMcInput>>)>
+```
+
+The integer is the actual already passed event_start, not a guessed root offset. All existing unrelated calls, including ShapeProperties capture, pass None. text_box_body requests the observation only from its actual bound cursor. The old capture writes the same events and updates the same namespace resolver. Beside each already reached read/write event, retain the actual consumed before/after and produced Writer buffer before/after positions, with the actual Start/Empty/End/Other event category. Include its actual consumed initial Start. No additional reader call, source scan or copied XML is selected.
+
+The existing document.rs RAW capture transformer consumes that concrete event transcript through a private method on ControlSourceCursor:
+
+```rust
+fn raw_context_from_ns_capture(
+    &self, reader: &Reader<&[u8]>, captured: Range<u64>,
+    events: &[(Range<u64>, Range<usize>, u8)], produced_len: usize,
+) -> Option<Arc<RawMcInput>>;
+```
+
+Use event codes 0 Start, 1 Empty, 2 End, 3 Other. The existing same-reader relation establishes physical displacement, exactly as current field_input already accepts this NsReader at1950. The pool/regions and actual source/output events establish the RAW transform. This method does not call captured_map, borrow a registry or interpret Source pieces. It performs only the already selected checked capture transformation. No facts are returned before the old capture succeeds. Unknown transform stays incomplete/unavailable without replacing the old Result.
+
+text_box_body retains its old field_input call and old numeric semantics. Its actual new RAW member travels through the same real namespace closure as the old captured bytes. Then for_captured_input(&raw,(field,raw_mc)) supplies either the old Field cursor or a real RAW-only cursor to CT_Body::from_xml_with_prefixes_and_owner_bindings_until at1978. The existing prefixes, txbxContent terminator and typed body/control/paragraph dispatch are unchanged. This closes the complete Anchor -> actual textbox -> paragraph/Run RAW path, without inventing a Field registry or map.
+
+The retained Anchor raw_xml at2526 receives the same local source-grant closure as the retained Inline owner, using lost_bindings at that old storage producer. This is the actual retained RAW root, not a complete paragraph frame. Preserve retained.anchor's existing read_output-dependent numeric map collection, original Input/route observation and old typed/source behavior. No additional Field getter, constructor ingress or Source allowance is introduced.
+
+#### Fixed coverage and legacy limits
+
+Existing lower carriers must separately exercise old Inline true mode, new Inline RAW-only false mode and Anchor true mode with Field input absent but actual RAW present. Require no Field map/registry manufactured. Include a genuine supported Anchor textbox whose Run RAW atom inherits the fixed foreign namespace and resolved MC grant, immediate and saved/reopened. Include an opaque Inline payload partner without claiming typed inline-text support. Check exact own QName/value and MC URI, old retained numeric-map roles and unchanged image/docPr/chart facts.
+
+Preserve old namespace/attribute/typed/Source/resource errors and existing read_output=None behavior outside the newly known RAW context. Add an omission of only the third drawing member or textbox namespace-capture observation that fails its effective-context assertion after healthy setup. No compile error or changed admission earns a kill. Already unproved map-only/other-MC/unresolved origins remain the previous explicit legacy boundary, not an excuse to drop these real known captures.
+
+All actual source additions are within the eight existing shipping files. F387's author confirms drawing.rs is frozen at Source22 with no pending edit. Root must acknowledge the actual future union, preserving its selected Input/base/reader_prefix/physical_path and old fallible order. No new framework, model field, public API, module, parser or runtime grant follows. END.
+
+### Read-only source-owner facts and remaining limits
+
+The F387 author reports that its actual lower Source22 remains frozen, including document.rs. Its current bridge candidate changes lower text.rs's adopted comparison_source_observed(publication: bool) mode and Native comparison. It has no pending WordFieldInput/ControlSourceCursor edit and no resolved MC field. WordFieldInput has initial_delivery/map/registry. slice and with_shell preserve the existing map relation, with generated wrapper pieces. bind_capture preserves delivery/occurrence bounds and resets selector-only facts. FieldProducerRead separately owns actual selected/base/reader-prefix/physical-path/route, produced mode, completion ownership and opening override. Q1511 must preserve that same-reader handoff and receive explicit Root union acknowledgment before application.
+
+This packet deliberately does not infer MC grants from WordSourceMap and does not add a producer recorder or global MC framework. The eight shipping lower files are document, text, content_control, revision, placeholder, comments, table and drawing. Contract5 TABLE-ADAPTERS.md owns the three added table capture/namespace/control routes. Known physical admission/capture/slice/shell paths get the independent fact. Existing produced-map callers without it pass None explicitly and retain unqualified legacy behavior. The required C3 whole-source/table/textbox/RAW capture routes cannot use that None fallback and claim success.
+
+The root RAW record has its own reserved position and contains no slot indices or XML clone. This avoids equality-based reassociation after model edits. It is not a complete paragraph root frame. A different reviewer must check the exact reserved-position handling, every actual metadata consumer and necessary C3 route before Root applies any source. Produced mixed-owner synthetic paths have no blanket full-context preservation claim. All old Source and F387 policy origins remain separate.
+
+No full acceptance, successful private implementation or runtime result is claimed. The author is recused from the future contract review. END.
+
+Read-only successor5 coordination confirms F387 table.rs remains its frozen Source22 with no pending table edit. Root table bytes are separately pinned. Actual Input/base/reader_prefix/physical_path and old errors through insertion remain mandatory in the future union.
+
+Contract6 read-only coordination confirms F387 drawing.rs is unchanged Source22, with no pending drawing edit. DRAWING-ADAPTERS.md owns its two capture and real textbox/retained-owner handoffs. Eight-file future union acknowledgment remains required.
