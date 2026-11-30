@@ -9286,3 +9286,38 @@ Independent Source32 source-causal pass2 proves that the healthy private claim u
 ## Q-S961-INT-1711, F-X381 authenticate the Markdown review without JSON parsing
 
 Independent Source13 scoped material review finds that the new helper sends the working-pass-3 Markdown reference through its JSON-reading exact helper. This necessarily fails before command launch. Preserve the sealed unexecuted request and replace only that call with a hash-only identity check in a new successor. Independently reassess before granting execution. Keep current source, review contents, semantic evidence applicability and the four actual scoped commands unchanged.
+
+
+## Q-S961-INT-1712, F-X381 reconcile retained F407 direct graph test callers
+
+The initial merge retains extra Root copies of two F407 test functions. The extra logical-graph copy contains thirteen old four-operand calls. Its required false-role migration establishes exact equivalence with the already qualified worker copy. Retain one canonical instance of each function, with every prior operand, input and assertion preserved, and preserve both independent Python EOF additions. Independent reconciliation review and focused integrated qualification must precede commit. No public API, transport role, baseline or final acceptance changes.
+
+
+## Q-S961-INT-1713, F-X381 remove duplicate restored F407 test definitions
+
+Integration preflight finds two identical same-module F407 test functions retained twice by the merge. After the explicit false-role caller migration, exact source comparison proves both added blocks are duplicates of qualified worker controls. Remove only the extra copies and retain one canonical instance with unchanged inputs, assertions and attributes. The whole resolved comments file must equal the qualified worker source. Independently review this reconciliation and run focused integrated checks before commit. No test coverage or production code is removed.
+
+
+## Q-S961-INT-1714, F-X381 recognize the actual Rust host in integration capture
+
+Independent pre-execution capture review finds this evidence defect. The sealed unexecuted capture matches literal S+ instead of a nonwhitespace host token. Correct that pattern in a preserved successor and verify against an actual retained pinned Rust version record before native execution. Preserve the unexecuted preparation, current source/artifact/target guards, actual result classification and finite fourteen-child scope. Obtain clean reassessment before a separate native grant.
+
+
+## Q-S961-INT-1715, F-X381 parse exact original51 integration receipts
+
+Independent pre-execution capture review finds this evidence defect. The sealed capture doubly escapes its raw newline exclusion, allowing cross-line matching or omitted cases. Reuse the qualified case/stage token pattern and verify the exact ordered51 completePASS receipts against retained actual GOOD output. Preserve the unexecuted preparation, current source/artifact/target guards, actual result classification and finite fourteen-child scope. Obtain clean reassessment before a separate native grant.
+
+
+## Q-S961-INT-1716, F-X381 require the original51 receipt bank for the document selector
+
+Independent pre-execution capture review finds this evidence defect. The integration capture permits an empty parsed bank even when the original51 document body passes. Restrict that exemption to comment selectors and require the exact document receipt bank. Do not infer coverage from a lone libtest success or alter the test inputs. Preserve the unexecuted preparation, current source/artifact/target guards, actual result classification and finite fourteen-child scope. Obtain clean reassessment before a separate native grant.
+
+
+## Q-S961-INT-1717, F-X387 close the instruction-child discriminator capture premise
+
+Independent Source33 applied review proves the new positive requires an instruction-child occurrence and metadata that its selected body-capture path does not produce. The root has no cached children, so result-descendant capture returns after graph coverage, which supplies no occurrence authority. Preserve the fixture and unqualified Source33 beforeimage. Specify a source-backed discriminator closure using genuinely admitted evidence before code or runtime. Do not inject records, treat graph coverage as Source, weaken the original geometry controls or expand capture authority merely to pass a new test. Obtain independent changed-contract assessment and applied closure. Source33 remains uncompiled and unrun.
+
+
+## Q-S961-INT-1718, F-X387 correct two cleanup-inventory UTF-8 byte counts
+
+Independent Q1577 inventory review finds two whole-test-module boundary sizes recorded as character counts rather than UTF-8 bytes. The inherited boundary is1933763 bytes, not1933733, and the Source32 boundary is1936680 bytes, not1936650. Hashes and source ranges remain correct. Preserve the sealed inventory and add an immutable documentary correction with actual encoded-byte measurements before clean reassessment. No source cleanup, removal authority, field count or runtime result changes.
