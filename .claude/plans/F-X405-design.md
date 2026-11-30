@@ -8357,3 +8357,18 @@ The five HLD files remain the exact impact list. HLD03 states the actual F407 ol
 - [ ] Freeze and independently assess actual test-only OLD inputs/source/configuration, then obtain the serialized baseline native lane. No current Cargo/target access is granted.
 - [ ] Implement and qualify the complete original contract plus these bounded current callers, with actual work/error/acceptance controls, sensitivities/restoration, HLD, clean independent implementation microscope and integrated provider ancestry.
 - [ ] Retain every original LOCAL/composed/final debt and consumer-owned F338/F352/F362 acceptance. No partial provider completion or previous compile credit.
+
+
+## Root adoption of Q1719, 2026-11-30
+
+Adopt the following bounded test-only amendment after independent candidate pass1 found no defects or smells and narrow pass2 closed its sole citation nit with zero findings. The immutable Q1721 correction supplies the actual import owner. Worker application and a separately qualified resumed baseline remain pending. Preserve every original provider, configuration and final obligation.
+
+## Q1719, shared regression carrier optional import-parser tests
+
+The actual initial F405 OLD baseline reached default all-targets CHECK0, then the approved no-default-features regression build failed with43 compiler diagnostics before any catalogue or body. All43 belong to four preexisting parser-dependent tests, not the appended F405 rows: markdown_line_endings_and_delimiter_rows_keep_document_text, markdown_emphasis_reads_as_emphasis_beside_every_neighbour, markdown_adjacent_code_runs_read_as_written, and fx349_markdown_literal_and_positional_tabs_keep_exact_counts_and_order. Optional pulldown_cmark, public HtmlReadResult and Document::from_markdown are absent when html-import is disabled. This compile frontier is not semantic RED.
+
+The selected correction is one existing-policy #[cfg(feature = "html-import")] item attribute on each of these four tests. Preserve every prior attribute, body, fixture, literal, assertion and function name byte-for-byte. No other test is excluded. The complete F405 two-selector thirty-row bank and all original21 selectors/four configurations remain unchanged. Default and all-features configurations enable html-import and still include these exact four tests. The later all-features/final acceptance must retain their full bodies and differential oracles.
+
+Retain --no-default-features for the approved regression and integration carriers. Do not add --features html-import, switch to default features, enable render/system-fonts or alter production APIs/dependencies merely to compile these optional-oracle tests. The earlier alternative flag recommendation was not adopted. This is bounded test assembly under an existing optional feature policy, not a provider mechanism or resource-budget change.
+
+Keep the actual failed Source1/four-child capture immutable. Before applying the four attributes require genuine independent candidate assessment, then freeze and assess the applied source before any separately authorized resumed baseline. Existing actual version/default-CHECK results retain their exact source/configuration identities and may be consumed only with explicit applicability. No automatic retry, leftover binary, skipped F405 row or arbitrary101 qualifies semantic RED. All original LOCAL/provider/composed/HLD/scoped/final obligations remain pending at their actual boundaries.

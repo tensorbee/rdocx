@@ -10224,3 +10224,18 @@ Independent Source33 applied review proves the new positive requires an instruct
 ## Q-S961-INT-1718, F-X387 correct two cleanup-inventory UTF-8 byte counts
 
 Independent Q1577 inventory review finds two whole-test-module boundary sizes recorded as character counts rather than UTF-8 bytes. The inherited boundary is1933763 bytes, not1933733, and the Source32 boundary is1936680 bytes, not1936650. Hashes and source ranges remain correct. Preserve the sealed inventory and add an immutable documentary correction with actual encoded-byte measurements before clean reassessment. No source cleanup, removal authority, field count or runtime result changes.
+
+
+## Q-S961-INT-1719, F-X405 preserve optional import boundaries in the shared regression carrier
+
+The first actual no-default baseline build stops with43 compiler errors in four existing Markdown tests that require the optional html-import parser and import APIs. All new F405 rows remain unvisited. Keep the approved no-default build configuration and gate only the four parser-dependent test items with their actual html-import feature. Preserve every body, fixture, assertion and all thirty F405 rows byte-for-byte. Independently review the bounded candidate and applied source before a fresh qualified build. Retain the failed epoch and distinguish compilation from semantic RED. No production API, dependency, feature default, allowance or final gate changes.
+
+
+## Q-S961-INT-1720, F-X387 include the existing generic helper in preservation counts
+
+Cleanup preparation exposes a documentary census omission. The earlier function-name pattern requires an immediate opening parenthesis and omits the existing generic f406_case helper. The complete module census is288 functions, with287 unchanged whole functions outside the one authorized QName restoration. No function is added or removed. Preserve the earlier packets and record the exact omitted name, corrected denominator and unchanged helper bytes in a reviewed supplement. Earlier exact full-file prefix/suffix preservation remains valid. This changes no source, test expectation, runtime result or acceptance gate.
+
+
+## Q-S961-INT-1721, F-X405 cite the actual optional Markdown import owner
+
+Independent Q1719 candidate review finds one documentary provenance nit. The handover cites document.rs36140 as gating from_markdown, but that attribute gates reserve_html_drawing_id. The actual from_markdown owner is html.rs1034 under lib.rs35's html-import module gate. Preserve the sealed candidate and supply a reviewed immutable citation correction. The four feature attributes, all test bodies, approved no-default configuration and proposed plan amendment remain unchanged. No runtime result or semantic RED follows from this correction.
