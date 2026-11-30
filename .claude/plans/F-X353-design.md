@@ -3015,7 +3015,7 @@ The current-source consumer table is a complete direct-call inventory for its ex
 
 Independent typed-producers contract pass1 found one defect, zero smells and zero nitpicks in the concrete Q560 draft. The selected actual run and paragraph writers reach nested normalized producers outside its permitted file list. Root registered Q-S961-INT-1670 and adopts extending the real existing-file scope and substantive typed producer paths. The ended report `.claude/reviews/F-X353-typed-producers-contract-pass-1.md` remains unchanged. This correction is prospective for different affected pass2. Status stays draft and neither compiler, runtime, source feasibility nor whole-plan approval is inferred.
 
-The current provider change scope is17 existing files: the original nine text.rs, document.rs, revision.rs, placeholder.rs, content_control.rs, drawing.rs, glossary.rs, ruby.rs under crates/rdocx-oxml/src and crates/oxml-core/src/raw_xml.rs, the already selected table.rs, footnotes.rs and comments.rs, and the following FIVE newly explicit lower files. The original source hashes and public39 inventory remain unchanged. No new callable in a public property, style, border or numbering API is selected. Existing ordinary public signatures and ordinary optional-emission/style behavior remain exact. The expanded private scope and work/tests must appear in the final HLD03/04/10/14 implementation impact and risk-routing record, not only in an incidental code diff.
+The current provider change scope is19 existing files: the original nine text.rs, document.rs, revision.rs, placeholder.rs, content_control.rs, drawing.rs, glossary.rs, ruby.rs under crates/rdocx-oxml/src and crates/oxml-core/src/raw_xml.rs, the already selected table.rs, footnotes.rs and comments.rs, and the following five lower files plus properties.rs and math.rs expressly selected by the pass2 closure below. The original source hashes and public39 inventory remain unchanged. No new callable in a public property, style, border or numbering API is selected. Existing ordinary public signatures and ordinary optional-emission/style behavior remain exact. The expanded private scope and work/tests must appear in the final HLD03/04/10/14 implementation impact and risk-routing record, not only in an incidental code diff.
 
 | Additional current source | SHA-256 |
 |---|---|
@@ -3680,4 +3680,4014 @@ Extend P01/P02/P05/P06/P10/P11/P13 and their actual source/cfg inventories with:
 
 Use actual admitted fixtures/constructors and the existing bounded work model. No test may assign refusal, allowance, emitted, constructor or Source internals, manufacture a marker or hardcode a failure to claim coverage. If a genuine mandatory branch is not yet constructible, its qualification remains pending and cannot be replaced by Unknown or a healthy-zero case. Mutants omit mode at EACH constructor family above, flatten a nested property/numbering error, convert an ordinary style error to work refusal, move the prepaid lease scope, alter old styles-first priority or drop actual retained attributes. Require actual semantic discriminators, never compilation/setup failure as a kill.
 
-Before freeze, reconcile the actual full constructors, enclosing callers, optional branches, ordinary adapters, event/direct-I/O conversions and protected signature/cfg widths against the expanded17-file set. The cited real omitted constructors are now explicitly inside the allowed scope and exact propagation contract. This design amendment does not pretend that writing a constructor census is successful Rust or executed resource proof. Different affected contract pass2 is mandatory before approval, and F-X362 genuine LOCAL, current provider ancestry, full Source/work/funding/error/source union, Native/Python adoption and all final riders remain unchanged and pending.
+Before freeze, reconcile the actual full constructors, enclosing callers, optional branches, ordinary adapters, event/direct-I/O conversions and protected signature/cfg widths against the expanded19-file set. The cited real omitted constructors are now explicitly inside the allowed scope and exact propagation contract. This design amendment does not pretend that writing a constructor census is successful Rust or executed resource proof. Different affected contract pass2 is mandatory before approval, and F-X362 genuine LOCAL, current provider ancestry, full Source/work/funding/error/source union, Native/Python adoption and all final riders remain unchanged and pending.
+
+
+## Q1670 pass2 complete enclosing-emitter closure
+
+Independent typed-producers contract pass2 retained one defect, zero smells and zero nitpicks. Its shading path is an actual enclosing fallible serialization boundary. The ended report is preserved. This amendment corrects the same Q1670 propagation invariant across the actual nested call graph, rather than treating the constructor census as enclosing closure. The scope and exact declarations below supersede the former17-file count and vague unnamed-helper instruction. Status remains draft and different affected contract pass3 is mandatory. No callable is claimed implemented, compiled, qualified or approved.
+
+The exact existing-file scope is19: text.rs, document.rs, revision.rs, placeholder.rs, content_control.rs, drawing.rs, glossary.rs, ruby.rs, table.rs, footnotes.rs, comments.rs, run_properties.rs, paragraph_properties.rs, numbering.rs, borders.rs, styles.rs, properties.rs and math.rs under crates/rdocx-oxml/src, plus crates/oxml-core/src/raw_xml.rs only for its already selected capture work. Public39 remains exact. No new public property, shading or Math API, type, module, generic parameter or allowance is selected. Existing HLD03/04/10/14 implementation impact must include this full private nested propagation scope. Existing serialization, namespace, retention, order, resource and public API/SemVer risk riders apply to both added files. All49 baselines stay immutable.
+
+### Exact current enclosing boundary inventory
+
+This inventory includes actual generic writer/Write nodes, emission-bearing reconstruction helpers and FieldXmlStart primitives. Locations identify their existing impl or nested function owner. Every substantive classified core contains its actual original work and preserves the exact old ordinary adapter signature. Ordinary entry uses Legacy and into_old_error only at that ordinary boundary. Classified parents invoke actual substantive typed bodies. For forwarding-only original adapters the declaration specifies a classified caller disposition into the substantive callee with identical literal defaults, not another forwarding-only wrapper to implement. No original parser, serializer, snapshot or callback is duplicated. All counterparts are crate-private even where the original adapter is public. Existing W and owner lifetimes stay exact.
+
+The explicit output operand selects only existing Legacy/Classified transport and is forwarded along the same actual operation. It grants no Source role, admission, eligibility, context, callback, allowance or funding. It is never stored in FieldXmlEmission, a model, parser, PropertyReplayContext, Styles observer or ambient state. If the old signature already names a destination output, outcome_mode names this distinct enum. Each signature is the current authority for that enclosing source node if an older partial excerpt disagrees. Public39 and protected capture signatures/widths remain unchanged. This is static design inventory, not compiled source/cfg evidence.
+
+#### text.rs enclosing nodes
+
+Actual source SHA-256 `558c79bbf65cfecd54078bdc00c4ded850126a9eece325d6ce47264c28c3fb51`.
+
+`crates/rdocx-oxml/src/text.rs:755`, existing `write_raw`:
+
+```rust
+pub(crate) fn write_raw_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:922`, existing `generated_word_start_in`:
+
+```rust
+pub(crate) fn generated_word_start_in_classified<'name>(
+    start: BytesStart<'name>,
+    original: &[String],
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(BytesStart<'name>, String), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:1103`, existing `emit_in`:
+
+```rust
+pub(crate) fn emit_in_classified(
+    self,
+    bindings: &[(&str, &str)],
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Option<Vec<u8>>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:1124`, existing `write_record`:
+
+```rust
+pub(crate) fn write_record_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    bindings: &[(&str, &str)],
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:1163`, existing `capture_root_attribute_record_in`:
+
+```rust
+pub(crate) fn capture_root_attribute_record_in_classified(
+    start: &BytesStart<'_>,
+    prefixes: &[String],
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Option<Vec<u8>>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:1268`, existing `push_source`:
+
+```rust
+pub(crate) fn push_source_classified(
+    &self,
+    target: &mut BytesStart<'_>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:1483`, existing `push_root_attribute_record_in`:
+
+```rust
+pub(crate) fn push_root_attribute_record_in_classified(
+    target: &mut BytesStart<'_>,
+    raw: &[u8],
+    replaced: Option<(&str, &str)>,
+    role: XmlWriteRole,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:1519`, existing `merge_root_attributes`:
+
+```rust
+pub(crate) fn merge_root_attributes_classified(
+    target: &mut BytesStart<'_>,
+    input: &RootMergeInput<'_>,
+    replaced: Option<(&str, &str)>,
+    role: XmlWriteRole,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:3805`, existing `write_prepared_validation_xml`:
+
+```rust
+pub(crate) fn write_prepared_validation_xml_classified(
+    paragraph: &CT_P,
+    writer: &mut Writer<Vec<u8>>,
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:3822`, existing `write_final_word_block`:
+
+```rust
+pub(crate) fn write_final_word_block_classified<W: std::io::Write>(
+    block: FinalWordBlock<'_>,
+    writer: &mut Writer<W>,
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5674`, existing `finish`:
+
+```rust
+pub(crate) fn finish_classified(
+    self,
+    emission: &FieldXmlEmission,
+    word_map: Option<(
+    &crate::document::WordSourceMap,
+    &mut Option<crate::document::WordSourceMap>,
+    )>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Cow<'a, [u8]>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5797`, existing `new`:
+
+```rust
+pub(crate) fn new_classified(
+    name: &'name str, emission: Option<&'a FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Self, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5810`, existing `word`:
+
+```rust
+pub(crate) fn word_classified(
+    prefix: &str,
+    local: &str,
+    emission: Option<&'a FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Self, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5834`, existing `planned_word`:
+
+```rust
+pub(crate) fn planned_word_classified(
+    plan: GeneratedWordName<'_>,
+    local: &str,
+    emission: Option<&'a FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Self, String), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5862`, existing `push_planned_word`:
+
+```rust
+pub(crate) fn push_planned_word_classified(
+    &mut self,
+    plan: GeneratedWordName<'_>,
+    local: &str,
+    value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5889`, existing `push_planned_namespace`:
+
+```rust
+pub(crate) fn push_planned_namespace_classified(
+    &mut self,
+    plan: GeneratedWordName<'_>,
+    namespace: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5914`, existing `push`:
+
+```rust
+pub(crate) fn push_classified(
+    &mut self, name: &str, value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5941`, existing `push_raw`:
+
+```rust
+pub(crate) fn push_raw_classified(
+    &mut self, name: &str, value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5963`, existing `push_raw_attribute`:
+
+```rust
+pub(crate) fn push_raw_attribute_classified(
+    &mut self,
+    attribute: quick_xml::events::attributes::Attribute<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:5986`, existing `push_raw_word`:
+
+```rust
+pub(crate) fn push_raw_word_classified(
+    &mut self, prefix: &str, local: &str, value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6015`, existing `push_word`:
+
+```rust
+pub(crate) fn push_word_classified(
+    &mut self, prefix: &str, local: &str, value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6046`, existing `qualify`:
+
+```rust
+pub(crate) fn qualify_classified(
+    &mut self,
+    original: &[String],
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<String, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6060`, existing `restore_word_binding`:
+
+```rust
+pub(crate) fn restore_word_binding_classified(
+    &mut self,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6067`, existing `from_start`:
+
+```rust
+pub(crate) fn from_start_classified(
+    start: BytesStart<'name>,
+    emission: Option<&'a FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Self, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6084`, existing `from_raw_spans`:
+
+```rust
+pub(crate) fn from_raw_spans_classified(
+    name: &str,
+    attributes: &[&str],
+    emission: Option<&'a FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Self, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6117`, existing `root_record`:
+
+```rust
+pub(crate) fn root_record_classified(
+    &mut self,
+    raw: &[u8],
+    replaced: Option<(&str, &str)>,
+    role: XmlWriteRole,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6132`, existing `write`:
+
+```rust
+pub(crate) fn write_classified(
+    self, writer: &mut Writer<impl std::io::Write>, empty: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6165`, existing `write_xml_pieces`:
+
+```rust
+pub(crate) fn write_xml_pieces_classified<W: std::io::Write>(
+    &self,
+    output: &mut W,
+    pieces: &[FieldSourcePiece<'_>],
+    outcome_mode: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6210`, existing `write_copy`:
+
+```rust
+pub(crate) fn write_copy_classified(
+    &self,
+    writer: &mut Writer<impl std::io::Write>,
+    bytes: &[u8],
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6223`, existing `write_end_name`:
+
+```rust
+pub(crate) fn write_end_name_classified(
+    &self,
+    writer: &mut Writer<impl std::io::Write>,
+    name: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6265`, existing `write_word_attributes`:
+
+```rust
+pub(crate) fn write_word_attributes_classified(
+    &self,
+    writer: &mut Writer<impl std::io::Write>,
+    plan: GeneratedWordName<'_>,
+    local: &str,
+    attributes: &[Option<(&str, &str)>],
+    empty: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<String, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6335`, existing `write_word_end`:
+
+```rust
+pub(crate) fn write_word_end_classified(
+    &self,
+    writer: &mut Writer<impl std::io::Write>,
+    prefix: &str,
+    local: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6345`, existing `write_word_end_planned`:
+
+```rust
+pub(crate) fn write_word_end_planned_classified(
+    &self,
+    writer: &mut Writer<impl std::io::Write>,
+    plan: GeneratedWordName<'_>,
+    local: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<String, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6368`, existing `write_word_value`:
+
+```rust
+pub(crate) fn write_word_value_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    prefix: &str,
+    local: &str,
+    value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:6437`, existing `write_text`:
+
+```rust
+pub(crate) fn write_text_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    value: &str,
+    word: Option<TemplateWordTextInput>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:9814`, existing `write_special_character`:
+
+```rust
+pub(crate) fn write_special_character_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    character: SpecialCharacter,
+    word_prefix: &str,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:10949`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:10953`, existing `to_xml_with_word_override`:
+
+```rust
+pub(crate) fn to_xml_with_word_override_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:10968`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+    word_capture: Option<&Arc<std::sync::Mutex<TemplateWordCapture>>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:11453`, existing `run_xml_root_in`:
+
+```rust
+pub(crate) fn run_xml_root_in_classified<'emission>(
+    run: &CT_R,
+    foreign_word_namespace: Option<&str>,
+    localized: &mut Vec<(String, String)>,
+    role: XmlWriteRole,
+    emission: Option<&'emission FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(FieldXmlStart<'emission, 'static>, Vec<(String, String)>), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:11658`, existing `write_run_raw_source`:
+
+```rust
+pub(crate) fn write_run_raw_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    context: &mut RunRawContext<'_, '_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:11737`, existing `write_run_raw_boundary`:
+
+```rust
+pub(crate) fn write_run_raw_boundary_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    run: &CT_R,
+    boundary: usize,
+    context: &mut RunRawContext<'_, '_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:12560`, existing `paragraph_content_mapped_in`:
+
+```rust
+pub(crate) fn paragraph_content_mapped_in_classified(
+    paragraph: &CT_P,
+    source_context: Option<&[(&str, &str)]>,
+    work: &mut WordOperationWork,
+    local_limit: Option<usize>,
+    emission: Option<&FieldXmlEmission>,
+    extra_maps: Option<&WordExtraSourceMaps>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Vec<u8>, crate::document::WordSourceMap), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:18015`, existing `with_run_wrapper_content_in`:
+
+```rust
+pub(crate) fn with_run_wrapper_content_in_classified(
+    raw: &[u8],
+    paragraph: &CT_P,
+    source_context: Option<&[(&str, &str)]>,
+    mapped: Option<&crate::document::WordFieldInput>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    content_maps: Option<&WordExtraSourceMaps>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Vec<u8>, crate::document::WordSourceMap), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:19670`, existing `replace_accepted_run_segments_in`:
+
+```rust
+pub(crate) fn replace_accepted_run_segments_in_classified(
+    &mut self,
+    path: &[AcceptedRunPathSegment],
+    replacement: CT_R,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    prepared_fields: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:19736`, existing `split_accepted_run_in`:
+
+```rust
+pub(crate) fn split_accepted_run_in_classified(
+    &mut self,
+    path: &AcceptedRunPath,
+    accepted_index: usize,
+    offset: usize,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:19976`, existing `split_accepted_run_segments_in`:
+
+```rust
+pub(crate) fn split_accepted_run_segments_in_classified(
+    &mut self,
+    path: &[AcceptedRunPathSegment],
+    offset: usize,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:20722`, existing `remove_runs_core_in`:
+
+```rust
+pub(crate) fn remove_runs_core_in_classified(
+    &mut self,
+    removed: &[bool],
+    source_context: Option<&[(&str, &str)]>,
+    extra_maps: Option<&mut WordExtraSourceMaps>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:22914`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:22918`, existing `to_xml_with_para_id`:
+
+```rust
+pub(crate) fn to_xml_with_para_id_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    para_id: Option<&str>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:22945`, existing `write_xml_core`:
+
+```rust
+pub(crate) fn write_xml_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    para_id: Option<&str>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:22956`, existing `write_xml_core_in`:
+
+```rust
+pub(crate) fn write_xml_core_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    para_id: Option<&str>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &mut WordOperationWork,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:22989`, existing `write_xml_core_prepared_in`:
+
+```rust
+pub(crate) fn write_xml_core_prepared_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    para_id: Option<&str>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &mut WordOperationWork,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:23100`, existing `write_xml_content`:
+
+```rust
+pub(crate) fn write_xml_content_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:23110`, existing `write_xml_content_in`:
+
+```rust
+pub(crate) fn write_xml_content_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &mut WordOperationWork,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:23121`, existing `write_xml_content_mapped_in`:
+
+```rust
+pub(crate) fn write_xml_content_mapped_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &mut WordOperationWork,
+    emission: Option<&FieldXmlEmission>,
+    extra_maps: Option<&WordExtraSourceMaps>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:23785`, existing `write_run_field`:
+
+```rust
+pub(crate) fn write_run_field_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    result_properties: Option<&CT_RPr>,
+    source_context: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:23885`, existing `write_published_run_field`:
+
+```rust
+pub(crate) fn write_published_run_field_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    result_properties: Option<&CT_RPr>,
+    scope: &[(&str, &str)],
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:23911`, existing `write_field_raw_output`:
+
+```rust
+pub(crate) fn write_field_raw_output_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    publication_scope: Option<&[(&str, &str)]>,
+    work: &WordOperationWork,
+    word_map: Option<&crate::document::WordSourceMap>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:24028`, existing `write_mixed_field_run`:
+
+```rust
+pub(crate) fn write_mixed_field_run_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    run: &CT_R,
+    foreign_word_namespace: Option<&str>,
+    publication_scope: Option<&[(&str, &str)]>,
+    source_context: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:24093`, existing `write_run_content_segment`:
+
+```rust
+pub(crate) fn write_run_content_segment_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    run: &CT_R,
+    range: std::ops::Range<usize>,
+    first: bool,
+    last: bool,
+    foreign_word_namespace: Option<&str>,
+    publication: bool,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+    capture: Option<&Arc<std::sync::Mutex<TemplateWordCapture>>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:24212`, existing `write_field`:
+
+```rust
+pub(crate) fn write_field_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:24525`, existing `write_field_with_result_properties`:
+
+```rust
+pub(crate) fn write_field_with_result_properties_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    result_properties: Option<&CT_RPr>,
+    publication_scope: Option<&[(&str, &str)]>,
+    source_context: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25127`, existing `write_legacy_form_source`:
+
+```rust
+pub(crate) fn write_legacy_form_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    form: &LegacyFormFieldData,
+    emission: &FieldXmlEmission,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25602`, existing `write_legacy_word_empty`:
+
+```rust
+pub(crate) fn write_legacy_word_empty_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    name: &str,
+    value: Option<&str>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25619`, existing `write_legacy_info`:
+
+```rust
+pub(crate) fn write_legacy_info_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    name: &str,
+    text: &LegacyFormInfoText,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25636`, existing `write_legacy_form_ff_data`:
+
+```rust
+pub(crate) fn write_legacy_form_ff_data_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25752`, existing `write_missing_legacy_result_region`:
+
+```rust
+pub(crate) fn write_missing_legacy_result_region_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    source_run_start: &BytesStart<'_>,
+    display: &str,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25789`, existing `write_legacy_form_value_element`:
+
+```rust
+pub(crate) fn write_legacy_form_value_element_classified<W: std::io::Write>(
+    output: &mut W,
+    prefix: &str,
+    name: &str,
+    value: &str,
+    emission: &FieldXmlEmission,
+    outcome_mode: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:25825`, existing `write_patched_value_event`:
+
+```rust
+pub(crate) fn write_patched_value_event_classified<W: std::io::Write>(
+    output: &mut W,
+    element: &BytesStart<'_>,
+    word_prefixes: &[String],
+    value: &str,
+    empty: bool,
+    emission: &FieldXmlEmission,
+    outcome_mode: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:27153`, existing `write_updated_instruction_text`:
+
+```rust
+pub(crate) fn write_updated_instruction_text_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    source: &BytesStart<'_>,
+    value: Option<&str>,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:27412`, existing `write_typed_cached_runs`:
+
+```rust
+pub(crate) fn write_typed_cached_runs_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    runs: &[CT_R],
+    ranges: &[CommentRangeMarker],
+    foreign_word_namespace: Option<&str>,
+    publication_scope: Option<&[(&str, &str)]>,
+    source_context: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:27599`, existing `insert_legacy_cache_before_end_run`:
+
+```rust
+pub(crate) fn insert_legacy_cache_before_end_run_classified(
+    writer: &mut Writer<FieldXmlRecord>,
+    source_run_start: &BytesStart<'_>,
+    (run_start, content_start): (usize, usize),
+    display: &str,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28204`, existing `write_rewritten_field_element`:
+
+```rust
+pub(crate) fn write_rewritten_field_element_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    source: &BytesStart<'_>,
+    name: Option<&'static str>,
+    word_prefixes: &[String],
+    replacements: &[(&str, &str)],
+    dirty: Option<bool>,
+    canonical_word_binding: bool,
+    empty: bool,
+    emission: &FieldXmlEmission,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28238`, existing `write_updated_text_element`:
+
+```rust
+pub(crate) fn write_updated_text_element_classified<W: std::io::Write>(
+    reader: &mut Reader<&[u8]>,
+    writer: &mut Writer<W>,
+    source: &BytesStart<'_>,
+    value: Option<&str>,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28261`, existing `write_updated_empty_text_element`:
+
+```rust
+pub(crate) fn write_updated_empty_text_element_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    source: &BytesStart<'_>,
+    value: Option<&str>,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28283`, existing `write_field_result_content`:
+
+```rust
+pub(crate) fn write_field_result_content_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    value: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28292`, existing `write_field_result_content_with_binding`:
+
+```rust
+pub(crate) fn write_field_result_content_with_binding_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    value: &str,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28370`, existing `write_field_result_content_inner`:
+
+```rust
+pub(crate) fn write_field_result_content_inner_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    value: &str,
+    source: Option<&BytesStart<'_>>,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28413`, existing `write_field_text_with_source`:
+
+```rust
+pub(crate) fn write_field_text_with_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    value: &str,
+    source: Option<&BytesStart<'_>>,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28626`, existing `write_simple_field`:
+
+```rust
+pub(crate) fn write_simple_field_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    result_properties: Option<&CT_RPr>,
+    publication_scope: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28712`, existing `write_complex_field`:
+
+```rust
+pub(crate) fn write_complex_field_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    result_properties: Option<&CT_RPr>,
+    publication_scope: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28808`, existing `write_nested_instruction_field`:
+
+```rust
+pub(crate) fn write_nested_instruction_field_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    publication_scope: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28849`, existing `write_instruction_run`:
+
+```rust
+pub(crate) fn write_instruction_run_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    instruction: &str,
+    foreign_word_namespace: Option<&str>,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28871`, existing `write_field_char_run`:
+
+```rust
+pub(crate) fn write_field_char_run_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    kind: &str,
+    dirty: Option<bool>,
+    locked: Option<bool>,
+    foreign_word_namespace: Option<&str>,
+    legacy_field: Option<&Field>,
+    work: &WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:28905`, existing `write_field_result_run`:
+
+```rust
+pub(crate) fn write_field_result_run_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    properties: Option<&CT_RPr>,
+    publication_scope: Option<&[(&str, &str)]>,
+    source_context: Option<&[(&str, &str)]>,
+
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:29000`, existing `write_word_run_start`:
+
+```rust
+pub(crate) fn write_word_run_start_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:29271`, existing `write_field_lock_update`:
+
+```rust
+pub(crate) fn write_field_lock_update_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    publication_scope: Option<&[(&str, &str)]>,
+    work: &WordOperationWork,
+    word_map: Option<&crate::document::WordSourceMap>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:30534`, existing `write_paragraph_boundary`:
+
+```rust
+pub(crate) fn write_paragraph_boundary_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    boundary: ParagraphBoundary<'_>,
+    run_index: usize,
+    work: &mut WordOperationWork,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:30672`, existing `write_hyperlink_record`:
+
+```rust
+pub(crate) fn write_hyperlink_record_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    boundary: &ParagraphBoundary<'_>,
+    index: usize,
+    run_index: usize,
+    work: Option<&mut WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:30710`, existing `write_hyperlink_boundary`:
+
+```rust
+pub(crate) fn write_hyperlink_boundary_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    revisions: &[(usize, usize, CT_Revision)],
+    hyperlink_index: usize,
+    hyperlink: &HyperlinkSpan,
+    run_index: usize,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:30753`, existing `write_hyperlink_start_in`:
+
+```rust
+pub(crate) fn write_hyperlink_start_in_classified<'a, W: std::io::Write>(
+    writer: &mut Writer<W>,
+    hyperlink: &'a HyperlinkSpan,
+    role: XmlWriteRole,
+    source_context: Option<&[(&'a str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(RootBindingScope, GeneratedWordName<'a>), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:30910`, existing `prepare_raw_with_word_override_in`:
+
+```rust
+pub(crate) fn prepare_raw_with_word_override_in_classified<'raw>(
+    raw: &'raw [u8],
+    foreign_word_namespace: Option<&str>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Cow<'raw, [u8]>, bool), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:30924`, existing `write_raw_with_word_override_in`:
+
+```rust
+pub(crate) fn write_raw_with_word_override_in_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    foreign_word_namespace: Option<&str>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31053`, existing `published_field_roots_in`:
+
+```rust
+pub(crate) fn published_field_roots_in_classified<'a>(
+    raw: &'a [u8],
+    field: &Field,
+    publication_scope: &[(&str, &str)],
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Cow<'a, [u8]>, bool), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31249`, existing `emit_retained_roots_in`:
+
+```rust
+pub(crate) fn emit_retained_roots_in_classified<'a>(
+    raw: &'a [u8],
+    plan: RetainedRootPlan<'_>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Cow<'a, [u8]>, bool), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31258`, existing `emit_retained_roots_mapped_in`:
+
+```rust
+pub(crate) fn emit_retained_roots_mapped_in_classified<'a>(
+    raw: &'a [u8],
+    plan: RetainedRootPlan<'_>,
+    emission: Option<&FieldXmlEmission>,
+    source_map: Option<&crate::document::WordSourceMap>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Cow<'a, [u8]>, bool, Option<crate::document::WordSourceMap>), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31375`, existing `write_retained_roots_final_transport`:
+
+```rust
+pub(crate) fn write_retained_roots_final_transport_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    plan: &RetainedRootPlan<'_>,
+    emission: &FieldXmlEmission,
+    word_map: Option<(&WordOperationWork, &crate::document::WordSourceMap)>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31537`, existing `raw_with_external_bindings_in`:
+
+```rust
+pub(crate) fn raw_with_external_bindings_in_classified(
+    raw: &[u8],
+    external_bindings: &[(String, String)],
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31545`, existing `raw_with_external_bindings_and_map`:
+
+```rust
+pub(crate) fn raw_with_external_bindings_and_map_classified(
+    raw: &[u8],
+    external_bindings: &[(String, String)],
+    emission: Option<&FieldXmlEmission>,
+    source_map: Option<Arc<crate::document::WordSourceMap>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Vec<u8>, Option<Arc<crate::document::WordSourceMap>>), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31859`, existing `raw_with_root_bindings_in`:
+
+```rust
+pub(crate) fn raw_with_root_bindings_in_classified(
+    raw: &[u8],
+    bindings: &[(String, String)],
+    source_values: bool,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:31868`, existing `raw_with_root_bindings_and_map_in`:
+
+```rust
+pub(crate) fn raw_with_root_bindings_and_map_in_classified(
+    raw: &[u8],
+    bindings: &[(String, String)],
+    source_values: bool,
+    emission: Option<&FieldXmlEmission>,
+    source_map: Option<Arc<crate::document::WordSourceMap>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Vec<u8>, Option<Arc<crate::document::WordSourceMap>>), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:32049`, existing `raw_with_root_word_binding_in`:
+
+```rust
+pub(crate) fn raw_with_root_word_binding_in_classified<'raw>(
+    raw: &'raw [u8],
+    namespace: &str,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Cow<'raw, [u8]>, bool), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/text.rs:32087`, existing `write_empty_hyperlinks`:
+
+```rust
+pub(crate) fn write_empty_hyperlinks_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    hyperlinks: &[HyperlinkSpan],
+    revisions: &[(usize, usize, CT_Revision)],
+    run_index: usize,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &mut WordOperationWork,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### document.rs enclosing nodes
+
+Actual source SHA-256 `05b310c80bf75078136dcf463375ef958cba03d878821a8ab7e44a5470e4440c`.
+
+`crates/rdocx-oxml/src/document.rs:12735`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:12739`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:12748`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:12758`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13493`, existing `write_raw_position`:
+
+```rust
+pub(crate) fn write_raw_position_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    slot: usize,
+    occurrence: usize,
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13514`, existing `write_story_reference_boundary`:
+
+```rust
+pub(crate) fn write_story_reference_boundary_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    references: &[HdrFtrRef],
+    header: bool,
+    boundary: usize,
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13567`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13690`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13704`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    name: &str,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13715`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    name: &str,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13755`, existing `write_xml_core`:
+
+```rust
+pub(crate) fn write_xml_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    start: crate::text::FieldXmlStart<'_, '_>,
+    word_prefix: &str,
+    local: &str,
+    publication_end: Option<&str>,
+    observation: (
+    &crate::text::PropertyReplayContext<'_>,
+    Option<&crate::styles::StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13886`, existing `write_retained_children`:
+
+```rust
+pub(crate) fn write_retained_children_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    slot: usize,
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:13902`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:14055`, existing `replace_page_number_start_in`:
+
+```rust
+pub(crate) fn replace_page_number_start_in_classified(
+    raw: &[u8],
+    start: Option<u32>,
+    attribute_name: Option<&[u8]>,
+    insertion_prefix: Option<&[u8]>,
+    reserved_prefixes: &[Vec<u8>],
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:15113`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:15120`, existing `write_marked`:
+
+```rust
+pub(crate) fn write_marked_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    mode: PartWrite,
+    mark: &mut dyn FnMut(&Writer<W>),
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:15162`, existing `write_body_content`:
+
+```rust
+pub(crate) fn write_body_content_classified<W: std::io::Write>(
+    item: &BodyContent,
+    writer: &mut Writer<W>,
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:15603`, existing `write_part_contents`:
+
+```rust
+pub(crate) fn write_part_contents_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    mode: PartWrite,
+    mark: &mut dyn FnMut(&Writer<W>),
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/document.rs:15675`, existing `write_body_item_in`:
+
+```rust
+pub(crate) fn write_body_item_in_classified<W: std::io::Write>(
+    &self,
+    item: &BodyContent,
+    ancestors: &[&[(String, String)]],
+    writer: &mut Writer<W>,
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### revision.rs enclosing nodes
+
+Actual source SHA-256 `17d0f08ca3f78a9acd36ea323c24b589f4e61df9353f655e0ed3008f6b87b543`.
+
+`crates/rdocx-oxml/src/revision.rs:1035`, existing `replace_accepted_run_segments_in`:
+
+```rust
+pub(crate) fn replace_accepted_run_segments_in_classified(
+    &mut self,
+    path: &[AcceptedRunPathSegment],
+    replacement: CT_R,
+    work: Option<&crate::text::WordOperationWork>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    prepared_fields: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/revision.rs:1088`, existing `split_accepted_run_segments_in`:
+
+```rust
+pub(crate) fn split_accepted_run_segments_in_classified(
+    &mut self,
+    path: &[AcceptedRunPathSegment],
+    offset: usize,
+    work: Option<&crate::text::WordOperationWork>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/revision.rs:1148`, existing `edit_accepted_paragraph_in`:
+
+```rust
+pub(crate) fn edit_accepted_paragraph_in_classified(
+    &mut self,
+    work: Option<&crate::text::WordOperationWork>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    edit: impl FnOnce(&mut CT_P, Option<&crate::text::WordOperationWork>) -> crate::Result<bool>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/revision.rs:1285`, existing `refresh_accepted_content_in`:
+
+```rust
+pub(crate) fn refresh_accepted_content_in_classified(
+    &mut self,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    scoped: bool,
+    clone_from: Option<&CT_P>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/revision.rs:1442`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &quick_xml::Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/revision.rs:1509`, existing `write_xml_with_role_override`:
+
+```rust
+pub(crate) fn write_xml_with_role_override_classified<W: std::io::Write>(
+    &self,
+    writer: &quick_xml::Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    role: crate::text::XmlWriteRole,
+    _source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### placeholder.rs enclosing nodes
+
+Actual source SHA-256 `4156eb334a405163e44b96564627599bc2948a913396c7abb4465808197e51d1`.
+
+`crates/rdocx-oxml/src/placeholder.rs:2520`, existing `write_wrapper_back`:
+
+```rust
+pub(crate) fn write_wrapper_back_classified(
+    paragraph: &mut CT_P,
+    source: &WrapperSource,
+    content: &CT_P,
+    content_maps: Option<&WordExtraSourceMaps>,
+    source_context: Option<&[(&str, &str)]>,
+    source_map: Option<&crate::document::WordSourceMap>,
+    extra_maps: Option<&mut WordExtraSourceMaps>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/placeholder.rs:2656`, existing `remove_paragraph_emptied_runs`:
+
+```rust
+pub(crate) fn remove_paragraph_emptied_runs_classified<'a>(
+    para: &mut CT_P,
+    paths: impl DoubleEndedIterator<Item = &'a AcceptedRunPath>,
+    context: Option<&[(&str, &str)]>,
+    extra_maps: Option<&mut WordExtraSourceMaps>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/placeholder.rs:2697`, existing `remove_paragraph_run`:
+
+```rust
+pub(crate) fn remove_paragraph_run_classified(
+    para: &mut CT_P,
+    path: &[AcceptedRunPathSegment],
+    context: Option<&[(&str, &str)]>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/placeholder.rs:2727`, existing `remove_control_run`:
+
+```rust
+pub(crate) fn remove_control_run_classified(
+    sdt: &mut CT_Sdt,
+    path: &[AcceptedRunPathSegment],
+    context: Option<&[(&str, &str)]>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/placeholder.rs:2753`, existing `remove_revision_run`:
+
+```rust
+pub(crate) fn remove_revision_run_classified(
+    revision: &mut CT_Revision,
+    path: &[AcceptedRunPathSegment],
+    context: Option<&[(&str, &str)]>,
+    work: Option<&mut WordOperationWork>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/placeholder.rs:4861`, existing `write_text_box_paragraph`:
+
+```rust
+pub(crate) fn write_text_box_paragraph_classified<W: std::io::Write>(
+    writer: &quick_xml::Writer<W>,
+    paragraph: &CT_P,
+    source: &quick_xml::events::BytesStart<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### content_control.rs enclosing nodes
+
+Actual source SHA-256 `0b03fa178123a06f1a7c65acaec802056336c27f873617edf48506655f011b85`.
+
+`crates/rdocx-oxml/src/content_control.rs:126`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    original: &[String],
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:944`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:1055`, existing `write_type`:
+
+```rust
+pub(crate) fn write_type_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:1132`, existing `write_type_record`:
+
+```rust
+pub(crate) fn write_type_record_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    control_type: SdtType,
+    original: Option<&TypeElement>,
+    role: XmlWriteRole,
+    word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:1822`, existing `write_inline_child`:
+
+```rust
+pub(crate) fn write_inline_child_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    content_index: usize,
+    run: &CT_R,
+    role: XmlWriteRole,
+    budget: usize,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:2182`, existing `replace_accepted_run_segments_in`:
+
+```rust
+pub(crate) fn replace_accepted_run_segments_in_classified(
+    &mut self,
+    path: &[AcceptedRunPathSegment],
+    replacement: CT_R,
+    work: Option<&crate::text::WordOperationWork>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    prepared_fields: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:2237`, existing `split_accepted_run_segments_in`:
+
+```rust
+pub(crate) fn split_accepted_run_segments_in_classified(
+    &mut self,
+    path: &[AcceptedRunPathSegment],
+    offset: usize,
+    work: Option<&crate::text::WordOperationWork>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:2704`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:2850`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:2860`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:2941`, existing `write_content`:
+
+```rust
+pub(crate) fn write_content_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    budget: usize,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:3941`, existing `write_owned_raw_in`:
+
+```rust
+pub(crate) fn write_owned_raw_in_classified<W: Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    original: &[String],
+    role: XmlWriteRole,
+    budget: usize,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/content_control.rs:3984`, existing `write_val_element`:
+
+```rust
+pub(crate) fn write_val_element_classified<W: Write>(
+    writer: &mut Writer<W>,
+    prefix: &str,
+    local: &str,
+    value: Option<&str>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### drawing.rs enclosing nodes
+
+Actual source SHA-256 `acc5a69b643925ac82e72a179b013fcd9a34e5298860cf7330b321445050c53d`.
+
+`crates/rdocx-oxml/src/drawing.rs:252`, existing `write_doc_pr`:
+
+```rust
+pub(crate) fn write_doc_pr_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    id: u32,
+    name: Option<&str>,
+    description: Option<&str>,
+    title: Option<&str>,
+    decorative: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:292`, existing `write_wrap_element`:
+
+```rust
+pub(crate) fn write_wrap_element_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    wrap: WrapType,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:1265`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:1269`, existing `to_xml_in`:
+
+```rust
+pub(crate) fn to_xml_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:1593`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:1597`, existing `to_xml_in`:
+
+```rust
+pub(crate) fn to_xml_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:2031`, existing `write_graphic_element`:
+
+```rust
+pub(crate) fn write_graphic_element_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    payload: DrawingPayload<'_>,
+    cx: Emu,
+    cy: Emu,
+    name: Option<&str>,
+    source_rect: Option<SourceRect>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:2582`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/drawing.rs:2586`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### glossary.rs enclosing nodes
+
+Actual source SHA-256 `75e1627df37b7e8a5d7adc490b67be154d4ebec9b57c5c1363713761683dee88`.
+
+`crates/rdocx-oxml/src/glossary.rs:299`, existing `write_property_slot`:
+
+```rust
+pub(crate) fn write_property_slot_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    value: &CT_DocPartPr,
+    slot: usize,
+    prefix: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/glossary.rs:335`, existing `write_optional_value`:
+
+```rust
+pub(crate) fn write_optional_value_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    name: &str,
+    value: Option<&str>,
+    prefix: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/glossary.rs:347`, existing `write_value`:
+
+```rust
+pub(crate) fn write_value_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    name: &str,
+    value: &str,
+    prefix: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### ruby.rs enclosing nodes
+
+Actual source SHA-256 `5b8e46db8906c8a40b99fbb4c4a759a56867ae43ffb5ba534ef820d4ad6a2e21`.
+
+`crates/rdocx-oxml/src/ruby.rs:226`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/ruby.rs:540`, existing `write_start`:
+
+```rust
+pub(crate) fn write_start_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<crate::text::RootBindingScope, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/ruby.rs:579`, existing `write_end`:
+
+```rust
+pub(crate) fn write_end_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### table.rs enclosing nodes
+
+Actual source SHA-256 `30d040dd74bec49bdc97c790e1cf4a38c35aa6bf3909236c4b7d1a5c505d6ef7`.
+
+`crates/rdocx-oxml/src/table.rs:215`, existing `write_extras_at`:
+
+```rust
+pub(crate) fn write_extras_at_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    pos: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:229`, existing `write_boundary`:
+
+```rust
+pub(crate) fn write_boundary_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    controls: &[(usize, usize, CT_Sdt)],
+    pos: usize,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:394`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>, tag: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:398`, existing `write_xml_core`:
+
+```rust
+pub(crate) fn write_xml_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:409`, existing `write_xml_observed`:
+
+```rust
+pub(crate) fn write_xml_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:632`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:636`, existing `to_xml_with_tag`:
+
+```rust
+pub(crate) fn to_xml_with_tag_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>, tag: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:640`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:649`, existing `write_xml_observed`:
+
+```rust
+pub(crate) fn write_xml_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:668`, existing `write_edge`:
+
+```rust
+pub(crate) fn write_edge_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    val: Twips,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:805`, existing `write_xml`:
+
+```rust
+pub(crate) fn write_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>, tag: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:809`, existing `write_xml_core`:
+
+```rust
+pub(crate) fn write_xml_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:994`, existing `write_xml`:
+
+```rust
+pub(crate) fn write_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:998`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1007`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1198`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1202`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1516`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1520`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1529`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:1539`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2107`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2111`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2120`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2408`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2412`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2421`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2431`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:2790`, existing `write_revision_xml_at`:
+
+```rust
+pub(crate) fn write_revision_xml_at_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    position: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3136`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3140`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3149`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3159`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3907`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3923`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:3933`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:4354`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:4369`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:4379`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:4889`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:4904`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/table.rs:4914`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    work: &crate::text::WordOperationWork,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### footnotes.rs enclosing nodes
+
+Actual source SHA-256 `097ff0800ba28f91a06f8edfae20e803a6b2bf0f091c553605982d20c26b1100`.
+
+`crates/rdocx-oxml/src/footnotes.rs:216`, existing `write_xml_root_in`:
+
+```rust
+pub(crate) fn write_xml_root_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    root_tag: &str,
+    item_tag: &str,
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/footnotes.rs:232`, existing `write_notes_root_in`:
+
+```rust
+pub(crate) fn write_notes_root_in_classified<W: std::io::Write>(
+    notes: &[&CT_Footnote],
+    writer: &mut Writer<W>,
+    root_tag: &str,
+    item_tag: &str,
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### comments.rs enclosing nodes
+
+Actual source SHA-256 `941249062a1ea55bda1b8be358122ceb94cecfc78b17ee6317533254c9ad60d4`.
+
+`crates/rdocx-oxml/src/comments.rs:219`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/comments.rs:486`, existing `write_comment`:
+
+```rust
+pub(crate) fn write_comment_classified<W: Write>(
+    writer: &mut Writer<W>,
+    comment: &CT_Comment,
+    work: Option<&crate::text::WordOperationWork>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/comments.rs:604`, existing `write_raw_at`:
+
+```rust
+pub(crate) fn write_raw_at_classified<W: Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    position: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### run_properties.rs enclosing nodes
+
+Actual source SHA-256 `3784fa75d8bf66aee32ff74e0312c10e3fe5dc0d50a2e78aec60983c175a2637`.
+
+`crates/rdocx-oxml/src/run_properties.rs:441`, existing `write_xml`:
+
+```rust
+pub(crate) fn write_xml_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:517`, existing `write_xml`:
+
+```rust
+pub(crate) fn write_xml_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1810`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1814`, existing `to_xml_with_word_override`:
+
+```rust
+pub(crate) fn to_xml_with_word_override_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1828`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1850`, existing `write_paragraph_mark_xml_role`:
+
+```rust
+pub(crate) fn write_paragraph_mark_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    foreign_word_namespace: Option<&str>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1871`, existing `write_xml_role_core`:
+
+```rust
+pub(crate) fn write_xml_role_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    mode: RPrWriteMode,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3038`, existing `write_modeled_record`:
+
+```rust
+pub(crate) fn write_modeled_record_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    mode: RPrWriteMode,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3472`, existing `write_word_toggle`:
+
+```rust
+pub(crate) fn write_word_toggle_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    local: &str,
+    value: bool,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    retained: &[(String, String)],
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3526`, existing `write_word_value`:
+
+```rust
+pub(crate) fn write_word_value_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    prefix: &str,
+    local: &str,
+    value: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3545`, existing `write_rpr_with_positioned_raw`:
+
+```rust
+pub(crate) fn write_rpr_with_positioned_raw_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    generated: &[u8],
+    rpr: &CT_RPr,
+    mode: RPrWriteMode,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3778`, existing `write_rpr_raw_before`:
+
+```rust
+pub(crate) fn write_rpr_raw_before_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    rpr: &CT_RPr,
+    raw_order: &[usize],
+    raw_index: &mut usize,
+    before: (u8, usize),
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### paragraph_properties.rs enclosing nodes
+
+Actual source SHA-256 `f5684a8509c93b7ef1d41b86778cc2776dc719fd13e309d5cce1cb2f1805b738`.
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:228`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:810`, existing `write_num_pr_transformed_leaf`:
+
+```rust
+pub(crate) fn write_num_pr_transformed_leaf_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:917`, existing `write_num_pr_leaf`:
+
+```rust
+pub(crate) fn write_num_pr_leaf_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    original: Option<u32>,
+    current: Option<u32>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:1000`, existing `write_num_pr_extras`:
+
+```rust
+pub(crate) fn write_num_pr_extras_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extras: &[(usize, usize, Vec<u8>)],
+    boundary: usize,
+    scrub_local: Option<(&[u8], &[String])>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2034`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2038`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2047`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2057`, existing `write_xml_role_core`:
+
+```rust
+pub(crate) fn write_xml_role_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    positioned: bool,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3221`, existing `write_modeled_record`:
+
+```rust
+pub(crate) fn write_modeled_record_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3517`, existing `write_justification`:
+
+```rust
+pub(crate) fn write_justification_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    prefix: &str,
+    value: ST_Jc,
+    context: &crate::text::PropertyReplayContext<'_>,
+    retained: &[(String, String)],
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3550`, existing `write_ppr_with_positioned_raw`:
+
+```rust
+pub(crate) fn write_ppr_with_positioned_raw_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    generated: &[u8],
+    ppr: &CT_PPr,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3784`, existing `write_ppr_raw_before`:
+
+```rust
+pub(crate) fn write_ppr_raw_before_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    ppr: &CT_PPr,
+    raw_order: &[usize],
+    raw_index: &mut usize,
+    before: (u8, usize),
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### numbering.rs enclosing nodes
+
+Actual source SHA-256 `06559344185e57f3ac9e8fbdac6da0b0d03efe3cd37f1acdde3291ed16a04e2c`.
+
+`crates/rdocx-oxml/src/numbering.rs:463`, existing `prefixed_start_in`:
+
+```rust
+pub(crate) fn prefixed_start_in_classified<'e, 'input>(
+    element: &'input BytesStart<'_>,
+    prefix: &str,
+    emission: Option<&'e crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<crate::text::FieldXmlStart<'e, 'input>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:492`, existing `rewrite_generated_prefix_in`:
+
+```rust
+pub(crate) fn rewrite_generated_prefix_in_classified(
+    raw: &[u8],
+    prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:515`, existing `write_rewritten_prefix`:
+
+```rust
+pub(crate) fn write_rewritten_prefix_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:551`, existing `write_xml_events`:
+
+```rust
+pub(crate) fn write_xml_events_classified<W: std::io::Write>(
+    writer: &mut Writer<W>, raw: &[u8],
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:561`, existing `write_extras_at`:
+
+```rust
+pub(crate) fn write_extras_at_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    position: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:917`, existing `typed_leaf_start_observed_in`:
+
+```rust
+pub(crate) fn typed_leaf_start_observed_in_classified<'e, 'input>(
+    element: &'input BytesStart<'_>,
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    emission: Option<&'e crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(crate::text::FieldXmlStart<'e, 'input>, bool), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:1046`, existing `write_typed_leaf_raw`:
+
+```rust
+pub(crate) fn write_typed_leaf_raw_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:1056`, existing `write_typed_leaf_raw_in`:
+
+```rust
+pub(crate) fn write_typed_leaf_raw_in_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:1075`, existing `write_typed_leaf_raw_observed_in`:
+
+```rust
+pub(crate) fn write_typed_leaf_raw_observed_in_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:1478`, existing `project_word_element`:
+
+```rust
+pub(crate) fn project_word_element_classified(
+    reader: &mut Reader<&[u8]>,
+    start: &BytesStart<'_>,
+    inherited_prefixes: &[String],
+    writer: &mut Writer<Vec<u8>>,
+    kind: PropertyKind,
+    depth: usize,
+    has_producer: &mut bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2566`, existing `merge_tabs_source_in`:
+
+```rust
+pub(crate) fn merge_tabs_source_in_classified(
+    original: &[u8],
+    current: Option<&crate::borders::CT_Tabs>,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2575`, existing `merge_tabs_source_observed`:
+
+```rust
+pub(crate) fn merge_tabs_source_observed_classified(
+    original: &[u8],
+    current: Option<&crate::borders::CT_Tabs>,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2662`, existing `write_tabs_snapshot`:
+
+```rust
+pub(crate) fn write_tabs_snapshot_classified<W: std::io::Write>(
+    generated: &mut Writer<W>,
+    current: &crate::borders::CT_Tabs,
+    original_typed: &crate::borders::CT_Tabs,
+    overlay: &OccurrenceOverlay,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2719`, existing `merge_direct_tab_attributes`:
+
+```rust
+pub(crate) fn merge_direct_tab_attributes_classified<'e>(
+    original: &BytesStart<'_>,
+    generated: &[u8],
+    inherited_prefixes: &[String],
+    emission: Option<&'e crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<crate::text::FieldXmlStart<'e, 'static>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2876`, existing `merge_repeated_property_with_work_in`:
+
+```rust
+pub(crate) fn merge_repeated_property_with_work_in_classified(
+    original: &[u8],
+    generated: &[u8],
+    word_prefixes: &[String],
+    kind: PropertyKind,
+    depth: usize,
+    generated_sources: Option<&[Option<usize>]>,
+    preservation: (
+    &PreservationPrefixes,
+    bool,
+    Option<&crate::text::FieldXmlEmission>,
+    Option<&crate::styles::StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Vec<u8>, usize), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2949`, existing `write_repeated_property`:
+
+```rust
+pub(crate) fn write_repeated_property_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    original: &[u8],
+    generated: &[u8],
+    word_prefixes: &[String],
+    kind: PropertyKind,
+    depth: usize,
+    generated_sources: Option<&[Option<usize>]>,
+    preservation: (
+    &PreservationPrefixes,
+    bool,
+    Option<&crate::text::FieldXmlEmission>,
+    Option<&crate::styles::StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:3237`, existing `write_level_property`:
+
+```rust
+pub(crate) fn write_level_property_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    property: LevelProperty<'_>,
+    preservation: Option<(LevelProperty<'_>, &[u8], &[String])>,
+    word_prefix: &str,
+    preservation_prefixes: &PreservationPrefixes,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### borders.rs enclosing nodes
+
+Actual source SHA-256 `465106f21495849fece5fe3f289a4ff0bacd616ba93ff730070cbc0786dc0b88`.
+
+`crates/rdocx-oxml/src/borders.rs:247`, existing `write_snapshot`:
+
+```rust
+pub(crate) fn write_snapshot_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    name: &str,
+    local: bool,
+    include_retained: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:268`, existing `snapshot`:
+
+```rust
+pub(crate) fn snapshot_classified(
+    &self,
+    name: &str,
+    local: bool,
+    include_retained: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:288`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>, tag: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:298`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    name: &str,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:309`, existing `write_xml_in_observed`:
+
+```rust
+pub(crate) fn write_xml_in_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    name: &str,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<(
+    &crate::styles::StylesWriterObservation<'_>,
+    crate::styles::StylesLayerFamily,
+    u8,
+    )>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:645`, existing `merge_source_in`:
+
+```rust
+pub(crate) fn merge_source_in_classified(
+    raw: &[u8],
+    original_selected: &[u8],
+    selected: Option<&Self>,
+    selected_owner: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:662`, existing `merge_source_observed`:
+
+```rust
+pub(crate) fn merge_source_observed_classified(
+    raw: &[u8],
+    original_selected: &[u8],
+    selected: Option<&Self>,
+    selected_owner: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:708`, existing `snapshot`:
+
+```rust
+pub(crate) fn snapshot_classified(
+    &self, emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:726`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:730`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:740`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:1108`, existing `to_xml`:
+
+```rust
+pub(crate) fn to_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:1111`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:1121`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### styles.rs enclosing nodes
+
+Actual source SHA-256 `f8ff259ac225091d44ea577a90a38aa0241fc8a734109b198979c004aa6b4d1b`.
+
+`crates/rdocx-oxml/src/styles.rs:5850`, existing `merge_defaults_scalar_attributes_in`:
+
+```rust
+pub(crate) fn merge_defaults_scalar_attributes_in_classified(
+    raw: &[u8],
+    before: Option<&Vec<u8>>,
+    after: Option<&Vec<u8>>,
+    inherited: &[String],
+    selected: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/styles.rs:6034`, existing `merge_style_border_source_observed`:
+
+```rust
+pub(crate) fn merge_style_border_source_observed_classified(
+    raw: &[u8],
+    before: Option<&Vec<u8>>,
+    after: &[u8],
+    inherited: &[String],
+    selected_owner: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&mut StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/styles.rs:6091`, existing `write_style_border_source`:
+
+```rust
+pub(crate) fn write_style_border_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    before: Option<&Vec<u8>>,
+    after: &[u8],
+    inherited: &[String],
+    selected_owner: bool,
+    context: (
+    Option<&crate::text::FieldXmlEmission>,
+    Option<&mut StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### properties.rs enclosing nodes
+
+Actual source SHA-256 `6a6830c098f8e8ceb4521dfaba605c98610abe4f616ba357789f2debb4f47dc1`.
+
+`crates/rdocx-oxml/src/properties.rs:276`, existing `write_xml`:
+
+```rust
+pub(crate) fn write_xml_classified<W: std::io::Write>(
+    &self, writer: &mut Writer<W>, tag: &str,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/properties.rs:286`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    name: &str,
+    role: crate::text::XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/properties.rs:320`, existing `write_xml_core`:
+
+```rust
+pub(crate) fn write_xml_core_classified<W: std::io::Write>(
+    &self,
+    writer: &mut Writer<W>,
+    e: crate::text::FieldXmlStart<'_, '_>,
+    word_prefix: &str,
+    include_retained: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/properties.rs:707`, existing `write_toggle`:
+
+```rust
+pub(crate) fn write_toggle_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    value: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/properties.rs:715`, existing `write_toggle_source`:
+
+```rust
+pub(crate) fn write_toggle_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    local: &str,
+    value: bool,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/properties.rs:730`, existing `write_toggle_core`:
+
+```rust
+pub(crate) fn write_toggle_core_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    start: BytesStart<'_>,
+    word_prefix: &str,
+    value: bool,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+#### math.rs enclosing nodes
+
+Actual source SHA-256 `3c9cac7941b05ee13468a24a7c73a15c332fa867969e3ec3d7b226c129966fe5`.
+
+`crates/rdocx-oxml/src/math.rs:91`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    declare_math: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:185`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    declare_math: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:266`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:395`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:471`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:620`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:753`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:842`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:912`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:962`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1033`, existing `write_three_argument_script`:
+
+```rust
+pub(crate) fn write_three_argument_script_classified<W: Write>(
+    writer: &mut Writer<W>,
+    root_tag: &str,
+    property_tag: &str,
+    base: &MathArgument,
+    subscript: &MathArgument,
+    superscript: &MathArgument,
+    alignment: Option<bool>,
+    preservation: &Preservation,
+    pre: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1159`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1245`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1367`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1497`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    tag: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1641`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1767`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:1866`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2024`, existing `write_xml`:
+
+```rust
+pub(crate) fn write_xml_classified<W: Write>(
+    &self, writer: &mut Writer<W>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2028`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: Write>(
+    &self,
+    writer: &mut Writer<W>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2168`, existing `write_run_properties`:
+
+```rust
+pub(crate) fn write_run_properties_classified<W: Write>(
+    writer: &mut Writer<W>,
+    value: &MathRunProperties,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2249`, existing `write_property_container`:
+
+```rust
+pub(crate) fn write_property_container_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    properties: &[Property<'_>],
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2264`, existing `write_math_text`:
+
+```rust
+pub(crate) fn write_math_text_classified<W: Write>(
+    writer: &mut Writer<W>,
+    text_value: &str,
+    parent: &Preservation,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2421`, existing `write_leading_property_container`:
+
+```rust
+pub(crate) fn write_leading_property_container_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    properties: &[Property<'_>],
+    preservation: &Preservation,
+    emit: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2441`, existing `write_leading_property_container_before_raw`:
+
+```rust
+pub(crate) fn write_leading_property_container_before_raw_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    properties: &[Property<'_>],
+    preservation: &Preservation,
+    emit: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2462`, existing `write_property_container_from_parent`:
+
+```rust
+pub(crate) fn write_property_container_from_parent_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    properties: &[Property<'_>],
+    parent: &Preservation,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2485`, existing `write_property_container_with_preservation`:
+
+```rust
+pub(crate) fn write_property_container_with_preservation_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    properties: &[Property<'_>],
+    preservation: &Preservation,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2548`, existing `write_property`:
+
+```rust
+pub(crate) fn write_property_classified<W: Write>(
+    writer: &mut Writer<W>,
+    property: &Property<'_>,
+    preservation: &Preservation,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2565`, existing `write_new_property`:
+
+```rust
+pub(crate) fn write_new_property_classified<W: Write>(
+    writer: &mut Writer<W>,
+    property: &Property<'_>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2579`, existing `write_property_leaf`:
+
+```rust
+pub(crate) fn write_property_leaf_classified<W: Write>(
+    writer: &mut Writer<W>,
+    property: &Property<'_>,
+    raw: &[u8],
+    inherited: &[(String, String)],
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2614`, existing `write_raw_tail`:
+
+```rust
+pub(crate) fn write_raw_tail_classified<W: Write>(
+    writer: &mut Writer<W>,
+    preservation: &Preservation,
+    from_slot: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2774`, existing `write_container`:
+
+```rust
+pub(crate) fn write_container_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    preservation: &Preservation,
+    children: impl FnOnce(&mut Writer<W>) -> Result<()>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2788`, existing `math_start`:
+
+```rust
+pub(crate) fn math_start_classified<'e>(
+    tag: &str,
+    preservation: &Preservation,
+    declare_math: bool,
+    emission: Option<&'e crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<crate::text::FieldXmlStart<'e, 'static>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2822`, existing `write_math_end`:
+
+```rust
+pub(crate) fn write_math_end_classified<W: Write>(
+    writer: &mut Writer<W>,
+    tag: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/math.rs:2835`, existing `write_raw_slot`:
+
+```rust
+pub(crate) fn write_raw_slot_classified<W: Write>(
+    writer: &mut Writer<W>,
+    preservation: &Preservation,
+    slot: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+### Actual enclosing edges and ordinary terminal cuts
+
+The inventory is the concrete propagation boundary, not a claim that every named public ordinary adapter is a new implementation body. The actual entered graph and its permitted cuts are:
+
+| Current source edge | Concrete nested chain with original operands preserved | Discriminator |
+|---|---|---|
+| text.rs11127/23150 | CT_RPr/CT_PPr role cores, modeled records, positioned raw writers, paragraph-mark mode, numPr leaf/extras, border/tab, toggle/value and retained raw replay | Existing P01-P04 and P07-P08 |
+| paragraph_properties.rs2584/2586, run_properties.rs2717/2719, table.rs1827/1829/3348/3350 | CT_Shd::write_xml_in -> write_xml_core in properties.rs with the actual same writer, role, local name, source context and optional emission | New P09 actual retained shading fallback |
+| run_properties.rs2750/2933, paragraph_properties.rs2233 and run_properties.rs3520/3522 | CT_FitText/CT_EastAsianLayout write_xml, CT_FramePr::to_xml, word toggle/value and properties.rs write_toggle/source/core | New P10 actual compound property and false toggle |
+| paragraph_properties.rs3163 | CT_SectPr::write_xml_role_observed -> story-reference boundaries/raw-position replay, CT_NoteProperties observed/core/retained children, CT_PageBorders -> border edges, CT_PageNumberType -> replace_page_number_start_in and actual doc-grid closure, all inside existing document.rs | New P11 genuine identity/raw and changed branches |
+| text.rs30535 onward, equation at30607 | Paragraph boundary -> actual control, revision, marker, hyperlink and OfficeMath::write_xml_in at math.rs266 with actual same writer and emission | New P12 actual scoped equation |
+| math.rs266 variant dispatch | CT_OMath/CT_OMathPara -> MathExpression -> real run, fraction, scripts, radical, matrix, limits, nary, delimiter, accent/bar/group/border/box/function/phantom/equation-array nodes -> argument/container, run properties/text, preserved property/leaf, math_start/end and raw-tail/raw-slot | New P12 genuine nested argument/property and preserved raw slot |
+| source_model_document/body_item, notes/comments and final Word roots | Existing document/body dispatch -> tables/rows/cells/properties, drawings/graphic payload, controls/revisions/ruby, actual note/comment bodies and retained final-root transport | Original complete-surface P06/P14 and every original A-ID |
+| Namespace, formatting and reconstruction roots | Actual root/raw binding/record, accepted run/paragraph segments, revision/control/placeholder helpers and actual FieldXmlStart/FieldXmlEmission primitives | Original namespace/model/format cases and new P13 enclosing census |
+
+Every entered classified producer uses its corresponding substantive typed core down to the immediate actual XML event or direct-I/O conversion. An ordinary terminal cut is valid only when the actual call cannot reserve normalized work and cannot receive the real normalized writer or emission. A missing constructor alone is not a cut. Pure parsers, namespace/attribute validators, arithmetic and metadata queries retain their old ordinary Result and become Other at their exact original question-mark point. They never receive the marker or inspect a later refusal flag.
+
+The independent numbering document/abstract/level serializers at numbering.rs3957 onward use their own Vec and no emission, and remain ordinary before their actual caller performs a subsequent selected emission. Selected prefix/tabs/repeated-property/typed-leaf paths below3600 are included. Independent whole Styles/default document serialization remains ordinary. Actual emission-bearing scalar/default merge and border merge bodies are included. StylesWriterObservation admission/position/layer errors stay ordinary and actual styles-first precedence/completion/invalidation remains exact. Raw capture in oxml-core keeps its protected capture signature and actual own output, with no private Word failure type crossing the lower dependency boundary. Header/footer package root readers, commentsExtended, settings, theme and font/web settings are outside these normalized producer roots. Their independent output/error remains ordinary and their actual caller owns later selected emission. Math cannot use that exclusion because the actual parent supplies the genuine caller writer/emission directly.
+
+### Concrete shading substantive body and ordinary adapter
+
+CT_Shd::write_xml_in_classified CONTAINS the original properties.rs286 source/publication body. Source or scoped property Publication creates the same actual word start/local-name selection with the same optional emission, stages the existing extra_attributes in original order, qualifies against actual explicit source_context, and checks retained expanded attributes against the same genuine destination bindings. It then invokes write_xml_core_classified with the real resulting FieldXmlStart, actual prefix and include_retained=false. Ordinary Publication constructs the same named start and invokes the same core with prefix=w and include_retained=true. No generated Source, origin, source span, model root or replacement attribute bag is fabricated.
+
+The substantive core preserves original retained attributes, val, color, themeColor, themeTint, themeShade, fill, themeFill, themeFillTint and themeFillShade in exactly that order. Keep actual two-byte hex conversion and UTF-8 Result order. WORD_COMPOUND_EVENT_MATERIALIZATIONS increments at its original point and the identical empty event is emitted once. Every guarded FieldXmlStart operation invokes the substantive classified reservation at its original point. A reached normalized failure remains the actual private SourceCopyFailure. The actual event terminal converts immediately via from_xml_write, and actual direct-I/O terminal immediately via from_io_write. No private marker crosses an OxmlError-only helper. From<OxmlError> remains Other-only. No public text, sticky query or callback is authority for a normalized cause.
+
+The public ordinary adapter is still exactly CT_Shd::write_xml<W: std::io::Write>(&self, writer: &mut Writer<W>, tag: &str) -> Result<()>. It selects Publication, source_context=None, emission=None and Legacy for the same substantive core, then returns the actual contained old error with into_old_error. Existing ordinary crate-private write_xml_in and write_xml_core retain their exact signatures. The actual classified paragraph/table shading and run fallback use their actual typed substantive callee with their original role/context/emission. The original no-extra-attributes run optimization keeps its old condition and order. Do not force it into the fallback just to observe a failure. Styles emitted/completed bookkeeping follows the same old successful event boundary and failure/invalidation exits. No public shading method or new allowance is selected.
+
+The same literal adapter/error rule applies to the listed compound, toggle, section and Math bodies. Math preserves fixed m-prefix safety, real declare_math booleans, inherited retained declarations, all expression/schema order and opaque property/raw multiplicity. Sections preserve original versus emitted declaration handback, root records, real story-reference anchors, r-prefix selection and optional Styles observer. Page-number output preserves unchanged raw reuse before transformation, actual changed bytes, existing check_raw and the same prepaid lease before actual write_all.
+
+Enclosing closures are included explicitly. document.rs13410 write_doc_grid returns std::result::Result<(), SourceCopyFailure>, captures the same actual outer mode/observer and immediately converts actual event failure. text.rs6179 recipe chunk write has the same typed result and same synchronous borrowed prepaid lease before direct-I/O conversion. revision.rs1317 emit and placeholder.rs652 replay keep substantive work and old catch/fallback ordering with their typed child outcomes. Pure arithmetic, parser and metadata closures remain ordinary at their existing point. A swallowed failure dies there and cannot tag a later error. A custom generic Writer error without the genuine private marker remains ordinary. The first producer cause and old second writer_error payload remain separate.
+
+### Work, tests and remaining qualification
+
+This transport adds no source scan, getter, parser, callback, snapshot, registry entry, root identity or publication. Preserve actual successful String/Vec formatting/capacities, retained buffers, event materialization counts and literal lease scopes. The only new stored mode is the already selected enum in NormalizedWordOutput. Count the actual failure-owned marker/Arc, old payload ownership, helper/drop work and lease release once. Stack enums and observers grant no funding or Source credit. Actual success/failure-path capacity, clone, wrapper and drop measurements remain required rather than inferred allocator/RSS proof.
+
+Add these genuine discriminators without replacing original Q560 or Q1670 P01-P08, A-IDs or local/final acceptance rows:
+
+| ID | Genuine input and required observation | Wrong implementation rejected |
+|---|---|---|
+| Q1670-P09 | Paragraph/table shading with a retained qualified producer attribute and run fallback with nonempty extra_attributes. Use genuine Source and reachable scoped Publication contexts/emission. Preserve exact successful XML, attribute order, unknown data and materialization count. Reach actual nested work failure, preserve its typed cause/actual old payload and keep both public exits marker-free | Optimized-run-only coverage, excluded shading, flattening or marker bridge through ordinary helper |
+| Q1670-P10 | Actual FitText/EastAsianLayout/FramePr retained fallback and false toggle in a selected property stack. Preserve actual earlier namespace/retained-attribute competitor and independent custom-writer error. Genuine None emission has no fabricated capture, root or allowance | Omitted compound helper, changed ordinary error/priority or fabricated sink |
+| Q1670-P11 | Actual paragraph sectPr with note property, page border and page-number retained/raw sibling, including parsed-start identity and genuine changed-start routes. Assert actual typed event/direct-I/O failure, custody, schema order, observer completion and same prepaid scope | Missing document child core, conversion after ordinary bridge or moved lease |
+| Q1670-P12 | Real equation at a selected scoped paragraph boundary, actual supported expression/argument, retained property attribute and raw slot. Preserve successful XML/model meaning. Reach actual normalized failure via its actual child writer. Earlier ordinary malformed/namespace/input errors remain ordinary | Math omitted, treating actual normalized writer as independent Vec or private marker leak |
+| Q1670-P13 | Reconcile actual source/caller/cfg and adapter dispositions against every inventory node. Exercise each distinct direct XML/I/O conversion, actual optional catch and real constructor family. Record genuinely unreachable combinations and actual admitted failures separately | Constructor-only closure, hidden enclosing ordinary bridge, ignored tag leakage, generic writer misattribution or changed branch precedence |
+
+Mutants omit shading or Math propagation, route one compound/section child through an ordinary adapter, flatten before a real old catch, leak a marker across an ordinary boundary or alter actual materialization/lease order. A kill requires actual semantic failure of a named admitted case. Compilation/setup failure, fabricated marker/refusal or unavailable genuine admission supplies no kill.
+
+This concrete inventory closes the enumerated current enclosing-boundary contract omission. It is not successful Rust, execution, full source/cfg qualification or approval. Actual caller/initializer/cfg/borrow/type/protected-width census and different review remain mandatory. Public39, all original acceptance rows, G3/G4 ownership/funding staging, one materialization, immutable provenance and later authenticated same-key G0 spending stay unchanged. INT-approved F362 mechanism is a provider design contract only. Actual integrated F362 LOCAL and completed formal ancestry still block F353 implementation. This draft does not satisfy that barrier.
+
+
+### Frozen amendment provenance
+
+The prior draft was477624 bytes, SHA-256 3d33803052c81e7965dc5fe21b06f9d7938a5aef9ca611f266c8ec0ae5266172. Its historical content and ended review reports are preserved, with only the explicit current17-to19 scope references corrected. Current source hashes for the complete18 Word modules are pinned above. The direct source-signature census contains309 nodes, including unchanged ordinary adapter dispositions. That static inventory supplements the full graph and terminal-cut argument rather than claiming309 executed cases or309 new wrapper bodies.
+
+F362 approval commit1564a5a8 records the approved sole-plan SHA-256 88872e56cc7eb8993b5ff8d1f57808fda3bec5933f235fd3881dbfb8120ec585. Its operative mechanism is the independently reviewed5a5cc217 contract, changed only in status and approval provenance. This is approved provider design, never implementation or actual LOCAL. The F353 implementation barrier and all G3/G4/source/funding obligations remain mandatory.
+
+Only this sole F353 plan changed during remediation. An initial local signature-authoring assertion rejected a qualified Result alias before any plan write. The corrected alias-aware source extraction completed. No product source, shared status/ledger, new tracked file, compiler, runtime, commit or approval action occurred. Scoped prose and diff checks pass. Return to the integrator for different affected contract pass3.

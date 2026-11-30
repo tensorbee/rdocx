@@ -9104,3 +9104,23 @@ The actual four-candidate campaign restores every baseline and passes the final 
 ## Q-S961-INT-1675, F-X387 use callable test document and attribute APIs
 
 The actual Source19 finite18 prefix stops at CHECK101 before any catalogue or test body. Rustc reports three nonexistent Document.clone calls in the new nested test, and the complete new-test census contains five such calls. Replace all five with the existing clone_for_staging API using its actual return contract, preserving custody and comparison semantics. Replace the new deprecated attribute unescape_value call with the existing normalized_value API and actual XML version. This is a bounded test-only callability correction. Preserve the failed compiler capsule and all unvisited outcomes, then independently review the change before a fresh affected run. Shipping code and expected results remain unchanged.
+
+
+## Q-S961-INT-1676, F-X407 observe parser attribute storage before fallible exits
+
+The independent full working microscope finds an owned qualified key copied before fallible attribute decoding, while its copied-byte observation follows successful decoding. Current attribute maps can also disappear before entry publication on iteration, decode or body-read errors, and completed attribute maps lack logical-entry observation. Record actual key and decoded-value acquisition, owned string capacity and real map insertions at their producers, preserving old Results and operation order. Add genuine qualified parser failure-prefix controls with prior completed and current attributes, a successful partner and an inactive observation-window partner. Unknown BTreeMap allocator overhead remains unknown. No quota or Source authority changes.
+
+
+## Q-S961-INT-1677, F-X407 collapse the selected durable guard without changing order
+
+The actual scoped strict gate reports collapsible_if at comments.rs4929. Collapse the existing short-circuit selected paragraph, optional durable key and claims-length conditions while preserving map access, evaluation order and exact error. Do not suppress the mandatory lint.
+
+
+## Q-S961-INT-1678, F-X407 name the concrete physical marker inventory result
+
+The actual scoped strict gate reports type_complexity on the new physical marker-count and marked-part Result at comments.rs5407. Use a suitable private concrete representation or transparent alias that preserves both independent physical values, ownership, work and actual callers. Add no public abstraction or lint suppression. The repeated lib and lib-test failure summaries do not create additional findings.
+
+
+## Q-S961-INT-1679, F-X407 read the actual execution manifest envelope
+
+Root preapplication authentication expected a flat file map while the actual OLD execution manifest has the single files envelope. Authentication stopped before any source or progress write and the Source6 directory is empty. Preserve this failed preapplication, authenticate the explicit actual envelope and every member, then apply the already independently reviewed candidate. No Cargo or product failure is inferred and the actual OLD failure remains unchanged.
