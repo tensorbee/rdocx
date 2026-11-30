@@ -142,7 +142,7 @@
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | done | - |
-| F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
+| F-X405 | Preserve current Body ownership through empty nested template results | M | in-progress | codex |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | done | - |
 | F-X407 | Prevent template publication from orphaning retained comment roots | M | in-progress | codex |
 
