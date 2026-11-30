@@ -1008,6 +1008,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | pending |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | done |
+| F-X407 | Prevent template publication from orphaning retained comment roots | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -8816,3 +8817,20 @@ Independent complete working pass1 D2 cites lower document.rs4221. A real later 
 ## Q-S961-INT-1614, F-X374 forward current RAW facts through both root control readers
 
 Independent complete working pass1 D3 cites placeholder.rs3183 and3566 plus content_control.rs2535. Both admitted current-input root-control callers pass literal None for the independent RAW member, after which the control reader empties and rebinds its cursor. Forward the fact from each exact current capture independently of any Field map. Preserve old typed/property errors, Option behavior and outer publication receipt. Actual descendant context controls must cover both callers, with absent and present Field metadata where genuinely callable.
+
+
+## Q-S961-INT-1615, F-X381 qualify actual scoped publication
+
+Actual F-X381 OLD Native2 reaches document.rs63008 for both S-SOME variants after public success and owner/selection premises. Its scoped_header_publications greater-than-zero assertion fails. Downstream modern-row and ownership checks in those two cases remain unvisited. Diagnose the actual source-selection and publication observation route against the approved contract before repair. A public success, equal bytes or a desired Source label cannot supply missing Source authority. Retain both exact inputs, all old Results and the separate Q1603 ordinary ownership outcomes. This observed premise frontier is not modern metadata RED.
+
+Root adopts the source-derived premise correction after tracing the actual template Source constructor and field.rs8377 to8381 unchanged-header return. This exact header already has its final phase-A mapping, so its late-only publication counter need not be positive. Retain the real Source constructor and imported.source assertion, actual selected-owner and map checks, and require a nonempty exact physical header roster with genuine source_parent. Preserve the same inputs and public calls. The independent material review must assess the precise test correction. Actual late-publication provider controls remain separately required. No Source authority, allocation allowance or template orphan-root policy changes.
+
+
+## Q-S961-INT-1616, F-X387 construct the child receipt path correctly
+
+The first F-X387 Q1598 runtime capture ends after its successful rustc version child. RUN.py221 combines a Path with a string after division and raises TypeError in child-list bookkeeping. All later compiler and test phases are unvisited. Preserve the one-child failure and repair the complete filename construction in a separate immutable successor, keeping the exact product source, guards and ten-case request. Reassess the affected capture source before another separately granted execution. This is an orchestration defect, not product RED or GREEN.
+
+
+## Q-S961-INT-1617, F-X407 ordinary template comment ownership
+
+The independently authenticated F-X381 OLD Native2 run exposes Q1603 as an ordinary template defect: public render succeeds, then both live and reopened ownership checks report comment0 orphaned. The fixed bank retains original rows0/1/2, fresh copies allocate3/4, and an original header reply remains parent-linked to root0. Deleting only root0 breaks parent ownership, while reanchoring or adding anchors changes user content. Register F-X407 for the actual ordinary template removal/retention publication boundary. Adopt proving the affected retained ownership graph or atomic refusal when that proof fails, preserving old mandatory errors and unrelated owners. Do not add global garbage collection, synthesize anchors or accept invalid ownership. Its design must explicitly reconcile F-X381 template success/refusal rows before those rows can qualify, without holding unrelated General modern transport implementation.

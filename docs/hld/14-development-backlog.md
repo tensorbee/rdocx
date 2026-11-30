@@ -17343,3 +17343,16 @@ Independent affected Q1366 contract pass2 D1 finds that the normalization parser
 ## Q-S961-INT-1372, F-X380 archive helper hash imports
 
 Independent tests-only source preflight pass1 D1 finds that the new archive helper calls Sha256::digest at document.rs:65420 without Sha256 or sha2::Digest in its actual function or enclosing scope. Root adopts only the necessary local imports, preserving every fixture, oracle, row, stage, original source byte and F378 assertion. This is a static test-setup defect before compilation, not a semantic RED. Rebind exact source/configuration evidence and obtain different affected source review before any baseline. Q1370 Source-domain coverage remains separately unqualified until explicit disposition. The existing S96.1 F-X380 story owns this finding.
+
+
+### F-X407, Prevent template publication from orphaning retained comment roots
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X378
+**Test gate**: regression
+**Spec reference**: 03-architecture.md current comment and template owner lifetime, 04-opc-and-packaging.md preserved comment graph and staged publication, 10-bindings-spec.md template first-copy and refusal contracts, 12-testing-strategy.md actual old/fixed graph and atomicity qualification.
+
+The independently authenticated F-X381 OLD Native2 run exposes Q1603 as an ordinary template defect: public render succeeds, then both live and reopened ownership checks report comment0 orphaned. The fixed bank retains original rows0/1/2, fresh copies allocate3/4, and an original header reply remains parent-linked to root0. Deleting only root0 breaks parent ownership, while reanchoring or adding anchors changes user content. Register F-X407 for the actual ordinary template removal/retention publication boundary. Adopt proving the affected retained ownership graph or atomic refusal when that proof fails, preserving old mandatory errors and unrelated owners. Do not add global garbage collection, synthesize anchors or accept invalid ownership. Its design must explicitly reconcile F-X381 template success/refusal rows before those rows can qualify, without holding unrelated General modern transport implementation.
+
+Inspect the actual affected physical owner and root/parent/marker graph through zero, one and repeated copies, versioned and formatter public calls and actual Source/Bytes publication. Preserve supported ordinary templates, preexisting unrelated owners, held state and exact earlier errors. Use existing ownership and transaction mechanisms with measured actual work. No new public API, parser framework, uncredited Source, larger quota or blanket validation of unrelated legacy owners. A staged proof is not native Word/schema evidence. An independent contract review and actual LOCAL gate must precede implementation completion. Original schema/Word, hash49, resource, installed binding, CI and final sprint gates remain pending. Size is provisional until source design closes the boundary.
