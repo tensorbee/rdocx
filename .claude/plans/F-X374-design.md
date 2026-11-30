@@ -777,3 +777,149 @@ No full acceptance, successful private implementation or runtime result is claim
 Read-only successor5 coordination confirms F387 table.rs remains its frozen Source22 with no pending table edit. Root table bytes are separately pinned. Actual Input/base/reader_prefix/physical_path and old errors through insertion remain mandatory in the future union.
 
 Contract6 read-only coordination confirms F387 drawing.rs is unchanged Source22, with no pending drawing edit. DRAWING-ADAPTERS.md owns its two capture and real textbox/retained-owner handoffs. Eight-file future union acknowledgment remains required.
+
+
+### Q1561, Q1562 and Q1566 adopted resource closure
+
+Root adopts the complete selected private resource mechanism and focused controls below under the standing fix-all ruling. Different affected contract pass2, 2ebe0002f7a5258288d6fdc2066a85c030f0733e184c27470b9deed51e7f0529, reports zero defects, zero smells and zero nitpicks. Proposal2 manifest c2c93bc92b31847c7067394a7e5566d60ba496df95016e89b685aac6e1cd200f authenticates the source-cited decision. This amendment supersedes only earlier unowned RAW work and overbroad new-record allowance treatment. Existing eight-file transport, public compatibility, fixed C3 facts and final acceptance obligations remain. The owner must acknowledge this canonical revision before source completion. No runtime result follows from contract adoption.
+
+### One selected mechanism
+
+Use one concrete private per-operation RAW work and size-plan receipt. It records real work for every route. It carries a remaining-budget loan only where the old route already has a hard budget. Ordinary Vec serialization and retained-model views keep their old unbounded policy when no hard budget exists. None of these receipts grants Field input, Original correspondence, Source success, an input allowance, a namespace interpretation or publication coverage.
+
+Keep immutable RawMcInput facts separate from this work receipt. Add a private coupled RawMcCapture containing the real fact Arc and the active work-receipt Arc. WordFieldInput and ControlSourceCursor carry this coupled operand where they currently carry optional RAW input. Their Field map and registry stay separate. AdmittedWordSource owns the active receipt. CT_Revision retains only the immutable fact, never a live receipt or a remaining-budget credential. Reserved P/R XML records contain no budget, receipt id, slot index or Source authority.
+
+RawMcWork has checked actual counters and size plans, optional capture/insertion remaining amounts, and a sticky pending resource cause. None means the old policy is unbounded, not a zero allowance and not zero work. The two actual bounded origins are OriginalCaptureWork's old admission guard and ScopedWordOperation's old capture/insertion guards. Do not add a RAW quota or increase any existing formula or factor.
+
+### Concrete private operands
+
+The proposed data, not an existing API, is:
+
+```rust
+struct RawMcCapture {
+    input: Arc<RawMcInput>,
+    work: Arc<Mutex<RawMcWork>>,
+}
+struct RawMcWork {
+    capture_remaining: Option<usize>,
+    insertion_remaining: Option<usize>,
+    measured: RawMcCost,
+    pending_resource: Option<String>,
+}
+```
+
+The concrete RawMcCost fields are admission event/attribute/token visits, URI lookup/comparison visits and bytes read/copied, link writes/capacity bytes, region writes/capacity bytes, scope queries/region visits/link visits, Arc clones, translated region bytes, record planned/copied bytes, alias probes, planned/generated header bytes, retained bytes copied, planned map slots/map capacity bytes, live bytes and peak live bytes. Count capacity using each real completed Vec/String, not its serialized length. Use checked arithmetic with an invalid observation flag. Planned allocation length overflow still follows the owning checked resource error. Do not change the old allocator failure policy merely to add observations.
+
+RawMcCost is a concrete checked counter/size record for the named real operations below. RawMcCapture replaces the free RAW fact operand in the existing private two-member sources tuple. This reduces the invalid case of a fact without its active work owner. It is used by actual captures and actual retained-model views today. It is not a forwarding API or a Source wrapper. Do not put this coupled type in retained model fields. They keep only the immutable fact.
+
+OriginalCaptureWork::admit must retain its checked ceiling and prior needed amount instead of returning and discarding them. A receipt borrows the remaining amount and records added demand against that same ceiling. For scoped work, prepare_part's existing capture/insertion counters and allowances remain the owner. A short-lived loan debits those exact counters on all outcomes. Do not hold a mutable borrow of the whole operation or a Field registry lock across recursive readers. Borrow the concrete counter fields only after check_source and old map preparation, or retain the exact existing standalone owner with the cached constructor pair.
+
+A private cached-budget discriminator names standalone admitted owner versus scoped owner. It is resource routing, not a new Source kind. Some(admitted.constructors) retains the former. Original-range prepare constructors use the latter. None still executes its old actual full admission when read. The two actual constructors-only adapters require an explicit loan. They cannot invent a default ceiling. repeat_source and the empty replacement path share the existing owner, so cloning constructor facts never resets remaining work. A new full admission occurs only on routes that already execute that old guard, not merely to fund MC.
+
+The loan is not input credit. It never updates constructor_allowance, NormalizedOutputWork.allowance, original_source_ranges, FieldOriginRegistry membership, or any Source publication range. Existing policy-inventory admission of generated bytes remains policy inventory and cannot register those bytes as Source. The retained ceiling constrains additional work within that already existing guard only.
+
+### Actual old owners and exact handoffs
+
+Paths and lines below name the frozen worker. All are in crates/rdocx-oxml/src.
+
+| Current route | Actual existing owner | Required private handoff |
+|---|---|---|
+| document.rs9767 admit_original_capture_records, then9956 admit_word_input | OriginalCaptureWork::admit at9387 checks needed against the existing retained_owner_work allowance | Retain its checked remaining capture amount with the constructor result. Pass the actual receipt into classification and the resulting AdmittedWordSource. Do not recompute credit from newly generated metadata. |
+| document.rs9812 admit_reader_source and9904 admit_actual_field_reader | Their actual plan_capture_with_context result and capture.admit | Retain the same checked owner after the old Result succeeds. Field registry resource marking keeps its existing classification. |
+| document.rs6383 ScopedWordSource::admitted_word_source cached Some path | The actual producer either obtained constructors from an admitted buffer or from ScopedWordOperation::prepare_part | Cache the budget-owner operand alongside, not inside, ConstructorFailures. Standalone admitted producers retain their actual existing admission owner. Original-range producers identify the existing scoped capture/insertion owner. Never initialize a fresh allowance merely because the constructor cache is reused. |
+| document.rs6383 cached None path | The old full admit_word_source path already executes its independent admission guard | Preserve that actual old admission and its owner. Do not substitute FieldXmlEmission or manufacture a Field registry. |
+| document.rs9299 document_block | prepare at9097 and prepare_part, with the scoped guards at9229-9245 | Loan remaining amounts from the already checked scoped counters into the actual admitted reader. Original maps and generated shell handling are unchanged. |
+| placeholder.rs3406 constructors-present scoped replacement | The actual prepare caller that supplied constructors and source_map | Extend that existing private tuple with the same scoped work operand. Preserve the old constructor/map selection and error order. No default owner or arbitrary maximum value is accepted. |
+| text.rs Raw-only for_captured_input and table/drawing captures | The parent's actual admission receipt even when its Field map and registry are absent | Carry the coupled capture/work operand. RAW-only remains map None and registry None. Namespace evidence never funds a Field allowance. |
+| text.rs retained member getter and run_wrapper_paragraph_in | No old mutable hard-budget owner exists when Field/work are absent | Use a local unbounded receipt plus exact checked Vec size plans. Preserve the current member-pointer and complete-slice checks. Record nonzero work. Do not invent a hard quota or turn the disabled Field ledger into a zero-byte quota. |
+| text.rs6575 FieldXmlEmission, text11248 run Source growth | Existing enabled output reservation and existing run source_budget respectively | Reserve actual new demand through those owners where present. Disabled emission remains disabled. Ordinary Vec mode still plans and reserves its real buffers and records all work, without a new hard cap. |
+
+The four cached reader consumers are source_document at8256, source_notes at8343, template_row_replaceable_texts at8636, and parse_source_paragraph_with_properties at8825. Their existing check_source and map preparation stay first. Each obtains the budget operand associated with this actual source before classification. The private cached constructor operand becomes a coupled constructor/owner pair. ConstructorFailures remains immutable constructor policy and contains no MC fact or mutable work.
+
+A producer that only inventories constructors for a later cached read uses policy-only delivery while retaining the already checked owner operand. It must not decode and allocate the new MC fact merely to discard it. The later real reader uses retained delivery and the same owner, so it pays its actual work once without a renewed ceiling. There is no generic missing-owner-to-unbounded fallback. Only the named old unbounded Vec or retained-model roles construct an unbounded receipt.
+
+All current cache producers must be migrated explicitly. Some(admitted.constructors) sites carry that admitted buffer's actual owner. source_part and source use the scoped owner associated with their existing prepare call. close_source_namespaces carries the owner returned by its already executed admission. compose_sources and materialize_source carry the owner of their already checked admitted assembly. Constructors None keeps its old deferred admission. No whole-source equality, address registry or inferred Source origin selects an owner.
+
+A scoped loan does not duplicate a ceiling. The operation retains exclusive mutable ownership while the real reader runs. The receipt receives only the old remaining amount. Commit actual new spending on every outcome before returning, including failed attempts. A standalone cached owner retains its live cumulative spending across reads. Nested captures, slices and shells share the same active receipt rather than restarting it. Model records and retained facts do not keep an operation loan alive after the reader returns.
+
+### Result and error rules
+
+Proof unavailable and resource refused are different states. Option-returning proof helpers may still return None for an unproved physical transform. A failed bounded reservation instead latches its owning resource cause in the active receipt and stops further new RAW allocation. It must not become an apparently successful legacy fallback.
+
+The admission pass can encounter a new RAW reservation failure before an old input or constructor failure is known. In that case it stops optional RAW construction but completes the old qualification/reader path. Return the old reached input, map, property, constructor or modified-save error if that old path fails. Only an old successful result can publish the pending RAW resource failure. Do not mark FieldOriginRegistry early and thereby preempt its old error checks. With no registry, the actual outer Result owner still checks the receipt before returning or publishing the candidate.
+
+AdmittedWordSource and the actual part/paragraph/run reader boundary retain the receipt until their old result is settled. Private nullable controls/revisions continue their old None policy, while their parent receipt remains live. The outer successful reader cannot drop a pending bounded failure. The public retained-model Option view preserves its old optional failure shape, has no invented hard quota, and cannot silently substitute incomplete MC after a real checked size failure. No public error API changes.
+
+For output, retain old local namespace, map, typed-dispatch and shadow-refusal checks before the new RAW materializer. Existing errors keep their payload and relative order. A real bounded allocation refusal at the newly reached materialization remains a resource error. Do not claim that unrelated later writer branches ran or would outrank that reached allocation failure. The old source-first and empty/mandatory-prefix controls remain mandatory.
+
+### Accounting and preallocation
+
+Keep units and enforcement domains separate. Do not sum arbitrary operation counts or allocator bookkeeping into an XML-byte ceiling and call that the old quota. Existing capture-work demand includes the real additional captured binding/record bytes and source-byte copying/visiting in that domain. Existing output reservations receive actual additional output bytes. Link/region geometry, fixed receipt/Arc overhead, query counts and storage capacities remain explicitly measured and checked for representable allocation sizes. They do not create a new hard memory or CPU quota where the old path had none. No observation supplies credit. Ordinary unbounded operations still perform real checked size planning and Vec reservation.
+
+Capture only a nonallocating same-reader coordinate at P/R opening. Resolve and serialize its scope after the old successful owner read, and only if it actually retains an affected RAW atom. This avoids copying a grant list for every no-RAW typed owner. Scope regions should retain their real parent-region relation so binary search plus ancestor walking can restore a sibling scope without rescanning all closed siblings. This is private physical geometry, not a Source map or a retained XML slot index. Count actual query visits and depth. URI interning must expose its real comparisons/visited bytes if using the current explicit scan, or truthfully record lookup calls and key bytes if a standard map is selected. Do not claim hidden standard-library probes were observed or assert an unearned linear bound.
+
+Every real operation records its own visits and demand. Record admission attributes and tokens, URI interning comparisons, link and region capacity, scope-query visits/depth, Arc clones, clipped/transformed region vectors, namespace-record encoding, metadata model clones, alias probes, header/map planning, copied ranges and string bytes, and simultaneously live old/new buffers. Separate requested plan bytes, actual copied bytes and actual Vec/String capacities. No cap or allowance is derived from the observation values.
+
+Plans use checked lengths and concrete element sizes before Vec reservation or allocation. Use the old owner's reserve/debit path when bounded, and ordinary checked Vec reservation when unbounded. Account actual capacity and overlap afterward as well. Do not label a requested length as measured capacity. A failed attempt keeps its real planning and allocation observations. No quota reset, alternate Source allowance or forced enabled FieldXmlEmission is introduced.
+
+Coalesce RAW regions when the resolved scope and completeness do not change. A plain nested element need not allocate a duplicate region. Continue using the actual already executing admission events and namespace undo. Unknown transforms remain explicitly partial/unavailable. There is no second XML scan or MC grammar clone. Linear interning and lookup probes, if retained, must be counted and bounded on the routes that already have bounds, not called free O(1).
+
+Resource-only tuple-returning admission consumers that discard RAW data must not construct and then discard an unowned RAW plan. Introduce an explicit private delivery operand for policy-only versus retained RAW input in the existing admission core. Both have actual named consumers. It is not a Source mode or feature flag. Policy-only runs all old qualification and resource checks and skips only the new unused MC producer. Every actual complete-input reader that needs RAW context must use retained delivery and retain its receipt through the reader result. In particular audit checked full-fragment factories before assigning them policy-only. Consumed/default paths with genuinely unavailable physical root context keep that explicit legacy boundary. A required C3 route cannot use policy-only or None and claim success.
+
+### Header and map closure
+
+Replace raw_with_retained_context's allocate-as-it-goes behavior by a concrete local size/segment plan at the actual reached RAW consumer. The plan borrows copied source spans and represents only added or replaced opening pieces as generated. It computes exact escaped attribute/name/token growth and checked output/map capacities before materialization. Caller-supplied map None remains None. A supplied numeric map retains copied prefix/payload/suffix relations through those exact segments, with no Original credit for generated bytes.
+
+The compatible path returns the old raw bytes/map without a new whole-record clone. Absent context takes the old namespace-only path with no new MC reader or copy. Known emitted URI grants and compatible namespaces permit the exact fast path. Otherwise only the real RAW opening changes. Keep typed math/revision/hyperlink precedence and the old shadow check first.
+
+Preserve an existing Ignorable attribute's lexical value bytes and token order. Append only the new required aliases, rather than normalizing existing entity spellings or whitespace with join. URI identity remains decoded once. A conflicting or foreign mc prefix receives a fresh noncapturing alias. Own blank/rebinding cannot erase an ancestor's already resolved URI. Actual emitted starts, not namespace guarantee bits, establish destination grants.
+
+Validate the exact reserved position and unchanged root-record vocabulary, version, status and counted attribute roster. A same-position different tag is not a context record. Absent status cannot invent known grants. Keep owning malformed-metadata errors, with no promotion of ordinary same-tag input payload to internal metadata.
+
+Decode a paragraph's reserved record once per actual writer invocation and carry the borrowed result in ParagraphBoundary. Do not reparse and recopy it for every run boundary. Count the actual plan and model-record bytes even when no Field exists. A retained revision stores facts only. Its later semantic view obtains a new active receipt from that actual caller and forwards the old fact even if the weak Field registry has expired.
+
+Active handoffs record their real Arc clones in RawMcWork. Model-only P/R metadata Vec cloning and CT_Revision fact Arc cloning keep their old unbounded clone policy. Count them through a private extension of the existing debug clone-observation state and real clone callees, without changing the public eight-row return API or any Source budget. No new production global state or MC authority comes from observations.
+
+### Q1562 exact exclusion
+
+The proposed single hunk excludes only an actual new reserved RAW context record from CT_R's old raw_bytes allowance. It preserves all prior payload and prior root-attribute accounting. A missing position entry and an ordinary-position element with the same lexical tag remain counted. It neither subtracts unrelated metadata nor creates a new allowance from the new record's length, URI list or budget observations.
+
+
+Q1566 corrects only this allowance discriminator. Require both the new reserved position and the exact unqualified rdocxRootAttributes name followed by an XML name delimiter. The private inline byte check accepts space, tab, carriage return, line feed, slash or closing angle bracket after that complete name. It does not scan XML, decode attributes or replace the owning metadata validation. A reserved-position rdocxRootAttributesOther, prefixed name, truncated name or suffix lookalike remains counted. The existing public is_root_attribute_record function and every existing caller remain unchanged. Earlier root records at their prior positions remain counted. Malformed actual metadata still reaches its existing owning validation and error order.
+
+The full candidate and inverse are supplied for this hunk only. It is not applied. All real new metadata and header work is separately accounted through the selected receipt and existing reservations above.
+
+### Implementation boundary and deciding evidence
+
+All changes stay in the eight existing lower files and existing Native/Python carriers. New private work/capture data has actual standalone admission, scoped parsing and unbounded model-view consumers. No trait, public API, new Source kind, module, registry, input authority, numeric quota or allowance increase is selected. The current compiler-fix2 source is immutable until this material proposal is adopted after different assessment.
+
+The next source checkpoint must include all receipt/initializer/Result/owner consumers and the focused controls listed separately. It still requires affected CHECK, then real lower/Native/Python qualification, meaningful omissions, the F387 union and final riders. Actual CHECK2 is typing only. Public C3 all four shapes and three Native modes, comment991 remaining foreign and undefined, original30 cards and Source4 assertions remain unchanged.
+
+#### Deciding resource controls
+
+All controls remain prospective until actual execution.
+
+| Group | Independent fixed setup and decision |
+|---|---|
+| R1 ordinary no Field | Parse a qualified full paragraph with inherited foreign RAW leaf and resolved MC. Actual registry/map absence must coexist with nonzero receipt visits, copied bytes and capacity. Require the exact foreign URI/value and no typed comment991. |
+| R2 genuine current Source | Use the actual scoped source producer and reader, preserving source identity and the existing owner ceiling. Require a live bounded receipt and unchanged Field input/allowance observations, not a Source fabricated from Bytes. |
+| R3 cached owner | Repeat the actual cached read/child capture. Constructor reuse must retain owner and cumulative new spending. No newly initialized ceiling, equality-based lookup or budget reset may pass. |
+| R4 two constructors-only routes | Reach document_block and actual scoped replacement after their real prepare checks. Require the same existing capture/insertion owner, exact old map and old error. |
+| R5 RAW-only capture | Use for_captured_input with the coupled RAW operand and no Field. True/false table and drawing modes must retain RAW context without a map or registry. |
+| R6 transforms | Same-reader capture, checked slice, generated shell and namespace-opening transform retain exact scope. A genuine mismatched reader/captured input produces unavailable proof, not a successful grant or a swallowed bounded failure. |
+| R7 defaults and BOM | Actual admitted BOM and default-namespace partners retain offset/scope. Consumed-root unavailable context remains explicitly unqualified and keeps its old result. Establish the ordinary admission premise first. |
+| R8 scope laws | Inherited grant plus own blank, extra token, rebound prefix and sibling restore preserve the fixed URI set. No namespace-only operand claims an inherited MC directive. |
+| R9 alias/lexical laws | Foreign occupied mc, alternative MC prefix, escaped URI and escaped own Ignorable tokens keep exact payload and lexical old value. Only the independently required alias addition may differ. |
+| R10 compatible fast path | Actual emitted parent contains the fixed grants and bindings. Require exact raw bytes/map and no new whole-record allocation. A missing/different emitted context changes only the affected opening and its generated map segments. |
+| R11 policy-only role | A real resource-only admission consumer skips the unused MC producer while retaining all old qualification work. No retained C3 reader may use this role. Report old and new work separately, not zero total Bytes work. |
+| R12 bounded failure | Use an actual existing owner and a fixed cost that exceeds its remaining capacity. Require owning resource failure and nonzero failed-attempt work. Optional proof None cannot become success. An old reached malformed/map/refusal competitor still keeps its exact old cause. |
+| R13 unbounded partner | The same ordinary Vec/model-view role has no old hard budget. Require real nonzero work and exact reserved capacities, with no fake zero Field failure and no invented quota. |
+| R14 Q1562 accounting | Prior root records, payload, missing-position legacy bytes and ordinary-position same-tag payload retain their old contribution. Only the exact new reserved metadata record is excluded. Fixed partners cover that exact tag, reserved-position rdocxRootAttributesOther, ordinary-position exact tag, missing-position exact tag and prior-position root metadata. All partners except the actual new record keep their full old byte contribution. Adding the new record cannot increase the old allowance. |
+| R15 output demand/map | Real new MC header bytes are reserved before allocation through an existing bounded output owner where enabled. Generated segments receive no Source credit. Exact retained suffix/payload relations and old prefix demand remain. |
+| R16 record model behavior | New records are hidden from root replay and complete-frame discovery, survive clone/filter/shift, and never become a raw child ordinal or dependency. Malformed reserved records retain an owning metadata error. |
+| R17 model clone work | Actual P/R metadata Vec clones and revision fact Arc clones produce nonzero private clone observations. Existing public clone rows, no-metadata old observations and Source allowances remain unchanged. |
+| R18 old branches | Typed math/revision/hyperlink precedence, property policy, no-RAW/empty cases, old namespace/attribute/resource errors and intentional modified-save shadow refusals remain. Other MC and unresolved contexts stay the explicit legacy domain. |
+| R19 public C3 | Every original shape0/1/2/3 through NativeInsert, NativeAppend and NativeAppendBreak retains foreign expanded URI/value991, exact Word companion markers, no invented owner991, exact raw QName/payload, source/host held state, save/reopen and a subsequent operation. |
+| R20 General and installed parity | General full111 and same-input Python use the exact fixed input and effective URI assertions. Preserve modern Native/General refusals. These remain actual runtime and installed gates, not inherited from CHECK2. |
+
+Meaningful omissions remain separate. Remove namespace transport only and require public C3's namespace assertion to decide after healthy setup. Remove only resolved MC handoff/materialization and require its URI assertion while ordinary success/foreign namespace still holds. Bypass the actual current-reader capture proof and require its genuine mismatched-input negative. A compile error, setup failure or arbitrary Err is not a kill. Restore exact reviewed source and affected healthy controls after each actual mutation.

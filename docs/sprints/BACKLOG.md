@@ -8587,3 +8587,13 @@ Independent Python/CLI candidate review finds two CLI material defects. Q1563 ad
 ## Q-S961-INT-1565, F-X387 fixed control-payload oracle order
 
 Actual first Source5 FIXED run passes setup and the formerly failing full-span assertion, then fails the later four-piece expected vector. The actual root, sdtPr, absent sdtEndPr, sdtContent order agrees with the sole plan line891 and the existing lower producer at properties.rs1585 to1587. The new test mistakenly places content before end properties. Adopt swapping only those expected slots to their independently fixed source contract, preserving every value, namespace, presence, full-span/strict check and shipping byte. Preserve all actual diagnostics and the unvisited original tail. No runtime-learned payload or weaker qualifier is permitted. This remains a partial attempt, not full GREEN.
+
+
+## Q-S961-INT-1566, F-X374 new-metadata budget exclusion needs exact tag identity
+
+Independent resource contract review reports one defect: the Q1562 hunk uses is_root_attribute_record, whose existing implementation checks only the rdocxRootAttributes prefix. At the new reserved position a lookalike tag would also be excluded from the old allowance. Adopt an exact private tag/position discriminator for this new record, preserving the old public predicate vocabulary and all ordinary payload accounting. Include fixed exact-tag, lookalike, wrong-position and prior-metadata controls. Keep this a proposal correction until a different clean assessment. No source or runtime result changes.
+
+
+## Q-S961-INT-1567 and Q-S961-INT-1568, F-X387 capture metadata truth
+
+Independent Source6/capture pass1 finds zero source correction defects and two capture metadata defects. Q1567 replaces the false successful receipt claim that all Source4 tests remain unchanged with the exact Source6 expected-slot correction and unchanged shipping scope. Q1568 removes the unused grant template that still pins an old helper and OLD body scope. Adopt these minimal capture-only corrections, preserve all immutable earlier packets and require a different affected assessment before a fresh separate Root execution grant. All source, compiler, artifact, catalogue and successful body predicates remain unchanged. No GREEN or execution follows from this metadata correction.
