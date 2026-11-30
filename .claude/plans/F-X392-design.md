@@ -8,9 +8,9 @@
 
 ## Problem
 
-Q-S961-INT-144 registers MOVED-REFERENCE separately from F287. The current public Native swap genuinely returns Ok and emits exact signed2/3 pending4fb2caff, but pristine Word16.115.2 build26112215 refuses ordinary admission. Independent Native and Word assessments qualify those bounded records, repair was declined and no saved Word result exists. This is not a universal exact-identity impossibility theorem. Genuine Word's different pending owner scheme does not authorize Native normalization.
+Q-S961-INT-144 registers MOVED-REFERENCE separately from F287. The preserved predecessor public Native swap genuinely returned Ok and emitted exact signed2/3 pending4fb2caff, but pristine Word16.115.2 build26112215 refused ordinary admission. Independent Native and Word assessments qualify those bounded records, repair was declined and no saved Word result exists. This is not a universal exact-identity impossibility theorem. Genuine Word's different pending owner scheme does not authorize Native normalization.
 
-Root selects a bounded late atomic compatibility refusal for actual newly authored qualified move ancestry carrying a normal signed owner common to both prepared inputs. Mandatory new-after and supported repeated non-move references remain successful. The exact private same-tree mechanism, error/options/work/consumer contract and finite tests below are proposed implementation requirements, not current APIs or source permission. Different full contract assessment is clean. The mechanism is approved for the normal claim lifecycle, with actual implementation and qualification still pending.
+Root selects a bounded late atomic compatibility refusal for actual newly authored qualified move ancestry carrying a normal signed owner common to both prepared inputs. Mandatory new-after and supported repeated non-move references remain successful. The exact private same-tree mechanism and local error/options/work/consumer contract below are implemented and scoped-qualified. Independent complete working pass3 and final scoped evidence assessment report zero findings. Final integrated and native qualification remain pending as listed below.
 
 ## Spec reference
 
@@ -26,7 +26,7 @@ Root selects a bounded late atomic compatibility refusal for actual newly author
 
 ### Selected late atomic compatibility direction
 
-Root selected the narrow refusal after actual current Native/Word discrimination. Exact signatures,37 old caller migrations, same-tree ancestry/current-normal-owner predicate, work/lifetimes and finite tests are frozen below. They are approved implementation requirements, not current methods or execution permission. Different full contract assessment is complete at zero findings, while implementation qualification remains pending. Current source coordinates bind comparison.rsaf4e8e3f/revision.rs590b5635, historical appendices keep their own epochs.
+Root selected the narrow refusal after actual current Native/Word discrimination. Exact signatures,37 old caller migrations, same-tree ancestry/current-normal-owner predicate, work/lifetimes and finite tests are frozen below. They are implemented private methods and caller policies. Different full contract and implementation assessments are clean. Original design coordinates comparison.rsaf4e8e3f/revision.rs590b5635 remain historical. The actual Source4 checkpoint below binds the implemented source and local evidence.
 
 ### Selected mechanism decision table
 
@@ -83,9 +83,9 @@ Numbers are identities and actual element counts, not converted units. No roundi
 
 ## Dependency readiness
 
-The registered formal dependency is **F-X406**. Root accepted its local provider prefix at7f1b02d3 after source integration5551f541 and the reconciled status policy run passed256 tests with2 skipped. This supplies the genuine donor-consumer prerequisite for separately reviewed F392 diagnostic preparation only. F287 remains a shared contract and native-evidence constraint, not a formal dependency or an implicitly completed provider. F392 is approved and unclaimed after different full assessment, with every implementation acceptance row and final gate still open. Preserve the integrated F388 and F406 changes on any later claim.
+The registered formal dependency is **F-X406**. Root accepted its local provider prefix at7f1b02d3 after source integration5551f541 and the reconciled status policy run passed256 tests with2 skipped. This supplied the genuine prerequisite for the F392 claim and implementation. F287 remains a shared contract and native-evidence constraint, not a formal dependency or an implicitly completed provider. F392 was claimed in wave47 at Basee605fd10ca30d7b2f9a578a522792dc515aabd73, preserving integrated F388 and F406. Local implementation is scoped-qualified, with named final gates still pending.
 
-Before claim, reconcile the current integrated Base, approved mechanism and resource ownership with active workers. This approval supplies no native evidence, Source lease or compiler lane. Claim still requires current provider ancestry, source and resource ownership checks.
+The recorded claim and Source4 captures authenticate the actual Base, provider ancestry, resource ownership and implementing branch. Design approval itself supplied no native evidence or Source allowance. Actual local observations and their final-acceptance limits remain separate.
 
 ## Acceptance criteria
 
@@ -127,7 +127,7 @@ Use existing carriers and the proposed F392 function names, readable-JSON bindin
 
 ## Test plan
 
-The backlog test gate is **regression**. Actual current Native swap and its ordinary Word refusal have independent assessments. Historical four-case and alternate-anchor cohorts keep their epochs. New mechanism tests, remaining current four-shape consumer/selector/native gates are unperformed.
+The backlog test gate is **regression**. The preserved predecessor Native swap and its ordinary Word refusal have independent assessments. The implemented mechanism has exact local OLD/FIXED, consumer, selector, sensitivity and work/storage evidence below. Historical four-case and alternate-anchor cohorts keep their epochs. Successful-domain Word and the other named final riders remain unperformed.
 
 | Stage | Planned check | Evidence required |
 |---|---|---|
@@ -169,12 +169,12 @@ No baseline is changed by design preparation. The selected refusal changes obser
 
 - [x] Read registration, current callable correspondence, shared custody contract and design/risk/differential workflow.
 - [x] Map all four current shapes and intake N11/N12/N14/N15/N16/N18 without new formal dependency.
-- [ ] Preserve actual current swap Native/Word facts and qualify remaining current four-shape/first-error/unvisited boundaries.
+- [x] Preserve the predecessor Native/Word facts and qualify named local four-shape and first-error boundaries, retaining final Word checks.
 - [x] Obtain different full assessment of the frozen exact Q144 mechanism and public compatibility decision, zero defects, smells and nitpicks at pass2.
-- [ ] Reconcile claim Base, callers, resources and complete private signatures/placement before product edits.
-- [ ] Freeze actual named old/fixed discriminators and obtain legitimate implementation/compiler leases.
-- [ ] Implement approved mechanism, all consumer/selector/source/atomicity controls and meaningful mutants.
-- [ ] Update the HLD impact list, complete scoped checks and independent microscope.
+- [x] Reconcile claim Base, callers, resources and complete private signatures/placement before product edits.
+- [x] Freeze actual named old/fixed discriminators and obtain legitimate implementation/compiler leases.
+- [x] Implement the approved mechanism, named local consumer/selector/source/atomicity controls and meaningful mutants.
+- [x] Update the HLD impact list, complete scoped checks and independent microscope.
 - [ ] Prepare/integrate through the normal workflow, retaining final native/full-sprint debt.
 
 ## Open questions
@@ -326,7 +326,7 @@ Freeze exact OLD/FIXED/mutant source images, genuine compiled selectors, logs, f
 
 ## Design approval and implementation readiness
 
-Root approves the complete mechanism after independent full pass2 b8746b5d1811927407877151d436050beb833ca4e90de22147b0edb11d840a9f reaches zero defects, smells and nitpicks. Standing user rulings adopt the INT recommendation without another choice round. F406 is done in both shared tables and its source integration5551f541 is an actual ancestor. HLD14 records this existing formal prerequisite. F392 remains unclaimed until a source writer slot and current Base are assigned. No implementation, test, native, LOCAL or final gate is inferred from approval.
+Root approves the complete mechanism after independent full pass2 b8746b5d1811927407877151d436050beb833ca4e90de22147b0edb11d840a9f reaches zero defects, smells and nitpicks. Standing user rulings adopt the INT recommendation without another choice round. F406 is done in both shared tables and its source integration5551f541 is an actual ancestor. HLD14 records this existing formal prerequisite. The subsequent wave47 claim and Source4 local checkpoint below supply actual implementation and scoped evidence. No native or final gate is inferred from design approval.
 
 ## Historical evidence appendices
 
@@ -642,3 +642,20 @@ This is a future six-selector batch, not an execution grant or a waiver of LOCAL
 ### Remaining boundaries
 
 Root's Q1576 format-only successor is explicitly bound in SOURCE-BINDINGS: comparison029e6b08 and CLI195ec44a, immutable format2 manifest479117a3. Historical citations above retain their7260 line numbers. Before application authenticate the current full source355/config30 from that Root snapshot and ACK the current governing plan. This direction requests explicit source scope comparison.rs plus the minimal cfg(test) XmlTree-site additions in existing revision.rs, and the already approved formatting-only CLI file as separate Root work. document.rs requires no added instrumentation or row protocol change. No new file/module/public method/Source API/quota/global registry is selected. Exact fields/private visibility and all actual hooks/tests must be source-frozen for a different assessment before compiler/runtime. Independent working closure, scoped strict/static, actual Local acceptance and all original Word/schema/hash49/lifetime/RSS/SemVer/sprint final gates remain pending. END.
+
+
+## Local implementation checkpoint, 2026-11-30
+
+The actual Source4 source checkpoint is `.claude/scratch/F-X392-Q1587-source4-20261130`, manifestd036f40767f3c233a6c278cfc8c575d069dc170970ad217c9527c70d1a58d954. Comparison06e828ee and revision1485a513 implement the selected late atomic refusal and truthful work/storage observations. Pyproject3439eb0d declares the existing gap marker. All other352 source members and configuration30 retain their prior identities. No Source authority, allowance or public counter protocol changes.
+
+Independent complete working pass3 a83baa05 reports zero defects, smells and nitpicks. Final scoped evidence pass1 independently authenticates Native manifest53 ac1accae7fc3bf8689a5f2bdc12d46fde7dcff5d08a49306add7b6f352cc3187 and marker manifest143 91284f1a918151086f41b35c7865a6c383a4bb7a7801b74d9cef64683fd32f81. Format, strict three-package all-targets/all-features lint, fresh exact library build and both affected catalogue/body pairs passed. The work body includes actual first-root, later16KiB error-prefix and inactive controls. The fresh installed retained-wheel environment strictly collected exactly40 cases with no marker warning. That collection performed no test body or new wheel build and does not claim a Source4 Python binary.
+
+The previously qualified exact OLD/Native10 and96-cell, installed40, CLI106, seven compiled omission/restoration and Source2 unchanged local controls retain their own source/artifact epochs. Clean full review confirms their applicability through passive accounting, equivalent Result plumbing and unchanged functional inputs/policies. No older artifact is relabeled as newly built Source4. All original failures remain retained.
+
+The scoped implementation is ready for a sprint-final-acceptance handoff after cheap final metadata and structured validation. Integration records reviewed status and retains this approved plan and named final debt. Delivery completion and ledgers follow actual final acceptance.
+
+### Final acceptance checklist
+
+- [ ] Complete prepare/integration and reconcile any actual semantic interaction against neighboring approved stories.
+- [ ] Qualify successful-domain Word/schema, original45A/14G, RC3 and independent Q28, with actual native provenance and saved/reopened destinations.
+- [ ] Run the integrated source/lifetime/RSS and growth, immutable49/seven samples, compatibility/WASM/package/hosted CI/full sprint verification and review gates, preserving all original plan riders.

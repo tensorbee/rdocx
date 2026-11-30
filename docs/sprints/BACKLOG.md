@@ -8686,3 +8686,18 @@ Independent complete working microscope pass2 reports one remaining Q1578 defect
 ## Q-S961-INT-1588, F-X374 keep metadata out of collapsed hyperlink Source allowance
 
 Actual frozen text.rs21007 to21024 counts every paragraph and run extra_xml byte in retained_paragraph_source_bytes, and21042/21101 feed this into collapsed_hyperlink_source_allowance. New reserved F374 metadata would therefore increase this existing allowance independently of the CT_R source_raw_bytes path already covered by Q1562. Adopt excluding only exact new reserved-position/tag records from this sum under the existing Source-credit invariant. Preserve prior root records, ordinary-position same-tag payload and missing-position bytes. Add fixed equality and R14 carrier partners. No new file, API, quota or runtime claim is selected.
+
+
+## Q-S961-INT-1589, F-X374 keep drawing geometry outside capture-byte enforcement
+
+Independent F374 resource candidate source pass1 finds AFTER/document.rs4834 to4835 and4867 charge event/range tuple geometry through work.capture, which subtracts the existing XML capture allowance at3552. This contradicts the approved separate geometry and byte domains at plan857. Adopt retaining checked reservation and actual geometry measurement while charging only real old capture-domain demand. Add a genuine bounded drawing partner with many small events and independent byte-domain observations. Preserve old error order, no new quota or allowance.
+
+
+## Q-S961-INT-1590, F-X374 retain actual admission capacities across old errors
+
+The same preflight finds actual namespace key, undo and stack allocations unobserved in AFTER/document.rs4266/11496, and URI/link/region capacity observations deferred to success tail12124 after real later errors such as11542. Adopt actual growth-site observations or complete old-error-preserving snapshots on every exit, with truthful collection units and simultaneous live storage. Add a genuine earlier RAW allocation followed by an independently established old error, requiring that exact error and reached capacity observations. Do not treat requested allocation sizes as actual capacity or create new Source credit. All28 candidate controls remain unrun until source preflight is clean and application is separately granted.
+
+
+## Q-S961-INT-1591, preserve review-only output scope
+
+The independent F387 Source2 reviewer disclosed redirecting a repository-rules read to an extra temporary file outside the review-only output scope. No product, candidate or progress file changed. Root authenticated the entire unused file as an exact concatenation of current repository rules and removed that single file during normal cleanup, retaining its identity receipt. Adopt reading rules directly through tool output during reviews and writing only the required review report. The source assessment remains tied to the unchanged reviewed bytes. Its report is preserved immutable while the diagnostic capture consumes its hash. This process finding is resolved without claiming the earlier scope violation did not occur.
