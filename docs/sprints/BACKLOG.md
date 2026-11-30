@@ -9199,3 +9199,13 @@ The first claim-policy invocation ran inside the restricted sandbox. Its actual2
 ## Q-S961-INT-1694, F-X405 forward its Body parent through integrated comment publication
 
 The actual claim Base includes F407 prepare_template_publication and its comment validator, beyond the older approved source snapshot. The validator clones the before document and flushes it before final publication. F405 must forward the same real Body parent through that current call and active writer, preserving the old prepare/reopen and comment refusal order. Extend the sole design with the exact minimal existing comments.rs signature and caller closure, retained ownership and discriminating priority controls before implementation. No independent work root, reseeded budget or suppressed comment error is selected.
+
+
+## Q-S961-INT-1695, F-X381 compare marker values in the new None-policy control
+
+Actual Source11 scoped CHECK fails with E0369 because its new direct equality assertion compares CommentSourceMarker values, which intentionally have no PartialEq implementation. No Source11 test body ran. Retain the None-policy semantic assertion by comparing every actual marker field in the test, including the optional empty-run range, without adding a production trait or weakening the control. Preserve the failed three-child epoch, complete the independent review and obtain a separately reviewed compiler repair before retrying the affected request.
+
+
+## Q-S961-INT-1696, F-X387 close cached-control guard and real metadata correspondence
+
+Actual Source28 reaches only root GuardField0 for the nested claim, with a strict-prefix owner-path mismatch. SourceMetadata::run records Field and control cells only for its directly visited Field, while GuardProjection also creates cached Field keys. A qualified cached guard without its actual metadata record becomes pending before reconciliation. Enabling qualifier sites alone cannot close that structural gap. Specify a genuine cached-control-to-existing-metadata destination and domain correspondence with actual producer custody, cardinality, work and negative controls before implementation. The earliest cached candidate filter remains unobserved. Do not waive exact ownership, rebase a claim to an ancestor or manufacture Source or metadata authority.
