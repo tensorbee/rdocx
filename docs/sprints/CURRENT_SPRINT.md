@@ -9916,3 +9916,20 @@ Successor4 capture stops before any child or probe because its source guard assu
 ## Q-S961-INT-1656, F-X381 retain the real duplicate-relationship writer refusal
 
 Corrected execution5 completes five standalone bodies, including all10BOM/container cases and both genuine Source/Bytes two-copy controls. The remaining root body prints missing-complete, then stops in package writing at document.rs64377 with InvalidRelationship. Source tracing identifies the next package's duplicated rRoot edge and the mandatory Relationships::validate_ids failure before ZIP emission. Preserve that exact package and assert its actual writer-first refusal and unchanged raw package state, rather than claim a later importer ambiguity message or bypass validation. Other importer ambiguity and atomicity controls remain required. The original51 aggregate is still unvisited.
+
+
+## Q-S961-INT-1657, F-X387 identify the reached control ownership refusal
+
+The counter/caller-fixed actual14-child batch passes the new nested-boundary, original opaque and exact6to8 work controls. Mixed now reaches source control ownership does not match its model at comparison.rs41266, after the prior run-count failure is repaired. The identical message has several branches and another owner, so preserve the error and distinguish actual sites before a causal repair. The separate opaque-only case now proves normalized fields differ while content, property markers, hosts and content metadata agree. No ownership, equality or acceptance check may be relaxed to obtain a pass.
+
+## Q-S961-INT-1658, F-X374 reconcile A7 reuse with the approved final map
+
+Source tracing identifies the Header/Footer A7 expected reuse row as predating the completed final-map forced-fresh branch at field.rs8332to8367. A nonidentity Target bookmark remap must preserve the old users and place the new references in fresh copied owners. Adopt a bounded source-derived expectation and real reference/state assertions for that one row, using the actual allocator rules and frozen fixture rather than copying observed output. Preserve all other vector rows, original inputs and the49 hash baselines. This does not classify the separate A12 or section capture failures as resolved.
+
+## Q-S961-INT-1659, F-X374 preserve occurrence-specific drawing transport receipts
+
+Source review identifies a concrete receipt preservation risk: allocate_copied_story at field.rs11065to11112 first applies occurrence-specific unique drawing edits and returns their receipt. Later final owner rebuild at8338to8353 uses original owner storage and final_fragment_owner_edits at10163, whose old-value identity map can lose that occurrence distinction before set_part at8487. The deliberately duplicated A12 source at integration_test.rs33853 is consistent with the risk, but actual reached allocation/rebuild preconditions still need proof. Preserve the genuine receipt and source-coordinate composition once established, never replace the whole expected vector from output or rerun allocation to guess correspondence.
+
+## Q-S961-INT-1660, F-X407 reconcile existing F378 template success consumers
+
+Implementation census finds f378_public_template_row at worker document.rs64380to64447 and f378_scoped_row at64277 retaining successful-publication expectations for the same destructive retained-root geometry now owned by F407. Adopt the existing prove-or-refuse contract for these exact affected T/S inputs: when root0 loses its last anchor with retained definitions and Header reply ancestry, require atomic final refusal. Preserve actual import/map/Source/first-copy prefix observations and all unrelated General/rich controls. No padding, GC, reanchoring or fictitious successful candidate may satisfy the old rows. Historical completed F378 provider evidence and delivery records remain bound to their original source. F407 owns the new consumer reconciliation and its actual composed acceptance.

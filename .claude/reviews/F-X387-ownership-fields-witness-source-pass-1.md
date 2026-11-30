@@ -1,0 +1,19 @@
+# F-X387 ownership and field witness source pass 1
+
+Independent bounded source assessment. Defects: 0. Smells: 0. Nitpicks: 0.
+
+I authored earlier F387 implementation and diagnostics, but did not author these new test-only witnesses or the immediately preceding caller repair. This review assesses only the changed witness material and preservation against its exact predecessor. It does not independently recertify my earlier implementation or historical evidence.
+
+Authenticated all14 payloads of manifest `d9610f7da944202ba1cfd8dc7b23a1fb1da3c1659d33111ed263d384864e88e5`, handover `c6f7426d3a487b311974f41e888b2e84ddc5ef96c5343a7f07291b90c117754e`, current comparison `679a879d5525355dd4f6494ff237d9ff8b75ecfcaa1c84f9e3c2b5e0a73c2c70` and progress `6ca742e1b79c623abc25d6ea2a1cdd2a7e9a56c714a988807efc4725eb86a518`. Worker remains work/f-x387-codex at bef4ff6611bfc0061a78ea66673a30f44b55496e. All7109 inputs, source355 and configuration30 match their actual packet schemas and current files.
+
+Eight unique cfg(test) tags cover the seven existing paragraph-control ownership returns and the separate remaining-physical-owner return. They execute immediately before the same old errors without changing predicates, source selection, ordering, windows, sweeps or mutation. The first seven expose only numeric role, the eighth existing model/physical/consumed counts. No XML, pointer, identity lookup, getter, reparse or Source operation is added. See worker `crates/rdocx/src/comparison.rs:19023`, `:19040`, `:19058`, `:19068`, `:19077`, `:19119`, `:19127` and `:21862`.
+
+These tags locate a return branch, not every constituent predicate. In particular site1 covers ambiguous_paragraphs OR unproved_result_owners and does not expose which membership was true. Sites2/3/4/5/6 likewise contain compound conditions. A future site1 receipt cannot justify either individual flag as the cause without additional actual facts. Site8 counts identify its final cardinality return, not the upstream reason physical ownership differs. This is an interpretation limit, not a claim that the source has already established a cause. See `crates/rdocx/src/comparison.rs:19021` and `:21861`.
+
+The normalized-body witness prints field vector lengths, then only the first unequal paired GuardField. Its ten equality bits mirror the unchanged equality operands: instruction, complex, cached, dirty, locked, legacy, instruction_fields, result_fields, graphs and display-or-segments fallback. Display presence and lengths do not substitute for that fallback. Existing equality remains byte-exact, including scalar display comparison. The new comparisons operate on already materialized values, no parser/getter or source-work path is invoked. See `crates/rdocx/src/comparison.rs:9878`, `:9889`, `:9894`, `:13997` and `:14015`.
+
+If vectors differ only by length after an equal common prefix, counts will print and there will be no paired-component row. A false nested-field or display bit does not identify its deeper node, XML property or provenance cause. No false equality bit alone grants repair authority or weakens the acceptance check. The witness preserves those distinctions and leaves actual interpretation to the forthcoming source-bound diagnostic.
+
+Applied INVERSE.diff in memory and recovered exact comparison predecessor bbe1a52de616ec2c37ace011ff3e21181b0e9475d781b89642a46f50127fe9da. The complete existing test module, fixtures and GuardField equality/display comparator are unchanged. Shipping error strings and logic are retained. No counter, quota, Source permission, initializer or public API changes occur. See `.claude/scratch/F-X387-ownership-fields-witness-source1-20261130/OWNED.diff:1` and `INVERSE.diff:1`.
+
+No Cargo or runtime was run. New tags and field rows are uncompiled and unrun, with no new RED/GREEN or cause claim. Historical150-member evidence retains its old source identity and applicability only. Review END, no source or progress changes.
