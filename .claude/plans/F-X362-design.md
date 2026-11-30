@@ -6,7 +6,7 @@
 **Depends on**: F-X331, F-X363, F-X393, F-X405
 **Test gate**: regression
 
-This canonical plan remains draft. The current read-context amendment below governs new public API proposals and supersedes historical Native-only/no-lower-API claims. All earlier composed evidence remains historical at its named source, not current shipping qualification.
+This canonical plan remains draft. The final current canonical contract closure and Q-S961-INT-1673 reconciliation govern the complete proposed implementation, API, provider, Result, work, test and HLD contract. Earlier narrower scope/signatures, private-source authorization and approval/readiness stops are historical where explicitly superseded there. All recorded source, failure, runtime and review evidence retains its original epoch. Approval requires a different whole-contract review. Claim separately requires actual integrated LOCAL predecessors.
 
 This is the sole private candidate for INT adoption, not a canonical approved plan. The designer owns only the prospective Native delta in the existing F353 composition tree. Frozen F353 lower/core/event/Field source is unapproved and unchanged. The shipping provider must be independently demonstrated against actual current canonical lower source. The earlier six-control stage is superseded by seven focused authority/resource controls,78affected template regressions and the unchanged49entry hash harness on the exact final composed source. The seven include one design-only assertion of the inherited BOM refusal. That assertion is evidence of a separately routed defect and must be replaced by the F363 positive control before shipping. The six actual carrier/resource controls remain required. Canonical-lower LOCAL qualification, dependency reconciliation and independent review remain due.
 
@@ -1946,3 +1946,268 @@ Current replacement, deletion, redundant presence, malformed records and equal b
 ## Adopted current Body provider readiness, 2026-11-29
 
 Root adopts the separately registered F405 current Body provider after independent bounded component reviewff1df5c4. Keep F331/F363/F393 and require actual completed/integrated F405 for the current Body operand formerly referred to as the F352 shared foundation. This changes sequencing ownership, not the selected Body/currentness/clone/accounting contract. No absent field or private candidate becomes callable. Full F405 design and genuine LOCAL must qualify before migration. F362 still owes its own terminal/Source/work/caller and all final gates. Whole F352 keeps F339 and every original LOCAL. This plan remains draft.
+
+
+## Current canonical contract closure, 2026-11-30
+
+This is the governing prospective F-X362 contract for whole-design assessment. It consolidates the selected inventory carrier, current read identity, one-read/one-move preparation continuity and Q442/Q443 discovery-only terminal. It preserves A1-A12, B1-B4, all18 original criteria and the hard physical202/SAMEreaderArc/factory0/Ok0 requirement. It creates no implementation or qualification evidence and leaves the status draft. Earlier scratch-only source authorizations are not current source leases. Earlier clauses requiring prototype execution or actual prerequisite LOCAL before DESIGN approval are superseded by the workflow's contract ordering. Design can be approved after a different clean whole-contract assessment against approved predecessor contracts. CLAIM still requires actual completed/integrated formal predecessors and a genuine current-Base LOCAL contract.
+
+### Current source and approved contract boundary
+
+| Input | Current identity or disposition |
+|---|---|
+| `crates/rdocx/src/document.rs` | `a166573a7d84cc941e104134be06debcff119e40824405c992c676090c5fe9c3` |
+| `crates/rdocx/src/template.rs` | `834296765de6d9c008f99ba7d63db421a23c8de39bb35224d1e88f3a2e996ca6` |
+| `crates/rdocx/src/field.rs` | `9a7d8f62a7f60b2b9bd05ee80172ddf8ab22faf6fccf3fea8b2d5ff63e73f397` |
+| `crates/rdocx-oxml/src/document.rs` | `05b310c80bf75078136dcf463375ef958cba03d878821a8ab7e44a5470e4440c` |
+| `crates/rdocx-oxml/src/text.rs` | `558c79bbf65cfecd54078bdc00c4ded850126a9eece325d6ce47264c28c3fb51` |
+| `.claude/plans/F-X393-design.md` | `c663787d59dd2a1575cd6b2ccd44e245d5f1b4b07e48ff43ae564155e3dffabc` |
+| `.claude/plans/F-X405-design.md` | `273166982bd7fa951cf84294b2ed81a013090069c2b2d7966138abf12e5b5c0b` |
+
+F-X331 and F-X363 are completed providers. F-X393 and F-X405 have approved sole design contracts. The former is in-progress and the latter pending in the current delivery rows. Their absence from current integrated source prevents claim and provider qualification, not completion of this design. Formal dependencies remain F331/F363/F393/F405. F353 consumes actual eventual F362 and is not an inverse dependency or a prerequisite for base F362 LOCAL. Its new metadata/outcome policies are composed only when that real provider is introduced later.
+
+Current Native document.rs20780/20796 still separately compose/finish inventory bytes and compose retained Source. Program construction at20904/20905,20937/20938,21057,21067/21068 and21082 still stores actual raw vectors. Current template.rs40-49 and61-74 keep the original Program/raw/Source and Item/raw members. The four lower APIs/two opaque types and terminal factors below are proposed additions, not current callables. CT_Body at lower document.rs14532 still has no root_attributes. The similarly named root_start at15828 is not the prospective contextual Body API. No private source image or historical clean factor pass supplies those current missing implementations.
+
+### One coherent scope and consumer disposition
+
+Prospective F362 source scope is existing Native document.rs/template.rs/field.rs and lower document.rs/text.rs. Existing placeholder.rs supplies the one unchanged substantive mapped discovery core and may receive genuine tests in its current module. The source roster at actual claim must include integrated F393/F405. No new crate, module, source file, trait, feature or type generic is selected. Tests use the existing unit modules and integration entrypoints.
+
+| Current substantive consumer | Selected change and retained behavior |
+|---|---|
+| Native document.rs copy_template_source_range/retain_template_source_range and prepare_template_source_programs_in | Replace duplicated inventory representation with actual qualified parent Arc/range or genuine Unscoped owned bytes. Carry actual parent Arc into every root/recursive constructor. Do not remove a required selected Source producer |
+| Native template.rs TemplateProgram/TemplateProgramItem constructors and clone consumers | Replace actual inventory raw/source duplication with the concrete TemplateInventoryBytes. Clone only the actual Arc/range for Scoped and the actual Vec for Unscoped. Do not keep an empty Vec pretending to be data |
+| parse_program, validate_program_numbering, flattened_execution_items, fragment_root_start_tag_end and exclusions | Borrow bytes synchronously from that actual carrier, retain original owner/ContentLocation and exact relative bounds, and keep parser-required selected Source/namespace closure paid |
+| replay_program_blocks, restore_paired_copy_root, replay_program, prepare_chart_edits and render_grammar | Consume borrowed inventory for comparisons/slicing and retain genuine output producers. F393's approved TemplateReplay carrier owns replay bytes independently. No second raw replay buffer or removed selected output publication is introduced |
+| template_require_cell_source, template_publish_program_source, template_import_repeated_blocks, template_require_cell_paragraph and template_publish_program | Translate view-relative requests into checked parent-absolute intervals and invoke actual charged producers. Keep empty-cell/final-section framing, importer identity, source roles, callback order and atomic package commit |
+| TemplateMainSources::read_document and scoped Field fragment package loader/opening_pair | Where the actual read is required, retain the joint reader's actual returned model, Source and installation identity. Legacy/hinted/reused-model paths receive no fabricated identity. This necessary pair alone does not authorize terminal reuse |
+| Current main inventory and template_note_identities | Reuse physical input only under complete actual model/package/operation/current-installation and role/work checks. Retain actual note take/read/put on success and its genuine partial effects on failure. Ordinary unsupported paths execute their original paid producer once |
+| prepare_current_field_models and every actual preparation gateway | One genuine from-read preparation on the one moved returned model, consume preservation synchronously and retain continuity only with that visited owner's actual no-slot-install. Never transplant a late effect token or infer preservation from bool/PartialEq |
+| prepare_unowned_textbox_edits and template_raw_sources_scoped | Only the actual qualified main-only raw-part set can use the new discovery terminal at its selected late frontier. Some(empty), None and Err have the exact separate dispositions below. Related/multi-part raw production retains the old path and original ordering |
+| Public Native/Python render, save/reopen, held-state and hash consumers | No new public Native/binding method. Intentional no-output Result/framing changes are disclosed. All real final publishers, callbacks, older errors, opaque XML and atomic commit boundaries remain |
+
+The current-Base source census must enumerate every changed Program/Item/raw/source access and actual typed initializer, including existing tests and cfg branches. Historical40-location/69-diagnostic discovery is comparison evidence only. The finite consumer names above and source-backed constructors are the approved implementation work list, not permission to omit a new caller. A newly incompatible actual caller is a normal registered finding, not an implicit API expansion.
+
+### Exact inventory carrier and coordinate contract
+
+```rust
+enum TemplateInventoryBytes {
+    Scoped {
+        parent: std::sync::Arc<rdocx_oxml::document::ScopedWordSource>,
+        range: std::ops::Range<usize>,
+    },
+    Unscoped(Vec<u8>),
+}
+impl TemplateInventoryBytes {
+    fn bytes(&self) -> Result<&[u8]>;
+    fn scoped_piece(
+        &self, relative: std::ops::Range<usize>,
+    ) -> Result<Option<(
+        &rdocx_oxml::document::ScopedWordSource,
+        std::ops::Range<usize>,
+    )>>;
+    fn select(
+        &self,
+        operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+        relative: std::ops::Range<usize>,
+    ) -> Result<Option<rdocx_oxml::document::ScopedWordSource>>;
+}
+```
+
+The existing private template_inventory_range constructor retains its selected StorySource/range/scoped-operation-plus-actual-parent-Arc operands. The enclosing program builder must receive the actual Arc, not fabricate one from an equal Source or raw bytes. Require exact source-storage identity, requested interval bounds and actual operation/sticky validation using the already selected genuine empty composition. Empty validation does not grant input or copy entitlement. All actual parent offsets remain physical byte positions, including BOM, raw nested owners and final SectPr. For relative selection r, require r.start<=r.end<=stored_range.len and checked parent start additions within the actual parent. Invalid/reversed/overflowed/foreign selection keeps its real ordinary error. Empty valid selection is allowed. A carrier's retained full parent gives no authority to unrelated parent intervals.
+
+bytes only borrows the already held range. scoped_piece returns genuine Source plus parent-absolute range without allocating or admitting it. select invokes the actual old composition/selection on that range once and retains its charges and error. Unscoped owns real copied bytes and returns None for scoped selection, preserving its genuine existing unscoped producer. A view, Arc clone, equality, name, map length or successful parser never mints Original/current/Field authority. Current_main_model_matches_package reuses the complete existing flush comparison and preflight, not an abbreviated body equality or opening-token cache. A same-valued replacement package Arc or different operation still cannot qualify the old paired Source.
+
+### Complete public API and ownership contract
+
+The exact selected F362 additive public surface is FOUR operation methods and TWO opaque types, exported only by the existing rdocx_oxml::document module. Existing ordinary APIs keep their signatures. F405's own Body field and APIs are counted in that separate provider, not as new F362 methods. No crate-root re-export, Python/WASM/CLI API, stable layout/ABI, Default/Eq/getter/attachable constructor or caller-minted token is introduced.
+
+```rust
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct ScopedDocumentReadIdentity { /* private operation Weak and installation Arc */ }
+
+#[doc(hidden)]
+pub struct ScopedFieldReadPreservation { /* private, synchronous, no Clone */ }
+
+impl ScopedWordOperation<'_> {
+    pub fn source_document_with_read_identity(
+        &mut self, source: &ScopedWordSource,
+    ) -> Result<(CT_Document, ScopedDocumentReadIdentity)>;
+    pub fn document_read_identity_is_current(
+        &self, source: &ScopedWordSource,
+        identity: &ScopedDocumentReadIdentity,
+    ) -> Result<bool>;
+    pub fn prepare_template_field_from_read_with_preservation(
+        &mut self, current: &crate::text::Field,
+        source: &ScopedWordSource, read: &ScopedDocumentReadIdentity,
+        normalize: bool,
+    ) -> Result<(crate::text::Field, Option<ScopedFieldReadPreservation>)>;
+    pub fn discover_original_template_textboxes_from_read(
+        &mut self, document: &CT_Document,
+        source: &ScopedWordSource, read: &ScopedDocumentReadIdentity,
+        excluded: &[std::ops::Range<usize>],
+    ) -> Result<Option<Vec<String>>>;
+}
+```
+
+The joint reader shares the substantive ordinary reader, runs all old Source/map/admission/parser/returned-fact stages in order and mints its identity only with that actual successful document installation. Legacy readers allocate no unused identity. Preserve the actual local-read-first then Source-facts lock acquisition, guard lifetime, assignment and poison/drop priority from the resolved D1 contract. Successful document replacement gets a fresh identity and successful paragraph/notes/comments replacement retires it. Failed reads preserve only facts/installations that actually survive that old algorithm, not imaginary rollback of registry, work or parser effects. The checker preserves Source membership before identity checks and operation mismatch before acquiring its facts lock. True means installation currency only at that observation.
+
+The preparer runs its old preflight, read/source/origin registration, real lease, clone and normalization once BEFORE deciding Some. Some means that real normalization did not write/replace the selected current Field state. It is not equality to the historical read or a certificate that there were no earlier public edits. normalize=false, unsupported/currently changed storage, stale installation or actual rewrite supplies no preservation effect, with the actual old successful Field or old error still retained. Consume Some at the actual Native owner alongside its original no-slot-install decision, then drop it before leaving that visit. No list, retained token, getter or later lookup exists.
+
+### Native one-read custody and error placement
+
+Preserve initial model resource preflight, operation construction, complete first template_programs_scoped and actual callback-location work in their original order. Only after their success perform one actual joint document read from that retained first-flush Source. A reached new lower-root error now precedes later unvisited preparation/bundle/raw-producer errors, as selected Q437. Do not pretend universal old-Native-error priority. Within each reached old lower producer preserve its actual guard/parser/map/fact/registration/error order and partial effects. No callback is moved or repeated to acquire this pair.
+
+Move the actual returned CT_Document ONCE into the candidate DocumentModel and retain the exact model/Source/identity/current package/frame association. Do not keep a second strong or Weak model merely to preserve a pointer. Unknown DerefMut, real COW/dissociation, field push/install, owner replacement, actual model/main-part/Source/root/Body/frame replacement or current-installation loss retires continuity. Explicit private preparation gateways can preserve only their actual selected no-main-write branch. Numbering restoration preserves only its original real no-assignment predicate. Actual nonempty sorting/remapping/writing invalidates. Keep all old debug aliases/oracles and COW behavior, even when they force a decline. A lost association never revives from equal bytes, package name, changed=false or terminal success.
+
+The second WHOLE inventory still executes at its original position. Check actual owned model custody, same package/main Source and root/Body/frame association after that complete call and again at the late raw-selection frontier. Call the actual identity checker on that Source/identity, preserving errors and false declines. No previous checker result spans a later mutation. Field/source-container class and Native history are independent proofs. The finite direct class is one actual Body child Paragraph, one eligible run and one actual Parsed Simple scalar Field, constructor-born flat storage and the canonical unchanged selection, with unrestricted genuine pPr and sectPr. Unsupported nested/typed/ordered/raw/control/hyperlink/alternate/cache/pending state declines before paid terminal preparation. No PAGE-name-only rule or generalized scalar proof is selected.
+
+### Q-S961-INT-1673, use the operative approved F405 Body contract
+
+The earlier Body-context signature references in this plan and historical bounded packets are superseded only at the provider seam by the operative F405 prepared-plan/context blocks and its precedence section1437-1448. In particular do NOT reinstate either the old root_start(Some(&ParagraphStartContext)) proposal or F405's superseded four-operand version. F405's selected current private signatures are:
+
+```rust
+impl RootAttributePlan {
+    pub(crate) fn read_body_record(
+        raw: &[u8],
+    ) -> Result<(Self, Vec<(String, String)>)>;
+}
+impl CT_Body {
+    pub(crate) fn root_start<'em>(
+        &self, plan: Option<&RootAttributePlan>, role: XmlWriteRole,
+        parent: Option<&EmittedBindingSnapshot>,
+        emission: Option<&'em FieldXmlEmission>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<FieldXmlStart<'em, 'static>>;
+}
+```
+
+The F405 substantive Body implementation and context construction live in text.rs. ParagraphStartContext fields remain text-private. Its operative fields include actual destination, resolved omission guarantees, inherited late-w14, original input scope and actual capture. Its existing contextual Record/Plan mergers return `Result<Option<Vec<(String,String)>>>`, the actual decoded original declaration layer, before Publication rewriting. F362 consumes that real handback and does not reparse the record, discard a required original overlay or reinterpret emitted declarations as input. Context-None/Source ordinary adapters retain F405's exact None behavior and original work. F362 does not add another public context, merger or provider type.
+
+The terminal first retains the selected second document validation and actual document-root start. Build the root plan with the actual shared planner and root frame omission POLICY, retaining its owned snapshot and binding Vec. Root input scope comes from the actual current root's input metadata as F405's ordinary contextual document writer does, not from emitted declaration spelling or a Source rescan. Then execute the real Body model admission. For current Body.root_attributes Some, call the actual read_body_record ONCE after admission. Retain that owned RootAttributePlan and its returned actual declaration Vec through all following semantic consumers. None performs no record parse. Do not count that old stored record or generated plan as a new physical input or new B_model capacity.
+
+Call actual body.root_start with the retained plan.as_ref(), Publication, Some(&actual_root_snapshot), emission=None and Some(&actual_same_operation_capture). The parent Some is mandatory even when the Body record is None. parent=None is the provider's real standalone/absent-parent contract, not a fallback for unavailable terminal context. The record plan argument None is a different value meaning no current Body record. The terminal never installs prospective TLS and never calls start.write.
+
+If actual current record presence is Some, including a redundant/declaration-only record, plan the Body child scope once from the actual generated opening and actual root snapshot. Retain its original-input overlay built from the current root input plus the SAME already-decoded Body declaration Vec, where later local input declarations win. Retain the Body destination frame separately. If record is None, reuse the actual root context/plan directly with no extra Body plan/flattening, as the selected no-record terminal policy requires. This does not erase F405's actual original child captures or change ordinary Body writer scope handling. No original namespace is synthesized from a generated output declaration, and no main Body attributes migrate to a wrapper or Field.
+
+Resolve each snapshot's canonical r/mc/wp guarantees from its own actual binding Vec and inherited FRAME POLICY. Resolved bits are not the child's policy. Preserve replacing-root foreign-wp withholding, actual child restoration of other permitted bindings and lazy effective foreign-w14 versus inherited late fallback. Prepare the actual paragraph opening with its current record and original-input overlay using F405's contextual merger/result. Keep the returned owned declaration layer and paragraph child frame through the same Field semantic prefix. pPr-local declarations remain in that omitted publication subtree and cannot name the sibling Field's destination. There is no extra scope installation, serializer, Source getter or record scan.
+
+The complete private text entries now have these exact signatures:
+
+```rust
+pub(crate) fn qualify_scalar_read_terminal<'current>(
+    document: &'current crate::document::CT_Document,
+    class: &ScalarFieldReadClass,
+) -> Option<(&'current CT_P, &'current Field, &'current [u8])>;
+
+pub(crate) fn prepare_scalar_read_terminal_prefix(
+    document: &crate::document::CT_Document,
+    document_start: &BytesStart<'_>,
+    paragraph: &CT_P,
+    field: &Field,
+    raw: &[u8],
+    work: &WordOperationWork,
+    capture: &ParseCaptureWork<'_>,
+) -> Result<()>;
+```
+
+The seventh actual capture operand supersedes the earlier six-input prefix only. It remains within the strict seven-input limit and adds no fifth F362 public method or new type/generic. The actual operation supplies its already approved F405 body_capture_work handle BEFORE taking the mutable Q496 output/lease loan. This handle owns the SAME Scoped operation identity/account and is independent of the work loan. It is not a fresh for_document/for_field MODEL root and its presence does not reset/increase capacity, spend, refusal or poison. No immutable borrow of self/work spans the later mutable preparation loan. The qualifier remains two-input, bounded direct owner selection and the real canonical unchanged-source decision, with no paid registration or context production on decline.
+
+The new terminal keeps the real Source facts guard through qualification, semantic prefix and mapped discovery. Q496 texts/raws/fields remain caller-owned. Evaluate the prefix using lease.work and the actual capture handle, capture its Result, drop output before lease, restore actual capture and release prefix Field/publication/root guards, then propagate that Result or enter discovery. Never relock Source.read_facts from the helper. On a reached old mandatory Result, propagate that original cause without replacing it by a later sticky Body finish error. On an otherwise-successful public return, including a declined None after its earlier mandatory checks or successful Some, run F405's existing same-owner sticky finish rule after those checks before returning. This neither manufactures a new root nor skips any reached old error. No old failure is retried. The actual account and real prepared plan/declaration/binding/lease lifetime costs remain visible.
+
+### Late lower terminal algorithm and exact Result boundary
+
+1. check_source, actual current document resource admission, one facts mutex and original missing-successful-read error precede class decisions. After those mandatory checks obtain the actual same-operation body_capture_work handle once, before any successful None return. Under that SAME guard compare operation/installation via private nonlocking predicates, require the complete constructor-born no-Start-local-txbxContent EOF fact and actual scalar class. Unknown, family replacement, false/partial observation and unsupported/currently changed Field decline before terminal registration. A private Source/class bit never bypasses those Results.
+2. Require qualifier's actual current paragraph/Field/raw operands. Its shared scalar container predicate and canonical unchanged selector run once, with their real recursion/temporary Vec cost. Native has already proved the separate continuous custody. No equality or historical source pointer is a sufficient shortcut by itself.
+3. Reuse the SAME Body capture handle obtained after the phase1 mandatory checks and before any supported-class return. Declare the Q496 caller vectors at the selected positions and populate actual returned-block inputs and Field origin registration once, and create the actual old output/lease. Do not renew Source roles, erase map/registry/sticky errors or release input containers to finance later work.
+4. Revalidate the current document and retain its actual generated root start at the selected second-validation frontier. Execute the seven-input semantic prefix with Q1673's prepared Body plan and actual input/destination contexts. Retain real paragraph/Field admission, first normalization budget, unchanged raw selection, selected/supplied/retained map precedence, second retained-root admission/budget and map-length error BEFORE roots-empty. The prefix does not execute property publication or reserve/materialize retained-root output. Semantic plan errors still propagate.
+5. Drop output before lease, release Field guards and restore existing capture, leaving Source facts held. Build the actual combined map/WordFieldInput and call existing replace_original_template_literals_in once with the actual Source, actual normalized exclusions and literal empty replacements. Preserve exclusions -> registry failure -> sticky -> empty operand setup -> cursor -> actual full mapped walker -> final xml.to_vec/input-map clone and real drop order. No new no-output walker or copied policy is introduced.
+6. After genuine discovery success, return its ACTUAL logical text Vec in Some, qualified to be empty for the accepted full absence class. Do not fabricate an empty Vec, erase contrary actual texts or introduce a new runtime error policy to hide an incorrect class. No outward Source or new read installation is created. Apply the actual same-owner Body sticky finish rule after old mandatory Results. A failure propagates with no paid fallback. An unsupported None before registration takes the one old route, also after its reached mandatory checks and applicable same-owner finish.
+
+Some(empty) means only logical empty main discovery. None means unsupported/stale before terminal work and invokes the unchanged paid model/discovery route once. Err means an actually reached mandatory failure, with no fallback. There is no new Source/output wrapper, refunded reserve, allowance reset, role restoration, late preservation token or cached output. Initial actual raw part names must contain only current main. Related/multi-part domains retain their old route to avoid moving main discovery errors before related constructors. The actual public pipeline still runs its later phases and can return count0 without changed publication. The terminal is not a certificate of whole-writer acceptance or whole-render success.
+
+Q442 intentionally omits the unrequested main model emission and pPr publication subtree. Its output-dependent errors/reserves, property-only rejection, generated pPr/rPr reparse, border/tab merge and output namespaces do not occur here. Do not promise they run eventually on !changed. The exact same helper reached by REQUIRED current Field/root/map/Body semantic work retains its actual error and account. Actual later requested publication retains its original Result and commit-after-success. Q1673 forwards the real Body account through required semantic planning and discovery, without reintroducing omitted property publication merely to reproduce a spend counter.
+
+### Work, funding and invalidation contract
+
+Inventory view retention allocates only real Arc/range metadata and its actual carrier storage, never another XML buffer. A1's zero-extra-inventory-copy claim excludes the existing genuine selected parser/output producers, the terminal's real mapped walker copies, captured model metadata and F393's independently owned replay output. No benchmark or zero-allocation claim follows from eliminating one representation copy.
+
+The joint-read installation Arc and operation Weak have actual allocation/control-block lifetimes and eventual drops. Scalar class storage, source Weak, Native continuity, model handle, actual code paths and new F405 capture Arc borrow/clone all have their actual measured costs. Q496 texts/raws/fields, prepared plan and decoded declaration Vecs, raw-map clones, root/Body/paragraph frame Rc chains, binding Vecs, start buffers and final discovered output/map overlap their actual lexical lifetimes. The mapped walker still owns its actual reader/writer/cursor/output transport before xml.to_vec and map clone. None of that is free or invented source credit. Include failed prefixes, capacities and drop work in actual resource observations.
+
+F405 separate Body capture obeys its actual held-forest source-domain accounting and checked K*B_model limit. Current/generated/prepared output and stored plan buffers grant0 new input. Preserve actual initial XML/Scoped versus MODEL accounts and no later Body capacity gain from Source registration. Preserve all old NormalizedOutputWork, Field work, selected-template-copy budgets, poison behavior and actual independent refusal priority. A Body finish guard cannot replace a reached earlier old error. F362 adds no allowance, blanket memo entitlement, debit subtraction or speculative reserve/refund. F353 exact-per-Field credit is not needed for base LOCAL and is never supplied by an inventory view.
+
+Real Current/Original/frozen dedup semantics remain distinct. First unchanged-original inventory does not activate frozen Field work. One actual from-read preparation is not combined with a prior frozen activation. Source copies spend their real selected physical-original union, and current model work uses its actual semantic owner. Preserve all actual copied publication coverage and later selected-copy debits. The complete actual role/image/copy work proof must compare those real terms on the final source, not infer funding from equal output, a checker, a scalar class or a passing parser. Cold first ingress and required physical202 remain mandatory independent of a prepared warmup cohort.
+
+Every main model/package/Source/root/Body metadata mutation or read-family replacement retires the applicable Native/read association. Actual current metadata replacement/deletion must still reach its real owner on the paid path, with its actual errors/accounting. Some record presence, including redundant content, is distinct from None and distinct from a supplied parent=None. No metadata deletion or properties=None eligibility narrowing evades those checks.
+
+### Whole acceptance and genuine LOCAL matrix
+
+The following18 current-source discriminator groups consolidate the existing acceptance obligations. They supplement, never relabel or replace, historical18-criterion artifacts. A1-A12 and B1-B4 remain their original definitions, including every earlier failure and unresolved runtime gate. These are prospective observable case groups, not18 new stories or executed tests.
+
+| Group | Existing acceptance | Genuine input and exact local/final observation |
+|---|---|---|
+| D01 | A1/A8 | Actual zero/one/20 inventory passes on the same parent retain actual Source Arc/range, with no additional XML buffer or Source factory and no paid-copy renewal. Required real parser/output copies retain their counters |
+| D02 | A2/A3 | Body/header/footer/notes/nested table/control/alternate/textbox inventory keeps exact bytes/AST/physical owner/ContentLocation and checked root-relative/parent-absolute offsets, with F363 BOM positives replacing the old inherited BOM-refusal diagnostic |
+| D03 | A3/A9 | Gap/prefix/suffix/empty-cell/section and imported fragment selection pays the actual required producer once, preserving selected maps, source roles and original namespace/schema order |
+| D04 | A4/A6 | Equal bytes in distinct buffer/package or foreign operation, reversed/out-of-view/overflow range and unknown/generated correspondence never qualify the old physical Source. Actual errors/declines and held state are checked |
+| D05 | A5/A6 | Genuine public add_tab/add_break/cache/instruction/dirty/lock/typed/nested/direct model/package/root changes retire currency without touching held originals. Save/reopen and current metadata replacement/deletion remain actual controls |
+| D06 | A7/A9 | Original/current/generated/mixed/partial sources retain separate ledgers, real Field owners, sticky errors and finite paid allowance. No view or Source equal-bytes clone supplies new input or another key's credit |
+| D07 | A8/B2 | Actual growing physical owners1/8/16/32 and repeated model versions retain bounded representation copies/capacities and unchanged raw/qualified fallback outputs. Paragraph-item growth is measured separately from physical-part growth |
+| D08 | A10 | Genuine Unscoped Vec data stays owned and its old parser/producer route stays exact. Scoped constructors cannot silently fall back to literal copied bytes after an unsupported proof |
+| D09 | A11/B1 | Old canonical duplicate-materialization or hard202 producer provides genuine semantic RED after setup/admission. New private type absence or compile failure does not count. Final current-Base LOCAL has no unapproved F353 dependency |
+| D10 | A1/A9/A11 | Exact unprepared first public physical202 PAGE/cache7 through legacy/version1 and its real relevant formatter route reaches desired Ok0, same actual reader Source Arc and factory0 across0/1/20 inventory schedules. No hidden read/prepare/warmup or disabled assertion |
+| D11 | A4/A7/A11 | Joint read installs identity only with the actual returned model, legacy/family successful replacement retires it, actual failed-read survivor state/lock/poison order remains, and mutated returned model does not gain authority merely from current identity |
+| D12 | A5/A9/A11 | One moved model and actual one-owner preparation/no-install joins preserve real continuity through complete second inventory. Slot install, actual write, replacement, COW/alias and every actual gateway retire it, while the real no-assignment numbering branch may preserve it |
+| D13 | A2/A7/A11 | Full EOF fact sees foreign/opaque/local txbxContent Start at any depth, distinguishes Empty, failed/incomplete admission and byte insertion, and never comes from a second scan or qualified-owner absence alone |
+| D14 | A9/A11/B1 | Actual initial resource/operation/first-inventory/callback errors precede new read. New read Err precedes later unvisited operations only at selected Q437 boundary. Old reached errors/partial effects retain their actual cause, with no catch/retry |
+| D15 | A5/A7/A9/A11 | Genuine current F405 Body Start/Empty and None/redundant/namespace-only/malformed/currently replaced records use prepared plan/declaration result, actual original/destination contexts, inherited policy/late-w14 and SAME Body account. Old mandatory errors win before sticky finalization |
+| D16 | A9/A11 | Some(empty) proves actual main-only logical discovery while retaining real mapped walker/copies and no outward Source. None performs one paid fallback, reached Err no fallback, and all actual Field/root/map/exclusion/registry/sticky failures remain |
+| D17 | A9/A11/B3 | Nondefault/positioned pPr remains in eligible scalar domain. A genuine property-only old producer error is omitted by discovery-only contract, !changed may avoid publication, and a later real requested writer retains its old error. Required Body/Field/root errors cannot be called property-only |
+| D18 | A12/B4 | Independent whole-design review approves this exact LOCAL contract, actual implementation microscope0/0/0 and scoped gates precede provider integration. Unchanged49 harness, Native/installed Python, Word/schema/oracle, SemVer/F321 and all final sprint union riders remain explicit |
+
+The genuine LOCAL gate is the four named inventory/currentness/resource tests in the existing Test plan plus the affected existing template/source regression bank, the exact current hard202/first-ingress terminal/custody groups above and the F405 contextual Body/account controls that this consumer reaches. Actual selectors and current cfg source roster must be sealed with the claim's test-first preparation. Keep existing78 historical affected regressions in the denominator and add any genuine affected current cases, without treating old78 as an executed current result. Same-input installed Python uses the existing native public consumer and cannot be replaced by directly calling a private lower terminal. No new test file is selected.
+
+Mutants cover equal-value instead of physical membership, omitted operation/sticky check, lost parent offset/out-of-range acceptance, extra inventory copy, skipped complete current-model comparison, byte equality for package Arc, identity-current as sole certificate, missing Native no-install join, retained late preservation token, omitted family invalidation, lost Body record/input overlay or capture, wrong Some/None parent semantics, omitted root/Field/map guard, missing physical EOF depth, skipped mapped walker/copy, hidden fallback after Err, omitted property-domain positive and use of a different funding owner. Require actual compiling/admitted semantic/work failures and byte-exact restoration. Survivors, setup/compiler failures and earlier-prefix failures remain honestly unqualified. No quota assignment, fake Source/class/token, learned expected output, new input, hidden warmup, baseline re-recording or broader allocator experiment supplies a kill.
+
+### HLD, risk and lifecycle closure
+
+Implement HLD03 architecture ownership/continuity and explicit discovery-only versus publication roles, HLD04 physical Source/current/Original/frozen/body-capture distinction and real copy funding, HLD10 four public methods/two types plus Q437/Q442 Native Result/None/Err boundary and F405 operative private interface, and HLD14 exact F362 dependencies/acceptance/provider distinction. This is the unchanged authoritative four-file HLD work list. Describe current implemented intent, not this historical investigation trail. No second backlog or design plan is created.
+
+Risk routing includes parser/serializer namespace/schema/opaque preservation, cached read facts and current-model/installation invalidation, bounded allocation/work optimization, public lower Rust additions and auto-traits, intentional public Native error/framing behavior, shared template/grammar/Source behavior and actual F405 shared account use. Qualified external/native output, installed Python/WASM/SDK and package compatibility, full Source/resource/role and quiet RSS/timing belong to the final integrated union. SemVer sees doc-hidden types/methods and F405's separate exhaustive Body field break. No patch-compatibility, zero allocator overhead, stable16-byte ABI or benchmark result is promised.
+
+Original49 baseline entries remain immutable. Any intentional current serializer framing/output delta must be its own labelled behavior commit with reviewed expected bytes/delta and Tests/Harness trailers. Historical six D3/note semantic agreements do not authorize a new byte baseline. Preserve every old failure and exact source epoch. Current canonical discriminators, complete current function/initializer/cfg consumer inventory, borrow/type/lock/drop proof and actual role/funding/capacity evidence are implementation qualification. An actual contrary source constraint is a new finding to fix under the standing ruling, never an undocumented contract weakening.
+
+A different independent whole-contract pass must assess this consolidated draft, including Q1673, against operative approved F393/F405 and complete original acceptance. Clean design review can support approval without inventing current provider completion. Claim waits for actual integrated F331/F363/F393/F405 LOCAL and source ancestry. Scoped verification, repeated microscope to0/0/0, HLD impact, prepare/integrate, policy checks after actual status changes and all final union gates follow the ordinary lifecycle. Nothing in this draft changes delivery rows, grants source/runtime authority, approves itself or marks F362 done.
+
+
+### Q1673 paragraph declaration handback and exact ordinary adapters
+
+The selected old F362 paragraph-start return cannot silently discard F405's new actual original-input declaration layer. Keep it separate from declarations parsed from the generated destination start. The governing private CT_P factor is now:
+
+```rust
+impl CT_P {
+    fn prepare_xml_start_at<'em>(
+        &self, para_id: Option<&str>, role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        context: &ParagraphStartContext<'_>,
+        emission: Option<&'em FieldXmlEmission>,
+    ) -> Result<(
+        FieldXmlStart<'em, 'static>,
+        Option<(String, Vec<(String, String)>)>,
+        Option<Vec<(String, String)>>,
+    )>;
+}
+```
+
+The second element keeps its original None-empty versus Some(closing-prefix, actual emitted local declarations) meaning. The third is the SAME actual optional decoded original declaration Vec returned by the provider's reached contextual record/plan interpretation, collected/overlaid in that owner's existing order when multiple actual paragraph records are reached. It is not reparsed from the generated start, cloned from a second record, fabricated when no record was interpreted or treated as Source authority. Source/context-None branches retain the provider's actual None return and add no overlay allocation. Contextual Publication preserves Some(empty) where the actual provider returns it. The existing selected transparent paragraph-result alias, if used for the strict complexity lint, expands to precisely this tuple. No wrapper, struct, public carrier or generic parameter is added.
+
+Ordinary paragraph writing retains the original start/root-record/paraId/qualification/empty predicate, child destination-scope planning and IO positions. It consumes the third element at F405's real original-child-context construction, overlaying those original input declarations on the supplied input layer, while using the second element for actual emitted destination declarations. Its actual local owners survive through the same generic content/Field/error interval and drop in reverse order. The terminal uses exactly that same substantive preparation and input/destination separation, with no properties/content/event write. The finite scalar class normally has no extra root-record payload, but the general shared factor must still preserve real root records in its ordinary caller rather than depend on the terminal's narrower class.
+
+The earlier `_at` Record/Plan proposals do not select a second parser or parallel merger beside approved F405. Both actual decoded-plan and encoded-record adapters use the SAME provider's six-input substantive merger with the extended private context and `Result<Option<Vec<(String,String)>>>` handback. Ordinary adapters retain their actual Source/Publication/context-None semantics and lazy query points. Current names may be retained directly when those owners are factored. A renamed private `_at` owner must contain that SAME substantive body and its real declaration return, never wrap an unchanged ambient/Oxml-only counterpart and infer the missing context afterward.
+
+The seventh prefix capture is acquired through the actual operation's body_capture_work ONCE after mandatory Source/model/read-facts errors, before a class mismatch can return successful None, and before the mutable output/lease borrow. The owned same-operation handle does not borrow self or facts. Every successful None or Some applies the existing sticky Body finish after all mandatory Results actually reached by that branch. A reached Err wins unchanged and does not get replaced by finalization. Facts remain held through the actual synchronous discovery interval and finish, with no call in this path reacquiring that facts mutex. Capture finalization uses its own actual Body owner synchronization and no Source-facts lock. Exact actual lock/capture/drop/source qualification remains mandatory at implementation freeze.
+
+
+### Actual initial operation and account construction
+
+The Native operation constructor is the one already selected by approved F405, using its actual TemplateBodyInput and with_template_word_inputs_with_body_work contract at the existing operation-creation frontier. It carries the genuine already-owned current forest account, not a second for_document root created by this optimization. F362 reuses that actual owner through body_capture_work and never chooses account presence from a map, Source pointer, model equality or successful identity check. Old external operation constructors retain their own actual F405 constructor/domain policy. Asking a new terminal through such a genuinely constructed operation cannot supply a forged MODEL entitlement, missing source context or larger capacity. Its actual provider checks and errors still govern. This adds no F362 public constructor or cross-crate account accessor beyond the approved provider interface.

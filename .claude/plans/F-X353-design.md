@@ -6,7 +6,7 @@
 **Depends on**: F-X331, F-X360, F-X362
 **Test gate**: regression
 
-**Design closure**: incomplete. The shared XML recipe, rejected final catalog and experimental allocation event have executing investigation evidence. Exact per-Field demand and pre-debit transaction ownership remain under investigation. The part-pool prototype is not the recommended shipping ownership model. This draft cannot be approved until that factual gate is closed.
+**Design closure**: incomplete. The shared XML recipe, rejected final catalog and experimental allocation event have executing investigation evidence. Exact per-Field demand and pre-debit transaction ownership remain under investigation. The part-pool prototype is not the recommended shipping ownership model. This draft cannot be approved until that factual gate is closed. The final section, Q560 complete typed producer outcome direction, is the current concrete prospective error-transport contract for independent assessment. Its39-callable public inventory and explicitly named writer storage/scope amendments, including the Q1670 nested-producer correction, supersede the older seven-callable and zero-new-storage summaries only for those duties. Neither whole-plan approval nor current canonical API availability is asserted.
 
 Original candidate prepared by Codex under `/design --draft` and retained unchanged in custody. The INT reconciles this prospective draft with actual integrated providers. No implementation readiness, signature approval or Source continuation is asserted.
 
@@ -2256,3 +2256,1428 @@ Private paragraph width5, public coverage width2, selected wrapper/read/value wi
 Independent normal assessment, actual final source/cfg/private/protected caller/type/borrow review, coherent source union, genuine two-R implementation and actual tests remain required. Source316 is unapplied/uncompiled/UNRUN and may need unrelated repairs from its independent source review. Source141 remains only historical F353 ordinary evidence. This packet neither adopts those code images nor grants a source lease.
 
 F353 remains draft/pending with its formal dependency/readiness gates. In particular genuine F362 LOCAL completion is still required before formal claim, with F331/F360 source/dependency qualification as governed by the sole plan. Parser/input/capture/private bridge design is not whole-plan approval. Native/provider/funding/SemVer/full verification/formal/final remain open. No new F-ID or formal dependency is created. NORMAL END.
+
+
+## Current canonical provider closure checkpoint, 2026-11-30
+
+This checkpoint reconciles the selected provider design with Root source at `3fd73d47feeae544e7ded24a159a8db82b9292c7`. It supersedes historical statements that an experimental callable, a clean bounded contract review or the seven selected additive callables closes the complete producer surface. Status remains draft. This is factual design work, not provider approval, an implementation lease or a claim of LOCAL evidence.
+
+The current inputs are:
+
+| Canonical input | SHA-256 |
+|---|---|
+| `crates/rdocx-oxml/src/document.rs` | `05b310c80bf75078136dcf463375ef958cba03d878821a8ab7e44a5470e4440c` |
+| `crates/rdocx-oxml/src/text.rs` | `558c79bbf65cfecd54078bdc00c4ded850126a9eece325d6ce47264c28c3fb51` |
+| `crates/rdocx/src/document.rs` | `a166573a7d84cc941e104134be06debcff119e40824405c992c676090c5fe9c3` |
+| `crates/rdocx/src/field.rs` | `9a7d8f62a7f60b2b9bd05ee80172ddf8ab22faf6fccf3fea8b2d5ff63e73f397` |
+| `crates/rdocx/src/template.rs` | `834296765de6d9c008f99ba7d63db421a23c8de39bb35224d1e88f3a2e996ca6` |
+
+The shared target recipe, retained-note composition, consuming reference rewrite, typed repeat, typed note metadata reader and story entry remain prospective selected contracts. None is inferred available from a private Tree2, Source141 or Source316 image. Current canonical `compose_sources` at lower document.rs7497 and `repeat_source` at8559 still return an ordinary `Result<ScopedWordSource>`. F-X331 and F-X360 completion does not implement this provider. F-X362 remains a genuine formal prerequisite. F-X405's approved Body/account design does not supply an implemented context carrier or discharge F-X362 LOCAL.
+
+### Known Q560 producer coverage, still open
+
+The following is a source-backed closure matrix for the already registered Q560. It does not register another defect or approve new API signatures. Every original F-X333 named-refusal acceptance remains mandatory, including versioned, legacy, grammar, formatter and same-input Python coverage.
+
+| Actual boundary | Actual behavior and caller | Remaining provider obligation |
+|---|---|---|
+| Ordinary and retained-note composition | Lower document.rs7497 performs source assembly before its refusal guard, admission, publication reservation and materialization | Share one substantive classified core. Preserve all earlier ordinary failures, the real second writer-error query, G3/G4 preparation and one actual materialization. The selected nested compose result carries only the reached normalized-work cause |
+| Actual namespace completion | Lower document.rs7673 checks membership, then refusal, closure parsing, maps, coverage and the actual declaration insertion or move. Native template.rs1113/1141/1513/1871/1993, field.rs7786 and document.rs17407/17435/44069/44188 reach it | Define a producer-classified route and propagate it through actual enclosing helpers. Do not treat either zero insertion or successful namespace closure as copied-Field credit. Preserve the actual nonzero copy charge |
+| Actual paragraph formatting | Lower document.rs8236 checks and sorts children, validates source ranges and lengths, optionally composes children, parses, prepares occurrences, registers original Fields, performs final writing, admits output and closes namespaces. Native template.rs1894 calls it | Preserve the earliest reached ordinary failure and all genuine formatter errors. Carry any actual normalized-work cause from nested composition, writer and namespace completion without flattening or a public render-entry catch |
+| Source readers and current-model publication | Lower document.rs6552/6955/7002/7050/7114/7167/7227/7269/7321/7395/7458 and7790/7831/7877/7926/7996 are distinct actual constructors or readers | Inventory each actual source, model and read-facts owner. Preserve pointer, membership, map, parser, writer and publication failures and partial effects. The selected note metadata reader classifies new metadata independently and does not classify the other roots by implication |
+| Inner XML and final writer | Lower text.rs6399 admits actual inner XML. `NormalizedWordOutput::write` at3989 returns an I/O error at its real local/aggregate refusal, while `final_word_source` at3866 invokes the substantive serializer through the final mapped lease | Transport the cause from the actual producer decision through its real writer/conversion path. Preserve lease destruction and original partial-write behavior. Same-text formatter or ordinary I/O errors remain ordinary |
+| Independent template text-copy reservation | Lower document.rs6541 first checks actual field-work refusal, then invokes the separate template-copy budget. Native template.rs246/1148/1154/1302/1599/1915/3570/3612/3674/4500 call it | Distinguish an actually reached field-work refusal from the independent text-copy budget's own error. No text-copy allowance, Field credit or named-error relabel follows merely from sharing this entry point |
+
+`WordOperationWork::resource_refused` at text.rs4522 combines constructor, normalized-output and registry state. `writer_error` at5164 makes an actual old producer choice to replace its operand when that real guard is reached. `reserve_source_publication_copy` at4401 has its own earlier guard, original-range arithmetic and normalized reservation. These are distinct ordering points. A classifier must preserve their actual short-circuit and mutex release schedule, including the Q564 output-before-registry guard release and any real second query. A later successful lock or sticky flag at a Native catch cannot identify which earlier error won.
+
+The current normalized writer returns the same public message that an external formatter can legitimately return. A public `OxmlError` variant, message, I/O kind, arbitrary downcast supplied by an external callback or eventual sticky state is not authority to rename that callback error. Swallowed producer errors followed by an unrelated ordinary error must also preserve the latter. No new root-level catch-all classification is selected here.
+
+### Minimum next contract decision and implementation order
+
+Two mechanisms are possible but neither is silently added to the approved seven-callable inventory by this checkpoint. A typed sibling entry for each required public producer can share its substantive core with the unchanged legacy entry and carry nested outcomes through Native private helpers. Alternatively, producer-local cause transport could preserve a private cause across the actual lower writer/conversion stack before a selected typed public receiver consumes it. The second mechanism requires proof that arbitrary external errors cannot forge the cause and that a handled or swallowed error cannot leak it to a later unrelated result. A side-channel Boolean, a newest-error slot or an error-message test fails that requirement. Neither option may change old public payloads or first-error priority. The exact broader signature/type/storage/consumer census and SemVer impact must be selected and independently reviewed before this matrix can be marked closed.
+
+Continue in this order:
+
+1. Close Q560's actual namespace, formatting, model/read/writer and independent text-copy result transport, with precise selected callable and helper signatures, earlier/later error competitors and no callback attribution shortcut. Update the final public inventory rather than keeping a false count of seven after any additions.
+2. Reconcile Q1667's actual nine Native body-identity edit consumers in the sole F-X333 plan. Ordinary merged edits retain their current owner. Only the actual consumed reference rewrite receives non-Field edits separately, with no double application, General/Bytes authority or credit from the recipe alone.
+3. Retain the selected Q694/Q732 real generic capture and typed getter, Q744/Q745 owner preparation, Q748 same-operation completion and Q750 later G0 scalar spending. Obtain current-source complete caller/initializer, borrow, allocation, lock and one-buffer transaction proof. A toy generic call or private prototype is insufficient.
+4. After genuine F-X362 LOCAL and source ancestry qualify, perform the approved test-first provider implementation in the existing named files. Exercise real qualified and unqualified producer cases, exact demand and funding, same-owner and cross-owner competition, old-error ordering, callback lookalikes, actual first-refusal transport, quoted and entity-split target operands and once-per-actual-copy controls. Preserve the full existing RED, mutant and Native A1-A21 denominator.
+5. Require a different complete contract review before approval, then independent microscope and scoped provider qualification. Update the existing HLD03/04/10/14 list to final current intent, qualify public/auto-trait/three-host SemVer and F-X321 impact, and retain the unchanged49-entry harness and full integrated riders. None of those future gates has run in this planning checkpoint.
+
+The bounded earlier reviews remain valid only for their exact assessed contracts. Their explicit zero findings do not close this known whole-plan gap. No historical packet, source image, test outcome, contract review or formal status is rewritten by this checkpoint.
+
+
+## Q560 complete typed producer outcome direction, concrete draft
+
+INT adopts typed producer outcomes and siblings for the complete actual producer surface. The mechanism and signatures in this section are a concrete prospective draft for different independent contract review. Direction adoption does not approve this mechanism, claim implementation availability or authorize source work. This section supersedes the earlier seven-callable count and the unresolved choice between broad public siblings and unqualified private cause transport. It retains every selected original recipe, credit, producer metadata, frame, G3/G4 and demand contract. The current-source checkpoint above supplies the unchanged source identities.
+
+### Public result and signature inventory
+
+There are31 new public operation siblings below, in existing `rdocx_oxml::document::ScopedWordOperation<'a>`. The two independent crates can call these `pub` methods without exposing a private carrier or changing the dependency direction. The original seven selected callables remain selected, including the original typed note metadata method and typed repeat. One additional combined note metadata/work method follows the31. Total proposed additive callables are39, comprising the original seven, these31 and the combined method. The existing plain capture generic is a changed existing signature and is counted separately. No Python, WASM, new module, trait, crate or feature is added. Additive methods remain a SemVer/public-surface obligation. This larger count is intentional and must be reflected in HLD03/04/10/14 and F-X321 before approval.
+
+For every `_with_work_outcome` sibling, outer `Err(old)` is an actual non-normalized error selected by that producer's original algorithm, with its actual payload and reached effects. `Ok(Err(old))` is an actual selected local-constructor or normalized-output refusal, carrying that producer's actual old error. `Ok(Ok(value))` is the genuine original successful value, not a substitute model, equal Source, retry or continuation. A foreign owner, invalid range, registry refusal, map/admission error, independent text-copy error or new producer metadata failure is never normalized merely because it shares a payload. The registry-versus-local/output precedence remains the real producer's original choice.
+
+These declarations copy the existing concrete operands and lifetimes exactly. `CT_P`, `CT_Document`, `BodyContent` and `ScopedWordSource` are their actual existing lower document imports. `crate::text::Field`, accepted paths, properties, notes, comments and glossary are their existing public types. The outer `Result` remains the existing OxmlError alias. No generic outcome alias or public error type is introduced.
+
+```rust
+impl<'a> ScopedWordOperation<'a> {
+    pub fn reserve_template_text_copy_with_work_outcome(&mut self, bytes: usize) -> Result<Result<()>>;
+
+    pub fn source_model_paragraph_with_work_outcome(
+            &mut self,
+            paragraph: &'a CT_P,
+        ) -> Result<Result<(CT_P, ScopedWordSource)>>;
+
+    pub fn prepare_template_field_with_work_outcome(
+            &mut self,
+            current: &crate::text::Field,
+            frozen: &'a crate::text::Field,
+            normalize: bool,
+        ) -> Result<Result<crate::text::Field>>;
+
+    pub fn install_template_prepared_fields_with_work_outcome(
+            &mut self,
+            paragraph: &mut CT_P,
+            path: &crate::text::AcceptedRunPath,
+            fields: Vec<(usize, crate::text::Field)>,
+            frozen: Option<&'a CT_P>,
+        ) -> Result<Result<bool>>;
+
+    pub fn prepare_template_field_from_read_with_work_outcome(
+            &mut self,
+            current: &crate::text::Field,
+            source: &ScopedWordSource,
+            normalize: bool,
+        ) -> Result<Result<crate::text::Field>>;
+
+    pub fn source_model_body_item_with_work_outcome(
+            &mut self,
+            frame: &CT_Document,
+            item: &BodyContent,
+            ancestors: &[&[(String, String)]],
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_document_with_work_outcome(
+            &mut self,
+            document: &CT_Document,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_document_from_read_with_work_outcome(
+            &mut self,
+            document: &CT_Document,
+            source: &ScopedWordSource,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_body_item_from_read_with_work_outcome(
+            &mut self,
+            frame: &CT_Document,
+            item: &BodyContent,
+            source: &ScopedWordSource,
+            body_index: usize,
+            ancestors: &[&[(String, String)]],
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_notes_with_work_outcome(
+            &mut self,
+            notes: &crate::footnotes::CT_Footnotes,
+            endnotes: bool,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+            prepare_drawing_namespaces: bool,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_comments_with_work_outcome(
+            &mut self,
+            comments: &crate::comments::CT_Comments,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_comments_with_work_outcome(
+            &mut self,
+            source: &ScopedWordSource,
+        ) -> Result<Result<crate::comments::CT_Comments>>;
+
+    pub fn source_model_comments_from_read_with_work_outcome(
+            &mut self,
+            comments: &crate::comments::CT_Comments,
+            source: &ScopedWordSource,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_glossary_with_work_outcome(
+            &mut self,
+            glossary: &crate::glossary::CT_GlossaryDocument,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn declare_source_w14_on_root_with_work_outcome(
+            &mut self,
+            source: ScopedWordSource,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn close_source_namespaces_with_work_outcome(
+            &mut self,
+            source: ScopedWordSource,
+            scope: &std::collections::BTreeMap<String, String>,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_document_with_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<CT_Document>>;
+
+    pub fn source_paragraph_with_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<CT_P>>;
+
+    pub fn source_notes_with_work_outcome(
+            &mut self,
+            source: &ScopedWordSource,
+        ) -> Result<Result<crate::footnotes::CT_Footnotes>>;
+
+    pub fn source_model_notes_from_read_with_work_outcome(
+            &mut self,
+            notes: &crate::footnotes::CT_Footnotes,
+            endnotes: bool,
+            source: &ScopedWordSource,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_model_note_from_read_with_work_outcome(
+            &mut self,
+            note: &crate::footnotes::CT_Footnote,
+            endnotes: bool,
+            source: &ScopedWordSource,
+            note_index: usize,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn template_replaceable_texts_with_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<Vec<String>>>;
+
+    pub fn replace_original_template_literals_with_work_outcome(
+            &mut self,
+            source: &ScopedWordSource,
+            excluded: &[std::ops::Range<usize>],
+            replacements: &[(&str, &str, &[&'a serde_json::Value])],
+        ) -> Result<Result<(ScopedWordSource, usize, Vec<String>)>>;
+
+    pub fn template_row_replaceable_texts_with_work_outcome(
+            &mut self,
+            source: &ScopedWordSource,
+        ) -> Result<Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)>>;
+
+    pub fn format_paragraph_with_work_outcome(
+            &mut self,
+            source: ScopedWordSource,
+            children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+            occurrences: &[(
+                usize,
+                std::ops::Range<usize>,
+                &str,
+                Option<&crate::properties::CT_RPr>,
+                Option<&std::cell::Cell<bool>>,
+                &[&'a serde_json::Value],
+            )],
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_imported_field_xml_with_work_outcome(
+            &mut self,
+            source: &ScopedWordSource,
+            owner: std::ops::Range<usize>,
+            value: &str,
+            escape: bool,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn rewrite_imported_source_with_work_outcome(
+            &mut self,
+            source: ScopedWordSource,
+            edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn paragraph_with_work_outcome(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+        ) -> Result<Result<CT_P>>;
+
+    pub fn document_block_with_work_outcome(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+        ) -> Result<Result<CT_Document>>;
+
+    pub fn replace_block_with_work_outcome(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+            paragraph: Option<usize>,
+            placeholder: &str,
+            replacement: &str,
+        ) -> Result<Result<(Vec<u8>, usize)>>;
+
+    pub fn replace_block_with_literal_input_with_work_outcome(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+            paragraph: Option<usize>,
+            placeholder: &str,
+            replacement: &str,
+            delivered: &std::cell::Cell<bool>,
+        ) -> Result<Result<(Vec<u8>, usize)>>;
+
+    pub fn source_notes_with_producer_metadata_and_work_outcome(
+        &mut self, source: &ScopedWordSource,
+    ) -> Result<Result<(crate::footnotes::CT_Footnotes, Result<()>)>>;
+}
+```
+
+The combined notes method uses precisely the selected Q433 old-note-model plus new-metadata completion. Outer ordinary old error retains the actual Native zero-text-check/Default fallback. The middle error is the genuine reached normalized-work failure and has no returned note model. On actual old success, the same returned notes accompany the inner metadata completion, with its selected Allocation/Size and joined-owner priority. A new metadata failure never takes the old malformed-notes fallback. The existing selected `source_notes_with_producer_metadata` retains its signature, flattens the work channel into its old outer error, and preserves the original Q433 contract. Ordinary `source_notes` retains its signature and actual old result. No factory is called twice and no facts are installed on an unreached or failed old read.
+
+The31 siblings include the independent text-copy entry because its actual FIRST field-work guard can select a normalized refusal. Its actual second `template_copy_work.reserve(bytes)` error remains outer ordinary error, even when an earlier field flag changes later. The separate budget, delivery flags, callback admission and allowance do not move or merge. In particular text-copy exhaustion does not receive the F333 normalized Field reason.
+
+`compose_sources_with_retained_note_fields(..., None)` is the typed ordinary composition route, so another `compose_sources_with_work_outcome` adds no needed consumer. The existing selected typed repeat is the repeat route. Legacy compose/repeat flatten the same substantive producer cores. The reference rewrite retains its selected consuming signature and inner classification. Story entry and both pure reference recipe functions remain unchanged. The recipe emits no normalized classification or authority.
+
+### Complete public operation disposition
+
+The remaining public methods in the canonical operation do not get outcome siblings:
+
+| Existing public operation | Actual disposition |
+|---|---|
+| `new`, `with_inputs`, `with_template_inputs`, `with_template_word_inputs` at lower document.rs6230/6263/6288/6301 | Preserve actual construction/enrollment/admission failures. They do not run a reached normalized publication producer. No new producer frame, getter, Source/current grant or final outcome is inferred from successful enrollment |
+| `template_datum_key`, `template_datum_index` at6450/6465 | Preserve actual checked membership and selection, with no copied output or normalization cause |
+| `template_scalar_input_bytes`, `register_template_callback_input` at6494/6515 | Preserve their separate template input/allowance/delivery behavior and actual ordinary errors. Successful external callback text is admitted only at its existing location. A callback error is never admitted or rewritten |
+| `source_part`, `source` at6609/6634 | Preserve original part/range selection, `prepare_part` at8639, capture and namespace envelopes and exact Source/map construction. These are independent ingress/capture/namespace policies, not normalized output refusal or retained Field credit |
+| `source_current_word_record` at7458 | Preserve actual frozen physical membership, range, admission, arithmetic and owned copy. Its admission error is ordinary and its Source does not create original or current input |
+| `finish_source` at8625 | Preserve membership and consuming move. It does not reserve normalized publication output and cannot manufacture a work refusal |
+
+The31 new roots cover every other fallible public operation in this impl, including the previously omitted field preparation/installation, root-w14 declaration, literal replacement and row/wrapper routes. `document_block_with_work_outcome` preserves its actual false-original-w branch into the ordinary independent document parser. That branch's own admission/parser failure stays ordinary. Only actual work performed by the same scoped operation or an expressly selected scoped producer carries its normalized channel. `paragraph_with_work_outcome` preserves source preparation before the actual classified paragraph read. `replace_block` retains its actual local delivery Cell and one invocation of the literal implementation.
+
+### Concrete private producer cores
+
+Use the existing prospective `pub(crate) SourceCopyFailure` in text.rs, with `NormalizedWork(OxmlError)` and `Other(OxmlError)`, and the selected `PublicationRefusal` NormalizedWork/Registry distinction. No new public error carrier is needed. The following exact private core declarations implement the31 public sibling and ordinary-method pairs. Each core contains the actual original substantive body, not a forwarding layer. Both actual ordinary and scoped consumers invoke that same body. Ordinary public entries flatten the private result, typed entries separate the two variants. Do not duplicate the parser, serializer, materialization, reservation or callback to construct another outcome.
+
+```rust
+impl<'a> ScopedWordOperation<'a> {
+    pub(crate) fn reserve_template_text_copy_classified(&mut self, bytes: usize) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_paragraph_classified(
+            &mut self,
+            paragraph: &'a CT_P,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<(CT_P, ScopedWordSource), crate::text::SourceCopyFailure>;
+
+    pub(crate) fn prepare_template_field_classified(
+            &mut self,
+            current: &crate::text::Field,
+            frozen: &'a crate::text::Field,
+            normalize: bool,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<crate::text::Field, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn install_template_prepared_fields_classified(
+            &mut self,
+            paragraph: &mut CT_P,
+            path: &crate::text::AcceptedRunPath,
+            fields: Vec<(usize, crate::text::Field)>,
+            frozen: Option<&'a CT_P>,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<bool, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn prepare_template_field_from_read_classified(
+            &mut self,
+            current: &crate::text::Field,
+            source: &ScopedWordSource,
+            normalize: bool,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<crate::text::Field, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_body_item_classified(
+            &mut self,
+            frame: &CT_Document,
+            item: &BodyContent,
+            ancestors: &[&[(String, String)]],
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_document_classified(
+            &mut self,
+            document: &CT_Document,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_document_from_read_classified(
+            &mut self,
+            document: &CT_Document,
+            source: &ScopedWordSource,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_body_item_from_read_classified(
+            &mut self,
+            frame: &CT_Document,
+            item: &BodyContent,
+            source: &ScopedWordSource,
+            body_index: usize,
+            ancestors: &[&[(String, String)]],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_notes_classified(
+            &mut self,
+            notes: &crate::footnotes::CT_Footnotes,
+            endnotes: bool,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+            prepare_drawing_namespaces: bool,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_comments_classified(
+            &mut self,
+            comments: &crate::comments::CT_Comments,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_comments_classified(
+            &mut self,
+            source: &ScopedWordSource,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<crate::comments::CT_Comments, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_comments_from_read_classified(
+            &mut self,
+            comments: &crate::comments::CT_Comments,
+            source: &ScopedWordSource,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_glossary_classified(
+            &mut self,
+            glossary: &crate::glossary::CT_GlossaryDocument,
+            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+            raw_origins: &[(&[u8], &'a [u8])],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn declare_source_w14_on_root_classified(
+            &mut self,
+            source: ScopedWordSource,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn close_source_namespaces_classified(
+            &mut self,
+            source: ScopedWordSource,
+            scope: &std::collections::BTreeMap<String, String>,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_document_classified(&mut self, source: &ScopedWordSource, output: crate::text::OutputOutcomeMode) -> std::result::Result<CT_Document, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_paragraph_classified(&mut self, source: &ScopedWordSource, output: crate::text::OutputOutcomeMode) -> std::result::Result<CT_P, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_notes_classified(
+            &mut self,
+            source: &ScopedWordSource,
+            output: crate::text::OutputOutcomeMode,
+            metadata_failure: Option<&mut Option<crate::text::ProducerMetadataFailure>>,
+        ) -> std::result::Result<crate::footnotes::CT_Footnotes, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_notes_from_read_classified(
+            &mut self,
+            notes: &crate::footnotes::CT_Footnotes,
+            endnotes: bool,
+            source: &ScopedWordSource,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_model_note_from_read_classified(
+            &mut self,
+            note: &crate::footnotes::CT_Footnote,
+            endnotes: bool,
+            source: &ScopedWordSource,
+            note_index: usize,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn template_replaceable_texts_classified(&mut self, source: &ScopedWordSource, output: crate::text::OutputOutcomeMode) -> std::result::Result<Vec<String>, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn replace_original_template_literals_classified(
+            &mut self,
+            source: &ScopedWordSource,
+            excluded: &[std::ops::Range<usize>],
+            replacements: &[(&str, &str, &[&'a serde_json::Value])],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<(ScopedWordSource, usize, Vec<String>), crate::text::SourceCopyFailure>;
+
+    pub(crate) fn template_row_replaceable_texts_classified(
+            &mut self,
+            source: &ScopedWordSource,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<(Vec<String>, Vec<usize>, Vec<usize>, bool), crate::text::SourceCopyFailure>;
+
+    pub(crate) fn format_paragraph_classified(
+            &mut self,
+            source: ScopedWordSource,
+            children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+            occurrences: &[(
+                usize,
+                std::ops::Range<usize>,
+                &str,
+                Option<&crate::properties::CT_RPr>,
+                Option<&std::cell::Cell<bool>>,
+                &[&'a serde_json::Value],
+            )],
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn source_imported_field_xml_classified(
+            &mut self,
+            source: &ScopedWordSource,
+            owner: std::ops::Range<usize>,
+            value: &str,
+            escape: bool,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn rewrite_imported_source_classified(
+            &mut self,
+            source: ScopedWordSource,
+            edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        ) -> std::result::Result<ScopedWordSource, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn paragraph_classified(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<CT_P, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn document_block_classified(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<CT_Document, crate::text::SourceCopyFailure>;
+
+    pub(crate) fn replace_block_classified(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+            paragraph: Option<usize>,
+            placeholder: &str,
+            replacement: &str,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<(Vec<u8>, usize), crate::text::SourceCopyFailure>;
+
+    pub(crate) fn replace_block_with_literal_input_classified(
+            &mut self,
+            range: std::ops::Range<usize>,
+            scope: &std::collections::BTreeMap<String, String>,
+            paragraph: Option<usize>,
+            placeholder: &str,
+            replacement: &str,
+            delivered: &std::cell::Cell<bool>,
+            output: crate::text::OutputOutcomeMode,
+        ) -> std::result::Result<(Vec<u8>, usize), crate::text::SourceCopyFailure>;
+
+}
+```
+
+The actual note read and metadata staging are one substantive `source_notes_classified` core. The ordinary and work-only note adapters pass metadata_failure=None. The two metadata adapters pass Some pointing to their actual local Option<ProducerMetadataFailure>, initialized None, and after genuine old success return the SAME notes with the selected metadata completion. The actual old factory stages any reached new metadata failure into that supplied slot under the selected joined-owner/Size rules. It never infers a producer Read from None alone. An old error discards that local completion and retains its own actual error/partial effects. This exact optional borrow is non-owning and synchronous. The old reader and its ordinary path perform no new producer-metadata allocation or extra read. There is no extra forwarding-only private notes layer, ambient observation state or ownership grant.
+
+For source construction, return each genuine old value or Source only after exactly the original checks, admitted inputs, owner registrations, clone/normalization, writer, output admission and read-facts installation succeed. Owning the typed result never renews admission, registers generated bytes as original input, adds Field demand credit or converts unqualified Source into qualified Source. Every copy retains its existing source/current/generation distinctions and bounds. The selected G3/G4 pending transaction and old-only continuation still apply before result construction. An old failure wins at its actual point and no complete value is fabricated for the metadata channel.
+
+
+### Private writer and nested helper error transport
+
+Select explicit typed errors throughout each substantive producer stack. `SourceCopyFailure` is crate-private and available to existing document/text and the actual lower serializer modules. Its `From<OxmlError>` produces `Other` only. Do not add a broad From implementation that guesses normalization from OxmlError, an I/O kind, message or existing refusal flag. A producer branch constructs `NormalizedWork` itself at the exact reached reservation/constructor decision. Registry and independent-budget branches construct `Other`. Actual `writer_error` sites get a substantive classified counterpart which repeats the same real guard decision, with its old lazy evaluation, guard release and actual replacement payload. It does not classify an arbitrary earlier error using a new later query. The selected first refusal gate retains its first cause while the old second writer_error query still runs and selects its actual payload.
+
+Private root cores that can construct or forward a nested normalization writer take explicit `OutputOutcomeMode`. Pure copy/reservation cores omit it, as their exact declarations above show. This is a two-value enum `Legacy` and `Classified` in existing text.rs. It controls only the representation of an actual normalized sink failure, never funding, admission, event routing, pointer validation, source provenance or a refusal decision. The ordinary root adapter passes Legacy. The typed public sibling passes Classified. Nested substantive cores forward the same explicit operand. It is not a mutable ambient operation field, a callback, token, current-story scope, budget or evidence of eligibility. Existing protected parser/capture signatures and their selected widths stay unchanged. Where such an entry needs a classified implementation, its unchanged old entry flattens a separately named substantive private core with its existing operands and explicit output mode. Do not add the mode to protected public reader or generic capture signatures.
+
+The existing private `NormalizedWordOutput` receives one stored `output_outcome: OutputOutcomeMode` field. This supersedes the older zero-new-stored-fields claim only for this concrete writer transport. The field holds no error, history, identity or sticky cause. Its sole read is at the actual already-reached refusal branch of `Write::write`, before that failure returns. Legacy emits the exact old `std::io::Error` directly. Classified creates that same actual old error first, then wraps it in a private non-public `NormalizedWriteRefusal` transport for the unavoidable std::io::Write boundary. A bare bool is never consulted at a consumer to decide whether an arbitrary error was normalized.
+
+The private marker has exactly `old: std::sync::Arc<std::io::Error>`. It implements the existing standard Debug, Display and Error traits, with Display delegating to that actual old error. No new trait is defined. The real quick_xml I/O conversion wraps the returned marker in its ordinary Arc. At the immediate typed serializer conversion, the actual private marker is recognized by concrete type, and the classified failure owns the original old Arc within `OxmlError::Xml(quick_xml::Error::Io(old_arc))`, or the original Io variant if that is the actual old conversion at the site. No new public OxmlError variant, allocated text sentinel, marker string or public marker constructor exists. Preserve the original old variant and exact wrapper shape at each actual conversion. The original old error is not synthesized from Display text. Ordinary nonmarker writer errors remain exactly Other. All fallible XML event writes and writes of raw/escaped bytes in the classified stack perform that typed conversion before any old match/catch inspects the error. No marker may flow through an ordinary OxmlError-only helper or public return and then be rediscovered at a public root.
+
+The marker is created only by that actual Classified normalized sink. There is no external callback inside lower serialization that can obtain or return it. Both public ordinary and public typed adapters remove private transport before returning. A callback can construct any public Native/Oxml/Io error and can replay an error previously returned to it, but receives no private marker in either API and cannot make one. No operation serial, allocation address, arbitrary downcast provided by a callback, latest error slot or process-wide registry is used as proof. A swallowed private producer error is destroyed by its actual old catch and cannot tag a later unrelated error. An ordinary custom generic writer returning any nonmarker I/O error remains ordinary.
+
+The precise central private declarations are:
+
+```rust
+pub(crate) enum OutputOutcomeMode { Legacy, Classified }
+
+struct NormalizedWriteRefusal {
+    old: std::sync::Arc<std::io::Error>,
+}
+
+impl SourceCopyFailure {
+    pub(crate) fn from_xml_write(error: quick_xml::Error) -> Self;
+    pub(crate) fn from_io_write(error: std::io::Error) -> Self;
+    pub(crate) fn into_old_error(self) -> OxmlError;
+}
+
+impl WordOperationWork {
+    pub(crate) fn publication_refusal(&self) -> Option<PublicationRefusal>;
+    pub(crate) fn writer_error_classified(
+        &self, error: SourceCopyFailure,
+    ) -> SourceCopyFailure;
+    pub(crate) fn reserve_source_publication_copy_classified(
+        &mut self,
+        map: &crate::document::WordSourceMap,
+        fields: &[std::ops::Range<usize>],
+        bytes: usize,
+    ) -> std::result::Result<(), SourceCopyFailure>;
+    pub(crate) fn reserve_publication_copy_classified(
+        &self, bytes: usize,
+    ) -> std::result::Result<(), SourceCopyFailure>;
+    fn reserve_inner_xml_classified(
+        &self, bytes: usize,
+    ) -> std::result::Result<bool, SourceCopyFailure>;
+    pub(crate) fn produce_imported_xml_classified(
+        &self, value: &str, escape: bool, field: bool,
+    ) -> std::result::Result<Vec<u8>, SourceCopyFailure>;
+    pub(crate) fn normalized_output_classified(
+        &self, local_limit: Option<usize>, output: OutputOutcomeMode,
+    ) -> NormalizedWordOutput;
+    pub(crate) fn model_source_output_classified(
+        &self, output: OutputOutcomeMode,
+    ) -> NormalizedWordOutput;
+}
+
+impl FieldXmlEmission {
+    pub(crate) fn reserve_inner_xml_classified(
+        &self, bytes: usize,
+    ) -> std::result::Result<bool, SourceCopyFailure>;
+}
+
+pub(crate) fn final_word_source_classified(
+    block: FinalWordBlock<'_>,
+    work: &mut WordOperationWork,
+    output: OutputOutcomeMode,
+) -> std::result::Result<
+    (Vec<u8>, crate::document::WordSourceMap, Vec<TemplateWordEvent>),
+    SourceCopyFailure,
+>;
+
+pub(crate) fn write_final_word_block_classified<W: std::io::Write>(
+    block: FinalWordBlock<'_>, writer: &mut Writer<W>,
+    work: &mut WordOperationWork, output: OutputOutcomeMode,
+) -> std::result::Result<(), SourceCopyFailure>;
+```
+
+`from_xml_write` recognizes only the real quick_xml Io arm's private marker, while `from_io_write` recognizes only the direct Io marker. Other variants retain the original object. Both perform real conversion, not classification by a forwarded flag. `into_old_error` returns the actual contained old error for both enum variants. Constructor/coverage/range arithmetic still uses explicit ordinary conversions at its old question-mark point, including WordSourceFailure to OxmlError before Other. Both real existing Writer<Vec<u8>> and Writer<NormalizedWordOutput> justify the retained generic writer. No additional generic parameter, generic failure type or output trait is introduced.
+
+The two output constructors contain the original sink initialization, with only the explicit enum field added. They must not be forwarding-only wrappers around a second unchanged constructor. Move the substantive constructor into the selected core and have old callers choose Legacy. Similarly the classified reservation contains its original substantive lock/debit/union body and the old entry flattens it. Existing lease constructions and destruction remain at their literal positions. Every return, including ordinary error and new work-channel error, drops final-mapped, final-validation, prepaid, field-publication, new-field, retained-revision and mapped-transport leases exactly as before. No lock is held across a new error conversion or allocation.
+
+### Actual lower caller migration and scope
+
+The lower source change scope expands from the earlier nine-file parser/frame selection to the existing serializer and real optional-wrapper consumers required by the complete outcome path. In addition to the named nine files, existing table.rs, footnotes.rs and comments.rs are permitted only for substantive classified serializer/parser propagation and actual adapters. Existing core error.rs is not changed. No new module or file is selected. This expansion and the31 public roots are review subjects, not an implicit shipping implementation lease.
+
+At text.rs958/967/1288/1423/1657/1745, the existing real namespace/event copy helpers must preserve typed reservation failures instead of flattening before their classified parent. The same applies to actual FieldXmlEmission helpers at5595/5717/5799/5823/5847/5879/5903/5927/5950/5977/6001/6032/6073/6096/6178/6215/6228/6298/6358/6387/6451, actual cached/new Field writers at22980/24855/24897, projected result writers at18070/28674/29109/29291/31286 and scalar/raw emission at31401/31405/31554/31885/31919/32072. Document raw writer reservations at14067/14084/14096/14141 and revision.rs1373 are part of the same actual pipeline. These old debit locations do not move or run twice.
+
+The selected private return transformation is exact: each substantive helper on these real producer-to-root paths gets a `_classified` core with the same original concrete operands/lifetimes and return value T, plus explicit OutputOutcomeMode only where it constructs or forwards a nested normalization writer, returning `std::result::Result<T, crate::text::SourceCopyFailure>`. Its existing ordinary entry keeps its exact signature and flattens at its actual ordinary boundary. Existing generic parameters remain exactly those of the original function. Calls within the classified path select the substantive classified callee and use typed question marks. `Err(OxmlError)` literals and conversions become Other at the same original point. Actual normalized refusal assignments construct NormalizedWork at that same point. Successful Option/false/empty values remain genuine old successes. This is a fixed error-type/call migration rule over the pinned actual source, not permission to invent providers or new helper operands. An actual function where this rule cannot retain its old algorithm is a source-qualification stop, not permission to flatten and infer later.
+
+Preserve the actual error-selection sites, particularly text.rs12584/21066/30627 writer_error replacements, wrapper_resource_failure at17874, placeholder.rs3281 and content_control.rs1809. Their classified counterparts reproduce the actual original guard/match and old fallback choice. A catch that ignored every old error still ignores the corresponding complete private error, unless an explicitly selected Native consumer boundary changes that result. An actual match that separately examined a public old variant examines the contained actual old error before making the same branch choice. It then preserves that selected error's existing classification only if that exact error is returned. It does not borrow a tag from another failure. No global conversion, Try implementation, new trait, generic callback adapter, new recursion or whole-XML reparse is selected.
+
+This exact source transformation and all old adapters must be expanded into an actual complete final function/caller/initializer inventory and independently checked before source freeze. The pinned location set is the initial reached producer inventory, not a claim that literal line numbers constitute every enclosing caller. In particular typed parser, nested revision/control/drawing/ruby and notes/comments/table callers must not escape through an Oxml-only helper. The full source/static/type/borrow/old-result tests remain qualification, not private prototype evidence or a waived provider gate.
+
+
+### Native typed consumer and legacy dispositions
+
+Keep the new lower result tagged across any shared Native helper until the actual template policy owner is reached. Select one crate-private enum in existing Native document.rs, accessible to field.rs and template.rs:
+
+```rust
+pub(crate) enum NativeProducerFailure {
+    Ordinary(crate::Error),
+    NormalizedWork(rdocx_oxml::OxmlError),
+}
+```
+
+This is error transport, not a public Error variant, binding, framework, Source carrier or grant. Conversion from arbitrary Native/Oxml errors creates Ordinary only. A `NormalizedWork` variant is constructed solely from the inner failure of a selected lower typed producer. Its payload is the genuine actual old error, never a callback-supplied Native error. Public non-template Native methods flatten it back to `crate::Error::Oxml(old)`. Public render roots and their actual selected physical-story owners map only this variant to the exact F333 historical `invalid template: a rendered field needs more work than the template admitted` reason. F336 applies the existing selected actual-part suffix only where its actual checked related owner exists. No suffix or credit comes from a filename or optional part name alone.
+
+At each shared helper below, put the substantive existing algorithm into a private `_with_producer_outcome` body. Its parameters, receiver, lifetimes and existing generics are exactly unchanged from its cited current declaration. Its existing Result<T> return becomes `std::result::Result<T, NativeProducerFailure>`. This exact return transformation includes the original successful T, not a nested model substitute. Its existing ordinary adapter keeps its old signature and flattens once. Template parents call the typed body and propagate the actual private enum. Any non-template parent calls the ordinary adapter. Actual old matches/fallbacks inspect the contained old error and make their original choice before returning a selected failure or genuine success. Do not flatten in the middle and tag the resulting Native Error later.
+
+The following current call-site inventory covers actual method names in the three F333 Native source files, before their large test banks. Each row is a concrete helper/call disposition and retains every listed original producer order. It is not an instruction to migrate unrelated same-named model methods or cfg(test) test helpers. Actual source typing must confirm each receiver is the real ScopedWordOperation before editing. Where the same substantive helper is reachable from both template and ordinary paths, the two entries above share its algorithm. Where it is template-only, preserve the existing signature at its public boundary and select the typed private body internally. Direct pure recipe users keep the Q1667 disposition, not a work-error channel.
+
+| Current helper and existing source file | Actual operation calls, in existing order | Selected disposition |
+|---|---|---|
+| `namespace_replay_copy`, `crates/rdocx/src/document.rs` | `repeat_source` at5484 | Typed body for template owner, ordinary adapter for other callers |
+| `replay_nested_namespace_declarations_in`, `crates/rdocx/src/document.rs` | `compose_sources` at6070, `compose_sources` at6156, `repeat_source` at6157 | Typed body for template owner, ordinary adapter for other callers |
+| `apply_borrowed_template_source_edits`, `crates/rdocx/src/document.rs` | `compose_sources` at8485 | Typed body for template owner, ordinary adapter for other callers |
+| `read_document`, `crates/rdocx/src/document.rs` | `source_document` at12194 | Typed body for template owner, ordinary adapter for other callers |
+| `document_source`, `crates/rdocx/src/document.rs` | `source_model_document_from_read` at12326, `source_model_document` at12333 | Typed body for template owner, ordinary adapter for other callers |
+| `serialize_in`, `crates/rdocx/src/document.rs` | `source_model_body_item_from_read` at12822, `repeat_source` at12829, `source_model_body_item` at12840, `repeat_source` at12850, `repeat_source` at12906 | Typed body for template owner, ordinary adapter for other callers |
+| `assemble_in`, `crates/rdocx/src/document.rs` | `compose_sources` at12965, `declare_source_w14_on_root` at12966, `repeat_source` at12967, `repeat_source` at13012 | Typed body for template owner, ordinary adapter for other callers |
+| `package_authoritative_body_source`, `crates/rdocx/src/document.rs` | `compose_sources` at17400, `compose_sources` at17406, `close_source_namespaces` at17407, `compose_sources` at17410, `compose_sources` at17434, `close_source_namespaces` at17435, `compose_sources` at17437, `compose_sources` at17447 | Typed body for template owner, ordinary adapter for other callers |
+| `set_story_source_xml_in`, `crates/rdocx/src/document.rs` | `declare_source_w14_on_root` at19094, `repeat_source` at19095, `source_comments` at19195, `source_notes` at19225 | Typed body for template owner, ordinary adapter for other callers |
+| `serialized_note_fragment_in`, `crates/rdocx/src/document.rs` | `source_model_note_from_read` at19464, `source_model_notes` at19483, `compose_sources` at19499, `close_source_namespaces` at19503 | Typed body for template owner, ordinary adapter for other callers |
+| `append_story_sources_to_root`, `crates/rdocx/src/document.rs` | `compose_sources` at19749 | Typed body for template owner, ordinary adapter for other callers |
+| `append_generated_note_sources_to_root`, `crates/rdocx/src/document.rs` | `compose_sources` at19990 | Typed body for template owner, ordinary adapter for other callers |
+| `paired_text_box_projection`, `crates/rdocx/src/document.rs` | `document_block` at20557 | Typed body for template owner, ordinary adapter for other callers |
+| `copy_template_source_range`, `crates/rdocx/src/document.rs` | `compose_sources` at20789 | Typed body for template owner, ordinary adapter for other callers |
+| `retain_template_source_range`, `crates/rdocx/src/document.rs` | `compose_sources` at20804 | Typed body for template owner, ordinary adapter for other callers |
+| `prepare_template_source_programs_in`, `crates/rdocx/src/document.rs` | `compose_sources` at21022, `close_source_namespaces` at21024 | Typed body for template owner, ordinary adapter for other callers |
+| `paired_scoped_edits`, `crates/rdocx/src/document.rs` | `replace_block_with_literal_input` at21418 | Typed body for template owner, ordinary adapter for other callers |
+| `canonicalize_all_drawing_ids`, `crates/rdocx/src/document.rs` | `repeat_source` at31340 | Typed body for template owner, ordinary adapter for other callers |
+| `canonicalize_related_story_relationships`, `crates/rdocx/src/document.rs` | `repeat_source` at31781 | Typed body for template owner, ordinary adapter for other callers |
+| `from_package_reusing`, `crates/rdocx/src/document.rs` | `source_document` at32244, `source_notes` at32436, `reserve_template_text_copy` at32439, `source_comments` at32467 | Explicit scoped-note/metadata completion, preserve actual ordinary fallback |
+| `prepare_current_field_models`, `crates/rdocx/src/document.rs` | `prepare_template_field_from_read` at32975, `prepare_template_field` at32981, `install_template_prepared_fields` at33007 | Typed body for template owner, ordinary adapter for other callers |
+| `serialized_main_part_with_scans`, `crates/rdocx/src/document.rs` | `repeat_source` at33747 | Typed body for template owner, ordinary adapter for other callers |
+| `canonical_source_in`, `crates/rdocx/src/document.rs` | `repeat_source` at33792 | Typed body for template owner, ordinary adapter for other callers |
+| `flush_dirty_related_story_models_in`, `crates/rdocx/src/document.rs` | `source_notes` at35050, `repeat_source` at35078, `repeat_source` at35099, `source_model_notes` at35123, `repeat_source` at35131, `source_model_comments_from_read` at35168, `source_model_comments` at35174, `repeat_source` at35181 | Typed body for template owner, ordinary adapter for other callers |
+| `refresh_related_story_caches_in`, `crates/rdocx/src/document.rs` | `source_notes` at35499, `source_comments` at35517 | Typed body for template owner, ordinary adapter for other callers |
+| `project_fragment_part_source`, `crates/rdocx/src/document.rs` | `compose_sources` at36611, `repeat_source` at36620 | Typed body for template owner, ordinary adapter for other callers |
+| `omit_glossary_selected_body_comments_in`, `crates/rdocx/src/document.rs` | `compose_sources` at44064, `close_source_namespaces` at44069, `compose_sources` at44108, `repeat_source` at44117 | Typed body for template owner, ordinary adapter for other callers |
+| `omit_glossary_fragment_note_comments_in`, `crates/rdocx/src/document.rs` | `compose_sources` at44183, `close_source_namespaces` at44188, `compose_sources` at44192, `repeat_source` at44201 | Typed body for template owner, ordinary adapter for other callers |
+| `fragment_note_dependency_in`, `crates/rdocx/src/document.rs` | `compose_sources` at44250, `close_source_namespaces` at44251, `repeat_source` at44252 | Typed body for template owner, ordinary adapter for other callers |
+| `ensure_fragment_note_part_staged_in`, `crates/rdocx/src/document.rs` | `source_model_notes` at44404, `repeat_source` at44412 | Typed body for template owner, ordinary adapter for other callers |
+| `publish_fragment_note_staged_in`, `crates/rdocx/src/document.rs` | `compose_sources` at44490, `source_notes` at44499, `repeat_source` at44504 | Typed body for template owner, ordinary adapter for other callers |
+| `replace_scoped_candidate`, `crates/rdocx/src/document.rs` | `replace_block_with_literal_input` at55462 | Typed body for template owner, ordinary adapter for other callers |
+| `template_note_identities`, `crates/rdocx/src/document.rs` | `source_notes` at56214 | Typed body for template owner, ordinary adapter for other callers |
+| `template_fragment_program_from_source`, `crates/rdocx/src/document.rs` | `close_source_namespaces` at56288, `compose_sources` at56291 | Typed body for template owner, ordinary adapter for other callers |
+| `template_require_cell_source`, `crates/rdocx/src/document.rs` | `repeat_source` at56320, `close_source_namespaces` at56338, `compose_sources` at56345 | Typed body for template owner, ordinary adapter for other callers |
+| `template_publish_program_source`, `crates/rdocx/src/document.rs` | `compose_sources` at56412, `repeat_source` at56417 | Typed body for template owner, ordinary adapter for other callers |
+| `template_import_repeated_blocks`, `crates/rdocx/src/document.rs` | `compose_sources` at56608, `close_source_namespaces` at56615, `repeat_source` at56668, `source_model_comments` at56801, `repeat_source` at56824 | Typed body for template owner, ordinary adapter for other callers |
+| `template_publish_scalar_source`, `crates/rdocx/src/document.rs` | `repeat_source` at57031 | Typed body for template owner, ordinary adapter for other callers |
+| `apply_fragment_xml_edits`, `crates/rdocx/src/field.rs` | `compose_sources` at5838, `repeat_source` at5846 | Typed body for template owner, ordinary adapter for other callers |
+| `import_fragment_content_with_state`, `crates/rdocx/src/field.rs` | `repeat_source` at6356, `source_notes` at6683, `source_notes` at6707, `repeat_source` at7336, `source_notes` at7734, `compose_sources` at7778, `close_source_namespaces` at7786, `repeat_source` at7788, `repeat_source` at8240, `compose_sources` at8497, `repeat_source` at9355, `source_model_comments` at9485, `source_comments` at9521, `source_model_comments` at9577, `repeat_source` at9668 | Typed body for template owner, ordinary adapter for other callers |
+| `remap_fragment_style_collisions`, `crates/rdocx/src/field.rs` | `repeat_source` at10908 | Typed body for template owner, ordinary adapter for other callers |
+| `remap_fragment_companion`, `crates/rdocx/src/field.rs` | `compose_sources` at11789, `compose_sources` at11806, `repeat_source` at11812 | Typed body for template owner, ordinary adapter for other callers |
+| `fragment_selected_dependency_owners`, `crates/rdocx/src/field.rs` | `source_notes` at12047 | Typed body for template owner, ordinary adapter for other callers |
+| `patch_bookmark_source`, `crates/rdocx/src/field.rs` | `compose_sources` at21524 | Typed body for template owner, ordinary adapter for other callers |
+| `reserve`, `crates/rdocx/src/template.rs` | `reserve_template_text_copy` at246 | Template typed propagation, callback errors remain Ordinary |
+| `parse_program`, `crates/rdocx/src/template.rs` | `compose_sources` at1112, `close_source_namespaces` at1113, `template_replaceable_texts` at1114, `compose_sources` at1140, `close_source_namespaces` at1141, `template_row_replaceable_texts` at1143, `reserve_template_text_copy` at1148, `reserve_template_text_copy` at1154 | Template typed propagation, callback errors remain Ordinary |
+| `evaluate_program_blocks`, `crates/rdocx/src/template.rs` | `reserve_template_text_copy` at1302 | Template typed propagation, callback errors remain Ordinary |
+| `validate_program_numbering`, `crates/rdocx/src/template.rs` | `compose_sources` at1508, `close_source_namespaces` at1513, `source_paragraph` at1514 | Template typed propagation, callback errors remain Ordinary |
+| `format_program_execution`, `crates/rdocx/src/template.rs` | `reserve_template_text_copy` at1599 | Template typed propagation, callback errors remain Ordinary |
+| `replay_program_blocks`, `crates/rdocx/src/template.rs` | `compose_sources` at1750, `compose_sources` at1789, `compose_sources` at1857, `close_source_namespaces` at1871, `format_paragraph` at1894, `reserve_template_text_copy` at1915, `compose_sources` at1941, `compose_sources` at1978, `compose_sources` at1984, `close_source_namespaces` at1993, `compose_sources` at2002, `repeat_source` at2030, `compose_sources` at2083, `compose_sources` at2100, `compose_sources` at2141 | Template typed propagation, callback errors remain Ordinary |
+| `restore_paired_copy_root`, `crates/rdocx/src/template.rs` | `compose_sources` at2164 | Template typed propagation, callback errors remain Ordinary |
+| `replay_program`, `crates/rdocx/src/template.rs` | `repeat_source` at2226, `compose_sources` at2271 | Template typed propagation, callback errors remain Ordinary |
+| `exclusions`, `crates/rdocx/src/template.rs` | `replace_original_template_literals` at2632, `replace_original_template_literals` at2691, `repeat_source` at2693 | Template typed propagation, callback errors remain Ordinary |
+| `evaluate_expression`, `crates/rdocx/src/template.rs` | `reserve_template_text_copy` at3570, `reserve_template_text_copy` at3612, `reserve_template_text_copy` at3674 | Template typed propagation, callback errors remain Ordinary |
+| `scalar_text`, `crates/rdocx/src/template.rs` | `reserve_template_text_copy` at4500 | Template typed propagation, callback errors remain Ordinary |
+
+
+The inventory includes importer/first-note/shared factory routes and legacy source/replay/canonicalization owners, rather than assuming only the final public render catches matter. Current unrelated `restart_numbering` paragraph access at document.rs49208 stays ordinary. Existing differential/model paragraph APIs and all test banks also stay ordinary unless their concrete test intentionally exercises a new typed entry. The canonical source call list and cfg-expanded final caller census, including indirect nested local functions and any public methods outside these three files, must agree at source freeze. A syntactic same-name match is not receiver or Source proof.
+
+At document.rs32436 the scoped note factory's actual old Err branch runs a zero-text reservation before Default. Retain that exact reservation and its old winning error for the old/ordinary note channel. The new combined producer metadata/work entry separates actual normalized refusal before deciding the selected F333 consumer outcome. The independently named text-copy error at that zero reservation remains ordinary. On old success install the SAME notes and metadata completion before any successful return. On old ordinary failure keep the old zero-text check and fallback, and do not fabricate a successful producer Read or a note-source binding. New metadata never enters that fallback. This is the selected consumer distinction, not a change to the ordinary note reader's public Result.
+
+All external formatter callbacks still execute at their exact actual Native location, frequency and order. A callback error is Ordinary immediately, including identical InvalidValue, Io(Other), Io(OutOfMemory), XML-I/O and historical template-error payloads. If it occurs before a producer, no producer runs to supply a tag. If it occurs after an earlier successful producer, success is not a retained tag. If a real producer error is intentionally caught by an old fallback and a later callback fails, the later callback remains Ordinary. No `NativeProducerFailure` escapes a public Native or Python boundary.
+
+### Outcome work and genuine discriminators
+
+The larger public/private error surface does not authorize more source materialization, XML parsing, metadata repair scans, callback calls, publication, pending replay or getters. Successful Legacy output has no marker allocation and no new error probe. Its only new sink storage is the explicit outcome enum. Successful Classified output also allocates no error marker. At a genuine Classified normalized writer failure, the actual old error, its Arc and the marker's unavoidable I/O envelope have real bounded error-path allocation and drop costs. Enumerate and measure their actual capacities and allocation bytes under the selected work/probe contract. They are failure transport only and grant zero work. No clone of whole XML, Source, model, Field collection or original registry is added. No fallible metadata work follows G4 commit. Allocation failure here follows the actual existing infallible-allocation limitations unless a selected real fallible allocation is reached, never a healthy-zero or Unknown substitute.
+
+Add the following discriminators to the existing provider bank. These supplement every existing G1-G4, Q694/Q732, Q744/Q745/Q748/Q750, scope/funding/once-per-copy, quote/entity/split instruction, Native A1-A21, mutant and unchanged49 harness requirement.
+
+| ID | Genuine setup and expected observable outcome | Required evidence |
+|---|---|---|
+| Q560-P01 | For every31 sibling and original typed compose/rewrite/repeat, genuine valid inputs return the actual value and unchanged owned bytes/maps/ordered model content compared with an independent same-input ordinary operation | Per-root collected/executed cases and actual output facts, no shared Source between operations |
+| Q560-P02 | Real same-operation local constructor refusal and actual normalized output refusal reach their producer branches and return only the work channel with the actual old payload | Separate producer site and actual branch evidence, no assigned internal quota/refusal flags |
+| Q560-P03 | Genuine registry refusal is ordinary even with identical text, and earlier invalid membership/range/checked arithmetic wins before an unreached work guard | Actual reached competitor order and legacy payload/effects |
+| Q560-P04 | Actual first local/output guard classification and real second writer_error payload preserve the old lock release, query order and old result | Reuse genuine Q564 control plus current affected routes, no lock-overlap inference |
+| Q560-P05 | Genuine namespace zero-insertion and paid nonzero-insertion, w14 no-op and insertion, nested child composition and paragraph final-writing branches preserve output roles and charge exactly their real copies | Real branch pairs, no equal-byte Source reconstruction |
+| Q560-P06 | Actual note/comment/document/paragraph readers install read facts only after old success, and actual model writers retain existing pointer/current-origin/constructor checks | Each constructor/from-read family, malformed/foreign and genuine successful model pairs |
+| Q560-P07 | The actual note old malformed fallback and zero-reservation error priority remain ordinary, while new metadata and real normalized work use their separate selected channels | Same actual returned notes and installed paired source, no second read |
+| Q560-P08 | Independent template-copy exhaustion stays ordinary, successful callback text is admitted once, and a preexisting actual field-work guard uses only its own reached work outcome | Genuine separate-budget controls and actual old order |
+| Q560-P09 | An external formatter returns each public error shape with identical historical text before and after successful producer work | Exact callback class/payload/order and atomic state, no normalized relabel |
+| Q560-P10 | An old optional wrapper/catch swallows its real producer failure and later ordinary work or callback fails | The later error remains ordinary with no residual tag |
+| Q560-P11 | Classified normalized sink failure is decoded at each real quick_xml/direct-I/O conversion with the old Io/XML wrapper preserved, and arbitrary generic Writer errors remain ordinary | Actual Writer<Vec<u8>> and Normalized instantiations plus real custom writer control, no private marker construction by the test |
+| Q560-P12 | All public ordinary, typed lower, Native and installed Python exits contain no private marker or private enum and preserve old ordinary errors | Exact error-shape traversal and callback replay of an actually returned public error |
+| Q560-P13 | Original no-op, optional None and legacy paths keep original parse/getter/callback/copy counts, no extra error observation allocation on success, and selected resource upper bounds hold | Actual counter/work/capacity data and current-source qualification |
+| Q560-P14 | Original mandatory versioned/legacy/grammar/formatter/loop-only and same-input Python refusal and success matrix all runs over the final actual provider and Native consumer source | Provider LOCAL plus affected Native/installed Python, with every original acceptance row retained |
+
+Mutants must independently flatten a reached inner work outcome early, classify by public text, classify registry as normalized, tag a callback lookalike, leak an ignored error tag, misclassify the independent text-copy budget, omit one namespace/format/model-root channel, renew generated Source/input, apply a Field rewrite twice, retain the output mutex into the registry decision, or lose an actual old error to new metadata. Every mutant needs an actual discriminating case and observed outcome. A semantic failure is not inferred from compilation failure. Unavailable genuine setup remains pending, not a fabricated exercised case.
+
+This concrete complete-surface direction is ready for independent contract assessment, not approval or implementation. Actual private enclosing-call closure, marker conversion, borrow/type/cfg and protected-width compatibility, successful and failure-path resource measurements, current canonical union, F-X362 LOCAL, formal dependency ancestry, independent review and every provider/full final gate remain unperformed. The work does not create any General/Bytes Source credit, wider allowance, new source role, approval status or qualified historical runtime.
+
+
+### Source checkpoint limits for this concrete draft
+
+The known direct local/output refusal assignments are current text.rs4016/4433/4516/5584/6409. The registry assignment at2914 remains Registry/Other. Direct producer guard decisions at4242 and the actual wrapper decision at17879 are also typed at their old branch, not recovered from a later root. Constructor action reservation at4508 gets a substantive `prepare_leaf_actions_classified(&mut self, actions: usize) -> std::result::Result<usize, SourceCopyFailure>` with the identical checked comparison, refused assignment and actual error. Typed originals/model registrations propagate this real classification at their current boundary. These are additional mandatory seeds in the enclosing-call closure, alongside the listed serializer reservations.
+
+For direct-I/O marker conversion, first inspect the concrete private marker by borrowed type. If absent, return the original error untouched. If present, consume that marker and recover its actual uniquely held old error, with no Display reconstruction or fresh error payload. For quick_xml's shared Io error, retain an Arc clone of the actual marker's old error in the original quick_xml Io arm. No private marker is Clone or exposed. This precise ownership/conversion claim must pass an actual type/borrow and original-wrapper test before implementation qualification. It is not proved by the proposed signatures alone. An inability to recover the actual old direct-I/O error is a mechanism defect to fix before approval, not permission to substitute a textual copy.
+
+The current-source consumer table is a complete direct-call inventory for its explicitly bounded three-file production ranges, not a finished transitive/cfg source qualification. Private enclosing-helper propagation and any unchanged public wrapper must be enumerated during actual source preparation, with every existing ordinary entry bound to its exact old signature and every scoped entry bound to the actual type. No existing helper is claimed available merely because its proposed name occurs in this draft. No source preparation, compiler invocation, test execution or approval occurred while writing this design.
+
+
+## Q1670 nested property, border and numbering producer closure
+
+Independent typed-producers contract pass1 found one defect, zero smells and zero nitpicks in the concrete Q560 draft. The selected actual run and paragraph writers reach nested normalized producers outside its permitted file list. Root registered Q-S961-INT-1670 and adopts extending the real existing-file scope and substantive typed producer paths. The ended report `.claude/reviews/F-X353-typed-producers-contract-pass-1.md` remains unchanged. This correction is prospective for different affected pass2. Status stays draft and neither compiler, runtime, source feasibility nor whole-plan approval is inferred.
+
+The current provider change scope is17 existing files: the original nine text.rs, document.rs, revision.rs, placeholder.rs, content_control.rs, drawing.rs, glossary.rs, ruby.rs under crates/rdocx-oxml/src and crates/oxml-core/src/raw_xml.rs, the already selected table.rs, footnotes.rs and comments.rs, and the following FIVE newly explicit lower files. The original source hashes and public39 inventory remain unchanged. No new callable in a public property, style, border or numbering API is selected. Existing ordinary public signatures and ordinary optional-emission/style behavior remain exact. The expanded private scope and work/tests must appear in the final HLD03/04/10/14 implementation impact and risk-routing record, not only in an incidental code diff.
+
+| Additional current source | SHA-256 |
+|---|---|
+| `crates/rdocx-oxml/src/run_properties.rs` | `3784fa75d8bf66aee32ff74e0312c10e3fe5dc0d50a2e78aec60983c175a2637` |
+| `crates/rdocx-oxml/src/paragraph_properties.rs` | `f5684a8509c93b7ef1d41b86778cc2776dc719fd13e309d5cce1cb2f1805b738` |
+| `crates/rdocx-oxml/src/numbering.rs` | `06559344185e57f3ac9e8fbdac6da0b0d03efe3cd37f1acdde3291ed16a04e2c` |
+| `crates/rdocx-oxml/src/borders.rs` | `465106f21495849fece5fe3f289a4ff0bacd616ba93ff730070cbc0786dc0b88` |
+| `crates/rdocx-oxml/src/styles.rs` | `f8ff259ac225091d44ea577a90a38aa0241fc8a734109b198979c004aa6b4d1b` |
+
+### Complete current nested-output constructor census
+
+A whole lower-source search finds exactly two NormalizedWordOutput struct initializers, both in text.rs, at4559 and6251. The model constructor at4571 mutates the first constructor's returned sink. The existing FieldXmlEmission::new_source_record_output at6236 is therefore a substantive constructor and prepaid-lease handback in its own right. It must select the explicit actual output mode and must not inherit the ordinary initializer by omission.
+
+The production calls of new_source_record_output are:
+
+| Existing source and actual owner | Current call sites | Required classified disposition |
+|---|---|---|
+| text.rs actual namespace/raw and Field paths |1112,5523,21030,25116,30618 | Explicit inherited output mode and immediate typed nested event/direct-I/O error conversion, with the same actual outer lease |
+| content_control.rs actual nested control serializer |1070 | Same mode-bearing constructor, nested typed serializer and original result/fallback order |
+| run_properties.rs CT_RPr::write_xml_role_core |1894 | Preserve positioned revision and modeled record branch, actual PropertyReplayContext, RPrWriteMode and style observation |
+| paragraph_properties.rs write_num_pr_transformed_leaf |834 | Preserve complete-frame Publication versus ordinary/Source selection, actual typed leaf writer and its real emission |
+| paragraph_properties.rs CT_PPr::write_xml_role_core |2075 | Preserve positioned revision/model/style precedence and actual paragraph-mark RPr path |
+| numbering.rs rewrite_generated_prefix_in |504 | Preserve prefix=w paid direct copy versus genuine generated-prefix nested writer |
+| numbering.rs merge_tabs_source_observed |2619 | Preserve original equality/occurrence copy route versus actual tab snapshot writer |
+| numbering.rs merge_repeated_property_with_work_in |2917 | Preserve styles-first observation branch, then real emission writer, then Vec writer |
+| numbering.rs write_repeated_property |3019 | Preserve actual direct-tab retained attribute merge and child writer, without a second clone or changed matching |
+| borders.rs CT_BorderEdge::snapshot |276 | Actual selected name/local/include-retained operands and same guarded attribute writer |
+| borders.rs CT_PBdr::snapshot |710 | Same selected actual border model, context and optional emission |
+| styles.rs merge_style_border_source_observed |6064 | Preserve actual styles-first branch and its observation, then genuine emission writer, then ordinary Vec writer |
+
+The remaining five current text.rs uses at33193/33294/33328/33491/33570 are existing tests. They keep Legacy through the ordinary method unless a new genuine discriminator explicitly invokes the classified constructor. They are not five extra shipping producer roots. Every production constructor row above must appear in the actual frozen source/cfg caller and initializer census. No row can be discharged by a constructor elsewhere sharing the same normalized ledger.
+
+Select the exact additional constructor contract in existing text.rs:
+
+```rust
+impl FieldXmlEmission {
+    pub(crate) fn new_source_record_output_classified(
+        &self, output: OutputOutcomeMode,
+    ) -> (NormalizedWordOutput, PrepaidXmlTransport<'static>);
+}
+```
+
+This core CONTAINS the old substantive constructor: acquire the existing output mutex, take its actual previous prepaid_xml, construct the same PrepaidXmlTransport with the same empty produced borrow and shared owner, initialize the same new-source-record sink/map/capture/work fields, and return that sink with that actual lease. Set only the explicitly selected output_outcome field in the sink. Release the mutex at the same original point before any writer activity. The old method invokes the core with Legacy and returns its actual tuple, with no second lease, buffer, ledger take or capture clone. Classified consumers pass their explicit current mode and preserve the returned lease's literal scope through their nested write and result selection. No mode is stored in FieldXmlEmission, PropertyReplayContext, registry, operation or ambient thread state. No getter, parse, origin, Source role, quota or work credit follows from the constructor.
+
+### Exact additional substantive core signatures
+
+The following declarations are the concrete selected counterparts of the actual current functions. Each remains in its existing module and impl, with its original value/borrow/observer types and existing W generic. All have real ordinary and scoped consumers. The old method retains its exact original signature and flattens this substantive core with Legacy at its existing ordinary boundary. The classified parent calls the actual core and propagates SourceCopyFailure, not an ordinary OxmlError. The new output operand controls only nested sink error representation. `mut` local bindings may remain in the implementation but are not extra operands. Existing positioned/style/mode operands are not replaced by this output mode.
+
+`crates/rdocx-oxml/src/run_properties.rs:1828`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        foreign_word_namespace: Option<&str>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1850`, existing `write_paragraph_mark_xml_role`:
+
+```rust
+pub(crate) fn write_paragraph_mark_xml_role_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        foreign_word_namespace: Option<&str>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:1871`, existing `write_xml_role_core`:
+
+```rust
+pub(crate) fn write_xml_role_core_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        context: &crate::text::PropertyReplayContext<'_>,
+        mode: RPrWriteMode,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3038`, existing `write_modeled_record`:
+
+```rust
+fn write_modeled_record_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        context: &crate::text::PropertyReplayContext<'_>,
+        mode: RPrWriteMode,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3526`, existing `write_word_value`:
+
+```rust
+fn write_word_value_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    prefix: &str,
+    local: &str,
+    value: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3545`, existing `write_rpr_with_positioned_raw`:
+
+```rust
+fn write_rpr_with_positioned_raw_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    generated: &[u8],
+    rpr: &CT_RPr,
+    mode: RPrWriteMode,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/run_properties.rs:3778`, existing `write_rpr_raw_before`:
+
+```rust
+fn write_rpr_raw_before_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    rpr: &CT_RPr,
+    raw_order: &[usize],
+    raw_index: &mut usize,
+    before: (u8, usize),
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:810`, existing `write_num_pr_transformed_leaf`:
+
+```rust
+fn write_num_pr_transformed_leaf_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&mut crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:917`, existing `write_num_pr_leaf`:
+
+```rust
+fn write_num_pr_leaf_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    original: Option<u32>,
+    current: Option<u32>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&mut crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:1000`, existing `write_num_pr_extras`:
+
+```rust
+fn write_num_pr_extras_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extras: &[(usize, usize, Vec<u8>)],
+    boundary: usize,
+    scrub_local: Option<(&[u8], &[String])>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2038`, existing `write_xml_role`:
+
+```rust
+pub(crate) fn write_xml_role_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2047`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:2057`, existing `write_xml_role_core`:
+
+```rust
+pub(crate) fn write_xml_role_core_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        positioned: bool,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3221`, existing `write_modeled_record`:
+
+```rust
+fn write_modeled_record_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3517`, existing `write_justification`:
+
+```rust
+fn write_justification_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    prefix: &str,
+    value: ST_Jc,
+    context: &crate::text::PropertyReplayContext<'_>,
+    retained: &[(String, String)],
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3550`, existing `write_ppr_with_positioned_raw`:
+
+```rust
+fn write_ppr_with_positioned_raw_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    generated: &[u8],
+    ppr: &CT_PPr,
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/paragraph_properties.rs:3784`, existing `write_ppr_raw_before`:
+
+```rust
+fn write_ppr_raw_before_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    ppr: &CT_PPr,
+    raw_order: &[usize],
+    raw_index: &mut usize,
+    before: (u8, usize),
+    context: &crate::text::PropertyReplayContext<'_>,
+    styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:492`, existing `rewrite_generated_prefix_in`:
+
+```rust
+fn rewrite_generated_prefix_in_classified(
+    raw: &[u8],
+    prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:515`, existing `write_rewritten_prefix`:
+
+```rust
+fn write_rewritten_prefix_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:551`, existing `write_xml_events`:
+
+```rust
+fn write_xml_events_classified<W: std::io::Write>(writer: &mut Writer<W>, raw: &[u8], output: crate::text::OutputOutcomeMode) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:561`, existing `write_extras_at`:
+
+```rust
+fn write_extras_at_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    position: usize,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:1056`, existing `write_typed_leaf_raw_in`:
+
+```rust
+pub(crate) fn write_typed_leaf_raw_in_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:1075`, existing `write_typed_leaf_raw_observed_in`:
+
+```rust
+pub(crate) fn write_typed_leaf_raw_observed_in_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    word_prefixes: &[String],
+    value: Option<&str>,
+    output_word_prefix: &str,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&mut crate::styles::StylesNumberingLeafObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2575`, existing `merge_tabs_source_observed`:
+
+```rust
+pub(crate) fn merge_tabs_source_observed_classified(
+    original: &[u8],
+    current: Option<&crate::borders::CT_Tabs>,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2662`, existing `write_tabs_snapshot`:
+
+```rust
+fn write_tabs_snapshot_classified<W: std::io::Write>(
+    generated: &mut Writer<W>,
+    current: &crate::borders::CT_Tabs,
+    original_typed: &crate::borders::CT_Tabs,
+    overlay: &OccurrenceOverlay,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2719`, existing `merge_direct_tab_attributes`:
+
+```rust
+fn merge_direct_tab_attributes_classified<'e>(
+    original: &BytesStart<'_>,
+    generated: &[u8],
+    inherited_prefixes: &[String],
+    emission: Option<&'e crate::text::FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<crate::text::FieldXmlStart<'e, 'static>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2876`, existing `merge_repeated_property_with_work_in`:
+
+```rust
+fn merge_repeated_property_with_work_in_classified(
+    original: &[u8],
+    generated: &[u8],
+    word_prefixes: &[String],
+    kind: PropertyKind,
+    depth: usize,
+    generated_sources: Option<&[Option<usize>]>,
+    preservation: (
+        &PreservationPrefixes,
+        bool,
+        Option<&crate::text::FieldXmlEmission>,
+        Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(Vec<u8>, usize), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:2949`, existing `write_repeated_property`:
+
+```rust
+fn write_repeated_property_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    original: &[u8],
+    generated: &[u8],
+    word_prefixes: &[String],
+    kind: PropertyKind,
+    depth: usize,
+    generated_sources: Option<&[Option<usize>]>,
+    preservation: (
+        &PreservationPrefixes,
+        bool,
+        Option<&crate::text::FieldXmlEmission>,
+        Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:3113`, existing `merge_property_child`:
+
+```rust
+fn merge_property_child_classified(
+    original: &[u8],
+    generated: &[u8],
+    word_prefixes: &[String],
+    kind: PropertyKind,
+    depth: usize,
+    tab_sources: Option<&[Option<usize>]>,
+    preservation_prefixes: &PreservationPrefixes,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/numbering.rs:3237`, existing `write_level_property`:
+
+```rust
+fn write_level_property_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    property: LevelProperty<'_>,
+    preservation: Option<(LevelProperty<'_>, &[u8], &[String])>,
+    word_prefix: &str,
+    preservation_prefixes: &PreservationPrefixes,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:247`, existing `write_snapshot`:
+
+```rust
+fn write_snapshot_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        name: &str,
+        local: bool,
+        include_retained: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:268`, existing `snapshot`:
+
+```rust
+fn snapshot_classified(
+        &self,
+        name: &str,
+        local: bool,
+        include_retained: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:298`, existing `write_xml_in`:
+
+```rust
+pub(crate) fn write_xml_in_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        name: &str,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:309`, existing `write_xml_in_observed`:
+
+```rust
+pub(crate) fn write_xml_in_observed_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        name: &str,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<(
+            &mut crate::styles::StylesWriterObservation<'_>,
+            crate::styles::StylesLayerFamily,
+            u8,
+        )>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:645`, existing `merge_source_in`:
+
+```rust
+pub(crate) fn merge_source_in_classified(
+        raw: &[u8],
+        original_selected: &[u8],
+        selected: Option<&Self>,
+        selected_owner: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:662`, existing `merge_source_observed`:
+
+```rust
+pub(crate) fn merge_source_observed_classified(
+        raw: &[u8],
+        original_selected: &[u8],
+        selected: Option<&Self>,
+        selected_owner: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:708`, existing `snapshot`:
+
+```rust
+fn snapshot_classified(&self, emission: Option<&crate::text::FieldXmlEmission>, output: crate::text::OutputOutcomeMode) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:730`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:740`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:1111`, existing `write_xml_role_in`:
+
+```rust
+pub(crate) fn write_xml_role_in_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/borders.rs:1121`, existing `write_xml_role_observed`:
+
+```rust
+pub(crate) fn write_xml_role_observed_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/styles.rs:6034`, existing `merge_style_border_source_observed`:
+
+```rust
+pub(crate) fn merge_style_border_source_observed_classified(
+    raw: &[u8],
+    before: Option<&Vec<u8>>,
+    after: &[u8],
+    inherited: &[String],
+    selected_owner: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&mut StylesWriterObservation<'_>>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Vec<u8>, crate::text::SourceCopyFailure>;
+```
+
+`crates/rdocx-oxml/src/styles.rs:6091`, existing `write_style_border_source`:
+
+```rust
+fn write_style_border_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    before: Option<&Vec<u8>>,
+    after: &[u8],
+    inherited: &[String],
+    selected_owner: bool,
+    context: (
+        Option<&crate::text::FieldXmlEmission>,
+        Option<&mut StylesWriterObservation<'_>>,
+    ),
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure>;
+```
+
+These declarations extend the already selected exact source transformation to the enclosing property, border and numbering stack. Actual shared helpers further inside these substantive bodies use the same pinned-operand/type return transformation when they can emit, reserve or forward one of these actual failures. No new public property/numbering API, existing generic width change or callback adapter follows from an internal classified core. In particular styles observation already called observed is not normalized-error observation. The two remain separate operands and no StylesWriterObservation becomes proof of a Field refusal.
+
+At text.rs11127, the actual classified run writer calls CT_RPr::write_xml_role_classified. At text.rs23150, the actual classified paragraph writer calls CT_PPr::write_xml_role_in_classified. Paragraph-mark formatting calls the actual CT_RPr paragraph-mark core, not the ordinary run-mode core. Numbering-leaf consumers use the actual typed leaf classified chain. Snapshot and merge consumers listed above select the corresponding substantive classified callee whenever they are inside the same classified producer stack. All ordinary public border/numbering/style/Run/Paragraph writers keep their original adapters and actual legacy branch behavior.
+
+An optional None emission does not fabricate a sink, frame, origin, callback or work admission. Optional styles Some keeps its actual existing branch priority, observation initialization, completion/invalidation and output. When both options are genuinely supplied, retain the actual styles-first choice where that is the original algorithm, and still propagate any real classified reservation failure at its existing emission call. Do not silently select the normalized sink instead because its mode is Classified. Any independent style writer admission/error remains ordinary. No style registry/budget/refusal is renamed to normalized Field refusal.
+
+Every actual Quick XML event write and direct write_all in these classified bodies decodes the private normalized sink marker at its immediate real conversion. Ordinary attribute, namespace, UTF-8, parser, range, occurrence, prefix, missing child and style errors remain Other and keep their actual original order and values. A public old-error fallback examines the actual contained old error at its same original point. A swallowed failure dies there. No tag is retained after a healthy snapshot or used for a later error. No marker may cross an OxmlError-only helper to a property/root catch, and SourceCopyFailure::From<OxmlError> stays Other-only.
+
+### Q1670 work, errors and discriminators
+
+The actual constructor continues to clone precisely its existing word_capture and work Arcs, initialize precisely its existing source map and Vec, and own the same prepaid lease. The explicit enum adds only its previously disclosed sink storage. Successful Legacy and Classified property/numbering writes allocate no error marker, scan XML no extra time, copy no extra property/source image and acquire no extra ledger lock. Count the same actual original nested generated Vec/String capacities and actual old copies. On a genuine Classified nested refusal, account for the already selected error-owned wrapper/Arc and drop costs exactly once. A child failure is not another successful publication or grant. No old input, original/current Source admission, selected metadata, G3/G4 commit, emitted/constructor allowance, template-copy budget or retained-revision prepayment is changed by this propagation.
+
+Extend P01/P02/P05/P06/P10/P11/P13 and their actual source/cfg inventories with:
+
+| ID | Genuine nested input and required observable discriminator |
+|---|---|
+| Q1670-P01 | Real positioned run-property retained revision with an actual FieldXmlEmission: compare actual ordinary/scoped successful XML and retained raw order, then reach a genuine nested normalized writer failure with its actual old payload in the work channel |
+| Q1670-P02 | Real positioned paragraph-property retained revision and paragraph-mark properties: preserve old order, source bindings, mode and error competitors, with a genuine nested writer refusal distinguished from ordinary invalid properties |
+| Q1670-P03 | Actual scoped-publication numPr transformed leaf and both prefix=w copy and renamed prefix branches: preserve actual scoped selection, values, namespaces, copied/generated output and exact work outcomes |
+| Q1670-P04 | Actual tabs equality/occurrence copy and changed tab snapshot, repeated-property emission and retained direct-tab attribute child writer: each nested constructor route forwards the selected mode and typed failure without renewal, early flattening or an extra snapshot |
+| Q1670-P05 | Real border-edge and paragraph-border source snapshots plus selected retained border merge: preserve unchanged edge/container payload and actual namespace/attribute errors, with a genuine emission-backed refusal in the work channel |
+| Q1670-P06 | Real optional-style None/Some and emission None/Some as actually reachable through the existing style/property consumers: preserve styles-first branch and completion invalidation and keep independent style errors ordinary, without inventing an unreachable combination |
+| Q1670-P07 | A genuine earlier ordinary namespace/typed-leaf/prefix/attribute error wins before an unreached nested reservation, while a real nested failure swallowed by an old optional path leaves no tag on a later ordinary failure |
+| Q1670-P08 | Public ordinary and typed property-containing producer errors expose no marker. Source/read facts, registry identity, original/retained/current roles, held snapshots and old publication bytes remain exact on success/refusal |
+
+Use actual admitted fixtures/constructors and the existing bounded work model. No test may assign refusal, allowance, emitted, constructor or Source internals, manufacture a marker or hardcode a failure to claim coverage. If a genuine mandatory branch is not yet constructible, its qualification remains pending and cannot be replaced by Unknown or a healthy-zero case. Mutants omit mode at EACH constructor family above, flatten a nested property/numbering error, convert an ordinary style error to work refusal, move the prepaid lease scope, alter old styles-first priority or drop actual retained attributes. Require actual semantic discriminators, never compilation/setup failure as a kill.
+
+Before freeze, reconcile the actual full constructors, enclosing callers, optional branches, ordinary adapters, event/direct-I/O conversions and protected signature/cfg widths against the expanded17-file set. The cited real omitted constructors are now explicitly inside the allowed scope and exact propagation contract. This design amendment does not pretend that writing a constructor census is successful Rust or executed resource proof. Different affected contract pass2 is mandatory before approval, and F-X362 genuine LOCAL, current provider ancestry, full Source/work/funding/error/source union, Native/Python adoption and all final riders remain unchanged and pending.

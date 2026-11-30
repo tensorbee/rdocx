@@ -3801,6 +3801,9 @@ Register the F333 design assertion at former line159 that a public render-entry 
 Adopt producer-classified transport at the actual lower operation boundary, with no public-entry message or sticky-state fallback. F353 owns one additive repeat_source_with_work_outcome method and the shared classified copy core. F333 consumes the typed channel. F336 owns its part-qualified related-repeat message. Preserve every original named-refusal acceptance criterion, and keep other actual normalized producers explicit until their own typed boundaries close. Do not silently drop those paths or claim this one repeat method closes all render errors. Obtain a different combined assessment before selecting the exact extension.
 
 
+
+INT selects the complete typed producer-outcome direction for the current actual producer surface. Ordinary existing signatures and their old error, fallback and callback order remain exact, while observed siblings share substantive producer bodies and distinguish actual new refusal from an old escaping cause without text or sticky-state inference. Namespace closure, paragraph formatting, compose/repeat and model/source reader/writer roots are included alongside the original selected producers. The independent text-copy budget stays separate. Exact callable signatures, cross-crate access, swallowed-error and first-competitor proof, work accounting, Source boundaries and every caller disposition must close in the sole F353 draft before independent contract review and approval. This direction supplies no new callable or LOCAL credit. The F362 completion barrier and whole-source/funding/G3/G4 gates remain pending.
+
 ## Q-S961-INT-561, new plan prose correction
 
 Register the actual prose gate's six semicolon violations in newly added tracked F336/F346/F353 and shared sprint text. Adopt full-stop punctuation and matching sentence capitals, including the same new sentence in untracked F333 and mirrored progress records. The saved exact replacements change no signature or contract meaning. Preserve code punctuation. Rerun prose and obtain a different finite correction assessment alongside the affected contract review. No product, status or runtime acceptance changes.
@@ -9045,3 +9048,59 @@ The unsealed installed preparation retains a borrowed F387 target label in its e
 ## Q-S961-INT-1662, F-X407 qualify the marker census closure type
 
 The first fixed-source CHECK reports E0282 and E0283 at comments.rs5440 because the fallible marker census closure's local Result has no explicit error type. Bind that existing local as Result<()> without changing its operations, error order, counters or tests. All three actual children ended with source guards qualified, while build, catalogues, bodies and new exports remain unvisited. This compiler setup failure supplies no semantic RED or GREEN. Independently review the one-line successor before a separate affected execution.
+
+## Q-S961-INT-1663, F-X407 decode the sealed preparation envelope
+
+Root's launch preflight assumed a flat16-member preparation manifest, but the sealed successor uses a files envelope. The assertion stopped before writing a grant or launching any child. Preserve that zero-child setup outcome, decode the actual envelope and authenticate all16 member lengths and hashes before issuing the separate finite grant. The manifest and helper hashes already match the author's seal. No product source or semantic outcome follows from this preflight mistake.
+
+## Q-S961-INT-1664, F-X407 preserve the actual mixed case protocol
+
+Root's postprocessing incorrectly expected28 BEGIN and END pairs. The frozen original bank has24 explicit END markers plus four work observations whose later assertions are decided by the enclosing test's result. Actual eight-selector libtest success remains unchanged. Preserve the failed postprocessing assertion, classify the24 exact case markers and four frozen size/repeat work rows separately, and require successful complete enclosing scope/work execution for the latter. Do not alter tests, fabricate markers or rerun product bodies solely for this evidence correction.
+
+## Q-S961-INT-1665, F-X407 reconcile the selected Header dependency consumer
+
+The qualified current F37832 aggregate completes31 rows and fails only G-F-N at worker document.rs63847. Its appended Header-dependency control still asserts that F378HeaderOnly and numbering23 have no import maps because those definitions belong to F380. F380 is now completed and the actual importer includes the selected Header's dependencies. Adopt a bounded source-derived consumer correction after confirming the real selected Header, allocator policy and definitions, with saved/reopened references and old source custody retained. Preserve original fixtures, all other General/rich rows and the frozen F40728 bank. Do not copy observed output into a whole golden vector or weaken product dependency ownership. All affected destructive T/S consumers pass their new final-refusal assertions in this same run.
+
+## Q-S961-INT-1666, F-X387 bind the requested side in a shared source frame
+
+Independent raw-carrier source pass1 finds one defect at comparison.rs17850. The new selector compares the occurrence role with the frame's mutable capture role. Production captures original into that frame with role0, then switches it to role1 for edited capture before publishing the shared frame. The original occurrence remains role0, so its new carrier is rejected and the old published carrier remains. Bind the actual requested side independently of the frame's final capture role, preserving every receipt, arena, constructor, parser, hash, owner and bounds check. Add a genuine two-side capture control. The isolated role0 test and static formatting do not close this defect.
+
+## Q-S961-INT-1667, F-X333 classify every current identity-edit consumer
+
+Current-source design census identifies real body_identity_edits consumers beyond the seven in F333 plan99. Current field.rs7308,7341,7443,10198,11253,11515,11794,21318 and21502 cover fragment/comment identity, companion rewrite, copied allocation/bookmark rename and ordinary remap paths. Reconcile the complete actual callable census with explicit ordinary merged-edit or lower-recipe consumption for each route. General and Bytes paths gain no invented Source or Field credit. Preserve all existing acceptance and known Q560 producer gaps. F333 remains unapproved until its actual F353 provider contract closes the unresolved boundaries.
+
+## Q-S961-INT-1668, F-X407 bind the installed capture target description
+
+The unexecuted F407 installed preparation retains F381's binding-target value in its copied environment specification. Actual proposed child commands already select a distinct F407 target. Preserve the sealed first preparation and create a successor whose specification describes that exact target, retaining all source, input, review and runtime guards. No child or build has run from the first preparation. This is metadata correction before the separate execution grant, without product or installed acceptance credit.
+
+## Q-S961-INT-1669, F-X407 select the actual public sensitivity caller
+
+Root's initial sensitivity preflight expected a unique prepare_template_publication(document) call, but both actual finalizers use that operand spelling. It stopped before producing or applying any candidate. Select the public chart-publication context explicitly for the helper-only-route sensitivity and preserve the genuine Source/Bytes helper call. Keep the two test consumers separate so actual execution can prove public refusal fails while the retained helper still passes. This static selection correction supplies no compiled sensitivity credit.
+
+
+## Q-S961-INT-1670, F-X353 extend typed transport through nested property writers
+
+Independent typed-producer contract pass1 finds that the permitted file set omits run_properties.rs, paragraph_properties.rs and numbering.rs, although selected text serializers call their substantive property roots. Those roots create nested NormalizedWordOutput writers and FieldXmlEmission paths while retaining ordinary OxmlError returns. Extend the actual classified cores, mode propagation, conversions, constructor census, work and tests through these existing files, or provide a complete equivalent boundary. A catch only in text.rs cannot satisfy the adopted typed-cause contract. F353 remains draft and all provider and LOCAL barriers remain.
+
+
+## Q-S961-INT-1671, F-X387 preserve physical origin in tracked nested-result capture
+
+The qualified policy witness reaches the nested Mixed case and reports missing part_span, not a role or hash rejection. Source tracing identifies tracked_field_result constructing result_sources from Default without the physical part Arc, length, hash and transformed origin mapping supplied by initial capture_result_descendants. The nested recapture then shadows its earlier qualified occurrence with no physical mapping. Carry the same-producer role-local mapping with actual transformed-piece receipts and strict joins into that capture. Preserve every bounds, arena, constructor, source and policy check, with a genuine tracked nested-alias control.
+
+
+## Q-S961-INT-1672, F-X387 record retained policy on the cached plain no-op
+
+The opaque-only four-cell case reaches the plain one-run typed-equal coalesced paragraph return before record_field_run_policy. The actual acceptance witness finds only the retained display residual unequal. Original bytes are emitted while the edited policy guard retains its unnormalized opaque residual. Record a genuine paired-selection OriginalCurrent receipt and ordered existing diagnostic for this successful no-op, preserving unsupported residuals and strict equality. Typed or byte equality alone cannot supply Source authority, and blind positional pairing is not sufficient.
+
+## Q-S961-INT-1673, F-X362 consume the operative prepared Body contract
+
+Current F362 plan1924 still selects a ParagraphStartContext-only Body root call and visibility that conflict with approved F405's operative prepared-plan contract at1159 and precedence at1437. Adopt the six-operand root_start contract with its actual RootAttributePlan, write role, emitted parent snapshot, emission and ParseCaptureWork. Retain the current original-input/capture context and substantive declaration handback selected by F4051144 and1172. Prepare a current Some Body record once after real admission and keep its owners alive, with record-None plan reuse distinct from an absent parent. Original and destination scopes remain separate. The earlier four-operand proposal is superseded and must not be restored. This is design reconciliation, with no callable or implementation credit.
+
+## Q-S961-INT-1674, F-X407 assess each caught sensitivity case independently
+
+The actual four-candidate campaign restores every baseline and passes the final healthy8. Its frozen automatic K3 decider incorrectly requires the last scoped-proof CALL to be an unrelated positive. The test catches each failed case and continues, so later selected-negative controls make that condition false even when both unrelated positives fail at their intended global-validation assertions. Preserve the original false K3 flag and outer exit1. Independently assess raw per-case CALL/END and actual panic evidence against the material criterion frozen before execution. Any supported manual disposition must be a separate source-cited assessment, with no changed expectation, replay or retroactive successful wrapper claim.
+
+
+## Q-S961-INT-1675, F-X387 use callable test document and attribute APIs
+
+The actual Source19 finite18 prefix stops at CHECK101 before any catalogue or test body. Rustc reports three nonexistent Document.clone calls in the new nested test, and the complete new-test census contains five such calls. Replace all five with the existing clone_for_staging API using its actual return contract, preserving custody and comparison semantics. Replace the new deprecated attribute unescape_value call with the existing normalized_value API and actual XML version. This is a bounded test-only callability correction. Preserve the failed compiler capsule and all unvisited outcomes, then independently review the change before a fresh affected run. Shipping code and expected results remain unchanged.
