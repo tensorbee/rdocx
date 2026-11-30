@@ -9662,3 +9662,13 @@ The F381 test-first source trace finds that comments.rs4498 to4502 rejects a roo
 ## Q-S961-INT-1604, preserve the paragraph legacy value-read boundary
 
 The proposed paragraph required-binding census reaches the existing strict helper value decoder for URI-qualified MC and xsi attributes. Source inspection establishes a legacy opaque MC value with an unknown entity can survive the old paragraph read, while the new census would propagate EscapeError. Adopt an explicit new dependency-only role that may retain unknown legacy value status at that exact newly introduced primitive and continues the complete old reader Result. Existing strict helper, materialization and Run callers retain their old errors. Unknown dependencies require a conservative actual binding roster and cannot create grants or complete proof. Namespace, name, iterator, arithmetic, resource and old parser errors are not deferred. Add direct read and late strict-closure controls, preserve real demand and record any resource refusal separately.
+
+
+## Q-S961-INT-1605, F-X374 paragraph output must reopen
+
+Actual native2 lower body reaches text.rs57609 with MissingElement("w:p root") after its emitted foreign-grant assertion passed. Preserve the clone, shift and filter operations and original expected text. Diagnose the actual serializer and namespace-qualified root, repair the executing path under the existing approved contract and add a discriminating control if required. This is an observed failure, not a root-cause claim.
+
+
+## Q-S961-INT-1606, F-X374 destination output must retain its foreign reference
+
+Actual native2 lower R9 body reaches the shared assertion at document.rs38941 with no qualifying foreign reference visited. Multiple calls share the assertion and the capture identifies no specific call. Trace the actual caller and emitted bytes before repair. Preserve the independent namespace oracle and all original empty, occupied and alternative MC destination controls. Do not infer which destination failed or weaken the required reference.
