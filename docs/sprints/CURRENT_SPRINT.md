@@ -9572,3 +9572,13 @@ The same strict run reports type-complexity at comparison.rs66362 for the nested
 ## Q-S961-INT-1586, F-X392 assert actual error results directly
 
 The same strict run reports three err-expect diagnostics at comparison.rs67277,67312 and67350. Adopt direct error-result assertions while preserving exact owning errors, messages and reached-prefix work assertions. Avoid introducing a Debug implementation solely for an assertion. The six native bodies already passed at their frozen Source2 epoch. Preserve those outcomes and rerun only affected assertions when the cleanup requires it.
+
+
+## Q-S961-INT-1587, F-X392 retain reached failed-prefix storage
+
+Independent complete working microscope pass2 reports one remaining Q1578 defect with two concrete sites. comparison.rs4435 owns xmlns:w before the fallible decode, but records ownership only after successful push4471. revision.rs4049 successfully fills the reader buffer, then element_scope or push_element may fail before the normal capacity sample4270. Adopt observing the actual namespace-name allocation before decode and actual buffer demand on every reached post-read failure, without extra parsing, payload clones, quota, unsafe access or changed old errors. Add direct first-root and later oversized failure-prefix partners. Preserve the clean functional guard assessment and actual Source2 six-body outcomes. Source3 format and strict lint now pass at their separate partial epoch, with build and bodies unvisited.
+
+
+## Q-S961-INT-1588, F-X374 keep metadata out of collapsed hyperlink Source allowance
+
+Actual frozen text.rs21007 to21024 counts every paragraph and run extra_xml byte in retained_paragraph_source_bytes, and21042/21101 feed this into collapsed_hyperlink_source_allowance. New reserved F374 metadata would therefore increase this existing allowance independently of the CT_R source_raw_bytes path already covered by Q1562. Adopt excluding only exact new reserved-position/tag records from this sum under the existing Source-credit invariant. Preserve prior root records, ordinary-position same-tag payload and missing-position bytes. Add fixed equality and R14 carrier partners. No new file, API, quota or runtime claim is selected.

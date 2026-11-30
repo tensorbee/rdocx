@@ -1135,3 +1135,8 @@ Fixed source controls cover an empty emitted scope, a foreign occupied mc, an al
 ### Q1583 absent record vocabulary
 
 Implementation tracing finds text.rs441 to443 treats mc=absent as incomplete, then text.rs482 onward still accepts nonzero grant entries. Materialization uses the grant set independently of complete, so an inconsistent absent record could introduce grants. Under the existing R16 metadata vocabulary contract, adopt refusing absent with nonzero g using the existing invalid RAW context metadata error. Preserve known and partial records, genuine empty absent behavior, lexical payload, source allowances and public APIs. Add a fixed corrupt-record partner in the existing carrier. The current ten-file candidate includes the refusal and test, both unrun and unapplied pending independent assessment. This is source-derived correction, not runtime evidence.
+
+
+### Q1588 collapsed hyperlink allowance
+
+Actual frozen text.rs21007 to21024 counts every paragraph and run extra_xml byte in retained_paragraph_source_bytes, and21042/21101 feed this into collapsed_hyperlink_source_allowance. New reserved F374 metadata would therefore increase this existing allowance independently of the CT_R source_raw_bytes path already covered by Q1562. Adopt excluding only exact new reserved-position/tag records from this sum under the existing Source-credit invariant. Preserve prior root records, ordinary-position same-tag payload and missing-position bytes. Add fixed equality and R14 carrier partners. No new file, API, quota or runtime claim is selected.
