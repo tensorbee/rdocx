@@ -8402,3 +8402,22 @@ Register inherited stale request metadata under existing S96.1 F-X374. Preserve 
 ## Q-S961-INT-1508, F-X374 public extended-comment context discriminator
 
 Register the independent applied-source coverage finding under existing S96.1 F-X374. Adopt a fixed extended-part namespace/grant and opaque mapped-entry payload through the public full111 fixture and actual same-input Python route, with immediate and reopened effective-context checks. Preserve all30 card memberships and normal controls. The direct publisher unit alone is insufficient. No shipping production change or completed gate is inferred. Formal story states and totals are unchanged.
+
+
+## Q-S961-INT-1509 and Q-S961-INT-1510, F-X374 strict test lint corrections
+
+Register the two actual scoped Clippy findings under existing S96.1 F-X374. Adopt enumerate over the fixed style identity array and direct borrowing of the unchanged modern-fixture replacement literal. Preserve both copy ordinals, wire bytes, all30 cards, expectations and shipping implementation. No lint suppression or semantic result is granted. Actual strict gate rerun and remaining LOCAL evidence stay pending. Formal story states and totals are unchanged.
+
+
+## Q-S961-INT-1511 to Q-S961-INT-1513, F-X374 first Native preservation frontiers
+
+Register the actual C3 foreign-reference promotion and the distinct C9 missing fixture context and C10 refusal-literal mismatch under existing S96.1 F-X374. Adopt actual source-frame preservation at the regeneration seam subject to a source-addressed contract, fixed context/payload seeding only in the owned selected-story fixture, and the existing primary non-internal relationship error literal. The other21 of30 cards and shared-context unit pass at their exact epoch, while9 cards fail and no complete same-input manifest or full GREEN is claimed. Preserve all first failures, opaque bytes, old fixtures' meanings and unvisited tails. Formal story states and totals are unchanged.
+
+## Q-S961-INT-1514, F-X392 active correspondence coordinates
+
+Register the independent full design review nitpick under existing S96.1 F-X392. Adopt its four exact current helper coordinates and apply the reviewed coherent live mechanism to the sole canonical draft, preserving the complete historical suffix. Mechanism and acceptance are unchanged. Different zero-finding affected assessment precedes approval or claim. Formal story states and totals are unchanged.
+
+
+## F-X392 design approved after complete contract closure
+
+The sole plan is approved after independent full contract pass2 reaches0defects0smells0nitpicks atb8746b5d1811927407877151d436050beb833ca4e90de22147b0edb11d840a9f. The exact late common-normal-owner/new-move refusal and all success/identity/consumer/native obligations remain. HLD14 reconciles the existing completed F406 prerequisite. Implementation remains pending and unclaimed, with no source writer or compiler grant supplied by approval. No LOCAL, final delivery or release result is inferred. The mandatory actual approval-state policy run follows.

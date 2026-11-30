@@ -1,6 +1,6 @@
 # F-X392, Make moved footnote reference comparisons safe under exact native identity
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X406
@@ -8,13 +8,13 @@
 
 ## Problem
 
-Q-S961-INT-144 registers MOVED-REFERENCE separately from the existing F-X287 Word-save repair. The intake describes an attributed donor Word failure and a proposed pending-reference-count refusal. Neither establishes a current integrated-source failure, proves that every repeated reference is unsafe, or authorizes narrowing the existing comparison APIs. Four constructed pairs now have authenticated current public CLI pending XML and resolved graphs, as recorded below. Version/action/package-bound Word discrimination, authentic donor coverage and the remaining consumer and selector cases are still required before selecting a safe exact-identity producer or a specifically approved atomic refusal.
+Q-S961-INT-144 registers MOVED-REFERENCE separately from F287. The current public Native swap genuinely returns Ok and emits exact signed2/3 pending4fb2caff, but pristine Word16.115.2 build26112215 refuses ordinary admission. Independent Native and Word assessments qualify those bounded records, repair was declined and no saved Word result exists. This is not a universal exact-identity impossibility theorem. Genuine Word's different pending owner scheme does not authorize Native normalization.
 
-Current `comparison.rs:6450` reconciles actual custody units. `compare_footnote_parts` at6711 compares actual signed normal-owner ids and reference inventories. `verify_footnote_destination` at7262 checks actual resolved destinations. These are existing safeguards, not native opening evidence. A new note after an existing note is a mandatory successful positive beside any proposed refusal. The draft does not select a producer change or a refusal predicate.
+Root selects a bounded late atomic compatibility refusal for actual newly authored qualified move ancestry carrying a normal signed owner common to both prepared inputs. Mandatory new-after and supported repeated non-move references remain successful. The exact private same-tree mechanism, error/options/work/consumer contract and finite tests below are proposed implementation requirements, not current APIs or source permission. Different full contract assessment is clean. The mechanism is approved for the normal claim lifecycle, with actual implementation and qualification still pending.
 
 ## Spec reference
 
-- `docs/hld/14-development-backlog.md:10611-10625`, the complete F392 registration, four shapes and native/identity requirements.
+- `docs/hld/14-development-backlog.md:10682`, the complete F392 registration, four shapes and native/identity requirements.
 - `docs/hld/03-architecture.md:1898-2002`, physical reference and definition ownership, V1 custody, complete selection, pending lifetime and source preservation.
 - `docs/hld/04-opc-and-packaging.md:2081-2135`, qualified endpoint placement, reference payload, namespace closure, relationships and endpoint-only settlement.
 - `docs/hld/10-bindings-spec.md:3379-3436`, shared Native/Python/CLI comparison and resolution contracts, per-element selectors, ownership and atomic refusal.
@@ -24,29 +24,32 @@ Current `comparison.rs:6450` reconciles actual custody units. `compare_footnote_
 
 ## Approach
 
-### Selected preparation and decision boundary
+### Selected late atomic compatibility direction
 
-This draft selects source-qualified characterization and a bounded data-only preparation plan. It grants no execution, claim or product change. Before approval, authenticate four frozen original/edited pairs, obtain their actual current public results and pending packages, and independently classify the actual native observations. A build or fixture failure is not product RED. An old source check refusing before the hypothesized frontier must retain its exact error and unvisited stages.
+Root selected the narrow refusal after actual current Native/Word discrimination. Exact signatures,37 old caller migrations, same-tree ancestry/current-normal-owner predicate, work/lifetimes and finite tests are frozen below. They are proposed implementation requirements, not current methods or execution permission. The whole plan remains draft pending different full assessment. Current source coordinates bind comparison.rsaf4e8e3f/revision.rs590b5635, historical appendices keep their own epochs.
 
-Use existing public construction where it can express the fixture. `Document::create_footnote(&ContentLocation, &str) -> Result<i32>` at `document.rs:41472` appends a reference to a checked direct body paragraph. `create_footnote_at(&StoryRunPosition, &str) -> Result<i32>` at41489 accepts actual body/table-cell run boundaries. Retain their actual returned ids and source graph. `move_footnote_before` at42571 reorders definitions and does not itself prove body-reference movement. Where a public factory cannot place the intended source shape, construct ordinary input XML in an existing test carrier, admit it through the normal public reader and qualify physical references independently. Do not hand-create custody evidence, transplant Source authority or relabel definition order as reference order.
+### Selected mechanism decision table
 
-The four inputs are distinct: insert a new referenced note before an existing reference, insert one after it, exchange two distinct referenced notes, and move a sentence carrying an existing footnote. Give each note distinct text and unrelated sentinels. Freeze full input hashes, actual normal definitions, reference occurrences, relationship targets and exact intended before/after destinations. Include paragraph/run placement and reference text context. No equality, ordinal, author/date or text match may create owner authority.
+| Reached condition | Required result |
+|---|---|
+| Any old timestamp/options/input/source/held/shell/conversion/destination/comment check fails | Preserve its exact original error and reached prefix |
+| Existing projected no-op already returns | Preserve that old return, no new guard work |
+| new_ids empty | No new note/candidate guard inventory, preserve old no-change/commit policy |
+| Actual admitted reference has a genuine admitted qualified moveFrom/moveTo ancestor with metadata ID in this operation's new_ids, and its signed normal owner exists in both prepared inputs | Exact Other comparison cannot safely move an existing footnote reference, after all old success and immediately before sole commit, no publication |
+| Added-only/removed-only normal owner, carried move not in new_ids, or no actual new move ancestry | No refusal from this check, preserve all existing validity/destination/consumer requirements |
+| Supported ordinary repeated references without such new ancestry | No count-based rejection, retain their successful domain |
+| Main-ignore | Preserve copied main behavior, no invented main trigger, selected related-story triggers remain relevant |
+| Footnote-ignore | Preserve old ignored-note preflight/errors, then apply the same real new-move predicate if old checks succeed |
 
-The next proposed diagnostic belongs in existing comparison/private Document or regression carriers. Its observation contract is actual public `compare_with_options`, actual pending serialization, actual all-story revision listing, both resolution actions and save/reopen. Record each reached boundary independently. An independently assessed source protocol and explicit runtime grant are required before running it. No new module, product file, hook, mode, API, quota or resource investigation is proposed.
 
-### Unselected mechanism alternatives under Q144
-
-A safe producer must retain exact actual destination identities and all current source/custody checks while producing a natively safe pending representation. Before selecting it, name its exact changed private callable, operands, returned ownership, physical wrapper placement, source-offset transformation, complete caller census and old-error order. No such implementation is selected by this draft.
-
-A narrow atomic refusal is an alternative only after current/native facts and explicit contract adoption establish its exact domain. The historical checkpoint preparation proposed returning operation-local reference limits from `compare_footnote_parts` and checking the final staged candidate. That historical count-based candidate is retained as an unapproved alternative, not copied into a selected contract. Input1/1 and pending2 counts alone prove neither native invalidity nor identity impossibility. Any future chosen predicate must preserve the required new-after success and genuinely supported repeated references, name its exact error and placement after existing reached errors but before publication, and be independently assessed before product edits.
-
-The snapshot at `.claude/scratch/S96.1-restart-20261116-1/CP51-s961-f392-design-preparation1/F-X392-design.md` is historical design preparation. This canonical file is the sole current plan. Its conditional signatures, source coordinates and candidate recommendation are not approval or current runtime evidence.
+Global F294 alignment, pair_moves, V1/legacy custody and exact destination identities remain unchanged. The alternative producer/alignment and count-based checkpoint candidates are unselected historical preparation. Native new-before/new-after success and supported repeated non-move references remain mandatory. No new public API, Source role, namespace grammar, persistent model, token, temporary identity or numerical allowance is proposed.
 
 ### Existing callable and transaction correspondence
 
+
 `Document::compare(&mut self, edited: &Document, author: &str, timestamp: &str) -> Result<Vec<ComparisonDiagnostic>>` delegates to `compare_with_options` with `ComparisonOptions::default()`. The latter adds `options: &ComparisonOptions` and retains the same return. At `comparison.rs:1156-1168`, timestamp/options validation, both `comparison_input` preparations, completed-marker retirement/reconciliation and preflight retain their current order. A future change must preserve every old reached error, lazy/no-op branch and sole successful publication boundary. Do not publish a candidate to inspect it.
 
-`footnote_reference_sites` at4241 observes actual qualified physical sites across its existing admitted parts. `compare_footnote_parts` at6711 owns its real original/edited/candidate/metadata/diagnostic operands. `bind_note_reference_revisions` at7100 requires real reference sites and admitted wrappers. `verify_footnote_destination` at7262 resolves a candidate and compares actual note graph and owner facts. These existing functions supply the bounded source correspondence. A selected mechanism must reconcile its actual callers again on the claim Base.
+`footnote_reference_sites` at4608 observes actual qualified physical sites across its existing admitted parts. `compare_footnote_parts` at7384 owns its real original/edited/candidate/metadata/diagnostic operands. `bind_note_reference_revisions` at7773 requires real reference sites and admitted wrappers. `verify_footnote_destination` at7935 resolves a candidate and compares actual note graph and owner facts. These existing functions supply the bounded source correspondence. A selected mechanism must reconcile its actual callers again on the claim Base.
 
 The public resolver signatures remain `accept_all/reject_all(&mut self) -> Result<usize>`, author variants taking `&str`, inclusive RFC3339 date-range variants taking `start: &str, end: &str`, and id variants taking `id: i32`. `revision.rs:545-612` stages a candidate, prepares it and validates actual custody before resolution. Returned counts are real modeled revision elements, not owner, token or reference counts. No persistent token becomes a selector.
 
@@ -67,35 +70,36 @@ No public addition, signature/default/None behavior, enum or binding payload cha
 
 | Domain | Required behavior | Source and evidence state |
 |---|---|---|
-| Exact identity | Actual signed note id, physical reference occurrence, owning relationship and unique normal definition stay associated. Omitted and explicit normal types apply at every signed id | `comparison.rs:4241,4432,6711`, static source facts only |
+| Exact identity | Actual signed note id, physical reference occurrence, owning relationship and unique normal definition stay associated. Omitted and explicit normal types apply at every signed id | Current FootnotePart/normal4445/4510 and destination verification7935, actual current swap independently recorded |
 | V1 | B encloses one actual qualified reference-only run in its admitted revision wrapper, N is empty in the actual first normal-note paragraph. P/D/O, token and pair fields retain their existing meaning | HLD03:1910-1938 and F287. O remains provenance, never current lookup |
 | Legacy and complete selection | Missing N or orphan B cannot acquire authority from adjacency, counts, author or time. Partial unit selection refuses atomically | Existing F287 Q29/Q-S961-02 and resolver contract unchanged |
 | XML placement | Preserve qualified run/reference/wrapper parent grammar, schema order, endpoint-only edits, aliases/default scopes and opaque siblings. No general leaf scan or new admission grammar | HLD04:2081-2135, real qualified source parser and existing destination checks. Reopen alone is not schema proof |
 | Transaction | Failed compare or resolution preserves its immediate original and edited inputs, package/relationships/settings/model/caches and actual held-object policy. Earlier successful operations remain committed | Existing staging and publication. Exact error precedence must be qualified |
 | Native facts | Existing Word16.114.4(26110224) prepared A/B/C observations include N loss and O9/current2 renumbering | F287:74-84. They prove those source-bound observations only, not this producer or four moved-reference cases |
+| Selected compatibility boundary | Actual new_ids plus admitted qualified move ancestry and common signed normal owner, after old success/no-op and before sole commit | Exact shared Other/RdocxError/CLI failure, complete no-publication and first-error evidence required |
 | Historical limits | Original45A/14G, RC3 failures, both new-output Word families and independent Q-A430-28 remain due as recorded | F287 and HLD12. No count of supplemental scenarios, SDK success or empty diagnostics replaces them |
 
 Numbers are identities and actual element counts, not converted units. No rounding, numerical conversion, performance claim, allocation-absence claim or new bound is introduced.
 
 ## Dependency readiness
 
-The registered formal dependency is **F-X406**. Root accepted its local provider prefix at7f1b02d3 after source integration5551f541 and the reconciled status policy run passed256 tests with2 skipped. This supplies the genuine donor-consumer prerequisite for separately reviewed F392 diagnostic preparation only. F287 remains a shared contract and native-evidence constraint, not a formal dependency or an implicitly completed provider. F392 remains draft and unclaimed, with Q144, its product choice, all acceptance rows and final gates open. Preserve the integrated F388 and F406 changes on any later claim.
+The registered formal dependency is **F-X406**. Root accepted its local provider prefix at7f1b02d3 after source integration5551f541 and the reconciled status policy run passed256 tests with2 skipped. This supplies the genuine donor-consumer prerequisite for separately reviewed F392 diagnostic preparation only. F287 remains a shared contract and native-evidence constraint, not a formal dependency or an implicitly completed provider. F392 is approved and unclaimed after different full assessment, with every implementation acceptance row and final gate still open. Preserve the integrated F388 and F406 changes on any later claim.
 
-Before claim, reconcile the current integrated Base, approved mechanism and resource ownership with active workers. Approval of this draft would not supply native evidence, a Source lease or a compiler lane. No claim is authorized while the product choice remains open.
+Before claim, reconcile the current integrated Base, approved mechanism and resource ownership with active workers. This approval supplies no native evidence, Source lease or compiler lane. Claim still requires current provider ancestry, source and resource ownership checks.
 
 ## Acceptance criteria
 
 | ID | Setup | Required result | Consumer/evidence |
 |---|---|---|---|
-| A1 | Four actual current pairs and their admitted graph | Distinguish input, preparation, pending producer and resolution frontiers with frozen identities. No inferred current RED | N11, Native source/artifact/input receipts, pending qualification |
-| A2 | New note before existing reference | Safe exact-identity producer or explicitly approved bounded atomic refusal after native discrimination | N11, all consumers and actual Word pending/action/output |
-| A3 | New note after existing reference | Successful comparison, exact pending owner/reference graph and both exact destinations | N12, required positive, cannot be replaced by refusal |
-| A4 | Swap two distinct notes and move footnoted sentence | Separately qualify each real physical movement. Any refusal needs its own proven scope and explicit adoption | N11, exact reference/definition graph and native actions |
-| A5 | Run/Word/Character, default and relevant ignore controls | Existing supported grammar/defaults/source checks, truthful diagnostics and actual revision membership | N14, same-input Native/Python/CLI |
-| A6 | All/author/date/current-id selections, full and partial units | Actual element counts and selectors, complete-unit atomicity, both actions/orders and immediate-input preservation | N14, public resolver lifecycle |
-| A7 | Legacy/V1, N loss/current-id renumbering, retained/unowned/special and repeated references | All existing ownership, pending-work, source and cleanup rules remain intact. No global two-reference rejection | F287 crosswalk, independent Q28 unchanged |
-| A8 | Held/fresh/save/reopen, later compare and unrelated note/story sentinels | Exact physical owners and destinations, real zero actual revisions after resolution, opaque/unrelated bytes and graph preserved | Native/Python/CLI and source/package assertions |
-| A9 | Version/action/package-bound Word and final SDK/public checks | Actual native opening/save/actions on new producer outputs, no repaired prompt and no self-check substitution. Retain full original acceptance and failed history | N15/N16/N18, final gates pending |
+| A1 | Four source-bound current pairs with independently fixed graphs | Distinguish admission, prepared inputs, OLD/FIXED producer, refusal or pending and resolution frontiers, preserving all identities and actual unvisited states | N11, source/artifact/input receipts and genuine local tests |
+| A2 | Exact new-before pair | Default successful comparison with exact Native2/3 and both destinations, not a count refusal | N11, Native/Python/CLI and actual successful-domain Word scope |
+| A3 | Exact new-after pair | Mandatory successful comparison, exact pending owner/reference graph and both exact destinations | N12, cannot be replaced by refusal |
+| A4 | Swap distinct notes and separately moved footnoted sentence | Separate actual OLD new-move classification and exact selected late refusal/atomicity, preserving any earlier owning errors | N11, same four fixed pairs, actual graph predicate and Word history |
+| A5 | Default/Run/Word/Character and relevant ignore modes | Existing grammar/default/source checks and one shared semantic predicate, old errors retained, truthful successful diagnostics/membership | N14, same Native/Python/CLI inputs |
+| A6 | All/author/date/current-id selections, full/partial units | Actual element counts and complete-unit atomicity, both actions/orders and immediate-input preservation on successful pending and existing legacy/V1 carriers | N14, no pretend resolution of a newly refused call |
+| A7 | Legacy/V1, N loss/current-ID renumbering, retained/unowned/special/repeated references | Existing ownership, pending-work, source/cleanup laws intact, no global two-reference refusal | F287 crosswalk and independent Q28 unchanged |
+| A8 | Held/fresh/save/reopen/later comparison and unrelated sentinels | Exact immediate state on failure and real physical owners/destinations/zero remaining revisions after successful resolution, opaque/unrelated graph preservation | Native/Python/CLI actual handles and package/source assertions |
+| A9 | Version/action/package-bound Word and SDK/public gates | Actual successful-domain pending/save/actions/reopen and fixed endpoint graph, no repair or self-check substitute. Refused domain preserves actual OLD failure and creates no new output | N15/N16/N18, all original acceptance/failure history and final gates retained |
 
 ## Test matrix
 
@@ -103,14 +107,14 @@ Before claim, reconcile the current integrated Base, approved mechanism and reso
 |---|---|---|
 | C1 | Existing note A plus new B before, distinct ids/text | Rejects silent identity reassignment and mistaken definition-order proof |
 | C2 | Existing A plus new B after | Rejects a global shared-reference or two-note refusal |
-| C3 | Swap A/B references, then moved sentence with its real reference | Rejects text/ordinal matching and a before-only patch |
+| C3 | Swap A/B references, then moved sentence with its real reference | Separate exact late refusal/atomicity after each actual OLD classification, no text/ordinal matching |
 | C4 | Legitimate one/many references to a common owner, original unused and newly unreferenced definition | Retains existing success/refusal boundaries without inferring safety from counts |
 | C5 | Each shape with default and explicit granularities, same frozen input across consumers | Rejects wrapper-only policy or context drift |
 | C6 | Versioned and admitted legacy histories, selectors and both mixed-author orders | Rejects token-as-selector, missing-proof upgrade and premature marker retirement |
 | C7 | Invalid timestamp and existing malformed/unsupported owner beside a proposed new check | Rejects changed first errors and partial publication |
 | C8 | Genuine native pending/save/action/reopen with full physical owner graph | Rejects library self-consistency offered as Word safety |
 
-Use existing test carriers. Exact test names and literal current inputs must be frozen and independently assessed before the first build. The draft names cases, not executed tests. Risk-based combinations retain all four shapes and required success without promising every Cartesian permutation.
+Use existing carriers and the proposed F392 function names, readable-JSON bindings, prospective literals and meaningful sensitivities frozen in the finite case section below. None is executed by design approval. Reconcile the approved freeze against the actual claim Base before source/build grants. Risk-based combinations retain all four shapes and required success without promising every Cartesian permutation.
 
 ## Rejected alternatives
 
@@ -118,32 +122,33 @@ Use existing test carriers. Exact test names and literal current inputs must be 
 - Renumbering destinations, cloning definitions or equating token/O with current identity changes the promised graph.
 - Treating a donor refusal, attributed Word claim or internal resolution success as current native evidence cannot decide Q144.
 - Inferring legacy owner/baseline proof from a neighboring reference or pending count violates the existing contract.
-- A new framework, module, public API, Source authority or resource experiment does not resolve this bounded product decision.
+- Global delete-first changes, installing the alternate-anchor producer or temporary-owner restoration are not the selected mechanism.
+- A new framework, module, public API, Source authority or allowance does not resolve this bounded decision.
 
 ## Test plan
 
-The backlog test gate is **regression**. The bounded current public CLI characterization below has executed. Other required consumer, selector and native gates remain pending.
+The backlog test gate is **regression**. Actual current Native swap and its ordinary Word refusal have independent assessments. Historical four-case and alternate-anchor cohorts keep their epochs. New mechanism tests, remaining current four-shape consumer/selector/native gates are unperformed.
 
 | Stage | Planned check | Evidence required |
 |---|---|---|
-| Before approval | Current-source and native discrimination of C1-C3, independent interpretation | Actual source, inputs, first Results, pending graph and Word receipts, then exact mechanism amendment |
+| Before approval | Different full selected private/caller/literal/error/compatibility contract assessment, preserving actual discrimination | Actual source, inputs, first Results, pending graph and Word receipts, then exact mechanism amendment |
 | Local baseline | Scoped `cargo check -p rdocx --all-targets`, one existing test-binary build/catalogue and bounded named bodies | Genuine admitted semantic RED if a product defect exists, separate setup/refusal/unvisited stages |
 | Local repair | Same inputs and applicable controls, actual meaningful compiled mutants, scoped strict Clippy/fmt/prose/adapter/diff | Old/fixed hashes, exact restoration and first deciding assertions. No surrogate kill |
-| Public consumers | Installed Python and CLI same-input lifecycle cases using existing carriers | Actual option/context/count/error/held/save/reopen agreement |
+| Public consumers | Installed Python and CLI same-input successful lifecycle and refused-input error/atomicity cases using existing carriers | Actual option/context/count/error/held/save/reopen agreement |
 | Final integrated | `/verify --full` and consolidated sprint riders | Hash49 unchanged unless a separately reviewed intentional delta, seven samples, schema/SDK, typing/bindings/WASM/CI/package/native gates |
-| Final native | Actual Word version, input/output hashes, action sequence, prompt status, saved/reopened pending and destinations | Both new-output families and applicable original45A/14G, RC3 and Q28 obligations retained. No automatic closure from this feature |
+| Final native | Actual Word version, input/output hashes, action sequence, prompt status, saved/reopened pending and destinations | Successful output families and applicable original45A/14G, RC3 and Q28 retained. Refused calls have no new output/action, original failures preserved. No automatic closure |
 
 ## HLD impact
 
 Implementation must update these existing note-comparison subsections only after a mechanism is approved:
 
-- `docs/hld/03-architecture.md`, physical reference identity and comparison transaction.
-- `docs/hld/04-opc-and-packaging.md`, note source/relationship/custody publication.
-- `docs/hld/10-bindings-spec.md`, shared comparison/resolution behavior and any explicitly selected refusal.
+- `docs/hld/03-architecture.md`, physical reference identity, selected common-owner/new-move predicate and late transaction.
+- `docs/hld/04-opc-and-packaging.md`, same-tree qualified ancestry and unchanged note source/relationship/custody publication.
+- `docs/hld/10-bindings-spec.md`, shared comparison/resolution behavior and the selected exact late refusal/options and compatibility narrowing.
 - `docs/hld/12-testing-strategy.md`, exact local/native scope and retained final gates.
-- `docs/hld/14-development-backlog.md`, F392 contract reconciliation under integrator ownership.
+- `docs/hld/14-development-backlog.md`, F392 selected contract and existing F406 dependency reconciliation under integrator ownership.
 
-This drafting task changes none of those files.
+Integrator reconciliation records the existing F406 prerequisite in HLD14. The remaining mechanism updates precede implementation verification.
 
 ## Risk routing
 
@@ -151,21 +156,21 @@ This drafting task changes none of those files.
 |---|---|
 | Parser/serializer and XML relocation | HLD04 and HLD06 preservation strategy. Qualified parent grammar, schema sequence, exact opaque round-trip and source namespace closure |
 | Shared semantic behavior | Differential-testing composition guidance. Same frozen input across Native/Python/CLI and actual lifecycle, context and atomicity observations |
-| Compatibility/grammar and public behavior | Design validation and HLD10. Zero/one/many, legacy/V1, admitted/refused boundaries, current errors and explicit SemVer assessment if refusal selected |
+| Compatibility/grammar and public behavior | Design validation and HLD10. Zero/one/many, legacy/V1, admitted/refused boundaries, current errors and mandatory Native/Python/WASM family SemVer/compatibility union and applicable final publish-dry-run/crate-size/package checks for the selected behavior narrowing |
 | External native comparison | Differential-testing provenance. Actual pinned Word version/actions/packages, separate native opening, schema validity and internal agreement |
 
-No binding implementation change or new public callable is currently proposed. If the selected mechanism changes that fact, revise the contract and risk routing before approval. Ordinary integrated binding/WASM/package gates remain due. No performance or resource-work rider is added by this draft.
+No binding implementation change or new public callable is currently proposed. If the selected mechanism changes that fact, revise the contract and risk routing before approval. Ordinary integrated binding/WASM/package gates remain due. Actual added late reads/parses/maps/ancestry/storage are charged under applicable original work/resource gates. No new allowance or performance claim is introduced.
 
 ## Hash harness
 
-No baseline is changed by design preparation. A selected safe producer may intentionally change moved-reference pending bytes, and a selected refusal changes observable success/error behavior. Freeze each actual delta and review it as a labeled behavior change before integration. Never repin immutable49 or seven samples to hide an unexplained difference. All unaffected entries remain byte-identical, and final integrated evidence remains due.
+No baseline is changed by design preparation. The selected refusal changes observable success/error behavior and creates no new pending in its refused domain. Successful-domain writers are unchanged. Freeze each actual delta and review it as a labeled behavior change before integration. Never re-record immutable49 or seven samples, unexplained differences block integration. All unaffected entries remain byte-identical, and final integrated evidence remains due.
 
 ## Implementation checklist
 
 - [x] Read registration, current callable correspondence, shared custody contract and design/risk/differential workflow.
 - [x] Map all four current shapes and intake N11/N12/N14/N15/N16/N18 without new formal dependency.
-- [ ] Authenticate exact current pending/native facts and preserve every first-error/unvisited boundary.
-- [ ] Close Q144 with an exact source-qualified mechanism and independently reviewed public compatibility decision.
+- [ ] Preserve actual current swap Native/Word facts and qualify remaining current four-shape/first-error/unvisited boundaries.
+- [x] Obtain different full assessment of the frozen exact Q144 mechanism and public compatibility decision, zero defects, smells and nitpicks at pass2.
 - [ ] Reconcile claim Base, callers, resources and complete private signatures/placement before product edits.
 - [ ] Freeze actual named old/fixed discriminators and obtain legitimate implementation/compiler leases.
 - [ ] Implement approved mechanism, all consumer/selector/source/atomicity controls and meaningful mutants.
@@ -174,13 +179,158 @@ No baseline is changed by design preparation. A selected safe producer may inten
 
 ## Open questions
 
-| ID | Affected rows | Decision and recommendation | State |
+| ID | Affected rows | Selected direction and remaining closure | State |
 |---|---|---|---|
-| Q-S961-INT-144 | F392 A1-A9 and preserved F287 contract | Prefer a proven safe exact-identity producer. If actual discrimination establishes a necessary bounded refusal, adopt its exact predicate/error/call boundary explicitly while retaining new-after success. Counts or donor claims alone cannot decide | OPEN, blocks approval and implementation. No new Q-ID allocated |
+| Q-S961-INT-144 | F392 A1-A9 and F287 | Root selected late common-normal-owner/new-move atomic refusal. Exact private signatures,37 old None callers, finite tests/options/compatibility and HLD contract frozen below. No count/identity/alignment alternative is selected | ANSWERED by standing INT recommendation adoption and clean different full contract pass2. Approved mechanism, implementation/native/final qualification pending. No new Q-ID allocated |
 
 ## Contract closure result
 
-This is a draft, not implementation-ready or approved. Current callable and consumer correspondence is recorded, but the producer-versus-refusal decision, authentic four-shape current/native outcomes and selected private algorithm/caller contract remain unresolved. The data-only diagnostic preparation can proceed only under a separate scoped assignment. No current product RED, native success, policy waiver or formal dependency completion is claimed. Full F287, Q28 and sprint-final obligations remain intact.
+The sole plan is approved and unclaimed. Root selected the bounded direction after actual current Native/Word discrimination and clean different bounded assessment. Full contract pass2 b8746b5d1811927407877151d436050beb833ca4e90de22147b0edb11d840a9f reports zero defects, smells and nitpicks after Q1514. The complete private predicate/signature/caller/old-error/ignore/work/lifetime/test and compatibility contract is approved. Claim and actual implementation/source/compiler ownership remain separate. No proposed method is claimed implemented, and no new product, native or gate result is supplied. Every A1-A9, four shapes/new-after/repeated positives, exact identity, authentic donor limit, F287/F406/source/selector/held/cache/atomicity and original final rider remains intact.
+
+## Selected source-qualified mechanism
+
+Approved mechanism in the sole F392 plan after different full contract pass2. This is the selected narrow contract, not a product implementation or source/runtime grant. Current source is comparison.rsaf4e8e3f and revision.rs590b5635. Historical appendices retain their own source epochs and outcomes.
+
+### Selected observable behavior and exact placement
+
+After every old successful comparison/postcondition/comment/field-conversion check and the existing projected no-op return, immediately before the sole self.commit_staged_mutation(candidate), call the new private guard. Return Error::Other with exact payload comparison cannot safely move an existing footnote reference when the predicate below holds. This error has no added prefix at the Native Other display layer. No diagnostics are returned as a successful result. The candidate never publishes.
+
+The insertion is comparison.rs:1793's existing publication boundary, after acceptance1714, rejection1754, their package/comment checks and the1770 projected no-op condition. Timestamp/options, comparison_input, retirement/custody, preflight1164, held/shell/conversion/source work and original staging injection all stay in their old order. This is a late compatibility check, not a new admission preflight or early source census. Old errors and the projected no-op return dominate it. Empty new_ids returns Ok without reading note parts or candidate stories. Other old no-change behavior is unchanged, including whether its existing path commits.
+
+The new_ids is exactly the existing operation's metadata.ids.used minus input_ids at comparison.rs:1603, with type HashSet<i32> from IdAllocator at728. Do not infer it from author/date, ranges, maximum IDs or counts. Existing carried revisions whose actual ID is absent from that set cannot trigger the new refusal.
+
+### Exact proposed private signatures
+
+All changes stay in existing comparison.rs. These are proposed signatures, not current methods:
+
+```rust
+fn footnote_reference_sites(
+    document: &Document,
+    mut new_move_observer: Option<(&HashSet<i32>, &mut HashSet<i32>)>,
+) -> Result<Vec<FootnoteReferenceSite>>
+
+fn refuse_new_moves_of_common_footnote_references(
+    candidate: &Document,
+    original: &Document,
+    edited: &Document,
+    new_ids: &HashSet<i32>,
+) -> Result<()>
+```
+
+The observer tuple is borrowed only for the substantive existing call. Its first reference is immutable actual new_ids, its second is a fresh mutable set of signed owner IDs. No lifetime parameter, persistent host, new struct/site field, registry, callback trait or Source role is introduced. Existing returned FootnoteReferenceSite still owns exactly part/id/run/element/paragraph/revision as before. The caller consumes no borrowed tree or package slice after return. CALLERS.json freezes all37 existing call sites,13 production and24 test. All37 become explicit None calls. Only the new guard and the declared new observer tests use Some. No old production caller gains collection, an extra ancestor loop or a changed result.
+
+The guard first tests new_ids.is_empty. Otherwise it reads FootnotePart::of(original), then FootnotePart::of(edited), using the prepared local comparison inputs, not the public receiver or a normalized/renumbered replacement. If either part is absent, or their exact normal-ID intersection is empty, return Ok without candidate traversal. normal at comparison.rs:4510 supplies actual i32 IDs of omitted or explicitly normal definitions. Special, empty and unknown types are excluded. Equal payload, definition order, reference count and O provenance do not establish membership.
+
+Keep the two returned FootnotePart values alive while borrowing their normal maps. Derive an invocation-local HashSet<i32> of common keys, create an initially empty moved_owner_ids HashSet<i32>, then request the one existing candidate footnote_reference_sites traversal with Some((new_ids, &mut moved_owner_ids)). Require the complete Result before testing intersection. If any moved ID is common, return the exact Other error, otherwise Ok. No early refusal inside the collector may hide a later owning parser/story error. A collection error drops these invocation-local observations and propagates its exact old error, not the compatibility message. No XML/model is mutated or cloned for this guard.
+
+### Exact physical predicate and same-tree observation
+
+The existing helper at comparison.rs:4608 retains its actual part roster: main Body plus revision_story_parts excluding Footnote/Endnote, sorted and deduplicated by part name. It retains the same XmlTree::parse, admitted_story_elements and reference/run admission. A physical reference is selected only by the existing qualified Word footnoteReference and immediate admitted Word run predicate. Its signed id must parse through the same old word_attribute/id/error path. Foreign lookalikes and opaque/unadmitted descendants gain no new admission.
+
+Leave the old nearest-revision/paragraph ancestor loop at4636 and the old site values exactly intact. After that selected site's old paragraph/id checks and owned site production succeed, Some alone walks the same actual tree ancestors from run.parent through every parent to the root. It does not stop at the nearest paragraph and does not reinterpret site.revision. For each ancestor require all of:
+
+1. That actual ancestor is admitted by the same existing admitted vector, is namespace-qualified Word and has local moveFrom or moveTo.
+2. Its actual existing revision metadata exists and has the matching RevisionKind::MoveFrom or MoveTo, respectively.
+3. Its actual metadata.id belongs to borrowed new_ids.
+
+If so insert this reference's actual parsed signed owner ID into the output set. Continue the normal traversal to completion. Physical ancestry can include a qualifying move above an inner paragraph at a positively admitted nested story root. An opaque unadmitted ancestor does not qualify merely because a descendant story independently restarts admission. The existing XmlTree::admitted_story_elements at revision.rs:2985 governs that distinction. No QName spelling, equal bytes, pointer, containing offset, author or nearest-only revision substitutes for these conjuncts. A property move mark which is not an ancestor of the actual reference does not trigger.
+
+This is one additional ancestor walk through each existing selected site's already parsed tree, not another parser, broad leaf scanner or changed model grammar. It reads no new Field source/getter, creates no producer ingress, and changes neither global F294 align nor pair_moves. The single-note alternate-anchor producer remains historical investigated material, not part of this selected implementation. Temporary owners, ID normalization, hidden maps, custody tokens and B/N/P/D/O changes are excluded.
+
+### Options, shared callers and compatibility
+
+There is no special binding-side rule or new opt-out. Default and explicit Run/Word/Character all use the same staged predicate. ignore_formatting, ignore_whitespace, ignore_fields and comment controls retain existing semantics and cannot turn genuinely new move ancestry into safe publication. Footnote-content ignore still executes its old preflight and earlier errors. If old checks succeed and the actual selected main/related story contains triggering newly authored markup, the guard applies even when Footnote is ignored. A newly added reference3 under Footnote-ignore still reaches the old ignored footnotes cannot supply reference 3 error before this guard. That mode-specific old failure does not replace mandatory default new-after success.
+
+Main-ignore preserves copied main behavior and cannot manufacture main moves. It is not a blanket guard bypass: an independently selected related story with a real qualifying newly authored move still satisfies the same predicate. Genuine no-new-ID/all-ignored/no-op paths perform no new guard inventory. Added-only/removed-only normal owners and ordinary repeated references without such ancestry do not trigger. Existing carried new-operation-unselected moves are unaffected by this check, with their original held/legacy restrictions retained.
+
+Native compare/compare_with_options signatures and defaults are unchanged. Python document.rs:15270 clones a staging candidate, performs existing option parsing, calls Native at15286 and publishes only after success. Error::Other remains RdocxError via lib.rs:131 with the exact message, no new exception or Python-only precheck. CLI commands.rs:1995 opens both operands and calls Native2037 before publish_document2060. On refusal it returns failure without successful operation JSON and without creating, truncating or replacing its output. Test both absent output and preexisting sentinel bytes. No new CLI option or special successful diagnostic is added. No comparison export was identified in the current WASM lib.rs, so do not invent one, retain actual applicable WASM/family/API gates.
+
+This deliberately narrows a formerly Ok input domain and is a public behavioral compatibility change despite unchanged signatures. Record the exact OLD success/FIXED refusal delta, error, option scope and no new output in HLD10 and release notes/SemVer inputs. Do not claim cargo-semver-checks alone captures behavioral narrowing, or call this a signature break/new API. Final F321 selects the family version from the actual three-host compatibility union. This amendment does not select a release number or waive any family/package/binding gate.
+
+### Work, lifetime and atomicity
+
+The old complete comparison still does all reached work before the late guard. New work consists of two actual FootnotePart reads/XML parses/copies, two normal-map constructions and intersection storage, the existing complete candidate story/site scan and its part discovery/parses/admission/site vector, plus actual ancestor visits and moved-ID set storage. Early empty-set/absent-part exits perform only their reached prefix. Count these extra operations and retained bytes in applicable existing work/resource observations, including repeated references and nested depth. HashSet lookup is not a promised worst-case constant bound. No parser/Source/quota credit, new allowance or performance improvement is claimed.
+
+All guard inputs borrow already staged/prepared values. All new maps/sets/site vectors/trees drop before publication or on error. The receiver and public edited operand are untouched, candidate remains local, and the sole commit stays last. Qualify actual immediate package bytes/relationships/settings/models/caches and actual retained model/handle policy. Existing f406_atomic_snapshot at comparison.rs:62470 observes package/model/cache and concrete shared identities, not a substitute for installed held-handle checks. Native tests may retain actual Arc children returned by body_children and actual existing shared notes/styles, not fabricated wrapper identities. Python must retain actual preexisting paragraph/run/note/revision handles and exercise the declared old policy after failure. Earlier successful calls remain committed and compare failure must not invalidate or publish another state.
+
+### Frozen test obligations and acceptance
+
+TEST-MATRIX.md and LITERALS.json are the finite test freeze. Existing eight packages and their independent input graphs remain exact. Default new-before and mandatory new-after retain success, exact Native identities2/3 and both fixed destinations. Swap and moved-sentence have separate old/current qualification and exact new refusal/atomicity assertions. Current swap already has actual old public success and the2500-byte4fb2caff pending whose ordinary Word opening failed. Moved-sentence's new-refusal expectation is source-derived and separately unperformed at current source, not relabelled historical GREEN. Before FIXED credit authenticate its actual OLD Result/graph/new move membership or retain any earlier frontier without changing the expectation to fit it.
+
+Add the proposed F392 cases as functions in existing test carriers only, no new binary/file/module. All original F391/F406 and F287 lifecycles remain. No successful refused output exists to list, resolve or reopen. Refused-domain Word evidence is the exact OLD failure, not another repaired opening. Successful-domain pending/open/save/reopen/All and exact Native selectors/destinations/second compare still require actual qualification. Genuine reference-only/donor and repeated-reference cases remain distinct from the constructed whole-paragraph swap, and any successful outside-predicate shape keeps its existing required native/schema qualification. This bounded predicate does not declare untested successful markup safe by default.
+
+All A1-A9, N11/N12/N14/N15/N16/N18, original45A/14G, RC3, independent Q28, F287/F406 source/selection/work/atomicity, authentic donor limits, actual Word provenance, schema/SDK, hash49/seven samples, scoped/strict/microscope/installed/CLI/WASM/resource/SemVer/full gates remain intact. Failure history is immutable. No baseline recording or output-expectation calibration is selected.
+
+### Existing HLD impact and complete-plan consistency
+
+Update only the existing five F392 HLD subsections after approval: HLD03 physical reference identity and late transaction refusal, HLD04 same-tree qualified ancestry and unchanged relationship/custody/no-publication, HLD10 shared exact error/options/consumer compatibility, HLD12 four-shape positives/refusals/old-first-error/mutant/native scope, HLD14 selected F392 direction/status and retained final debt. Its registration still says Depends on none, while the existing canonical plan already names the completed F406 provider. Reconcile that existing edge explicitly in the integrator-owned HLD14 update, rather than silently inventing another dependency. No new HLD file, public API, Source authority or capacity rule is proposed. Root alone owns HLD14/shared delivery updates.
+
+CANONICAL-REPLACEMENTS.json and FULL-PLAN-PROPOSED.md replace the live Problem/Approach/decision/behavior/acceptance/test/compatibility/closure wording, not merely append a conflicting choice. Everything from the historical Q1137 appendix onward is preserved byte-exact, including Root's latest direction adoption. The appended mechanism and this packet remain a frozen proposal, not a second live plan. Full different design assessment, not this author's disposition, determines closure before any approval/claim/source grant.
+
+## Finite implementation case freeze
+
+This is a source-qualified planned matrix, not executed evidence. LITERALS.json binds each existing pair and the independent original/edited graph, plus prospective observer-only XML operands. Every setup must first prove actual public admission or the exact old setup/error frontier before a semantic assertion receives credit. No failed constructor, metadata guard or absent test name counts as product RED. No new test binary or source file is selected.
+
+### Exact carriers
+
+In existing comparison.rs tests, add proposed test functions fx392_common_reference_moves_refuse_atomically, fx392_new_move_observer_preserves_old_sites, and fx392_added_and_repeated_references_keep_destinations. Their test-local loops may use existing f406_rewrite_input and f406_atomic_snapshot, actual Document::from_bytes/public comparison/list/resolution and existing set_story_source_xml/reopen_staged machinery. New helper names are proposed test functions, not current callable APIs. Keep the existing ordinary_note_ancestry_requires_every_actual_reference_wrapper, ordinary_note_signed_alias_and_reference_domains_preserve_actual_owners, ordinary_note_resolved_destinations_enter_real_second_comparisons_and_resolutions, issue430_comparison_note_part_failure_is_atomic and f406_pair_note_immediate_input_and_publication controls. CALLERS identifies every old None migration precisely.
+
+Installed Python additions belong in existing test_core.py beside test_issue430_compare_note_creation_survives_reopen_and_reject, test_issue430_compare_note_removal_keeps_reject_destination and test_fx287_public_middle_compare_has_reference_contained_v1_after_destinations. Reuse actual package source bytes through current public Document.from_bytes and compare, with genuine retained public handles. CLI additions belong in existing tests/integration.rs beside issue430_compare_note_creation_listing_and_destination_cleanup, compare_ignore_story_names_follow_the_python_story_kinds and compare_property_source_refusal_preserves_cli_files. Reuse the existing executable/public command carrier, not a direct helper as a substitute for Native/Python/CLI agreement.
+
+### Public producer matrix
+
+| Case | Fixed premise and required result | Evidence and wrong implementation rejected |
+|---|---|---|
+| P1 swap | Exact3253-byte original1fd167a0 and edited287a1edd. OLD actual current Ok/empty diagnostics and4fb2caff pending are preserved. FIXED exact Other compatibility refusal, both immediate operands and concrete retained state unchanged | Proves actual new_ids+common2+move ancestry. Omitted final guard must fail the intended Result assertion, not a setup/hash check |
+| P2 moved-sentence | Exact original9899cf24 and edited602cf149. Source-derived default expectation is new error for common2 under an actual newly authored move. Freeze its separate actual current OLD Result, graph and membership before FIXED credit | Historical Native1 movement is not relabelled current. Distinguishes the sentence path and records any genuine earlier frontier without changing the fixed oracle |
+| P3 new-before | Existing original9899cf24/edited287a1edd pair. Required successful compare, exact Native2/3 graph, positive actual revision membership, independent accepted edited/rejected original destinations | Rejects shared-reference/count-based refusal. Existing A2 is retained, B3 is actual added owner |
+| P4 mandatory new-after | Existing original9899cf24/edited1fd167a0 pair. Required successful comparison and full original exact-identity/destination/Word obligations | Cannot be replaced by refusal. A failed positive requires a revised producer/domain decision before approval, not an expectation change |
+| P5 repeated/no new move | Use exact observer repeated literal and public ordinary input with two unchanged references2 plus an unrelated controlled text edit. Both refs/common normal2 remain, no newly authored move carries either. Preserve old successful Result and both destinations | Rejects any global count/repeated-owner ban. Include one and many, unused and special definitions without promoting them to normal |
+| P6 carried moves | Actual carried move7 unchanged in both inputs, operation new_ids contains another real allocated id8. Original held/carried admission must succeed before asserting no new compatibility refusal | Removing new_ids membership must kill the reached observer/guard assertion. Existing held/source restrictions still dominate |
+| P7 added/removed owner predicate | Private guard using exact new-after prepared parts and an ordinary staged candidate reference3 under actual move7, then corresponding removed-only partner. These are predicate operands, not claims that public compare emitted those candidates | Common2 does not make owner3 common. Guard returns Ok. Dropping common-owner membership must fail this exact guard-result assertion |
+
+Default and explicit Run/Word/Character use separate actual public observations on P1-P4. Relevant ignore fields/formatting/whitespace/comments retain the same outcome on these no-Field/no-format-difference fixed pairs, after their actual old premises. Footnote-ignore P1/P2 retain old checks then new refusal if reached. New-before/new-after under Footnote-ignore retain the old ignored footnotes cannot supply reference 3 failure, not the new message. Main-ignore/no-new-ID/projected no-op has no new main trigger or new guard inventory, while a qualifying selected related-story move remains subject to the same late predicate. Do not infer a blanket selected-story success from a flag.
+
+Each public refused result compares independent before/after immediate package bytes, relationship/settings maps, model/cache state and real retained shared identities. Native reuses complete concrete snapshots plus real Arc-held model children. Installed Python reads and attempts its declared old operations through retained paragraph/run/note/revision handles. CLI tests both absent output and preexisting nonempty sentinel bytes, exact command failure/message and no successful operation JSON. The edited operand and any earlier successful operation remain intact. No failed result is resolved as though a new pending existed.
+
+Preserving an imported/carried Native state is not a new Word-safety claim for an older pending already known to fail opening. Keep that baseline's actual provenance/frontier separate. Existing applicable native obligations remain, no repaired or nonexistent output supplies them.
+
+### Observer and precedence matrix
+
+| Case | Required direct same-parser observation |
+|---|---|
+| O1 moveFrom and moveTo | LITERALS' qualified direct wrapper7 around reference2, new_ids{7}, collect{2}. Each direction separately |
+| O2 nearest revision unchanged | Outer moveTo7, inner ins8, then actual reference2. Old site.revision remains the inner ins range for None and Some, while Some still collects2 from the real outer move |
+| O3 full ancestor walk | The explicit VML textbox literal has a positively admitted nested story paragraph, actual reference2 and outer qualified move7 above its nearest paragraph. Before the predicate assertion prove the existing admitted vector contains the reference run and genuine move ancestor. Do not broaden admission or call a setup refusal a successful ancestor control |
+| O4 not move ancestry | Ordinary repeated refs2, an ins7 wrapper, a property-only move mark, foreign x:moveTo7 and opaque/unadmitted lookalikes do not collect moved owners. No numeric ID-only classification |
+| O5 signed identities | Existing signed-normal/omitted-versus-explicit-normal test family plus fixed owner2 cases. Preserve raw spelling and actual parsed i32 identity. Special/empty/unknown owners cannot become normal through the guard |
+| O6 None parity and errors | All existing37 callers pass None. In direct new tests, compare every owned site field/range for None versus Some. Pair an earlier valid reference with a later invalid identity or malformed supported story: same exact old error, no compatibility message, no published input mutation. Partial local collection on Err is discarded, not exposed as a new successful observation |
+| E1 old precedence | Pair future triggering move with invalid timestamp/options, old owner/shell/held/conversion/source/destination errors. Require the exact old owning Result at its real reached stage. Use existing FAIL_AFTER_COMPARISON_STAGING for one precise late old failure before new_ids/guard, no new injection hook |
+| E2 actual no-op | Existing issue425_projected_noop_retains_native_owner_and_exact_source plus real no-new-ID cases. Preserve old return/commit policy, diagnostics and package/handle identity. No late note-read work is executed on the existing projected return |
+
+For E1 retain the actual comparison Result, then reset the existing test-only injection flag before asserting its exact error, including when a mutant preempts the old hook. A leftover flag affecting a later case is not a meaningful kill. No new hook or product cleanup path is introduced.
+
+O3's admission premise remains a planned real source assertion, not proof from this draft or a Word-validity claim. Helper-level literals do not replace P1-P4 public source/artifact tests. Actual malformed/opaque/related/nested tests preserve original admission and earlier error distinctions. No late error takes precedence merely because its message matches.
+
+### Seven meaningful omission/restoration obligations
+
+1. Remove the actual new guard call. P1 must reach old successful compare and fail the expected exact new error assertion.
+2. Remove new_ids membership at the reached ancestry check. P6/O1's carried7 with nonempty new_ids{8} must wrongly collect/refuse and fail its fixed observation or guard assertion.
+3. Remove common-owner membership while keeping real move collection. P7 actual added-only3 must wrongly refuse and fail its fixed Ok assertion.
+4. Omit the moveFrom branch only. O1's moveFrom-only literal must fail its expected collected{2} assertion. A swap with a remaining moveTo is not a kill for this omission.
+5. Replace genuine move-kind/metadata eligibility with any admitted revision whose ID is new. O4's ins7 must incorrectly collect/refuse and fail its empty-set/Ok assertion. A redundant removed word check with unchanged metadata gating is an equivalent mutant and earns no kill.
+6. Move the guard and the same existing new_ids derivation before the existing FAIL_AFTER_COMPARISON_STAGING branch, with no changed allocation. E1's existing injected staged postcondition failure must be preempted by the new message and fail the exact old first-error assertion. Compile/setup failure is not a kill.
+7. Substitute a total-reference-count predicate for common-owner/new-move ancestry. P4 must wrongly refuse at the reached actual producer and fail mandatory success. No hash guard or documentary count supplies credit.
+
+Freeze exact OLD/FIXED/mutant source images, genuine compiled selectors, logs, first assertions and exact restored source before running affected bodies. Restoration must reproduce FIXED success. No broad suite replays solely for bookkeeping, no new compiler/runner here, no re-recorded baselines. Full independent microscope, scoped gates and final integrated/native riders remain as the canonical plan requires.
+
+## Design approval and implementation readiness
+
+Root approves the complete mechanism after independent full pass2 b8746b5d1811927407877151d436050beb833ca4e90de22147b0edb11d840a9f reaches zero defects, smells and nitpicks. Standing user rulings adopt the INT recommendation without another choice round. F406 is done in both shared tables and its source integration5551f541 is an actual ancestor. HLD14 records this existing formal prerequisite. F392 remains unclaimed until a source writer slot and current Base are assigned. No implementation, test, native, LOCAL or final gate is inferred from approval.
+
+## Historical evidence appendices
+
+All following exact records retain their source epochs and as-of-state limitations. Current governing direction is the selected late compatibility mechanism above. Preserving an earlier unselected alternative does not select it now.
 
 
 ### Q-S961-INT-1137, F392 CLI destination reference placement discriminator
@@ -402,3 +552,8 @@ Different bounded contract pass1 reports zero defects, smells and nitpicks ate9b
 The exact proposed error is comparison cannot safely move an existing footnote reference. Place it after every old successful comparison/destination/error check and the existing projected no-op return, immediately before sole staged publication. Existing carried move ids do not trigger this operation-local new_ids predicate. Added-only and removed-only owners retain their existing V1 domain. Mandatory new-after and supported repeated references without new moves remain successful. Qualified physical ancestry must be observed from the actual parsed candidate rather than text, counts or an inferred owner. Relevant ignored-note behavior must retain original first errors and cannot authorize unsafe newly authored main-story moves.
 
 This selects the bounded direction only. The complete concrete private signature, current caller census, exact ancestry handoff, operation-local work/lifetime, finite tests, shared Native/Python/CLI behavior, compatibility assessment and HLD contract still require a coherent amendment and different full design assessment before approval or source grant. The plan remains draft and unclaimed. All A1-A9, four shapes, actual successful-domain Word evidence, donor/selector/held/cache/atomicity and original final gates remain.
+
+
+## Q-S961-INT-1514, active helper coordinates must match the mechanism source
+
+Independent full mechanism contract pass1 reports zero defects, zero smells and one nitpick at0b780eeca87b9d255550766aaac556ce988b90452decc07421fae5bdb5b502a1. Root adopts correcting only the four active helper coordinates to footnote_reference_sites4608, compare_footnote_parts7384, bind_note_reference_revisions7773 and verify_footnote_destination7935. The fully reviewed live mechanism sections replace preparation-only wording in this sole canonical draft. Every other proposed byte and the complete explicitly historical suffix remain unchanged. Different affected assessment must reach zero before normal approval. No claim, source grant, test or runtime result follows this document correction.

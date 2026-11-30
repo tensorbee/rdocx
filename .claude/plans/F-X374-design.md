@@ -370,3 +370,25 @@ The frozen Source1 REQUEST retains inherited predecessor-only production and sou
 ## Q-S961-INT-1508, public extended-comment context needs its own discriminator
 
 Independent applied-source pass1 reports one defect and zero smells or nitpicks atccffcdbed34413e29ca3559e3f5b49882d95c52256013e860c8f783b9953c062. Public Native/General and same-input Python context checks seed and inspect only the normal comments part. The direct shared-publisher unit exercises both normal and extended operands but bypasses public selection and transport. Root adopts adding fixed extended-part namespace, inherited Ignorable grant and opaque entry payload to the existing affected full111 public fixture, then checking the actual mapped paraId entry's resolved contribution and exact payload immediately and after reopen in Native and the same-input Python route. Preserve all30 card memberships, normal-channel controls and old literal semantics. This specifically grants the necessary bounded fixture/context-reader assertion changes, superseding original wire-builder byte preservation only for this missing discriminator. No shipping production change, new test binary or output-derived oracle is allowed. Different affected source assessment precedes Native bodies.
+
+## Q-S961-INT-1509, style witness loop must enumerate its fixed identities
+
+Actual scoped strict Clippy on frozen product Source2 refuses needless_range_loop at document.rs62981, where copy indexes the fixed insert_style_ids array. Adopt iterating that exact array with enumerate while preserving the same two copy ordinals, exact Merge1/Merge2 expectations, public operations and every lifecycle assertion. No lint suppression, shipping allocator or expected-value change is allowed.
+
+## Q-S961-INT-1510, modern fixture replacement must use its literal directly
+
+The same actual strict Clippy run refuses useless_format at document.rs63074. The replacement string contains no interpolation. Adopt borrowing the exact same literal directly at the existing replace call, preserving its wire bytes, modern fixture scope and every assertion. No product source or expected refusal changes. Both findings require an exact test-only source successor, affected assessment and the actual strict gate rerun.
+
+## Q-S961-INT-1511, source-body namespace context is lost before comment discovery
+
+Actual product Source3 C3-I/A/B first proves reference991 is foreign under urn:F374-decoy in the prepared source, then each public Native call refuses document fragment comment id991 has no definition. The first nested shape's later checks are unvisited. Source analysis identifies whole-body/root frame retention in DocumentFragment::from_range, followed by importer model regeneration before dependency discovery. Canonical body/root output can drop the body-local foreign binding while retaining opaque w-prefixed bytes. The qualified comment selector then correctly refuses the newly promoted identity.
+
+Adopt preserving the actual source namespace and compatibility frame at its substantive regeneration/publication seam. Do not remove the foreign bytes, add a fake comment991, relax qualified discovery, infer provenance from equal XML or blindly use a save path that already rejects shadowed prefixes. Freeze the concrete old operands, complete caller and error order, existing accessible writer/frame handoff, source/work and MC behavior in a bounded amendment for different contract assessment before a material production extension. Current input proof and refusal are actual evidence, while the exact intermediate XML remains source-derived, not a fabricated executed probe.
+
+## Q-S961-INT-1512, selected-story context checks require corresponding source facts
+
+Actual C9-I/A/B first fails the fixed urn:F374-opaque metadata assertion. Its owned F374 selected-story builder derives plain comments and commentsEx from F378, with neither the normal nor extended context/payload seeded by the elementary F374 builder. Adopt adding independently fixed normal and extended namespaces, grants and role payloads in the owned F374 C9 fixture only. Preserve the provider F378 fixture, old IDs, authors, metadata, selected H/F graphs, all card memberships and every original meaning. Never learn a replacement expectation from failing output.
+
+## Q-S961-INT-1513, rich refusal oracle must match its established primary cause
+
+Actual C10-I/A/B reaches rich mail merge fragment has a non-internal relationship, while the test requires the substring external. Adopt the exact established primary Error::Other payload at the unchanged rich guard rather than changing product policy. Preserve the failing input, template/donor state checks and all control operations. These two oracle fixes are test-only and distinct from the C3 source-frame defect.
