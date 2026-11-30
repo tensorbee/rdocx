@@ -8997,3 +8997,26 @@ Readback of runtime6 identifies copied unused F387 contract and acceptance label
 ## Q-S961-INT-1651, F-X387 initialize the new boundary work counters
 
 Independent nested-boundary source pass1 identifies three new F387GuardWork fields at comparison.rs159to161 missing from the explicit const F387_GUARD_WORK initializer at209to213. Add zero initializers for these actual counters while preserving all runtime increments, reset/read semantics and source-derived controls. No Cargo or libtest body has qualified this repair yet. The nested-boundary algorithm has no additional material finding in that bounded source pass, with old acceptance and Source guards retained.
+
+
+## Q-S961-INT-1652, F-X381 keep the terminal-kind assertion compilable
+
+Independent Source6 assessment identifies assert_eq at template.rs6274 using TemplateItemKind, whose existing definition has no Debug implementation. Replace only the test macro with same-operand assert and a useful fixed message. Preserve both real imports, terminal section premise and every current Source assertion. Do not add a production derive or weaken the comparison. Source6 otherwise has no additional material finding in that pass, with runtime still due.
+
+## Q-S961-INT-1653, F-X387 migrate every boundary helper test caller
+
+The first actual nested-boundary CHECK reports three E0061 test callers at comparison.rs56577,56584 and77463 missing the new namespace-scope operand. Census all complex_field_result callers and supply each fixture's real declared or inherited scope. Preserve the exact existing fields and assertions, with no empty/fabricated Source or binding authority. No selected libtest body ran in that epoch.
+
+## Q-S961-INT-1654, F-X387 qualify the test-only guard convenience helper
+
+The same actual CHECK reports guard_source_body at comparison.rs16013 unused in the normal library. Source census retains many test consumers of that existing convenience wrapper. Restrict it to its actual test configuration if the full caller census confirms that scope, preserving all test calls and the substantive production guard_source_body_at owner. Do not silence the warning with an allow attribute or remove actual validation from consumers.
+
+
+## Q-S961-INT-1655, F-X381 authenticate the actual flat source manifest
+
+Successor4 capture stops before any child or probe because its source guard assumes the preceding files wrapper while Root Source7 has a flat10-member byte/hash map. Preserve that zero-child outer failure. Correct only the decoder and member count against the actual manifest, exercise all10 member hashes and lengths read-only, then obtain a distinct finite execution grant after the current independent F407 job. Product source and guard strength remain unchanged, and no runtime result follows from this setup failure.
+
+
+## Q-S961-INT-1656, F-X381 retain the real duplicate-relationship writer refusal
+
+Corrected execution5 completes five standalone bodies, including all10BOM/container cases and both genuine Source/Bytes two-copy controls. The remaining root body prints missing-complete, then stops in package writing at document.rs64377 with InvalidRelationship. Source tracing identifies the next package's duplicated rRoot edge and the mandatory Relationships::validate_ids failure before ZIP emission. Preserve that exact package and assert its actual writer-first refusal and unchanged raw package state, rather than claim a later importer ambiguity message or bypass validation. Other importer ambiguity and atomicity controls remain required. The original51 aggregate is still unvisited.
