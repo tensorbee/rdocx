@@ -2967,6 +2967,10 @@ mapped to C. This is a reference-only conditional update, not a second
 identity pass over provisional output. New correspondence parsing starts only
 after complete A and is absent when there are no appended bookmark names.
 
+General, Python and rich selected modern comment transport consumes the actual completed comment and paragraph maps. Modern relationships resolve from the physical main owner. Qualified selected commentsIds and commentsExtensible rows retain their opaque payload and source order, while existing destination owners remain unchanged outside the selected append. A new container retains its source envelope, and an existing container requires proved retained namespace and relationship equivalence.
+
+One private logical graph walk serves transport and affected template proof. The transport caller requires proof that each excluded modern claim belongs outside its selected closure. Unknown paragraph claims and Extensible rows lacking an owned Ids linkage refuse before publication. A physically retained orphan part is not a mapping witness. The two affected template proof calls retain logical projection behavior, including unrelated unknown rows, and obtain physical counts separately. Strict None reads retain their original inventory and errors, and Some(empty) remains empty. None and Some here are logical selections, separate from actual Source/Bytes authority. Fully resolved selected-only durable collisions reach the existing ordered validation, while mixed or unproved collisions keep their early physical guard.
+
 General import and Python insertion share ordinary companion transport. Rich
 merge retains its separate external-edge prohibition. Template transport uses
 its actual operation and lineage, with genuine original Source for scoped

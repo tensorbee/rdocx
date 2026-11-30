@@ -6297,6 +6297,7 @@ fn import_fragment_content_with_state(
     )>,
 ) -> Result<ImportedFragmentContent> {
     let mut fragment_sources = None;
+    let mut modern_originals = BTreeMap::new();
     let mut fragment = if let Some((evaluation, input)) = template.as_mut() {
         let package = OpcPackage::from_reader(std::io::Cursor::new(bytes))?;
         Document::from_opened_package(
@@ -6313,7 +6314,9 @@ fn import_fragment_content_with_state(
     }
     .map_err(|error| Error::Other(format!("invalid document fragment: {error}")))?;
     if let Some((_, input)) = template.as_mut() {
+        modern_originals = std::mem::take(&mut input.modern_originals);
         let input = crate::document::TemplateFragmentSources {
+            modern_originals: BTreeMap::new(),
             main: Arc::clone(&input.main),
             related: std::mem::take(&mut input.related),
         };
@@ -9751,6 +9754,19 @@ fn import_fragment_content_with_state(
                 .collect();
         }
     }
+    if !policy.native_body_only() {
+        import_fragment_modern_comments(
+            document,
+            &fragment,
+            &comment_import,
+            policy,
+            allow_external_relationships,
+            &mut part_map,
+            &mut copied,
+            &modern_originals,
+            template.as_mut().map(|(evaluation, _)| &mut **evaluation),
+        )?;
+    }
     #[cfg(test)]
     F378_IMPORT_OBSERVATIONS.with(|observations| {
         if let Some(observations) = observations.borrow_mut().as_mut() {
@@ -10219,6 +10235,816 @@ fn final_fragment_owner_edits(
         at = edit.end;
     }
     Ok(edits)
+}
+
+struct FragmentModernContainer {
+    opening: std::ops::Range<usize>,
+    closing: std::ops::Range<usize>,
+    empty: bool,
+    name: Vec<u8>,
+    rows: Vec<std::ops::Range<usize>>,
+    envelope: Vec<u8>,
+    namespace_only: bool,
+}
+
+/// Container boundaries only. Owned row/linkage decisions stay in comments.rs.
+fn fragment_modern_container(
+    xml: &[u8],
+    namespace: &str,
+    root: &[u8],
+    item: &[u8],
+) -> Result<FragmentModernContainer> {
+    let displacement = crate::document::story_xml_source_displacement(xml);
+    let mut reader = NsReader::from_reader(xml);
+    let mut buffer = Vec::new();
+    let mut opening = None;
+    let mut closing = None;
+    let mut name = Vec::new();
+    let mut rows = Vec::new();
+    let mut namespace_only = true;
+    let mut empty_root = false;
+    let mut depth = 0usize;
+    loop {
+        let start = displacement + reader.buffer_position() as usize;
+        let event = reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let end = displacement + reader.buffer_position() as usize;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let empty = xml.get(end.saturating_sub(2)..end) == Some(b"/>");
+                let (resolved, local) = reader.resolver().resolve_element(element.name());
+                let qualified = matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes());
+                if depth == 0 {
+                    if opening.is_some() || !qualified || local.as_ref() != root {
+                        return Err(Error::Other(
+                            "comment part has no unique qualified root".into(),
+                        ));
+                    }
+                    opening = Some(start..end);
+                    name = element.name().as_ref().to_vec();
+                    empty_root = empty;
+                    for attribute in element.attributes() {
+                        let attribute =
+                            attribute.map_err(|error| Error::Other(error.to_string()))?;
+                        let key = attribute.key.as_ref();
+                        if key != b"xmlns" && !key.starts_with(b"xmlns:") {
+                            namespace_only = false;
+                        }
+                    }
+                    if empty {
+                        closing = Some(end..end);
+                    }
+                } else if depth == 1 && qualified && local.as_ref() == item {
+                    if !empty {
+                        reader
+                            .read_to_end_into(element.name(), &mut Vec::new())
+                            .map_err(|error| Error::Other(error.to_string()))?;
+                    }
+                    rows.push(start..displacement + reader.buffer_position() as usize);
+                    buffer.clear();
+                    continue;
+                } else {
+                    namespace_only = false;
+                }
+                if !empty {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth = depth
+                    .checked_sub(1)
+                    .ok_or_else(|| Error::Other("comment XML is unbalanced".into()))?;
+                if depth == 0 {
+                    closing = Some(start..end);
+                }
+            }
+            Event::Text(text) => {
+                let bytes: &[u8] = text.as_ref();
+                if !bytes.iter().all(u8::is_ascii_whitespace) {
+                    namespace_only = false;
+                }
+            }
+            Event::Decl(_) => {}
+            Event::Eof => break,
+            _ => namespace_only = false,
+        }
+        buffer.clear();
+    }
+    let opening = opening.ok_or_else(|| Error::Other("comment XML has no complete root".into()))?;
+    let closing = closing
+        .filter(|_| depth == 0)
+        .ok_or_else(|| Error::Other("comment XML has no complete root".into()))?;
+    let mut envelope = xml.to_vec();
+    for span in rows.iter().rev() {
+        envelope.drain(span.clone());
+    }
+    Ok(FragmentModernContainer {
+        opening,
+        closing,
+        empty: empty_root,
+        name,
+        rows,
+        envelope,
+        namespace_only,
+    })
+}
+
+/// Expanded event fields for the retained modern envelope. Relationship
+/// occurrences keep their own physical-owner comparison below.
+#[allow(clippy::type_complexity)] // Ordered XML fields and ordered relationship occurrences.
+fn fragment_modern_envelope_events(xml: &[u8]) -> Result<(Vec<(u8, Vec<Vec<u8>>)>, Vec<String>)> {
+    fn namespace(uri: &[u8], decoder: quick_xml::encoding::Decoder) -> Result<Vec<u8>> {
+        quick_xml::events::attributes::Attribute {
+            key: quick_xml::name::QName(b"xmlns"),
+            value: std::borrow::Cow::Borrowed(uri),
+        }
+        .decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder)
+        .map(|uri| uri.into_owned().into_bytes())
+        .map_err(|error| Error::Other(error.to_string()))
+    }
+    fn name(
+        resolved: ResolveResult<'_>,
+        local: &[u8],
+        decoder: quick_xml::encoding::Decoder,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
+        Ok((
+            match resolved {
+                ResolveResult::Bound(Namespace(uri)) => namespace(uri, decoder)?,
+                ResolveResult::Unbound => Vec::new(),
+                ResolveResult::Unknown(_) => {
+                    return Err(Error::Other(
+                        "modern comment envelope has an unbound prefix".into(),
+                    ));
+                }
+            },
+            local.to_vec(),
+        ))
+    }
+    let displacement = crate::document::story_xml_source_displacement(xml);
+    let mut reader = NsReader::from_reader(xml);
+    let mut buffer = Vec::new();
+    let mut events = Vec::new();
+    let mut relationships = Vec::new();
+    loop {
+        match reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| Error::Other(error.to_string()))?
+        {
+            Event::Start(element) | Event::Empty(element) => {
+                let (resolved, local) = reader.resolver().resolve_element(element.name());
+                let (uri, local) = name(resolved, local.as_ref(), reader.decoder())?;
+                // Opaque values may depend on any effective binding. Prove
+                // the whole decoded context equal rather than guessing a
+                // producer-specific QName grammar or discarding declarations.
+                let bindings = reader
+                    .resolver()
+                    .bindings()
+                    .map(|(prefix, uri)| {
+                        let prefix = match prefix {
+                            quick_xml::name::PrefixDeclaration::Default => Vec::new(),
+                            quick_xml::name::PrefixDeclaration::Named(prefix) => prefix.to_vec(),
+                        };
+                        Ok((prefix, namespace(uri.as_ref(), reader.decoder())?))
+                    })
+                    .collect::<Result<BTreeMap<_, _>>>()?;
+                events.push((
+                    7,
+                    bindings
+                        .into_iter()
+                        .flat_map(|(prefix, uri)| [prefix, uri])
+                        .collect(),
+                ));
+                let mut fields = vec![uri.clone(), local.clone()];
+                let mut attributes = BTreeMap::new();
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    if attribute.key.as_ref() == b"xmlns"
+                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                    {
+                        continue;
+                    }
+                    let (resolved, key) = reader.resolver().resolve_attribute(attribute.key);
+                    let key = name(resolved, key.as_ref(), reader.decoder())?;
+                    let value = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                        .map_err(|error| Error::Other(error.to_string()))?
+                        .into_owned();
+                    if attributes.insert(key, value).is_some() {
+                        return Err(Error::Other(
+                            "modern comment envelope has duplicate qualified attributes".into(),
+                        ));
+                    }
+                }
+                for ((namespace, key), value) in attributes {
+                    let relation = namespace == R_NS.as_bytes()
+                        && matches!(key.as_slice(), b"id" | b"embed" | b"link");
+                    fields.push(namespace);
+                    fields.push(key);
+                    if relation {
+                        relationships.push(value);
+                        fields.push(Vec::new());
+                    } else {
+                        fields.push(value.into_bytes());
+                    }
+                }
+                let end = displacement + reader.buffer_position() as usize;
+                events.push((0, fields));
+                if xml.get(end.saturating_sub(2)..end) == Some(b"/>") {
+                    events.push((1, vec![uri, local]));
+                }
+            }
+            Event::End(element) => {
+                let (resolved, local) = reader.resolver().resolve_element(element.name());
+                let (uri, local) = name(resolved, local.as_ref(), reader.decoder())?;
+                events.push((1, vec![uri, local]));
+            }
+            Event::Text(text) => {
+                let text = std::str::from_utf8(text.as_ref())
+                    .map_err(|error| Error::Other(error.to_string()))?;
+                events.push((
+                    2,
+                    vec![
+                        quick_xml::escape::unescape(text)
+                            .map_err(|error| Error::Other(error.to_string()))?
+                            .into_owned()
+                            .into_bytes(),
+                    ],
+                ));
+            }
+            Event::CData(text) => {
+                let bytes: &[u8] = text.as_ref();
+                events.push((2, vec![bytes.to_vec()]));
+            }
+            Event::Comment(text) => {
+                let bytes: &[u8] = text.as_ref();
+                events.push((3, vec![bytes.to_vec()]));
+            }
+            Event::PI(text) => {
+                let bytes: &[u8] = text.as_ref();
+                events.push((4, vec![bytes.to_vec()]));
+            }
+            Event::GeneralRef(text) => {
+                let bytes: &[u8] = text.as_ref();
+                events.push((5, vec![bytes.to_vec()]));
+            }
+            Event::DocType(text) => {
+                let bytes: &[u8] = text.as_ref();
+                events.push((6, vec![bytes.to_vec()]));
+            }
+            Event::Decl(_) => {}
+            Event::Eof => break,
+        }
+        buffer.clear();
+    }
+    Ok((events, relationships))
+}
+
+/// OPC payload equivalence is distinct from Source authority. The two actual
+/// owners supply every relationship and every recursively retained target.
+#[allow(clippy::too_many_arguments)] // Both physical owners and their retained envelopes are required.
+fn fragment_modern_envelopes_equivalent(
+    source: &OpcPackage,
+    source_owner: &str,
+    source_xml: &[u8],
+    destination: &OpcPackage,
+    destination_owner: &str,
+    destination_xml: &[u8],
+    allow_external: bool,
+) -> Result<bool> {
+    let (source_events, source_ids) = fragment_modern_envelope_events(source_xml)?;
+    let (destination_events, destination_ids) = fragment_modern_envelope_events(destination_xml)?;
+    if source_events != destination_events || source_ids.len() != destination_ids.len() {
+        return Ok(false);
+    }
+    let mut pending = source_ids
+        .into_iter()
+        .zip(destination_ids)
+        .map(|(left, right)| {
+            (
+                source_owner.to_owned(),
+                left,
+                destination_owner.to_owned(),
+                right,
+            )
+        })
+        .collect::<Vec<_>>();
+    let mut seen = HashSet::new();
+    let mut part_pairs = BTreeMap::new();
+    while let Some((left_owner, left_id, right_owner, right_id)) = pending.pop() {
+        if !seen.insert((
+            left_owner.clone(),
+            left_id.clone(),
+            right_owner.clone(),
+            right_id.clone(),
+        )) {
+            continue;
+        }
+        let relations = |package: &OpcPackage, owner: &str, id: &str| {
+            package
+                .get_part_rels(owner)
+                .into_iter()
+                .flat_map(|relationships| &relationships.items)
+                .filter(|relationship| relationship.id == id)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let left = relations(source, &left_owner, &left_id);
+        let right = relations(destination, &right_owner, &right_id);
+        if left.len() != 1 || right.len() != 1 {
+            return Ok(false);
+        }
+        let (left, right) = (&left[0], &right[0]);
+        if left.rel_type != right.rel_type
+            || crate::document::relationship_is_internal(left)
+                != crate::document::relationship_is_internal(right)
+        {
+            return Ok(false);
+        }
+        if !crate::document::relationship_is_internal(left) {
+            if !allow_external {
+                return Err(Error::Other(
+                    "rich mail merge fragment has a non-internal relationship".into(),
+                ));
+            }
+            if left.target != right.target || left.target_mode != right.target_mode {
+                return Ok(false);
+            }
+            continue;
+        }
+        let left_part = OpcPackage::resolve_rel_target(&left_owner, &left.target);
+        let right_part = OpcPackage::resolve_rel_target(&right_owner, &right.target);
+        if part_pairs
+            .insert(left_part.clone(), right_part.clone())
+            .is_some_and(|previous| previous != right_part)
+        {
+            return Ok(false);
+        }
+        let Some(left_bytes) = source.get_part(&left_part) else {
+            return Ok(false);
+        };
+        let Some(right_bytes) = destination.get_part(&right_part) else {
+            return Ok(false);
+        };
+        if left_bytes != right_bytes
+            || source.content_types.content_type_for(&left_part)
+                != destination.content_types.content_type_for(&right_part)
+        {
+            return Ok(false);
+        }
+        let left_relations = source
+            .get_part_rels(&left_part)
+            .map(|relationships| relationships.items.as_slice())
+            .unwrap_or(&[]);
+        let right_relations = destination
+            .get_part_rels(&right_part)
+            .map(|relationships| relationships.items.as_slice())
+            .unwrap_or(&[]);
+        if left_relations.len() != right_relations.len() {
+            return Ok(false);
+        }
+        for relationship in left_relations {
+            if left_relations
+                .iter()
+                .filter(|candidate| candidate.id == relationship.id)
+                .count()
+                != 1
+            {
+                return Ok(false);
+            }
+            pending.push((
+                left_part.clone(),
+                relationship.id.clone(),
+                right_part.clone(),
+                relationship.id.clone(),
+            ));
+        }
+    }
+    validate_fragment_part_transport(source, &part_pairs)?;
+    Ok(true)
+}
+
+struct FragmentModernRow {
+    span: std::ops::Range<usize>,
+    xml: Vec<u8>,
+    source: Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
+}
+
+/// Emit container-owned slices and selected row operands without changing frames.
+fn compose_fragment_modern_container(
+    base: &[u8],
+    layout: &FragmentModernContainer,
+    rows: &[FragmentModernRow],
+    root_edits: &[FieldSourceEdit],
+    append: bool,
+    base_source: Option<&Arc<rdocx_oxml::document::ScopedWordSource>>,
+    operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
+) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
+    let mut closing = b"</".to_vec();
+    closing.extend(&layout.name);
+    closing.push(b'>');
+    let mut pieces = Vec::new();
+    let mut bytes = Vec::new();
+    if append {
+        let stop = if layout.empty {
+            layout.opening.end - 2
+        } else {
+            layout.closing.start
+        };
+        bytes.extend_from_slice(&base[..stop]);
+        if let Some(source) = base_source {
+            pieces.push((Some(source.as_ref()), 0..stop, &[][..]));
+        }
+    }
+    if append {
+        if layout.empty {
+            bytes.push(b'>');
+            pieces.push((None, 0..0, b">".as_slice()));
+        }
+        for FragmentModernRow { xml, source, .. } in rows {
+            bytes.extend(xml);
+            pieces.push(if let Some(source) = source {
+                (Some(source.as_ref()), 0..source.as_bytes().len(), &[][..])
+            } else {
+                (None, 0..0, xml.as_slice())
+            });
+        }
+        if layout.empty {
+            bytes.extend(&closing);
+            pieces.push((None, 0..0, closing.as_slice()));
+            bytes.extend_from_slice(&base[layout.opening.end..]);
+            if let Some(source) = base_source {
+                pieces.push((
+                    Some(source.as_ref()),
+                    layout.opening.end..base.len(),
+                    &[][..],
+                ));
+            }
+        } else {
+            bytes.extend_from_slice(&base[layout.closing.start..]);
+            if let Some(source) = base_source {
+                pieces.push((
+                    Some(source.as_ref()),
+                    layout.closing.start..base.len(),
+                    &[][..],
+                ));
+            }
+        }
+    } else {
+        let mut changes = layout
+            .rows
+            .iter()
+            .map(|span| {
+                let row = rows.iter().find(|row| &row.span == span);
+                (
+                    span.clone(),
+                    row.map(|row| (row.xml.as_slice(), row.source.as_ref())),
+                )
+            })
+            .collect::<Vec<_>>();
+        changes.extend(root_edits.iter().map(|edit| {
+            (
+                edit.start..edit.end,
+                Some((edit.replacement.as_slice(), None)),
+            )
+        }));
+        changes.sort_by_key(|(span, _)| span.start);
+        let mut at = 0;
+        for (span, replacement) in changes {
+            if span.start < at || span.start > span.end || span.end > base.len() {
+                return Err(Error::Other(
+                    "modern comment container edits overlap or leave their frame".into(),
+                ));
+            }
+            bytes.extend_from_slice(&base[at..span.start]);
+            if let Some(source) = base_source {
+                pieces.push((Some(source.as_ref()), at..span.start, &[][..]));
+            }
+            if let Some((xml, source)) = replacement {
+                bytes.extend_from_slice(xml);
+                pieces.push(if let Some(source) = source {
+                    (Some(source.as_ref()), 0..source.as_bytes().len(), &[][..])
+                } else {
+                    (None, 0..0, xml)
+                });
+            }
+            at = span.end;
+        }
+        bytes.extend_from_slice(&base[at..]);
+        if let Some(source) = base_source {
+            pieces.push((Some(source.as_ref()), at..base.len(), &[][..]));
+        }
+    }
+    let published_source = if base_source.is_some() {
+        let operation = operation.expect("actual modern publication operation");
+        let source = Arc::new(operation.compose_sources(&pieces)?);
+        let retained = operation.repeat_source(&source)?;
+        bytes = operation.finish_source(retained)?;
+        Some(source)
+    } else {
+        None
+    };
+    Ok((bytes, published_source))
+}
+
+/// Complete selected companion transport after every existing import error.
+#[allow(clippy::too_many_arguments)] // The actual import's policy, Source and copier state remain explicit.
+fn import_fragment_modern_comments(
+    document: &mut Document,
+    fragment: &Document,
+    imported: &crate::comments::FragmentCommentImport,
+    policy: crate::FragmentConflictPolicy,
+    allow_external_relationships: bool,
+    part_map: &mut BTreeMap<String, String>,
+    copied: &mut HashSet<String>,
+    original_modern: &BTreeMap<String, Arc<Vec<u8>>>,
+    mut evaluation: Option<&mut crate::template::TemplateEvaluation<'_, '_>>,
+) -> Result<()> {
+    let parts = document.fragment_modern_comment_parts(fragment, imported)?;
+    for part in parts {
+        let original = fragment
+            .package
+            .get_part_shared(&part.source_part)
+            .ok_or_else(|| Error::Other("modern comment source disappeared".into()))?;
+        let source_layout =
+            fragment_modern_container(original, part.namespace, part.root, part.item)?;
+        let existing = part
+            .destination_part
+            .as_deref()
+            .and_then(|name| document.package.get_part_shared(name))
+            .cloned();
+        let destination_layout = existing
+            .as_ref()
+            .map(|bytes| fragment_modern_container(bytes, part.namespace, part.root, part.item))
+            .transpose()?;
+        if let Some(destination_layout) = &destination_layout
+            && !source_layout.namespace_only
+            && !fragment_modern_envelopes_equivalent(
+                &fragment.package,
+                &part.source_part,
+                &source_layout.envelope,
+                &document.package,
+                part.destination_part
+                    .as_deref()
+                    .expect("existing container owner"),
+                &destination_layout.envelope,
+                allow_external_relationships,
+            )?
+        {
+            return Err(Error::Other("document fragment modern comment root payload cannot be merged without changing ownership".into()));
+        }
+        let destination = if let Some(destination) = part.destination_part {
+            destination
+        } else {
+            let destination = Arc::make_mut(&mut document.identifiers)
+                .reserve_fragment_part_name(&part.source_part)?;
+            let content_type = fragment
+                .package
+                .content_types
+                .content_type_for(&part.source_part)
+                .ok_or_else(|| Error::Other("modern comment content type is missing".into()))?;
+            document
+                .package
+                .content_types
+                .add_override(&destination, content_type);
+            Arc::make_mut(&mut document.identifiers).register_content_type_override(&destination);
+            let owner = document.doc_part_name.clone();
+            document.add_relative_internal_relationship_checked(
+                &owner,
+                part.relationship_type,
+                &destination,
+            )?;
+            destination
+        };
+        let original_source = if let Some(storage) = original_modern.get(&part.source_part) {
+            let evaluation = evaluation.as_mut().ok_or_else(|| {
+                Error::Other("modern comment original Source lost its operation".into())
+            })?;
+            if let Some(source) = evaluation
+                .sources
+                .related_source(&part.source_part, storage)
+            {
+                // Borrow the current operation's exact storage/Source pair.
+                // It may also be the destination, so do not consume it here.
+                Some(Arc::clone(source))
+            } else {
+                let mut writer = crate::document::TemplateMainWriter {
+                    operation: &mut evaluation.operation,
+                    lineage: &evaluation.lineage,
+                    sources: &mut evaluation.sources,
+                };
+                Some(
+                    writer
+                        .take_related_source(&part.source_part, storage)?
+                        .ok_or_else(|| {
+                            Error::Other("modern comment original Source is unavailable".into())
+                        })?,
+                )
+            }
+        } else {
+            None
+        };
+        if let Some(source) = &original_source
+            && source.as_bytes() != original.as_slice()
+        {
+            return Err(Error::Other(
+                "modern comment original wire changed after provenance retention".into(),
+            ));
+        }
+        let owner = FragmentOriginalPart {
+            relationship: oxml_opc::relationship::Relationship {
+                id: String::new(),
+                rel_type: part.relationship_type.into(),
+                target: part.source_part.clone(),
+                target_mode: None,
+            },
+            part: part.source_part.clone(),
+            storage: Some(Arc::clone(original)),
+            source: original_source.clone(),
+            relationships: fragment.package.get_part_rels(&part.source_part).cloned(),
+        };
+        let mut rows = Vec::new();
+        let mut completed_relationships = if existing.is_none() {
+            for id in relationship_ids_in_xml(&source_layout.envelope)? {
+                if owner
+                    .relationships
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(|relationships| &relationships.items)
+                    .filter(|relationship| relationship.id == id)
+                    .count()
+                    > 1
+                {
+                    return Err(Error::Other(format!(
+                        "document fragment Comment relationship {id} is ambiguous"
+                    )));
+                }
+            }
+            import_selected_owner_relationships(
+                document,
+                &fragment.package,
+                &owner,
+                StoryKind::Comment,
+                &source_layout.envelope,
+                &destination,
+                policy,
+                allow_external_relationships,
+                None,
+                part_map,
+                copied,
+                &BTreeMap::new(),
+            )?
+        } else {
+            BTreeMap::new()
+        };
+        let displacement = crate::document::story_xml_source_displacement(original);
+        let root_edits = if existing.is_none() {
+            relationship_value_edits(&original[displacement..], &completed_relationships)?
+                .into_iter()
+                .map(|mut edit| {
+                    edit.start += displacement;
+                    edit.end += displacement;
+                    edit
+                })
+                .filter(|edit| {
+                    !source_layout
+                        .rows
+                        .iter()
+                        .any(|span| span.start <= edit.start && edit.end <= span.end)
+                })
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        for (span, replacements) in part.rows {
+            let scope = crate::document::story_namespace_scope_at(original, span.start)?;
+            let mut row_source = if let Some(parent) = &original_source {
+                let evaluation = evaluation.as_mut().expect("actual modern Source operation");
+                let selected = evaluation.operation.compose_sources(&[(
+                    Some(parent.as_ref()),
+                    span.clone(),
+                    &[][..],
+                )])?;
+                Some(Arc::new(
+                    evaluation
+                        .operation
+                        .close_source_namespaces(selected, &scope)?,
+                ))
+            } else {
+                None
+            };
+            let mut xml = if let Some(source) = &row_source {
+                source.as_bytes().to_vec()
+            } else {
+                crate::document::close_content_fragment_namespaces(&original[span.clone()], &scope)?
+            };
+            for id in relationship_ids_in_xml(&xml)? {
+                let count = owner
+                    .relationships
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(|relationships| &relationships.items)
+                    .filter(|relationship| relationship.id == id)
+                    .count();
+                if count > 1 {
+                    return Err(Error::Other(format!(
+                        "document fragment Comment relationship {id} is ambiguous"
+                    )));
+                }
+            }
+            let maps = import_selected_owner_relationships(
+                document,
+                &fragment.package,
+                &owner,
+                StoryKind::Comment,
+                &xml,
+                &destination,
+                policy,
+                allow_external_relationships,
+                None,
+                part_map,
+                copied,
+                &completed_relationships,
+            )?;
+            let mut edits = crate::comments::fragment_modern_comment_row_edits(
+                &xml,
+                part.namespace,
+                &replacements,
+            )?
+            .into_iter()
+            .map(|(start, end, replacement)| FieldSourceEdit {
+                start,
+                end,
+                replacement,
+            })
+            .collect::<Vec<_>>();
+            edits.extend(relationship_value_edits(&xml, &maps)?);
+            apply_fragment_xml_edits(
+                &mut xml,
+                &mut row_source,
+                evaluation
+                    .as_mut()
+                    .map(|evaluation| &mut evaluation.operation),
+                edits,
+            )?;
+            completed_relationships = maps;
+            rows.push(FragmentModernRow {
+                span,
+                xml,
+                source: row_source,
+            });
+        }
+        let base = existing.as_ref().unwrap_or(original);
+        let layout = destination_layout.as_ref().unwrap_or(&source_layout);
+        let base_source = if original_source.is_some() {
+            if let Some(storage) = &existing {
+                let evaluation = evaluation
+                    .as_mut()
+                    .expect("actual modern destination Source operation");
+                let mut writer = crate::document::TemplateMainWriter {
+                    operation: &mut evaluation.operation,
+                    lineage: &evaluation.lineage,
+                    sources: &mut evaluation.sources,
+                };
+                Some(
+                    writer
+                        .take_related_source(&destination, storage)?
+                        .ok_or_else(|| {
+                            Error::Other("modern comment destination Source is unavailable".into())
+                        })?,
+                )
+            } else {
+                original_source.clone()
+            }
+        } else {
+            None
+        };
+        let (bytes, published_source) = compose_fragment_modern_container(
+            base,
+            layout,
+            &rows,
+            &root_edits,
+            existing.is_some(),
+            base_source.as_ref(),
+            evaluation
+                .as_mut()
+                .map(|evaluation| &mut evaluation.operation),
+        )?;
+        document.package.set_part(&destination, bytes);
+        if let Some(source) = published_source {
+            let evaluation = evaluation
+                .as_mut()
+                .expect("actual modern publication registration");
+            let storage = document
+                .package
+                .get_part_shared(&destination)
+                .expect("just published modern part");
+            evaluation
+                .sources
+                .put_related_source(&destination, storage, source);
+        }
+    }
+    Ok(())
 }
 
 fn import_selected_owner_relationships(

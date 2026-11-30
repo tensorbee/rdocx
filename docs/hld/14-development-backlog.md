@@ -10443,6 +10443,7 @@ Independent F380 contract pass1 reports1defect/0smells/0nitpicks. Adopt D1 withi
 
 F374's concrete Native selected-story semantic contract also consumes F380's actual style/list publisher, so adopt F374 to F380 alongside F378 under Q110/Q118. F380's approved genuine LOCAL must actually pass the Native24row aggregate, same-input installed Python, relevant old-map/reuse/first-error controls, meaningful restored mutants, scoped/HLD and clean independent implementation review, followed by integration as the consumer Base ancestor. The full final risk/oracle ledger remains pending. No provider completion follows draft/review metadata.
 
+The common private graph has an explicit proven-unselected requirement for its transport caller. Excluded Ids/Extensible claims need actual unrelated-owner evidence, while affected template proof keeps logical projection and separate physical counts. Strict None and Some(empty) preserve their domains. The ordered duplicate-error and missing-linkage controls retain every original input and expected Result. Real local key copies, visits and failed-prefix storage remain charged without Source or quota changes. This mechanism requires source-bound composition qualification, not adoption of older installed or Native outcomes.
 
 ### F-X382, Preserve namespace context through copied comment serialization
 

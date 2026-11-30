@@ -419,13 +419,13 @@ change blocks completion. Never re-record baselines.
 
 ## Implementation checklist
 
-- [ ] Root reconciles concrete F378 map/roster contract and edge, independent closure and topological approval.
-- [ ] Actual approved F378 LOCAL completed/integrated ancestor and current pins acknowledged before claim.
-- [ ] Freeze28rows, exact modern source/owner graph and actual tests-only predecessor admission/first cause.
-- [ ] Consume one actual allocator result, select/patch qualified modern rows and safely append/create actual owned parts.
-- [ ] Prove unknown payload, old root/rows, original Source/errors/identifiers and live state preserved on success/refusal.
-- [ ] Obtain Root adoption and different changed-contract assessment of the coupled F407 T/S amendment, then author/qualify its real consumer bank and guard. Preserve original51 as historical/interim, no final T/S GREEN from unchanged expectations or private repeated-append evidence.
-- [ ] Execute fixed/mutants/installed/scoped HLD gates and independent microscope until clean, then normal prepare/integrate.
+- [x] Root reconciles concrete F378 map/roster contract and edge, independent closure and topological approval.
+- [x] Actual approved F378 LOCAL completed/integrated ancestor and current pins acknowledged before claim.
+- [x] Freeze28rows, exact modern source/owner graph and actual tests-only predecessor admission/first cause.
+- [x] Consume one actual allocator result, select/patch qualified modern rows and safely append/create actual owned parts.
+- [x] Prove unknown payload, old root/rows, original Source/errors/identifiers and live state preserved on success/refusal.
+- [x] Obtain Root adoption and different changed-contract assessment of the coupled F407 T/S amendment, then author/qualify its real consumer bank and guard. Preserve original51 as historical/interim, no final T/S GREEN from unchanged expectations or private repeated-append evidence.
+- [x] Execute fixed/mutants/installed/scoped HLD gates and independent microscope until clean. Prepare is separately authorized, integration remains pending.
 - [ ] Keep final schema/Word/runtime/Source/resource/hash/CI/SemVer/F286 acceptance pending until actually performed.
 
 ## Open questions
@@ -559,7 +559,28 @@ The existing five-file HLD impact list remains the complete work list. Root coor
 
 Matched risk rows remain shared semantics/cached projections, grammar/empty compatibility and parser/error/copy preservation. Follow differential-testing composition guidance with same actual caller/input, live/held/saved/reopened states, zero/one/many and true/false/None isolation. Existing HLD04/06 preservation and final schema/application checks remain, with no new writer or PresentationML behavior. No public Rust/Python surface or package feature is added. Existing final SemVer/WASM/packaging and binding exclusions remain rather than inventing a new public-API rider. Completion-policy checks occur only when Root changes shared delivery state.
 
-- [ ] Different changed-contract assessment of this entire amendment, then explicit Root product grant.
-- [ ] Implement the one common-walk operand and complete eight-call/direct-test migration with real work and old-error preservation.
-- [ ] Freeze complete source/inverses/caller and test preservation, obtain different applied assessment, then execute the separately granted affected batch.
-- [ ] Reconcile owned current HLD intent and remaining local/installed/final debt against the actual amended source, without relabeling old records.
+- [x] Different changed-contract assessment of this entire amendment, then explicit Root product grant.
+- [x] Implement the one common-walk operand and complete eight-call/direct-test migration with real work and old-error preservation.
+- [x] Freeze complete source/inverses/caller and test preservation, obtain different applied assessment, then execute the separately granted affected batch.
+- [x] Reconcile owned current HLD intent and remaining local/installed/final debt against the actual amended source, without relabeling old records.
+
+
+## Current local readiness and sprint-final-acceptance preparation
+
+This current readiness paragraph supersedes historical draft, Source10 and unexecuted-at-design wording only for the implementation/local gate. The approved normative selected transport, coupled F407 finalizer and selection-role contracts remain unchanged. Status stays approved. No provider completion, final acceptance, integration or delivery status is claimed. Historical worker1673 and canonicalb98 beforeimages are retained in Root F-X381-prepare1-20261130. Worker adopts the sole current canonicalb98 mechanism with these factual local readiness/checklist updates, not an older plan or second tracker.
+
+The feature is implemented on actual claim Baseac8, with completed F378 provider0b79 in its ancestry. Actual OLD Native2af63 gave genuine publicOk then missing modern rows. Current Source12 Native2857f15 passed12bodies and all51 cases, installed314ebe4 passed8cases with16criticalmemberagreement, all14 source-restored compiled alternatives produced independently dispositioned named semantic failures, and fresh finalGOOD72 84991263 passed all3bodies/all51 on actual artifact0973d0ee. No arbitrary101 or unvisited tail is credited. Source13 changes only three equivalent test-only let-chains, production and predicates unchanged, qualified by workingpass3 29ceb6a3 with fullworkingpass2 302dd213 applicability. Actual Source13 scoped63 090e8431 passedFMT/strictClippy/PROSE/ADAPTERS with fullguards. Root independent scoped evidence confirms the local implementation gate for preparation/integration as reviewed, not final completion. These old binaries retain their own source epochs, not Source13 build identity.
+
+All five current-intent HLD files were implemented and reviewed, with no source/HLD changes after verification. Existing progress preserves all failed epochs and actual source/applicability. Prepare uses the sprint-final-acceptance checkpoint, ownercodex, known implementation Head plus a handoff-only successor commit, actual handoff validation and cheap prose/diff checks. Root retains sole ownership of shared delivery records, integration and status policy.
+
+- [x] Accept the validated handoff and reconcile batch integration source as reviewed, with all final rider debt retained.
+- [ ] Execute actual final comment/F316/F318/F319/fragment acceptance, SDK3.0.1 Office2019/2021 MaxErrors0 and Word16.115.
+- [ ] Execute Source/Field/resource/performance/growth/RSS, F286 NativeAll/PythonAll/quiet timing and installed versions/typing acceptance.
+- [ ] Execute expected unchanged49baselines/sevensamples, compatibility/WASM/package/authorizedCI/three-hostSemVer/F321 and finalfullverify/sprintreview.
+
+No hash baseline was recorded. Intentional selected modern metadata preservation and coupled destructive-template ownership refusal are declared behavior changes, with successful domains preserved and exact old-first/atomicity controls retained. All49baseline/sevensample expectations remain unchanged until the actual final integrated harness.
+
+
+## Root batch integration checkpoint
+
+Independent integration pass1 is clean. Actual canonical Root finite14 passed CHECK, fresh LIB, all five exact catalogues and bodies, including all51 complete original cases, role/work and retained F407 controls. This source commit adopts the validated worker implementation as reviewed with its approved local evidence. INT records the actual integration commit in the existing sprint run state after creating this source commit. Final acceptance, delivery ledgers and formal provider completion remain pending. The plan stays approved and every named final rider remains due.

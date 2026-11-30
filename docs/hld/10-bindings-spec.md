@@ -5558,6 +5558,10 @@ selection and final comment/paragraph maps. Reused host parts stay unchanged,
 with a fresh owned copy and narrowly repointed imported references when final
 maps require an edit.
 
+General import, Python insertion and rich merge preserve complete selected modern comment rows or refuse atomically after their existing mandatory work. The internal transport graph requires proved unselected ownership before dropping an unmatched Ids/Extensible claim. This private operand adds no Rust or Python public parameter, Source authority or quota. Existing strict None reads keep their Results, while the template finalizer's logical Some projections keep their separate unaffected-row policy and physical inventories.
+
+The template finalizer still runs only after old preparation and reopen, before the existing commit. Destructive root-anchor removal refuses with original receiver and held state intact. Conditional removal with a surviving qualified reference remains an affected success, including legacy/versioned and formatter entry points. Formatter callbacks already reached retain their actual order and locations. General/rich selected transport is independent of that final boundary, and genuine Source/Bytes repeated append remains a separate importer-lifecycle control.
+
 Selected header/footer-only explicit style and numbering dependencies use the
 same original-key closure and joined final maps. General/Python insertion, rich
 merge and Source/Bytes template-copy callers retain their own selection and

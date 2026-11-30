@@ -28126,3 +28126,270 @@ def test_template_retained_comment_publication(case, grammar, copies, enabled):
                 assert package[retained] == original[retained]
     assert source.to_bytes() == source_before
     assert source_held.text == source_text
+
+
+@pytest.mark.parametrize("surface", ["fragment", "document"])
+@pytest.mark.parametrize("policy_name", ["default", "rename"])
+@pytest.mark.parametrize("case", ["selected", "root-refusal"])
+def test_fragment_selected_modern_comment_metadata(surface, policy_name, case):
+    """F381 controlled Native General input through actual public Python callers."""
+    import hashlib
+    import importlib.machinery
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    import rdocx
+    import rdocx._rdocx as installed_extension
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    w14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+    w15 = "http://schemas.microsoft.com/office/word/2012/wordml"
+    cid = "http://schemas.microsoft.com/office/word/2016/wordml/cid"
+    cex = "http://schemas.microsoft.com/office/word/2018/wordml/cex"
+    cid_rel = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds"
+    cex_rel = "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible"
+    extended_rel = "http://schemas.microsoft.com/office/2011/relationships/commentsExtended"
+    opaque = "urn:F381:opaque"
+    foreign = "urn:F381:foreign"
+
+    def physical(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def encode(parts):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, payload in parts.items():
+                archive.writestr(name, payload)
+        assert physical(output.getvalue()) == parts
+        return output.getvalue()
+
+    def bank(host):
+        # Exact Native f378_fixture(false, host) and f381_fixture default/opaque
+        # literal values. Only the constructor's two modern parts are new.
+        author = "F378-host" if host else "F378-source"
+        parts = physical(rdocx.Document().to_bytes())
+        marker = lambda ident, text: (
+            f'<w:commentRangeStart w:id="{ident}"/><w:r><w:t>{text}</w:t></w:r>'
+            f'<w:commentRangeEnd w:id="{ident}"/><w:r><w:commentReference w:id="{ident}"/></w:r>'
+        )
+        tail = ('<w:r><w:t>F378-unselected-tail</w:t></w:r>' if host
+                else marker(2, "F381 unselected thread"))
+        parts["word/document.xml"] = (
+            f'<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p><w:pPr><w:sectPr>'
+            '<w:headerReference w:type="default" r:id="rIdSelected"/></w:sectPr></w:pPr>'
+            f'{marker(0, author)}</w:p><w:p>{tail}</w:p>'
+            '<w:p><w:r><w:t>F381 plain selection</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>F381 end boundary</w:t></w:r></w:p>'
+            '<w:sectPr><w:headerReference w:type="default" r:id="rIdExcluded"/>'
+            '</w:sectPr></w:body></w:document>'
+        ).encode()
+        parts["word/header1.xml"] = (
+            f'<d:hdr xmlns:d="{w}" xmlns:w="urn:F378-foreign" xmlns:rr="{r}"><d:p>'
+            '<d:commentRangeStart d:id="1"/><d:r>'
+            f'<d:t>{author}-selected-story</d:t></d:r><d:commentRangeEnd d:id="1"/>'
+            '<d:r><d:commentReference d:id="1"/></d:r><d:hyperlink rr:id="rIdSame">'
+            f'<d:r><d:t>{author}-owned-link</d:t></d:r></d:hyperlink>'
+            '<w:commentReference w:id="777"/>'
+            '<x:keep xmlns:x="urn:F378-opaque" x:name="x:token"/></d:p></d:hdr>'
+        ).encode()
+        parts["word/f378-story-target.xml"] = f"<target owner='{author}-story'/>".encode()
+        parts["word/_rels/header1.xml.rels"] = (
+            f'<Relationships xmlns="{pr}"><Relationship Id="rIdSame" Type="{r}/hyperlink" '
+            'Target="f378-story-target.xml"/></Relationships>'
+        ).encode()
+        parts["word/excluded.xml"] = (
+            f'<w:hdr xmlns:w="{w}"><w:p><w:r><w:t>{author}-excluded-final</w:t>'
+            '</w:r></w:p></w:hdr>'
+        ).encode()
+        comments = (
+            f'<w:comments xmlns:w="{w}" xmlns:w14="{w14}">'
+            f'<w:comment w:id="0" w:author="{author}-root"><w:p w14:paraId="00000010">'
+            f'<w:r><w:t>{author}-root-definition</w:t></w:r></w:p></w:comment>'
+            f'<w:comment w:id="1" w:author="{author}-reply"><w:p w14:paraId="00000011">'
+            f'<w:r><w:t>{author}-reply-definition</w:t></w:r></w:p></w:comment>'
+        )
+        extended = (
+            f'<w15:commentsEx xmlns:w15="{w15}"><w15:commentEx w15:paraId="00000010"/>'
+            '<w15:commentEx w15:paraId="00000011" w15:paraIdParent="00000010"/>'
+        )
+        if not host:
+            comments += ('<w:comment w:id="2" w:author="F381-unselected">'
+                         '<w:p w14:paraId="00000012"><w:r><w:t>F381 unselected definition</w:t>'
+                         '</w:r></w:p></w:comment>')
+            extended += '<w15:commentEx w15:paraId="00000012"/>'
+        parts["word/comments.xml"] = (comments + "</w:comments>").encode()
+        parts["word/commentsExtended.xml"] = (extended + "</w15:commentsEx>").encode()
+        root_payload = ' x:sourceRoot="keep"' if not host and case == "root-refusal" else ""
+        for prefix, root, item, namespace, part in [
+            ("ci", "commentsIds", "commentId", cid, "word/commentsIds.xml"),
+            ("ce", "commentsExtensible", "commentExtensible", cex, "word/commentsExtensible.xml"),
+        ]:
+            xml = (f'<{prefix}:{root} xmlns:{prefix}="{namespace}" xmlns:x="{opaque}" '
+                   f'xmlns:rr="{r}" xmlns:foreign="{foreign}"{root_payload}>')
+            for index in range(2 if host else 3):
+                para, durable = f"{0x10 + index:08X}", f"{(index + 1) * 16:08X}"
+                identity = (f'{prefix}:paraId="{para}" {prefix}:durableId="{durable}" '
+                            'foreign:paraId="00000010"' if namespace == cid
+                            else f'{prefix}:durableId="{durable}" foreign:durableId="00000010"')
+                xml += (f'<{prefix}:{item} {identity} x:producer="00000010">'
+                        f'<x:payload x:token="00000010"/></{prefix}:{item}>')
+            if root_payload:
+                xml += '<x:rootPayload x:token="keep"/>'
+            parts[part] = (xml + f'</{prefix}:{root}>').encode()
+        relations = [
+            ("rIdSelected", f"{r}/header", "header1.xml"),
+            ("rIdExcluded", f"{r}/header", "excluded.xml"),
+            ("rIdComments", f"{r}/comments", "comments.xml"),
+            ("rIdCommentsEx", extended_rel, "commentsExtended.xml"),
+            ("rIdF381ids", cid_rel, "/word/commentsIds.xml"),
+            ("rIdF381cex", cex_rel, "/word/commentsExtensible.xml"),
+        ]
+        existing = parts["word/_rels/document.xml.rels"]
+        # Document::new's ordinary seed relationships are preserved in both banks.
+        parts["word/_rels/document.xml.rels"] = existing.replace(
+            b"</Relationships>", "".join(
+                f'<Relationship Id="{ident}" Type="{kind}" Target="{target}"/>'
+                for ident, kind, target in relations
+            ).encode() + b"</Relationships>",
+        )
+        overrides = {
+            "word/header1.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            "word/excluded.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            "word/f378-story-target.xml": "application/xml",
+            "word/comments.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+            "word/commentsExtended.xml": "application/vnd.ms-word.commentsExtended+xml",
+            "word/commentsIds.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
+            "word/commentsExtensible.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml",
+        }
+        parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
+            b"</Types>", "".join(f'<Override PartName="/{name}" ContentType="{kind}"/>'
+                                 for name, kind in overrides.items()).encode() + b"</Types>",
+        )
+        return encode(parts)
+
+    def relation_part(parts, owner, kind):
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        matches = [node for node in ET.fromstring(parts[sidecar])
+                   if node.tag == f"{{{pr}}}Relationship" and node.get("Type") == kind]
+        assert len(matches) == 1
+        edge = matches[0]
+        assert edge.get("TargetMode") in (None, "Internal")
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(owner), edge.get("Target"))).lstrip("/")
+        assert target in parts
+        return target
+
+    def check_graph(wire, expected):
+        parts = physical(wire)
+        comment_part = relation_part(parts, "word/document.xml", f"{r}/comments")
+        definitions = ET.fromstring(parts[comment_part]).findall(f"{{{w}}}comment")
+        assert [int(node.get(f"{{{w}}}id")) for node in definitions] == [row[0] for row in expected]
+        by_id = {int(node.get(f"{{{w}}}id")): node for node in definitions}
+        ids_part = relation_part(parts, "word/document.xml", cid_rel)
+        cex_part = relation_part(parts, "word/document.xml", cex_rel)
+        ids = ET.fromstring(parts[ids_part]).findall(f"{{{cid}}}commentId")
+        extended = ET.fromstring(parts[cex_part]).findall(f"{{{cex}}}commentExtensible")
+        assert [(node.get(f"{{{cid}}}paraId"), node.get(f"{{{cid}}}durableId")) for node in ids] == [row[1:3] for row in expected]
+        assert [node.get(f"{{{cex}}}durableId") for node in extended] == [row[2] for row in expected]
+        for ident, para, _, author, text, _ in expected:
+            definition = by_id[ident]
+            assert definition.get(f"{{{w}}}author") == author
+            assert definition.findall(f"{{{w}}}p")[-1].get(f"{{{w14}}}paraId") == para
+            assert "".join(node.text or "" for node in definition.iter(f"{{{w}}}t")) == text
+        parent_part = relation_part(parts, "word/document.xml", extended_rel)
+        parents = ET.fromstring(parts[parent_part]).findall(f"{{{w15}}}commentEx")
+        assert [(node.get(f"{{{w15}}}paraId"), node.get(f"{{{w15}}}paraIdParent")) for node in parents] == [(row[1], row[5]) for row in expected]
+        for rows, namespace, key in [(ids, cid, "paraId"), (extended, cex, "durableId")]:
+            for node in rows:
+                assert node.get(f"{{{opaque}}}producer") == "00000010"
+                assert node.get(f"{{{foreign}}}{key}") == "00000010"
+                assert len(node) == 1 and node[0].tag == f"{{{opaque}}}payload"
+                assert node[0].attrib == {f"{{{opaque}}}token": "00000010"}
+        return parts
+
+    extension = Path(installed_extension.__file__).resolve()
+    assert any(str(extension).endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)
+    print("F381 installed-extension", extension.name, hashlib.sha256(extension.read_bytes()).hexdigest())
+    source_wire, host_wire = bank(False), bank(True)
+    source, destination = rdocx.Document.from_bytes(source_wire), rdocx.Document.from_bytes(host_wire)
+    source_before, before = source.to_bytes(), destination.to_bytes()
+    old_parts = physical(before)
+    source_expected = [
+        (0, "00000010", "00000010", "F378-source-root", "F378-source-root-definition", None),
+        (1, "00000011", "00000020", "F378-source-reply", "F378-source-reply-definition", "00000010"),
+        (2, "00000012", "00000030", "F381-unselected", "F381 unselected definition", None),
+    ]
+    host_expected = [
+        (0, "00000010", "00000010", "F378-host-root", "F378-host-root-definition", None),
+        (1, "00000011", "00000020", "F378-host-reply", "F378-host-reply-definition", "00000010"),
+    ]
+    source_parts = check_graph(source_before, source_expected)
+    check_graph(before, host_expected)
+    label = "U-ROOT-REFUSE" if case == "root-refusal" else "C-DURABLE"
+    for role, parts in [("source", source_parts), ("destination", old_parts)]:
+        for name in ["word/document.xml", "word/header1.xml", "word/comments.xml", "word/commentsExtended.xml",
+                     "word/commentsIds.xml", "word/commentsExtensible.xml", "word/excluded.xml", "word/f378-story-target.xml"]:
+            print(f"F381_SHARED_INPUT label={label} role={role} member=/{name} sha256={hashlib.sha256(parts[name]).hexdigest()}")
+    held_source, held_destination = source.paragraphs[0], destination.paragraphs[0]
+    held_section = destination.section(0)
+    section_xml = held_section.xml
+    source_comments, host_comments = source.comments, destination.comments
+    assert held_source.text == "F378-source" and held_destination.text == "F378-host"
+    policy = {} if policy_name == "default" else {"policy": rdocx.FragmentConflictPolicy.rename_all()}
+    with pytest.raises(TypeError):
+        destination.insert_document(source, at=True, **policy)
+    assert destination.to_bytes() == before
+    assert destination.insert_document(rdocx.Document(), at=0, **policy) is None
+    assert destination.to_bytes() == before
+    if surface == "fragment":
+        story = next(item for item in source.stories if item.kind == "body")
+        fragment = rdocx.DocumentFragment.from_range(
+            source, rdocx.ContentLocation(story, "paragraph", [0]),
+            rdocx.ContentLocation(story, "paragraph", [1]), include_final_section_properties=False,
+        )
+        target_story = next(item for item in destination.stories if item.kind == "body")
+        call = lambda: destination.import_fragment(
+            rdocx.ContentLocation(target_story, "paragraph", [0]), fragment, **policy,
+        )
+    else:
+        call = lambda: destination.insert_document(source, at=0, **policy)
+    if case == "root-refusal":
+        with pytest.raises(rdocx.RdocxError) as caught:
+            call()
+        assert str(caught.value) == "document fragment modern comment root payload cannot be merged without changing ownership"
+        assert destination.to_bytes() == before
+        assert physical(destination.to_bytes()) == old_parts
+        assert held_destination.text == "F378-host"
+        assert held_section.xml == section_xml
+        assert destination.comments == host_comments
+    else:
+        assert call() is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_destination.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_section.xml
+        assert destination.paragraphs[0].text == "F378-source"
+        expected = [
+            (0, "00000010", "00000010", "F378-host-root", "F378-host-root-definition", None),
+            (1, "00000011", "00000020", "F378-host-reply", "F378-host-reply-definition", "00000010"),
+            (2, "00000012", "00000021", "F378-source-root", "F378-source-root-definition", None),
+            (3, "00000013", "00000022", "F378-source-reply", "F378-source-reply-definition", "00000012"),
+        ]
+        if surface == "document":
+            expected.append((4, "00000014", "00000030", "F381-unselected", "F381 unselected definition", None))
+        # Document inserts the full source body. Fragment selects the same first
+        # Native General paragraph and selected header, retaining thread2 outside.
+        saved = destination.to_bytes()
+        parts = check_graph(saved, expected)
+        check_graph(rdocx.Document.from_bytes(saved).to_bytes(), expected)
+        for kind in [cid_rel, cex_rel]:
+            old_part = relation_part(old_parts, "word/document.xml", kind)
+            old = old_parts[old_part]
+            assert parts[old_part].startswith(old[:old.rfind(b"</")])
+        assert host_comments == tuple(destination.comments[:2])
+    assert source.to_bytes() == source_before
+    assert held_source.text == "F378-source"
+    assert source.comments == source_comments
+    print(f"F381 PYTHON_END surface={surface} policy={policy_name} case={case}")

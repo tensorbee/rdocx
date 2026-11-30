@@ -6099,6 +6099,255 @@ pub(crate) fn f382_import_repeated_comment_fixture(
 }
 
 #[cfg(test)]
+pub(crate) fn f381_repeated_modern_source_control(
+    document: &mut Document,
+    source_branch: bool,
+) -> Result<()> {
+    let data = Value::Null;
+    document.validate_model_resource_limits()?;
+    let records = document.template_word_record_inputs();
+    let mut current_paragraphs = Vec::new();
+    crate::document::visit_body_paragraphs(
+        &document.document.body.content,
+        false,
+        &mut |paragraph| {
+            current_paragraphs.push(paragraph);
+        },
+    );
+    for note in &document.footnotes.footnotes {
+        for paragraph in &note.paragraphs {
+            crate::document::visit_paragraph(paragraph, false, &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            });
+        }
+    }
+    if let Some(glossary) = &document.glossary {
+        for part in &glossary.doc_parts {
+            crate::document::visit_body_paragraphs(&part.body.content, false, &mut |paragraph| {
+                current_paragraphs.push(paragraph);
+            });
+        }
+    }
+    if let Some(comments) = &document.comments {
+        for comment in &comments.comments {
+            current_paragraphs.extend(comment.paragraphs.iter());
+        }
+    }
+    let mut current_bodies = vec![&document.document.body];
+    let mut current_word_sources = Vec::new();
+    if let Some(glossary) = &document.glossary {
+        current_word_sources.push(glossary.retained_xml());
+        for part in &glossary.doc_parts {
+            current_bodies.push(&part.body);
+            current_word_sources.push(part.retained_xml());
+        }
+    }
+    if let Some(comments) = &document.comments {
+        current_word_sources.extend(comments.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+        for comment in &comments.comments {
+            current_word_sources.extend(comment.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
+        }
+    }
+    current_word_sources.extend(records.records());
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        document
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect(),
+        current_paragraphs,
+        current_bodies,
+        Vec::new(),
+        Vec::new(),
+        current_word_sources,
+        &data,
+    )?;
+    let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(document);
+    lineage.records = Some(&records);
+    let mut main_sources = crate::document::TemplateMainSources::default();
+    let originals =
+        candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
+    candidate.prepare_staged_template_package(&mut operation, &mut lineage, &mut main_sources)?;
+    let mut programs =
+        candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
+    if originals.len() != programs.len() {
+        return Err(template_error(
+            "F378 preparation changed actual root correspondence",
+        ));
+    }
+    for (original, current) in originals.iter().zip(&mut programs) {
+        retain_original_template_locations(original, current)?;
+    }
+    let mut evaluation = TemplateEvaluation {
+        data: &data,
+        operation,
+        lineage,
+        sources: main_sources,
+        versioned: true,
+        occurrence: 0,
+        callback_locations: None,
+        identity_state: None,
+        formatter: None,
+    };
+    let body = programs
+        .iter()
+        .find(|program| program.story.kind() == crate::StoryKind::Body)
+        .ok_or_else(|| template_error("F381 repeat control has no actual body"))?;
+    let item = body
+        .items
+        .first()
+        .ok_or_else(|| template_error("F381 repeat control has no first item"))?;
+    let mut current_root = body.clone();
+    let mut allocations = Vec::new();
+    let mut pending_drawings = HashSet::new();
+    for copy in 0..2 {
+        if source_branch && copy == 1 {
+            for relationship in candidate.package.get_part_rels(&candidate.doc_part_name).into_iter().flat_map(|relationships| &relationships.items)
+                .filter(|relationship| matches!(relationship.rel_type.as_str(),
+                    "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds"
+                    | "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible")) {
+                let part = oxml_opc::OpcPackage::resolve_rel_target(&candidate.doc_part_name, &relationship.target);
+                let storage = candidate.package.get_part_shared(&part).unwrap();
+                assert!(evaluation.sources.related_source(&part, storage).is_some(), "actual current modern publication Source");
+                assert!(evaluation.lineage.original_part_source(&mut evaluation.operation, &part, storage)?.is_none(), "current publication is not a synthetic original");
+            }
+        }
+        let selected = if source_branch {
+            let parent = body
+                .source
+                .as_ref()
+                .ok_or_else(|| template_error("F381 repeat control has no Source parent"))?;
+            let selected = evaluation.operation.compose_sources(&[(
+                Some(parent.as_ref()),
+                item.range.start - body.ranges[0].start..item.range.end - body.ranges[0].start,
+                &[][..],
+            )])?;
+            crate::document::TemplateFragmentSelection::Source(Box::new(
+                evaluation
+                    .operation
+                    .close_source_namespaces(selected, &item.scope)?,
+            ))
+        } else {
+            crate::document::TemplateFragmentSelection::Bytes(
+                crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?,
+            )
+        };
+        let imported = candidate.template_import_repeated_blocks(
+            body,
+            selected,
+            copy == 0,
+            &mut allocations,
+            &mut pending_drawings,
+            &mut evaluation,
+        )?;
+        assert_eq!(imported.source.is_some(), source_branch);
+        assert_eq!(imported.items.len(), 1);
+        let imported_item = &imported.items[0];
+        let start = imported_item.range.start - imported.ranges[0].start;
+        let end = imported_item.range.end - imported.ranges[0].start;
+        assert_eq!(&imported.raw[start..end], imported_item.raw.as_slice());
+        let selected_source = if let Some(parent) = &imported.source {
+            let selected = evaluation.operation.compose_sources(&[(
+                Some(parent.as_ref()),
+                start..end,
+                &[][..],
+            )])?;
+            Some(
+                evaluation
+                    .operation
+                    .close_source_namespaces(selected, &imported_item.scope)?,
+            )
+        } else {
+            None
+        };
+        let fresh = canonical_root_base(
+            &mut candidate,
+            &current_root,
+            &pending_drawings,
+            &mut evaluation,
+        )?;
+        let terminal = fresh
+            .items
+            .last()
+            .ok_or_else(|| template_error("F381 repeat control lost original owners"))?;
+        assert!(
+            terminal.kind == TemplateItemKind::Source(crate::StoryItemKind::PreservedNode),
+            "F381 repeat control must end at the preserved section boundary"
+        );
+        assert!(terminal.raw.starts_with(b"<w:sectPr"));
+        assert_eq!(
+            terminal.scope.get("w").map(String::as_str),
+            Some(rdocx_oxml::namespace::W_NS)
+        );
+        assert!(
+            fresh.items[..fresh.items.len() - 1]
+                .iter()
+                .all(|item| item.range.end <= terminal.range.start)
+        );
+        // Append real block content before the fixture's retained final section.
+        let insertion = terminal.range.start - fresh.ranges[0].start;
+        if let Some(parent) = &fresh.source {
+            let middle = if let Some(selected) = &selected_source {
+                (Some(selected), 0..selected.as_bytes().len(), &[][..])
+            } else {
+                (None, 0..0, imported_item.raw.as_slice())
+            };
+            let produced = evaluation.operation.compose_sources(&[
+                (Some(parent.as_ref()), 0..insertion, &[][..]),
+                middle,
+                (
+                    Some(parent.as_ref()),
+                    insertion..parent.as_bytes().len(),
+                    &[][..],
+                ),
+            ])?;
+            candidate.template_publish_program_source(
+                &fresh,
+                produced,
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )?;
+        } else {
+            let mut bytes = fresh.raw.clone();
+            bytes.splice(insertion..insertion, imported_item.raw.iter().copied());
+            evaluation.sources.invalidate_model();
+            candidate.template_publish_program(&fresh, bytes)?;
+        }
+        // The next copy starts from the actual newly published root, whose
+        // item roster has grown. Original selection/source above stays frozen.
+        current_root = candidate
+            .template_programs_scoped(
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )?
+            .into_iter()
+            .find(|program| {
+                program.part == body.part
+                    && program.story.kind() == body.story.kind()
+                    && program.story.owner_index() == body.story.owner_index()
+            })
+            .ok_or_else(|| template_error("F381 repeat control lost published body"))?;
+        assert_eq!(current_root.items.len(), body.items.len() + copy + 1);
+        assert!(
+            current_root
+                .items
+                .last()
+                .is_some_and(|item| item.raw.starts_with(b"<w:sectPr")
+                    && item.scope.get("w").map(String::as_str)
+                        == Some(rdocx_oxml::namespace::W_NS))
+        );
+    }
+    let prepared = candidate.prepare_and_reopen_staged()?;
+    drop(evaluation);
+    prepared.validate_comment_ownership()?;
+    document.commit_template(prepared);
+    Ok(())
+}
+
+#[cfg(test)]
 pub(crate) fn f378_publish_repeated_selected_story_fixture(
     document: &mut Document,
     source_branch: bool,

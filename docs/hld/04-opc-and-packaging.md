@@ -2689,6 +2689,10 @@ The single comment allocator returns its real completed comment and paragraph
 maps, and appended calls preserve those results instead of allocating old
 identities again.
 
+Modern comment metadata resolves through the main owner's actual commentsIds and commentsExtensible relationships. Its selected rows use the ordinary comment/paragraph allocation maps and one deterministic occupied durable map. Qualified row spans retain unknown attributes, children, ordering and namespace meaning. Existing containers preserve their original bytes outside selected appends, with an equivalent retained root context. Empty roots expand only under the existing owned container rule.
+
+The shared selected graph accepts a private proven-unselected requirement for transport. It excludes a paragraph-key row only with physical identity evidence that all its possible owners are outside selection, and excludes a durable-key row only through such an actual unselected Ids row. Unknown terminal or missing-Ids linkage refuses at the old source-order point, without borrowing an unlinked part. Logical affected-template projections do not impose that transfer condition. Their selected/unselected alias and nonterminal checks remain. Selected-only durable duplicates preserve the old first owning error, while unselected or unresolved competing claims keep the physical collision refusal. The same qualified parser and old None error order remain authoritative.
+
 Retained original owner storage and definition handles provide the source-key
 frame after the old complete import prefix. The continuation selects appended
 definitions from newly reached note and comment payloads. Selected physical

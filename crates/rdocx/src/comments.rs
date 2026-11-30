@@ -1282,6 +1282,221 @@ impl Document {
         self.publish_fragment_comment_delta(source, source_extended, &included_ids, completed)
     }
 
+    /// Qualify modern ownership only after the original ordinary import prefix.
+    /// All paragraph identities come from its completed single allocation pass.
+    pub(crate) fn fragment_modern_comment_parts(
+        &self,
+        source: &Document,
+        imported: &FragmentCommentImport,
+    ) -> Result<Vec<FragmentModernCommentPart>> {
+        if imported.selected_comment_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        const IDS_REL: &str =
+            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
+        const CEX_REL: &str =
+            "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+        const IDS_NS: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
+        const CEX_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
+        let descriptors = [
+            (
+                IDS_REL,
+                IDS_NS,
+                b"commentsIds".as_slice(),
+                b"commentId".as_slice(),
+            ),
+            (
+                CEX_REL,
+                CEX_NS,
+                b"commentsExtensible".as_slice(),
+                b"commentExtensible".as_slice(),
+            ),
+        ];
+        let source_parts = descriptors
+            .iter()
+            .map(|(kind, _, _, _)| source.comment_relationship_part_at(&source.doc_part_name, kind))
+            .collect::<Result<Vec<_>>>()?;
+        if source_parts.iter().all(Option::is_none) {
+            return Ok(Vec::new());
+        }
+        let actual_owner = source.comment_relationship_part_at(
+            &source.doc_part_name,
+            oxml_opc::relationship::rel_types::COMMENTS,
+        )?;
+        if actual_owner.as_deref() != imported.source_owner.as_deref() {
+            return Err(Error::Other(
+                "document fragment modern comment definition owner changed".into(),
+            ));
+        }
+        let selected = imported
+            .selected_comment_ids
+            .iter()
+            .copied()
+            .collect::<HashSet<_>>();
+        let graph = source.comment_owned_graph_at(
+            &source.doc_part_name,
+            None,
+            None,
+            Some(&selected),
+            true,
+        )?;
+        if !source_parts
+            .iter()
+            .flatten()
+            .any(|part| graph.entries.get(part).is_some_and(|rows| !rows.is_empty()))
+        {
+            return Ok(Vec::new());
+        }
+        for (package, owner) in [
+            (&source.package, &source.doc_part_name),
+            (&self.package, &self.doc_part_name),
+        ] {
+            for (kind, _, _, _) in descriptors {
+                let target = package
+                    .get_part_rels(owner)
+                    .into_iter()
+                    .flat_map(|relations| &relations.items)
+                    .find(|relationship| {
+                        relationship.rel_type == kind
+                            && crate::document::relationship_is_internal(relationship)
+                    })
+                    .map(|relationship| {
+                        OpcPackage::resolve_rel_target(owner, &relationship.target)
+                    });
+                if let Some(target) = target {
+                    for (other_owner, relationships) in &package.part_rels {
+                        if crate::document::part_name_identity(other_owner)
+                            == crate::document::part_name_identity(owner)
+                        {
+                            continue;
+                        }
+                        if relationships.items.iter().any(|relationship| {
+                            relationship.rel_type == kind
+                                && crate::document::relationship_is_internal(relationship)
+                                && crate::document::part_name_identity(
+                                    &OpcPackage::resolve_rel_target(
+                                        other_owner,
+                                        &relationship.target,
+                                    ),
+                                ) == crate::document::part_name_identity(&target)
+                        }) {
+                            return Err(Error::Other(
+                                "comment part ownership is external or ambiguous".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        let mut occupied = HashSet::new();
+        for (kind, namespace, root, item) in descriptors {
+            if let Some(part) = self.comment_relationship_part_at(&self.doc_part_name, kind)? {
+                let xml = self
+                    .package
+                    .get_part(&part)
+                    .expect("checked modern destination");
+                for row in comment_part_entries(xml, namespace, root, item)? {
+                    let value = row
+                        .attributes
+                        .get("durableId")
+                        .ok_or_else(|| Error::Other("comment companion has no durableId".into()))?;
+                    if value.len() != 8 {
+                        return Err(Error::Other(
+                            "comment companion has invalid durable identity".into(),
+                        ));
+                    }
+                    occupied.insert(u32::from_str_radix(value, 16).map_err(|_| {
+                        Error::Other("comment companion has invalid durable identity".into())
+                    })?);
+                }
+            }
+        }
+        let mut paragraph_map = HashMap::new();
+        for (old, new) in &imported.paragraph_ids {
+            if paragraph_map
+                .insert(old.to_ascii_uppercase(), new.clone())
+                .is_some()
+            {
+                return Err(Error::Other(
+                    "comment paragraph identity is ambiguous".into(),
+                ));
+            }
+        }
+        let mut durable_map = HashMap::new();
+        let mut parts = Vec::new();
+        for ((kind, namespace, root, item), source_part) in
+            descriptors.into_iter().zip(source_parts)
+        {
+            let Some(source_part) = source_part else {
+                continue;
+            };
+            let xml = source
+                .package
+                .get_part(&source_part)
+                .expect("checked modern source");
+            let owned = graph
+                .entries
+                .get(&source_part)
+                .expect("qualified modern source");
+            // Legacy absence stays absent, including a container whose
+            // complete rows belong only to unselected comments. Never invent
+            // a row to fill a selected ordinary definition.
+            let entries = comment_part_entries(xml, namespace, root, item)?;
+            let mut rows = Vec::new();
+            for row in entries {
+                if !owned
+                    .iter()
+                    .any(|(id, span)| selected.contains(id) && *span == row.span)
+                {
+                    continue;
+                }
+                let mut replacements = BTreeMap::new();
+                if kind == IDS_REL {
+                    let old_para = row.attributes.get("paraId").expect("qualified paragraph");
+                    let new_para = paragraph_map
+                        .get(&old_para.to_ascii_uppercase())
+                        .ok_or_else(|| {
+                            Error::Other("document fragment paragraph remap is incomplete".into())
+                        })?;
+                    replacements.insert("paraId".to_owned(), new_para.clone());
+                    let old = row.attributes.get("durableId").expect("qualified durable");
+                    let identity = u32::from_str_radix(old, 16).map_err(|_| {
+                        Error::Other("comment companion has invalid durable identity".into())
+                    })?;
+                    let new = if occupied.insert(identity) {
+                        old.clone()
+                    } else {
+                        allocate_para_id_from_occupied(&mut occupied)?
+                    };
+                    durable_map.insert(old.to_ascii_uppercase(), new.clone());
+                    replacements.insert("durableId".to_owned(), new);
+                } else {
+                    let old = row.attributes.get("durableId").expect("qualified durable");
+                    let new = durable_map.get(&old.to_ascii_uppercase()).ok_or_else(|| {
+                        Error::Other(format!(
+                            "comment companion durableId {old} has unprovable linkage"
+                        ))
+                    })?;
+                    replacements.insert("durableId".to_owned(), new.clone());
+                }
+                rows.push((row.span, replacements));
+            }
+            if !rows.is_empty() {
+                parts.push(FragmentModernCommentPart {
+                    source_part,
+                    destination_part: self
+                        .comment_relationship_part_at(&self.doc_part_name, kind)?,
+                    relationship_type: kind,
+                    namespace,
+                    root,
+                    item,
+                    rows,
+                });
+            }
+        }
+        Ok(parts)
+    }
+
     fn publish_fragment_comment_delta(
         &mut self,
         source: &CT_Comments,
@@ -3267,6 +3482,17 @@ pub(crate) struct CommentSourceMarker {
     empty_run: Option<Range<usize>>,
 }
 
+/// Selected modern rows and their original container, before owner-local copying.
+pub(crate) struct FragmentModernCommentPart {
+    pub(crate) source_part: String,
+    pub(crate) destination_part: Option<String>,
+    pub(crate) relationship_type: &'static str,
+    pub(crate) namespace: &'static str,
+    pub(crate) root: &'static [u8],
+    pub(crate) item: &'static [u8],
+    pub(crate) rows: Vec<(Range<usize>, BTreeMap<String, String>)>,
+}
+
 struct CommentPartEntry {
     attributes: BTreeMap<String, String>,
     span: Range<usize>,
@@ -3456,7 +3682,8 @@ struct CommentAnchorRead {
 
 impl CommentAnchorRead {
     fn from_prepared(source: &Document, selected: Option<i32>) -> Result<Self> {
-        let ownership = source.comment_owned_graph_at(&source.doc_part_name, None, None, None)?;
+        let ownership =
+            source.comment_owned_graph_at(&source.doc_part_name, None, None, None, false)?;
         if let Some(id) = selected
             && !ownership.parents.contains_key(&id)
         {
@@ -3802,6 +4029,42 @@ pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMark
     Ok(markers)
 }
 
+#[allow(clippy::type_complexity)] // Existing source-edit operands are exact start/end/replacement triples.
+pub(crate) fn fragment_modern_comment_row_edits(
+    xml: &[u8],
+    namespace: &str,
+    replacements: &BTreeMap<String, String>,
+) -> Result<Vec<(usize, usize, Vec<u8>)>> {
+    let mut reader = NsReader::from_reader(xml);
+    let element = reader
+        .read_event()
+        .map_err(|error| Error::Other(error.to_string()))?;
+    let element = match element {
+        Event::Start(element) | Event::Empty(element) => element,
+        _ => return Err(Error::Other("comment selected row has no opening".into())),
+    };
+    let end = reader.buffer_position() as usize;
+    let mut edits = Vec::new();
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let (resolved, local) = reader.resolver().resolve_attribute(attribute.key);
+        if !matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes())
+        {
+            continue;
+        }
+        let Some(value) = replacements.get(
+            std::str::from_utf8(local.as_ref()).map_err(|error| Error::Other(error.to_string()))?,
+        ) else {
+            continue;
+        };
+        let (start, end) = crate::field::attribute_value_span(&xml[..end], attribute.key.as_ref())
+            .ok_or_else(|| Error::Other("comment selected row attribute range is absent".into()))?;
+        edits.push((start, end, value.as_bytes().to_vec()));
+    }
+    edits.sort_by_key(|(start, _, _)| *start);
+    Ok(edits)
+}
+
 /// Scan only qualified direct entries, retaining exact source spans for removal.
 fn comment_part_entries(
     xml: &[u8],
@@ -4056,7 +4319,7 @@ impl Document {
             return Ok(None);
         };
         self.comment_definition_entries_at(owner, None)?;
-        self.comment_owned_graph_at(owner, None, None, None)?;
+        self.comment_owned_graph_at(owner, None, None, None, false)?;
         // Two review graphs cannot claim the same physical part.
         for local in self
             .package
@@ -4602,7 +4865,7 @@ impl Document {
         if !needs_publication {
             return Ok(false);
         }
-        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None)?;
+        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None, false)?;
         let next_ids = next
             .comments
             .iter()
@@ -4689,7 +4952,7 @@ impl Document {
         // Preserve the existing last-paragraph-only law. In particular a
         // present imported commentsIds part is never rewritten. If its old
         // target cannot remain valid, this staged publication refuses here.
-        self.comment_owned_graph_at(&self.doc_part_name, Some(next), Some(&updates), None)?;
+        self.comment_owned_graph_at(&self.doc_part_name, Some(next), Some(&updates), None, false)?;
         for (part, xml) in updates {
             self.package.set_part(&part, xml);
         }
@@ -4705,6 +4968,7 @@ impl Document {
         parsed: Option<&CT_Comments>,
         companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
         selected: Option<&HashSet<i32>>,
+        require_proven_unselected: bool,
     ) -> Result<CommentOwnership> {
         if selected.is_some_and(HashSet::is_empty) {
             return Ok(CommentOwnership {
@@ -4858,6 +5122,8 @@ impl Document {
             const IDS_NS: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
             const CEX_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
             let mut by_durable = BTreeMap::new();
+            let mut unselected_durable =
+                (require_proven_unselected && selected.is_some()).then(HashSet::<String>::new);
             for (relationship, namespace, root, item, key) in [
                 (
                     COMMENTS_EXTENDED_REL_TYPE,
@@ -4915,21 +5181,61 @@ impl Document {
                         )));
                     }
                     if relationship == IDS_REL {
-                        let mut claims = HashMap::<String, Vec<Option<i32>>>::new();
+                        // Count and classify each physical claim once. No duplicate
+                        // group is rescanned for every selected row.
+                        let mut claims = HashMap::<String, (usize, bool)>::new();
                         for entry in &entries {
                             if let Some(durable) = entry.attributes.get("durableId") {
                                 let para = entry
                                     .attributes
                                     .get("paraId")
                                     .map(|value| value.to_ascii_uppercase());
+                                #[cfg(debug_assertions)]
+                                if let Some(para) = &para {
+                                    note_template_comment_work(TemplateCommentWork {
+                                        copied_string_bytes: para.len(),
+                                        vec_capacity_bytes: para.capacity(),
+                                        lookups: 1,
+                                        ..Default::default()
+                                    });
+                                }
                                 let id = para
                                     .as_ref()
                                     .and_then(|para| identities.as_ref()?.terminals.get(para))
                                     .and_then(|ids| (ids.len() == 1).then_some(ids[0]));
-                                claims
-                                    .entry(durable.to_ascii_uppercase())
-                                    .or_default()
-                                    .push(id);
+                                let selected_owner = id.is_some_and(|id| {
+                                    #[cfg(debug_assertions)]
+                                    note_template_comment_work(TemplateCommentWork {
+                                        lookups: 1,
+                                        ..Default::default()
+                                    });
+                                    selected.is_some_and(|ids| ids.contains(&id))
+                                });
+                                let durable = durable.to_ascii_uppercase();
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    copied_string_bytes: durable.len(),
+                                    vec_capacity_bytes: durable.capacity(),
+                                    identity_records: 1,
+                                    lookups: 1,
+                                    ..Default::default()
+                                });
+                                match claims.entry(durable) {
+                                    std::collections::hash_map::Entry::Occupied(mut entry) => {
+                                        let group = entry.get_mut();
+                                        // This count cannot exceed the parsed entries Vec length.
+                                        group.0 += 1;
+                                        group.1 &= selected_owner;
+                                    }
+                                    std::collections::hash_map::Entry::Vacant(entry) => {
+                                        entry.insert((1, selected_owner));
+                                        #[cfg(debug_assertions)]
+                                        note_template_comment_work(TemplateCommentWork {
+                                            map_entries: 1,
+                                            ..Default::default()
+                                        });
+                                    }
+                                }
                             }
                         }
                         for entry in &entries {
@@ -4939,11 +5245,23 @@ impl Document {
                                 .map(|value| value.to_ascii_uppercase());
                             if para.as_ref().is_some_and(|para| by_para.contains_key(para))
                                 && let Some(durable) = entry.attributes.get("durableId")
-                                && claims[&durable.to_ascii_uppercase()].len() != 1
                             {
-                                return Err(Error::Other(
-                                    "comment has invalid or duplicate durable identity".into(),
-                                ));
+                                let normalized = durable.to_ascii_uppercase();
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    copied_string_bytes: normalized.len(),
+                                    vec_capacity_bytes: normalized.capacity(),
+                                    lookups: 1,
+                                    ..Default::default()
+                                });
+                                let &(count, all_selected) = &claims[&normalized];
+                                if count != 1 && !(count > 1 && all_selected) {
+                                    return Err(Error::Other(
+                                        "comment has invalid or duplicate durable identity".into(),
+                                    ));
+                                }
+                                // Fully owned selected groups retain the original
+                                // source-ordered lexical/duplicate validation below.
                             }
                         }
                     }
@@ -4961,19 +5279,80 @@ impl Document {
                             !by_durable.contains_key(&value)
                         }
                     {
-                        if key == "paraId"
-                            && identities
+                        let paragraph_owners = if key == "paraId" {
+                            #[cfg(debug_assertions)]
+                            note_template_comment_work(TemplateCommentWork {
+                                lookups: 1,
+                                ..Default::default()
+                            });
+                            identities
                                 .as_ref()
                                 .and_then(|index| index.paragraphs.get(&value))
-                                .is_some_and(|owners| {
-                                    owners.iter().any(|id| {
-                                        selected.is_some_and(|selected| selected.contains(id))
-                                    })
-                                })
-                        {
+                        } else {
+                            None
+                        };
+                        if paragraph_owners.is_some_and(|owners| {
+                            owners.iter().any(|id| {
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    identity_records: 1,
+                                    lookups: 1,
+                                    ..Default::default()
+                                });
+                                selected.is_some_and(|ids| ids.contains(id))
+                            })
+                        }) {
                             return Err(Error::Other(format!(
                                 "comment companion paraId {value} has unprovable linkage"
                             )));
+                        }
+                        if require_proven_unselected {
+                            let unrelated = if key == "paraId" {
+                                // The preceding actual scan already excluded every
+                                // selected owner. Reuse its same physical evidence.
+                                let known =
+                                    paragraph_owners.is_some_and(|owners| !owners.is_empty());
+                                if known
+                                    && relationship == IDS_REL
+                                    && let (Some(keys), Some(durable)) = (
+                                        unselected_durable.as_mut(),
+                                        entry.attributes.get("durableId"),
+                                    )
+                                {
+                                    let durable = durable.to_ascii_uppercase();
+                                    #[cfg(debug_assertions)]
+                                    let (capacity, bytes, string_capacity) =
+                                        (keys.capacity(), durable.len(), durable.capacity());
+                                    keys.insert(durable);
+                                    #[cfg(debug_assertions)]
+                                    {
+                                        let growth = keys.capacity().checked_sub(capacity);
+                                        note_template_comment_work(TemplateCommentWork {
+                                            copied_string_bytes: bytes,
+                                            vec_capacity_bytes: string_capacity,
+                                            set_capacity_entries: growth.unwrap_or(0),
+                                            lookups: 1,
+                                            invalid: growth.is_none(),
+                                            ..Default::default()
+                                        });
+                                    }
+                                }
+                                known
+                            } else {
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    lookups: 1,
+                                    ..Default::default()
+                                });
+                                unselected_durable
+                                    .as_ref()
+                                    .is_some_and(|keys| keys.contains(&value))
+                            };
+                            if !unrelated {
+                                return Err(Error::Other(format!(
+                                    "comment companion {key} {value} has unprovable linkage"
+                                )));
+                            }
                         }
                         continue;
                     }
@@ -5084,7 +5463,7 @@ impl Document {
     }
 
     fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {
-        let ownership = self.comment_owned_graph_at(owner, None, None, None)?;
+        let ownership = self.comment_owned_graph_at(owner, None, None, None, false)?;
         let counts = CommentOwnership::marker_counts(&ownership.markers);
         if !counts.is_empty()
             && self
@@ -5319,10 +5698,10 @@ impl Document {
                         });
                     }
                     let original = source
-                        .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
                         .map_err(template_comment_graph_error)?;
                     let remaining = self
-                        .comment_owned_graph_at(&owner, None, None, Some(&selected))
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
                         .map_err(template_comment_graph_error)?;
                     for id in old_ids
                         .ids
@@ -5687,82 +6066,6 @@ mod tests {
     use std::process::Command;
 
     use super::*;
-
-    #[test]
-    #[cfg(debug_assertions)]
-    fn f407_parser_attribute_work_retains_failed_prefixes() {
-        use crate::document::{take_staging_work, take_template_comment_work};
-
-        for (case, tail, copied_bytes, map_entries, records, success) in [
-            (
-                "decode-error",
-                r#"<w:comment w:id="1" w:author="&F407missing;"/>"#,
-                12,
-                2,
-                1,
-                false,
-            ),
-            (
-                "attribute-error",
-                r#"<w:comment w:id="1" w:id="2"/>"#,
-                6,
-                2,
-                1,
-                false,
-            ),
-            (
-                "body-error",
-                r#"<w:comment w:id="1" w:author="A"></w:wrong>"#,
-                13,
-                3,
-                1,
-                false,
-            ),
-            (
-                "complete",
-                r#"<w:comment w:id="1" w:author="A"/>"#,
-                13,
-                3,
-                2,
-                true,
-            ),
-        ] {
-            let xml = format!(
-                r#"<w:comments xmlns:w="{}"><w:comment w:id="0"/>{tail}</w:comments>"#,
-                rdocx_oxml::namespace::W_NS,
-            );
-            let _ = take_staging_work();
-            let inactive = comment_part_entries(
-                xml.as_bytes(),
-                rdocx_oxml::namespace::W_NS,
-                b"comments",
-                b"comment",
-            )
-            .map(|entries| entries.len())
-            .map_err(|error| error.to_string());
-            assert_eq!(inactive.is_ok(), success, "{case}");
-            assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
-
-            template_comment_proof_active(true);
-            let active = comment_part_entries(
-                xml.as_bytes(),
-                rdocx_oxml::namespace::W_NS,
-                b"comments",
-                b"comment",
-            )
-            .map(|entries| entries.len())
-            .map_err(|error| error.to_string());
-            template_comment_proof_active(false);
-            let work = take_template_comment_work();
-            assert_eq!(active, inactive, "{case}");
-            assert_eq!(work.copied_string_bytes, copied_bytes, "{case}");
-            assert_eq!(work.map_entries, map_entries, "{case}");
-            assert_eq!(work.entry_records, records, "{case}");
-            assert!(work.vec_capacity_bytes >= copied_bytes, "{case}");
-            assert!(!work.invalid, "{case}");
-            assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
-        }
-    }
 
     // F-X298 stage 2e, review pass 3 D1: the comment anchoring walk detaches
     // only the slot holding the anchored paragraph. The literal guard that
@@ -8848,163 +9151,6 @@ mod tests {
         Document::from_bytes(bytes.get_ref()).unwrap()
     }
 
-    #[test]
-    fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {
-        let source = multi_paragraph_threads();
-        let owner = source.doc_part_name.clone();
-        let selected = HashSet::from([0, 1]);
-        let strict = source
-            .comment_owned_graph_at(&owner, None, None, None)
-            .unwrap();
-        assert_eq!(strict.parents.len(), 5);
-        assert!(
-            !strict.markers.is_empty(),
-            "None retains its actual physical inventory"
-        );
-        let projected = source
-            .comment_owned_graph_at(&owner, None, None, Some(&selected))
-            .unwrap();
-        assert!(
-            projected.markers.is_empty(),
-            "Some suppresses only its internal marker inventory"
-        );
-        assert_eq!(projected.parents, BTreeMap::from([(0, None), (1, Some(0))]));
-        assert!(
-            !source
-                .comment_source_inventory_at(&owner)
-                .unwrap()
-                .is_empty(),
-            "logical projection never proves physical absence"
-        );
-
-        let mut unrelated = source.clone_for_staging();
-        let part = unrelated
-            .comment_relationship_part_at(&owner, COMMENTS_EXTENDED_REL_TYPE)
-            .unwrap()
-            .unwrap();
-        let original = std::str::from_utf8(unrelated.package.get_part(&part).unwrap()).unwrap();
-        unrelated.package.set_part(
-            &part,
-            original
-                .replace(
-                    "w15:paraIdParent=\"2A000002\"",
-                    "w15:paraIdParent=\"FFFFFFFF\"",
-                )
-                .into_bytes(),
-        );
-        assert!(
-            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
-        );
-        assert_eq!(
-            unrelated
-                .comment_owned_graph_at(&owner, None, None, Some(&selected))
-                .unwrap()
-                .parents,
-            projected.parents
-        );
-        let empty = unrelated
-            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()))
-            .unwrap();
-        assert!(empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty());
-        assert!(
-            unrelated
-                .comment_definition_entries_at(&owner, Some(&HashSet::new()))
-                .unwrap()
-                .unwrap()
-                .1
-                .is_empty()
-        );
-
-        let comment_part = source
-            .comment_relationship_part_at(&owner, oxml_opc::relationship::rel_types::COMMENTS)
-            .unwrap()
-            .unwrap();
-        for collision in ["1A000001", "1B000001"] {
-            let mut ambiguous = source.clone_for_staging();
-            let original =
-                std::str::from_utf8(ambiguous.package.get_part(&comment_part).unwrap()).unwrap();
-            ambiguous.package.set_part(
-                &comment_part,
-                original.replace("3A000002", collision).into_bytes(),
-            );
-            assert!(
-                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected)), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
-                "selected terminal or nonterminal parent key must be compared with unselected owners"
-            );
-            assert!(
-                ambiguous
-                    .comment_owned_graph_at(&owner, None, None, None)
-                    .is_err()
-            );
-        }
-
-        let mut nonterminal = source.clone_for_staging();
-        let part = nonterminal
-            .comment_relationship_part_at(&owner, COMMENTS_EXTENDED_REL_TYPE)
-            .unwrap()
-            .unwrap();
-        let original = std::str::from_utf8(nonterminal.package.get_part(&part).unwrap()).unwrap();
-        nonterminal.package.set_part(
-            &part,
-            original
-                .replace("w15:paraId=\"1B000002\"", "w15:paraId=\"1B000001\"")
-                .into_bytes(),
-        );
-        assert!(
-            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected)), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
-            "a known selected nonterminal cannot be skipped as an unrelated row"
-        );
-        assert!(
-            nonterminal
-                .comment_owned_graph_at(&owner, None, None, None)
-                .is_err()
-        );
-
-        let mut durable = source.clone_for_staging();
-        let path = "/word/F407-selected-commentsIds.xml";
-        let rows = r#"<m:commentsIds xmlns:m="http://schemas.microsoft.com/office/word/2016/wordml/cid"><m:commentId m:paraId="1A000001" m:durableId="AA000001"/><m:commentId m:paraId="1B000002" m:durableId="AA000002"/><m:commentId m:paraId="2A000002" m:durableId="AA000003"/><m:commentId m:paraId="2B000001" m:durableId="AA000004"/><m:commentId m:paraId="3A000002" m:durableId="aa000001"/></m:commentsIds>"#;
-        durable.package.set_part(path, rows.as_bytes().to_vec());
-        durable.package.get_or_create_part_rels(&owner).add_with_id(
-            "rF407selectedIds",
-            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
-            path,
-        );
-        assert!(
-            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected)), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
-        );
-        durable.package.set_part(
-            path,
-            rows.replace("durableId=\"aa000001\"", "durableId=\"AA000005\"")
-                .into_bytes(),
-        );
-        assert_eq!(
-            durable
-                .comment_owned_graph_at(&owner, None, None, Some(&selected))
-                .unwrap()
-                .parents,
-            projected.parents
-        );
-        durable.package.set_part(
-            path,
-            rows.replace("paraId=\"3A000002\"", "paraId=\"FFFFFFFF\"")
-                .replace("durableId=\"aa000001\"", "durableId=\"AA000005\"")
-                .into_bytes(),
-        );
-        assert_eq!(
-            durable
-                .comment_owned_graph_at(&owner, None, None, Some(&selected))
-                .unwrap()
-                .parents,
-            projected.parents,
-            "a distinct unknown unrelated logical row is preserved rather than globally validated"
-        );
-        assert!(
-            durable
-                .comment_owned_graph_at(&owner, None, None, None)
-                .is_err()
-        );
-    }
-
     fn comment_extensions(document: &Document) -> Vec<(String, Option<String>, Option<bool>)> {
         document
             .comments_extended
@@ -9643,6 +9789,598 @@ mod tests {
             }
             Err(error) => eprintln!("FX285_ENCODED_DUPLICATE earlier admission refusal: {error}"),
         }
+    }
+    #[test]
+    #[cfg(debug_assertions)]
+    fn f407_parser_attribute_work_retains_failed_prefixes() {
+        use crate::document::{take_staging_work, take_template_comment_work};
+
+        for (case, tail, copied_bytes, map_entries, records, success) in [
+            (
+                "decode-error",
+                r#"<w:comment w:id="1" w:author="&F407missing;"/>"#,
+                12,
+                2,
+                1,
+                false,
+            ),
+            (
+                "attribute-error",
+                r#"<w:comment w:id="1" w:id="2"/>"#,
+                6,
+                2,
+                1,
+                false,
+            ),
+            (
+                "body-error",
+                r#"<w:comment w:id="1" w:author="A"></w:wrong>"#,
+                13,
+                3,
+                1,
+                false,
+            ),
+            (
+                "complete",
+                r#"<w:comment w:id="1" w:author="A"/>"#,
+                13,
+                3,
+                2,
+                true,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:comments xmlns:w="{}"><w:comment w:id="0"/>{tail}</w:comments>"#,
+                rdocx_oxml::namespace::W_NS,
+            );
+            let _ = take_staging_work();
+            let inactive = comment_part_entries(
+                xml.as_bytes(),
+                rdocx_oxml::namespace::W_NS,
+                b"comments",
+                b"comment",
+            )
+            .map(|entries| entries.len())
+            .map_err(|error| error.to_string());
+            assert_eq!(inactive.is_ok(), success, "{case}");
+            assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+
+            template_comment_proof_active(true);
+            let active = comment_part_entries(
+                xml.as_bytes(),
+                rdocx_oxml::namespace::W_NS,
+                b"comments",
+                b"comment",
+            )
+            .map(|entries| entries.len())
+            .map_err(|error| error.to_string());
+            template_comment_proof_active(false);
+            let work = take_template_comment_work();
+            assert_eq!(active, inactive, "{case}");
+            assert_eq!(work.copied_string_bytes, copied_bytes, "{case}");
+            assert_eq!(work.map_entries, map_entries, "{case}");
+            assert_eq!(work.entry_records, records, "{case}");
+            assert!(work.vec_capacity_bytes >= copied_bytes, "{case}");
+            assert!(!work.invalid, "{case}");
+            assert_eq!(take_template_comment_work(), TemplateCommentWork::default());
+        }
+    }
+
+    #[test]
+    fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {
+        let source = multi_paragraph_threads();
+        let owner = source.doc_part_name.clone();
+        let selected = HashSet::from([0, 1]);
+        let strict = source
+            .comment_owned_graph_at(&owner, None, None, None, false)
+            .unwrap();
+        assert_eq!(strict.parents.len(), 5);
+        assert!(
+            !strict.markers.is_empty(),
+            "None retains its actual physical inventory"
+        );
+        let projected = source
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .unwrap();
+        assert!(
+            projected.markers.is_empty(),
+            "Some suppresses only its internal marker inventory"
+        );
+        assert_eq!(projected.parents, BTreeMap::from([(0, None), (1, Some(0))]));
+        assert!(
+            !source
+                .comment_source_inventory_at(&owner)
+                .unwrap()
+                .is_empty(),
+            "logical projection never proves physical absence"
+        );
+
+        let mut unrelated = source.clone_for_staging();
+        let part = unrelated
+            .comment_relationship_part_at(&owner, COMMENTS_EXTENDED_REL_TYPE)
+            .unwrap()
+            .unwrap();
+        let original = std::str::from_utf8(unrelated.package.get_part(&part).unwrap()).unwrap();
+        unrelated.package.set_part(
+            &part,
+            original
+                .replace(
+                    "w15:paraIdParent=\"2A000002\"",
+                    "w15:paraIdParent=\"FFFFFFFF\"",
+                )
+                .into_bytes(),
+        );
+        assert!(
+            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None, false), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
+        );
+        assert_eq!(
+            unrelated
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .unwrap()
+                .parents,
+            projected.parents
+        );
+        let empty = unrelated
+            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), false)
+            .unwrap();
+        assert!(empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty());
+        assert!(
+            unrelated
+                .comment_definition_entries_at(&owner, Some(&HashSet::new()))
+                .unwrap()
+                .unwrap()
+                .1
+                .is_empty()
+        );
+
+        let comment_part = source
+            .comment_relationship_part_at(&owner, oxml_opc::relationship::rel_types::COMMENTS)
+            .unwrap()
+            .unwrap();
+        for collision in ["1A000001", "1B000001"] {
+            let mut ambiguous = source.clone_for_staging();
+            let original =
+                std::str::from_utf8(ambiguous.package.get_part(&comment_part).unwrap()).unwrap();
+            ambiguous.package.set_part(
+                &comment_part,
+                original.replace("3A000002", collision).into_bytes(),
+            );
+            assert!(
+                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
+                "selected terminal or nonterminal parent key must be compared with unselected owners"
+            );
+            assert!(
+                ambiguous
+                    .comment_owned_graph_at(&owner, None, None, None, false)
+                    .is_err()
+            );
+        }
+
+        let mut nonterminal = source.clone_for_staging();
+        let part = nonterminal
+            .comment_relationship_part_at(&owner, COMMENTS_EXTENDED_REL_TYPE)
+            .unwrap()
+            .unwrap();
+        let original = std::str::from_utf8(nonterminal.package.get_part(&part).unwrap()).unwrap();
+        nonterminal.package.set_part(
+            &part,
+            original
+                .replace("w15:paraId=\"1B000002\"", "w15:paraId=\"1B000001\"")
+                .into_bytes(),
+        );
+        assert!(
+            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
+            "a known selected nonterminal cannot be skipped as an unrelated row"
+        );
+        assert!(
+            nonterminal
+                .comment_owned_graph_at(&owner, None, None, None, false)
+                .is_err()
+        );
+
+        let mut durable = source.clone_for_staging();
+        let path = "/word/F407-selected-commentsIds.xml";
+        let rows = r#"<m:commentsIds xmlns:m="http://schemas.microsoft.com/office/word/2016/wordml/cid"><m:commentId m:paraId="1A000001" m:durableId="AA000001"/><m:commentId m:paraId="1B000002" m:durableId="AA000002"/><m:commentId m:paraId="2A000002" m:durableId="AA000003"/><m:commentId m:paraId="2B000001" m:durableId="AA000004"/><m:commentId m:paraId="3A000002" m:durableId="aa000001"/></m:commentsIds>"#;
+        durable.package.set_part(path, rows.as_bytes().to_vec());
+        durable.package.get_or_create_part_rels(&owner).add_with_id(
+            "rF407selectedIds",
+            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+            path,
+        );
+        assert!(
+            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
+        );
+        durable.package.set_part(
+            path,
+            rows.replace("durableId=\"aa000001\"", "durableId=\"AA000005\"")
+                .into_bytes(),
+        );
+        assert_eq!(
+            durable
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .unwrap()
+                .parents,
+            projected.parents
+        );
+        durable.package.set_part(
+            path,
+            rows.replace("paraId=\"3A000002\"", "paraId=\"FFFFFFFF\"")
+                .replace("durableId=\"aa000001\"", "durableId=\"AA000005\"")
+                .into_bytes(),
+        );
+        assert_eq!(
+            durable
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .unwrap()
+                .parents,
+            projected.parents,
+            "a distinct unknown unrelated logical row is preserved rather than globally validated"
+        );
+        assert!(
+            durable
+                .comment_owned_graph_at(&owner, None, None, None, false)
+                .is_err()
+        );
+    }
+
+    fn f381_projection_mode_source() -> Document {
+        let mut source = multi_paragraph_threads();
+        let owner = source.doc_part_name.clone();
+        for (part, relation, namespace, root, item, key) in [
+            (
+                "/word/F381-mode-ids.xml",
+                "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+                "http://schemas.microsoft.com/office/word/2016/wordml/cid",
+                "commentsIds",
+                "commentId",
+                "paraId",
+            ),
+            (
+                "/word/F381-mode-cex.xml",
+                "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+                "http://schemas.microsoft.com/office/word/2018/wordml/cex",
+                "commentsExtensible",
+                "commentExtensible",
+                "durableId",
+            ),
+        ] {
+            let mut xml =
+                format!("<m:{root} xmlns:m=\"{namespace}\" xmlns:x=\"urn:F381-mode-foreign\">");
+            for (para, durable) in [
+                ("1A000001", "AA000001"),
+                ("1B000002", "AA000002"),
+                ("2A000002", "AA000003"),
+                ("2B000001", "AA000004"),
+                ("3A000002", "AA000005"),
+            ] {
+                let value = if key == "paraId" { para } else { durable };
+                xml.push_str(&format!(
+                    "<m:{item} m:{key}=\"{value}\"{} x:{key}=\"unowned\"/>",
+                    if key == "paraId" {
+                        format!(" m:durableId=\"{durable}\"")
+                    } else {
+                        String::new()
+                    }
+                ));
+            }
+            xml.push_str(&format!("</m:{root}>"));
+            source.package.set_part(part, xml.into_bytes());
+            source.package.content_types.add_override(
+                part,
+                &format!(
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.{root}+xml"
+                ),
+            );
+            source.package.get_or_create_part_rels(&owner).add_with_id(
+                if key == "paraId" {
+                    "rF381ModeIds"
+                } else {
+                    "rF381ModeCex"
+                },
+                relation,
+                part,
+            );
+        }
+        source
+    }
+
+    #[test]
+    fn f381_selected_transport_requires_proved_unselected_ownership() {
+        let source = f381_projection_mode_source();
+        let owner = source.doc_part_name.clone();
+        let selected = HashSet::from([0, 1]);
+        for mode in [false, true] {
+            let graph = source
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), mode)
+                .unwrap();
+            assert_eq!(graph.parents, BTreeMap::from([(0, None), (1, Some(0))]));
+            assert!(graph.markers.is_empty());
+            for part in ["/word/F381-mode-ids.xml", "/word/F381-mode-cex.xml"] {
+                assert_eq!(
+                    graph.entries[part]
+                        .iter()
+                        .map(|(id, _)| *id)
+                        .collect::<Vec<_>>(),
+                    [0, 1]
+                );
+            }
+            let empty = source
+                .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), mode)
+                .unwrap();
+            assert!(
+                empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty()
+            );
+        }
+        let strict = source
+            .comment_owned_graph_at(&owner, None, None, None, false)
+            .unwrap();
+        let ignored_flag = source
+            .comment_owned_graph_at(&owner, None, None, None, true)
+            .unwrap();
+        assert_eq!(strict.parents, ignored_flag.parents);
+        assert_eq!(strict.entries, ignored_flag.entries);
+        let marker_fields = |markers: &BTreeMap<String, Vec<CommentSourceMarker>>| {
+            markers
+                .iter()
+                .map(|(part, markers)| {
+                    (
+                        part.clone(),
+                        markers
+                            .iter()
+                            .map(|marker| {
+                                (
+                                    marker.id,
+                                    marker.family,
+                                    marker.span.clone(),
+                                    marker.empty_run.clone(),
+                                )
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        assert_eq!(
+            marker_fields(&strict.markers),
+            marker_fields(&ignored_flag.markers)
+        );
+
+        let mut duplicate = source.clone_for_staging();
+        let raw = String::from_utf8(
+            duplicate
+                .package
+                .get_part("/word/F381-mode-ids.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        duplicate.package.set_part(
+            "/word/F381-mode-ids.xml",
+            raw.replace("m:durableId=\"AA000002\"", "m:durableId=\"AA000001\"")
+                .into_bytes(),
+        );
+        for mode in [false, true] {
+            assert!(
+                matches!(duplicate.comment_owned_graph_at(&owner,None,None,Some(&selected),mode),Err(Error::Other(ref message)) if message=="comment 1 has invalid or duplicate durable identity")
+            );
+        }
+        let mut invalid_first = duplicate.clone_for_staging();
+        let raw = String::from_utf8(
+            invalid_first
+                .package
+                .get_part("/word/F381-mode-ids.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        invalid_first.package.set_part(
+            "/word/F381-mode-ids.xml",
+            raw.replace("m:durableId=\"AA000001\"", "m:durableId=\"BAD\"")
+                .into_bytes(),
+        );
+        assert!(
+            matches!(invalid_first.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment 0 has invalid or duplicate durable identity")
+        );
+
+        let mut terminal = source.clone_for_staging();
+        let raw = String::from_utf8(
+            terminal
+                .package
+                .get_part("/word/F381-mode-ids.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        terminal.package.set_part(
+            "/word/F381-mode-ids.xml",
+            raw.replace("m:paraId=\"1A000001\"", "m:paraId=\"DEADBEEF\"")
+                .into_bytes(),
+        );
+        let logical = terminal
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .unwrap();
+        assert_eq!(
+            logical.entries["/word/F381-mode-ids.xml"]
+                .iter()
+                .map(|(id, _)| *id)
+                .collect::<Vec<_>>(),
+            [1]
+        );
+        assert!(
+            matches!(terminal.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment companion paraId DEADBEEF has unprovable linkage")
+        );
+
+        let mut missing = source.clone_for_staging();
+        missing
+            .package
+            .get_or_create_part_rels(&owner)
+            .items
+            .retain(|edge| {
+                edge.rel_type
+                    != "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds"
+            });
+        assert!(
+            missing
+                .package
+                .get_part("/word/F381-mode-ids.xml")
+                .is_some(),
+            "a physical orphan is not mapping authority"
+        );
+        assert!(
+            missing
+                .comment_relationship_part_at(
+                    &owner,
+                    "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds"
+                )
+                .unwrap()
+                .is_none()
+        );
+        let logical = missing
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .unwrap();
+        assert!(logical.entries["/word/F381-mode-cex.xml"].is_empty());
+        assert!(
+            matches!(missing.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment companion durableId AA000001 has unprovable linkage")
+        );
+
+        let mut ids_only = source.clone_for_staging();
+        ids_only.package.get_or_create_part_rels(&owner).items.retain(|edge|edge.rel_type!="http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible");
+        assert_eq!(
+            ids_only
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), true)
+                .unwrap()
+                .entries["/word/F381-mode-ids.xml"]
+                .len(),
+            2
+        );
+        let mut empty_parts = source.clone_for_staging();
+        empty_parts.package.set_part("/word/F381-mode-ids.xml",b"<m:commentsIds xmlns:m=\"http://schemas.microsoft.com/office/word/2016/wordml/cid\"/>".to_vec());
+        empty_parts.package.set_part("/word/F381-mode-cex.xml",b"<m:commentsExtensible xmlns:m=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"/>".to_vec());
+        let graph = empty_parts
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), true)
+            .unwrap();
+        assert!(
+            graph.entries["/word/F381-mode-ids.xml"].is_empty()
+                && graph.entries["/word/F381-mode-cex.xml"].is_empty()
+        );
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn f381_selected_transport_work_counts_keys_and_failed_prefix() {
+        use crate::document::{take_staging_work, take_template_comment_work};
+        let source = f381_projection_mode_source();
+        let selected = HashSet::from([0, 1]);
+        let observe = |document: &Document, mode| {
+            let _ = take_staging_work();
+            template_comment_proof_active(true);
+            let result = document.comment_owned_graph_at(
+                &document.doc_part_name,
+                None,
+                None,
+                Some(&selected),
+                mode,
+            );
+            template_comment_proof_active(false);
+            let work = take_template_comment_work();
+            (result, work)
+        };
+        let (logical, logical_work) = observe(&source, false);
+        let (transport, transport_work) = observe(&source, true);
+        assert!(logical.is_ok() && transport.is_ok());
+        assert_eq!(
+            logical_work.set_capacity_entries, 0,
+            "logical-only call has no transport evidence set"
+        );
+        assert!(transport_work.set_capacity_entries > 0);
+        assert_eq!(
+            transport_work
+                .copied_string_bytes
+                .checked_sub(logical_work.copied_string_bytes),
+            Some(24),
+            "three actual unselected eight-byte CID keys are copied by the transport producer"
+        );
+        assert!(
+            transport_work.vec_capacity_bytes >= 24,
+            "actual key buffers cover the copied bytes without assuming allocator reuse across calls"
+        );
+        assert!(!logical_work.invalid && !transport_work.invalid);
+
+        let mut repeated = source.clone_for_staging();
+        let raw = String::from_utf8(
+            repeated
+                .package
+                .get_part("/word/F381-mode-ids.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        repeated.package.set_part(
+            "/word/F381-mode-ids.xml",
+            raw.replace(
+                "</m:commentsIds>",
+                "<m:commentId m:paraId=\"2A000002\" m:durableId=\"AA000003\"/></m:commentsIds>",
+            )
+            .into_bytes(),
+        );
+        let (logical, logical_work) = observe(&repeated, false);
+        let (transport, transport_work) = observe(&repeated, true);
+        assert!(
+            logical.is_ok() && transport.is_ok(),
+            "unrelated duplicated claims remain outside selected logical validation"
+        );
+        assert_eq!(
+            transport_work
+                .copied_string_bytes
+                .checked_sub(logical_work.copied_string_bytes),
+            Some(32),
+            "the duplicate key's transient owned normalization is real work too"
+        );
+        assert!(!transport_work.invalid);
+
+        let mut failed = source.clone_for_staging();
+        let raw = String::from_utf8(
+            failed
+                .package
+                .get_part("/word/F381-mode-ids.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        failed.package.set_part(
+            "/word/F381-mode-ids.xml",
+            raw.replace(
+                "</m:commentsIds>",
+                "<m:commentId m:paraId=\"DEADBEEF\" m:durableId=\"AA000006\"/></m:commentsIds>",
+            )
+            .into_bytes(),
+        );
+        let (result, work) = observe(&failed, true);
+        assert!(
+            matches!(result,Err(Error::Other(ref message)) if message=="comment companion paraId DEADBEEF has unprovable linkage")
+        );
+        assert!(
+            work.set_capacity_entries > 0,
+            "actual proven-key set growth survives the later error"
+        );
+        assert!(work.copied_string_bytes >= 24 && work.vec_capacity_bytes >= 24);
+        assert!(!work.invalid);
+        let _ = take_staging_work();
+        template_comment_proof_active(true);
+        let empty = failed.comment_owned_graph_at(
+            &failed.doc_part_name,
+            None,
+            None,
+            Some(&HashSet::new()),
+            true,
+        );
+        template_comment_proof_active(false);
+        assert!(empty.is_ok());
+        assert_eq!(
+            take_template_comment_work(),
+            TemplateCommentWork::default(),
+            "Some(empty) does not enter the evidence producer"
+        );
     }
 }
 

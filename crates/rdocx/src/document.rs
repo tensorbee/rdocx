@@ -1394,6 +1394,9 @@ pub(crate) struct ScopedDocumentRead<'operation, 'source, 'frozen> {
 }
 
 pub(crate) struct TemplateFragmentSources {
+    // Retained physical originals only. Source acquisition stays at the late
+    // modern import point, after the existing mandatory import errors.
+    pub(crate) modern_originals: BTreeMap<String, Arc<Vec<u8>>>,
     pub(crate) main: Arc<rdocx_oxml::document::ScopedWordSource>,
     pub(crate) related: BTreeMap<String, Arc<rdocx_oxml::document::ScopedWordSource>>,
 }
@@ -1631,6 +1634,16 @@ impl DocumentFragment {
                 include_final_section_properties: false,
             },
             TemplateFragmentSources {
+                modern_originals: document.package.get_part_rels(&document.doc_part_name)
+                    .into_iter().flat_map(|relationships| &relationships.items)
+                    .filter(|relationship| relationship_is_internal(relationship)
+                        && matches!(relationship.rel_type.as_str(),
+                            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds"
+                            | "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible"))
+                    .filter_map(|relationship| {
+                        let part = OpcPackage::resolve_rel_target(&document.doc_part_name, &relationship.target);
+                        document.package.get_part_shared(&part).map(|bytes| (part, Arc::clone(bytes)))
+                    }).collect(),
                 main: Arc::new(main),
                 related,
             },
@@ -62022,6 +62035,2795 @@ fn annotate_undrawable_images(
 #[cfg(test)]
 mod tests {
 
+    // F381 test-first. No shipping implementation or new private product API.
+    const F381_LOCAL_LABELS: [&str; 28] = [
+        "G-DEFAULT",
+        "G-RELOCATED",
+        "G-RENAME",
+        "L-ZERO",
+        "L-LEGACY",
+        "L-IDS",
+        "L-MANY",
+        "C-PARA",
+        "C-DURABLE",
+        "C-CASE",
+        "C-BOUNDARY",
+        "U-FRESH",
+        "U-APPEND",
+        "U-ROOT-REFUSE",
+        "R-SEPARATE",
+        "R-SECTIONS",
+        "R-REGIONS",
+        "T-LEGACY-0",
+        "T-LEGACY-1",
+        "T-LEGACY-2",
+        "T-GRAMMAR1",
+        "T-FORMATTER",
+        "S-SOME",
+        "S-NONE",
+        "X-ALIASES",
+        "E-LINKAGE",
+        "E-OWNER",
+        "E-OLD-FIRST",
+    ];
+    const F381_CID_NS: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
+    const F381_CEX_NS: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
+    const F381_CID_REL: &str =
+        "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
+    const F381_CEX_REL: &str =
+        "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+
+    fn f381_part(package: &OpcPackage, kind: &str) -> Option<String> {
+        let edges = package
+            .get_part_rels("/word/document.xml")
+            .iter()
+            .flat_map(|rels| &rels.items)
+            .filter(|edge| edge.rel_type == kind)
+            .collect::<Vec<_>>();
+        assert!(edges.len() <= 1, "actual unique main-owner relationship");
+        edges.first().map(|edge| {
+            assert!(edge.target_mode.is_none());
+            let part = OpcPackage::resolve_rel_target("/word/document.xml", &edge.target);
+            assert!(package.get_part(&part).is_some());
+            part
+        })
+    }
+
+    fn f381_attributes(
+        xml: &[u8],
+        element_uri: &str,
+        element_name: &[u8],
+        attribute_name: &[u8],
+        attribute_uri: &str,
+    ) -> Vec<String> {
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut values = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buffer).unwrap() {
+                Event::Start(element) | Event::Empty(element)
+                    if element.local_name().as_ref() == element_name
+                        && matches!(reader.resolver().resolve_element(element.name()).0,
+                            ResolveResult::Bound(Namespace(uri)) if uri == element_uri.as_bytes()) =>
+                {
+                    for attribute in element.attributes().with_checks(true) {
+                        let attribute = attribute.unwrap();
+                        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                        if local.as_ref() == attribute_name
+                            && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == attribute_uri.as_bytes())
+                        {
+                            values.push(
+                                attribute
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        element.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned(),
+                            );
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        values
+    }
+
+    fn f381_rows(package: &OpcPackage, kind: &str) -> Vec<(BTreeMap<String, String>, Vec<u8>)> {
+        let Some(part) = f381_part(package, kind) else {
+            return Vec::new();
+        };
+        let (namespace, root, item) = if kind == F381_CID_REL {
+            (
+                F381_CID_NS,
+                b"commentsIds".as_slice(),
+                b"commentId".as_slice(),
+            )
+        } else {
+            (
+                F381_CEX_NS,
+                b"commentsExtensible".as_slice(),
+                b"commentExtensible".as_slice(),
+            )
+        };
+        let xml = package.get_part(&part).unwrap();
+        let displacement = if xml.starts_with(b"\xEF\xBB\xBF") {
+            3
+        } else {
+            0
+        };
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut depth = 0;
+        let mut pending = None;
+        let mut rows = Vec::new();
+        loop {
+            let start = displacement + reader.buffer_position() as usize;
+            match reader.read_event_into(&mut buffer).unwrap() {
+                event @ (Event::Start(_) | Event::Empty(_)) => {
+                    let empty = matches!(&event, Event::Empty(_));
+                    let element = match event {
+                        Event::Start(element) | Event::Empty(element) => element,
+                        _ => unreachable!(),
+                    };
+                    let end = displacement + reader.buffer_position() as usize;
+                    let qualified = matches!(reader.resolver().resolve_element(element.name()).0,
+                        ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes());
+                    if depth == 0 {
+                        assert!(qualified && element.local_name().as_ref() == root);
+                    }
+                    if depth == 1 && qualified && element.local_name().as_ref() == item {
+                        let mut attributes = BTreeMap::new();
+                        for attribute in element.attributes().with_checks(true) {
+                            let attribute = attribute.unwrap();
+                            if let (ResolveResult::Bound(Namespace(uri)), local) =
+                                reader.resolver().resolve_attribute(attribute.key)
+                            {
+                                attributes.insert(
+                                    format!(
+                                        "{{{}}}{}",
+                                        std::str::from_utf8(uri).unwrap(),
+                                        std::str::from_utf8(local.as_ref()).unwrap()
+                                    ),
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                        }
+                        if empty {
+                            rows.push((attributes, xml[start..end].to_vec()));
+                        } else {
+                            pending = Some((start, attributes));
+                        }
+                    }
+                    if !empty {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    depth -= 1;
+                    if depth == 1
+                        && let Some((start, attributes)) = pending.take()
+                    {
+                        rows.push((
+                            attributes,
+                            xml[start..displacement + reader.buffer_position() as usize].to_vec(),
+                        ));
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        rows
+    }
+
+    fn f381_fixture(label: &str, host: bool) -> Document {
+        let mut seed = f378_fixture(false, host);
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let main =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let mut main = main;
+        let final_section = main.rfind("<w:sectPr>").unwrap();
+        main.insert_str(final_section, "<w:p><w:r><w:t>F381 plain selection</w:t></w:r></w:p><w:p><w:r><w:t>F381 end boundary</w:t></w:r></w:p>");
+        let mut comments =
+            String::from_utf8(package.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
+        let mut extended = String::from_utf8(
+            package
+                .get_part("/word/commentsExtended.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        let mut paras = vec!["00000010".to_owned(), "00000011".to_owned()];
+        if host && label == "C-PARA" {
+            comments = format!(
+                "<w:comments xmlns:w=\"{W_NS}\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:comment w:id=\"0\" w:author=\"F378-host-root\"><w:p w14:paraId=\"00000001\"><w:r><w:t>F378-host-root-definition</w:t></w:r></w:p></w:comment></w:comments>"
+            );
+            extended = "<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\"><w15:commentEx w15:paraId=\"00000001\"/></w15:commentsEx>".into();
+            let header =
+                String::from_utf8(package.get_part("/word/header1.xml").unwrap().to_vec()).unwrap();
+            package.set_part(
+                "/word/header1.xml",
+                header
+                    .replace("<d:commentRangeStart d:id=\"1\"/>", "")
+                    .replace("<d:commentRangeEnd d:id=\"1\"/>", "")
+                    .replace("<d:r><d:commentReference d:id=\"1\"/></d:r>", "")
+                    .into_bytes(),
+            );
+            paras = vec!["00000001".into()];
+        }
+        if !host && label == "C-PARA" {
+            comments = comments
+                .replace("00000010", "00000001")
+                .replace("00000011", "00000002");
+            extended = extended
+                .replace("00000010", "00000001")
+                .replace("00000011", "00000002");
+            paras = vec!["00000001".into(), "00000002".into()];
+        }
+        if !host && label == "C-CASE" {
+            comments = comments
+                .replace("00000010", "000000a0")
+                .replace("00000011", "000000b0");
+            extended = extended
+                .replace("00000010", "000000a0")
+                .replace("00000011", "000000b0");
+            paras = vec!["000000a0".into(), "000000b0".into()];
+        }
+        if !host {
+            main = main.replace("<w:r><w:t>F378-unselected-tail</w:t></w:r>",
+                "<w:commentRangeStart w:id=\"2\"/><w:r><w:t>F381 unselected thread</w:t></w:r><w:commentRangeEnd w:id=\"2\"/><w:r><w:commentReference w:id=\"2\"/></w:r>");
+            comments = comments.replace("</w:comments>", "<w:comment w:id=\"2\" w:author=\"F381-unselected\"><w:p w14:paraId=\"00000012\"><w:r><w:t>F381 unselected definition</w:t></w:r></w:p></w:comment></w:comments>");
+            extended = extended.replace(
+                "</w15:commentsEx>",
+                "<w15:commentEx w15:paraId=\"00000012\"/></w15:commentsEx>",
+            );
+            paras.push("00000012".into());
+            if label == "L-MANY" {
+                main = main.replacen("</w:p>", "<w:commentRangeStart w:id=\"3\"/><w:r><w:t>F381 second selected root</w:t></w:r><w:commentRangeEnd w:id=\"3\"/><w:r><w:commentReference w:id=\"3\"/></w:r></w:p>", 1);
+                comments = comments.replace("</w:comments>", "<w:comment w:id=\"3\" w:author=\"F381-selected3\"><w:p w14:paraId=\"00000013\"><w:r><w:t>F381 selected3</w:t></w:r></w:p></w:comment><w:comment w:id=\"4\" w:author=\"F381-selected4\"><w:p w14:paraId=\"00000014\"><w:r><w:t>F381 selected4</w:t></w:r></w:p></w:comment></w:comments>");
+                extended = extended.replace("</w15:commentsEx>", "<w15:commentEx w15:paraId=\"00000013\"/><w15:commentEx w15:paraId=\"00000014\" w15:paraIdParent=\"00000013\"/></w15:commentsEx>");
+                paras.extend(["00000013".into(), "00000014".into()]);
+            }
+        }
+        package.set_part("/word/document.xml", main.into_bytes());
+        package.set_part("/word/comments.xml", comments.into_bytes());
+        package.set_part("/word/commentsExtended.xml", extended.into_bytes());
+        if label == "L-LEGACY" {
+            return Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        }
+        let relocated = !host && matches!(label, "G-RELOCATED" | "X-ALIASES");
+        if relocated {
+            for (old, new, kind) in [
+                (
+                    "/word/comments.xml",
+                    "/annotations/comments.xml",
+                    rel_types::COMMENTS,
+                ),
+                (
+                    "/word/commentsExtended.xml",
+                    "/annotations/extended.xml",
+                    "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+                ),
+            ] {
+                let bytes = package.get_part(old).unwrap().to_vec();
+                let content_type = package
+                    .content_types
+                    .content_type_for(old)
+                    .unwrap()
+                    .to_owned();
+                package.remove_part(old);
+                package.content_types.remove_override(old);
+                package.set_part(new, bytes);
+                package.content_types.add_override(new, &content_type);
+                for edge in &mut package.get_or_create_part_rels("/word/document.xml").items {
+                    if edge.rel_type == kind {
+                        edge.target = new.into();
+                    }
+                }
+            }
+        }
+        let (ci, ce) = if label == "X-ALIASES" && !host {
+            ("q", "e")
+        } else {
+            ("ci", "ce")
+        };
+        let shadows = if label == "X-ALIASES" && !host {
+            " xmlns:ci=\"urn:F381:foreign\" xmlns:ce=\"urn:F381:foreign\""
+        } else {
+            ""
+        };
+        let foreign_ci = if label == "X-ALIASES" && !host {
+            "ci"
+        } else {
+            "foreign"
+        };
+        let foreign_ce = if label == "X-ALIASES" && !host {
+            "ce"
+        } else {
+            "foreign"
+        };
+        let opaque_root = if host && label == "U-APPEND" {
+            " x:hostRoot=\"keep\""
+        } else if !host && matches!(label, "U-FRESH" | "U-ROOT-REFUSE") {
+            " x:sourceRoot=\"keep\""
+        } else {
+            ""
+        };
+        let mut ids = format!(
+            "<{ci}:commentsIds xmlns:{ci}=\"{F381_CID_NS}\" xmlns:x=\"urn:F381:opaque\" xmlns:rr=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:foreign=\"urn:F381:foreign\"{opaque_root}{shadows}>"
+        );
+        let mut extensible = format!(
+            "<{ce}:commentsExtensible xmlns:{ce}=\"{F381_CEX_NS}\" xmlns:x=\"urn:F381:opaque\" xmlns:rr=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:foreign=\"urn:F381:foreign\"{opaque_root}{shadows}>"
+        );
+        for (index, para) in paras.iter().enumerate() {
+            let durable = if label == "C-BOUNDARY" {
+                if index == 0 {
+                    "00000000".into()
+                } else if index == 1 {
+                    "FFFFFFFF".into()
+                } else {
+                    "00000030".into()
+                }
+            } else if label == "C-CASE" && index < 2 {
+                if host {
+                    if index == 0 {
+                        "000000A0".into()
+                    } else {
+                        "000000B0".into()
+                    }
+                } else if index == 0 {
+                    "000000a0".into()
+                } else {
+                    "000000b0".into()
+                }
+            } else if label == "C-PARA" && index < 2 {
+                format!("{:08X}", index + 1)
+            } else {
+                format!("{:08X}", (index + 1) * 16)
+            };
+            let lexical_para = if label == "C-CASE" {
+                para.to_ascii_uppercase()
+            } else {
+                para.clone()
+            };
+            let payload = if label == "X-ALIASES" {
+                "<x:owned rr:id=\"rIdSame\"/>"
+            } else {
+                "<x:payload x:token=\"00000010\"/>"
+            };
+            ids.push_str(&format!("<{ci}:commentId {ci}:paraId=\"{lexical_para}\" {ci}:durableId=\"{durable}\" {foreign_ci}:paraId=\"00000010\" x:producer=\"00000010\">{payload}</{ci}:commentId>"));
+            extensible.push_str(&format!("<{ce}:commentExtensible {ce}:durableId=\"{}\" {foreign_ce}:durableId=\"00000010\" x:producer=\"00000010\">{payload}</{ce}:commentExtensible>", durable));
+        }
+        if !opaque_root.is_empty() {
+            ids.push_str("<x:rootPayload x:token=\"keep\"/>");
+            extensible.push_str("<x:rootPayload x:token=\"keep\"/>");
+        }
+        ids.push_str(&format!("</{ci}:commentsIds>"));
+        extensible.push_str(&format!("</{ce}:commentsExtensible>"));
+        for (kind, part, xml, content_type, suffix) in [
+            (
+                F381_CID_REL,
+                if relocated {
+                    "/annotations/ids.xml"
+                } else {
+                    "/word/commentsIds.xml"
+                },
+                ids,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
+                "ids",
+            ),
+            (
+                F381_CEX_REL,
+                if relocated {
+                    "/annotations/extensible.xml"
+                } else {
+                    "/word/commentsExtensible.xml"
+                },
+                extensible,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml",
+                "cex",
+            ),
+        ] {
+            if label == "L-IDS" && kind == F381_CEX_REL {
+                continue;
+            }
+            package.set_part(part, xml.into_bytes());
+            package.content_types.add_override(part, content_type);
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .add_with_id(&format!("rIdF381{suffix}"), kind, part);
+            if label == "X-ALIASES" {
+                let target = format!("f381-{}-{suffix}.xml", if host { "host" } else { "source" });
+                let leaf = OpcPackage::resolve_rel_target(part, &target);
+                package.set_part(
+                    &leaf,
+                    format!(
+                        "<target owner='F381-{}-{suffix}'/>",
+                        if host { "host" } else { "source" }
+                    )
+                    .into_bytes(),
+                );
+                package.content_types.add_override(&leaf, "application/xml");
+                package.get_or_create_part_rels(part).add_with_id(
+                    "rIdSame",
+                    rel_types::HYPERLINK,
+                    &target,
+                );
+            }
+        }
+        if relocated {
+            let old_main = "/word/document.xml";
+            let new_main = "/chapters/story.xml";
+            let mut relationships = package.get_part_rels(old_main).unwrap().clone();
+            for edge in &mut relationships.items {
+                if edge.target_mode.is_none() {
+                    edge.target = OpcPackage::resolve_rel_target(old_main, &edge.target);
+                }
+            }
+            let main = package.get_part(old_main).unwrap().to_vec();
+            let content_type = package
+                .content_types
+                .content_type_for(old_main)
+                .unwrap()
+                .to_owned();
+            package.remove_part(old_main);
+            package.remove_part_rels(old_main);
+            package.content_types.remove_override(old_main);
+            package.set_part(new_main, main);
+            package.content_types.add_override(new_main, &content_type);
+            package.part_rels.insert(new_main.into(), relationships);
+            for edge in &mut package.package_rels.items {
+                if edge.rel_type
+                    == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+                {
+                    edge.target = new_main.into();
+                }
+            }
+        }
+        Document::from_bytes(&f378_package_bytes(&package)).unwrap()
+    }
+
+    fn f381_assert_graph(
+        document: &mut Document,
+        expected: &[(i32, &str, &str)],
+        extensible: bool,
+        definitions: &[(i32, String, Option<String>)],
+        stage: &mut &'static str,
+    ) {
+        let bytes = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        for package in [
+            OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap(),
+            OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap())).unwrap(),
+        ] {
+            *stage = "semantic-selected-modern-rows";
+            let ids = f381_rows(&package, F381_CID_REL);
+            assert_eq!(
+                ids.len(),
+                expected.len(),
+                "F381 semantic modern rows cannot disappear"
+            );
+            let actual = ids
+                .iter()
+                .map(|(attributes, _)| {
+                    (
+                        attributes[&format!("{{{F381_CID_NS}}}paraId")].clone(),
+                        attributes[&format!("{{{F381_CID_NS}}}durableId")].clone(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                actual,
+                expected
+                    .iter()
+                    .map(|(_, p, d)| (p.to_string(), d.to_string()))
+                    .collect::<Vec<_>>(),
+                "literal selected paragraph/durable rows in actual source order"
+            );
+            let comments_part = f381_part(&package, rel_types::COMMENTS).unwrap();
+            let comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                package.get_part(&comments_part).unwrap(),
+            )
+            .unwrap();
+            for (id, para, _) in expected {
+                let definition = comments
+                    .comments
+                    .iter()
+                    .find(|comment| comment.id == *id)
+                    .unwrap();
+                assert_eq!(
+                    definition.paragraph_ids.last().unwrap().as_deref(),
+                    Some(*para),
+                    "actual final paragraph owner"
+                );
+            }
+            *stage = "literal-ordinary-definition-parent-graph";
+            assert_eq!(
+                comments
+                    .comments
+                    .iter()
+                    .map(|comment| comment.id)
+                    .collect::<Vec<_>>(),
+                definitions.iter().map(|(id, _, _)| *id).collect::<Vec<_>>(),
+                "exact definitions, no unselected leakage"
+            );
+            let parent_part = f381_part(
+                &package,
+                "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+            )
+            .unwrap();
+            let mut reader = NsReader::from_reader(package.get_part(&parent_part).unwrap());
+            let mut buffer = Vec::new();
+            let mut parents = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element)
+                        if element.local_name().as_ref() == b"commentEx"
+                            && matches!(reader.resolver().resolve_element(element.name()).0,ResolveResult::Bound(Namespace(uri)) if uri==b"http://schemas.microsoft.com/office/word/2012/wordml") =>
+                    {
+                        let mut para = None;
+                        let mut parent = None;
+                        for attr in element.attributes().with_checks(true) {
+                            let attr = attr.unwrap();
+                            if let (ResolveResult::Bound(Namespace(uri)), name) =
+                                reader.resolver().resolve_attribute(attr.key)
+                                && uri == b"http://schemas.microsoft.com/office/word/2012/wordml"
+                            {
+                                let value = attr
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        element.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned();
+                                if name.as_ref() == b"paraId" {
+                                    para = Some(value);
+                                } else if name.as_ref() == b"paraIdParent" {
+                                    parent = Some(value);
+                                }
+                            }
+                        }
+                        parents.push((para.unwrap(), parent));
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            assert_eq!(
+                parents,
+                definitions
+                    .iter()
+                    .map(|(_, para, parent)| (para.clone(), parent.clone()))
+                    .collect::<Vec<_>>(),
+                "literal final paragraphs and thread parents, not just validator success"
+            );
+            let extended_rows = f381_rows(&package, F381_CEX_REL);
+            assert_eq!(
+                extended_rows.len(),
+                if extensible { expected.len() } else { 0 }
+            );
+            if extensible {
+                assert_eq!(
+                    extended_rows
+                        .iter()
+                        .map(|(a, _)| a[&format!("{{{F381_CEX_NS}}}durableId")].clone())
+                        .collect::<Vec<_>>(),
+                    expected
+                        .iter()
+                        .map(|(_, _, d)| d.to_string())
+                        .collect::<Vec<_>>()
+                );
+            }
+            for (attributes, raw) in ids.iter().chain(&extended_rows) {
+                assert_eq!(
+                    attributes
+                        .get("{urn:F381:opaque}producer")
+                        .map(String::as_str),
+                    Some("00000010")
+                );
+                let foreign = if attributes.contains_key(&format!("{{{F381_CID_NS}}}paraId")) {
+                    "paraId"
+                } else {
+                    "durableId"
+                };
+                assert_eq!(
+                    attributes
+                        .get(&format!("{{urn:F381:foreign}}{foreign}"))
+                        .map(String::as_str),
+                    Some("00000010")
+                );
+                assert!(
+                    raw.windows(b"00000010".len())
+                        .any(|window| window == b"00000010")
+                );
+                assert!(
+                    raw.windows(b"<x:payload x:token=\"00000010\"/>".len())
+                        .any(|window| window == b"<x:payload x:token=\"00000010\"/>")
+                        || raw
+                            .windows(b"<x:owned ".len())
+                            .any(|window| window == b"<x:owned "),
+                    "exact opaque selected child survives"
+                );
+            }
+        }
+        *stage = "existing-live-and-reopened-ownership-validation";
+        let live = document.validate_comment_ownership();
+        let saved = reopened.validate_comment_ownership();
+        println!("F381 ACTUAL_OWNERSHIP live={live:?} reopened={saved:?}");
+        live.unwrap();
+        saved.unwrap();
+    }
+
+    fn f381_observed_call(
+        host: &mut Document,
+        fragment: &DocumentFragment,
+        policy: FragmentConflictPolicy,
+    ) -> (Result<()>, Vec<crate::field::FragmentImportObservation>) {
+        crate::field::F378_IMPORT_OBSERVATIONS
+            .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let destination = host.direct_body_item_location(0).unwrap().unwrap();
+            host.import_fragment(&destination, fragment, policy)
+        }));
+        let observations =
+            crate::field::F378_IMPORT_OBSERVATIONS.with(|slot| slot.borrow_mut().take().unwrap());
+        (result.unwrap(), observations)
+    }
+
+    fn f381_owned_resources(document: &mut Document) {
+        let package =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+        for (kind, namespace, item, key, suffix) in [
+            (
+                F381_CID_REL,
+                F381_CID_NS,
+                b"commentId".as_slice(),
+                "paraId",
+                "ids",
+            ),
+            (
+                F381_CEX_REL,
+                F381_CEX_NS,
+                b"commentExtensible".as_slice(),
+                "durableId",
+                "cex",
+            ),
+        ] {
+            let part = f381_part(&package, kind).unwrap();
+            let mut reader = NsReader::from_reader(package.get_part(&part).unwrap());
+            let mut buffer = Vec::new();
+            let mut depth = 0;
+            let mut row = None;
+            let mut visited = 0;
+            loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let position = reader.buffer_position() as usize;
+                        let empty = package
+                            .get_part(&part)
+                            .unwrap()
+                            .get(position.saturating_sub(2)..position)
+                            == Some(b"/>");
+                        if depth == 1
+                            && element.local_name().as_ref() == item
+                            && matches!(reader.resolver().resolve_element(element.name()).0,ResolveResult::Bound(Namespace(uri))if uri==namespace.as_bytes())
+                        {
+                            for attribute in element.attributes().map(|a| a.unwrap()) {
+                                if let (ResolveResult::Bound(Namespace(uri)), local) =
+                                    reader.resolver().resolve_attribute(attribute.key)
+                                    && uri == namespace.as_bytes()
+                                    && local.as_ref() == key.as_bytes()
+                                {
+                                    row = Some(
+                                        attribute
+                                            .decoded_and_normalized_value(
+                                                quick_xml::XmlVersion::Implicit1_0,
+                                                element.decoder(),
+                                            )
+                                            .unwrap()
+                                            .into_owned(),
+                                    );
+                                }
+                            }
+                        }
+                        if let Some(identity) = &row {
+                            for attribute in element.attributes().map(|a| a.unwrap()) {
+                                if matches!(reader.resolver().resolve_attribute(attribute.key),(ResolveResult::Bound(Namespace(uri)),local)
+                                    if uri==b"http://schemas.openxmlformats.org/officeDocument/2006/relationships"&&local.as_ref()==b"id")
+                                {
+                                    let id = attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap();
+                                    let edge = package
+                                        .get_part_rels(&part)
+                                        .unwrap()
+                                        .get_by_id(&id)
+                                        .unwrap();
+                                    assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                                    assert!(edge.target_mode.is_none());
+                                    let target =
+                                        OpcPackage::resolve_rel_target(&part, &edge.target);
+                                    let old = if kind == F381_CID_REL {
+                                        matches!(identity.as_str(), "00000010" | "00000011")
+                                    } else {
+                                        matches!(identity.as_str(), "00000010" | "00000020")
+                                    };
+                                    assert_eq!(
+                                        package.get_part(&target).unwrap(),
+                                        format!(
+                                            "<target owner='F381-{}-{suffix}'/>",
+                                            if old { "host" } else { "source" }
+                                        )
+                                        .as_bytes(),
+                                        "row's own .rels is authoritative even when both parts use rIdSame"
+                                    );
+                                    visited += 1;
+                                }
+                            }
+                        }
+                        if !empty {
+                            depth += 1;
+                        }
+                    }
+                    Event::End(_) => {
+                        depth -= 1;
+                        if depth == 1 {
+                            row = None;
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+                buffer.clear();
+            }
+            assert_eq!(
+                visited, 4,
+                "old two users and both imported rows retain owner-local resources"
+            );
+        }
+    }
+
+    fn f381_selfclosing(stage: &mut &'static str) {
+        *stage = "selfclosing-source-admission";
+        let source = f381_fixture("G-DEFAULT", false);
+        source.validate_comment_ownership().unwrap();
+        let fragment = f378_selected_fragment(&source);
+        let mut host = f381_fixture("L-LEGACY", true);
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+        for (kind, part, root, ns) in [
+            (
+                F381_CID_REL,
+                "/word/commentsIds.xml",
+                "commentsIds",
+                F381_CID_NS,
+            ),
+            (
+                F381_CEX_REL,
+                "/word/commentsExtensible.xml",
+                "commentsExtensible",
+                F381_CEX_NS,
+            ),
+        ] {
+            package.set_part(
+                part,
+                format!(
+                    "<m:{root} xmlns:m=\"{ns}\" xmlns:x=\"urn:F381:opaque\" x:hostRoot=\"empty\"/>"
+                )
+                .into_bytes(),
+            );
+            package.content_types.add_override(part,if kind==F381_CID_REL {"application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml"} else {"application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml"});
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .add_with_id(&format!("rIdEmpty{root}"), kind, part);
+        }
+        host = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        host.validate_comment_ownership().unwrap();
+        *stage = "selfclosing-public-result";
+        f381_observed_call(
+            &mut host,
+            &fragment,
+            FragmentConflictPolicy::reuse_equivalent(),
+        )
+        .0
+        .unwrap();
+        *stage = "semantic-selfclosing-append";
+        f381_assert_graph(
+            &mut host,
+            &[(2, "00000012", "00000010"), (3, "00000013", "00000020")],
+            true,
+            &[
+                (0, "00000010".into(), None),
+                (1, "00000011".into(), Some("00000010".into())),
+                (2, "00000012".into(), None),
+                (3, "00000013".into(), Some("00000012".into())),
+            ],
+            stage,
+        );
+        for kind in [F381_CID_REL, F381_CEX_REL] {
+            let part = f381_part(&host.package, kind).unwrap();
+            assert!(
+                std::str::from_utf8(host.package.get_part(&part).unwrap())
+                    .unwrap()
+                    .contains("x:hostRoot=\"empty\"")
+            );
+        }
+        *stage = "complete";
+    }
+
+    fn f381_atomic_refusal(host: &mut Document, fragment: &DocumentFragment, expected: &str) {
+        let before = host.to_bytes().unwrap();
+        let parts = host.package.parts.clone();
+        let model = Arc::clone(&host.document.value);
+        let identifiers = Arc::clone(&host.identifiers);
+        let footnotes = Arc::clone(&host.footnotes);
+        let comments = host.comments.clone();
+        let children = host.body_children().to_vec();
+        let (result, _) =
+            f381_observed_call(host, fragment, FragmentConflictPolicy::reuse_equivalent());
+        println!("F381 ACTUAL_REFUSAL_RESULT {result:?}");
+        assert!(
+            matches!(result, Err(Error::Other(ref message)) if message == expected),
+            "exact chosen refusal, actual {result:?}"
+        );
+        assert_eq!(host.to_bytes().unwrap(), before);
+        assert_eq!(host.package.parts, parts);
+        for (name, storage) in &parts {
+            assert!(Arc::ptr_eq(host.package.parts.get(name).unwrap(), storage));
+        }
+        assert!(Arc::ptr_eq(&host.document.value, &model));
+        assert!(Arc::ptr_eq(&host.identifiers, &identifiers));
+        assert!(Arc::ptr_eq(&host.footnotes, &footnotes));
+        assert_eq!(host.body_children().len(), children.len());
+        assert!(
+            host.body_children()
+                .iter()
+                .zip(&children)
+                .all(|(new, old)| Arc::ptr_eq(new, old))
+        );
+        match (&host.comments, comments) {
+            (Some(new), Some(old)) => assert!(Arc::ptr_eq(new, &old)),
+            (None, None) => {}
+            _ => panic!("changed live comment owner"),
+        }
+    }
+
+    fn f381_general(label: &str, populated: bool, variant: &str, stage: &mut &'static str) {
+        *stage = "source-admission";
+        let mut donor = f381_fixture(label, false);
+        donor.validate_comment_ownership().unwrap();
+        let source_bytes = donor.to_bytes().unwrap();
+        let donor_model = Arc::clone(&donor.document.value);
+        let donor_model_xml = donor_model.to_xml().unwrap();
+        let donor_comments = donor.comments.clone();
+        let mut fragment = if label == "L-ZERO" {
+            DocumentFragment::from_range(
+                &donor,
+                &donor.direct_body_item_location(2).unwrap().unwrap(),
+                &donor.direct_body_item_location(3).unwrap().unwrap(),
+                false,
+            )
+            .unwrap()
+        } else {
+            f378_selected_fragment(&donor)
+        };
+        if label == "L-ZERO" && variant == "unselected-invalid" {
+            let mut unselected =
+                OpcPackage::from_reader(std::io::Cursor::new(&fragment.package)).unwrap();
+            unselected
+                .get_or_create_part_rels("/word/document.xml")
+                .items
+                .iter_mut()
+                .find(|edge| edge.rel_type == F381_CID_REL)
+                .unwrap()
+                .target_mode = Some("External".into());
+            fragment.package = f378_package_bytes(&unselected);
+        }
+        let mut host = if populated {
+            f381_fixture(label, true)
+        } else {
+            let mut host = Document::new();
+            host.add_paragraph("F381 destination retained");
+            host
+        };
+        if label == "U-FRESH" && variant == "unrelated-leaf" {
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+            let mut main =
+                String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                    .unwrap();
+            main=main.replacen("<w:document", "<w:document xmlns:f381r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"",1);
+            for (suffix, part) in [
+                ("ids", "/word/commentsIds.xml"),
+                ("cex", "/word/commentsExtensible.xml"),
+            ] {
+                package.set_part(
+                    part,
+                    format!("<leaf owner='F381-unrelated-{suffix}'/>").into_bytes(),
+                );
+                package.content_types.add_override(part, "application/xml");
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .add_with_id(
+                        &format!("rIdF381Unrelated{suffix}"),
+                        rel_types::HYPERLINK,
+                        part,
+                    );
+                main=main.replacen("</w:p>",&format!("<w:hyperlink f381r:id=\"rIdF381Unrelated{suffix}\"><w:r><w:t>F381 retained {suffix} user</w:t></w:r></w:hyperlink></w:p>"),1);
+            }
+            package.set_part("/word/document.xml", main.into_bytes());
+            host = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        }
+        host.validate_comment_ownership().unwrap();
+        let old_package =
+            OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+        if populated && matches!(label, "C-DURABLE" | "U-ROOT-REFUSE") {
+            use sha2::{Digest, Sha256};
+            let source_package =
+                OpcPackage::from_reader(std::io::Cursor::new(&source_bytes)).unwrap();
+            for (role, package) in [("source", &source_package), ("destination", &old_package)] {
+                for part in [
+                    "/word/document.xml",
+                    "/word/header1.xml",
+                    "/word/comments.xml",
+                    "/word/commentsExtended.xml",
+                    "/word/commentsIds.xml",
+                    "/word/commentsExtensible.xml",
+                    "/word/excluded.xml",
+                    "/word/f378-story-target.xml",
+                ] {
+                    println!(
+                        "F381_SHARED_INPUT label={label} role={role} member={part} sha256={}",
+                        Sha256::digest(package.get_part(part).unwrap())
+                            .iter()
+                            .map(|byte| format!("{byte:02x}"))
+                            .collect::<String>()
+                    );
+                }
+            }
+        }
+        let policy = if label == "G-RENAME" {
+            FragmentConflictPolicy::rename_all()
+        } else {
+            FragmentConflictPolicy::reuse_equivalent()
+        };
+        if label == "U-ROOT-REFUSE" {
+            *stage = "semantic-root-envelope-refusal";
+            f381_atomic_refusal(
+                &mut host,
+                &fragment,
+                "document fragment modern comment root payload cannot be merged without changing ownership",
+            );
+            assert_eq!(donor.to_bytes().unwrap(), source_bytes);
+            *stage = "complete";
+            return;
+        }
+        *stage = "public-General-result";
+        let (result, observations) = f381_observed_call(&mut host, &fragment, policy);
+        println!("F381 {label} ACTUAL_GENERAL_RESULT {result:?}");
+        {
+            result.unwrap();
+            *stage = "actual-F378-map";
+            if label == "L-ZERO" {
+                assert_eq!(
+                    observations.len(),
+                    1,
+                    "actual zero-selection importer invocation"
+                );
+                assert!(observations[0].selected_comment_ids.is_empty());
+                assert_eq!(observations[0].source_comment_owner, None);
+                assert!(
+                    observations[0].comment_ids.is_empty()
+                        && observations[0].paragraph_ids.is_empty()
+                );
+                assert_eq!(observations[0].scoped_header_publications, 0);
+                assert!(f381_part(&host.package, F381_CID_REL).is_none());
+                assert!(f381_part(&host.package, F381_CEX_REL).is_none());
+            } else {
+                assert_eq!(observations.len(), 1);
+                let observed = &observations[0];
+                assert_eq!(
+                    observed.source_comment_owner.as_deref(),
+                    Some(if matches!(label, "G-RELOCATED" | "X-ALIASES") {
+                        "/annotations/comments.xml"
+                    } else {
+                        "/word/comments.xml"
+                    })
+                );
+                let selected = if label == "L-MANY" {
+                    vec![0, 1, 3, 4]
+                } else {
+                    vec![0, 1]
+                };
+                assert_eq!(observed.selected_comment_ids, selected);
+                let first_comment = if !populated {
+                    0
+                } else if label == "C-PARA" {
+                    1
+                } else {
+                    2
+                };
+                let first_para = if !populated {
+                    1
+                } else if label == "C-PARA" {
+                    2
+                } else {
+                    0x12
+                };
+                for (offset, original_id) in selected.iter().enumerate() {
+                    assert_eq!(
+                        observed
+                            .comment_ids
+                            .get(&original_id.to_string())
+                            .map(String::as_str),
+                        Some((first_comment + offset).to_string().as_str())
+                    );
+                    let old_para = if label == "C-PARA" {
+                        format!("{:08X}", offset + 1)
+                    } else if label == "C-CASE" {
+                        if offset == 0 {
+                            "000000a0".into()
+                        } else {
+                            "000000b0".into()
+                        }
+                    } else {
+                        format!("{:08X}", 0x10 + *original_id)
+                    };
+                    assert_eq!(
+                        observed.paragraph_ids.get(&old_para).map(String::as_str),
+                        Some(format!("{:08X}", first_para + offset).as_str()),
+                        "actual single provider paragraph allocation"
+                    );
+                }
+                *stage = "semantic-selected-modern-graph";
+                let pairs: Vec<(i32, &str, &str)> = match (label, populated) {
+                    ("L-LEGACY", _) => Vec::new(),
+                    ("L-MANY", _) => vec![
+                        (0, "00000001", "00000010"),
+                        (1, "00000002", "00000020"),
+                        (2, "00000003", "00000040"),
+                        (3, "00000004", "00000050"),
+                    ],
+                    ("C-PARA", false) => {
+                        vec![(0, "00000001", "00000001"), (1, "00000002", "00000002")]
+                    }
+                    ("C-CASE", false) => {
+                        vec![(0, "00000001", "000000a0"), (1, "00000002", "000000b0")]
+                    }
+                    ("C-PARA", true) => vec![
+                        (0, "00000001", "00000001"),
+                        (1, "00000002", "00000002"),
+                        (2, "00000003", "00000003"),
+                    ],
+                    ("C-DURABLE", true) => vec![
+                        (0, "00000010", "00000010"),
+                        (1, "00000011", "00000020"),
+                        (2, "00000012", "00000021"),
+                        (3, "00000013", "00000022"),
+                    ],
+                    ("C-CASE", true) => vec![
+                        (0, "00000010", "000000A0"),
+                        (1, "00000011", "000000B0"),
+                        (2, "00000012", "000000B1"),
+                        (3, "00000013", "000000B2"),
+                    ],
+                    ("C-BOUNDARY", true) => vec![
+                        (0, "00000010", "00000000"),
+                        (1, "00000011", "FFFFFFFF"),
+                        (2, "00000012", "00000001"),
+                        (3, "00000013", "00000002"),
+                    ],
+                    ("C-BOUNDARY", false) => {
+                        vec![(0, "00000001", "00000000"), (1, "00000002", "FFFFFFFF")]
+                    }
+                    (_, true) => vec![
+                        (0, "00000010", "00000010"),
+                        (1, "00000011", "00000020"),
+                        (2, "00000012", "00000021"),
+                        (3, "00000013", "00000022"),
+                    ],
+                    _ => vec![(0, "00000001", "00000010"), (1, "00000002", "00000020")],
+                };
+                if label == "L-LEGACY" {
+                    assert!(
+                        f381_part(&host.package, F381_CID_REL).is_none()
+                            && f381_part(&host.package, F381_CEX_REL).is_none()
+                    );
+                    host.validate_comment_ownership().unwrap();
+                } else {
+                    let definitions = pairs
+                        .iter()
+                        .enumerate()
+                        .map(|(index, (id, para, _))| {
+                            let parent = if label == "C-PARA" && populated {
+                                (index == 2).then(|| pairs[1].1.to_owned())
+                            } else {
+                                (index % 2 == 1).then(|| pairs[index - 1].1.to_owned())
+                            };
+                            (*id, para.to_string(), parent)
+                        })
+                        .collect::<Vec<_>>();
+                    f381_assert_graph(&mut host, &pairs, label != "L-IDS", &definitions, stage);
+                    if label == "X-ALIASES" {
+                        f381_owned_resources(&mut host);
+                    }
+                }
+            }
+            if label == "U-FRESH" && variant == "unrelated-leaf" {
+                for (kind, suffix, part) in [
+                    (F381_CID_REL, "ids", "/word/commentsIds.xml"),
+                    (F381_CEX_REL, "cex", "/word/commentsExtensible.xml"),
+                ] {
+                    assert_ne!(
+                        f381_part(&host.package, kind).as_deref(),
+                        Some(part),
+                        "actual unrelated occupied name is not a modern container"
+                    );
+                    assert_eq!(
+                        host.package.get_part(part).unwrap(),
+                        format!("<leaf owner='F381-unrelated-{suffix}'/>").as_bytes()
+                    );
+                    assert_eq!(
+                        host.package.get_part(part).unwrap(),
+                        old_package.get_part(part).unwrap()
+                    );
+                    let edge = host
+                        .package
+                        .get_part_rels("/word/document.xml")
+                        .unwrap()
+                        .get_by_id(&format!("rIdF381Unrelated{suffix}"))
+                        .unwrap();
+                    assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                    assert!(edge.target_mode.is_none());
+                    assert_eq!(
+                        OpcPackage::resolve_rel_target("/word/document.xml", &edge.target),
+                        part
+                    );
+                    assert!(
+                        f378_attributes(
+                            host.package.get_part(&host.doc_part_name).unwrap(),
+                            b"hyperlink",
+                            b"id",
+                            r#"http://schemas.openxmlformats.org/officeDocument/2006/relationships"#
+                        )
+                        .contains(&edge.id)
+                    );
+                }
+            }
+            if label == "U-FRESH" {
+                for kind in [F381_CID_REL, F381_CEX_REL] {
+                    let part = f381_part(&host.package, kind).unwrap();
+                    let xml = std::str::from_utf8(host.package.get_part(&part).unwrap()).unwrap();
+                    assert!(
+                        xml.contains("x:sourceRoot=\"keep\"")
+                            && xml.contains("<x:rootPayload x:token=\"keep\"/>")
+                    );
+                }
+            }
+            if populated {
+                for kind in [F381_CID_REL, F381_CEX_REL] {
+                    if let Some(part) = f381_part(&old_package, kind) {
+                        let old = old_package.get_part(&part).unwrap();
+                        let new = host.package.get_part(&part).unwrap();
+                        let close = old.windows(2).rposition(|window| window == b"</").unwrap();
+                        assert!(
+                            new.starts_with(&old[..close]),
+                            "every preexisting container byte stays before appended selected rows"
+                        );
+                    }
+                }
+            }
+        }
+        assert_eq!(donor.to_bytes().unwrap(), source_bytes);
+        assert_eq!(donor_model.to_xml().unwrap(), donor_model_xml);
+        assert!(Arc::ptr_eq(&donor.document.value, &donor_model));
+        match (&donor.comments, donor_comments) {
+            (Some(current), Some(held)) => assert!(Arc::ptr_eq(current, &held)),
+            (None, None) => {}
+            _ => panic!("source comment owner changed"),
+        }
+        *stage = "complete";
+    }
+
+    fn f381_assert_template_refused_unchanged(
+        host: &mut Document,
+        held: &mut Document,
+        before: &[u8],
+        result: Result<()>,
+    ) {
+        assert!(
+            matches!(result, Err(Error::Other(ref message)) if message == "invalid template: template publication would orphan retained comment root 0")
+        );
+        assert!(Arc::ptr_eq(&host.document.value, &held.document.value));
+        assert!(Arc::ptr_eq(&host.identifiers, &held.identifiers));
+        assert!(Arc::ptr_eq(
+            host.comments.as_ref().unwrap(),
+            held.comments.as_ref().unwrap()
+        ));
+        assert!(Arc::ptr_eq(
+            host.comments_extended.as_ref().unwrap(),
+            held.comments_extended.as_ref().unwrap()
+        ));
+        assert_eq!(host.package.parts, held.package.parts);
+        assert_eq!(host.to_bytes().unwrap(), before);
+        assert_eq!(held.to_bytes().unwrap(), before);
+    }
+
+    fn f381_repeated(label: &str, modern: bool, stage: &mut &'static str) {
+        *stage = "source-admission";
+        let mut source = f381_fixture(label, false);
+        source.validate_comment_ownership().unwrap();
+        if !modern {
+            let mut ordinary =
+                OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap())).unwrap();
+            for kind in [F381_CID_REL, F381_CEX_REL] {
+                let part = f381_part(&ordinary, kind).unwrap();
+                ordinary.remove_part(&part);
+                ordinary.content_types.remove_override(&part);
+                ordinary
+                    .get_or_create_part_rels("/word/document.xml")
+                    .items
+                    .retain(|edge| edge.rel_type != kind);
+            }
+            source = Document::from_bytes(&f378_package_bytes(&ordinary)).unwrap();
+            source.validate_comment_ownership().unwrap();
+        }
+        let source_before = source.to_bytes().unwrap();
+        let fragment = f378_selected_fragment(&source);
+        let mut outputs;
+        if label.starts_with("R-") {
+            let mut seed = Document::new();
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            let codes = if label == "R-REGIONS" {
+                vec![
+                    "TableStart:Outer",
+                    "TableStart:Items",
+                    "Body",
+                    "TableEnd:Items",
+                    "TableEnd:Outer",
+                ]
+            } else {
+                vec!["Body"]
+            };
+            let body = codes.iter().map(|code| format!("<w:p><w:fldSimple w:instr=\" MERGEFIELD {code} \" ><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p>")).collect::<String>();
+            package.set_part(
+                "/word/document.xml",
+                format!(
+                    "<w:document xmlns:w=\"{W_NS}\"><w:body>{body}<w:sectPr/></w:body></w:document>"
+                )
+                .into_bytes(),
+            );
+            let mut host = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+            let before = host.to_bytes().unwrap();
+            let record = || crate::MailMergeRecord {
+                values: BTreeMap::from([(
+                    "Body".into(),
+                    crate::MailMergeValue::Fragment(fragment.package.clone()),
+                )]),
+                ..Default::default()
+            };
+            let data = crate::MailMergeData {
+                records: if label == "R-REGIONS" {
+                    vec![crate::MailMergeRecord {
+                        regions: BTreeMap::from([(
+                            "Outer".into(),
+                            vec![crate::MailMergeRecord {
+                                regions: BTreeMap::from([(
+                                    "Items".into(),
+                                    vec![record(), record()],
+                                )]),
+                                ..Default::default()
+                            }],
+                        )]),
+                        ..Default::default()
+                    }]
+                } else {
+                    vec![record(), record()]
+                },
+                ..Default::default()
+            };
+            *stage = "actual-rich-public-result";
+            outputs = if label == "R-SECTIONS" {
+                vec![host.mail_merge_sections_rich(&data, None).unwrap()]
+            } else {
+                host.mail_merge_rich(&data, None).unwrap()
+            };
+            assert_eq!(
+                host.to_bytes().unwrap(),
+                before,
+                "independent rich host is unchanged"
+            );
+            assert_eq!(outputs.len(), if label == "R-SEPARATE" { 2 } else { 1 });
+            *stage = "semantic-rich-selected-modern-graph";
+            for output in &mut outputs {
+                let expected = if label == "R-SEPARATE" {
+                    vec![(0, "00000001", "00000010"), (1, "00000002", "00000020")]
+                } else {
+                    vec![
+                        (0, "00000001", "00000010"),
+                        (1, "00000002", "00000020"),
+                        (2, "00000003", "00000021"),
+                        (3, "00000004", "00000022"),
+                    ]
+                };
+                let definitions = expected
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (id, para, _))| {
+                        (
+                            *id,
+                            para.to_string(),
+                            (index % 2 == 1).then(|| expected[index - 1].1.to_string()),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                f381_assert_graph(output, &expected, true, &definitions, stage);
+            }
+        } else {
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(&source_before)).unwrap();
+            let mut main =
+                String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                    .unwrap();
+            let copies = if label == "T-LEGACY-0" {
+                0
+            } else if label == "T-LEGACY-1" {
+                1
+            } else {
+                2
+            };
+            let original_modern = [F381_CID_REL, F381_CEX_REL]
+                .into_iter()
+                .filter_map(|kind| {
+                    f381_part(&package, kind).map(|part| {
+                        (
+                            kind,
+                            part.clone(),
+                            package.get_part(&part).unwrap().to_vec(),
+                        )
+                    })
+                })
+                .collect::<Vec<_>>();
+            let mut host;
+            if label.starts_with("S-") {
+                host = Document::from_bytes(&source_before).unwrap();
+                let before = host.to_bytes().unwrap();
+                let mut held = host.clone_for_staging();
+                crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+                *stage = "actual-Source-or-Bytes-publication";
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    crate::template::f378_publish_repeated_selected_story_fixture(
+                        &mut host,
+                        label == "S-SOME",
+                    )
+                }));
+                let observations = crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| slot.borrow_mut().take().unwrap());
+                let result = result.unwrap();
+                assert_eq!(observations.len(), 1);
+                assert_eq!(observations[0].selected_comment_ids, [0, 1]);
+                assert_eq!(
+                    observations[0].source_comment_owner.as_deref(),
+                    Some("/word/comments.xml")
+                );
+                if label == "S-SOME" {
+                    assert!(observations[0].missing_original_header_sources.is_empty());
+                    let headers = observations[0]
+                        .owners
+                        .iter()
+                        .filter(|owner| owner.story.kind() == StoryKind::Header)
+                        .collect::<Vec<_>>();
+                    assert_eq!(headers.len(), 1);
+                    assert_eq!(headers[0].part, "/word/header1.xml");
+                    assert_eq!(headers[0].story.part_name(), "/word/header1.xml");
+                    assert!(headers[0].source_parent.is_some());
+                }
+                assert_eq!(
+                    observations[0].comment_ids,
+                    BTreeMap::from([("0".into(), "3".into()), ("1".into(), "4".into())])
+                );
+                assert_eq!(
+                    observations[0]
+                        .paragraph_ids
+                        .get("00000010")
+                        .map(String::as_str),
+                    Some("00000013")
+                );
+                assert_eq!(
+                    observations[0]
+                        .paragraph_ids
+                        .get("00000011")
+                        .map(String::as_str),
+                    Some("00000014")
+                );
+                // The provider helper itself asserts the real Source versus Bytes branch.
+                *stage = "composed-Source-or-Bytes-final-atomic-refusal";
+                f381_assert_template_refused_unchanged(&mut host, &mut held, &before, result);
+            } else {
+                // The existing first_copy law retains names, not comment identities.
+                main = main.replacen("</w:p>", "<w:bookmarkStart w:id=\"71\" w:name=\"F381First\"/><w:bookmarkEnd w:id=\"71\"/></w:p>", 1);
+                let first_end = main.find("</w:p>").unwrap() + "</w:p>".len();
+                main.insert_str(first_end, "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>");
+                main = main
+                    .replacen(
+                        "<w:body>",
+                        "<w:body><w:p><w:r><w:t>{% for row in rows %}</w:t></w:r></w:p>",
+                        1,
+                    )
+                    .replacen("F378-source</w:t>", "F378-source {{ row.name }}</w:t>", 1);
+                package.set_part("/word/document.xml", main.into_bytes());
+                host = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+                let data = serde_json::json!({"rows":(0..copies).map(|index|serde_json::json!({"name":format!("row{index}")})).collect::<Vec<_>>()});
+                let mut callbacks = Vec::new();
+                let original_location = if label == "T-FORMATTER" {
+                    Some(
+                        host.story_range_paragraphs()
+                            .unwrap()
+                            .into_iter()
+                            .find(|(_, xml)| {
+                                xml.windows(b"{{ row.name }}".len())
+                                    .any(|window| window == b"{{ row.name }}")
+                            })
+                            .unwrap()
+                            .0,
+                    )
+                } else {
+                    None
+                };
+                let before = host.to_bytes().unwrap();
+                let mut held = host.clone_for_staging();
+                let held_model = Arc::clone(&host.document.value);
+                let held_xml = held_model.to_xml().unwrap();
+                let held_comments = host.comments.clone().unwrap();
+                let held_comment_xml = held_comments.to_xml().unwrap();
+                crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+                *stage = "actual-template-public-result";
+                let rendered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    if label == "T-GRAMMAR1" {
+                        host.render_template_versioned(&data, 1)
+                    } else if label == "T-FORMATTER" {
+                        host.render_template_with_formatter(&data, &mut |context, _| {
+                            callbacks.push((
+                                context.path.to_owned(),
+                                context.occurrence,
+                                context.location.clone(),
+                            ));
+                            Ok(())
+                        })
+                    } else {
+                        host.render_template(&data)
+                    }
+                }));
+                let observations = crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| slot.borrow_mut().take().unwrap());
+                let rendered = rendered.unwrap();
+                *stage = "actual-template-allocation-prefix";
+                assert_eq!(observations.len(), copies);
+                for (index, observed) in observations.iter().enumerate() {
+                    assert_eq!(
+                        observed.source_comment_owner.as_deref(),
+                        Some("/word/comments.xml")
+                    );
+                    assert_eq!(observed.selected_comment_ids, [0, 1]);
+                    let comment = 3 + index * 2;
+                    let para = 0x13 + index * 2;
+                    assert_eq!(
+                        observed.comment_ids,
+                        BTreeMap::from([
+                            ("0".into(), comment.to_string()),
+                            ("1".into(), (comment + 1).to_string())
+                        ])
+                    );
+                    assert_eq!(
+                        observed.paragraph_ids.get("00000010").map(String::as_str),
+                        Some(format!("{para:08X}").as_str())
+                    );
+                    assert_eq!(
+                        observed.paragraph_ids.get("00000011").map(String::as_str),
+                        Some(format!("{:08X}", para + 1).as_str())
+                    );
+                }
+                assert_eq!(
+                    held_model.to_xml().unwrap(),
+                    held_xml,
+                    "real old shared model stays unchanged"
+                );
+                assert_eq!(
+                    held_comments.to_xml().unwrap(),
+                    held_comment_xml,
+                    "real old shared comment owner stays unchanged"
+                );
+                assert_eq!(
+                    f378_attributes(
+                        host.package.get_part(&host.doc_part_name).unwrap(),
+                        b"bookmarkStart",
+                        b"name",
+                        W_NS
+                    ),
+                    ["F381First"],
+                    "final refusal retains the original first-copy input, not an unpublished candidate"
+                );
+
+                if label == "T-FORMATTER" {
+                    assert_eq!(
+                        callbacks
+                            .iter()
+                            .map(|(path, occurrence, _)| (path.as_str(), *occurrence))
+                            .collect::<Vec<_>>(),
+                        [("row.name", 0), ("row.name", 1)]
+                    );
+                    assert!(
+                        callbacks
+                            .iter()
+                            .all(|(_, _, location)| Some(location) == original_location.as_ref())
+                    );
+                }
+                *stage = "composed-public-template-final-atomic-refusal";
+                f381_assert_template_refused_unchanged(
+                    &mut host,
+                    &mut held,
+                    &before,
+                    rendered.map(|_| ()),
+                );
+            }
+            for (kind, part, old) in &original_modern {
+                assert_eq!(
+                    f381_part(&host.package, kind).as_deref(),
+                    Some(part.as_str())
+                );
+                assert_eq!(
+                    host.package.get_part(part).unwrap(),
+                    old,
+                    "refusal keeps every original modern row and root byte"
+                );
+            }
+            host.validate_comment_ownership().unwrap();
+            let bytes = host.to_bytes().unwrap();
+            Document::from_bytes(&bytes)
+                .unwrap()
+                .validate_comment_ownership()
+                .unwrap();
+        }
+        assert_eq!(source.to_bytes().unwrap(), source_before);
+        *stage = "complete";
+    }
+
+    fn f381_refusal_rows(label: &str, variation: &str, stage: &mut &'static str) {
+        *stage = "refusal-input-admission";
+        let mut donor = f381_fixture("G-DEFAULT", false);
+        donor.validate_comment_ownership().unwrap();
+        let before = donor.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+        let ids = f381_part(&package, F381_CID_REL).unwrap();
+        let cex = f381_part(&package, F381_CEX_REL).unwrap();
+        let mut cid = String::from_utf8(package.get_part(&ids).unwrap().to_vec()).unwrap();
+        let expected: String;
+        match variation {
+            "invalid" => {
+                cid = cid.replacen("ci:durableId=\"00000010\"", "ci:durableId=\"BAD\"", 1);
+                expected = "comment 0 has invalid or duplicate durable identity".into();
+            }
+            "duplicate" if label == "E-LINKAGE" => {
+                cid = cid.replacen("ci:durableId=\"00000020\"", "ci:durableId=\"00000010\"", 1);
+                expected = "comment 1 has invalid or duplicate durable identity".into();
+            }
+            "terminal" => {
+                cid = cid.replacen("ci:paraId=\"00000010\"", "ci:paraId=\"DEADBEEF\"", 1);
+                expected = "comment companion paraId DEADBEEF has unprovable linkage".into();
+            }
+            "missing-ids" => {
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .items
+                    .retain(|edge| edge.rel_type != F381_CID_REL);
+                expected = "comment companion durableId 00000010 has unprovable linkage".into();
+            }
+            "cycle" => {
+                let extended = String::from_utf8(
+                    package
+                        .get_part("/word/commentsExtended.xml")
+                        .unwrap()
+                        .to_vec(),
+                )
+                .unwrap();
+                package.set_part(
+                    "/word/commentsExtended.xml",
+                    extended
+                        .replace(
+                            "w15:paraId=\"00000010\"/>",
+                            "w15:paraId=\"00000010\" w15:paraIdParent=\"00000011\"/>",
+                        )
+                        .into_bytes(),
+                );
+                expected = "comment 0 has cyclic thread ownership".into();
+            }
+            "missing" => {
+                package.remove_part(&cex);
+                expected = format!("comment relationship targets missing part {cex}");
+            }
+            "external" => {
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .items
+                    .iter_mut()
+                    .find(|edge| edge.rel_type == F381_CEX_REL)
+                    .unwrap()
+                    .target_mode = Some("External".into());
+                expected = "comment part ownership is external or ambiguous".into();
+            }
+            "duplicate" => {
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .add_with_id("rIdF381Duplicate", F381_CEX_REL, &cex);
+                expected = "comment part ownership is external or ambiguous".into();
+            }
+            "bookmark" => {
+                let main =
+                    String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                        .unwrap();
+                package.set_part(
+                    "/word/document.xml",
+                    main.replacen(
+                        "</w:p>",
+                        "<w:bookmarkStart w:id=\"7\" w:name=\"F381-open\"/></w:p>",
+                        1,
+                    )
+                    .into_bytes(),
+                );
+                cid = cid.replacen("ci:durableId=\"00000010\"", "ci:durableId=\"BAD\"", 1);
+                expected = "document fragment bookmark ownership is incomplete or ambiguous".into();
+            }
+            "ordinary-parent" => {
+                let extended = String::from_utf8(
+                    package
+                        .get_part("/word/commentsExtended.xml")
+                        .unwrap()
+                        .to_vec(),
+                )
+                .unwrap();
+                package.set_part(
+                    "/word/commentsExtended.xml",
+                    extended
+                        .replace(
+                            "w15:paraIdParent=\"00000010\"",
+                            "w15:paraIdParent=\"DEADBEEF\"",
+                        )
+                        .into_bytes(),
+                );
+                cid = cid.replacen("ci:durableId=\"00000010\"", "ci:durableId=\"BAD\"", 1);
+                expected =
+                    "document fragment comment parent is outside the selected closure".into();
+            }
+            "late-allocation" => {
+                // Remove the selected header edge so ordinary resource import needs no new main relationship.
+                let main =
+                    String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                        .unwrap();
+                package.set_part(
+                    "/word/document.xml",
+                    main.replace(
+                        "<w:headerReference w:type=\"default\" r:id=\"rIdSelected\"/>",
+                        "",
+                    )
+                    .into_bytes(),
+                );
+                expected = "relationship id range is exhausted".into();
+            }
+            _ => unreachable!(),
+        }
+        package.set_part(&ids, cid.into_bytes());
+        // Invalid selected ownership is admitted as raw source, never called a healthy ownership graph.
+        let admitted = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        let fragment = if variation == "bookmark" {
+            DocumentFragment {
+                package: f378_package_bytes(&package),
+                include_final_section_properties: false,
+            }
+        } else {
+            f378_selected_fragment(&admitted)
+        };
+        let mut host = f381_fixture("L-LEGACY", true);
+        if variation == "late-allocation" {
+            let mut hp =
+                OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+            hp.get_or_create_part_rels("/word/document.xml")
+                .add_with_id(
+                    &format!("rId{}", u32::MAX),
+                    "urn:F381:occupied",
+                    "f381-retained.bin",
+                );
+            hp.set_part("/word/f381-retained.bin", vec![1, 2, 3]);
+            hp.content_types
+                .add_override("/word/f381-retained.bin", "application/octet-stream");
+            host = Document::from_bytes(&f378_package_bytes(&hp)).unwrap();
+            assert!(
+                host.identifiers.preserved_relationship_ids["/word/document.xml"]
+                    .contains(&format!("rId{}", u32::MAX))
+            );
+            // A modern-free counterpart must first complete the old ordinary allocation prefix.
+            let mut legacy = package.clone();
+            legacy
+                .get_or_create_part_rels("/word/document.xml")
+                .items
+                .retain(|edge| edge.rel_type != F381_CID_REL && edge.rel_type != F381_CEX_REL);
+            let legacy = Document::from_bytes(&f378_package_bytes(&legacy)).unwrap();
+            let mut control = Document::from_bytes(&host.to_bytes().unwrap()).unwrap();
+            let (result, observed) = f381_observed_call(
+                &mut control,
+                &f378_selected_fragment(&legacy),
+                FragmentConflictPolicy::reuse_equivalent(),
+            );
+            result.unwrap();
+            assert_eq!(observed.len(), 1);
+            assert_eq!(
+                observed[0].comment_ids.get("0").map(String::as_str),
+                Some("2")
+            );
+            assert_eq!(
+                observed[0].comment_ids.get("1").map(String::as_str),
+                Some("3")
+            );
+            assert_eq!(
+                observed[0]
+                    .paragraph_ids
+                    .get("00000010")
+                    .map(String::as_str),
+                Some("00000012")
+            );
+            assert_eq!(
+                observed[0]
+                    .paragraph_ids
+                    .get("00000011")
+                    .map(String::as_str),
+                Some("00000013")
+            );
+            assert!(
+                f381_part(&control.package, F381_CID_REL).is_none()
+                    && f381_part(&control.package, F381_CEX_REL).is_none()
+            );
+            control.validate_comment_ownership().unwrap();
+        }
+        println!("F381 {label}/{variation} OPENED expected_existing_or_selected_error={expected}");
+        *stage = "semantic-or-old-first-refusal";
+        f381_atomic_refusal(&mut host, &fragment, &expected);
+        assert_eq!(donor.to_bytes().unwrap(), before);
+        *stage = "complete";
+    }
+
+    #[test]
+    fn f381_composed_conditional_keeps_retained_modern_ownership() {
+        for enabled in [false, true] {
+            for method in 0..3 {
+                let mut seed = f381_fixture("G-DEFAULT", false);
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                        .unwrap();
+                let main = format!(
+                    r#"<w:document xmlns:w="{W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>{{% if enabled %}}</w:t></w:r></w:p><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>F381 conditional range</w:t></w:r><w:commentRangeEnd w:id="0"/></w:p><w:p><w:r><w:t>{{% endif %}}</w:t></w:r></w:p><w:p><w:r><w:commentReference w:id="0"/></w:r><w:r><w:t>F381 surviving {{{{ outside }}}}</w:t></w:r></w:p><w:p><w:commentRangeStart w:id="2"/><w:r><w:t>F381 independent thread</w:t></w:r><w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdSelected"/></w:sectPr></w:body></w:document>"#
+                );
+                package.set_part("/word/document.xml", main.into_bytes());
+                let mut host = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+                let counts = |document: &Document| {
+                    [
+                        b"commentRangeStart".as_slice(),
+                        b"commentRangeEnd".as_slice(),
+                        b"commentReference".as_slice(),
+                    ]
+                    .map(|name| {
+                        f378_attributes(
+                            document.package.get_part(&document.doc_part_name).unwrap(),
+                            name,
+                            b"id",
+                            W_NS,
+                        )
+                        .iter()
+                        .filter(|id| id.as_str() == "0")
+                        .count()
+                    })
+                };
+                host.validate_comment_ownership().unwrap();
+                assert_eq!(
+                    counts(&host),
+                    [1, 1, 1],
+                    "independent physical input111 before any template action"
+                );
+                let before = host.to_bytes().unwrap();
+                let mut held = host.clone_for_staging();
+                let retained = host
+                    .package
+                    .parts
+                    .iter()
+                    .filter(|(name, _)| *name != &host.doc_part_name)
+                    .map(|(name, bytes)| (name.clone(), bytes.clone()))
+                    .collect::<BTreeMap<_, _>>();
+                let original_location = host
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .find(|(_, xml)| {
+                        xml.windows(b"{{ outside }}".len())
+                            .any(|window| window == b"{{ outside }}")
+                    })
+                    .unwrap()
+                    .0;
+                let mut callbacks = Vec::new();
+                crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| assert!(slot.borrow_mut().replace(Vec::new()).is_none()));
+                let data = serde_json::json!({"enabled":enabled,"outside":"kept"});
+                let result = match method {
+                    0 => host.render_template(&data),
+                    1 => host.render_template_versioned(&data, 1),
+                    _ => host.render_template_with_formatter(&data, &mut |context, _| {
+                        callbacks.push((
+                            context.path.to_owned(),
+                            context.occurrence,
+                            context.location.clone(),
+                        ));
+                        Ok(())
+                    }),
+                };
+                let observed = crate::field::F378_IMPORT_OBSERVATIONS
+                    .with(|slot| slot.borrow_mut().take().unwrap());
+                assert_eq!(result.unwrap(), 1);
+                assert!(
+                    observed.is_empty(),
+                    "conditional projection must not invent a selected fragment import"
+                );
+                if method == 2 {
+                    assert_eq!(callbacks, [("outside".to_owned(), 0, original_location)]);
+                } else {
+                    assert!(callbacks.is_empty());
+                }
+                let expected = if enabled { [1, 1, 1] } else { [0, 0, 1] };
+                assert_eq!(counts(&host), expected);
+                host.validate_comment_ownership().unwrap();
+                let reopened = Document::from_bytes(&host.to_bytes().unwrap()).unwrap();
+                assert_eq!(counts(&reopened), expected);
+                reopened.validate_comment_ownership().unwrap();
+                for (part, bytes) in &retained {
+                    assert_eq!(
+                        host.package.get_part(part).unwrap(),
+                        bytes.as_ref().as_slice(),
+                        "all unselected/modern/Header bytes remain exact"
+                    );
+                    assert_eq!(
+                        reopened.package.get_part(part).unwrap(),
+                        bytes.as_ref().as_slice()
+                    );
+                }
+                let mut stage = "conditional-modern-graph";
+                f381_assert_graph(
+                    &mut host,
+                    &[
+                        (0, "00000010", "00000010"),
+                        (1, "00000011", "00000020"),
+                        (2, "00000012", "00000030"),
+                    ],
+                    true,
+                    &[
+                        (0, "00000010".into(), None),
+                        (1, "00000011".into(), Some("00000010".into())),
+                        (2, "00000012".into(), None),
+                    ],
+                    &mut stage,
+                );
+                assert_eq!(held.to_bytes().unwrap(), before);
+                println!("F381 COMPOSED conditional enabled={enabled} method={method} PASS");
+            }
+        }
+    }
+
+    #[test]
+    fn f381_selected_modern_comment_transport() {
+        assert_eq!(
+            F381_LOCAL_LABELS
+                .iter()
+                .copied()
+                .collect::<HashSet<_>>()
+                .len(),
+            28
+        );
+        let mut visited = Vec::new();
+        let mut attempted = Vec::new();
+        let mut failures = Vec::new();
+        for label in F381_LOCAL_LABELS {
+            visited.push(label);
+            let variants: &[&str] = match label {
+                "L-ZERO" => &["plain", "unselected-invalid"],
+                "C-PARA" | "C-DURABLE" | "C-CASE" => &["free", "occupied"],
+                "C-BOUNDARY" => &["allocator", "free", "occupied"],
+                "U-APPEND" => &["paired", "selfclosing"],
+                "U-FRESH" => &["primary", "unrelated-leaf"],
+                "T-LEGACY-0" | "T-LEGACY-1" | "T-LEGACY-2" | "T-GRAMMAR1" | "T-FORMATTER"
+                | "S-SOME" | "S-NONE" => &["primary", "ordinary"],
+                "E-LINKAGE" => &["invalid", "duplicate", "terminal", "missing-ids", "cycle"],
+                "E-OWNER" => &["missing", "duplicate", "external", "late-allocation"],
+                "E-OLD-FIRST" => &["bookmark", "ordinary-parent"],
+                _ => &["primary"],
+            };
+            for &variant in variants {
+                let mut stage = "setup";
+                attempted.push((label, variant));
+                println!("F381 {label}/{variant} BEGIN_SETUP");
+                let result =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match label {
+                        "R-SEPARATE" | "R-SECTIONS" | "R-REGIONS" | "T-LEGACY-0" | "T-LEGACY-1"
+                        | "T-LEGACY-2" | "T-GRAMMAR1" | "T-FORMATTER" | "S-SOME" | "S-NONE" => {
+                            f381_repeated(label, variant != "ordinary", &mut stage)
+                        }
+                        "E-LINKAGE" | "E-OWNER" | "E-OLD-FIRST" => {
+                            f381_refusal_rows(label, variant, &mut stage)
+                        }
+                        "U-APPEND" if variant == "selfclosing" => f381_selfclosing(&mut stage),
+                        "C-BOUNDARY" if variant == "allocator" => {
+                            stage = "actual-durable-first-free-allocator";
+                            let mut occupied = HashSet::from([u32::MAX, 1, 3]);
+                            assert_eq!(
+                                crate::comments::allocate_para_id_from_occupied(&mut occupied)
+                                    .unwrap(),
+                                "00000002"
+                            );
+                            stage = "complete";
+                        }
+                        _ => f381_general(
+                            label,
+                            variant == "occupied"
+                                || matches!(label, "U-APPEND" | "U-ROOT-REFUSE" | "X-ALIASES"),
+                            variant,
+                            &mut stage,
+                        ),
+                    }));
+                println!(
+                    "F381 {label}/{variant} END stage={stage} pass={}",
+                    result.is_ok()
+                );
+                if result.is_err() {
+                    failures.push((label, variant, stage));
+                }
+            }
+        }
+        assert_eq!(visited.as_slice(), F381_LOCAL_LABELS.as_slice());
+        assert_eq!(attempted.len(), 51, "fixed independent subcase membership");
+        assert_eq!(attempted.iter().copied().collect::<HashSet<_>>().len(), 51);
+        println!(
+            "F381 LOCAL28 rows={} attempted={} failed={}",
+            visited.len(),
+            attempted.len(),
+            failures.len()
+        );
+        assert!(
+            failures.is_empty(),
+            "F381 actual first frontiers, setup failure is not semantic RED: {failures:?}"
+        );
+    }
+    // END F381 test-first.
+
+    // F381 Q1620-Q1624 standalone controls. Original LOCAL28/51 bank stays exact.
+    #[test]
+    fn f381_modern_selected_paragraph_aliases_refuse_atomically() {
+        for variant in ["distinct", "terminal-alias", "parent-alias"] {
+            let mut source = f381_fixture("C-CASE", false);
+            let before = source.to_bytes().unwrap();
+            if variant != "distinct" {
+                let mut package = OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+                let mut comments =
+                    String::from_utf8(package.get_part("/word/comments.xml").unwrap().to_vec())
+                        .unwrap()
+                        .replace("w14:paraId=\"00000012\"", "w14:paraId=\"000000A0\"");
+                if variant == "parent-alias" {
+                    comments = comments.replacen("</w:comment>", "<w:p w14:paraId=\"000000c0\"><w:r><w:t>terminal</w:t></w:r></w:p></w:comment>", 1);
+                }
+                package.set_part("/word/comments.xml", comments.into_bytes());
+                for kind in [F381_CID_REL, F381_CEX_REL] {
+                    let part = f381_part(&package, kind).unwrap();
+                    let rows = f381_rows(&package, kind);
+                    let (_, raw) = rows.last().unwrap();
+                    let mut xml = String::from_utf8(package.get_part(&part).unwrap().to_vec())
+                        .unwrap()
+                        .replace(std::str::from_utf8(raw).unwrap(), "");
+                    if kind == F381_CID_REL && variant == "parent-alias" {
+                        xml = xml.replace("ci:paraId=\"000000A0\"", "ci:paraId=\"000000C0\"");
+                    }
+                    package.set_part(&part, xml.into_bytes());
+                }
+                let extended = String::from_utf8(
+                    package
+                        .get_part("/word/commentsExtended.xml")
+                        .unwrap()
+                        .to_vec(),
+                )
+                .unwrap()
+                .replace("<w15:commentEx w15:paraId=\"00000012\"/>", "");
+                let extended = if variant == "parent-alias" {
+                    extended.replace("w15:paraId=\"000000a0\"", "w15:paraId=\"000000c0\"")
+                } else {
+                    extended
+                };
+                package.set_part("/word/commentsExtended.xml", extended.into_bytes());
+                source = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+                assert!(
+                    matches!(source.validate_comment_ownership(), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous")
+                );
+            } else {
+                source.validate_comment_ownership().unwrap();
+            }
+            let source_before = source.to_bytes().unwrap();
+            let fragment = f378_selected_fragment(&source);
+            let mut host = f381_fixture("L-LEGACY", true);
+            println!("F381 Q1620 {variant} actual public import");
+            if variant == "distinct" {
+                f381_observed_call(&mut host, &fragment, FragmentConflictPolicy::default())
+                    .0
+                    .unwrap();
+                assert_eq!(f381_rows(&host.package, F381_CID_REL).len(), 2);
+                host.validate_comment_ownership().unwrap();
+                Document::from_bytes(&host.to_bytes().unwrap())
+                    .unwrap()
+                    .validate_comment_ownership()
+                    .unwrap();
+            } else {
+                f381_atomic_refusal(
+                    &mut host,
+                    &fragment,
+                    "comment paragraph identity is ambiguous",
+                );
+            }
+            assert_eq!(source.to_bytes().unwrap(), source_before);
+        }
+    }
+
+    #[test]
+    fn f381_modern_inactive_demand_preserves_legacy_result() {
+        let mut source = f381_fixture("G-DEFAULT", false);
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap())).unwrap();
+        for kind in [F381_CID_REL, F381_CEX_REL] {
+            let part = f381_part(&package, kind).unwrap();
+            let mut xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+            for (_, raw) in f381_rows(&package, kind).iter().take(2) {
+                xml = xml.replace(std::str::from_utf8(raw).unwrap(), "");
+            }
+            package.set_part(&part, xml.into_bytes());
+        }
+        source = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        source.validate_comment_ownership().unwrap();
+        let source_before = source.to_bytes().unwrap();
+        for (malformed, zero_comments) in [(false, false), (true, false), (true, true)] {
+            let mut host = f381_fixture("G-DEFAULT", true);
+            let mut hp =
+                OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+            if malformed {
+                let ids = f381_part(&hp, F381_CID_REL).unwrap();
+                let xml = String::from_utf8(hp.get_part(&ids).unwrap().to_vec())
+                    .unwrap()
+                    .replacen("ci:durableId=\"00000010\"", "ci:durableId=\"BAD\"", 1);
+                hp.set_part(&ids, xml.into_bytes());
+                host = Document::from_bytes(&f378_package_bytes(&hp)).unwrap();
+            }
+            let retained = [F381_CID_REL, F381_CEX_REL].map(|kind| {
+                let part = f381_part(&host.package, kind).unwrap();
+                (part.clone(), host.package.get_part(&part).unwrap().to_vec())
+            });
+            let fragment = if zero_comments {
+                DocumentFragment::from_range(
+                    &source,
+                    &source.direct_body_item_location(2).unwrap().unwrap(),
+                    &source.direct_body_item_location(3).unwrap().unwrap(),
+                    false,
+                )
+                .unwrap()
+            } else {
+                f378_selected_fragment(&source)
+            };
+            let old_comments = host.comments.as_ref().unwrap().comments.len();
+            let (result, observed) =
+                f381_observed_call(&mut host, &fragment, FragmentConflictPolicy::default());
+            println!("F381 Q1624 malformed={malformed} zero={zero_comments} actual={result:?}");
+            result.unwrap();
+            assert_eq!(observed.len(), 1);
+            assert_eq!(
+                observed[0].selected_comment_ids,
+                if zero_comments { vec![] } else { vec![0, 1] }
+            );
+            assert_eq!(
+                host.comments.as_ref().unwrap().comments.len(),
+                old_comments + if zero_comments { 0 } else { 2 }
+            );
+            let bytes = host.to_bytes().unwrap();
+            let reopened = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+            for (part, old) in retained {
+                assert_eq!(host.package.get_part(&part).unwrap(), &old);
+                assert_eq!(reopened.get_part(&part).unwrap(), &old);
+            }
+            assert_eq!(source.to_bytes().unwrap(), source_before);
+        }
+    }
+
+    #[test]
+    fn f381_modern_bom_frames_preserve_rows_and_container_bytes() {
+        for source_bom in [false, true] {
+            for (container, destination_bom) in [
+                ("fresh", false),
+                ("nonempty", false),
+                ("nonempty", true),
+                ("selfclosing", false),
+                ("selfclosing", true),
+            ] {
+                let mut source = f381_fixture("G-DEFAULT", false);
+                if source_bom {
+                    let mut package =
+                        OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+                            .unwrap();
+                    for kind in [F381_CID_REL, F381_CEX_REL] {
+                        let part = f381_part(&package, kind).unwrap();
+                        let mut bytes = b"\xEF\xBB\xBF".to_vec();
+                        bytes.extend(package.get_part(&part).unwrap());
+                        package.set_part(&part, bytes);
+                    }
+                    source = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+                }
+                source.validate_comment_ownership().unwrap();
+                for kind in [F381_CID_REL, F381_CEX_REL] {
+                    assert_eq!(
+                        f381_rows(&source.package, kind).len(),
+                        3,
+                        "three source-authored modern rows, independent of BOM"
+                    );
+                }
+                let fragment = f378_selected_fragment(&source);
+                let mut host = f381_fixture(
+                    if container == "nonempty" {
+                        "G-DEFAULT"
+                    } else {
+                        "L-LEGACY"
+                    },
+                    true,
+                );
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap()))
+                        .unwrap();
+                if container == "selfclosing" {
+                    for (kind, part, root, ns) in [
+                        (
+                            F381_CID_REL,
+                            "/word/commentsIds.xml",
+                            "commentsIds",
+                            F381_CID_NS,
+                        ),
+                        (
+                            F381_CEX_REL,
+                            "/word/commentsExtensible.xml",
+                            "commentsExtensible",
+                            F381_CEX_NS,
+                        ),
+                    ] {
+                        package.set_part(part,format!("<m:{root} xmlns:m=\"{ns}\" xmlns:x=\"urn:F381:opaque\" x:retained=\"exact\"/>").into_bytes());
+                        package.content_types.add_override(part,if kind==F381_CID_REL {"application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml"} else {"application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml"});
+                        package
+                            .get_or_create_part_rels("/word/document.xml")
+                            .add_with_id(&format!("rBOM{root}"), kind, part);
+                    }
+                }
+                let mut prefixes = Vec::new();
+                if container != "fresh" {
+                    for kind in [F381_CID_REL, F381_CEX_REL] {
+                        let part = f381_part(&package, kind).unwrap();
+                        let mut bytes = Vec::new();
+                        if destination_bom {
+                            bytes.extend(b"\xEF\xBB\xBF");
+                        }
+                        bytes.extend(package.get_part(&part).unwrap());
+                        let end = if container == "selfclosing" {
+                            bytes.len() - 2
+                        } else {
+                            bytes
+                                .windows(2)
+                                .rposition(|window| window == b"</")
+                                .unwrap()
+                        };
+                        prefixes.push((kind, bytes[..end].to_vec()));
+                        package.set_part(&part, bytes);
+                    }
+                }
+                host = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+                host.validate_comment_ownership().unwrap();
+                for kind in [F381_CID_REL, F381_CEX_REL] {
+                    assert_eq!(
+                        f381_rows(&host.package, kind).len(),
+                        if container == "nonempty" { 2 } else { 0 },
+                        "literal pre-import host rows, independent of BOM or empty root"
+                    );
+                }
+                f381_observed_call(&mut host, &fragment, FragmentConflictPolicy::default())
+                    .0
+                    .unwrap();
+                let mut expected = if container == "nonempty" {
+                    vec![(0, "00000010", "00000010"), (1, "00000011", "00000020")]
+                } else {
+                    Vec::new()
+                };
+                expected.extend([
+                    (
+                        2,
+                        "00000012",
+                        if container == "nonempty" {
+                            "00000021"
+                        } else {
+                            "00000010"
+                        },
+                    ),
+                    (
+                        3,
+                        "00000013",
+                        if container == "nonempty" {
+                            "00000022"
+                        } else {
+                            "00000020"
+                        },
+                    ),
+                ]);
+                let mut stage = "Q1623-public-graph";
+                f381_assert_graph(
+                    &mut host,
+                    &expected,
+                    true,
+                    &[
+                        (0, "00000010".into(), None),
+                        (1, "00000011".into(), Some("00000010".into())),
+                        (2, "00000012".into(), None),
+                        (3, "00000013".into(), Some("00000012".into())),
+                    ],
+                    &mut stage,
+                );
+                for (kind, prefix) in prefixes {
+                    let part = f381_part(&host.package, kind).unwrap();
+                    assert!(host.package.get_part(&part).unwrap().starts_with(&prefix));
+                }
+                println!(
+                    "F381 Q1623 sourceBOM={source_bom} destinationBOM={destination_bom} container={container} complete"
+                );
+            }
+        }
+    }
+
+    fn f381_root_relationship_fixture(package: &mut OpcPackage, label: &str, external: bool) {
+        for (kind, suffix) in [(F381_CID_REL, "ids"), (F381_CEX_REL, "cex")] {
+            let part = f381_part(package, kind).unwrap();
+            let mut xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+            let opening = xml.find('>').unwrap();
+            xml.insert_str(opening, " rr:id=\"rRoot\"");
+            let closing = xml.rfind("</").unwrap();
+            xml.insert_str(
+                closing,
+                "<x:rootLink rr:id=\"rRoot\" x:literal=\"unchanged\"/>",
+            );
+            package.set_part(&part, xml.into_bytes());
+            let target = if external {
+                "https://example.invalid/f381-root".into()
+            } else {
+                format!("f381-root-{label}-{suffix}.xml")
+            };
+            package.get_or_create_part_rels(&part).add_with_id(
+                "rRoot",
+                rel_types::HYPERLINK,
+                &target,
+            );
+            if external {
+                package
+                    .get_or_create_part_rels(&part)
+                    .items
+                    .last_mut()
+                    .unwrap()
+                    .target_mode = Some("External".into());
+            } else {
+                let target = OpcPackage::resolve_rel_target(&part, &target);
+                package.set_part(
+                    &target,
+                    format!("<rootResource owner='{label}-{suffix}'/>").into_bytes(),
+                );
+                package
+                    .content_types
+                    .add_override(&target, "application/xml");
+            }
+        }
+    }
+
+    fn f381_root_namespace_fixture(package: &mut OpcPackage, variant: &str, source: bool) {
+        for (kind, namespace, prefix, root) in [
+            (F381_CID_REL, F381_CID_NS, "ci", "commentsIds"),
+            (F381_CEX_REL, F381_CEX_NS, "ce", "commentsExtensible"),
+        ] {
+            let part = f381_part(package, kind).unwrap();
+            let mut xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+            // x appears only in opaque QName values in the retained envelope.
+            // Owned rows are deliberately stripped for envelope comparison.
+            xml = xml
+                .replace("x:rootLink", "foreign:rootLink")
+                .replace("x:literal", "foreign:literal");
+            let opening = xml.find('>').unwrap();
+            xml.insert_str(opening, " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"x\" mc:PreserveElements=\"x:opaque\" foreign:QName=\"x:Type\"");
+            let binding = if variant == "different-binding" {
+                if source {
+                    "urn:F381:source"
+                } else {
+                    "urn:F381:destination"
+                }
+            } else if variant == "same-decoded-binding" && source {
+                "urn:F381:op&#97;que"
+            } else {
+                "urn:F381:opaque"
+            };
+            assert!(xml.contains("xmlns:x=\"urn:F381:opaque\""));
+            xml = xml.replacen(
+                "xmlns:x=\"urn:F381:opaque\"",
+                &format!("xmlns:x=\"{binding}\""),
+                1,
+            );
+            if variant == "nested-shadow" {
+                let binding = if source {
+                    "urn:F381:shadow-source"
+                } else {
+                    "urn:F381:shadow-destination"
+                };
+                xml = xml.replace("<foreign:rootLink ", &format!("<foreign:rootLink xmlns:x=\"{binding}\" mc:PreserveElements=\"x:opaque\" foreign:QName=\"x:Type\" "));
+            }
+            if variant == "alias-proved-context" || (variant == "alias-unproved-context" && !source)
+            {
+                let opening = xml.find('>').unwrap();
+                xml.insert_str(opening, &format!(" xmlns:m=\"{namespace}\""));
+            }
+            if matches!(variant, "alias-proved-context" | "alias-unproved-context") && !source {
+                xml = xml
+                    .replacen(&format!("<{prefix}:{root}"), &format!("<m:{root}"), 1)
+                    .replace(&format!("</{prefix}:{root}>"), &format!("</m:{root}>"));
+            }
+            package.set_part(&part, xml.into_bytes());
+        }
+    }
+
+    #[test]
+    fn f381_modern_retained_root_relationships_keep_owner_meaning() {
+        let relationships_uri =
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        for bom in [false, true] {
+            let probe = format!(
+                "<m:commentsIds xmlns:m=\"{F381_CID_NS}\" xmlns:w=\"{W_NS}\" xmlns:rr=\"{relationships_uri}\" xmlns:x=\"urn:F381:foreign\" rr:id=\"rRoot\" x:id=\"foreign\"><w:commentsIds rr:id=\"unrelated\"/></m:commentsIds>"
+            );
+            let mut xml = if bom {
+                b"\xEF\xBB\xBF".to_vec()
+            } else {
+                Vec::new()
+            };
+            xml.extend(probe.as_bytes());
+            assert_eq!(
+                f381_attributes(&xml, F381_CID_NS, b"commentsIds", b"id", relationships_uri),
+                ["rRoot"]
+            );
+            assert_eq!(
+                f381_attributes(&xml, F381_CID_NS, b"commentsIds", b"id", "urn:F381:foreign"),
+                ["foreign"]
+            );
+            assert_eq!(
+                f381_attributes(&xml, W_NS, b"commentsIds", b"id", relationships_uri),
+                ["unrelated"]
+            );
+        }
+        for variant in [
+            "fresh",
+            "equivalent",
+            "different-target",
+            "external",
+            "missing",
+            "ambiguous",
+            "same-decoded-binding",
+            "different-binding",
+            "nested-shadow",
+            "alias-proved-context",
+            "alias-unproved-context",
+        ] {
+            let context_variant = matches!(
+                variant,
+                "same-decoded-binding"
+                    | "different-binding"
+                    | "nested-shadow"
+                    | "alias-proved-context"
+                    | "alias-unproved-context"
+            );
+            let mut source = f381_fixture("G-DEFAULT", false);
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap())).unwrap();
+            f381_root_relationship_fixture(
+                &mut package,
+                if variant == "equivalent" || context_variant {
+                    "equivalent"
+                } else {
+                    "source"
+                },
+                variant == "external",
+            );
+            if matches!(variant, "missing" | "ambiguous") {
+                let part = f381_part(&package, F381_CID_REL).unwrap();
+                if variant == "missing" {
+                    package.get_or_create_part_rels(&part).items.clear();
+                } else {
+                    let edge = package.get_part_rels(&part).unwrap().items[0].clone();
+                    package.get_or_create_part_rels(&part).items.push(edge);
+                    // The mandatory source writer owns duplicate IDs before a
+                    // fragment can be opened or modern import can be reached.
+                    let duplicate = &package.get_part_rels(&part).unwrap().items;
+                    assert_eq!(duplicate.len(), 2);
+                    assert_eq!(duplicate[0], duplicate[1]);
+                    assert_eq!(duplicate[0].id, "rRoot");
+                    let source_before = source.to_bytes().unwrap();
+                    let parts_before = package.parts.clone();
+                    let relationships_before = package
+                        .part_rels
+                        .iter()
+                        .map(|(owner, relationships)| (owner.clone(), relationships.items.clone()))
+                        .collect::<HashMap<_, _>>();
+                    let package_relationships_before = package.package_rels.items.clone();
+                    let content_types_before = package.content_types.clone();
+                    let mut output = std::io::Cursor::new(Vec::new());
+                    let failure = package.write_to(&mut output).unwrap_err();
+                    assert!(matches!(&failure, oxml_opc::OpcError::InvalidRelationship));
+                    assert_eq!(failure.to_string(), "invalid relationship XML");
+                    assert!(output.into_inner().is_empty());
+                    assert_eq!(package.parts, parts_before);
+                    assert_eq!(
+                        package
+                            .part_rels
+                            .iter()
+                            .map(|(owner, relationships)| (
+                                owner.clone(),
+                                relationships.items.clone()
+                            ))
+                            .collect::<HashMap<_, _>>(),
+                        relationships_before
+                    );
+                    assert_eq!(package.package_rels.items, package_relationships_before);
+                    assert_eq!(
+                        package.content_types.defaults,
+                        content_types_before.defaults
+                    );
+                    assert_eq!(
+                        package.content_types.overrides,
+                        content_types_before.overrides
+                    );
+                    assert_eq!(source.to_bytes().unwrap(), source_before);
+                    println!(
+                        "F381 Q1622 {variant} SOURCE_WRITER_REFUSED InvalidRelationship output_empty=true"
+                    );
+                    println!("F381 Q1622 {variant} complete");
+                    continue;
+                }
+            }
+            if context_variant {
+                f381_root_namespace_fixture(&mut package, variant, true);
+            }
+            source = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+            source.validate_comment_ownership().unwrap();
+            for (kind, namespace, root) in [
+                (F381_CID_REL, F381_CID_NS, b"commentsIds".as_slice()),
+                (F381_CEX_REL, F381_CEX_NS, b"commentsExtensible".as_slice()),
+            ] {
+                let part = f381_part(&source.package, kind).unwrap();
+                let xml = source.package.get_part(&part).unwrap();
+                assert_eq!(
+                    f381_attributes(xml, namespace, root, b"id", relationships_uri),
+                    ["rRoot"]
+                );
+                assert_eq!(
+                    f381_attributes(
+                        xml,
+                        if context_variant {
+                            "urn:F381:foreign"
+                        } else {
+                            "urn:F381:opaque"
+                        },
+                        b"rootLink",
+                        b"id",
+                        relationships_uri
+                    ),
+                    ["rRoot"]
+                );
+            }
+            let before = source.to_bytes().unwrap();
+            let fragment = f378_selected_fragment(&source);
+            let existing = matches!(variant, "equivalent" | "different-target") || context_variant;
+            let mut host = f381_fixture(if existing { "G-DEFAULT" } else { "L-LEGACY" }, true);
+            let mut hp =
+                OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+            if existing {
+                f381_root_relationship_fixture(
+                    &mut hp,
+                    if variant == "equivalent" || context_variant {
+                        "equivalent"
+                    } else {
+                        "retained"
+                    },
+                    false,
+                );
+            }
+            if context_variant {
+                f381_root_namespace_fixture(&mut hp, variant, false);
+            }
+            if context_variant {
+                for (kind, namespace, root) in [
+                    (F381_CID_REL, F381_CID_NS, b"commentsIds".as_slice()),
+                    (F381_CEX_REL, F381_CEX_NS, b"commentsExtensible".as_slice()),
+                ] {
+                    let source_part = f381_part(&package, kind).unwrap();
+                    let destination_part = f381_part(&hp, kind).unwrap();
+                    let left = package.get_part(&source_part).unwrap();
+                    let right = hp.get_part(&destination_part).unwrap();
+                    for xml in [left, right] {
+                        assert_eq!(
+                            f381_attributes(
+                                xml,
+                                namespace,
+                                root,
+                                b"PreserveElements",
+                                "http://schemas.openxmlformats.org/markup-compatibility/2006"
+                            ),
+                            ["x:opaque"]
+                        );
+                        assert_eq!(
+                            f381_attributes(xml, namespace, root, b"QName", "urn:F381:foreign"),
+                            ["x:Type"]
+                        );
+                    }
+                    if variant == "same-decoded-binding" {
+                        assert!(
+                            left.windows(b"urn:F381:op&#97;que".len())
+                                .any(|bytes| bytes == b"urn:F381:op&#97;que")
+                        );
+                        assert!(
+                            right
+                                .windows(b"xmlns:x=\"urn:F381:opaque\"".len())
+                                .any(|bytes| bytes == b"xmlns:x=\"urn:F381:opaque\"")
+                        );
+                    }
+                    if variant == "nested-shadow" {
+                        for xml in [left, right] {
+                            assert_eq!(
+                                f381_attributes(
+                                    xml,
+                                    "urn:F381:foreign",
+                                    b"rootLink",
+                                    b"PreserveElements",
+                                    "http://schemas.openxmlformats.org/markup-compatibility/2006"
+                                ),
+                                ["x:opaque"]
+                            );
+                        }
+                        assert!(
+                            left.windows(b"urn:F381:shadow-source".len())
+                                .any(|bytes| bytes == b"urn:F381:shadow-source")
+                        );
+                        assert!(
+                            right
+                                .windows(b"urn:F381:shadow-destination".len())
+                                .any(|bytes| bytes == b"urn:F381:shadow-destination")
+                        );
+                    }
+                }
+            }
+            let kept = "/word/f381-root-source-ids.xml";
+            hp.set_part(kept, b"<unrelated retained='exact'/>".to_vec());
+            hp.content_types.add_override(kept, "application/xml");
+            hp.get_or_create_part_rels("/word/excluded.xml")
+                .add_with_id(
+                    "rUnrelatedRootUser",
+                    rel_types::HYPERLINK,
+                    "f381-root-source-ids.xml",
+                );
+            host = Document::from_bytes(&f378_package_bytes(&hp)).unwrap();
+            let old_root = if existing {
+                let part = f381_part(&host.package, F381_CID_REL).unwrap();
+                Some(host.package.get_part(&part).unwrap().to_vec())
+            } else {
+                None
+            };
+            let failure = match variant {
+                "different-target"
+                | "different-binding"
+                | "nested-shadow"
+                | "alias-unproved-context" => Some(
+                    "document fragment modern comment root payload cannot be merged without changing ownership",
+                ),
+                "missing" => Some("document fragment Comment relationship rRoot is missing"),
+                _ => None,
+            };
+            if let Some(expected) = failure {
+                f381_atomic_refusal(&mut host, &fragment, expected);
+            } else {
+                f381_observed_call(&mut host, &fragment, FragmentConflictPolicy::default())
+                    .0
+                    .unwrap();
+                host.validate_comment_ownership().unwrap();
+                let saved = host.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                reopened.validate_comment_ownership().unwrap();
+                for document in [&host, &reopened] {
+                    for (kind, suffix, namespace, root) in [
+                        (F381_CID_REL, "ids", F381_CID_NS, b"commentsIds".as_slice()),
+                        (
+                            F381_CEX_REL,
+                            "cex",
+                            F381_CEX_NS,
+                            b"commentsExtensible".as_slice(),
+                        ),
+                    ] {
+                        let part = f381_part(&document.package, kind).unwrap();
+                        let xml = document.package.get_part(&part).unwrap();
+                        let ids = crate::field::relationship_ids_in_xml(xml).unwrap();
+                        assert_eq!(ids.len(), 1);
+                        assert_eq!(
+                            f381_attributes(
+                                xml,
+                                namespace,
+                                root,
+                                b"id",
+                                "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                            ),
+                            ids
+                        );
+                        assert_eq!(
+                            f381_attributes(
+                                xml,
+                                if context_variant {
+                                    "urn:F381:foreign"
+                                } else {
+                                    "urn:F381:opaque"
+                                },
+                                b"rootLink",
+                                b"id",
+                                "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                            ),
+                            ids
+                        );
+                        let edge = document
+                            .package
+                            .get_part_rels(&part)
+                            .unwrap()
+                            .get_by_id(&ids[0])
+                            .unwrap();
+                        if variant == "external" {
+                            assert!(!relationship_is_internal(edge));
+                            assert_eq!(edge.target, "https://example.invalid/f381-root");
+                        } else {
+                            let target = OpcPackage::resolve_rel_target(&part, &edge.target);
+                            assert_eq!(
+                                document.package.get_part(&target).unwrap(),
+                                format!(
+                                    "<rootResource owner='{}-{suffix}'/>",
+                                    if variant == "equivalent" || context_variant {
+                                        "equivalent"
+                                    } else {
+                                        "source"
+                                    }
+                                )
+                                .as_bytes()
+                            );
+                        }
+                        if let Some(old) = &old_root
+                            && kind == F381_CID_REL
+                        {
+                            let end = old.windows(2).rposition(|bytes| bytes == b"</").unwrap();
+                            assert!(xml.starts_with(&old[..end]));
+                        }
+                    }
+                }
+            }
+            assert_eq!(
+                host.package.get_part(kept).unwrap(),
+                b"<unrelated retained='exact'/>"
+            );
+            let edge = host
+                .package
+                .get_part_rels("/word/excluded.xml")
+                .unwrap()
+                .get_by_id("rUnrelatedRootUser")
+                .unwrap();
+            assert_eq!(
+                OpcPackage::resolve_rel_target("/word/excluded.xml", &edge.target),
+                kept
+            );
+            assert_eq!(source.to_bytes().unwrap(), before);
+            println!("F381 Q1622 {variant} complete");
+        }
+    }
+
+    #[test]
+    fn f381_modern_root_external_refusal_keeps_rich_receiver() {
+        let mut source = f381_fixture("G-DEFAULT", false);
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap())).unwrap();
+        f381_root_relationship_fixture(&mut package, "external", true);
+        source = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        let fragment = f378_selected_fragment(&source);
+        let mut host = Document::new();
+        let mut hp =
+            OpcPackage::from_reader(std::io::Cursor::new(host.to_bytes().unwrap())).unwrap();
+        hp.set_part("/word/document.xml",format!("<w:document xmlns:w=\"{W_NS}\"><w:body><w:p><w:fldSimple w:instr=\" MERGEFIELD Body \" ><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>").into_bytes());
+        host = Document::from_bytes(&f378_package_bytes(&hp)).unwrap();
+        let before = host.to_bytes().unwrap();
+        let model = Arc::clone(&host.document.value);
+        let data = crate::MailMergeData {
+            records: vec![crate::MailMergeRecord {
+                values: BTreeMap::from([(
+                    "Body".into(),
+                    crate::MailMergeValue::Fragment(fragment.package.clone()),
+                )]),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let result = host.mail_merge_rich(&data, None);
+        assert!(
+            matches!(result,Err(Error::Other(message))if message=="rich mail merge fragment has a non-internal relationship")
+        );
+        assert_eq!(host.to_bytes().unwrap(), before);
+        assert!(Arc::ptr_eq(&host.document.value, &model));
+    }
+
+    #[test]
+    fn f381_modern_current_related_source_survives_repeated_scoped_import() {
+        for source_branch in [false, true] {
+            let mut document = f381_fixture("G-DEFAULT", false);
+            document.validate_comment_ownership().unwrap();
+            crate::template::f381_repeated_modern_source_control(&mut document, source_branch)
+                .unwrap();
+            let expected = [
+                (0, "00000010", "00000010"),
+                (1, "00000011", "00000020"),
+                (2, "00000012", "00000030"),
+                (3, "00000013", "00000031"),
+                (4, "00000014", "00000032"),
+                (5, "00000015", "00000033"),
+                (6, "00000016", "00000034"),
+            ];
+            let definitions = expected
+                .iter()
+                .map(|(id, para, _)| {
+                    (
+                        *id,
+                        (*para).into(),
+                        match id {
+                            1 => Some("00000010".into()),
+                            4 => Some("00000013".into()),
+                            6 => Some("00000015".into()),
+                            _ => None,
+                        },
+                    )
+                })
+                .collect::<Vec<_>>();
+            let mut stage = "Q1621-actual-current-repeat-graph";
+            f381_assert_graph(&mut document, &expected, true, &definitions, &mut stage);
+            println!("F381 Q1621 actual Source={source_branch} two copies complete");
+        }
+    }
+    // END F381 Q1620-Q1624 standalone controls.
+
     const F378_LOCAL_LABELS: [&str; 32] = [
         "G-H-R",
         "G-H-N",
@@ -76409,6 +79211,7 @@ mod tests {
             )
             .unwrap();
             let inputs = TemplateFragmentSources {
+                modern_originals: BTreeMap::new(),
                 main: Arc::new(main),
                 related,
             };
@@ -124632,6 +127435,7 @@ fn scoped_glossary_omission_keeps_body_and_recursive_selected_note_sources() {
                 &main,
                 &current.footnotes,
                 TemplateFragmentSources {
+                    modern_originals: BTreeMap::new(),
                     main: source,
                     related: BTreeMap::new(),
                 },
@@ -124752,6 +127556,7 @@ fn scoped_glossary_omission_preserves_opaque_marker_refusal_and_held_state() {
         &main,
         &current.footnotes,
         TemplateFragmentSources {
+            modern_originals: BTreeMap::new(),
             main: Arc::clone(&source),
             related: BTreeMap::new(),
         },
@@ -125147,6 +127952,7 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
         &main,
         &loaded.footnotes,
         TemplateFragmentSources {
+            modern_originals: BTreeMap::new(),
             main: main_source,
             related,
         },

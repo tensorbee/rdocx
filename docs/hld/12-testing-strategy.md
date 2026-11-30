@@ -1,5 +1,9 @@
 # 12, Testing strategy
 
+Selected modern comment regression fixes all51 original subcases across28 labels and their independent graph, first-error, prefix and held-state assertions. Transport and logical projection have paired true/false controls using the actual shared reader. Known-selected durable duplicates retain the old ordered owning error, while selected/unselected or unknown collisions retain their physical guard. Unknown terminal and owned Extensible-without-Ids inputs refuse instead of becoming partial or empty demand. Known-unselected, legacy absence, Ids-only and empty roots remain positive, and strict None and Some(empty) retain their independent semantics.
+
+Work controls compare the actual key producer against the same-input logical baseline, including copied normalized strings discarded by duplicate insertion and HashSet growth retained before a later refusal. String/Vec capacities, usable set slots and cumulative identity-record visits are observed units, not exact allocator totals or Source funding. Preserve the shared parser failed-prefix controls and public six-value staging protocol. The original destructive T/S cases require real allocation/callback/Source prefixes and final atomic refusal, beside conditional111-to001/enabled111 public success, current Source/Bytes append and live/save/reopen graphs. Native, installed Python and final schema/application evidence retain their actual source epochs.
+
 Source-sensitive comparison regressions use independent literal destinations
 that include the generated lexical carriers required by the actual publisher.
 Supported-value equality and complete retained-source agreement are separate
