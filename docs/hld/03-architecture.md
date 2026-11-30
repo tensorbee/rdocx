@@ -2981,7 +2981,17 @@ and all physical transported atoms, including supported partial descendants.
 Selected modern comment metadata refuses before the outer public commit.
 General, Python and rich callers retain their separate admission policies. Selected header/footer explicit style and list
 dependencies use the shared importer while implicit styling retains its existing
-consumer policy. Modern comment scope remains F-X381.
+consumer policy.
+
+General, Python and rich selected modern comment transport consumes the actual
+ordinary importer comment and paragraph maps. Modern relationships resolve
+from the physical source main owner, separately from the comments-definition
+part. Only selected owned rows are copied. Case-equivalent terminal, parent
+and durable keys must have unambiguous physical ownership across selected and
+unselected definitions. Repeated scoped copies consume the current related
+Source frame, with original lineage retained separately. Equal bytes do not
+create Source authority. Native selected-modern refusal remains its distinct
+caller policy.
 
 Import closes only dependencies reachable from selected XML and its required
 note and comment companions. Style and numbering references reach a fixpoint

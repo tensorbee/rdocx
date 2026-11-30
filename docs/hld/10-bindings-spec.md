@@ -5586,6 +5586,13 @@ A forced missing source is not evidence for a public None ingress. Native
 companion closure with their existing infallible signatures and staged panic
 boundaries. Selected modern comment metadata is unsupported in these Native
 caller modes, while General, Python and rich admission remains separate.
+General import, Python insert_document and rich merge preserve selected modern
+comment rows using the same actual comment, paragraph and durable maps. They
+resolve implicit modern parts through the physical main owner, including
+relocated targets. Legacy absence remains absence. Incomplete or ambiguous
+selected linkage and unmergeable retained envelopes refuse before public
+publication, after mandatory earlier errors. Rich external-edge policy remains
+unchanged. Native selected-modern refusal does not extend to these callers.
 No Python export or public Source API is added. The actual production Bytes continuation uses
 the same evaluation and current comments owner after ordinary preparation,
 with a complete writer/read handoff only when that owner changes. A fresh

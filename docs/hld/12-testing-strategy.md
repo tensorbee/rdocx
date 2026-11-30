@@ -5330,6 +5330,17 @@ require RdocxError and byte equality with usable existing handles.
 
 ### Whole-story comment ownership and glossary transfer
 
+Selected modern fragment controls distinguish actual admitted omission from
+setup and ordinary ownership failures. The finite28-label bank covers exact
+selected rows and allocator maps, relocated relationships, durable collisions,
+namespace shadows, selected/unselected identity aliases, retained opaque root
+and entry payload, old-error priority and late atomic refusal. Installed Python
+uses the same qualified General input. Repeated current-Source producer
+controls remain distinct from public template acceptance. Source-restored
+semantic mutants and clean independent review qualify local behavior only.
+Schema, Word, complete installed typing, Source/resource measurements and the
+final integrated sprint gates remain separate requirements.
+
 `whole_story_removal_and_replacement_preserve_comment_closure` demonstrates
 header replacement and glossary removal orphan failures against the exact
 claim Base. Separate compiled Base controls cover raw and image replacement,

@@ -1303,6 +1303,17 @@ Ambiguous linkage, a surviving endpoint or reference, or unrelated anchors
 inside a removed comment definition refuse atomically. Unknown root and entry
 payload remains unchanged outside the selected owned rows.
 
+Selected modern comment import transports qualified commentsIds and
+commentsExtensible entries through their actual main-owner relationships.
+Terminal paragraph and parent edits use the ordinary importer allocation maps.
+Durable collisions use one deterministic occupied-ID map across successive
+copies. Unknown selected entry payload and unrelated destination rows remain
+intact. A fresh container retains its source envelope. Appending to an existing
+container requires equivalent retained root metadata, relationship authority
+and effective decoded namespace context at retained elements. Unproved opaque
+context or relationship equivalence refuses atomically. No selected modern
+demand means no new destination modern validation or publication.
+
 Comparison treats an otherwise unchanged document with a newly authored
 crossing reply as one comment-package revision. Existing parent text and anchors
 receive no text revisions for that graph addition. The same checked reply

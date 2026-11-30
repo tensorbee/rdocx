@@ -8874,3 +8874,46 @@ Product applied pass1 D5 cites comments.rs1376. Selected legacy comments with mo
 ## Q-S961-INT-1625, F-X407 reconcile the shared selected reader contract
 
 Independent F-X407 contract pass1 D1 cites its plan81. The proposed selected graph/definition migration must include the actual pending F-X381 Some consumer and distinguish selected-modern from affected-retained proof semantics. Specify one coherent shared private reader contract, all old None callers, both real Some consumers, selected-key ambiguity rules and actual integration readiness. Do not assume a pending provider is available, infer a formal dependency or create a cycle merely from shared files. Preserve separate caller ownership, errors, work and qualification. The draft remains unapproved until this exact contract receives independent reassessment.
+
+
+## Q-S961-INT-1626, F-X387 preserve diagnostic source order
+
+Independent Q1618 applied pass1 D1 cites comparison.rs28871. The new retained-run residual warning is appended after existing run and control diagnostic vectors have already been flushed at28839 to28840. Stage or merge it in the canonical paragraph, direct-run source order and child-control order while preserving the existing fallible policy call order. Cover an opaque-only earlier run, a later old run warning and a child-control warning with exact locations and order. Do not replay Source work or simply move all new warnings ahead of children while reversing direct runs. Preserve the existing messages, unchanged opaque regression and all prior semantic/source contracts.
+
+
+## Q-S961-INT-1627, F-X387 forward completed Field diagnostics
+
+Normal Q1626 tracing finds tracked_field_result creates a local diagnostic vector for compare_paragraph but returns only XML at comparison.rs35941. compare_field_xml34392 and its actual production caller34185 have no diagnostic sink. Preserve and forward actual successfully produced inner diagnostics through these existing private callers, with parent/field/result locations and canonical order. No new parse, Source, callback replay or public API is needed. Do not leak diagnostics from a failed or discarded path, alter old metadata/identifier rollback or inject an unconditional warning. Add a genuine public nested-Field propagation and mixed-owner order discriminator. This is an actual source handoff omission under the existing F-X387 diagnostic contract.
+
+
+## Q-S961-INT-1628, F-X374 qualify the actual root test selector
+
+Affected39 first runtime builds all three actual executables and completes all three help calls, then the library catalogue contains18 expected tests rather than19. The source function at document.rs126687 is at document module root, so the correct selector is document::issue434_insert_document_keeps_effective_font. Preserve the stopped seven-child setup epoch and reuse its unchanged authenticated artifacts for a separately granted corrected three-catalogue, three-body successor. No test body ran in that first epoch and no semantic failure follows.
+
+
+## Q-S961-INT-1629, F-X381 preserve namespace context in opaque envelope equivalence
+
+Independent product applied pass2 retains prior D3 under Q1622 at field.rs10387. Discarding xmlns declarations while comparing opaque attribute strings can equate mc:PreserveElements="x:opaque" under different x namespace bindings. Existing-container append then retains different meaning. Prove actual effective context equivalence or refuse through the approved unmergeable-root boundary. Preserve namespace-only support and all prior relationship, Source, BOM and inactive-path fixes. Add same/different decoded binding and shadow partners without inventing a grammar for arbitrary producer attribute values. No runtime result is inferred from this source finding.
+
+
+## Q-S961-INT-1630, F-X374 reconcile superseded provider exclusion assertions
+
+Affected39 corrected library group visits19 tests with17 passes and2 failed aggregates. F378 LOCAL32 reaches stale assertions at document.rs65488 requiring an empty Native companion roster and65257 excluding selected header-only style/list definitions. Current approved F-X374 enables Native selected closure and completed F-X380 imports selected H/F styles/lists. Trace each entire helper, replace obsolete exclusions with source-derived actual owner/map/reference/definition assertions and retain unselected-owner, host/source/held-state preservation. This is test composition reconciliation against approved contracts, not permission to learn expected IDs from output or change production.
+
+
+## Q-S961-INT-1631, F-X374 supply the required F380 numeric evidence setup
+
+The same library group completes all F380 core24 rows, then14 numeric rows stop at document.rs71297 because F380_OLDP_NUMBERING_DIR is absent. No later numeric operation or predicate is qualified by that setup failure. A separate actual run must supply a fresh explicitly owned evidence directory with this single declared runtime override, retain generated file identities and forbid unapproved archive overrides. No F380 product error or14 semantic failures follow from the missing environment input.
+
+
+## Q-S961-INT-1632, F-X387 identify the mixed-field correlation caller
+
+The actual mixed diagnostic-order body stops at comparison.rs41092 with retained Field source count7 versus supplied paragraph XML count6 before diagnostic-order assertions. Runtime capsule F-X387-Q1626-runtime1-20261130 preserves the failed body and exact source. Bounded source diagnosis identifies the non-detached fallback but not the executing shared caller. Adopt a minimal test-only numeric caller/stage witness before choosing a repair. Preserve supported input, old correlation bounds, acceptance guards and Source work. Do not infer coalescing or another story as cause.
+
+## Q-S961-INT-1633, F-X387 diagnose four-cell acceptance mismatch
+
+The separately granted same-artifact capture F-X387-Q1632-remaining-runtime1-20261130 stops at comparison.rs41163 because acceptance does not reproduce edited body story item[0]. The cell ordinal is not observed and its diagnostic assertions are unvisited. Preserve that failure independently from Q1632 and trace the actual acceptance publication and normalization owners. No acceptance weakening, inferred cell identity or pass credit for the original opaque and two unvisited work bodies is permitted.
+
+## Q-S961-INT-1634, F-X381 and F-X407 reconcile public template success and refusal domains
+
+Adopt atomic refusal for the original destructive repeat inputs when they would orphan a retained ordinary comment root. Preserve those original inputs and Header reply parent ownership, without garbage collection, reanchoring or padding. Do not promise an unproved public repeated-copy success. Verify a separate source-authored affected-success input that removes paired range markers while retaining a genuine reference outside the conditional, then reconcile both sole plans and obtain an independent changed-contract review. F381 private repeated append proves importer lifecycle only and cannot supply public render parity. Approval remains pending actual contract closure.

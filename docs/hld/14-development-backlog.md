@@ -10395,16 +10395,31 @@ Actual independent F362 canonical controller pass1 finds1defect/0smells/0nitpick
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical comment ownership, 04-opc-and-packaging.md selective owned modern metadata and opaque payload, 10-bindings-spec.md fragment companion closure and modern comment ownership, 12-testing-strategy.md source-bound native and binding qualification.
 
-Q-S961-INT-120 registers current source-supported silent omission of selected modern comment metadata through existing General/Python/internal rich fragment transport. Document::from_opened_package at document.rs30328-30360 models comments and commentsExtended while retaining modern parts in the package. Fragment::from_range at field.rs1624-1712 retains that package and selected body. Selection at5984-6000 and full-shape guard15964-15997 supply no modern preflight. comments.rs1186-1204 supplies selected comments XML only. field.rs6105-6162 scans explicit relationships within it, not the implicit main-owner commentsIds/commentsExtensible relationships. Part closure8785 follows seeded edges only. comments.rs1207-1299 allocates fresh comment and paragraph IDs and copies comments/Extended, with no modern entry transport or refusal. ensure_comment_models2346 and relationships2371 provide those two parts only. Later field.rs6858-6909 cannot restore the missing modern graph.
+General, Python and internal rich fragment import must preserve complete
+selected modern comment ownership. Consume the actual completed F378 roster
+and allocator-produced comment and paragraph maps, resolving modern implicit
+relationships from the physical main owner. Preserve source row order,
+selected opaque payload and unrelated owners. Use deterministic durable maps,
+prove selected/unselected identity uniqueness and retained envelope context,
+and refuse unsupported demanded linkage atomically without changing earlier
+mandatory errors. Native selected-modern refusal remains its separate policy.
 
-An entirely internal full111 body root with a real comment paragraph ID, a main-owner relationship-resolved commentsIds entry mapping that paragraph to a valid eight-hex durable ID and a matching commentsExtensible entry is the bounded witness. Existing regression_test.rs63481-63563 constructs relocated /annotations/ids.xml and extensible.xml and calls open/validate ownership, but this intake did not execute it or the import. HLD10:1840-1849 and5203 promise General/Python companion closure. The current ownership reader at comments.rs4242-4333 recognizes modern paragraph/durable ownership, and HLD04:1190-1197 requires selective owned modern rows and preserved unknown payload. F292 movement, F318 identity and F319 region references do not repair cross-document selected modern transport. F374's proposed Native refusal is not an approved General policy.
+F378 is the sole formal provider. Its integrated LOCAL checkpoint is required
+before implementation. Repeated scoped copies use the actual current related
+Source rather than original-only fallback. Current General, rich and installed
+Python evidence must distinguish semantic omission from setup or ordinary
+template ownership failures. F407 owns the separate final template retained
+ownership boundary and its coupled success/refusal amendment. No formal cycle
+or completed pending provider follows from shared source overlap.
 
-Adopt complete selected modern metadata ownership through existing importer and modern-part mechanisms. Pin exact comment, paragraph, parent and durable-ID maps and actual source/destination relationship authority, including relocated parts and deterministic collisions. Preserve selected modeled and unknown payload, source order where contracted and unrelated destination entries and physical owners. Resolve concrete supported versus unsupported modern source facts before approval, with conservative atomic refusal for an unproved supported rewrite rather than silent metadata loss. Do not introduce an arbitrary schema framework, globally refuse all modern metadata, broaden rich external policy or change completed movement/cardinality contracts. Coordinate F378/F380 owner selection through actual approved interfaces, without inventing a formal dependency from shared-file overlap.
-
-Design current Base public admission and exact first-cause discrimination before qualifying RED. Cover General, actual installed Python insertion, internal rich and actual region/template consumers, zero/one/many selected threads, colliding and noncolliding durable/paragraph IDs, relocated and equivalent/conflicting destination parts, same literal rIds in distinct owners, save/reopen and held/source/unrelated state. Include opaque selected attributes/children, namespace aliases, malformed or ambiguous ownership and late-publication refusal controls with exact current error priority. Use existing test carriers, source-restored meaningful mutants, independent clean design and microscope, scoped HLD gates and explicit final riders. All Source/resource/performance, schema/Word, installed typing/bindings, immutable49hash, CI/SemVer/F286 and final integrated gates remain due. Registration supplies no Source, approval, runtime acceptance, baseline repin, push or tag.
-
-
-Design selects the actual F378 selected-comment roster and single allocator-produced comment/paragraph remap result as a concrete provider. F381 depends on F378 completed LOCAL/integrated ancestor, with no F380 edge. Preserve the exact original ordinary paragraph-map spelling/content/lookup and allocation prefix. Modern case-qualified views and ambiguity policy belong to F381, and implicit modern relationships resolve from the real main owner separately from the comments-definition part. No map regeneration or guessed source authority.
+Require the finite28-label bank, exact maps and selected/unselected graph
+assertions, meaningful compiled restored mutants, actual installed same-input
+Python, scoped verification and clean independent microscope. Root envelope
+controls include relationships, BOM/container positions and effective decoded
+namespace bindings. All schema/Word, full binding/typing, Source/resource and
+performance, immutable49hash, CI/SemVer/F286 and final integrated acceptance
+remain required. Intent and source review supply no runtime or completion
+claim. No baseline re-record, push or tag follows from this scope.
 
 
 ## Imported property-source contract amendment, Q-S961-INT-121
