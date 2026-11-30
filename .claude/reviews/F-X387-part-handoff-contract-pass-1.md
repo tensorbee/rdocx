@@ -1,0 +1,55 @@
+# F-X387 part handoff contract pass 1
+
+**Reviewed:** Complete336-line revision2 physical-part handoff proposal and its actual lower/upper provider, caller, coordinate, ownership, error and work contracts. **Verdict: 0 defects, 0 smells, 0 nitpicks.** This is contract closure for Root's canonical adoption and subsequent implementation freeze, not implementation or runtime approval.
+
+## Independence and bound state
+
+I authored none of this proposal or F387's implementation, probe or capture. Read the repository review workflow, governing Root488 G/P and private-source requirements, material decision Q1598, prior source analysis and the actual Source2 diagnostic assessed in my probe-execution pass2. Only this review file is written. No source, proposal, progress, plan, helper, extra scratch or temporary file is changed. No compiler, helper import or product execution occurred.
+
+Authenticated `.claude/scratch/F-X387-Q1577-part-handoff-proposal2-20261130/HANDOVER.md`,50726 bytes and SHA805fc611ed20f6fa3eff4fc7d7681f886444b7e1479f2842e84ce4dbeb7866a9. Root plan488, worker work/f-x387-codex HEADbef4, comparison8ca367be, lower text8ca74f89 and progressc73aab32 remain exact. Both shared tables retain F387 in-progress. Citations below identify proposal or current unchanged worker source explicitly.
+
+Actual probe9cc9a7ab establishes missing part_span at the original-role typed conversion after parser-owner presence, with later checks unvisited. It does not establish a producer culprit, a passing feature or permission to substitute a new authority. The proposal retains that bounded observation and the unchanged opaque/QName public success/diagnostic/save/reopen/accept oracle.
+
+## Callable providers and complete caller composition
+
+The proposed paired part_inputs operand has complete types and return shapes for compare_body, compare_story_inner and compare_story_inner_impl at proposal lines17 through63. Additional compare_story_part/compare_owned_story signatures at258 onward preserve their existing semantic byte operands while supplying actual shared-part ownership. No proposed callable is mislabeled as currently implemented.
+
+Independently confirmed the production census: two compare_body calls, five compare_story_inner calls, its forwarding impl call, two masked impl recursions and paired-host impl38136. The five direct compare_body tests are also identified. Main/body, ignored textbox, related root, owned comment/note, common normal footnote, nested textbox and paired host providers are explicit and independently role-bound. Actual main/related lookups and selected body/owner ranges exist in the current source at comparison.rs1405/1499/1526,2715/2728/2843 and7831. Current get_part_shared supplies the actual stored Arc through the same successful resolved provider, rather than a content or location-label lookup. Missing old comment input behavior remains unchanged before a required witness is demanded.
+
+The mask's optional output records actual selected spans and executed marker lengths. Its eight-call census is accurate, including the guard and unchanged None consumers. Existing compatibility scans remain separately present, with their original error/work order. This avoids claiming a later scan or a different guard invocation as the original producer. Source-child's proposed fourth result carries ordered raw-copy metadata independently of the existing FieldView/OwnerCoordinates outputs. All five existing direct consumers are migrated without losing those outputs, while the two paired branches supply their actual part_source operand. The selected textbox body must have complete output coverage by genuinely contiguous physical pieces before recursive affine coordinates are constructed. Repeated/backward shells and generated namespace gaps cannot become body authority.
+
+## Materialized shared-Field gap closure
+
+Proposal lines145 through198 explicitly select one additive doc-hidden CT_P companion and one concrete output record. That companion does not exist today. Q1598 authorizes implementing it, while the proposal preserves the existing getter and moves its substantive producer into one shared private method. The bytes-only None path allocates no new recorder, receipt or observation vectors and gains no second parse/materialization walk or new refusal.
+
+The actual lower source already has the necessary selected group, parsed Field, validated range sequence and materializer at text.rs28571,21538 and21565. The existing producer_source_frame operation12735 and its actual shared-span detachment use28923 supply a concrete raw-group frame provider. The proposal does not assume that today's bytes-only return already contains that missing receipt. Its private recorder-operand change preserves the old early None/constructor/frame checks and enumerates all eight shipping and seven test migrations.
+
+The new copy output is captured at each old extend_from_slice, after original range and total-byte validation, and published only with the old successful bytes. Frame completion denotes the raw group's actual source frame. Each fragment separately carries its own actual output partition. No redundant synthesized concatenation frame, copied payload replay or second comparison_source_observed is selected. Missing constructor/group proof remains incomplete metadata, preserving the old bytes and error boundary.
+
+The upper use is only the actual bytes-producing getter at SourceSnapshots::paragraph18183. Its returned relative field_run identifies the same selected Field whose occurrence and current parser arena were captured in that operation. Group descriptors compose through that same-call constructor route and physical witness, not XML equality, an input index alone or an address as authority. The larger actual parser arena is kept distinct from the selected Field window. Ordered recipes retain repeated and noncontiguous source pieces, which SourceCoordinates alone cannot represent. This closes the previously missing materialization handback rather than relabeling it final debt.
+
+## Whole-owner and selected-range separation
+
+Proposal lines200 through251 define one immutable private FieldPartProjection with actual projected-view origin/length, complete successful replacement transcript, physical owner envelope, part length and digest. The occurrence retains the actual shared part Arc. Parser owner remains its original executing-parser range. A complete physical owner overlapping an authenticated mask is thus distinct from a selected contiguous raw fragment.
+
+Whole-envelope construction requires raw boundary anchors, fully owned replacement intervals in both axes, checked extent/gap agreement and the actual producer association. selected_range rejects generated/replaced overlap, unproved gaps, backward/repeated discontinuity and bounds failures. Publication first performs its old parser-owner checks and converts to that projected view. The guard converter uses its own occurrence-relative view coordinates. Neither retains an old affine bypass for missing or transformed metadata. Both are substantive users of the same projection.
+
+The full source consumer at current comparison.rs9932 keeps whole physical extent and digest agreement, comparing actual transported physical bytes with the correctly associated physical-part window. It additionally requires the complete actual physical-to-view transcript and exact raw gaps/generated intervals. Existing full G/P residual and scalar policy remain independent requirements. A piecewise map cannot excuse changed opaque attributes, QName meaning, unknown children or a non-ignored host. This closes the full-owner/mask gap without replacing raw authority with semantic equality.
+
+Nested results, tables/cells/controls, same-role transient seeding, clone/rebind and rollback are explicitly carried through existing substantive source/namespace handbacks. Projected bases never become physical starts plus parser offsets. Original/edited state is independently seeded and cleared, while captured earlier-role occurrences keep their immutable facts. Existing association checks remain prior to map consistency. No map equality, different frame or prior comparison supplies provenance.
+
+## Errors, costs, API impact and decisive qualification
+
+New checked metadata failures remain unproved until the existing strict correlation boundary and cannot preempt an old mandatory source/UTF8/namespace/held/resource Result. Mask/source-child/materializer handbacks publish only after their old success. Both input captures, frame push/pop, policy rollback and paired-host temporary leaf/ID/story restoration retain their existing order. No observation flag decides whether proof exists.
+
+The cost table at282 onward names real whole-part hash visits once per selected provider role, map construction/restriction/composition, actual copy partitions, recorder/constructor work, Arc copies, full-window consistency reads and retained Vec capacities, including failed attempts. Old getter work remains unchanged in asymptotic form with zero new receipt allocation. Unknown allocator overhead is not a fabricated BTreeMap capacity or heap bound. No new Source credit, read permission, quota or larger allowance is selected.
+
+Q1598's explicit additive Rust metadata API replaces the older no-public-addition sentence upon canonical adoption. The existing getter/signature and Native/Python/CLI semantics remain unchanged. The proposal identifies the existing lower text.rs scope and owned HLD03/04/10/12/14 updates, plus actual SemVer/API/package disclosure. No new file, module, trait, generic framework or persistent model capability is required.
+
+Directed fixtures discriminate shared Begin/End/mixed groups and repeated range recipes, old getter parity/None work, physical Field before/after/enclosing unequal masks, both G/P converters, raw and typed paired hosts with namespace growth, nested Fields/control/table owners, stale/wrong role/part/constructor proof, clone/rollback, second comparisons and exact old errors. They retain all original27/14/2134/A1-A12/44/Q195 obligations, the opaque success oracle and eleven unvisited bodies. These remain prospective controls, not current passing evidence.
+
+## Findings and disposition
+
+Defects:0. Smells:0. Nitpicks:0. Signature/caller closure, concrete provider availability, raw/generated coordinate separation, complete physical source agreement, role/lifetime/rollback, old-error dominance, work units, structural constraints and public compatibility disclosure found no further gap.
+
+Ready for Root to adopt this complete bounded successor into the sole canonical plan and grant a worker source freeze under the normal writer limits. Exact changed signatures/initializers/callers and actual directed source must still be independently assessed before compiler qualification. No Rust implementation, new API, support GREEN, LOCAL, integration or final acceptance exists by this review. Original source/resource/union/sensitivity/HLD/native/scoped/final riders remain due. Review END. Return to orchestration.

@@ -4069,3 +4069,343 @@ Root adopts a bounded refinement of the existing passive diagnostic to resolve p
 Reuse the existing enabled cfg(test) F387GuardWork owner and sequence. The original operand executes once, in its original order. Existing Option propagation, source conversion, loop order, policy coverage, rollback, error and success expectation stay unchanged. An empty fragment list is observed as such, never replaced with a fabricated range. A failed discontinuity is identified without relaxing contiguous ownership. Source domains, resource allowances and publication authority remain unchanged. No extra parser, copied payload, second TLS owner, product callback or public signature is introduced.
 
 The actual source refinement and fixed numeric schema/reason map require a coherent frozen checkpoint and independent affected source assessment. No product repair is authorized by this appendix. A separately granted manual execution retains the same five-child scope, fresh exact library artifact, actual source/config/tool/environment guards, sole catalogue and unchanged opaque/QName body. Stop at the first abnormal prerequisite, preserve incomplete observations and keep every other body unvisited. A repeated101 supplies diagnosis only. Preserve original probe Source1 and epoch1, their actual review and all earlier semantic failures. After the actual predicate is known, reconcile its source-owned representation against the existing full G/P contract and independently assess the affected correction. All original local and final gates remain due.
+
+
+## Q1598 adopted complete physical-part and transformed-fragment handoff
+
+Root adopts the complete normative revision2 below after different F-X387-part-handoff-contract-pass-1 reports zero defects, smells and nitpicks, SHA3ef714dd2e0a2afbfcd38f62bd789273a2f4de189490d428fb396ab31089e308. This is the current selected correction under Q1577. It supersedes earlier probe-only and no-public-addition restrictions only for the explicitly named additive hidden Rust parser-metadata companion and operation-private piecewise handoff. The existing bytes-only getter, full G/P acceptance, Source permissions, quotas, old error policy and final obligations remain binding. No implementation or passing runtime is inferred. The embedded proposal retains its source epoch and authoring limitations as historical provenance, while its exact interfaces, caller/owner map, costs and controls are now approved requirements. Normal source ownership, independent applied-source assessment and later actual qualification still govern code authoring.
+
+Normal source-only proposal END. No source, candidate, patch, progress, plan, API, target or runtime change occurred. This is one bounded direction under the existing G/P contract, not a second authoritative plan. Different contract assessment and Root adoption must precede implementation. Root selects the additive parser-metadata companion and complete operation-private piecewise mapping described below under prospective Q1598. This revision closes the named materialized-fragment and full-owner-overlap representation gaps at design level. It is not implemented or independently approved. All unchanged provider/caller/error obligations from proposal1 remain binding.
+
+## Bound source and actual frontier
+
+The lower text.rs cited here is8ca74f892fc4f799bb682ec34220a8859226f886547b040ea026638203d01378. The authoritative Root plan is48856bb1ecf2bd6283470bf9d45eec29f0df8e3aae230a40cc7694be3cad9684. Worker branch is work/f-x387-codex, HEADbef4ff6611bfc0061a78ea66673a30f44b55496e. Its comparison.rs is8ca367be4ec42a8efafe43847befd17758fce46983ce685d1ba793d13347c89c, progressc73aab3213b92cf9d9374c0064d82ca3f8fb504c299227ac4cd1a36894fef2e9. All citations in this proposal are to that worker source unless a lower path is explicit. Dirty lower files, upper revision and historical worker plan679d are retained untouched. CURRENT and BACKLOG retain F387 in-progress.
+
+Read the prior missing-span direction, current progress, current contract and actual probe review `.claude/reviews/F-X387-Q1577-probe-execution-pass-2.md`. Actual execution manifest9cc9a7abc35e31f1bf869aef2ff2585d1dcde30b33ed8490613fdc9426c7b870 has five children0/0/0/0/101. The qualified diagnostic observes original role0, typed piece465..477, parser owner284..526 and missing part_span. The failed operation is precisely FieldPublicationOrigin::part_range's self.part_span.as_ref at comparison.rs10673. Later bounds, checked rebase and discontinuity checks remain unvisited. Diagnostic101 is not new semantic RED, support GREEN or a repair result. Preserve the unchanged opaque/QName public success oracle and later diagnostic/save/reopen/accept assertions.
+
+## Selected minimum ordinary handoff
+
+Keep parser and physical coordinates separate. SourceCoordinates at comparison.rs31 already represents a selected-view base plus physical/projected replacement intervals. OriginalBodySource at46 contains only inner XML, owner spans and namespace bindings. Do not overload its parser ranges or source strings with physical authority. Add one explicit private paired operand to the three comparison entry functions. Proposed signatures are snippets, not existing callable APIs:
+
+```rust
+// The Arc is the actual shared OPC part, not a copy or content-keyed identity.
+// Hash once at its real provider. Coordinates are borrowed for this call.
+fn compare_body(
+    documents: [(&CT_Document, Option<Range<usize>>); 2],
+    location: &str,
+    original_source: Option<OriginalBodySource<'_>>,
+    edited_source: OriginalBodySource<'_>,
+    held: [&HeldRevisions; 2],
+    graph_documents: Option<[&Document; 2]>,
+    part_inputs: [Option<(&Arc<Vec<u8>>, [u8; 32], &SourceCoordinates)>; 2],
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+) -> Result<String>;
+```
+
+The exact private transitive signatures are proposed as follows:
+
+```rust
+fn compare_story_inner(
+    original: &str,
+    edited: &str,
+    location: &str,
+    word_prefix: &str,
+    original_bindings: &[(String, String)],
+    edited_bindings: &[(String, String)],
+    part_inputs: [Option<(&Arc<Vec<u8>>, [u8; 32], &SourceCoordinates)>; 2],
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+) -> Result<String>;
+
+fn compare_story_inner_impl(
+    original: &str,
+    edited: &str,
+    location: &str,
+    word_prefix: &str,
+    original_bindings: &[(String, String)],
+    edited_bindings: &[(String, String)],
+    part_inputs: [Option<(&Arc<Vec<u8>>, [u8; 32], &SourceCoordinates)>; 2],
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+    scan_text_boxes: bool,
+) -> Result<String>;
+```
+
+Their other operands and meanings stay unchanged. This is not a public method, new type, trait, generic parameter, Source read or registry. Borrow the map only for the synchronous call. Whole parts remain owned by the actual prepared Documents, FootnotePart records or related-story arguments. No complete part copy is allocated for a frame. The operation-private actual part Arc may be retained while that frame or its captured occurrences remain live. Providers carry the actual shared part Arc, once-computed digest and coordinates through recursive calls, so nested owners do not rehash their entire containing part. SourceSnapshots adds an operation-private physical_part: Option<Arc<Vec<u8>>> and seeds/clears it with the four existing transient fields. Part length is actual Arc length. Capture clones only this real Arc when a later physical full-source consumer needs it, never the whole package bytes.
+
+At compare_body19203, immediately before each actual frame.body call, set that role's part_hash, part_len, part_base and part_projection from only its own operand. Explicitly clear all four transient fields and physical_part when absent and between roles. Never retain original projection as edited projection or the reverse. Keep original source capture Result first and edited source capture Result second. Do not clear captured per-owner maps/occurrences belonging to the earlier role. They already hold role/story/path/slot and finalized physical facts. A missing witness stays absent and cannot become optional success in a required conversion. Any metadata arithmetic failure leaves the witness unproved until the existing strict correlation boundary, without preempting an older mandatory source capture error.
+
+The actual execution need is SourceSnapshots::body17737 to insert owner part_origins before capture_field_occurrence16906 computes the physical Field interval. That interval then travels through field_metadata_origin16823 and FieldPublicationOrigin34296. Do not retrofit a whole-part interval into the final publication constructor. Do not borrow normalized guard frames15147 as authority for the earlier comparison frame. Hash equality, pointer identity, location text and field ordinal do not supply the missing selection.
+
+## Exact production caller and provider census
+
+| Actual boundary | Proposed physical operand and source of its coordinate witness |
+|---|---|
+| Main compare_body1526 | The actual prepared original_xml and edited_xml at1405, after existing input preparation and relationship remapping. Reuse the ranges returned by the main_body_source calls at1499/1500. Those same qualified ranges are how extract_body_inner at38783 selects its borrowed view. Use their starts and empty projections, independently per role. No pointer subtraction or string search. Preserve the existing source-reading call order and errors. |
+| Main ignore-TextBox compare_story_inner1484 | The same whole parts and actual main-body ranges, independently per role. The selected body is initially an untransformed view. Its later mask operation must provide the producer receipt described below. |
+| compare_story_part2744 | Actual whole original/edited UTF8 part strings from2715. Each role's root_inner_range at2728 selects its view. Digest each whole input once before dispatching owners and pass the scalar facts onward. Do not use the story label as a part lookup. |
+| compare_owned_story2843 | The same whole part facts from compare_story_part. Checked base is actual owner span.start plus that owner's element_inner_range.start. Original and edited owner spans and opening lengths are independent. Owner order/index correlates existing models, not byte positions by itself. Existing shell checks still precede the recursive call. |
+| Footnote reconciliation7831 | Existing FootnotePart l/r, actual l.xml/r.xml and left_owner.inner/right_owner.inner. These are qualified whole-part and owner-inner ranges already obtained by the owning reader. Hash those actual returned whole-part bytes once per role, reuse across common normal owners. No extra package read or new footnote ID inference. |
+| compare_story_inner2892 to impl | Forward the paired borrowed witness unchanged, alongside the actual source/bindings. This forwarding is an added operand of an existing substantive helper, not a new forwarding wrapper. |
+| Nested textbox compare_story_inner2973 | Compose each actual selected text_box_span.start with that role's actual txbxContent inner.start. Parent-to-child selection is a real source slice, not a parser offset. Keep each role's scope and qualified host path. Checked restriction of the current projection must prove the selected child is raw before handing it on. |
+| Masked recursive impl2940 and2996 | Supply the exact receipt of each role's actual mask_text_box_subtrees call, rebased into the parent's projected coordinate axis and physical part axis. Never pass the original unmasked base with an empty map to the masked String. |
+| Impl compare_body3034 | Forward its current exact paired selected-view witness. The parser ranges from story_document_with_input stay separate and continue to describe only that executing wrapper/read. |
+| Paired textbox impl38136 | This is another real production impl caller, not a test. It needs the RunSource and namespace-extraction handoff below. Both default preflight SourceSnapshots at38066/38067 must receive the same current part witness before their body calls, in the same old left/read then right/read order. |
+
+There are two production compare_body calls,1526 and3034. There are five compare_story_inner call sites,1484/2744/2843/2973/7831, one forwarding impl call2892, two masked impl recursion sites2940/2996 and the independent paired-host impl call38136. No production caller is exempted because it is nested. The five direct compare_body test calls43475/43884/44404/57521/57985 also need an explicit new operand. Tests that intentionally have no package/parser witness keep None and retain strict negative scope. Genuine package tests must supply their existing actual whole XML/ranges rather than manufacture a default span. This proposal does not alter those tests or invent positive proof for their existing None parser operands.
+
+## Mask producer receipt and its exact limitation
+
+mask_text_box_subtrees3153 already selects actual host spans through text_box_spans and text_box_host_spans, writes each real marker at the selected span and performs the old replacements in reverse order. Its current returned String and preserved-host Vec discard the replacement geometry. The existing guard_mask_coordinates15372 reconstructs ranges with extra source/output scans. Do not invoke that extra scanner solely to recover comparison provenance, and do not borrow a different guard invocation's map.
+
+Propose one optional private output operand on the existing substantive mask producer:
+
+```rust
+fn mask_text_box_subtrees(
+    xml: &str,
+    word_prefix: &str,
+    marker_local: &str,
+    coordinates: Option<&mut Vec<(Range<usize>, Range<usize>)>>,
+) -> Result<(String, Vec<String>)>;
+```
+
+The old output pair and old Result remain unchanged. Only after all old work succeeds, publish an ordered receipt from the already selected input spans and lengths of the actual marker strings used by those replacements. Maintain checked cumulative displacement in forward span order for the output coordinates. Physical ranges refer to the actual parent input. Projected ranges refer to the actual returned masked view. Rebase both axes through the incoming witness, not through marker text or private index values. Marker content is Generated and is never original Source. Existing unrelated callers pass None. Both actual original and edited mask calls are real consumers of this geometry, with independent receipts. There is no new parse or full XML copy for the receipt.
+
+The selected-fragment exclusion at16919 remains strict, but a physical whole-Field identity no longer requires its entire executing view to be affine. The complete piecewise representation and both converters below replace that assumption together. A Field containing an authenticated mask has a physical whole-owner envelope and a different executing parser window. A selected fragment crossing a generated or replaced interval still cannot become original contiguous source. This is a bounded representation extension, not a fallback, optional join or new accepted parser grammar.
+
+## Paired-host current projection is a separate necessary carrier
+
+project_paired_textboxes37890 obtains Raw hosts at37910 and Typed hosts at37970 from RunSource.scoped slot ranges, closes each through source_child, discovers admitted txbxContent intervals and copies inner strings38060. Neither RunSource16188 nor those copied strings retains physical-part coordinates. The default preflight snapshots and recursive call cannot be repaired by supplying graph_documents or by setting a parser owner to a part interval.
+
+Select an operation-private field on the existing RunSource:
+
+```rust
+part_source: Option<(Arc<Vec<u8>>, [u8; 32], Vec<(Range<usize>, Range<usize>)>)>
+```
+
+It retains the actual part Arc, a digest and ordered raw-piece metadata for that exact scoped RunSource. Arc retention does not copy XML or mint Source authority. It retains no builder, global lookup or model-persistent fact. The existing Documents already keep these actual parts alive throughout comparison. Its two actual consumers are the Raw host and Typed drawing-host branches of project_paired_textboxes. The two preflight captures and the recursive publisher consume the derived textbox-inner witness from the same branch. No role or origin is inferred from a copied CT_R.
+
+Populate it in SourceSnapshots::capture_run_source16692 only after its existing RunSource::capture succeeds, using the current role's actual owner part origin and the actual selected run span. RunSource::capture already records the real namespace insertion position16286, raw/scoped strings and their actual lengths. Describe that producer as raw prefix, namespace-only generated insertion and raw suffix, not a uniform growth shift through the inserted bytes. Record actual mapping arithmetic, metadata visits and retained capacity. Existing derived clones copy this private fact only through the actual source-preserving clone path and count those copies. A rewritten source that cannot preserve its map invalidates it monotonically.
+
+The paired branches' source_child calls must request the already substantive source_child_observed4311 namespace producer to return physical coordinate metadata alongside its current FieldView/OwnerCoordinates outputs. The exact proposed private signature is:
+
+```rust
+fn source_child_observed(
+    parent: &str,
+    span: Range<usize>,
+    observation: Option<SourceChildObservationRequest<'_>>,
+    part_source: Option<(&Arc<Vec<u8>>, [u8; 32], &[(Range<usize>, Range<usize>)])>,
+) -> Result<(
+    String,
+    Option<usize>,
+    Option<NativeParserCoordinates>,
+    Option<Vec<(Range<usize>, Range<usize>)>>,
+)>;
+```
+
+The actual part Arc and digest remain carried with the caller's proven source. Each new pair is an actual physical part interval and its equal-length output interval in the returned closed child view. This is a raw-piece recipe in actual output order, not a SourceCoordinates replacement map. Repeated/backward physical copies remain distinct. Generated or namespace-only output gaps have no raw pair. Existing direct callers are source_child4308, the two field_source_metadata calls11914/11927, SourceSnapshots::child_source16640 and the directed test39880. They pass None for this independent new operand, preserve their existing active FieldView/OwnerCoordinates request and destructure or discard only the new fourth result. The two real paired-host calls37943/37976 instead invoke this substantive producer with their actual source.part_source and retain its fourth result. Existing source_child compatibility callers retain their current String facade and old semantics. No other direct source_child_observed caller exists in the inspected source.
+
+The mask signature has eight call sites excluding its definition. Comparison sites2938/2939/2994/2995 consume the real new receipt. normalized_package10356 and guard_story_owners15419 also request their own actual receipt for current guard captures. normalized_story_part15523 and test48216 pass None. Existing guard_mask_coordinates reads stay untouched in this bounded proposal, so this does not silently change a guard's reader/error/work order. The new maps come from the actual producer, not those retained compatibility scans. Proposed private output is the additional optional ordered raw-piece result shown above, supplied only with the actual RunSource part_source operand. It is not an affine SourceCoordinates map for a repeated materialization. Namespace insertion must be represented at its actual executing-event insertion point, with the same raw-prefix/generated-namespace/raw-suffix equation already used by the sparse Field projection. Return only after old successful source_child output. Do not clone the returned String or reparse it to infer mapping. Existing FieldView and parser-coordinate meanings and all old errors stay unchanged. Full actual caller/initializer migration is required before compile, not an invented current fourth result.
+
+The admitted textbox intervals from policy_textbox_intervals37758 and actual left_inner/right_inner ranges then select raw descendants in that returned coordinate view. Restrict the raw-piece recipe to the exact selected body interval and require complete output coverage, forward contiguous physical intervals and no Generated gap. Only after that substantive check may the recursive body receive SourceCoordinates with the actual physical first byte as base and an empty replacement map. Thus a multi-piece materialized RunSource is not falsely represented by one affine base. A body that crosses noncontiguous or repeated-backward pieces stays unproved. Existing ordinary mask receipts still use SourceCoordinates in their own distinct physical/projected axes. No new authority comes from policy_textbox_intervals' path label, source length or already allocated copied content. Both preflight SourceSnapshots and the actual recursive comparison receive the independently derived same-role witness. Shared-host significant-fact checks38100 and actual recursive Result/leaf restoration/ID rollback38149 onward remain in their old order.
+
+## Selected additive lower parser-metadata companion
+
+Root explicitly selects one additive doc-hidden public parser-metadata API in the existing lower text.rs. This changes the Rust API surface and requires the F387 HLD and SemVer disclosure. It is not a public Source input, capability, permission or new product file. The existing public getter28571, its return type, bytes, errors, conditional grammar and asymptotic old work remain unchanged.
+
+The concrete proposed public output records are:
+
+```rust
+#[doc(hidden)]
+pub struct FieldRunSourceObservation {
+    pub field_run: usize,
+    pub source_len: usize,
+    pub source: FieldProducerReceipt,
+    pub fragments: Vec<Option<Vec<(Range<usize>, Range<usize>)>>>,
+}
+
+impl CT_P {
+    #[doc(hidden)]
+    pub fn field_source_run_fragments_observed_at(
+        &self,
+        run_idx: usize,
+    ) -> Result<Option<(usize, PhysicalRunSources, FieldRunSourceObservation)>>;
+
+    fn field_source_run_fragments_in(
+        &self,
+        run_idx: usize,
+        observation: Option<&mut FieldRunSourceObservation>,
+    ) -> Result<Option<(usize, PhysicalRunSources)>>;
+}
+```
+
+field_run is the relative index of the actual first Field selected by the existing find_map in28580, retained by enumerate at that same selection. It is not a guessed owner index. source_len is the actual selected raw group length. The old getter calls this one substantive shared producer with observation=None. The new companion owns initialization/finalization of its output and calls it once with Some. Both consume the same real field_span_at -> selected parsed Field -> field_span_parts -> Outside/Field validation -> materialization path. No generic flag framework, second getter, second parse, second copy or forwarding-only new layer is introduced. In the None mode no observation Vec, recorder, receipt or input snapshot is allocated.
+
+Each fragments[i] pair is source range relative to that actual raw group and output range relative to the actual returned fragment. The outer Some/None pattern mirrors the returned bytes. One concrete public observation record is sufficient, without a second fragment wrapper type. Copy order and repeated ranges are retained. These source ranges need not be monotone or unique: shared run shells and rPr may be copied more than once by the old producer. Do not deduplicate them or turn source order into authority. Each output interval must be exactly the span written by that particular old extend_from_slice.
+
+The existing materialize_field_span_observed21565 and assemble_field_source21538 are the substantive execution owners. Extend their private signatures with an optional materialization output borrow. Proposed exact additional operands are:
+
+```rust
+fn materialize_field_span_observed(
+    raw: &[u8],
+    ranges: &[Range<usize>],
+    producer: Option<(&Arc<Mutex<FieldProducerRecorder>>, usize)>,
+    copies: Option<&mut Vec<(Range<usize>, Range<usize>)>>,
+) -> Result<(Vec<u8>, Option<usize>)>;
+
+fn assemble_field_source(
+    parts: &[&[u8]],
+    copies: Option<(&[Range<usize>], &mut Vec<(Range<usize>, Range<usize>)>)>,
+) -> Result<Vec<u8>>;
+```
+
+Keep range validation and checked total byte sum in their old order. At the actual existing copy loop, the optional borrow receives the corresponding already validated range and the actual output length before/after that one copy. Publish only after the whole old operation succeeds. Existing producer-bearing callers receive the same selected ranges as today, with no payload replay. The companion does not add a second materialized-fragment frame: its actual copy pairs are already the complete raw-group-to-output receipt. It passes None as the materializer producer operand, just as the old getter does, and joins the actual copy pairs to the single completed raw-group source frame retained below. FieldSpanPart::materialize_source21560 and the existing callers20487/20803 pass None. All existing materialize_field_span_observed callers21561/28924/39849/40368 pass None for the added output, preserving their prior recorder operand. Only the new observed getter uses Some. No old path gains a new refusal or receipt allocation.
+
+For an actual completed constructor, initialize one FieldProducerRecorder from the selected Field binding's already populated constructor holder. Reuse the substantive current producer_source_frame12735 logic for the selected raw group's source frame. That same private method is already used at28923 before actual shared-span detachment/materialization, so this is an existing raw-group recipe operation, not an invented original range. The companion never calls comparison_source_observed a second time. Its source receipt final_frame denotes this actual raw-group source frame, not an invented concatenation of the returned fragments. The receipt retains the existing final_frame/complete meaning for this source frame. Each fragment separately requires its complete actual copy partition and exact produced length. No redundant fragment-frame copy of the same relation is retained.
+
+To share that operation without constructing a fresh model_fields budget admission, change only the private producer_source_frame operand from &WordOperationWork to &Arc<Mutex<FieldProducerRecorder>>. Its constructor/frame ownership, upgrade, complete and produced-length checks are unchanged. Each old caller obtains work.producer.as_ref at exactly its old point and calls only when Some, preserving the original early None and counters. The eight shipping callers are28653/28923/29746/29789/30084/30190/30233/30249. Seven existing test calls40365/40719/40832/41042/41134/41224/41327 migrate to the same actual recorder. The companion is the new real second producer consumer. No new wrapper remains merely to forward an old work argument.
+
+Missing/incomplete constructor or missing group source frame produces incomplete metadata alongside the same old successful bytes. It does not mint a default input, raise a new earlier Result or turn a required upper join optional. An old materialization error remains that exact error, before any returned observation. All attempted observation allocation/holder work before it is still measured.
+
+In upper SourceSnapshots::paragraph18183 replace just that one actual bytes-producing getter call with the companion. The preliminary coverage checks17954/18028, diagnostic-only17925/17931, other consumers28405/29265/37276 and all old lower getter consumers stay on the old API. Retain the returned field_run association to the exact current paragraph Field object. Require its already captured Field occurrence, role/story/path/slot, original parser arena/constructor context and current real part witness. Join receipt input descriptors through that captured same-call constructor route, never by equal XML, input index alone or address as authority. A Raw group may extend outside the selected Field's own window, so use the actual enclosing parser arena from that captured constructor, not the narrower Field owner as a guessed group base.
+
+For each Some fragment, the completed source receipt gives original executing-input coordinates for the raw group, and that fragment's actual copy pairs give the raw-group-to-output partition. Compose to an ordered raw-piece vector for RunSource, preserving repeated original intervals and unmapped generated ranges. SourceCoordinates alone cannot encode these repeated materialized copies and must not be used as their substitute. Compose those actual relations with the paragraph's physical witness. The generated paragraph opening/closing at18193 remain generated framing. Capture its RunSource.part_source only from that composition, including any repeated or noncontiguous raw pieces. Then the paired Raw/Typed hosts select real raw descendants through the already executing source_child receipt. A selected textbox body must lie on one genuinely contiguous ordered original interval after all composition. A group association, matching bytes or equal coverage does not satisfy that requirement. Unknown constructor/role, unavailable group source frame, generated overlap, repeated-shell crossing or noncontiguous selected body remains an actual required-join failure, with the original owning error boundary and no success fallback.
+
+## Complete whole-owner and piecewise selected-range representation
+
+Use one new private immutable operation record in existing comparison.rs, shared by the two actual G/P converters and their full-source consumer:
+
+```rust
+struct FieldPartProjection {
+    coordinates: SourceCoordinates,
+    view_len: usize,
+    physical_owner: Range<usize>,
+    part_len: usize,
+    part_hash: [u8; 32],
+}
+```
+
+coordinates.0 is the actual projected-view coordinate of the selected Field's first source byte, not its parser offset or physical part start. Each range pair is a producer-authenticated physical/projected replacement, including zero-length physical namespace insertion. The record retains no XML, Source map, model, builder or process identity. Add part_projection: Option<Arc<FieldPartProjection>> to FieldSourceOccurrence16560, FieldMetadataOrigin10576 and FieldPublicationOrigin10628. The occurrence alone also keeps physical_part: Option<Arc<Vec<u8>>> from its actual provider, so the full physical window can be borrowed later without a second XML copy. Existing part_span/hash stay derived consistency facts from this same record, never independent authority. Parser owner stays in NativeParserCoordinates/FieldPublicationOrigin.parser_owner with its original meaning.
+
+Construct this record during the actual capture_field_occurrence16906 from the current role's known part, selected view bounds and complete successful transformation receipt. The physical whole-owner envelope is proved by both raw boundary anchors plus the complete ordered producer transcript inside them. Its physical_owner is not reused as parser_owner. The complete actual executing source window remains the independent view_len interval. The original source bytes are borrowed from physical_part only after this association is established. A replacement fully inside the Field may change length but does not erase the physical Field's boundary identity. Every touched replacement must be fully owned by the selected envelope in both axes. A start/end strictly inside Generated content or a partially intersected replacement cannot establish a full owner. Namespace-only inserted intervals are distinguishable from replaced original host intervals. An empty physical interval contributes no original bytes.
+
+Checked envelope conversion maps the two raw endpoints using the accumulated real displacement at each endpoint. It verifies ordered nonoverlapping physical and projected replacement ranges, actual source/output extents, consistent gaps and both results within the real part. It does not assume equal physical/parser lengths. Complete producer association comes first. Raw-gap byte agreement is an after-association consistency check on the already captured input/output, never a way to discover or choose the association. Only the actual producer's mask/namespace intervals authorize non-raw spans. The generated bytes are those of its actual successful output, not arbitrary data supplied later.
+
+The exact private method consumers become:
+
+```rust
+impl FieldPartProjection {
+    fn selected_range(&self, view: Range<usize>) -> Option<Range<usize>>;
+}
+
+impl FieldPublicationOrigin {
+    fn part_range(&self, source: Range<usize>) -> Option<Range<usize>>;
+}
+
+fn field_guard_part_range(
+    observation: &GuardFieldObservation,
+    source: Range<usize>,
+) -> Option<Range<usize>>;
+```
+
+selected_range performs substantive checked piecewise conversion. It is not a forwarding facade. source must be inside the executing view. It may cross adjacent raw segments only if their original intervals are ordered and physically contiguous. Any nonempty intersection with a Generated/replaced interval, unproved gap, repeated-backward piece or discontinuity returns None. Do not bridge the physical bytes replaced by a mask just because both endpoints exist. FieldPublicationOrigin::part_range first preserves its old parser-owner bounds checks, subtracts the actual parser-owner start and then invokes this required projection. field_guard_part_range receives offsets already relative to occurrence.source and invokes the same required projection. Both require physical_owner and part/hash consistency. A missing projection is not optional success, and the old affine addition is not retained as a bypass for transformed or incomplete metadata. Directed existing synthetic origins must explicitly provide a genuine fixture projection or remain negative.
+
+Full-owner consumers are different from selected-fragment consumers. At comparison.rs9932 retain exact whole physical extent and digest checks, but compare transported[extent] with the actual current.occurrence.physical_part[physical_owner], after that current occurrence has been independently associated through the actual resolved parser/part witness. The executing current.source may contain authenticated masks, so it is no longer incorrectly required to equal unmasked physical bytes. Instead require its complete physical-to-view transcript, exact raw gaps and actual generated/replaced output intervals to cover that executing source. This is a second mandatory check, not a semantic-only substitute. No raw byte outside the actual mask/namespace transformations may disappear from the full source postcondition.
+
+SourceMetadata/FieldSourceMetadata's original full residual and scalar coverage remain required. Source-backed expected and actual G/P records retain their own source/path/role/namespace and whole-window agreement. Only the old already-authorized textbox ignore/mask transform is projected out at its authenticated intervals. The old successful producer restores the actual preserved original hosts, and existing unselected/ignored host postconditions still decide their policy. A changed opaque root attribute, foreign attribute, nontext child, unknown subtree, QName binding or non-ignored host cannot be excused by the presence of a piecewise map. Do not normalize a new raw difference into a passing metadata comparison. The postcondition is physical whole-window agreement plus actual transform agreement plus the existing full G/P residual/scalar policy.
+
+Nested results17469 must inherit the actual outer part Arc/hash and same projected-axis transcript. The result's base is the outer projected owner base plus its actual selected result interval, not physical_owner.start plus a parser offset. Generated paragraph framing remains outside the original view. Restrict the transcript through the same real selected result operation. SourceSnapshots.part_origins continues to store projected-view bases until the final piecewise conversion, preventing a mixture of physical and projected axes. Nested tables/cells/controls use their existing actual child-source and namespace-producer handbacks, not field-slot arithmetic.
+
+The one production occurrence constructor17006 owns the new map/part Arc. field_metadata_origin16823 clones the map Arc, not a second XML/map buffer. Its association checks remain first. Prepared-result rebinding17538 carries that same actual occurrence only after its existing original/prepared structural tests. bind_field_clone18913/18939 preserves the entire new occurrence/map/physical-part fact only through the old genuine clone checks. FieldCloneBinding retains the previous full value. Reverse restoration19054/19057 restores/removes that complete prior state. The single FieldPublicationOrigin constructor34296 clones the actual map Arc. qualify_control_sites13283/13293 also requires projection consistency alongside existing role/story/path/slot/hash/span checks. Its map agreement is consistency after the actual producer association, never provenance from equal maps. No new source token or duplicate constructor capture is introduced.
+
+Guard captures must seed the same actual part Arc and the actual current mask-producer receipt, rather than create an independently scanned provenance map. Existing normalized_package10356 and guard_story_owners15419 already own the actual mask call. They may request its receipt and keep their old guard_mask_coordinates scan in place until its diagnostic/error/work applicability is separately proved redundant. The new origin never borrows a different guard frame. normalized_story_part15523 and its projection semantics remain unchanged. GuardSource's actual physical provider is its existing Document.package.get_part_shared on the same supplied owner after its old get_part success, not owner-string guessing.
+
+## Actual part ownership and unchanged caller extension
+
+Use existing OpcPackage::get_part_shared at oxml-opc/src/package.rs1181. It performs the same deterministic lookup as get_part1175 and returns the actual stored Arc<Vec<u8>>. Main inputs at1405, both compare_story_part provider sites1308/1567 and compare_footnote_parts7702 have the real owning Documents and resolved names. Acquire/clone only after their corresponding old part lookup/UTF8/owner checks succeed. Add the paired borrowed part operand to the private compare_story_part and compare_owned_story signatures as needed, so their old byte/string parameters still drive the same old parse/Result. No new package parse or read grant is introduced. Existing missing-part and comment-shell paths, including unwrap_or_default in the existing comment preflight1309, remain their old semantic behavior before a new witness can be demanded. Never replace that old error with an eager new get_part_shared unwrap. If the old path succeeds without a real part, its new required map is simply unavailable at the existing correlation boundary.
+
+The once-computed hash is from those actual shared bytes, independently per role. All source copies already performed by FootnotePart remain their original semantic input. The part Arc is acquired from the same actual resolved successful provider, not from String equality with FootnotePart.xml. No full-part Vec clone is needed. Keep all proposal1 caller rows, the two compare_body production sites, five inner sites, both masked recursion sites and paired impl38136. All new fields/enum/initializer/direct test constructions must be enumerated before applying a Rust candidate.
+
+## Exact additional private provider signatures and accounting table
+
+The existing caller table remains effective with actual shared parts. The additional private signatures are:
+
+```rust
+fn compare_story_part(
+    original: &[u8],
+    edited: &[u8],
+    story: &StoryPart,
+    part_inputs: [Option<&Arc<Vec<u8>>>; 2],
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+) -> Result<Vec<u8>>;
+
+fn compare_owned_story(
+    original: &str,
+    edited: &str,
+    original_root: Range<usize>,
+    edited_root: Range<usize>,
+    owner_local: &str,
+    story: &StoryPart,
+    word_prefix: &str,
+    original_bindings: &[(String, String)],
+    edited_bindings: &[(String, String)],
+    part_inputs: [Option<(&Arc<Vec<u8>>, [u8; 32], &SourceCoordinates)>; 2],
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+) -> Result<String>;
+```
+
+compare_story_part computes each digest once from the actual shared operand after its old root/scope checks, then passes owned local SourceCoordinates by borrow to each sequential owner call. The temporary root coordinates have actual part origin zero before selecting the root range. Owner and textbox inner selections rebase that current view, not the parser wrapper. compare_footnote_parts needs no signature change because both owning Documents are already operands. Its two FootnotePart Results and existing shell/normal-owner checks stay first. A real part Arc is retained only from that successful selected provider. The later owner loop reuses the same per-role digest.
+
+| Executing owner | Additional actual cost and observation | Bound and failure behavior |
+|---|---|---|
+| Actual part providers1405/1308/1567/7702 | Hash actual whole part bytes once per selected role/part, actual Arc clone/get count | No whole-part Vec copy or Source read. Count byte visits even on a later old error. No background all-part scan. |
+| Mask producer3153 | Emit one interval pair per actual successful replacement, actual pair-vector len/capacity and arithmetic visits | O(actual hosts), no additional XML scan/copy. None allocates no receipt. Failed old mask publishes no receipt. |
+| SourceSnapshots role seeding19203/19208 | Actual map copy/move visits and retained capacities, actual Arc clones and scalar storage | Role state explicitly replaced, no original/edited cross-contamination. New maps remain operation-private. |
+| Lower companion/common getter28571 and actual assembler21538/21565 | Existing parse/range/copy work once, source-frame/holder/recorder work, actual copy-pair pushes and capacity growth | Old getter None path keeps old asymptotic work and zero new receipt allocation. Companion adds O(actual constructor descriptors plus copied ranges), no second parse/copy or quota credit. |
+| RunSource normal/fragment capture16692/18183 | Actual raw-piece construction/composition visits, retained pair capacity, Arc clone count | Metadata follows old successful bytes. Repeated pieces counted repeatedly. Missing proof stays missing. |
+| Source-child producer4311 | Actual interval restriction, namespace insertion mapping and output raw-pair allocation | Same old XML producer once. Count attempts/storage before later error. No output String clone. |
+| Field occurrence16906 | Whole-envelope proof visits, actual FieldPartProjection allocation and Arc references, actual part Arc retention | No physical payload copy. Full part is retained only by existing operation ownership. Map bytes/capacity and source-window borrow visits are reported separately. |
+| Both selected-range converters8466/10639 | Actual piece/replace-range visits and checked arithmetic attempts | O(receipt pieces actually visited), including short-circuit failure. No guessed constant marker or synthetic zero. |
+| Full extent/raw check9932 and residual readers | Actual full physical window and transform-consistency byte visits plus the existing residual/scalar work | Full raw authority remains actual part bytes. No semantic-only equality. Do not double label already measured original residual parsing as new Source work. |
+| Prepared rebind17538, clone18913 and rollback19054 | Actual map/part Arc copies, old owned path/map clones and capacity where allocated | Arc ref copy is not a payload copy but is not zero work. Restores the exact full previous value. No independent origin capture or retained builder. |
+
+Use the current F387GuardWork owner and existing lower producer work owners, with explicitly named extra numeric fields where the old fields do not describe these operations. Preserve the old fixed observation protocols and existing expected tuples. Record attempted/completed scalar counts, source/map visits, copied/retained metadata components and actual Vec capacities. No BTreeMap capacity or exact allocator-overhead claim is introduced. Overflow invalidates the observation, not the old product Result. Any resource input still reaches the same old Source/parse budget and refusal boundary. This proposal grants no larger allowance.
+
+The precise source compatibility disclosure replaces the current plan risk sentence at comparison plan line293 saying no signature addition. The old public CT_P getter remains exact, and one additive doc-hidden parser-metadata companion plus its one concrete observation record is selected. HLD03 describes the shared actual producer and private lifetime, HLD04 the raw/generated/physical-window distinction, HLD10 the additive Rust metadata API and unchanged Native/Python/CLI semantics, HLD12 the discriminators and real cost units, and HLD14 the adopted scope/readiness. Root must apply only those owned intent hunks. SemVer/API/package/compatibility riders must explicitly include this addition. It is not a public Source acquisition or permission API and is not yet shipping completion.
+
+### Decisive additional material and regression cases
+
+Preserve every original27/14/2134/A1-A12/44/Q195 input, label, oracle and pending body. Add only discriminating existing-carrier controls:
+
+1. Old bytes-only getter and new companion on the same genuine parsed shared Begin/End and mixed-result group. Require identical coverage/Some-None pattern/bytes/old Result, while only the new call has the real copy recipe. Fixed authored ranges must include repeated shell/rPr copies and a noncontiguous outside fragment. Actual original assembly count remains one per materialization, not one per observation.
+2. Actual returned fragment output partitions must equal the executed copied range lengths. Require unchanged None on unadmitted/bounded/tampered group, exact malformed old errors, no incomplete group receipt or copy partition positive, and actual field_run anchor to the current captured Field. Different constructor with the same XML or same coordinates is negative. No external receipt or input ID qualifies a source.
+3. Whole Field before, after and enclosing a mask with unequal physical/replacement lengths, both roles. Physical whole-owner envelopes stay exact while parser/view lengths differ. Typed rPr/control source outside the replaced host maps and supports the original public success. A selected fragment touching the marker/replaced interval, partially crossing an envelope, or spanning noncontiguous raw pieces is negative. Check both publication and guard converter outputs and the full physical/raw/transform postcondition.
+4. Paired Raw/Typed textbox bodies inside genuine outside-run materializations. Prove complete contiguous raw inner-body coverage from the returned actual copy recipe, source_child namespace insertion and actual admitted inner interval. Use unequal openings and sibling positions. Generated paragraph shell and repeated raw run shell do not become body origin. Wrong role/slot/part and stale map are negative.
+5. Nested Field result containing a mask and another Field, table/cell/control owners, original/edited unequal part lengths, real clone/rebind/rollback and a second comparison. Assert actual physical span/hash/source, parser owner and original opaque residual separately. Existing exact public success, diagnostics, save/reopen and both A/R destinations remain required.
+6. None/zero/one/many receipt cases and first-error/copy-work controls. Old bytes-only API must allocate no new receipt, active companion must count real repeated work and retained metadata, and failure prefix work must not disappear. No output-learned expected literals or allocator-calibrated exact capacities.
+
+These are prospective OLD/FIXED discriminators, not current results. Existing probe2 remains diagnostic101 with all later11 bodies unvisited. If implementation reveals a concrete source-frame association absent even from the real shared-span detachment route28923, retain the original input/Result and report that exact missing operand before changing grammar, Source or the oracle. It is not permission to synthesize a constructor or weaken a required join.
+
+## Error, work, lifetime and acceptance rules
+
+Keep the two real old SourceSnapshots body capture Results in their current order19203/19208. The new per-role scalar/coordinate setup performs no Source read or model parse. New checked metadata failures may not replace earlier parser, namespace, held/shell or resource errors. Keep source_frames push19229/pop19242 and field-policy rollback19246, plus paired textbox temporary leaf/ID/current-story restoration38127 onward. No observation window or cfg(test) flag controls whether provenance exists. No partial new map escapes a failed producer.
+
+Hash only the real selected providers' whole part bytes, once per actual part/role acquisition. Report those byte visits even though they are not Source reads. Report actual map construction/composition/restriction visits, checked arithmetic/probes, lengths/capacities, clone bytes and temporary/retained metadata components separately. A SourceCoordinates Vec has real capacity. A HashMap retains logical len and its actual capacity units, not invented exact allocator bucket bytes. Charge RunSource clone copies and per-frame copied maps at their actual sites. Existing Source-budget propagation and parse/read order are unchanged, with no new allowance or quota. None remains inactive only for genuinely unavailable metadata, never a way to turn a required correlation into success.
+
+The operation-private RunSource field lives with the existing actual captured owner and its explicitly derived clones, through synchronous recursive calls and rollback. No borrowed raw source outlives its actual part/owner. No guard frame, TLS registry, previous comparison or equal-content part supplies the association. SourceSnapshots' nested result frame17469 must continue to inherit its actual outer occurrence's digest/span and current role's length, with generated paragraph framing kept separate from original result coordinates.
+
+Directed controls required before claiming closure:
+
+- Unchanged opaque/QName public comparison after its original eight private controls, then its exact diagnostics, save/reopen and Accept checks. Its existing101 is preserved and no expectation changes.
+- Unequal main document/body openings, preceding siblings, both roles and unrelated package parts with equal bytes. Assert source-derived physical intervals and parser intervals separately.
+- Header/footer root, comment/endnote owner and common normal footnote owner with distinct root/owner opening lengths, nested table/cell/control and nested result owners. Assert actual part digest/length, role/story/path/slot and strict later joins, not span presence alone.
+- Two textbox hosts with unequal physical and marker lengths. Prove raw Fields before and after each replacement map correctly in both roles. Whole-Field envelopes crossing a completely authenticated replacement remain positive. Selected fragments crossing that replacement or generated marker remain strict negative under the explicit piecewise representation.
+- Real paired Raw and Typed drawing textbox routes, namespace growth before the host and unequal txbxContent openings. Both preflight facts and the actual recursive publication must use the same actual source receipt. Save/reopen and both policy destinations retain literal owner/opaque assertions.
+- Actual shared-Field outside-fragment case must distinguish contiguous source from multi-piece materialization. The new same-operation companion must provide its actual source/fragment recipe. Missing or incomplete receipt remains a strict negative, never a positive. No fallback to equal bytes or default ranges.
+- Missing/stale role witness, mismatched part length/hash, original-to-edited projection leakage, checked overflow, range leaving owner/part, overlapping replacement, noncontiguous selected pieces, held revisions, failed old captures, clone rollback and second comparison. Preserve the existing exact first error and input/held atomicity.
+- Zero/one/many masks/owners, repeated nested captures and actual transient storage/copy counters. No numerical expected allowance or timing conclusion is inferred from this source analysis.
+
+Full Native27/14/2134/A1-A12/44/Q195, all11 later unvisited bodies, Source/resource, union, sensitivity, HLD, independent working/scoped/LOCAL and final gates remain due. No source writer lease or implementation is claimed. Root should route this complete bounded successor for different contract assessment. The selected additive parser-metadata API and private piecewise mechanism require explicit canonical adoption before any Rust application. No hidden hard gap is relabelled final debt or successful support. END.
