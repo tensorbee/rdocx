@@ -10020,3 +10020,8 @@ The actual scoped strict gate reports type_complexity on the new physical marker
 ## Q-S961-INT-1679, F-X407 read the actual execution manifest envelope
 
 Root preapplication authentication expected a flat file map while the actual OLD execution manifest has the single files envelope. Authentication stopped before any source or progress write and the Source6 directory is empty. Preserve this failed preapplication, authenticate the explicit actual envelope and every member, then apply the already independently reviewed candidate. No Cargo or product failure is inferred and the actual OLD failure remains unchanged.
+
+
+## Q-S961-INT-1680, F-X353 reconcile the operative design approval boundary
+
+The genuine whole-contract review finds current opening and dependency clauses that still make exact-demand and pre-debit factual investigation an approval blocker, while later G3/G4/Q745/Q750 clauses select prospective mechanisms without reconciling those stops. A retained clause also calls F362 draft despite its approved contract. Write one explicit current closure mapping for each old blocker, distinguishing selected prospective mechanism from any genuine remaining factual unknown. Keep approved provider contracts separate from actual LOCAL and ancestry needed for implementation. Preserve all original acceptance and future type, runtime, resource and final qualification. Status-only erasure is insufficient. The typed writer closure under Q1670 remains clean.

@@ -260,11 +260,11 @@ Expected all49 baselines and seven samples unchanged. New refusal of an otherwis
 
 - [x] Independently review full draft and settle Q1617 through contract passes2 and3, with source/caller contract closure before approval.
 - [x] INT reconciles the active F381 A5 T/S contract through Q1634 without rewriting historical1673/OLD51.
-- [ ] Reauthenticate actual F378 completion/Base/source and obtain normal claim/start/source grants.
-- [ ] Author/freeze complete OLD literal graph/error/atomicity bank in existing carriers and qualify actual first frontiers.
-- [ ] Implement the shared finalizer and logical projection contract, preserving all old None roles and F381 Some semantics, alias checks and separate external physical counts.
-- [ ] Prove no-change/unrelated-owner/old-error behavior and actual new work without Source or quota changes.
-- [ ] Qualify fixed, meaningful sensitivities, focused installed LOCAL, HLD, strict/scoped and different full working review.
+- [x] Reauthenticate actual F378 completion/Base/source and obtain normal claim/start/source grants.
+- [x] Author/freeze complete OLD literal graph/error/atomicity bank in existing carriers and qualify actual first frontiers.
+- [x] Implement the shared finalizer and logical projection contract, preserving all old None roles and F381 Some semantics, alias checks and separate external physical counts.
+- [x] Prove no-change/unrelated-owner/old-error behavior and actual new work without Source or quota changes.
+- [x] Qualify fixed, meaningful sensitivities, focused installed LOCAL, HLD, strict/scoped and different full working review.
 - [ ] Normal labelled commit/prepare/integrate with actual source Head and explicit final debt, INT owns state and policy.
 - [ ] Retain schema/Word, hash49, full resource/installed/CI/SemVer/sprint-final gates until actually performed.
 
@@ -299,3 +299,14 @@ The existing f378_public_template_row and f378_scoped_row test consumers reach t
 ## Q1665 completed Header dependency consumer adoption
 
 The existing appended f378_header_only_dependencies_remain_outside_scope control predates actual F380 completion. Its original selected Header, style and numbering fixtures remain unchanged, while the current importer must preserve those dependencies. Replace only this obsolete exclusion with source-derived positive map, saved/reopened definition and Header reference assertions, retaining original donor custody and unrelated owners. The selected style is absent from the original host, and its numbering has no preexisting host definition, so the established allocator rules determine the new identities. Do not alter the frozen original F40728/Python8 bank, other General/rich consumers, product import rules or any hash baseline. Independent bounded contract/source assessment and actual affected regression remain required.
+
+
+## Actual local preparation checkpoint, 2026-11-30
+
+The approved1b7 contract is implemented and has source-bound local evidence. Claim Base is4d6d9eba52ef01de846cbcc797429a4b286a7ede. Actual original Native8 includes the original28 controls, Source3 affected F37832 all pass, and installed8 passes against the fresh wheel and durable actual Rust inputs. Their original source/artifact identities remain unchanged. Four sensitivities have supported semantic outcomes with exact restoration and a final healthy8. K3 requires the independent per-case material assessment, while its original automatic false flag and campaign outer1 remain preserved.
+
+Independent full working pass1 identified Q1676 failed-prefix observation and Q1677/Q1678 strict lint defects. Source5 test-only OLD actually fails copied6 versus frozen12 after the unchanged inactive/error predicates. Source6 applies the independently reviewed producer observations and equivalent lint corrections. Actual finite14 completes all phases0: versions, formatting, strict affected lint, fresh library artifact, help, all three catalogues before their parser/common-reader/scope bodies, all three bodies, affected prose and whitespace. The parser completes all four partners. Execution130MF8c8f3a25 and HND33f4a317 retain source/config/artifact and actual child outcomes. Original public/installed/sensitivity applicability is explicit, with no relabeled earlier execution. Unique affected Q1646 worker policy6 actually passes with zero skips.
+
+Independent working pass2 reports zero defects, zero smells and zero nitpicks in `.claude/reviews/F-X407-working-pass-2.md`. The separate INT final assessment does not substitute for that independence. The five current-intent HLD files are implemented and reviewed. No unperformed full harness, Word or external gate is claimed. Normal labelled preparation/integration remains an orchestration step, rather than an unimplemented product item.
+
+Prepare the sprint-final-acceptance checkpoint and integrate as reviewed. Actual F381 shared-reader union and its own consumer qualification remain explicit composition debt. Final native/comment/template and installed typing/WASM/package union, Word/schema, immutable49 harness and samples, Source/resource/RSS/timing, authorized hosted CI, SemVer/F286 and sprint verification/review remain pending. This checkpoint grants no provider completion, final delivery or publication credit.
