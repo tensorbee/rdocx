@@ -8756,3 +8756,8 @@ The R1 control reaches its missing resolved-grant assertion at document.rs38925.
 ## Q-S961-INT-1602, F-X374 retain the actual optional scope fact
 
 The R8 control reaches None at document.rs39216 where its real scope fact is required. Diagnose the actual scope query, coordinates and lifetime before changing code. Unknown context cannot be promoted to a fabricated fact. Earlier18passing controls and the new drawing/admission accounting partners remain their own exact outcomes. Upper public21/9cohorts remain unvisited after the lower batch failure.
+
+
+## Q-S961-INT-1603, qualify retained template comment roots
+
+The F381 test-first source trace finds that comments.rs4498 to4502 rejects a root with zero anchors, while template.rs1954 to2050 replaces the repeated paragraph and ordinary imports allocate fresh comment IDs. First-copy policy retains bookmark names only. The full111 original root may therefore reach an earlier orphan-root frontier after its selected anchors disappear. This is a source-derived qualification concern, not an executed result. Preserve the approved fixtures and hard validation, classify the actual OLD public Result separately from missing modern-row assertions, and retain real copy effects. Do not invent retirement policy, weaken validation or add anchors merely to hide the frontier. Complete independent cases while this exact supported-template boundary is qualified.
