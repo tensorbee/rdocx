@@ -10117,3 +10117,13 @@ Actual Source28 reaches only root GuardField0 for the nested claim, with a stric
 ## Q-S961-INT-1697, F-X387 correct punctuation in the material review
 
 The next tracked-file prose check finds one prose semicolon in the Source28 material review. Replace it with a full stop, preserving the exact beforeimage and prior ended review/runtime pins in a separate documentary correction packet. Findings, source authority and actual execution outcomes remain unchanged. Run the tracked-file prose check after staging new review artifacts so a previously untracked file is included.
+
+
+## Q-S961-INT-1698, F-X387 specify the fixed inspection and publication role mapping
+
+The first Q1696 mechanism review finds that warning against blind role comparison does not specify the actual adapter. Select the sole edited publisher role1 to edited-package inspection role0 mapping, with exact endpoint and original-pair checks before all remaining identity comparisons. Preserve retained roles and add independent wrong-endpoint controls. A successor mechanism and clean independent review are required before implementation.
+
+
+## Q-S961-INT-1699, F-X387 distinguish shared physical input from per-Field projections
+
+The first Q1696 mechanism review finds that requiring the same root and nested projection can reject valid different Field views. Require their actual shared physical part, validate each projection against its own captured occurrence, and compare independently mapped control and opening intervals. Do not require whole projection equality, create another source scan or normalize a missing view. Add different-view positive and missing or foreign mapping controls before independent reassessment.
