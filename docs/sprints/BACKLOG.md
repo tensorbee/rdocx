@@ -9189,3 +9189,8 @@ Actual E-LINKAGE terminal now succeeds because the shared Some unmatched-key con
 ## Q-S961-INT-1692, F-X381 refuse unprovable extensible selection without its IDs mapping
 
 Actual missing-ids succeeds when the CID relationship is absent but extensible rows remain. Without a durable mapping the shared reader skips every extensible row, and the transport any-rows gate returns no modern parts. A physical orphan CID part is not authority. Require the transport role to prove selected-versus-unselected ownership or refuse, preserving the final-proof role and all ordinary None consumers. No global validator or synthetic metadata may replace this missing proof.
+
+
+## Q-S961-INT-1693, F-X405 run claim policy in its required native environment
+
+The first claim-policy invocation ran inside the restricted sandbox. Its actual256 tests ended with seven environment errors and two skips: six test process-observation permission errors and one network name-resolution error. Preserve that failed receipt and run the unchanged mandatory suite as a separate native attempt, with an actual waited END before acceptance. No product or policy source change is selected.
