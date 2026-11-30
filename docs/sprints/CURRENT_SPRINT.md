@@ -9697,3 +9697,18 @@ Independent applied pass1 D2 cites nested result and paired host part Arc copies
 ## Q-S961-INT-1611, F-X387 preserve the inconsistent evidence epoch
 
 Independent applied pass1 D3 finds that the sealed LITERAL-PRESERVATION member changed from the manifest-bound311bytes to409bytes with a contradictory lexical result. The other42members and source match. Preserve the mismatch and actual scanner history, establish a separately sealed correct successor and reauthenticate it. Do not infer removed product literals or rewrite the old manifest to conceal the mismatch.
+
+
+## Q-S961-INT-1612, F-X374 refuse unsupported selected comment wrapper attributes
+
+Independent complete working pass1 D1 cites comments.rs4794. Native checks root extra_xml but the actual normal and extended readers also retain root_attributes. Selected-entry publication transfers declarations and qualified Ignorable context, leaving arbitrary wrapper attributes untransported. Adopt Native-specific refusal for unsupported opaque root attributes with both wrapper kinds, all three public callers and atomic state controls. Preserve supported namespace/grant context and General policy. This is a source-established loss path, not an executed reproduction.
+
+
+## Q-S961-INT-1613, F-X374 observe partial grant snapshot allocations
+
+Independent complete working pass1 D2 cites lower document.rs4221. A real later capture-budget refusal exits RawMcCapture::resolved before measuring its already allocated Vec and any earlier cloned String capacities. Observe actual allocations at execution sites or through a complete all-outcome epilogue, keeping the old Result and sticky error. Add real partial-snapshot and healthy partners under the existing owner. No larger allowance, allocator-calibrated expectation or invented Source is adopted.
+
+
+## Q-S961-INT-1614, F-X374 forward current RAW facts through both root control readers
+
+Independent complete working pass1 D3 cites placeholder.rs3183 and3566 plus content_control.rs2535. Both admitted current-input root-control callers pass literal None for the independent RAW member, after which the control reader empties and rebinds its cursor. Forward the fact from each exact current capture independently of any Field map. Preserve old typed/property errors, Option behavior and outer publication receipt. Actual descendant context controls must cover both callers, with absent and present Field metadata where genuinely callable.
