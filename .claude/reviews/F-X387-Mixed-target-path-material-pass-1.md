@@ -4,7 +4,7 @@ Independent reviewer: Root. Author: f407_changed_contract3. Audit only, no sourc
 
 ## Custody
 
-Authenticated all20 members of Source28 manifest7046aff7cb6372b1be550244211044a2f161e3421aa47f9fd92e160ad26a2e28 and current comparison98f82b62aebe4fbebb19369070e1d71316368faf54c89e607a25329e64d9a7af and progress8c71686bc0dd837d6727d65446c6e4aba38a2deb8c66d8229babaabbc25d4f36. Source27 actual96504 establishes owner-path false with slot and span unvisited; no target kind was inferred.
+Authenticated all20 members of Source28 manifest7046aff7cb6372b1be550244211044a2f161e3421aa47f9fd92e160ad26a2e28 and current comparison98f82b62aebe4fbebb19369070e1d71316368faf54c89e607a25329e64d9a7af and progress8c71686bc0dd837d6727d65446c6e4aba38a2deb8c66d8229babaabbc25d4f36. Source27 actual96504 establishes owner-path false with slot and span unvisited. No target kind was inferred.
 
 ## Defects
 

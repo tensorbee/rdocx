@@ -10112,3 +10112,8 @@ Actual Source11 scoped CHECK fails with E0369 because its new direct equality as
 ## Q-S961-INT-1696, F-X387 close cached-control guard and real metadata correspondence
 
 Actual Source28 reaches only root GuardField0 for the nested claim, with a strict-prefix owner-path mismatch. SourceMetadata::run records Field and control cells only for its directly visited Field, while GuardProjection also creates cached Field keys. A qualified cached guard without its actual metadata record becomes pending before reconciliation. Enabling qualifier sites alone cannot close that structural gap. Specify a genuine cached-control-to-existing-metadata destination and domain correspondence with actual producer custody, cardinality, work and negative controls before implementation. The earliest cached candidate filter remains unobserved. Do not waive exact ownership, rebase a claim to an ancestor or manufacture Source or metadata authority.
+
+
+## Q-S961-INT-1697, F-X387 correct punctuation in the material review
+
+The next tracked-file prose check finds one prose semicolon in the Source28 material review. Replace it with a full stop, preserving the exact beforeimage and prior ended review/runtime pins in a separate documentary correction packet. Findings, source authority and actual execution outcomes remain unchanged. Run the tracked-file prose check after staging new review artifacts so a previously untracked file is included.
