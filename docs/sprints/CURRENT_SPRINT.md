@@ -10447,3 +10447,10 @@ Independent Q1757 contract pass1 D1 finds the proposed to_bytes_in parent route 
 ## Q-S961-INT-1759, F-X405 specify the actual Native debug-refusal discriminators
 
 Independent Q1757 contract pass1 D2 finds C2 and C6 lack a finite literal, complete held-slot and Arc budget derivation, actual kept-model eligibility and distinct read/save declaration-debit proof. The Source12 direct cursor-None demand98 does not prove the full cursor-bearing Native route. Pin the actual Body-local namespace declarations, full selected input census and reached producer phases. Derive both exhausting and healthy partners from source, retaining exact old-error and semantic-disagreement controls. Preserve the original material and all unqualified setup boundaries. No quota adjustment, debit setter, learned constant, extra parser/getter or generated-input reseed is approved.
+
+
+## Q-S961-INT-1760, F-X387 return chosen-input ancestry separately from selected-view metadata
+
+Source44 implementation closes a concrete handback gap: the opaque lower tree retains original chosen-input ancestry and actual copy edges, but its approved emit pair exposes only the selected-view forest. Native needs both original SOURCE identity and selected-view control spans. Preserve all existing observation coordinate meanings. Select a separate additive chosen-source result carrying original nodes, per-node completion, current-control to original-node routes and actual finite copy edges. Do not mix coordinate systems or substitute typed routes, equal values, a data pointer or physical permission. The immutable seam proposal and source snapshots require genuine changed-contract assessment and Root adoption before that return/API refinement is coded. Other approved Q1749 implementation continues.
+
+The genuine affected contract pass reports zero findings and Root has adopted this separate result in the sole plan. The source owner must acknowledge the new plan before applying the triple and all consumers. Source44 implementation, runtime and complete feature qualification remain pending.

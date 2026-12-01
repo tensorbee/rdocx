@@ -9035,3 +9035,54 @@ The proposal's exact remaining qualification boundaries are actual post-remedy B
   ]
 }
 ```
+
+
+## Q1760 approved dual-ancestry metadata handback, 2026-12-01
+
+Root adopts the complete bounded refinement below after genuine independent changed-contract pass1 reported zero defects, smells and nitpicks. The entire preceding1007443-byte799c7235 plan prefix remains byte exact. The original Q1749 mechanism keeps its separate independent review. This refinement was authored by the Source44 implementer and reviewed by a different agent, limited to this new result shape.
+
+The newly introduced emit API now returns the selected observation, a separate chosen-input observation and actual work. This triple replaces the earlier prospective pair signature only. FieldControlResidualObservation keeps its current-view spans and forest meaning. Original chosen-input nodes, completion flags and actual copy occurrence are distinct owned metadata, with no Source permission, value/typed alias or mixed-coordinate substitution. Preserve public exported node indexes rather than copying private indexes blindly. Foreign record/domain checks and actual Field/role/story/alias correspondence remain mandatory.
+
+No additional counter or source file is selected. All existing metadata work meanings remain, with actual header/name/vector/copy-index costs and failed prefixes observed once. Existing properties.rs and comparison.rs remain the only source files selected by this supplement. HLD03 describes both metadata identities, HLD04 retains unchanged physical permission, HLD10 records the new chosen-source type and the newly introduced emit triple, HLD12 covers independent forests/copy alignment and strict negative cases, and HLD14 retains the full F-X387 acceptance scope. This is the same five-file HLD impact list, updated before verification.
+
+Source application requires the owner to acknowledge this revision before changing the return and consumers. It does not qualify the moving Source44 implementation, its tests, full working microscope, LOCAL or final gates. No input-enrollment code lease or F-X405 composition waiver follows.
+
+### Incorporated Q1760 refinement
+
+# Source44 exact dual-ancestry handback seam
+
+This is a NORMAL implementation closure report, not a new canonical plan or a source approval. Current Root799 and old observation meanings are preserved. No hybrid forest or typed-route substitute is implemented as a solution. Current code is moving and unqualified.
+
+## Source-proven missing operand
+
+properties.rs1053 retains the real chosen-input node forest and original stable node ids privately. properties.rs2303 projects a selected view into current-view nodes and ranges. The approved emit at2174 returns one FieldControlResidualObservation plus work. That observation's source_nodes/source_routes must continue to describe the emitted current view. Its controls' ranges must stay in that same actual selected view for the real Native child span producer. Native source_metadata at comparison.rs287 consumes that observation. Existing canonicalization at14021 normalizes those current-view routes. Cutting a result and then copying a child can remove a real chosen-input ancestor from the relative forest, so that current route alone cannot establish the separately required original chosen-input SOURCE ancestry. The private tree has the missing original forest and actual copy chain, but its approved public operations do not hand them back to Native. A Native data pointer, typed route, value match or mixed-coordinate forest cannot substitute.
+
+## Recommended bounded API refinement
+
+Change only this newly proposed emit return to:
+
+```rust
+pub fn emit(&self) -> (
+    Option<FieldControlResidualObservation>,
+    Option<FieldControlMetadataChosenSource>,
+    FieldControlMetadataCaptureWork,
+);
+
+#[doc(hidden)]
+pub struct FieldControlMetadataChosenSource {
+    pub nodes: Vec<FieldControlMetadataSourceNode>,
+    pub closed: Vec<bool>,
+    pub routes: Vec<FieldControlMetadataSourceRoute>,
+    pub copies: Vec<Vec<(usize, usize)>>,
+}
+```
+
+The existing observation remains entirely in CURRENT VIEW coordinates. The new separate nodes retain only actually observed CHOSEN INPUT forest headers, original window-relative ranges, names, parent ids and ordinal positions. closed preserves actual per-node completion and forbids treating a prefix range as a complete node. Artificial scanner scaffolding is not a chosen-input node. routes.control names the corresponding current observation control ordinal. routes.node names its original chosen-input node in this new forest. copies is aligned with routes and contains the exact finite outer-to-inner actual (view id, piece index) edges used to copy that occurrence. All edges are already stored Prior/Input descriptors from actual operations. Repeated copies remain separate entries. Missing, ambiguous, cross-boundary or unclosed required correspondence returns None, never an equal neighbor. There is no source buffer, Field, Source, parser, new read or allowance in this result.
+
+Native retains this as a private concrete source-route index beside its current-view observation and byte/control spans. Factor the existing substantive source-route normalization loop so the old current-view consumer and this actual chosen forest both use it. The chosen consumer has no fictional frame root. It skips only the actual simple Field root identified by the selected old dispatch and genuine delivered fldSimple root, while complex root Runs are already transparent. Other real container ancestry remains. No typed route participates. The current-view observation still supplies payload/node values and real child span associations. The containing Field/role/story/alias domain and this returned original source-node/copy occurrence select the destination, with all old pre-policy and conflict checks.
+
+Every original chosen header/name/route/copy vector cloned at emission is observed immediately. Use existing CaptureWork.metadata name/vector/source-route units for their actual quantities, fact capacity for distinct direct result headers, actual path/copy descriptor storage in existing Native binding/path/source-route units, and the already approved emitter visits for reached operations. Preserve the three new Native meanings. No additional counter, parser traversal, success invoice or capability is proposed. The chosen sidecar is consumed once alongside the existing observation, not produced by an extra emit merely to recover counters.
+
+All callers of this NEW emit are the same Source44 Native selected operation and retained-control emission plus directed lower tests. The existing protected-source facade, old ResidualObservation constructors, public Field API and physical permission are unchanged. Scope remains properties.rs and comparison.rs. Required positive coverage is a nested real container retained in chosen ancestry while a selected result/child view has a shorter relative route, plus packed Run copy and namespace insertion. Foreign data, equal neighbors and duplicated/conflicting copy edges stay strict. No current runtime qualifies these premises.
+
+Root adoption and a genuine affected contract assessment are required before this additive result type/return change is coded. Only this dual-identity seam is pending. Other approved scanner, structured-state, work and policy/rollback implementation continues under the current lease.
