@@ -10587,3 +10587,29 @@ Actual Source20 Native lib-test CHECK reports E0282 at document.rs127439 on elem
 ## Q-S961-INT-1781, F-X405 reconcile the reached Native dead-code warnings
 
 Source20 actual Native CHECK reaches three warning families: MainPartBlocks::serialize at document.rs13030, Document::serialized_main_part and main_part_xml at34338/34929, and NativeBodyInputScope::FieldStories at field.rs1058. Audit the actual selected caller closure and contract before retaining or removing private adapters or unused scope. Preserve required public and ordinary None compatibility, old errors and declared provider consumers. Do not invent a caller, change behavior or add blanket warning suppression. Existing seven lower warnings remain separately disclosed scope debt.
+
+
+## Q-S961-INT-1782, F-X405 qualify the foreign-word owner regression input
+
+Actual Source20 lower foreign-word owner regression executes one test and fails its first setup assertion at document.rs17044: paragraph_root_has_foreign_word(paragraph) is false. The ordinary/inherited owner and error/refusal assertions are unvisited. Preserve the exact source, input and actual logs. Obtain a different independent causal assessment of parsed root retention and the actual branch predicate before selecting a fixture or product repair. This does not invalidate the separately passed namespace producer regression or qualify semantic RED for the ordinary owner path.
+
+Q1782 causal disposition: the ended independent review establishes one fixture setup defect and no production defect. Declaration-only paragraph roots intentionally retain no root record. Root selects the minimum source-derived correction, a real foreign-w root attribute w:keep="yes" on the same q:p, preserving every ownership/error/refusal assertion and all immutable C2/C6/C10b inputs. Parser and predicate remain unchanged. Actual corrected setup and later tails still require execution.
+
+
+## Q-S961-INT-1783, F-X405 assert healthy C10b Some and None values agree
+
+Independent Source21 Native applied pass 1 identifies the healthy Some partner at document.rs89676 checks only result.is_ok(), while its None partner requires an empty relationship inventory. Retain the actual returned Some inventory and assert both its expected empty value and equality with the actual None result. Preserve real clear finish, creator/cache, package/model custody, fixed source and all numeric profiles. This is a test omission, not an observed runtime or production failure.
+
+
+## Q-S961-INT-1784, F-X405 qualify the actual foreign-owner refusal producer
+
+Actual Source22 lower foreign-word owner test now passes typed root setup, ordinary acquisition/completion, inherited no-acquisition/output parity and old writer-error assertions. It fails at document.rs17085 because 16384 real frame emissions do not establish refusal. Preserve the exact run and original bound. Independently trace actual namespace-producing work and held input before deciding fixture versus product. No numeric assignment, bound calibration, dropped assertion or semantic RED follows. Later sticky/no-output/fresh-owner tails remain unvisited.
+
+
+## Q-S961-INT-1785, F-X387 bound same-run property projection lookup
+
+Independent Source50 review identifies the new project_empty_run_presence at comparison.rs16281 scans all historical current_run entries for each empty-property event. Actual sibling nested Field cursors accumulate through bind_run16246 and are not retired at finish_run16460, so the newly added scan can contribute a quadratic prefix. Preserve source and actual work observations. Complete the independent review before selecting an actual per-physical-run record range or index. No Native failure or baseline performance regression is inferred from this source finding.
+
+## Q-S961-INT-1786, F-X387 qualify the empty-run guard fixture
+
+Actual Source50 Native fragment-domain body fails at comparison.rs49223, empty-run actual empty-owner capture. Earlier property-presence and preceding controls complete, while later empty-owner/public-lifecycle tails are unvisited. The separate actual source-work carrier passes. Preserve exact source/input/logs and obtain a different causal assessment before deciding fixture versus product. No blanket GREEN, semantic RED, provider or full LOCAL acceptance follows.
