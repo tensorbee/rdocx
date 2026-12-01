@@ -10279,3 +10279,13 @@ Actual TAIL2 BODY13 begins MX-plus-Z Word with expected5 and refuses public comp
 ## Q-S961-INT-1729, F-X387 preserve the operative metadata guard contract
 
 A preliminary read-only assessment classified the tag-only reordered-control negative from early domain clauses while omitting the later adopted metadata Boundary requirements. Current plan Q1334 explicitly retains that exact direct negative independently of structural domains and publication qualification. Preserve the original literal and unequal expectation. Reconcile every applicable adopted clause before recommending an oracle correction. The independent assessment withdraws its unsupported-oracle recommendation and retains Q1724 as an unmet read-only metadata obligation. No new Source permission, tag-based owner key or opaque-fact reclassification follows.
+
+
+## Q-S961-INT-1730, F-X387 measure both independent acquisition baselines
+
+Independent review of the proposed Q1725/Q1726 test correction finds that source-derived scalar sums omit the already approved independent actual G and P captures, saved complete work vectors and labeled fieldwise acquisition comparison. Implement the operative plan715 to728 prescription in the same existing work test, for both flat and nested fixtures. Preserve each consumer's actual configuration, source facts and checked-read behavior, with resets only between the independent captures and final guard. Keep exact normal/error clone controls and every real reader, counter and allowance. Correct scalar equations do not substitute for the required independent measurements. No source or test application is approved until the revised candidate passes different assessment.
+
+
+## Q-S961-INT-1731, F-X405 reconcile all current legacy context initializers
+
+The current caller census has eighteen PropertyReplayContext initializers. The approved twelve-site list omits five existing styles callers and one border caller. Extend the lower migration scope to those two existing files only for six capture: None legacy initializers, preserving all existing operands and behavior. Keep public storage collection in the original central fold and every active recursive capture on its same genuine parent. The sole plan records this bounded actual caller delta, with different changed-contract assessment and explicit implementation grant before those edits. No new account, Source, allowance, public surface or runtime credit follows.
