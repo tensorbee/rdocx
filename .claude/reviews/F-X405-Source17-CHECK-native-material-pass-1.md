@@ -1,0 +1,5 @@
+# F405 Source17 CHECK material pass1
+
+Root capture assessment: zero defects, smells and nitpicks. Authenticated preparation12 and current source56, full355 source/modes, configuration30, HLD5, canonicaleeb, historical worker9e, Base/branch/progress and all36 latest restored GREEN execution members. Actual Root92044 waited0 with all3 children complete and explicit release authenticates the same ended owned target. Generic helper definitions are byteexact to the qualified Source15 CHECK. Read the complete single-command main and request. Current inherited/effective environment and compiler configuration qualify without probes.
+
+The only child is ordinary default both-crate all-targets locked offline jobs2 cargo check. Source17 independent applied review is pending and has identified a static caller arity issue. This compiler iteration gathers actual type closure, not source approval or semantic evidence. No builds, bodies, versions, source writes, cleanup or retry. Actual child/outer wait, raw diagnostics, guards, seal and lane release remain required. Full feature and provider gates remain pending.

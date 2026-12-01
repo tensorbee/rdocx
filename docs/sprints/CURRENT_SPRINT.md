@@ -10533,3 +10533,30 @@ Independent Source47 review traces the new publication setup at comparison.rs487
 
 
 F-X387 Source48 current checkpoint: genuine independent fixture assessment is zero defects, smells and nitpicks. Actual lower and Native all-target/all-feature CHECK passes with qualified guards, Root99857 actually waited outer0 and execution17 sealed6c4a802a. One existing unused private-key warning remains. Source47 preparation was never run. The next bounded runtime batch covers six existing lower/Native carriers, with fresh builds and exact catalogues before bodies. No runtime, full LOCAL, INPUT, HLD or provider completion is supplied by this type check.
+
+
+## Q-S961-INT-1772, F-X387 qualify repeated-copy metadata emission
+
+The actual Source48 lower carrier fails at properties.rs7881 when the repeated-copy emission result is None. The preceding one-copy/current/chosen comparisons complete, while repeated-copy assertions, incomplete-capture and new allocation-prefix/growth tails remain unvisited. Preserve the exact input, source and actual logs. Independently trace the complete copied view and chosen/current emitter against the selected repeated-copy contract before classifying fixture versus product and selecting repair. Four other carriers passed in this actual finite14 epoch. No semantic RED or provider credit is automatic.
+
+
+## Q-S961-INT-1773, F-X387 preserve property-presence distinctions in the actual Field guard
+
+The actual Source48 Native fragment-domain carrier fails its existing property-presence assert_ne at comparison.rs48515. Both actual snapshots compare equal despite different physical display/property presence. Preserve the old negative and all inputs. Independently trace the real guard equality and newly supplied metadata channels against their required independence, then repair the shared invariant without weakening the assertion. Later placement and public metadata lifecycle blocks are unvisited. This is an actual assertion frontier, with causal and RED classification pending.
+
+
+## Q-S961-INT-1774, F-X405 complete the selected save caller and parent operand migration
+
+Source17 actual lower CHECK101 reports missing fifth Body-parent operands in scoped note writers at lower document.rs8031/8809 and the old Inline role test at text.rs36842. Genuine independent source review also identifies the still-uncompiled Native ordinary flush call at document.rs33968, supplying four wrong-position operands to the three-operand definition35197. Complete every actual caller with its genuine available parent, preserving template and numeric operands separately. The old independent Inline test retains explicit None. Scoped boundaries must forward their actual borrowed operation work. Native compilation is unvisited behind the lower error. Preserve current source and evidence until the ended independent review returns, then remediate as one normal caller-closure family.
+
+
+## Q-S961-INT-1775, F-X405 preserve the ordinary foreign-word paragraph owner
+
+Independent Source17 review D2 finds lower document.rs16781 sends genuine work=None/capture=None foreign-word paragraphs directly to write_xml_core_in. The prior public paragraph adapter at lower text.rs23568 acquired the whole held Paragraph Body account and finalized it after emission. Restore that independent None adapter path and retain direct core only for actual inherited Some, without acquiring again under Some or changing old prefix/error order. Add ordinary and inherited foreign-word controls for actual acquisition, retained sticky refusal and old error priority. This is a current changed ordinary caller defect, not deferred full-feature debt.
+
+
+## Q-S961-INT-1776, F-X405 qualify the actual C10 source-record fixture
+
+Bounded source analysis of frozen Source17 finds its authored C10 healthy setup cannot obtain the asserted source-qualified record. The fixed344-byte source lacks the canonical writer XML-declaration head and retains body-local q/x declarations. The existing-record route is excluded by the fixture, canonical and whitespace routes fail their actual head comparison, and the kept producer rejects nonempty body declarations. Its expect at Native document.rs89570 precedes capture acquisition and ProvedSome. Preserve the fixed C2 input, all original profiles and current unavailable setup history. Obtain a different bounded assessment before selecting any source-proved distinct fixture or producer amendment. No profile change, forged record, early return as successful coverage, Native failure or semantic RED is supplied by this static finding.
+
+F-X387 actual Source48 causal disposition: independent lower and Native reports establish Q1772 authentic copied-forest eligibility and Q1773 proven physical empty-property qualification defects. Each actual failed assertion qualifies only its narrow current-contract RED after valid setup. Keep lower parser/getter behavior, global legacy fallback, independent metadata channels and all old literals/assertions. Source49 normal repairs are authorized, with no full LOCAL or provider credit.
