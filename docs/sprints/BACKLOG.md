@@ -9401,3 +9401,8 @@ The current private Body wrapper receives the real emitted parent and optional o
 ## Q-S961-INT-1734, F-X387 end the diagnostic index borrow before capacity observation
 
 Independent material review of the temporary taken-gate proposal finds that its later owner_index.is_some use extends the mutable HashMap entry borrow across the existing owner_indexes.capacity observation. Cache the copied test-only availability boolean immediately after the selected lookup and before that capacity closure. Print the copied value later, preserving every original lookup, predicate, proof, insertion and counter once and in order. Preserve the failed proposal and obtain different affected assessment before application. This is a diagnostic setup defect, not a product cause or semantic test result.
+
+
+## Q-S961-INT-1735, F-X405 retain independent state until document output acceptance
+
+The independent document account must be acquired after the existing validation/root-scope prefix and remain alive through the caller's later fallible w14 declaration and final Vec acceptance. Return the optional newly owned independent account from existing write_part_contents, retaining it in existing write_part until the old output Result succeeds and same-state finish runs. Actual Some-parent scoped/contextual calls return no new owner and retain their inherited terminal boundary. Preserve old error priority, one acquisition and all existing public paths. Different contract assessment and explicit implementation grant precede this private return refinement.
