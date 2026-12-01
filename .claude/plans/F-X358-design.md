@@ -1,12 +1,12 @@
 # F-X358, Place ruby under its actual run owner and retain its imported base text
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: none
 **Test gate**: regression
 
-Canonical draft retains the coherent revision6 COW/comparator/structural-text and three-method Field lifecycle candidate, with the independently reviewed bounded publication, scalar-retirement lock and private transcript dispositions reconciled below by INT adoption. The original revision6 candidate and each later beforeimage remain preserved. Status is draft. B1-B4 remain open before full design/API approval. Finite private source and runtime evidence below does not establish provider completion or final acceptance. This metadata revision grants no product source, compiler/test, default, signed geometry, Source allowance or new public API authority.
+Approved contract retains the revision6 physical-owner, COW, comparator, structural-text and Field lifecycle selections, with the complete G1/G2 publication, occurrence-qualified source/evaluation and ordinary model-clone reconciliation adopted below. Different whole-contract pass3 reports zero defects, smells and nitpicks. Earlier draft-only mechanism stops are historical and are superseded by this approval. Implementation and all A1-A18/M1-M14 evidence, source/provider completion, HLD/API/client qualification and final gates remain required. No execution, Source input, numerical allowance or provider completion is granted by design approval.
 
 ## Problem
 
@@ -7916,3 +7916,859 @@ Root separately authorized the ordinary finite3 preparation f7a9117bf34502a0edf7
 This actually qualifies the unchanged45199-byte literal and its four selected operations on frozen D6ced78db/Tfcfa76eb source. The healthy partner completed real Ruby/map/constructor delivery and custody. The ordinary shrinking Text mode reached the exact old late capture error after successful first admission and actual aggregate completion. Both selected existing allocation-refusal modes consumed their real sites and preserved that old late error with the required fallback vectors. All capture restoration and fixed recipe assertions passed. No fixture, expected stage, allowance or input was retuned.
 
 Only those previously unrun fixed-literal premises are superseded by this actual result. Historical failures remain their original epochs. This is not whole B3 or B1/B2/B4 closure, full design/API approval, current Root legacy Ruby application, provider completion or F345 readiness. Remaining publisher/model/style/Field/public-client/HLD/resource/final obligations must be reconciled concretely in the sole contract. No final hash delta, Word, SemVer, CI or release result is supplied. Status stays draft.
+
+
+## Approved whole-contract G1 and G2 reconciliation
+
+INT adopts the complete revision3 material after actual different independent whole-contract pass3 0a3249983ae0e3499a4998af8bc05947da1c30d7b9d2360206183a5c822cee97 reports0 defects,0 smells and0 nitpicks. Root read the complete operative PROPOSAL, CALLABLES-COSTS, EVALUATOR and retained REMEDIATION, authenticated all9 members under bd3f5204fe6bcccbd13d0dd7d3ff9176ecc9e47fcde427f3b8a05b0825169380, all17 ordinary source pins and44 textual evidence pins, and reauthenticated all297 frozen source/include material members. The static census is navigation, not execution or a blanket callgraph proof. Earlier3053/728f packets and failed reviews remain immutable. Full prior canonical1402791B a645 is retained in the Root adoption packet beforeimage. Only the leading status/summary are revised before this append, with an exact inverse recorded. Historical source and runtime plan identities are not rebound.
+
+Q1867/Q1868/Q1871 are closed as design mechanisms. Select the ten coordination callables and the complete larger public model/capture/signed-value inventory, actual occurrence-qualified current and physical source domains, original registry/index retention, mandatory ready evaluator operands and old nested outcome/error ordering. SourceRegistry and SequenceCollector changes are prospective implementation requirements. They do not exist merely because this plan is approved. Select actual coherent Borrowed/Completed read generations, genuine Native pre-publication and REF destination completion, immutable normalization/pending decisions, and explicit admitted ordinary model-clone/OOM policy. New generated properties, metadata, clones, fonts and baselines provide no original input or Source authority. The full source/output/capture account contracts remain independent.
+
+The full design is approved. Prior B1-B4 draft-stop wording now denotes implementation and acceptance obligations, not unresolved material choices. All A1-A18/M1-M14, exact numeric/schema/legacy/lock/error/cardinality contracts and required discriminator fixtures remain. The actual fixed Q731 four-operation witness is bounded evidence only. Required implementation includes all producers, consumers, public clients, HLD03/04/08/10/14, actual resources/peak costs and source/funding/currentness proof. No F345 implementation dependency is unblocked until genuine F358 LOCAL completion is integrated. No held-tree access, baseline update, universal allocation cap, fallible ordinary accessor or new public type is selected by this amendment. Claiming and implementation follow the normal lifecycle and two-writer limit. Final full/Word/font/Native/Python/WASM/hash49/CI/three-host SemVer/F321/sprint close and separate release approval remain required.
+
+The following complete normative revision3 sections supersede only conflicting earlier mechanism proposals and blanket future-test-only design holds. All other retained contracts continue to apply.
+
+
+### Complete adopted PROPOSAL.md
+
+# F358 G1 and G2, concrete whole-contract amendment revision 3
+
+NORMAL supporting revision3 after independent whole-contract pass2 bdd91a32 ended with1D/0S/0N and Root registered/adopted Q1871. Complete immutable packets3053/728f remain beforeimages. Revision2 followed independent whole-contract pass1 60eb2932 with1D/0S/1N. Root registered Q1867/Q1868 and adopted its recommendation. Preserve the entire sealed3053 first packet as immutable beforeimage. Original supporting amendment followed ended reconciliation179a5227. This is not a second plan, approval, product application or runtime result. Current sole plan1402791B a64524d8 and complete historical1400511B da462 prefix govern except for the specific choices below. Read the whole seven-member reconciliation9fe09259 as an immutable input. Aliases D/T/R/C/Sdt/N/F/P/Run/E/S resolve to the exact ordinary frozen sources in SOURCE-PINS. Current Root's legacy Ruby and future F405 composition are separate actual source epochs.
+
+## Governing selection and public surface
+
+Keep all selected B1 physical owner, B2 shared resolver/font/numeric, B3 capture/maps/old-Result and B4 current-domain/reset/fresh-install policies. Unperformed acceptance is not an unanswered design choice. This appendix concretely resolves the two remaining mechanism joins, subject to DIFFERENT whole-contract review and Root adoption. It does not claim that its proposed helpers exist.
+
+Select the previously proposed eighth B2/B4 coordination method because neither known-target method can enumerate targets or supply destination context for a zero-Ruby Field that receives copied Ruby. Replace the unadopted Vec-only candidate, not an existing public method:
+
+```rust
+impl CT_P {
+    #[doc(hidden)]
+    pub fn prepare_ruby_property_targets(
+        &mut self,
+    ) -> crate::Result<(
+        Vec<(Option<usize>, usize)>,
+        Vec<(usize, Option<usize>, bool, (AcceptedRunPath, usize), Option<((usize, usize, usize), Vec<(bool, usize)>)>, &Field, Vec<Option<&CT_RPr>>)>,
+    )>;
+}
+```
+
+The first vector contains the existing one-target optional Field/current Ruby coordinates in child-before-parent WORK order. The second has exactly one row per ACTUAL CURRENT FIELD OCCURRENCE in the same selected preorder, including zero-Ruby Fields and repeated borrows of one shared nested Field allocation. A row's seven fields mean: current field_index, parent field_index or None for a paragraph root, whether the edge from that parent entered its selected cache rather than instruction, actual accepted root run path and root content slot, optional descriptive physical-source route defined in EVALUATOR, actual borrowed Field, and borrowed outer-to-inner run-rPr chain. Root rows have cache-edge false. Descendants inherit the same actual accepted root path/slot until a separate paragraph begins. The root slot can hold the actual outer Ruby rather than a direct Field. The physical-source route is a DIFFERENT domain from lower field_index and is not an oxml_layout::FieldSource. These are all concrete facts emitted by the SAME lower selected traversal, not reconstructed Native index decisions.
+
+The first usize is exactly the occurrence-based field_index accepted by the existing selected one-target methods and lifecycle API within this actual prepared paragraph. It is assigned to EACH encounter before any Native pruning, never once per address. Two rows may have the SAME &Field and DIFFERENT field_index, root path, parent context and outer-rPr chain. This is valid sharing. The full retained lookup key is the actual held paragraph generation plus that full current occurrence coordinate. Root/parent/edge fields retain the structural selection facts and let Native apply its existing policy without recovering ancestry from an address or independently counting fields. Native additionally checks that the row's borrowed Field belongs to that exact occurrence. Pointer membership is only that check, never uniqueness or Source authority.
+
+Each row's borrowed modeled rPr chain belongs to that actual occurrence, not the shared storage allocation. Native clones only small properties it must retain after ending the borrow, with actual capacities accounted explicitly. No whole paragraph, Field or Ruby state is cloned or detached merely to discover context or make addresses distinct. No new public type is selected: this exact concrete tuple uses already-public AcceptedRunPath and existing scalar/reference/Vec types. Its wider return shape is an explicit public Rust API inventory/SemVer/client change to callable8 and callable10.
+
+The method performs the actual shared current preparation ONCE, then one complete traversal by the same private physical/current selector used by prepare_ruby_property_target and ready-only installation. Enumerate actual current instructions and selected cache domains using the existing current Field choice and rt-before-base coordinate policy. Do not enumerate a hidden scalar-displaced cache, baseline, alternate carrier or raw lookalike. Build descriptive coordinates and Field context rows from that same traversal. New row/vector growth is checked and fallible, using existing Oxml size/allocation errors. No Err is used as end-of-enumeration. Preparation retains its selected low-level reached effects on Err. Native owns a detached candidate when that matters for public atomicity.
+
+A current modeled nested Run contributes its actual rPr. A Field instruction operand without its own modeled enclosing Run inherits the actual containing Field's chain. Do not parse opaque instruction XML to invent another style layer. A selected typed cached owner contributes its actual containing current run, including nested Ruby rt/base runs. This is the same modeled-context interpretation as the already selected one-target borrow, now explicit for discovery and REF. All actual modeled layers must appear in both results. A parser-retained unsupported raw style stays raw and cannot be used to fabricate font context.
+
+Field rows borrow actual current occurrences while the prepared paragraph is held. Native consumes the SAME returned occurrence stream as the source of current Field candidates, retaining field_index/root path/root slot/parent/cache-edge BEFORE any Native inclusion predicate. Compute inherited lock/generated state using actual parent occurrence rows, including parents not retained by a later Native projection. Apply existing Native accepted physical-domain eligibility to the row's actual root path/slot and existing actual accepted_toc_runs projection, not by zipping independently traversed lists. A pruned occurrence is skipped with its original coordinate intact, and remaining occurrences are never renumbered. Repeated addresses remain separate rows. The private REF collection uses exact occurrence plus held Field membership to select its context. Only a duplicated FULL coordinate, a missing selected coordinate, actual membership mismatch or non-ready graph is an invalid inventory. A duplicated address is not an error.
+
+Rows have no Source/identity/currentness permission. Native retains checked descriptive coordinates and actual cardinality before ending borrows and making a structural edit. Every later installation revalidates its ready coordinate. Properties-only completion does not change selection, normalize again or replace cache alternatives. Compute all complete properties first and install in reverse/postorder with actual ready checks, preserving an unchanged shared partner. A failed ready check discards the enclosing transaction. No stale coordinate is silently refreshed, and a coordinate from a different paragraph/generation is never accepted merely because its integer matches.
+
+The B2/B4 coordination subset is TEN methods/functions: three lifecycle methods, FOUR CT_P coordination methods, two original style/layout exports and the table-context companion selected below. This is not the full public inventory. Preserve the complete RunContent/RunItemRef/RubyPosition/accessor/storage/signed-property/core-capture inventory from API-AND-CONSUMERS. The additional method and its borrowed Field/CT_RPr return shape enter HLD10, Rust clients, package/API inventory and three-host SemVer/F321. The ninth callable has the concrete existing table consumer and source gap below. No new public type, public callback, generic Field completer, Python/WASM/stub/CLI method or new module/file is selected.
+
+## Immutable readiness, tenth coordination callable
+
+Native cannot inspect RubySourceFact or call the lower crate-private lexical/source-equivalent selector. Calling the mutable target preparation merely to ask whether a readonly generation is needed would detach paragraph owners solely for lookup. Select this ONE substantive public doc-hidden predicate in existing lower text.rs:
+
+```rust
+impl CT_P {
+    #[doc(hidden)]
+    pub fn ruby_property_completion_state(
+        &self,
+    ) -> crate::Result<(
+        bool,
+        Option<Vec<(usize, Option<usize>, bool, (AcceptedRunPath, usize), Option<((usize, usize, usize), Vec<(bool, usize)>)>, &Field, Vec<Option<&CT_RPr>>)>>,
+    )>;
+}
+```
+
+It uses the SAME private selected-current-owner/Ruby eligibility policy as target preparation and the one-target borrow. It validates the actual immutable current graph. The first tuple item is true when contextual completion or actual current normalization/pending clearing is required. The second is Some of actual borrowed Field/context rows only when the actual selected graph is already normalization-ready. Some(empty) is a valid ready zero-Field paragraph. If actual current normalization/pending clearing is needed, return (true,None), never incomplete pretend-ready rows. None is explicit readiness state, not an error or enumeration sentinel. When normalization-ready, return (any selected fresh/meaningfully edited Ruby needs contextual completion,Some(rows)) from one actual shared walk. Complete explicit or actually qualified source-equivalent legacy owners do not require it. A current Field whose normalization would change the selected graph or whose pending flag needs clearing returns true conservatively, before trying to enumerate an unavailable normalized view. An actual old normalization/model error returns its real Err. A true first item is a request to prepare the owned current candidate, not a completion, Source fact, domain coordinate or byte/equality certificate. No font, serializer, Field/paragraph/model clone, mutable getter, URI equality/source inference or output allocation occurs. Its real path/reference metadata growth is checked, fallible and observed, not free or numerically input-funded.
+
+Its real Native consumers are ruby_read_owner's Borrowed-versus-Completed selection, the mutable lazy-paragraph gate before taking get_mut, and REF's immutable actual ready Field/context capture. It also supplies the final ready-core invariant check. REF uses Some(rows) on its actually prepared candidate and never calls a mutable method or get_mut merely to recover zero-Ruby destination context. Borrowed rows have exactly the eighth method's occurrence coordinates, ancestry/root metadata, source order and occurrence-specific context meaning. Join by the full current occurrence under the actual held prepared paragraph generation, with borrowed Field membership as an additional check. Duplicate addresses are valid. Any None at the designated ready REF stage is an internal readiness error, not permission for a lookup clone or an invented empty context. Return row/path metadata growth remains actual checked work even on a false first item. This is not a forwarding wrapper: it makes the substantive actual eligibility/current-graph decision with lower private source/no-op facts. The shared private decision is also consumed by the actual mutating preparer, avoiding duplicate policy. No public RubyState/source flag is exposed. Count this tenth function in the full API/HLD10/clients/SemVer inventory. The change from the originally proposed eight-callable subset is explicit material scope, not an asserted zero-surface implementation.
+
+## Actual table context, ninth coordination callable
+
+Frozen layout/table.rs1965 exposes effective_table_paragraph_properties but returns no run-property layer. Its real conditional cell resolver at2123 is private. Native MUST NOT copy that algorithm, pass None for an actual table, or call that private function as if available. Select this substantive additive companion in the EXISTING public table module:
+
+```rust
+#[doc(hidden)]
+pub fn effective_table_paragraph_contexts<'a>(
+    table: &'a CT_Tbl,
+    styles: &CT_Styles,
+) -> rdocx_oxml::Result<Vec<(&'a CT_P, CT_PPr, Option<CT_RPr>)>>;
+```
+
+Share the actual accepted table/row/cell/logical-grid/conditional-selector traversal and resolve_base_table_properties/resolve_row_properties/resolve_table_style_cell algorithms with the existing effective_table_paragraph_properties. A private visitor has two actual concrete collectors: the existing old paragraph-only output and the new completion context output. That is the existing second consumer justifying its callback generic, not a speculative public visitor. The old public helper retains its exact signature/selection and does not clone run-property values merely to discard them. New result growth has checked length/isize/reservation and existing Oxml allocation/size failure. This is not layout/pagination and has no FontManager or Source input.
+
+For every current typed paragraph the companion returns its ACTUAL cell conditional rPr layer, not fully merged paragraph/outer/own rPr. The returned pPr is the same resolved table+paragraph layer used by the old helper. Native passes only the returned table rPr plus actual paragraph style and outer chain to the selected run resolver, never applies paragraph layers twice. Actual owned current nested tables resolve their OWN table context. Inline controls/revisions/drawing paragraphs keep their actual containing cell context unless an actual nested table changes it. Local lookup uses real borrowed paragraph identity while that table is held, records its descriptive current model path and owned small context, drops the borrow before COW and revalidates the actual ready path. No equality search, Source origin or paragraph clone is used for lookup.
+
+The old helper omits vertical-merge continuation content for its rendering projection. The new completion collector visits retained CURRENT typed paragraphs in those actual cells too, using the SAME real grid/cell conditional resolution, because property completeness is not a promise to paint that cell. It adds no glyph or visible-text contribution. Deleted/unselected/raw alternatives remain under the existing selected current-owner policy and are not retyped or completed. Implement the two collector choices in the shared traversal explicitly, preserving the old helper's skip. This is a material, named output-domain choice, not duplicated Native table logic. Include continuation/omitted-cell/nested-table/conditional cnfStyle contrasts in acceptance.
+
+This ninth function and its existing-file table.rs source seat are explicitly added to HLD10/public API/clients/SemVer/F321 inventory. No new public type is introduced. The earlier seven-callable subset and later unadopted eight-callable candidate are superseded by this TEN-callable coordination subset only, including the immutable readiness predicate above. The rest of the full public inventory is unchanged.
+
+## One completion pass over an owned current candidate
+
+Add substantive private Native methods in existing document.rs/field.rs:
+
+```rust
+pub(crate) fn complete_current_ruby_properties(&mut self) -> Result<bool>;
+
+pub(crate) struct RubyParagraphStyle<'a> {
+    pub(crate) styles: &'a CT_Styles,
+    pub(crate) theme: Option<&'a Theme>,
+    pub(crate) paragraph_style: Option<&'a str>,
+    pub(crate) table: Option<&'a CT_RPr>,
+    pub(crate) outer: Option<&'a CT_RPr>,
+}
+
+pub(crate) fn complete_prepared_paragraph_rubies(
+    paragraph: &mut CT_P,
+    targets: &[(Option<usize>, usize)],
+    context: RubyParagraphStyle<'_>,
+    fonts: &mut oxml_layout::FontManager,
+) -> Result<bool>;
+```
+
+RubyParagraphStyle is a private borrowed context used in two actual ways: an ordinary document paragraph has its own actual style and no external outer layer, while REF/fresh temporary runs use the actual destination paragraph style and already-resolved effective outer layer. This avoids an eight-argument helper and keeps those meanings explicit. The completer resolves each actual returned run chain over that starting layer before passing the effective outer to the existing seven-argument B2 function. It stores no references beyond the synchronous borrow.
+
+The leaf receives only actually needed targets after the single preparation/enumeration and explicit/source-equivalent no-font classification. The outer pass first collects checked descriptive paragraph/target metadata, drops every model borrow, and only if that required list is nonempty invokes actual extract_embedded_fonts followed by new_deterministic/load_embedded_fonts once. Make EXISTING Document::extract_embedded_fonts at N56554 pub(crate), preserving its full body/signature, so the real REF/fresh factory sibling can use it. Its actual return is Vec<rdocx_layout::input::EmbeddedFontSource>, where the existing public alias is (Vec<String>,Arc<[u8]>). No illustrative tuple, loader wrapper or new font API is selected. The complete ready target list and small table/Field contexts are real checked metadata allocations. No pre-extraction occurs on the all-complete/no-op path. The second traversal borrows only already-prepared current owners and performs no substantive normalization replay. A whole-pass false immutable decision returns before taking the DocumentModel mutable deref gateway or any lazy get_mut solely for Ruby completion. No helper changes a lower-to-layout dependency.
+
+The document method walks real main-body, notes, comments and glossary lazy paragraph owners, actual nested tables/controls/revisions/drawings and actual current Field domains under the shared selector. It does not create a second paragraph ownership view. Already package-backed related headers/footers are read through their actual existing typed producer only when that producer already reads/rewrites that part. Do not scan or rewrite every unrelated stored XML part to hunt for Ruby. At each actual typed related producer, the same prepared-paragraph helper runs on its actual owned CT_HdrFtr/note/comment body before its first write.
+
+Preserve the old operation's already-reached structural/model/target/Field/lock guards before new completion. Per paragraph, preparation performs the old current-domain normalization/error prefix first. Complete explicit properties and a genuinely source-equivalent imported legacy owner take their already selected no-font branch. They are not fresh defaults merely because properties are None. For each remaining target, borrow the actual Ruby and actual context, use the shared outer-before-child resolver, and calculate detached complete properties through the seven-argument completer. Drop every borrow before ready-only installation. Never instantiate an incomplete enclosing Field to obtain context.
+
+One completion pass has one lazily created deterministic embedded-plus-bundled manager and one actual bounded embedded-font extraction/load, only after a real missing-property target requires it. Painting managers remain separate, with no cross-manager FontId. Hidden/empty primary context, exact quantization, signed legacy/no-op/edit policy, language/dirty/cardinality and narrow descendant-lock rules stay the selected B2/B4 contracts. Ordinary borrowed model getters continue exposing actual pending state without ambient font work.
+
+The bool means an actual current property value was materialized, not that a scan happened. Aggregate it with existing normalization flags so a successful mutable save/update reopens/commits the actual completed model when needed. Public Field update counts do not count Ruby properties. updated=0 with materialized=true still requires the same successful candidate validation/reopen/commit. A later ZIP, writer, style, Source or required-property error retains its old reached prefix and leaves the live receiver unchanged. This is explicit new materialization behavior, not a count alteration.
+
+## Readonly ownership, one actual completed generation
+
+Use these private concrete ownership/output forms in existing Native document.rs:
+
+```rust
+enum RubyReadOwner<'a> {
+    Borrowed(&'a Document),
+    Completed(Box<Document>),
+}
+
+struct CurrentMainPublication<'a> {
+    owner: RubyReadOwner<'a>,
+    xml: Vec<u8>,
+    writer: Option<MainPartBlocks>,
+}
+
+pub(crate) struct PreparedMainRead<'a> {
+    publication: CurrentMainPublication<'a>,
+    content: Range<usize>,
+    children: Vec<Range<usize>>,
+}
+
+fn ruby_read_owner(&self) -> Result<RubyReadOwner<'_>>;
+fn serialized_main_part(&self) -> Result<CurrentMainPublication<'_>>;
+fn canonical_source(&self) -> Result<CurrentMainPublication<'_>>;
+fn prepared_main_read(&self) -> Result<PreparedMainRead<'_>>;
+pub(crate) fn main_part_with_body_spans(&self) -> Result<PreparedMainRead<'_>>;
+```
+
+Both variants are real. When the actual immutable lower predicate finds no required contextual completion, Borrowed retains the existing real self and no-font/model-copy path, with the disclosed checked immutable metadata work. When completion is needed, ruby_read_owner creates ONE clone_for_staging, isolates its shared read caches, completes that owned candidate, and retains it inside Completed until every model/source/record consumer is finished. It never returns completed-copy bytes with owner=self. These types carry actual ownership and publication together, not a forwarding abstraction or new public receipt.
+
+Before mutating the private candidate, replace main_body_scans with a fresh Arc/Mutex containing the actual copied or empty existing MainBodyScans according to the old snapshot policy. Do not share the original live cache through clone_for_staging, which currently clones that Arc. Retire changed DocumentModel opening/currentness through the existing mutable gateway before COW, invalidate the candidate's derived layout/refusal answers, and invalidate affected current writer proofs. Retained package/parsed source remains its actual historical input, not proof that completed properties were originally present. Never stamp an opening token on completed values by equality.
+
+Factor the existing substantive serialization body into a ready-owner core once. The optional template/scoped form and with-scans form take the already selected actual owner and do not recursively create another generation. All source-specific parent/Word/emission operands stay unchanged. The existing serialized_main_part_with_scans remains the ONE ready-owner core returning its old owned (Vec<u8>,Option<MainPartBlocks>) tuple. The core is called on the already held owner and returns only owned data, so no self-reference into an owner being moved is created. The outer wrappers end that borrow before moving RubyReadOwner into CurrentMainPublication. Add a substantive current_main_publication_with_scans wrapper for the actual isolated callback snapshot and ordinary outer serialization callers. In Completed it uses the generation's isolated scan state and does not install facts into the original supplied live/snapshot cache. In Borrowed it retains the old supplied cache behavior. A Some(template) caller must already be ready from the actual Native pre-current-publication phase and uses Borrowed of that actual candidate, preserving its real input/lineage association. A discovered pending owner there is an internal ready-invariant failure, not permission to clone/rebase a frozen Source operation, silently fall back, infer equal owner bytes or weaken a required positive. The designated Native producers prepare before that call, and required positive tests must reach the ready branch. Borrowed and Completed call that same core. Canonical record copies, fallback full writers and requested body spans happen at their OLD reached positions. A canonical-only consumer does not acquire a new body-span scan/error merely because an owner is now carried. prepared_main_read applies its old record-versus-full-body-span fallback on the SAME held owner, replacing its bytes only through that actual fallback as before.
+
+Every operation on CurrentMainPublication or PreparedMainRead uses its held owner for model, package, retained/current record, identifiers, part name, related stories, layout/frame construction, original/current source proof and picture collection. No consumer combines its bytes with the original caller's self.document, self.package, source lineage or read-cache entries. Methods previously destructuring a tuple now keep the carrier alive across those consumers. Root ownership is not inferred from byte equality or matching ordinals.
+
+In particular, pictures_in_prepared becomes an associated private collector using the held owner, replacing the old self-versus-prepared.document pointer assertion with actual held-owner use. The two actual callers at N37510/N37049 use that collector. All PreparedMainRead methods at N10533 onward use publication.owner, including main_story_layout, story_source_owner_and_layout and whole/block scoped proofs. The true retained package is the held owner's unchanged actual package, while its completed current model and writer remain a different current state.
+
+Returned borrowed model references such as ParagraphRef/ruby stay tied to live original self and are never taken from a temporary generation. Public story/picture/location results are owned descriptors. A readonly API returning StorySource Cows may keep original borrows only in Borrowed. From Completed it converts every escaping source XML to owned bytes at the old return boundary and drops the owner only after all owner-sensitive work has completed. MainStoryLayout retains its actual owned Arc scan facts. It is not an original-model/currentness certificate. Public StoryItemRef continues holding original self and its strict descriptor, and each value read obtains a coherent generation anew.
+
+Strict StoryId fingerprints and ContentLocation paths are never rewritten by ordinal. A pending readonly generation provides deterministic canonical bytes for the same unchanged original model/styles/theme/font data, but that equality is not Source authority. A checked edit clones the original, performs the same required completion on its actual candidate, then checks the ORIGINAL locator against that candidate's actual canonical owner. New geometry/property bytes after a real edit make stale locators stale normally. Required new lifecycle APIs perform their specified instruction/form and structural destination guards before completion, then actual canonical fingerprint/currentness validation, then ready edit/publication. This makes explicit the new completion frontier rather than promising a late stale error before every possible font failure.
+
+## Whole actual publisher/caller disposition
+
+CALLERS.json is the complete source-token census over all220 frozen Rust/Cargo inputs for the affected existing families. It includes definitions and tests, preserves actual lines, and is an applicability inventory rather than a claim of all executable paths. The following table assigns the normative production groups. No ordinary facade by name is presumed to lack a current owner.
+
+| Actual group | Selected concrete disposition |
+|---|---|
+| N31155 prepare_staged_package_in / N31268 prepare_staged_output / N30966 staged_current_output | Keep required old model/preflight prefix. Complete actual mutable candidate before its first required-property-sensitive publication. prepare_current_field_models keeps its old current Field error/normalization prefix and gains the same actual Ruby preparation and ready-target helper before affected publication. Track materialized bool in normalized result. No final-save-only hook. |
+| F3409 update_fields / F4046 update_fields_with_policy / update_all_fields / layout-backed and merge/update entry families | Complete their owned candidate before the old related flush, physical projection, evaluator/layout snapshot or copied-cache constructor respectively. Keep earlier argument/target/lock guards. Carry materialized flag through old validation/reopen/commit, with result counts unchanged. Readonly evaluator views use one held generation throughout evaluator model and layout input. |
+| N31549/31553/31566 serialized main, N31614/31618 canonical source, N31638 prepared read, N31672 spans | Return owner-carrying publication/read as above, with one ready-owner core and old lazy span/fallback decisions. No owner=self on completed-copy output. |
+| N28387/28391/28396/28398 opaque relationship scan, N28607 unchanged checks, N28688/29092/29094 drawing IDs, N29313 relationship remap, N29437 main IDs, N29744 image canonicalization | Mutable candidate entry completion precedes the first selected write. Every local serialization/masked-model comparison uses the carrier's actual owner. Mask a clone of that owner, not original self. Relationship scalar/part/identifier errors retain their old reached positions. |
+| N31333 carried scans, N31736 source_blocks, N32135 main_part_xml_in, N35883 namespace-restored source, N43147 unsavable proof | Keep carrier through all block/frame/currentness proofs. Failed optional proofs retain old fallback and do not publish original-self cache facts from a Completed generation. Callback/scoped Some paths are ready-owned before freeze, as below. |
+| N33866 spanned_story_sources, story_sources_and_main_layout, N36162 direct item and N36233 cell story | Build XML, related sources and model/layout against one selected owner. Escaping Completed sources become owned. Never call original-self main_story_layout on completed-clone bytes. |
+| N37001 inserted-picture checked candidate, N37508 pictures, N52926 scoped candidate, N53138 block proof | Mutable candidates are completed before strict canonical lookup. Pure pictures holds the owner generation. Original strict locators and changed-owner negatives remain, no ordinal refresh. |
+| N53434 callback snapshot and N53742 template_note_identities, template_main_sources/current frozen-input/lineage factories | Retain original Core input acquisition and actual original clone ancestry, then complete the actual owned Native candidate BEFORE publishing its current Source programs/callback view. CALLABLES-COSTS fixes the exact Template production order. Keep this exact owner alive for every callback current-view/source/program correspondence. An original caller view may use its own readonly generation but cannot be asserted pointer/model-equal to the candidate by output equality. Existing exact current/original joins are established on the actual candidate before freeze. |
+| F4138/F4457 physical Field paragraph/box reads and related source selectors | Keep carrier while deriving current typed owner/context, not just bytes. Actual selected related parsers run at their old positions and use the same prepared destination/current context. |
+| N32799 dirty related flush, actual header/footer/comment/note/glossary writer sites | Run the same paragraph completion helper on that actual already-owned typed producer before its first writer. Imported source-equivalent no-op keeps raw/explicit properties and no-font path. No unrelated package-wide XML parser pass. |
+| F4281 candidate REF setter and F21069 final typed installer | Complete copied owned runs with exact destination context BEFORE the first checked setter. Store complete runs in CachedFieldUpdate. Final installer does not recomplete or change the lookup domain. Preserve notes/comments/identity staging order. |
+
+For a callback result that introduces model data, contextual completion belongs at the actual Native owned-result producer BEFORE it is handed to a checked Source writer. It does not run font work inside a frozen lower callback or mutate a source-qualified borrowed graph. Existing template callbacks returning scalar data do not gain a model mutation capability. A current low-level ScopedWordOperation on an independently supplied incomplete fresh model still has no Native style context and keeps its existing context-free required-property refusal. It is not the promised contextual Native factory.
+
+F405 original-host accounting remains its already selected actual operation account. Completion/cloning never adds emitted properties, generated XML, a completed snapshot, font bytes or baseline storage as new Body input. A final composed Some path inherits that actual owner through ready serialization and all old producer/status gates, acquiring before candidate completion from the original required input domain. No claim that frozen F358 already has a current F405 signature follows. This appendix defines placement, not new numeric input policy or a completed provider. Source, Word, Field and actual emitted-copy ledgers remain their own existing roles.
+
+## REF destination context before checked attachment
+
+Extend the existing private RefCopyField with one concrete context value:
+
+```rust
+struct RefRubyContext {
+    pub(crate) paragraph_style: Option<String>,
+    table_properties: Option<CT_RPr>,
+    outer_run_chain: Vec<Option<CT_RPr>>,
+}
+```
+
+The collector receives the actual destination paragraph's selected prepared Field context row from the tenth immutable method, paired by its exact retained current occurrence under that SAME held prepared paragraph generation and checked Field membership as described above, plus its actual paragraph style/table context. It clones only those real small property values. Preserve collect_ref_copy_fields' existing root/instruction/current-cache encounter order, lock propagation, generated and suppression flags. Carry the lower row's original occurrence coordinate through the callback-free collection, including skipped rows and shared aliases. Attach context by that coordinate plus held Field membership, not address uniqueness or a separately counted Native index. No pointer-to-temporary, equal-value search, extra typed parser, fake Field or paragraph clone for lookup.
+
+Existing related legacy_story_paragraphs and textbox parsers already produce owned paragraphs. Prepare each actual record before its existing consumption, then immutably enumerate its ready contexts, extract real rows while it is alive and move the context values into RefCopyField. Do not retain borrowed references after the record drops. Actual current main/table paragraphs use their real table/paragraph context. Instruction Fields inherit the modeled chain as selected above. Zero-Ruby Fields still receive a context row because their REF replacement can introduce Ruby.
+
+At F4281, after old copy/reference/note/comment preparation and before the old candidate.set_cached_runs_with_comment_ranges, move the ACTUAL copied Vec<CT_R> into the already selected temporary existing CT_P staging topology. Supply RefRubyContext, real destination styles/theme and the one lazy manager to the shared completion helper. Use the destination outer chain as the starting effective outer context of the temporary runs, not the temporary paragraph defaults. Move the SAME complete Vec back, then invoke the existing checked setter once. Existing nested Field/current/lock errors precede new completion according to the selected prepare prefix. No incomplete new enclosing Field is constructed. Complete and source-equivalent copies keep no-font behavior. Final F21069 applies the already complete typed runs and ordinary normalization exactly once at its old location.
+
+The formatting source still determines copied run payload/properties. Completion uses DESTINATION paragraph/table/outer inheritance for genuinely missing automatic values only. It preserves explicit source components and no-op legacy qualifications. It never borrows a source paragraph's style merely because copied bytes or Field instructions match.
+
+## G2 chosen existing ordinary model-clone domain
+
+Select an explicit material reconciliation of earlier conditional A15 wording. There is NO identified numeric whole-Ruby-state clone reservation in current WordOperationWork. This appendix does not invent one, relabel a Text or output reservation, increase a cap or make ordinary accessors fallible. The actual clone in source_model_paragraph belongs to its preexisting admitted ordinary Rust model-clone domain, while actual writer/source/capture/factory copies remain governed by the existing checked operation ledgers. Earlier text requiring a presently nonexistent numeric debit for every actual Source-stage Rust COW detach is superseded ONLY for this model-clone domain. It remains forbidden to escape an actual existing reservation for an operation that DOES have one.
+
+The source facts supporting this choice are D7760..7785: actual ingress identity check, admit_word_model(Paragraph), existing Field/property registrations, paragraph.clone, then normalization with the real field_work. The existing clone was never a Text/source-publication debit. R RubyState makes that clone shallow initially, then performs a real delayed state clone on first mutable descent. Preserve the same actual model/source error and output work owners rather than charge a fictitious output. This is a policy selection, not a claim model admission numerically pays or universally byte-caps a copy.
+
+Before entering mutable Ruby storage solely to reach a nested Field, use the existing immutable run_field_at on the actual current path. Add a private Field normalization decision helper calling the SAME ordered_normalization_plan. It returns true for a real plan OR an ordered owner whose pending flag must be cleared. A false result has performed the old required model/work validation and proves no normalization mutation, so skip that mutable descent. A true result drops all immutable borrows, takes the real current path once, and calls the existing normalizer. It may revalidate its actual detached receiver, but performs substantive normalization once. Do not skip pending clearing, swallow an old planning Err, use only is_unchanged, compare serialized text to authorize a skip or normalize a baseline child.
+
+The immutable decision is fallible before a needed detach and retains the old actual planning/model/work error. Its successful true result is not a reservation or source receipt. The actual repeated read-only validation on the detached receiver is disclosed work, not a repeated parser or new account. If path lookup no longer names the same actual current kind after callback-free borrows end, retain the existing path-changed error. No user callback occurs between decision and descent.
+
+Apply this one private decision/mutation selection at normalize_run_field_owners_in, covering D7785, T8445/T8455 and Sdt1973 through their existing shared traversal. Do not independently patch three callers with copied policy. Direct ordinary cached_field_mut/ruby_text_mut/base_runs_mut/properties_mut/raw_xml_mut keep their present public return/error domains. A returned &mut CT_Ruby alone does not clone state. Only actual state mutation may detach it.
+
+## Exact topology, copies, limits and lifetime
+
+CT_Ruby::clone shares current Arc<RubyState> and source_fact Arc. RubySourceFact shares one raw Arc<Vec<u8>> and owns its word-prefix vector plus a baseline Arc<RubyState>. The baseline is never traversed as current Word input or output ownership. A real Arc::make_mut state detach clones current RubyState's Option<CT_RubyPr>, rt/base Vec<CT_R> and Vec<Vec<u8>> raw payloads. CT_R clone clones its owned properties/content/raw/string/vector fields by their ACTUAL Clone implementations. Nested CT_Ruby handles and existing Arc-backed Field/source/ordered-paragraph members share their real allocations until their own later needed mutation. Do not call that recursively shared storage copied, and do not call owned Vec/String capacity shared. The implementation packet must enumerate these actual clone fields against their final source rather than infer payment or cost from derived equality.
+
+Old Word model depth/table/owner admission still occurs before the outer clone. The new immutable Field decision adds its actual existing planning/validation before a needed state detach. There is NO newly promised fallible allocator for ordinary Vec/String/Arc::make_mut clones, no numerical model-copy allowance and no universal byte cap inferred from Word depth/owner limits. Rust's existing ordinary allocation failure/OOM behavior remains. This explicit limit is material and must remain visible in HLD/resource acceptance, not described as refusal-before-allocation protection. Actual checked metadata reservations and actual output/source/capture copy refusals still execute at their own original sites before their corresponding growth or install.
+
+For a fixed operation, define S as actual current owned allocations copied on each needed detach, H as shared current/baseline/source allocations retained once by identity, M as actual checked metadata/frontier/work storage and O as actually emitted/copy buffers. Peak is the measured simultaneous live union of original/H, detached S, M, O and completion manager/owned read generation. Do not claim a universal constant or count len as capacity. Record each actual detach attempt/count, actual capacities and nested owned versus shared bytes at its real clone site with existing observation mechanisms, including failures and retained prefixes. No second counting traversal or new observer framework is selected. An unchanged nested normalization must have zero Ruby state detaches. Many genuinely changed nested Fields may detach each distinct shared current state once per live ownership generation, with later outer clones reflected honestly.
+
+The old captured source fact and baseline remain held until their genuine owners drop. A Completed read generation releases its private model, caches and manager after dependent publications/proofs finish. Escaping snapshot XML is ordinary owned output with actual copy cost, never new source input. Live original models, caches, handles and package bytes remain unchanged on a readonly generation failure. A mutable candidate failure discards only that candidate while its real already-spent operation work remains. No allocation, ledger or I/O rollback is invented.
+
+## Contract closure versus actual evidence
+
+The original fixed Q731 literal and four operations are actually qualified by Root62706 and d116c2af on D6ced78db/Tfcfa76eb. Preserve that result and all failed historical epochs without replay or retuning. The new completion/generation/REF/decision mechanisms are prospective and UNIMPLEMENTED. Their lack of code is implementation/readiness debt after a coherent independently reviewed contract, not another unanswered user choice.
+
+Before approval, DIFFERENT review must assess this exact owner-carrying return/API change, modeled Field context rows, read-only/source pair disposition, error order, copy-domain reconciliation and normative callers together. If clean, replace obsolete blanket future-test-only draft stops with normal implementation and acceptance obligations. No source grant or approval follows merely from this author's coherence claim.
+
+All A1-A18/M1-M14 remain. Required local discriminators include pending fresh/native read versus live getters, complete/default/base edit, early update/related writer, actual zero-Ruby REF destination receiving copied Ruby, instruction/current/scalar/locked domains, owned and borrowed read generations, original strict owner/source/currentness and cache isolation, postorder target installation, old preflight/font/error/ZIP precedence, zero-detach unchanged nested Field, pending-clearing real mutation, changed nested detach topology and actual clone peaks, model/source/returned facts and all old Q731 assertions. HLD03/04/08/10/14 and full public clients/API inventory are implemented before verification. Full scoped/strict/code microscope, integrated LOCAL/provider ancestry, final Word/font/Native/Python/WASM/hash49/CI/SemVer/F321/sprint close and separate release approval remain mandatory. F345 is not unblocked by this material packet.
+
+
+## Q1871, evaluator binding and physical source domain
+
+EVALUATOR is a normative part of this revision and supersedes any first/revision2 implication that emitted output coordinates alone fix evaluator source binding. Both callable8/10 now include the exact optional descriptive physical-source route in their row tuple, keeping TEN callables and zero new public types. Native actual registration, explicit ready operands, canonical qualification, nested slots/counters/outcome sequencing, SEQ and other actual source consumers follow EVALUATOR. Lower occurrence index, real canonical FieldSource and dense public evaluation index remain distinct. No route or successful evaluation grants checked Source/writer/currentness authority. All unchanged G1/G2 clauses above remain operative.
+
+
+The actual internal Layout sequence consumers of callable8/10 are explicitly added by EVALUATOR: the concrete private prepared_sequence_occurrence_input uses8 only for genuinely required current Field preparation and10 for immutable readiness, preserving the original SourceRegistry and its physical indices, then actual SequenceCollector consumes10 ready occurrence rows with the SourceRegistry physical route map. This changes no callable count, creates no public type and does not paint/attribute Ruby glyphs or invoice the prepared model as original input. SourceRegistry/sequence registration, current-view preparation, Native binding and actual values must be reviewed as ONE operative contract.
+
+
+### Complete adopted CALLABLES-COSTS.md
+
+# F358 normative callable, caller and cost supplement
+
+This is part of PROPOSAL, not another plan or a grant to implement. All additions below are prospective. Actual frozen pins and a complete static token census are separate packet members. Exact lower/Core/Layout/Native error enums, aliases and prior result mappings remain existing types. A code signature written here is normative for the proposed amendment, not a claim that frozen code compiles against it.
+
+## Coordination inventory
+
+| Count | Callable | Selected signature and role |
+|---|---|---|
+| 1 | Document::set_ruby_properties | Existing selected plan signature, actual ContentLocation then optional Field/current Ruby selection, explicit None reset, staged atomic commit |
+| 2 | Field::set_cached_ruby_properties | Existing selected plan signature, one ready complete current target, standalone detached Field commit |
+| 3 | Document::insert_field_with_cached_runs | Existing selected plan signature, real destination contextual completion before checked Field construction |
+| 4 | CT_P::prepare_ruby_property_target | Existing selected known-target borrow, contextual rPr chain and lexical-only candidate bool |
+| 5 | CT_P::set_prepared_ruby_properties | Existing selected ready-only complete installer, no normalization replay |
+| 6 | complete_ruby_properties | Existing selected seven arguments in plan:122, one shared substantive metrics/default algorithm |
+| 7 | resolve_run_properties_with_outer | Existing selected five arguments, promotion/refactor of S586 shared substantive precedence |
+| 8 | CT_P::prepare_ruby_property_targets | Exact signature in PROPOSAL. Complete postorder coordinate list plus occurrence/parent/cache-edge/root-path-slot/actual-Field/context rows, including zero-Ruby Fields |
+| 9 | effective_table_paragraph_contexts | Exact signature in PROPOSAL. Actual table conditional run context and paragraph selection, not a Native duplicated resolver |
+| 10 | CT_P::ruby_property_completion_state | Exact signature in PROPOSAL. Immutable substantive eligibility/current normalization/pending decision plus optional ready borrowed actual Field-occurrence/context rows with the SAME full concrete shape as callable8 with real lower private facts |
+
+No other public function, type or binding method is selected by this amendment. This does not erase the rest of the full F358 public model, capture and signed-value inventory in the canonical plan. Count these ten despite doc-hidden. All ten and their concrete return types enter Rust API clients, three-host union, HLD10 and F321. Existing public ordinary borrowed model getters remain infallible or retain their current Result/Option type as applicable.
+
+## Concrete private work records and existing traversal
+
+The actual existing mutable paragraph domain is N30818..30964: body via visit_body_paragraphs_lazy, footnotes in stored note/paragraph order, comments in stored comment/paragraph order, then glossary parts/slots via visit_slot_paragraphs_lazy. Reuse exactly this domain and ordering. It includes the actual existing lazy owner variants N26280..26346. The callback signature remains the existing FnMut lazy visitor with a captured first Error, not a new public visitor. No model clone or get_mut occurs for a false-first-item paragraph. Drop its borrowed checked row metadata after any actual context capture. A readonly immutable walk of these same owners and actual nested current paragraphs performs the readiness decision before a completed generation is chosen.
+
+Use these actual private owned metadata forms in existing Native document.rs:
+
+```rust
+struct PreparedRubyParagraph {
+    ordinal: usize,
+    paragraph_style: Option<String>,
+    table_properties: Option<CT_RPr>,
+    targets: Vec<(Option<usize>, usize)>,
+}
+```
+
+The ordinal is the descriptive zero-based position in the actual existing lazy whole-model visitation above. It is never a ContentLocation, Source proof, stable identity or API handle. First pass calls the immutable lower predicate, takes get_mut only for true, prepares once, clones actual small style/table values and stores only required target coordinates. Lower normalization changes selected Field cache domains within the paragraph, not the outer body/table/control paragraph topology. Second pass repeats the SAME existing lazy paragraph walk, checks each retained ordinal and ready target, and invokes the leaf without preparing again. No callback or structural body edit occurs between passes. A real missing/extra paragraph or non-ready target returns the existing Native invalid-current/model error and discards the candidate. Do not repair an ordinal by equal text, output or Source. All index additions/reservations and target/record multiplication are checked before growth with actual existing allocation/size mappings.
+
+Table context capture runs while the actual table is immutably held. effective_table_paragraph_contexts returns actual paragraph borrows. Map them to the actual paragraph occurrences of that same held model by pointer identity during this synchronous capture, retaining owned small context and the descriptive existing traversal ordinal. Pointer membership here is model lookup, not a source-origin receipt. Do not retain raw pointers, references, temporary tables or an address from a clone after releasing the borrow. The subsequent prepare and ready replay use only the actual unchanged paragraph topology of the candidate. For untabled paragraphs the table layer is None. A table result never replaces the paragraph's own style identifier or adds inherited properties into XML. Related already-owned CT_HdrFtr/note/comment producers use their real analogous local paragraph visitation and local ordinal work list before the first writer. They do not claim that a retained related input is already a live Document model owner.
+
+PreparedRubyParagraph is substantive work ownership, not a forwarded result wrapper. The ordinary document pass and the actual related producer use its checked target/context storage. No trait or generic parameter is added for this record. The manager is created only after the checked global/local required target list is nonempty. It lives through the pass, is reused by every actual required target, and drops before a carrier escapes. FontId never escapes into stored CT_RubyPr.
+
+The known-target borrow is deliberately used only after all-target preparation. REF context-only lookup uses the tenth immutable ready rows, not that mutating borrow or eighth method. The extra immutable row metadata is checked and real even for zero Ruby. Its shared private implementation must have a ready branch which does not perform normalization when ready, preserving its old external preparation behavior. The leaf computes every target's detached CT_RubyPr into a checked work vector before installing in postorder. Returned borrowed rPr layers and Ruby references end before each ready-only installer mutably borrows CT_P. Each setter retains the actual selected source/ordered metadata invalidation from the prior contract. No array of live mutable Ruby references is held.
+
+## Ready serialization and carrier methods
+
+The exact public(crate)/private carrier types are in PROPOSAL. PreparedMainRead is pub(crate) because actual field.rs retains it. Keep its fields and the other carrier types private to document.rs. Where a sibling needs model/layout/source, add only substantive pub(crate) methods on PreparedMainRead, matching its actual existing methods and using publication.owner internally. The actual sibling consumers use these pub(crate) projections with lifetimes tied to the carrier: `fn document(&self)->&Document`, `fn xml(&self)->&[u8]`, `fn content(&self)->&Range<usize>` and `fn children(&self)->&[Range<usize>]`. `fn into_xml(self)->Vec<u8>` is available only for an owned-output-only consumer after every owner-dependent proof is finished. These are concrete projections of the substantive held-generation aggregate, not a standalone forwarding wrapper. They cannot outlive the carrier or pair completed bytes with original self. Existing lower source methods accepting a borrowed Document use document() while this carrier lives. The sibling migration keeps both projected borrows held together, rather than extracting XML then later calling original self.
+
+```rust
+fn current_main_publication_with_scans<'a>(
+    &'a self,
+    scans: &mut MainBodyScans,
+    template: Option<&mut TemplateMainWriter<'_, '_>>,
+) -> Result<CurrentMainPublication<'a>>;
+```
+
+All existing template optional lifetimes/operand types and error mappings remain those of N31566. The normative change is output carrier and actual owner selection, not input scope shape. The ready core's original tuple output is unchanged, and it is called on the held owner after selection. `_in` wrappers likewise preserve their actual optional TemplateMainWriter reference. A returned carrier owns no reference to its own Completed allocation.
+
+The ordinary serialized/canonical wrappers borrow the actual self for Borrowed or own the one staged model for Completed. Canonical output and writer fallback are created only at their existing reached sites. `main_part_with_body_spans` returns PreparedMainRead and retains content/children and writer in that same carrier. Callers extract XML or spans only while using the same held owner for every associated model/part/proof. A consumer that needs only owned XML may move or clone that XML after its last owner-dependent proof, paying the actual old/new output copy, never retaining source/model facts from a dropped carrier.
+
+Migrate existing PreparedMainRead methods at N10533 onward rather than add a parallel read API. Their story/model/frame/currentness calls use publication.owner. Change pictures_in_prepared from `&self` plus prepared into the associated actual prepared collector, removing the original-self debug pointer assumption at N37520. Its actual two production callers N37049/N37510 hold one carrier each. `StorySource<'_>` can borrow from Borrowed while the original owner lives. An escaping source built from Completed must own its XML/descriptor strings before carrier drop. `MainStoryLayout` already owns Arc-based layout facts and remains such, with actual completed-generation facts, not source authority.
+
+## REF collection, exact private signatures
+
+Add the RefRubyContext field shown in PROPOSAL to actual RefCopyField. Use a concrete private collection state because context membership, flags and cursor consistency are real work, with two substantive consumers, append and the occurrence-qualified record collector:
+
+```rust
+#[derive(Clone, PartialEq, Eq)]
+enum RefParagraphOccurrence {
+    Body { paragraph: usize },
+    Related { part: usize, paragraph: usize },
+    TextBox { source: usize },
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct RefCurrentOccurrence {
+    paragraph: RefParagraphOccurrence,
+    field_index: usize,
+    root: (AcceptedRunPath, usize),
+    physical_route: Option<PhysicalFieldRoute>,
+}
+
+struct NativeFieldEvaluation {
+    evaluations: Vec<FieldEvaluation>,
+    visible: Vec<bool>,
+    occurrences: Vec<RefCurrentOccurrence>,
+    ref_copies: Option<Vec<RefCopyField>>,
+}
+
+struct RefCopyField {
+    field: Field,
+    locked: bool,
+    generated: bool,
+    suppress_copied_references: bool,
+    paragraph: RefParagraphOccurrence,
+    field_index: usize,
+    root: (AcceptedRunPath, usize),
+    physical_route: Option<PhysicalFieldRoute>,
+    context: RefRubyContext,
+}
+
+struct RefRubyOccurrence<'a> {
+    field_index: usize,
+    parent_field_index: Option<usize>,
+    entered_cache: bool,
+    root: (AcceptedRunPath, usize),
+    physical_route: Option<PhysicalFieldRoute>,
+    field: &'a Field,
+    context: RefRubyContext,
+    locked: bool,
+    generated: bool,
+}
+
+struct RefRubyCollection<'a> {
+    paragraph: RefParagraphOccurrence,
+    occurrences: Vec<RefRubyOccurrence<'a>>,
+    fields: &'a mut Vec<RefCopyField>,
+}
+
+fn collect_ref_copy_fields(
+    field_index: usize,
+    field: &Field,
+    suppress_copied_references: bool,
+    collection: &mut RefRubyCollection<'_>,
+) -> Result<()>;
+
+fn append_ref_copy_paragraph(
+    paragraph: &CT_P,
+    suppress_copied_references: bool,
+    collection: &mut RefRubyCollection<'_>,
+) -> Result<()>;
+```
+
+Create RefRubyOccurrence records from the tenth immutable method's live ready Some(rows) for this actual prepared paragraph BEFORE collection/pruning. Retain every supplied original field_index, parent/cache-edge and accepted-root path/slot. No address deduplication occurs. Build lock/generated flags in shared row preorder: locked is this actual Field's lock OR its parent's inherited lock, and generated is parent's generated OR this row's entered_cache. Roots start with inherited lock/generated false. An excluded parent still supplies actual ancestry flags. Cache-edge means entry into the parent's selected current cache, not merely lexical containment in a shared Ruby. Suppression remains the actual paragraph/story flag. Clone only each occurrence's small destination context, not Field/paragraph/Ruby for lookup.
+
+append_ref_copy_paragraph iterates this shared occurrence list in original selected order and applies existing Native accepted physical-domain policy using each row's actual accepted root path/slot and the existing accepted_toc_runs projection. It must not start another Field recursion or independently number nested Ruby fields. Existing Native domain/lock/generated/suppression rules determine retention, with exact coordinates preserved through pruning. A retained root/child emits one collect_ref_copy_fields call using that original field_index and borrowed Field. This replaces the old recursive address-unqualified discovery role of collect_ref_copy_fields with an occurrence-qualified record visitor. It preserves the selected root/instruction/current-cache encounter order and all old inventory-count checks against the evaluator's SAME occurrence-bearing stream. The evaluator/physical inventory carries the original coordinate before pruning too, rather than zipping an independently compacted count. Existing non-Ruby order/count results stay exact.
+
+collect_ref_copy_fields looks up the supplied field_index in its actual paragraph-local occurrence records, verifies all retained root/parent facts and actual held Field membership, then emits RefCopyField with that occurrence coordinate and owned context. A repeated address with a different valid coordinate is accepted. Only duplicate full coordinates, missing selected coordinate or actual membership mismatch errors. Do not use the address as a unique key, arbitrarily select the first equal pointer, count prior aliases to guess a coordinate, or detach to obtain uniqueness. The existing field.clone() remains the ordinary payload snapshot AFTER correct occurrence/context selection. The resulting RefCopyField adds the private paragraph-scope tag, field_index and root path/slot to its already selected context, so update/REF replacement carries its actual destination occurrence through intermediate pruning. No ordinal is refreshed after an edit.
+
+Native's actual current Field evaluation and REF collection use the SAME emitted occurrence stream and preserve coordinate lineage through their own filtered projections. A scalar-hidden/unselected lower domain emits no row. A Native-specific excluded row keeps its original lower coordinate in any descriptive diagnostics and is skipped without renumbering remaining rows. These coordinates never certify Source, currentness or model identity. Their scope ends with that actual prepared paragraph generation and callback-free phase. Completion happens only after lookup metadata is fixed and borrows end.
+
+RefParagraphOccurrence is a PRIVATE descriptive prefix in this one actual owned update snapshot, not a public type or a generation certificate. At F4059 use the existing collect_body_paragraphs enumeration index. At F4063 use the existing field_story_parts enumeration index and that actual legacy_story_paragraphs record index. At F4067 use the existing text_box_cache_paragraphs source index. The actual original owned snapshot stays held through existing update/installation. This prefix plus field_index and root path/slot makes paragraph-local equal integers unambiguous across the flattened REF inventory. While borrowing a given paragraph, require its actual lower row membership too. After a local parsed related paragraph is dropped, its retained coordinate is descriptive provenance attached to already-owned Field/context only and cannot authorize another lookup or Source claim. A later actual edit uses existing strict source/physical update guards and must not reconstruct a qualified receiver from this coordinate alone. No public new type, stable handle, counter service or source receipt is introduced.
+
+The existing private evaluate_fields_with_policy changes prospectively to this concrete signature, not a public method:
+
+```rust
+fn evaluate_fields_with_policy(
+    &self,
+    context: &FieldEvaluationContext,
+    missing_merge_fields_as_empty: bool,
+    collect_ref_copies: bool,
+) -> Result<NativeFieldEvaluation>;
+```
+
+The real public evaluate_fields caller at F3171 passes false and consumes evaluations/visible with its existing public visibility filtering and final DENSE public FieldEvaluation.field_index numbering unchanged. Do not replace that public index with the lower current-occurrence index. The real update caller at F4053 moves its existing clone_for_staging original snapshot from F4054 to immediately after the existing prepare_physical_story_projection guard, then invokes original.evaluate_fields_with_policy with collect_ref_copies=true, taking matching owned ref_copies from this SAME evaluation traversal. The actual original snapshot remains held throughout both evaluation/context collection and later update/source work, with no callback or model edit during row collection. This removes the separate F4055..4072 Field/paragraph inventory reconstruction from update_fields_with_policy, not its old domain/Source/count checks. No extra paragraph parser or Field clone is added for identity. Existing actual cloned RefCopyField payloads are produced synchronously at their corresponding evaluation row, while real related/textbox records are held, rather than during the later independent parse. ref_copies is None on the ordinary public evaluation path and Some on the actual update path. These are two named real consumers, not a new product feature flag.
+
+The existing private Evaluator::evaluate_story implementation consumes each actual paragraph's tenth-method ready occurrence rows instead of independently recursing Fields and assigning an unrelated nested Ruby count. Keep its actual evaluator state, sequence snapshot/source-node/visible/legacy logic with EVALUATOR's explicit binding, ready operands and nested outcome order. The same root/parent/cache metadata selects existing policy and inherited flags. Retained evaluations, visible markers, private occurrences and optional RefCopyFields are appended as one actual row event with checked growth. RefParagraphOccurrence comes from the existing body/related/textbox loops at F3219 onward and retains their existing part/record order and general-field-context flags. Actual lower rows are ready before this phase under G1. Needed preparation for an actual already-parsed local owner happens before its immutable evaluation/REF row view, with existing old errors and no font for a no-op. No trait, generic callback or public evaluator type is added.
+
+At F4073 keep the count check and require each returned RefCopyField's full private occurrence to match NativeFieldEvaluation.occurrences before any F4177 update filtering. That actual loop may retain its aligned full vector and set updates to None for locked/generated/dirty/non-REF rows, because both originated from the SAME row event and were key-checked. It must not compact then zip unlike inventories or infer source identity from matching keys. Public evaluation filtering/renumbering stays a separate final facade projection after these internal facts. Existing strict physical/Source checks still execute at their original reached update/attachment sites. Metadata errors can arise at actual discovery before a later old evaluation error, an explicit new checked-work frontier, never a reason to swallow an already reached old error.
+
+The ordinary payload Field clones previously created in the later REF collection are now created during evaluation only on collect_ref_copies=true. Their count/domain is the selected same actual retained Field occurrences, not an extra identity clone, but their LIFETIME OVERLAP changes: accumulated RefCopyFields can coexist with actual layout input, evaluator/sequence snapshot and the currently parsed related record. This can raise peak compared with the old two-phase path. The exact final resource qualification must measure that simultaneous live union and any retained original/current/baseline graphs, including new row/path/coordinate/context vectors. No constant-factor or unchanged-peak claim follows from equal clone counts. Public collect_ref_copies=false does not build these payload clones. No new numeric copy allowance, baseline input or fallible ordinary Clone is selected. Existing old admission and real output/capture/refusal owners remain, with ordinary model OOM limits explicitly retained.
+
+Evaluation and REF results attach this SAME private prefix/current coordinate while consuming the lower rows, before either projection prunes anything. Existing count agreement remains as an additional check, while selected row correspondence compares full retained keys and actual reached domain, not position in separately compacted vectors. For related/textbox graphs bind and retain each existing parsed record while both synchronous consumers process its lower occurrence stream, then drop that record. Do not parse a second model or clone a paragraph to recover coordinate correspondence. Main-body consumers borrow the actual ready snapshot model. This is the required Native collector integration, not permission to manufacture matching keys after an independent evaluator traversal. Existing evaluation logic/guards receives actual row.field and its inherited flags. It does not define another nested Ruby walk. Old Source/physical update errors remain actual guards, and these descriptive keys grant no extra Source or currentness credit.
+
+F4059, F4063 and F4067 now propagate `?` from append and its real checked context storage. For related/textbox sources, bind the existing parsed paragraph record to a local owner, prepare it once only if its real state requires preparation, then form immutable ready rows/collection while held, collect, then drop rows/record. The previous inline temporary at F4068 becomes that local, without an extra parse. Local contexts cannot borrow destination style/table values that are dropped first, because RefRubyContext owns those values. Borrowed Field rows end before the record is mutated again. The new completion-manager lifetime belongs to the whole actual update/fresh operation and is lazy across all copied replacements, not one manager per Field.
+
+At F4281 move actual copied runs into a temporary CT_P, use destination context already carried in the RefCopyField and real document style/theme/font sources, complete selected children postorder, move same runs back, then old checked setter. The old candidate validation clone of runs/comment ranges remains an ordinary existing clone unless separately changed under a reviewed implementation diff. No claim that moving runs removed the old setter's validation copy. CachedFieldUpdate stores only complete runs. F21069 remains final actual typed installer with no extra contextual completion. On later error discard the actual update candidate and retain old completed work/copy prefixes. No new callback or model authority is introduced.
+
+## G2 private decision and actual clone topology
+
+Add exactly this private method beside the existing ordered_normalization_plan in lower text.rs:
+
+```rust
+fn current_owner_normalization_required(&self) -> Result<bool>;
+```
+
+It obtains the real ordered_normalization_plan, propagates every Err, and returns plan.is_some() OR ordered_result.pending. None ordered owner returns false. The borrowed plan and its source-context vector are dropped before mutable descent. T2463 calls immutable run_field_at, evaluates this decision, and only on true calls run_field_at_mut then normalize_cached_result_owner_in with its existing work. A missing initial path and a changed mutable path keep the existing invalid path error. Do not run a plan only to throw away Err, or falsely claim that repeating the existing read-only plan validation is free. No plan, receipt or copied requested text survives the borrow. A false decision still performs old model/normalization work validation for an ordered owner, including its real existing errors, and skips only unnecessary mutation and pending clearing already known false.
+
+| Actual source object/site | Copy or share on the selected ordinary clone | Lifetime and cost domain |
+|---|---|---|
+| D7760 source_model_paragraph | Existing checked ingress identity, WordOwner::Paragraph admission and registrations precede paragraph.clone and normalization | Existing ordinary Rust model clone. Admission is graph/depth/table resource checking, NOT a numeric byte invoice |
+| R436 RubyState | Option<CT_RubyPr>, Vec<CT_R> annotation/base, Vec<Vec<u8>> raw | Actual owned allocations clone on needed Arc::make_mut only, ordinary model domain |
+| R446 RubySourceFact, R452 CT_Ruby | CT_Ruby clone shares state Arc and source_fact Arc. Existing source fact retains raw Arc<Vec<u8>>, word prefix Vec and baseline Arc<RubyState> | No RubySourceFact deep copy occurs merely by cloning its Arc. Prefix vector remains shared THROUGH the fact Arc, not separately recopied |
+| T12486/12502 CT_R | properties, content Vec, raw Vec<Vec<u8>>, positions Vec, alt_drawings Vec clone. Release derive and debug explicit clone agree on these fields | Owned vector/string/property/drawing allocations copy by their actual element Clone. Debug adds existing model clone observation only |
+| T11898 RunContent::Ruby | CT_Ruby clone as above | Shares nested current/baseline/source allocations until later actual mutation |
+| T2160 Field clone | Calls concrete clone_fields(None,None), no numeric receipt producer. Work-stack Vec and completed Vec allocate, children visited by owned_clone_children | Ordinary model clone, not Source publication copy reservation |
+| T2269 owned Field children | Instruction arguments/switch nested children, cached_fields and direct Field content in simple/typed/parsed cached runs | Actual iterative Field clone paths. Ruby descendants in copied RunContent share the nested Ruby state until later detach |
+| T2301 clone_with_children | Instruction raw/name/text/switches and owned child Fields clone, cache strings, form/default/author/nested-order data, current cached runs, comment markers clone | Actual owned Vec/String values copy. Do not infer capacity from len or describe them all as shared |
+| T2366 ordered_result.clone / T2511 OrderedFieldResult | paragraph Arc and normalized_xml Arc share, normalized_cache String clones, flags/ranges/scalars copy | Shared payload retained once by identity, new cache string owned by cloned Field |
+| T2367 source / T2369 span | FieldSource Arc and FieldRunSpan Arc share. Weak template receipt clones weak handle and index only | No FieldSource deep copy merely by this ordinary clone, no new producer identity minted |
+| T8378 pending clear | Can mutate pending even when ordered_normalization_plan returns None | Readiness true then real mutable descent, actual COW cost disclosed, not skipped |
+| D7749/T5622 actual Text/publication reservations | Retain their original copy domains, checked operands, reached errors and original owner | Do not invoice RubyState/baseline bytes through them or add those bytes as Word input |
+
+The exact final implementation must preserve these actual field distinctions. Existing debug model-clone observations plus existing resource/timing/RSS observations can qualify detach behavior and peak. There is no new observer framework, second counting traversal, fallible `Clone` API or universal byte ceiling selected here. If actual per-Ruby capacities cannot be observed by an existing permitted observation, report that measurement limitation and final live peak honestly. Do not manufacture exact capacity measurements. Required unchanged nested case proves zero needed state detach with the actual relevant observation, not by treating a shared state as copied. Required changed/pending case proves the real mutation and accounts the actual simultaneously retained original/baseline/new generations.
+
+## Error and accounting ordering
+
+1. Preserve each real operation's old already-reached argument, location, instruction/form, structural/lock/domain and Field planning prefix. Context completion is not a new preflight before those guards.
+2. The immutable lower predicate/decision and checked new metadata can now fail at their actual discovery positions. Preserve their real lower/Layout/Native mappings. Do not replace old reached errors with synthetic no-target errors.
+3. If a real target needs missing automatic values, actual font extraction/load and shared metric/numeric completion run before the first affected checked setter/writer/publication. This can precede a later old canonical stale/Source check. That new error frontier is explicit material behavior.
+4. Keep original Core ingress freeze/operation acquisition and actual original clone ancestry. Complete the actual candidate before Native current Source programs/callback publication, following the exact Template production sequence below. Never complete a clone behind frozen Source and claim same bytes means same origin. Required valid positive Some paths are ready. Internal non-ready invariant failure is not their intended behavior.
+5. Writer/Source/output/capture/refusal errors execute under their actual old ledgers and retained prefixes. New properties, completed candidate snapshots, font/baseline storage and emitted XML never become original input. Ordinary model clone has its honest existing OOM domain with no newly promised numeric refusal-before-growth.
+6. Readonly failure leaves original live model/cache/layout/package unchanged. Mutable success commits actual normalization/materialization once after old required validation/reopen/ZIP success. Failure discards candidate, not spent work. No claimed rollback of allocation or operation ledgers.
+
+Full current/baseline/source topology, old Q731 four-mode receipts and all formal/final gates remain as PROPOSAL. END of supplement.
+
+## Actual render_grammar production placement
+
+Template2690..2774 is an actual missing production edge, not a caller inferred from a similar method name. Preserve validate_model_resource_limits, template_word_record_inputs, all original current_paragraphs/current_bodies/current_word_sources collection and ScopedWordOperation::with_template_word_inputs at Template2745 on the ORIGINAL document and JSON. These are the original frozen operation inputs. Never substitute a completed snapshot into this acquisition or recompute input credit from generated properties. TemplateWordLineage::clone_for_staging(document) at2759 remains the actual original-to-candidate clone ancestry constructor. That ancestry is not a claim that newly completed properties existed in the original.
+
+Immediately after that actual candidate/lineage construction, create the existing default TemplateMainSources and perform the existing candidate.prepare_current_field_models(Some((&mut operation,&mut lineage,None,None))) before contextual Ruby completion. Make that existing method pub(crate) for this actual sibling consumer, preserving its exact signature/body policy, rather than adding another preparer. It is the real initial Field normalization stage, using original initial_field/initial_paragraph and existing installed_field bookkeeping when an actual scoped prepared replacement occurs. Actual first normalizer errors remain before new font work. This moves their reached phase before the first affected current writer, which would otherwise require the same ready graph, and is explicit selected scheduling. Then invoke the now-pub(crate) candidate.complete_current_ruby_properties before the first template_programs_scoped at2766 and before callback capture. Later prepare_staged_template_package retains its existing ready checks and does not repeat substantive normalization. Neither visibility adjustment is a new public Rust export or a new wrapper.
+
+Retain original lineage references and original records for real original input/copy provenance. Do not rebuild lineage from the completed snapshot. Contextual property installation retains the original Field source/wrapper/range derivation and changes actual current property/publication metadata, not instruction/form/current-domain topology. Actual original-to-current typed input pairing remains the existing real lineage traversal. Meaningful new property values are output and original retained sources remain original. Do not mark a Field replaced merely because COW changed its allocation, because a property value changed, or to bypass ancestry. Actual scoped Field normalization replacements have already been registered by the existing earlier preparation above. Property-only ready installation preserves this derivation, using the original selected lower installer source/ordered machinery, not a new Source receipt. A newly created Field from an actual factory remains the factory's already selected original/current boundary, not a clone pair restored by equality.
+
+For formatter.is_some, capture_callback_view now takes the ACTUAL completed initial candidate, not original document. Call template_callback_locations on that same actual completed initial candidate with that same initial candidate argument before its later staged package/template edits. This makes the current callback public XML/model/part comparison one real generation. the pointer/clone association follows actual construction, never output equality. The original Core operation, original records and original lineage continue to name original physical/model inputs. Those original inputs are not conflated with the completed Native public view. Scalar-only callback output contracts and checked original callback-location correspondence remain. Later changed-current branches still need the real existing scoped reader and must not be described as original by equal text.
+
+The original-to-candidate lineage constructor already records actual physical paths and original paragraph references at Template538..608. Its initial_field/initial_paragraph/replaced_fields semantics at964..1010 remain, with actual completion replacements integrated through that same bookkeeping. Its collect_writer_inputs at808..959 and TemplateWordInputs::run at393..444 already pair actual Ruby rt/base/property raw inputs by the real cloned topology. Extend only where the selected final Ruby model contract actually requires it, keeping old incompatible-origin rejection and actual scalar-hidden/current domain rules. Do not add generated values as original raw pairs. The context-only public immutable tenth method provides actual held receivers, not origin.
+
+This placement is the precise distinction between ORIGINAL Core ingress freeze, actual original clone ancestry and LATER Native current Source/callback publication. It supersedes any broad sentence that would imply the original operation itself is re-frozen from completed values. It does not claim frozen F358 already supplies the later live F405 account or provider. In final composition the existing F405 original account remains acquired from its actual original domain and carried through this same placement. No new provider signature/account is selected or asserted available.
+
+
+## Revision3 exact evaluator supplement
+
+EVALUATOR is normative and replaces all residual address-keyed or optional-None evaluator association assumptions. Its private PhysicalFieldRoute is the owned form of the new public row's optional tuple. Its qualified physical binding is not inferred from lower field_index, address or equal instruction. The public ordinary dense index remains unchanged. All actual callers, old error/outcome order, private nested frames, ready versus detached TOC path and extra source consumer dispositions are given there. The actual earlier clone/peak overlap selection remains disclosed and unchanged.
+
+
+The actual internal Layout sequence consumers of callable8/10 are explicitly added by EVALUATOR: the concrete private prepared_sequence_occurrence_input uses8 only for genuinely required current Field preparation and10 for immutable readiness, preserving the original SourceRegistry and its physical indices, then actual SequenceCollector consumes10 ready occurrence rows with the SourceRegistry physical route map. This changes no callable count, creates no public type and does not paint/attribute Ruby glyphs or invoice the prepared model as original input. SourceRegistry/sequence registration, current-view preparation, Native binding and actual values must be reviewed as ONE operative contract.
+
+
+### Complete adopted EVALUATOR.md
+
+# Q1871, actual evaluator occurrence and canonical binding
+
+This revision3 supplement is normative with PROPOSAL and CALLABLES-COSTS. It closes the finite seam reported by independent pass2 bdd91a32. It is prospective design, not available source, execution, approval or a new Source provider. Both sealed3053/728f packets remain immutable. All unchanged G1/G2/B1-B4 choices remain operative.
+
+## Three different index domains
+
+1. Lower field_index identifies an actual CURRENT SELECTED occurrence under one held ready paragraph, assigned before Native pruning. It distinguishes shared aliases. It is used by the selected Ruby lifecycle/ready methods.
+2. oxml_layout::FieldSource is a result-local actual canonical physical source binding, with a real SourceNodeId and physical preorder u32 index. Typed deleted/unselected source occurrences may reserve positions that do not appear in lower selected rows. It is acquired through the actual source inventory below, never by casting lower field_index.
+3. Public FieldEvaluation.field_index keeps its existing final dense visible numbering at F3179. Internal result_index is the existing results-vector placeholder slot. Neither is canonical FieldSource or a Ruby current coordinate.
+
+Matching any of these integers, instructions, raw values or pointers does not establish origin, grant Source/writer authority or refresh currentness.
+
+## Exact additional descriptive route in callable8 and10
+
+Both public row shapes now include this additional optional value BETWEEN the accepted-root pair and borrowed Field:
+
+```rust
+Option<((usize, usize, usize), Vec<(bool, usize)>)>
+```
+
+The triple is actual physical source-run occurrence ordinal, content slot in that run, and physical root-Field occurrence within that slot. Root-Field expansion visits actual Ruby rt before base in physical content order and STOPS at a Field, whose children are a separate branch. A direct Field has root ordinal0. The vector then navigates that root's actual original instruction children with false or selected current cached children with true, each using its actual position in nested_fields_in_source_order or cached_fields_in_source_order BEFORE accepted eligibility/pruning. A shared child allocation reached through two Ruby/cached paths has different route prefixes or child positions. No occurrence is deduplicated by address.
+
+Compute source-run occurrence positions from the EXISTING lower tracked_paragraph_runs/source_runs traversal at T21777/T22057, retaining its structural owner stack before accepted filtering. Refactor that private traversal to retain source occurrence/path metadata for its actual source_runs consumer and shared selected-owner consumer. Revision content paragraphs are Arc-backed too, so do not search for the first equal run address. The accepted selector's actual owner path joins that physical owner stack while held. This is shared lower structural traversal, not another Native accepted-selection policy. Existing source_runs signature/result order and opaque-wrapper exclusions remain exact. No new public method/type/alias is introduced. The wider tuple is counted for both callable8/10 in HLD10/clients/SemVer.
+
+Some route describes a real CURRENT typed physical route, not a canonical FieldSource. None means this selected occurrence has no representable typed physical source route under the actual old source view. It does not suppress the selected Ruby/context row or invent an index. Real overflow/allocation/model errors remain Err, never None. Canonical association may still be unavailable after Some. No state is detached for route discovery.
+
+## Concrete private data and signatures
+
+Use these substantive private records in existing Native field.rs. They retain actual graph borrows rather than point into themselves:
+
+```rust
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct PhysicalFieldRoute {
+    root: (usize, usize, usize),
+    children: Vec<(bool, usize)>,
+}
+
+struct PhysicalFieldOccurrence<'a> {
+    route: PhysicalFieldRoute,
+    field: &'a Field,
+    index: u32,
+    locked: bool,
+    cached: bool,
+}
+
+enum FieldParagraphOrigin<'a> {
+    Main { children: Vec<usize> },
+    Related {
+        part: &'a str,
+        kind: PackageStoryKind,
+        path: &'a [(&'static str, usize)],
+    },
+    TextBox {
+        part: &'a str,
+        owner_index: usize,
+        paragraph_index: usize,
+    },
+}
+
+struct FieldParagraphSite<'a> {
+    paragraph: &'a CT_P,
+    occurrence: RefParagraphOccurrence,
+    path: Option<rdocx_layout::WordSourcePath>,
+    node: Option<rdocx_layout::SourceNodeId>,
+}
+
+struct BoundFieldOccurrence<'a> {
+    field: &'a Field,
+    current: Option<RefCurrentOccurrence>,
+    physical_route: Option<PhysicalFieldRoute>,
+    canonical: Option<oxml_layout::FieldSource>,
+    locked: bool,
+    cached: bool,
+    instruction_children: Vec<usize>,
+    cached_children: Vec<usize>,
+}
+
+struct ReadyFieldOccurrences<'a> {
+    rows: Vec<BoundFieldOccurrence<'a>>,
+    roots: Vec<usize>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum InstructionChildSlot {
+    Argument(usize),
+    Switch(usize),
+}
+
+enum EvaluatedField<'a> {
+    Current(&'a Field),
+    EffectiveInstruction {
+        value: &'a Field,
+        original: &'a Field,
+        slot: InstructionChildSlot,
+    },
+}
+
+struct NestedFieldFrame {
+    parent_row: usize,
+    argument_slots: HashMap<usize, InstructionChildSlot>,
+    child_rows: HashMap<InstructionChildSlot, usize>,
+    outcomes: HashMap<InstructionChildSlot, FieldOutcome>,
+}
+
+fn collect_physical_field_occurrences(
+    paragraph: &CT_P,
+) -> Result<Vec<PhysicalFieldOccurrence<'_>>>;
+
+fn field_paragraph_site<'p>(
+    paragraph: &'p CT_P,
+    occurrence: RefParagraphOccurrence,
+    origin: FieldParagraphOrigin<'_>,
+    old_node: Option<rdocx_layout::SourceNodeId>,
+    input: &rdocx_layout::LayoutInput,
+    snapshot: &rdocx_layout::WordSequenceSnapshot,
+) -> Result<FieldParagraphSite<'p>>;
+
+fn evaluate_story(
+    &mut self,
+    story: &str,
+    paragraphs: &[&CT_P],
+    sites: &[FieldParagraphSite<'_>],
+) -> Result<()>;
+
+fn register_paragraph_fields<'g>(
+    &mut self,
+    paragraph: &'g CT_P,
+    paragraph_occurrence: RefParagraphOccurrence,
+    node: Option<rdocx_layout::SourceNodeId>,
+    expected_path: Option<&rdocx_layout::WordSourcePath>,
+) -> Result<ReadyFieldOccurrences<'g>>;
+
+fn evaluate_field(
+    &mut self,
+    field: EvaluatedField<'_>,
+    story: &str,
+    paragraphs: &[&CT_P],
+    paragraph_index: usize,
+    occurrence: (&ReadyFieldOccurrences<'_>, usize),
+) -> FieldOutcome;
+
+fn evaluate_nested_fields(
+    &mut self,
+    field: &Field,
+    instruction: &FieldInstruction,
+    story: &str,
+    paragraphs: &[&CT_P],
+    paragraph_index: usize,
+    occurrence: (&ReadyFieldOccurrences<'_>, usize),
+) -> Result<()>;
+
+fn detached_ready_field_occurrences(
+    field: &Field,
+) -> Result<ReadyFieldOccurrences<'_>>;
+```
+
+The actual page helper result adjustment is private too:
+
+```rust
+fn push_page_field_updates(
+    paragraphs: &[&CT_P],
+    paths: &[Vec<rdocx_layout::WordSourcePath>],
+    placed: &PlacedPageFields,
+    layout: &rdocx_layout::WordLayoutResult,
+    section_formats: &[Option<String>],
+    updates: &mut Vec<Option<CachedFieldUpdate>>,
+    report: &mut LayoutBackedFieldUpdateReport,
+) -> Result<()>;
+```
+
+Its actual three callers F3532/F3580/F3661 propagate the new metadata Result. Existing source-unavailable page results remain diagnostic/None, not a new Result failure. No public signature changes for page evaluation are selected.
+
+These are private source/instruction/graph work records, not public coordinate types or forwarding abstractions. Physical registration and actual bookmark/page consumers use the physical records. Story, nested and detached TOC evaluation use the ready graph. Lifetime parameters bind real borrowed owners in both actual current-paragraph and actual standalone prepared-Field cases. No trait, generic callback, public ready flag, public Field completer or public Clone change is selected.
+
+Remove Evaluator.field_sources: HashMap<usize,FieldSource> and locked_fields: HashSet<usize> completely, including initialization, registration and fallback reads at F17985/F18080/F18248/F18381. Replace nested_outcomes with Vec<NestedFieldFrame>. The new frame HashMaps use real checked try_reserve before growth, with explicit size/index checks. They are never iterated to choose evaluation or output order, which stays in the source-order vectors and real slot schedule. No fictional fallible BTreeMap reserve API is selected. No Field-address map remains authoritative for evaluator source, lock or nested outcome selection. current_field_source remains the existing scoped Option<FieldSource> used by actual consumers, set from a bound occurrence and restored after that field's evaluation.
+
+## Actual canonical physical association
+
+collect_physical_field_occurrences is ONE explicit source-view qualification walk, not an evaluator recursion. Enumerate the actual paragraph.source_runs occurrences including deleted identity-reserving runs, then actual content slots and Ruby root Fields in the same physical rt/base order as E2863/E786. For each actual root, use the existing original instruction-child order followed by actual current cached-child order, the same E713..784 register/remember source ordering. Retain a complete route per encounter. Use an explicit work frontier with checked metadata growth and checked u32 conversion/addition, never address deduplication or a cast of selected field_index. Do not recurse into a baseline, hidden superseded cache or raw lookalike. This source-view walk is distinct from accepted selection and does not decide Native inclusion.
+
+The canonical node operand is the actual old paragraph source-node association qualified by field_paragraph_site, not a node invented from a lower index. That helper receives the ACTUAL LayoutInput used by evaluate_sequence_fields and its real snapshot, both retained through the synchronous evaluation. Preserve existing paragraph inventory errors at F18218/F18097 and general-context/story/part handling. evaluate_story requires sites.len()==paragraphs.len(), actual site.paragraph membership and the existing sequence-node count check. register_paragraph_fields requires snapshot.source_node(node)==expected_path and snapshot.source_id(expected_path)==Some(node), otherwise canonical association is unavailable. expected_path=None cannot authorize an old_node merely because counts match.
+
+For Main, retain physical body/table/control child paths DURING the existing Native paragraph collection, before pruning, rather than recover them from paragraph addresses. Use the actual storage child positions and source path schema of E469..506/E594..650, not logical row numbers or the ordinal of an accepted-only vector. The causal model input is the ACTUAL self.document clone at N56239 flowing into LayoutInput.document at N56470. The existing even-header/inheritance/textbox metadata preparation at N56240..56320 preserves or explicitly transforms those structural paths. Retain that concrete producer path, do not discover ancestry by equality. If a real transformation changes a path, carry its actual producer's path correspondence or leave that specific association unavailable. Existing positive typed domains must retain their real path, not use unavailability as a substitute for implementing this capture. This is source-path metadata in the existing collector/builder, not duplicated Native table conditional-style or Ruby selection policy.
+
+For Related, retain the ACTUAL part/kind and LegacyStoryParagraph.path from F19876 plus its current/original record through the same-stream row phase. Resolve the real WordStory via input.story_part_names and map that actual retained physical XML parent/child path through the already parsed typed story body's storage path, preserving wrappers/raw child positions. A note path retains its actual note id, not a compacted note number. Header/footer relationship ambiguity stays the old unavailable association. Do not parse another paragraph for lookup or select a node by equal instructions. For TextBox, retain actual source.location.story.part_name, source.owner_index and source.paragraph_index from the existing parsed source. Keep F3339..3402's real physical owner and paragraph/context/raw injectivity/terminating checks, requiring exactly one candidate. The actual supported typed wrapper/control/table paths require capture from their existing source producers. An unsupported/unproved raw carrier remains its existing unavailable domain, never a fabricated path.
+
+field_paragraph_site uses these real origin operands to identify the expected WordSourcePath among the actual snapshot nodes. old_node must agree with that qualified source_id and actual story/part/owner. It does not pick another candidate merely to make a test pass. Its outputs are private descriptive binding facts for this exact held input/current generation. Duplicate addresses across revision/Ruby aliases are not path duplicates. A count-only same-sized list, output equality, first equal instruction or independently compacted index is insufficient. Failure to establish the actual path/part/owner yields path/node=None and the old unavailable-source value behavior below. Real metadata/model errors remain Result errors.
+
+Under that actual node, compare the COMPLETE physical inventory with the actual snapshot.source_field_context for each candidate physical index: effective instruction text, inherited lock, current cached/generated membership, every reserved physical occurrence and exact terminating absence after the last field. Do not compare only the accepted subset, skip a deleted source position or renumber after filtering. Preserve the existing textbox source_field_xml qualification: required raw root bytes must match actual recorded canonical raw bytes, and the old qualified enclosing-root rule for a raw-less descendant remains only where already established. Main/related nodes whose producer intentionally did not retain raw do not invent raw evidence. They require actual same-node/held typed generation and complete physical context correspondence. Same raw text is never used to choose one of multiple nodes or repeated occurrences.
+
+Only after this actual inventory/owner qualification, construct FieldSource { node, index: physical.index }. Join each lower selected row to the physical record by its FULL descriptive physical route and held Field membership. Repeated Field pointers under different routes retain distinct physical indices. A lower route missing from the actual qualified physical inventory, a non-unique full route, context mismatch, invalid path/node or old ambiguous textbox owner does not acquire canonical Source. Set canonical=None for that unqualified association, keeping current occurrence/lock/context intact. A failed complete-node qualification leaves all that node's selected canonical bindings unavailable. Propagate an unavailable parent binding to its nested descendants in the ready graph, preserving the old parent_source=None child behavior even if a standalone route candidate could otherwise be found. Do not fall back to lower index, public index, pointer map or equal instruction. An actual allocation/size/model error is propagated in its existing/new checked-work Result domain, not swallowed as unavailable source.
+
+Unavailable physical association remains the old VALUE domain: an unlocked visible SEQ with a sequence snapshot yields KeepStored("SEQ lacks a unique physical accepted source"). It does not cause an invented top-level error or suppress an otherwise evaluable ordinary field. Old nested association errors retain their actual parent KeepStored diagnostic below. Preserve old explicit checked field-source-index/count overflow messages and their reached child-planning order. Newly checked registration metadata may fail at discovery before a later field evaluation, which is disclosed checked-work behavior, not rollback or permission to replace an earlier reached error.
+
+This binding is result-local semantic data for sequence/numbering. It grants no checked Source XML role/input, copy credit, writer permission, original identity or currentness. All old checked publication/source guards remain independent.
+
+## Ready semantics and one recursive outcome schedule
+
+register_paragraph_fields receives the actual G1-ready graph. It calls the tenth immutable state method and requires the real ready row state. It constructs ready occurrence rows/parent-child edges from the SAME emitted lower stream, qualified physical bindings and actual inherited flags. It never calls prepared_current_field, gets a mutable Ruby, or repairs identity. A genuinely non-ready caller follows the already selected earlier G1 preparation/error prefix, not this registrar's fallback. Both private evaluation callers receive graph+row explicitly. evaluate_field has no optional occurrence and no Field-address fallback. A private invariant failure cannot silently prepare again.
+
+Current operands must borrow exactly the bound current Field in that graph. EffectiveInstruction operands are only made by the checked nested-slot association below, with original equal to the graph's actual child, the actual parent argument/switch slot and old equality/form/source_owner_id checks. They do not establish Source origin. Root/current operands cannot pretend to be qualified instruction clones. Wrong graph/row/current membership remains an association failure, never an implicit index refresh.
+
+Preserve F18404..18555 outcome order. Set current_field_source from the bound canonical value. Append the parent result placeholder and visibility marker FIRST. Push its nested frame. Evaluate nested instruction children and then selected cached children before choosing parent visibility/lock/SEQ/general-instruction outcome. Therefore a locked or non-visible parent can still retain its old reached child outcomes/errors. Nested association failure gives the existing KeepStored("field occurrence association failed: ...") parent result. Otherwise visibility is tested before lock, then actual SEQ snapshot lookup, then ordinary instruction evaluation. Keep REF note/comment qualification order after a resolved parent. Pop frame and restore previous current_field_source at the same reached final boundary. Do not sort/replay outcomes merely to match lower row order.
+
+The outer story loop invokes evaluate_field ONLY for structurally retained roots. Visibility, inherited lock and final REF-target filtering MUST NOT skip a root before its old child evaluation phase. Whole-domain TOC/bookmark/source selection skips retain their existing meaning. Descendants are evaluated ONLY by evaluate_nested_fields using explicit graph child rows. It must not also flat-loop all rows, which would double results or sequence effects. The row/REF payload can be recorded once when that actual occurrence evaluation is entered, preserving the selected parent-placeholder/instruction/cache preorder and old results-vector index behavior.
+
+Nested instruction processing preserves the actual F18625..18705 sequence. Obtain original instruction children, calculate their original physical preorder spans with the real checked subtree counts and source.index.checked_add(1). Do this BEFORE evaluating effective children as before. Those calculations reserve original physical siblings even if a later projection prunes an effective operand. They VALIDATE existing qualified binding, never manufacture child FieldSource. Match effective arguments/switches to original slots exactly as the existing code, keeping unregistered-slot, no-active-occurrence, injectivity/equality/form/source-owner and incomplete-selection errors. The ready child row is selected by the recorded ORIGINAL instruction-child position/route under this bound parent, not Field pointer or effective clone index. If parent and child both have qualified canonical bindings, require same node and the actual calculated canonical child index. If qualification is unavailable, pass canonical=None, never a fabricated computed source. A contradictory supposedly qualified binding is the existing occurrence-association error.
+
+Evaluate effective children in their existing effective source order, with explicit graph child row and actual inherited lock. Store outcomes in the parent frame by InstructionChildSlot. Preserve the completeness check AFTER effective children and BEFORE cached children. Then evaluate actual current cached children in their existing source order using their recorded original cached-child route. Preserve each cached child's old evaluation BEFORE its subsequent checked subtree-count/index advance at F18723. Do not move every validation ahead of all children. This retains partial child results and parent failure boundaries if a later count/association fails. A cached current child is not evaluated twice as an instruction child. The old source index/count overflow diagnostics stay exact. If parent canonical is None, nested canonical remains None under the registrar's downward propagation. The child graph still identifies its real current occurrence, lock and outcome slot.
+
+resolve_argument keeps its existing signature and text/deferred/non-text/KeepStored conversion behavior. For a nested argument, identify the actual argument/switch container slot in the CURRENT effective instruction frame, then retrieve that slot's previously evaluated outcome. argument_slots uses the addresses of actual FieldArgument SLOT CONTAINERS in that one still-held effective instruction, not shared Field allocations. These are synchronous private slot lookup values, never dereferenced as raw pointers, never retained after frame pop and never Source authority. Each parent instruction instance has its own frame even when its source Field was shared. All actual call sites at F18859/F19204/F19249/F19340/F19348/F19356/F19394/F19490/F19506 pass such current instruction arguments. No unqualified evaluate_field(None) fallback remains. A missing/foreign slot or missing outcome is the actual association diagnostic, not another evaluation. Valid instruction mappings are already complete before evaluate_instruction is reached, so old valid behavior does not depend on that fallback. Child diagnostic conversions remain the old resolve_argument strings.
+
+## Actual production caller dispositions
+
+| Actual frozen seat | Normative disposition |
+|---|---|
+| F18228/F18235 evaluate_story | Construct its actual FieldParagraphSite from the producer origin and actual input/snapshot, then register the held ready paragraph with RefParagraphOccurrence, qualified node and expected_path. Iterate graph roots through existing inclusion predicates. Pass Current and explicit graph/row. No independent nested Field walk or None operand. |
+| F18687 effective instruction child | Preserve real original/effective slot validation and old counter/error order. Pass EffectiveInstruction with that original slot and explicit child graph row. |
+| F18711 cached child | Pass Current with its actual cached-child row, inherited lock/cache facts and qualified canonical value. Preserve post-child count checks. |
+| F18902 resolve_argument fallback | Remove the second evaluation. Consume the actual precomputed slot outcome, with the old result/diagnostic conversions. |
+| F11739 parse_dynamic_toc_fields | This real standalone parsed TOC is not a current paragraph row. Keep parse_dynamic_toc_field and ensure_numbering_layout_for_field at their old positions. Perform prepared_current_field once outside evaluate_field, recording its old preparation-failed KeepStored diagnostic if it fails. Borrow that actual prepared standalone Field into detached_ready_field_occurrences. Its current coordinate is None and canonical is None, with explicit private graph rows/children from its real ready instruction/current-cache ownership. No synthetic paragraph parse, fake lower field_index or source-node association is created. Call Current with explicit detached graph root. |
+| F12557/F12582 caption/TOC sequence scan | Preserve wholly-owned/omitted-table/bookmark/TOC-owned-position skips before their old affected work. Bind discover_toc_sources' existing inline document.build_layout_input() temporary at F12500 to one actual sequence_input local, pass that SAME input to evaluate_sequence_fields and retain it for site qualification, never build a second input. Use its real Main producer path and the held sequence_input/snapshot to form a site, register node plus expected_path, retain lower coordinates through accepted-run/TOC pruning, then pass explicit ready root row. Do not compact source indices. The sequence_identifier consumer reads its actual returned outcome from that real canonical binding. |
+| F18094..18155 refresh_main_bookmark_sequence_text | Replace its independent Field-pointer physical_indices map with the SAME qualified physical-route binding. Form updates in actual accepted occurrence order. Read sequence_snapshot.field_value from each bound FieldSource, preserve None/update behavior, old projection/apply and exact consumed-count error. Shared aliases do not overwrite each other. |
+| F18431 SEQ | Consume exactly bound canonical in current_field_source. Preserve actual snapshot value/error/absence, visibility and lock priority. Do not recompute SEQ or retrieve using lower/public index. |
+| F19678..19713 push_page_field_updates | Its Field-pointer physical_indices map also uses the same physical-route inventory, with actual existing layout WordSourcePath/placement qualification and retained raw owner checks. Keep old no-physical-identity diagnostic/None and page family policy. It does not manufacture a sequence snapshot or use lower index as placement source. Metadata Result propagation is explicit through its actual callers, while unavailable physical binding stays its old report/None domain. |
+| E713..789 source register/remember and E2082/E2256 sequence consumer | Use the actual private route map and explicit occurrence graph selected below. Preserve physical source registration and instruction-child/parent/cache event order, lock/cache/context/raw/SEQ semantics. Do not leave registered_fields keyed by pointer or a direct-Field-only dispatch. |
+
+detached_ready_field_occurrences is substantive explicit ownership/ready domain for the real standalone TOC consumer, not a general fallback. It borrows its caller-held already prepared Field and uses the same original instruction/current-cache selectors with graph-scoped child positions. Every canonical value remains None. Children still carry explicit ready operands, and old checked subtree/slot/outcome behavior applies. It never grants original source association because a standalone parsed instruction resembles a document Field.
+
+collect_preorder_fields still supplies the actual old subtree counts at their specified phases. It is not a new evaluator and must not become a pointer-to-source map again. Other retained physical consumers that use its ordered list must preserve physical routes rather than collapse duplicates by Field address. Complete actual source-token census includes these production seats. No public API is added for any private graph, route, registrar, ready operand, frame or helper.
+
+## Actual Layout sequence producer consumes occurrences too
+
+Frozen E2082..2145 has its OWN registered_fields map keyed by Field pointer, and its projected-content loop only dispatches direct Field content. SourceRegistry already registers physical Ruby fields at E786. Therefore Native keys alone cannot produce two real sequence values for shared nested Ruby Fields. Select this concrete private producer change in existing engine.rs too. It is part of Q1871's real FieldSource consumer seam, not a claim that the frozen producer already supports it.
+
+Add SourceRegistry.field_occurrence_sources as a checked private map from (SourceNodeId, owned PhysicalFieldRoute) to the private registered record below. Layout's private PhysicalFieldRoute has the same concrete root/children meaning as the public row tuple, not the Native type or a public cross-crate type. Populate this map WHILE the existing register/remember walk actually assigns its canonical source indices at E713..789. Retain physical source-run/content/root-Field position and original instruction/cache-child positions in that actual producer stack. Canonical identities are still assigned by that physical producer, not supplied by lower rows. Repeated Field addresses with distinct routes get distinct FieldSources. Initialize this real map in both existing registry constructors and remap both key node and registered.source.node in the actual scoped textbox source rebind, preserving paragraph-local routes, existing context/raw/owner injectivity checks and unchanged indices. No Source role/input or public export is added.
+
+Keep register_fields' existing unit internal surface and preparation_error first-error convention if that minimizes its actual many caller changes: checked route/index/metadata failure records the first real preparation_error, and for_input/sequence evaluation returns the existing LayoutError conversion rather than running with a partial source map. No metadata failure becomes an invented valid FieldSource or integer wrap. Existing earlier source/model errors retain their reached priority. Preserve source context/raw/page/styleref/descendant registration outputs and original physical index reservations for all old non-Ruby cases and actual physical source ordering.
+
+The Layout map value is exact private captured producer metadata:
+
+```rust
+#[derive(Clone, Copy)]
+struct RegisteredFieldOccurrence {
+    source: oxml_layout::FieldSource,
+    source_owner_id: Option<u64>,
+    form: rdocx_oxml::text::FieldForm,
+}
+```
+
+Instruction/lock/cache/raw facts remain in the actual existing per-source maps. The registered record is captured from the actual physical Field during producer registration, not inferred later. A controlled prepared-input clone must preserve the actual source-owner/form and original structural slot facts to use that record. For authored owner=None, actual controlled clone/slot provenance is still required, not None==None as proof. On a scoped textbox rebind, remap registered.source.node through the existing verified node mapping while keeping this actual local provider's captured owner/form facts. Do not replace them with a guessed global model owner or grant Source XML authority.
+
+SequenceCollector borrows the actual SourceRegistry used by sequence_snapshot, alongside its actual LayoutInput. The two borrows remain external owners, never a self-reference or a field reference into a moved graph. Add these private work records and change the real private field consumer:
+
+```rust
+struct SequenceFieldOccurrence<'a> {
+    field: &'a rdocx_oxml::text::Field,
+    source: Option<oxml_layout::FieldSource>,
+    run: usize,
+    locked: bool,
+    cached: bool,
+    instruction_children: Vec<usize>,
+    cached_children: Vec<usize>,
+}
+
+fn field(
+    &mut self,
+    occurrences: &[SequenceFieldOccurrence<'_>],
+    occurrence: usize,
+    main: bool,
+    context: Option<usize>,
+);
+```
+
+In SequenceCollector::paragraph, replace registered_fields entirely. Obtain the SAME tenth-method selected rows on the actual paragraph, allowing Some(rows) when the selected graph is normalization-ready even if bool=true only means missing Ruby property completion. Semantic sequence evaluation does not itself materialize properties or load fonts. If normalization is required, never treat None as an empty valid graph. Native input is G1-ready. For actual standalone pending sequence input, construct SourceRegistry from the ORIGINAL input FIRST, as evaluate_sequence_fields does today, retaining its original first source/model error and canonical physical index space. Then use this concrete private preparation helper only if tenth-state None actually requires current Field normalization:
+
+```rust
+fn prepared_sequence_occurrence_input(
+    input: &LayoutInput,
+) -> Result<Cow<'_, LayoutInput>>;
+```
+
+This substantive helper scans through existing visit_input_paragraphs, returns Borrowed when every selected graph is normalization-ready, or takes one ordinary owned input clone and visits actual body/table/control/revision/header/footer/note/story-body/drawing owners with immutable gating before each needed mutable owner descent. Call the selected eighth preparer ONLY for a paragraph requiring actual current Field normalization. It performs no new normalization policy, font completion or revision painting projection. Keep existing model admission before cloning and actual lower current preparation/source/error conversions. Do not invoke prepared_semantic_layout_input merely to change accepted source identity: that existing painting/semantic-revision function remains its own domain.
+
+SequenceCollector borrows the ready Cow current view and the ORIGINAL actual SourceRegistry, both held externally through sequence_snapshot. Actual source node/storage paths and original physical identities remain fixed. The controlled original->clone operation and the actual lower normalization preserve original root/instruction slots and retained Field source facts, with scalar-hidden cache retirement represented as removed CURRENT rows, not deleted canonical source reservations. Capture those real original route/source-owner/form facts in the registry while registering, and verify them plus actual effective instruction/lock/cache context when binding the current row. The actual controlled clone/preparation is the causal relationship, not equality or a matching source-owner id alone. A genuinely new/replaced/unassociated branch receives no old canonical binding. Original unchanged following roots keep their original canonical indices even if an earlier current cache retires children. Never rebuild the registry from the smaller prepared current graph or compact its physical source indices.
+
+Retain canonical cached SEQ error facts for original physical cached entries that became non-selected: lock-before-cache error priority and no independent counter advance, just as the old source consumer. Deleted/unaccepted non-cached original roots keep their old absence of a sequence value. Current roots/operands with genuine qualified original routes receive their actual canonical values through the new graph. Newly authored data never becomes original physical input or a Source receipt. The extra original/current/route-fact retention is honest ordinary model/metadata peak work, with no quota or copy debit invented. Both Native G1-ready input and standalone ready input use the borrowed route, with no preparation repeated. Real pending preparation errors occur after the original registry's old first-error boundary and retain their actual cause. This is internal semantic preparation, not painting, glyph attribution or a new contextual Field factory.
+
+Retain actual accepted structural owner-path metadata in private ProjectedRun while project_paragraph_runs/project_control_runs/project_revision_runs construct that existing view. Match lower row accepted-root path/slot to that real projected-root path, not run/Field pointer uniqueness or a separately zipped count. It is metadata capture during an existing projection, not another selection policy. Unmodelled/raw projection atoms without a typed lower row retain their old handling. For each root row, look up its exact physical route in the ACTUAL SourceRegistry map for this node and validate actual controlled current/original slot provenance plus captured source-owner/form and current field/context facts. Use that actual canonical value in SequenceFieldOccurrence. No source route means no canonical field event, preserving unavailable-source behavior, not an arbitrary next source index. Rows with a parent are called only from that parent's actual child vectors.
+
+Process the root Field occurrences at their real projected-run/content position, including actual Ruby rt/base occurrences emitted by the shared lower selector. Preserve current_bookmark boundaries, note-reference discovery and drawing/textbox traversal at their old run positions. Semantic field positions use the actual containing projected run, while Ruby glyph/text/group atoms keep their selected source erasure. No glyph FieldSource or painting attribution is added. Main/document-context flags remain the actual existing SequenceCollector flags, not a guess from WordStory name.
+
+The new field consumer sets source directly from the bound canonical record. For a real source, preserve EXACT old E2278..2301 event order: instruction children first, parent SEQ event/value/error second, cached children last. Do not flat-evaluate the selected preorder list, which would reverse parent/operand counter effects. Lock and generated-cache facts are inherited through actual occurrence parents, not maps keyed by Field address. Keep original quote/identifier/repeat/reset/heading/format/overflow policies and actual per-source field_values, repeat_requests and field_run_positions. An unavailable parent source suppresses nested canonical dispatch just as the old unregistered outer source did. No source is computed by incrementing lower field_index.
+
+Only evaluate_sequence_fields owns the new optional current-view preparation, after its original SourceRegistry construction. Other sequence_snapshot callers retain their actual already-qualified same-view registry/input operands and old source guards. No caller passes a registry from an unrelated input because physical indices happen to match.
+
+This makes the two SourceRegistry physical associations produce two real sequence_snapshot values BEFORE Native reads them. Actual painting/cache geometry, SourceRegistry physical indices, ordinary non-Ruby sequence outcomes and public API remain unchanged except the selected F358 typed Ruby semantic coverage. The added private route map/frontier/projected-path/child-edge storage is checked real work, including aliases, and is part of final peak qualification. No new quota or original input credit is selected.
+
+## Required real sequence/source discriminator
+
+Extend, rather than replace, REMEDIATION's actual shared REF/copied-destination/no-detach acceptance. No test is run or claimed here.
+
+1. Use the ACTUAL registered textbox/non-general source family reached by F3339..3402, anchored in the MAIN BODY, with its real package part, physical owner, paragraph index, raw/context qualification and SourceNodeId. That actual SequenceCollector traversal carries main=true from its main-body parent, so SEQ increments are real, while Native textbox general_context remains false. Do not use a header textbox and assume main-story counter semantics. In one current paragraph, retain one typed deleted Field BEFORE an ordinary selected DOCPROPERTY Field, then two current Ruby values sharing one nested complex Field allocation whose instruction is SEQ Demo. Give the two outer occurrences the existing11pt/24pt contexts. Deleted typed source reserves physical index0 but is not selected or executed. Use that real caller's existing general_field_contexts=false setting, rather than inventing a new public context flag or claiming main-story ordinary fields are invisible. The preceding ordinary field is filtered from the final public facade, while SEQ remains visible. Require actual canonical context inventory0..3 in physical order, with the preceding selected field at1 and the two shared SEQ occurrences at2 and3. Lower selected indices are0/1/2, with shared SEQ at1/2. Dense visible public indices are0/1. Assert these THREE domains explicitly from actual records, not manufactured numbers supplied to the evaluator. Keep the existing related parsed record held for the shared occurrence stream, with the real shared CT_Ruby values installed/retained there before binding. The actual input/snapshot records must describe those same two physical occurrences and qualified owner, not unrelated equal-text fields. Add a main-story control with ordinary visibility=true, where the preceding ordinary evaluation remains visible and public indices are not falsely compacted.
+2. Assert the shared SEQ rows borrow the SAME actual Field address but bind to TWO different actual FieldSource values under the real snapshot node. Assert actual snapshot.field_value and native outcomes resolve1 then2 from the real sequence engine. This fails if either alias uses the other's source, if deleted/filtered positions are compacted, or if SEQ is re-evaluated rather than using canonical values. Retain actual canonical instruction/lock/cache/context/terminating-inventory checks and no lookup detach. No equal-text source search is used.
+3. On a separate shared snapshot, put the first shared Ruby occurrence in a locked current parent Field cache and leave the second ordinary occurrence unlocked. Keep the typed deleted and filtered preceding controls. The first real canonical association has inherited lock=true and cached=true. The second has false/false. Assert the first snapshot value's actual locked-SEQ error, native stored-display lock outcome and the second native/snapshot value1. Assert parent-placeholder/child-result order and old visibility-before-lock precedence. Then exercise actual F4177 generated/locked REF-target filtering in the retained REF fixture, preserving original occurrence keys. Do not mutate the shared Field lock itself to simulate an occurrence-specific enclosing lock.
+4. Invalidate one actual canonical owner/path/context/raw qualification while retaining the selected model graph. It must not borrow the other alias's source. The unlocked affected SEQ produces its old unique-physical-source KeepStored diagnostic, while independent ordinary fields retain their old outcomes. Preserve the real old paragraph/source-inventory errors, effective-slot/injectivity/completeness errors, source-index/count overflow boundaries and earlier/later child result prefixes. No new implicit preparation occurs at evaluate_field/resolve_argument.
+5. Keep the prior immutable context-only/no-font/no-detach assertions, actual two destination property results before F4281, unchanged partner/source/baseline controls, strict Source/currentness/lock negatives and ordinary changed-state copy/peak observations. Sequence evaluation/source binding is an additional real consumer discriminator, not a replacement for the REF/default evidence.
+
+## Cost, failures and remaining authority
+
+The optional route adds owned checked source-navigation metadata per actual selected occurrence, including repeated aliases. Standalone sequence Cow preparation retains the original registry/index space and adds its actual current-generation clone only when required, with the existing honest ordinary model/OOM domain and no numeric copy debit. Native ready input takes the borrowed route. Caption discovery now retains its ONE existing sequence LayoutInput longer for real provenance qualification, potentially overlapping TOC scanning/evaluator storage. Do not claim unchanged peak or build another input to avoid retaining that actual one. Native qualification additionally stores the complete physical inventory, its route/index/lock/cache data, bound child edges and slot/outcome frames. Check lengths, u32 conversions/additions, vector/path products and reservation before their actual growth. Do not count baseline storage as physical source or new input, deduplicate actual occurrence work by address, call model admission a byte debit or invent a quota. Retain earlier disclosed REF payload clone/evaluator/layout overlap and final actual peak qualification.
+
+Ready graphs borrow actual owners held outside them. No self-reference, cross-generation graph reuse or borrowed parsed-record escape is selected. Detached TOC graph borrows its real prepared Field until evaluation completes. Frame-local argument addresses drop before their effective instruction drops. Candidate error discards the actual candidate, with no spent-work rollback. Current source Option is restored at its old reached field boundary. All old Source/publication/copy/refusal controls remain distinct from result-local physical association.
+
+Implementation, representative/prototype observations, whole/scoped/strict microscopes, HLD03/04/08/10/14, Rust clients, LOCAL/provider ancestry and final Word/font/Native/Python/WASM/hash49/CI/SemVer/F321/sprint close plus separate release approval remain due. Actual Q731 bounded four-mode PASS and every historical failed epoch remain unchanged. DIFFERENT whole-contract pass3 is required before Root adoption. This author supplies no independent0D/0S claim or source grant. END.
+
+
+### Complete adopted REMEDIATION.md
+
+# F358 revision3, retained Q1867/Q1868 closure and Q1871 supplement
+
+NORMAL remediation of ended independent pass1 `60eb29320c3c0c092eac870e3c22c1967c7fdc9e2a3b8aeb4e6f2e3c6d7ae662`, which reported1 defect/0 smells/1 nitpick. Root registered Q1867/Q1868 and adopted the recommendation. This author does not independently approve the remediation. The complete first packet with manifest3053 is an immutable beforeimage. Revision2 remains immutable728f. This revision3 supporting packet retains its closed Q1867/Q1868 selection and adds normative EVALUATOR after independent pass2 bdd91a32 and Root Q1871 adoption. It awaits DIFFERENT whole-contract pass3 and Root adoption. No canonical record or product changes are authorized or made here.
+
+## D1, current occurrence rather than allocation identity
+
+Frozen R436..455 has shared Arc-backed current Ruby state and a derived CT_Ruby clone. T2421..2456 traverses the real shared annotation/base runs, detaching only on mutable descent. A Field allocation can therefore be borrowed at two distinct current occurrences with different inherited outer run properties. Those are two valid current contexts. Neither deduplicate nor reject the repeated address, and do not force COW to distinguish it.
+
+PROPOSAL now gives callable8 and callable10 the SAME occurrence-bearing Field row shape:
+
+```rust
+(
+    usize,
+    Option<usize>,
+    bool,
+    (AcceptedRunPath, usize),
+    Option<((usize, usize, usize), Vec<(bool, usize)>)>,
+    &Field,
+    Vec<Option<&CT_RPr>>,
+)
+```
+
+The first value is the actual selected Field occurrence index before any Native pruning. It is exactly the existing selected Field-index domain, not another independently maintained ordinal. The parent index/cache-entry fact preserves actual ancestry for Native inherited lock/generated policy even when a parent is later pruned. The accepted-root path/slot comes from that same lower walk and preserves actual physical projection context. The additional optional physical-source route is separately defined/qualified in EVALUATOR, never a canonical source granted by the lower ordinal. The borrow checks actual held Field membership at that occurrence. The rPr chain belongs to that occurrence, including its actual outer layers. Repeated pointers have separate coordinates/context rows and are accepted.
+
+The actual held prepared paragraph generation scopes this coordinate. Private RefParagraphOccurrence scopes the flattened body/related/textbox records in the existing owned Native snapshot. Evaluator and REF collection consume this SAME occurrence stream, attach its coordinate before filtering, retain skipped-coordinate gaps, and compare full selected keys rather than compacted-vector positions. Exact private signatures, original caller seats, owned versus borrowed lifetimes and real physical/Source guards are in CALLABLES-COSTS. There is no second Native Ruby walk, pointer-only key, count-of-prior-aliases repair, equality search or ordinal refresh.
+
+Public inventory remains TEN callables, with the explicit changed return shapes of8 and10. No public type or alias is introduced. AcceptedRunPath already exists and is public. The private paragraph prefix/row records are real metadata used by actual evaluation/REF consumers and are not a new Source/currentness type. HLD10, public Rust clients, three-host SemVer/F321 must include the exact tuple and borrowed lifetimes. Other eight callable declarations, all model/capture/signed-value public inventory and binding scope remain the selected first-packet contract.
+
+## Required shared-occurrence discriminator
+
+This is mandatory implementation acceptance, UNRUN in this authoring phase. Add it under the existing integration/unit entrypoint selected by the implementation, not a new test binary or a new observer framework.
+
+1. Construct one valid complete-explicit outer typed Ruby whose selected base or annotation run contains a current zero-Ruby Field. Keep nested run own rPr absent so its effective inherited context comes from the actual enclosing root run. Clone the CT_Ruby into two distinct current outer runs of ONE paragraph. Give those outer runs actual own sizes11pt and24pt with the same deterministic bundled font. The two lower ready rows must borrow the SAME nested Field allocation, demonstrated by pointer equality, but carry DIFFERENT field_index/root occurrence and correct different outer-rPr chains. No mutation is used to establish this fixture's occurrence identity. Keep any actual raw/source baseline as baseline, not extra current input.
+2. Run the immutable tenth callable and actual Native occurrence collection. Both rows are retained as distinct valid occurrences. No model/paragraph/Field/Ruby clone or mutable descent is performed for lookup, no new completion font work is triggered by context-only discovery, and the shared current Ruby state remains shared. Use existing real clone/COW/no-font observations and unchanged stored-state/slice identity as applicable. Do not invent a new public observation API or infer transient peak allocation from equal output alone.
+3. Exercise a Native projection that skips an earlier eligible row while retaining the later alias. The retained record keeps its original lower field_index and exact root/parent metadata, not zero or an index recomputed after filtering. Compare its actual borrowed Field membership and24pt destination chain. Use the actual F4177 generated/locked REF-update filtering as a concrete contrast: place one shared occurrence in a selected parent cache and another in an ordinary current run, keeping their distinct actual outer contexts. The generated occurrence is skipped for replacement with its coordinate retained. Also exercise a non-REF parent excluded from the final REF-target projection while its REF descendant still needs inherited flags. Both consumers must carry original full keys through these different projections, matching only the actual selected counterpart, never zipping unlike filtered counts. No duplicate-address error is permitted.
+4. Supply the SAME fresh owned copied-result Ruby payload with missing automatic properties for each zero-Ruby destination, using separate ordinary staged copies of that payload. Before the checked setter, complete under each actual retained destination context. With absent child own size, assert completed base half-point counts22 versus48 and annotation half-point counts11 versus24, preserving the selected truncation/metric/language/dirty rules. Assert the copied runs enter F4281's checked setter already complete, and F21069 installs without a second contextual completion. Do not substitute source paragraph style, arbitrary first matching Field context or temporary paragraph defaults. Raise remains the real selected deterministic metrics result, not a fixed invented number.
+5. On a separate unchanged shared snapshot, apply only the first occurrence's actual copied update. The actual changed path may detach under the explicitly selected ordinary model-clone domain. The second occurrence's Field/current cache/properties/source facts stay unchanged and its state is not detached just to identify it. Its actual original shared-state partner/baseline remains retained through the changed candidate, as the real topology requires. Record actual simultaneous old/new storage and the existing observations, without claiming that admission paid a numeric copy debit. Then exercise both actual replacements in a separate candidate and verify each destination receives its own previously computed context-specific payload.
+6. Keep negatives for duplicate FULL coordinates, absent current coordinate, wrong held paragraph/current domain or Field membership, stale ready installation, scalar-hidden/unselected domain and later old setter/Source errors. A shared pointer under two valid coordinates is a positive. Failed candidate work does not mutate the live receiver or roll back spent operation work. Normal preexisting evaluator/layout work keeps its own reached work and is not falsely counted as new context-completion work. The existing Source/currentness/lock guards remain mandatory and are not replaced by coordinate equality.
+
+This discriminator joins enumeration, Native pruning, actual destination REF completion and no-lookup-detach behavior. It does not itself close A1-A18/M1-M14 or final provider/Source/resource gates. The first packet's ordinary model-clone/OOM and pending-clear policy remains unchanged, including no fabricated Text/output/baseline invoice.
+
+## N1, exact parameter syntax
+
+Only the two function PARAMETER visibility qualifiers were removed from effective_table_paragraph_contexts: table and styles. The function remains public and doc-hidden, with its selected return/result type and substantive shared table traversal unchanged. RubyParagraphStyle's pub(crate) STRUCT FIELDS, the pub(crate) functions and PreparedMainRead visibility retain their legitimate first-packet meaning. No additional public callable or type is created by this syntax correction.
+
+## Work, errors, preservation and authority
+
+One coordinate/parent/cache/root-path-slot metadata row is stored per CURRENT OCCURRENCE, including repeated aliases. No address-based deduplication reduces its charged/observed work. Check index additions, parent-before-child consistency, path/vector size and reservation before growth with existing selected Oxml/Native errors. Owned accepted-root path metadata and owned small destination property snapshots are actual allocations. Duplicate context values under shared states are real metadata copies, not copied RubyState and not additional original Body/Source input. The SAME-stream Native evaluation/REF integration moves existing payload Field clones earlier, so they may overlap evaluator/layout/sequence and parsed-record storage. Their count is not an extra identity clone, but peak can increase. CALLABLES-COSTS states that new overlap explicitly and final resource qualification must measure it, with no invented numeric allowance or unchanged-peak claim. Discovery remains immutable. Borrowed Field/rPr rows end before the actual target mutation, and later install revalidates its ready coordinate on the same callback-free staged owner.
+
+All other first-packet G1 owned/borrowed publication, source/model/record/cache joins, related/current/canonical first publishers, original Core template inputs/clone ancestry versus later completed Native view, scoped Field preparation, F4281/F21069 order and actual old error/refusal priorities are preserved. G2 ordinary admitted model-clone domain, exact current/baseline/source topology, honest OOM/peak limits, immutable planning errors and pending clearing are preserved. Actual Q731 four-mode bounded PASS remains Root62706/d116c2af, with all failed historical epochs and old assertions retained. No new runtime or source/provider availability is claimed.
+
+Different whole-contract pass3 must assess the entire revised packet, including EVALUATOR's actual registrar/evaluate/nested/SEQ/source-consumer handoff and extended meaningful sequence discriminator. This author neither writes a review nor claims0D/0S. Full B1-B4 acceptance, HLD03/04/08/10/14, public clients, actual implementation/microscope/LOCAL/provider ancestry and final Word/font/Native/Python/WASM/hash49/CI/SemVer/F321/sprint close and separate release approval remain due. END.

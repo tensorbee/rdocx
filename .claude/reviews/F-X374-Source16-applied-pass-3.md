@@ -1,0 +1,13 @@
+# F374 Source16 affected applied pass 3
+
+Independent review of the Q1873 test correction. Read the Source16 HANDOVER first, then the full diff, whole comparison before/after images, exact extraction snippets, inverse, preservation, source/tracked maps, bindings and pre-edit ACK. All31 manifest members authenticate under `1ced90b8090a008ac264a0675e36a4d6570b186e61d0a746ea6e9b56f041442a`. The actual F374 worker comparison file matches the complete afterimage `6dde1b4046bdb2438f307f94e04124b864f8196d59087d24a6455e9caccbb170`. No source, helper, compiler or runtime change was made by this review.
+
+Result: 0 defects, 0 smells, 0 nitpicks.
+
+The actual extraction at `.claude/scratch/F-X374-Source16-Q1873-textbox-body-20261201/comparison.AFTER.rs:32469` requires an empty legacy text projection, a present authoritative text_body, exactly one block and an actual Paragraph. The independent reopened expected extraction at line 32479 imposes the same real structural requirements. Both read the actual paragraph text. This implements the source-backed cause284e5148 correction without a fallback, parser duplication or weaker acceptance.
+
+The fixture, compare/save/reopen/accept path, edited-input model/package custody and raw XML assertions at the same file's lines 32450 through 32464 remain byte-exact. Literal After. and independent expected text equality at lines 32489 and 32490 remain exact. The later signature nonmutation assertion at line 32495 also remains exact. These requirements continue to discriminate a wrong accepted result and mutation of the edited input.
+
+Independently replacing the sole complete NEW-EXTRACTIONS byte sequence with OLD-EXTRACTIONS recovers the entire comparison beforeimage exactly. Both before/after tracked maps have7333 entries and differ only in comparison.rs. Both source maps have355 entries and differ only in that same file. Thus the correction changes only the two selected statements, with production and all other tests preserved. Source15 lower text and the thirteen historical passing partner definitions are not changed or relabeled by this source epoch. The authenticated ACK records current canonical331226B628ccd3 before editing, while old5b3 runtime evidence remains historical.
+
+This is affected source approval, not new compilation or runtime acceptance. Source16's corrected typed assertions and later signature tail remain unrun until the separately authorized exact test completes. Root2601's thirteen passes, original failure and all30 child receipts remain the historical Source15 result. This pass does not assess the separate finite3 helper or close future F405 composition, public-client migration, HLD work, feature/provider or final gates. End of review.

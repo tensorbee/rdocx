@@ -11056,3 +11056,13 @@ Actual scripts/prose_check.py reports two prose semicolons at current F374 plan 
 ## Q-S961-INT-1873, F-X374 assert the authoritative parsed textbox body
 
 Actual Root2601 waited1 after two fresh builds, all14 catalogues and13 complete passing bodies. Different cause284e5148906b3138473d871655275c525a8ae64cdff820449ff3929e409fa145 identifies one new-test projection defect at comparison.rs32469 and32470. Parsed shape.text_body is authoritative and legacy shape.text is intentionally empty. INT adopts changing only those new actual/expected extractions to require exactly one actual typed paragraph in text_body, preserve empty legacy projection, and retain exact After. and independent expected equality plus every fixture, XML, model/package and signature custody check. No parser duplication, fallback, product change, oracle weakening or replay of13 unchanged passed partners. Different affected review and actual corrected BODY remain required.
+
+
+## Q-S961-INT-1874, F-X374 finish pinned Rust formatting before scoped gates
+
+Actual Source17 pinned rustfmt check over16 changed Rust paths completes1, with no diagnostics and117 formatting hunks confined to lower drawing/text and Native comparison/document/field. All checked source bytes remain unchanged. INT adopts mechanical Rust1.97.1 formatting of exactly those five files under the next available F374 source-writer lease, preserving every expression, string literal, fixture, oracle and behavior. Only formatter-selected structural punctuation and whitespace may differ. Retain the failed check packet8ae4ee5c7d3187fc2103595ee63f7c77ad0002ea19d796eaa7712af405606429. Require exact before/after and nonowned preservation plus a clean formatting check, with separate affected review before formal scope completion. No new contract, quota, API, behavior, baseline or test expectation is selected. The current two product writers remain exclusive until one releases.
+
+
+### Q-S961-INT-1871 design disposition
+
+INT adopts independently clean whole-contract pass3 0a3249983ae0e3499a4998af8bc05947da1c30d7b9d2360206183a5c822cee97 and complete revision3 bd3f5204. The F358 design is approved with actual occurrence-qualified physical producer/evaluator joins, coherent current read generations and explicit ordinary model-clone cost domain. Earlier Q1867/Q1868 are also closed as design mechanisms. All implementation, A1-A18/M1-M14, actual clients/HLD, source/resource qualification and LOCAL/provider/final gates remain. Approval is not implementation or acceptance. Full old canonical remains a beforeimage and historical runtime receipts retain their old plan identities.
