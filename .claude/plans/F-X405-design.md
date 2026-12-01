@@ -9640,3 +9640,199 @@ Required lower tests in the existing document module use a real input/model pare
 Required Native controls use real current nested owners and the same original XML: Some recipe and Some direct branches both append at least one genuinely missing declaration, exact selected output/custody and retained-owner behavior agree with None. Real same-parent refusal blocks the actual push before later I/O. Old conflicting declaration and invalid serialized source-range errors win at their old stage. Failed pending attribute does not erase a prior charged prefix. Existing no-target/alias/default/foreign/opaque/entity and actual copy-ledger controls remain. No fixture substitution, new ENV/filter or expected-output learning. All are unrun source obligations until actual ordinary qualification. Existing Source18 foreign-word control remains unqualified until its body actually passes.
 
 This is a visible additive Rust parser-metadata/work API despite doc(hidden). Existing admit_namespace stays pub(crate), every old public signature stays exact, no new type/module/file/trait/generic/flag. Disclose in F405 HLD5:03 owner/cross-crate producer boundary,04 output/namespace/old errors and work,10 additive hidden Rust API compatibility,12 real producer/failed-prefix tests,14 true F405 scope and remaining gates. No Python signature, release version or completed-provider claim follows. Root adopts the bounded amendment only after different changed-contract assessment. Source19 must then implement the actual push and all required controls, freeze/review/typecheck separately. No current compilation, Native or LOCAL success is claimed.
+
+
+## Q1776 adopted distinct C10b fixture amendment, 2026-12-01
+
+Root adopts the complete distinct C10b fixture and profile below after the genuine independent changed-contract pass 1 reports zero defects, zero smells and zero nitpicks. This selects only prospective ordinary tests in the existing Native carrier. The original fixed C2 input, old C10 history and all old profiles remain immutable. Original ineligible-source Some and None fallback success is separately required. No production eligibility, parser, API, budget or F394 expansion is selected. Corrected-source rebind and actual creator, held-slot, cached primary and failed-reference qualification remain mandatory. No runtime outcome, RED, LOCAL or provider completion follows. The implementing owner must acknowledge this exact revised canonical contract.
+
+# Q1776 proposed distinct C10b static-input qualification
+
+This is a normal design-author amendment for different review and Root adoption. It changes no canonical plan, source, runtime controller or current test. C10b is a distinct prospective fixture. It does not prove the original C2/C10 case, or select a broader source-record domain. The selected refusal policy and public input acceptance remain unchanged. Source18 is the proposed transport reference epoch, not a compile or runtime success claim. The parent-supplied Source18 affected review is clean but was uncompiled at task assignment. Corrected-source rebind and separate ordinary execution authorization remain mandatory.
+
+## Preserve and repair the original C10 obligation
+
+Original344B C2, its literal, held-owner assumptions, Source13/Source17 history and1084/414/1086/1085 profiles remain immutable evidence. Q1776's independently confirmed exclusion is an optimization-setup mismatch, not a product input-eligibility defect. The original body-local q/x source is still ordinary valid input. No production eligibility condition is relaxed and no F394 domain is added.
+
+Prospective implementation in the existing Native document test carrier should replace the known-wrong C10 `expect(Some record)` setup with an explicit `source_blocks(original,None).is_none()` assertion for that original fixed input. Preserve the old body and its assertion text in sealed Source17 history. Continue through real cold candidates using that same original source and actual `opaque_relationship_ids_from_serialized_story` fallback, once with a genuine newly acquired Staging Some parent and once through ordinary None. Both must succeed with their old semantic result, actual kept OPC bytes and independent normal reopen acceptance. Finish the real Some owner clear. There is no early return, skip, discarded Error or passing positive-record assertion on the ineligible source. These fallback controls make the unavailable optimization explicit while preserving ordinary input success. They do not acquire credit for original ProvedSome or its negative profile.
+
+## Distinct static input and creator
+
+C10b-FIXTURE-PROFILE.json fixes a624B UTF-8 literal, with no trailing newline. It begins the actual declaration `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`, then a `w:document` root declaring w, r, mc, wp and w14 in that order. Body is exactly `<w:body>`, without attributes or declarations. The single table starts `<w:tbl xmlns:x="urn:fx405:opaque">`. Row/cell/SDT/paragraph/run/text names use w. The SDT initially has no declaration, contains the ordinary paid paragraph and then `<x:opaque/>`. No generated writer output is fed into a new package or used to fund a capture.
+
+Use the existing genuine package creator sequence in the same Native carrier: `OpcPackage::with_main_part`, set only this fixed literal as word/document.xml, actual package write_to_buffer, then actual `Document::from_bytes`. Require actual retained read-from-bytes state, exact held OPC bytes, typed single table/row/cell/SDT/paragraph, paid display, no Field/bookmark/tab owner, no notes/comments/glossary/header/footer and no preexisting main-part record. These are asserted premises, not permissive fallback branches.
+
+The static frame follows lower document.rs16596 and16840 to16873. Root `r` and `mc` are emitted by the writer and omitted from the stored extra namespace vector by16299 to16331. The stored wp and w14 declarations are replayed in their original order. Explicit w14 keeps conditional root declaration processing inert. The namespace-only table x declaration is not retained as a root-attribute record by text.rs1090 to1203, but supplies the actual ancestor x binding to the nested SDT. Keeping it local to table preserves positive contextual reader work without changing the eligible Body frame.
+
+## Actual record and cached-primary path
+
+All Native citations below refer to sealed Source18 document.rs. All lower citations refer to the Source18 SOURCE355-qualified files identified in PINS.json.
+
+1. `source_blocks(&original_arc,None)` at34525 has no existing record. `canonical_source_in(None,None)` at34405 calls `serialized_main_part_in` at34340 and `MainPartBlocks::serialize_in` at13036. `assemble_in` at13228 uses the real body frame, followed by the actual conditional w14 operation. The pinned static declaration/root/body order above makes that canonical head and tail equal the original frame. No inferred parent or by-value model equality supplies Source permission.
+2. The canonical child writes the table without its namespace-only x declaration and writes the SDT with its already captured xmlns:x attribute. `proved_document(current,None)` at34775 qualifies this actual canonical record through `parse_one_child` at14369. The serialized SDT's real local x declaration recreates the same typed model and child bytes on the ordinary writer round trip. The empty frame proof at14357 is a real parse/write equality, with no body attributes or content.
+3. `source_blocks_in` at34769 therefore passes its exact head/tail comparison. The differing bytes lie within the sole table, so the first/last boundary calculation at34799 to34818 selects the whole actual source table as its replacing child. `read_source_child` at14431 reads this real original table under that exact frame. The source normalizes on write, but contains no ampersand or Field token and its typed owners have no field/bookmark/tab disqualifier. The ordinary resource validator stays in place. Its real emptied and shell writes match at14464 to14475. The method initializes `proved` with exact root/body scopes and the actual parsed child, while `staged` is None because its writer differs from the literal.
+4. The returned source record retains the original Arc and full partition at34863 to34869. Require actual successful return and `proved_document_matches(original,current_model,None)==Some(true)` before parent acquisition. Any failure is setup failure, never an alternative passing route.
+5. A real `clone_for_debug_reference` at30526 clears parsed/record/scans. Install only the record actually returned above. Its package/model retain the original ownership. `kept_main_part` at36119 now returns None, so the actual selector30826 cannot use either kept-model branch. At30853 it calls `proved_document_matches` on the actual record. Exact scopes and its positive populated `proved` cache make `read_child` at14491 borrow. `reads_anew` is false because no Field token exists and staged is None. `store_empty_namespace_owners` at13733 only uses raw owner/scope scans. It does not execute a typed namespace producer. Thus this actual cached primary has zero positive namespace debit. The method still visits and compares the actual complete child. Equality is read authority only.
+
+This closes the proposed creator/caller/cache mechanism through existing callables. No public API, new producer, reader, writer, parser, permission or source-record eligibility is proposed. The actual assertions above must qualify this static derivation before runtime claims.
+
+## Own held slots and reader debit
+
+This fixture has its own census. It does not inherit859,98 or1086 from C2. The detailed literal/vector/slot index is in C10b-FIXTURE-PROFILE.json.
+
+`field_body_work(Staging)` in frozen field.rs1062 selects no related story and adds the actual main OPC Arc once. `ParseCaptureWork::for_document` at lower document.rs6508 uses the current CT_Document, empty notes and that selected Arc. Acquisition at6139 to6183 counts owner/member slots separately, including identical context vectors in distinct members. The model does not acquire the cached proof, canonical writer bytes, package metadata or generated closure as extra input.
+
+| Actual held owner/member | Bytes |
+| --- | ---: |
+| Document extra namespace keys and values: wp78 and w1461 | 139 |
+| SDT extra namespace key xmlns:x and value | 23 |
+| SDT word_prefixes encoded contexts | 347 |
+| SDT content_word_prefixes distinct encoded contexts | 347 |
+| SDT raw opaque root slot | 11 |
+| Original held OPC main Arc | 624 |
+| Total B | 1491 |
+
+The two actual prefix vectors each contain encoded w63, bare w1, encoded r70, mc63, wp74, w1457 and x19. `numbering::word_prefixes_at`675 retains encoded namespaces, including non-Word bindings. The real x closure on the parsed SDT replaces the inherited x entry with the same final entry. Content has no new namespace declaration. Control acquisition at content_control.rs1333 to1347 includes both vectors. Empty paragraph/root/property/run slots, absent grid/section/notes/stories and namespace-only table/row/cell roots contribute zero. Typed paid text is not a raw namespace input slot. Model bytes867 plus the624B original OPC input give B1491. The admitted multiplier is W_NS.len()+64 =124, so L184884. No numeric capacity getter or quota-setting hook is introduced.
+
+One actual `CT_Document::from_xml_with_body_work(original,parent)` follows lower document.rs16234 through Body table dispatch15799, then actual table/row/cell owner bindings into the nested SDT branch at table.rs3803 to3835. The only actual owner-local external binding is x. Namespace-only owner roots keep no record, so `bindings_outside_retained_root` at text.rs31593 retains that physical x operand. `raw_with_external_bindings_and_map`32210 finds exactly the x use in x:opaque. The real SDT root receives one x declaration at32536 to32614. Its reservation is key7 + delimiters4 + URI16 =27. The semantic URI has no escaping expansion. The owned output includes old raw bytes, but only the new namespace declaration is namespace debit. The reservation27 occurs once, before output allocation at32595. No q alias exists. The root r/mc/wp/w14 declarations are inherited parsing context and held model context, not additional local owner bindings. All other actual finishes/checks for this literal add zero positive namespace bytes. Therefore D27 is specific to this source and actual parser path.
+
+## Proposed finite C10b qualification
+
+The proposed distinct profile is6847 successful actual full contextual reads of the unchanged624B OPC source on one genuine parent. Each must return the complete typed model with the same real control premises and clear old result. Drop each temporary result before the next read. Do not store generated buffers or enlarge the held forest. The fixed debit is6847*27 =184869, leaving15 of184884. This count is source-derived before any execution.
+
+Require parent clear at acquisition and after all reads. A direct existing `record.proved_document_matches(original,current_model,Some(parent))` must return Some(true) and leave the parent clear. It verifies the same actual cached predicate that the unchanged selector then invokes. This is an ordinary predicate invocation, not a status-only replacement in shipping code. No fixture/model/cache mutation occurs between those calls.
+
+Call the actual selector with empty modeled relationship candidates, the cold candidate and that same Some parent. Its actual cached primary must remain true, then its actual fresh reference at Native30861 reaches the reservation27 with only15 remaining. The failed reservation sets sticky refusal without charging past the limit. It is not a semantic disagreement or a new reader. No reference is skipped, paused work exemption added, or old Error discarded.
+
+The GREEN policy must avoid panic on this incomparable fresh result, preserve the selector's old successful relationship result and held package/model bytes, and reject final success at the real parent.finish. The selector itself historically returns the proved result and is not the independent root's finalizer. A missing reference would leave finish clear and fail this discriminator. The healthy Some partner and ordinary None partner must actually produce the same old successful relationship result and clear semantics. The original known-ineligible fallback controls remain separate.
+
+Future OLD and GREEN use this same completed transport and fixed C10b fixture/profile. The only OLD delta restores the old unconditional equality assertion at Native30863 for this same actually executed reference. With a true proved primary and actual refused fresh parser, the old assertion is expected to panic. GREEN keeps the selected refusal-aware assertion policy and returns through the old continuation, then real finish refuses. This is prospective expected behavior, not an observed OLD failure. Ordinary setup failure, compiler failure or an earlier refused repeat cannot be labeled semantic RED. Preserve old primary Error priority, None behavior, actual reference execution and all other selected save/oracle obligations.
+
+C11 remains separate debt. No C2 near-limit claim is repaired or waived by C10b. No source eligibility change, broader acceptance contract, HLD expansion, runtime tuning, quota setter, new private controller or helper framework is proposed. After different independent review, Root adoption and current corrected-source rebind, the normal implementation author may place these ordinary tests in the existing Native document.rs test carrier. Separate ordinary execution permission is still needed.
+
+Author END. All figures and outcomes above are static derivations or prospective obligations. No runtime was executed and no canonical source, plan, HLD, status or progress file was changed.
+
+
+### Adopted C10b static literal and complete profile
+
+The historical proposal status inside this immutable JSON records its authored epoch. Root adoption selects the exact prospective literal and static derivation, without asserting execution.
+
+```json
+{
+  "status": "PROPOSED static input, UNSELECTED, UNEXECUTED",
+  "name": "C10b624",
+  "literal_utf8": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:body><w:tbl xmlns:x=\"urn:fx405:opaque\"><w:tr><w:tc><w:sdt><w:sdtContent><w:p><w:r><w:t>paid</w:t></w:r></w:p></w:sdtContent><x:opaque/></w:sdt></w:tc></w:tr></w:tbl></w:body></w:document>",
+  "literal_bytes": 624,
+  "literal_sha256": "19b5ebfeba95d2d22ee4a93640d0b1e0701229d07cdbd8a2590d95f7a643737b",
+  "source": "literal derived from pinned XML writer rules, not writer-generated or runtime-captured input",
+  "root_declarations": [
+    [
+      "w",
+      "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ],
+    [
+      "r",
+      "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ],
+    [
+      "mc",
+      "http://schemas.openxmlformats.org/markup-compatibility/2006"
+    ],
+    [
+      "wp",
+      "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+    ],
+    [
+      "w14",
+      "http://schemas.microsoft.com/office/word/2010/wordml"
+    ]
+  ],
+  "body_declarations": [],
+  "table_declarations": [
+    [
+      "x",
+      "urn:fx405:opaque"
+    ]
+  ],
+  "sdt_source_declarations": [],
+  "document_model_contexts": [
+    {
+      "name": "xmlns:wp",
+      "value": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+      "name_bytes": 8,
+      "value_bytes": 70,
+      "bytes": 78
+    },
+    {
+      "name": "xmlns:w14",
+      "value": "http://schemas.microsoft.com/office/word/2010/wordml",
+      "name_bytes": 9,
+      "value_bytes": 52,
+      "bytes": 61
+    }
+  ],
+  "sdt_prefix_vectors": {
+    "word_prefixes": [
+      "\u0000w\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "w",
+      "\u0000r\u0000http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+      "\u0000mc\u0000http://schemas.openxmlformats.org/markup-compatibility/2006",
+      "\u0000wp\u0000http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+      "\u0000w14\u0000http://schemas.microsoft.com/office/word/2010/wordml",
+      "\u0000x\u0000urn:fx405:opaque"
+    ],
+    "content_word_prefixes": [
+      "\u0000w\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "w",
+      "\u0000r\u0000http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+      "\u0000mc\u0000http://schemas.openxmlformats.org/markup-compatibility/2006",
+      "\u0000wp\u0000http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+      "\u0000w14\u0000http://schemas.microsoft.com/office/word/2010/wordml",
+      "\u0000x\u0000urn:fx405:opaque"
+    ],
+    "each_bytes": 347
+  },
+  "held_slots": [
+    {
+      "owner": "Document",
+      "member": "extra_namespaces",
+      "bytes": 139
+    },
+    {
+      "owner": "Control",
+      "member": "extra_attributes namespace bag",
+      "bytes": 23
+    },
+    {
+      "owner": "Control",
+      "member": "word_prefixes context strings",
+      "bytes": 347
+    },
+    {
+      "owner": "Control",
+      "member": "content_word_prefixes context strings",
+      "bytes": 347
+    },
+    {
+      "owner": "Control",
+      "member": "RootSlot::Raw x:opaque",
+      "bytes": 11
+    },
+    {
+      "owner": "selected original OPC Arc",
+      "member": "SharedRaw original main part",
+      "bytes": 624
+    }
+  ],
+  "model_bytes": 867,
+  "B": 1491,
+  "L": 184884,
+  "D_one_read": 27,
+  "repeat_count": 6847,
+  "spent": 184869,
+  "remaining": 15,
+  "primary_namespace_debit": 0,
+  "first_refusal": "one actual fresh-reference raw_with_root_bindings_and_map_in reservation27, with15remaining",
+  "runtime_qualification": "all premises and every repeated read must actually pass before any RED/GREEN claim"
+}
+```
