@@ -4744,3 +4744,505 @@ new retained-child-candidate diagnostic is preserved by rebasing on Source38,
 not the older Source37 beforeimage. Product prefix and other286 functions remain.
 
 The correction remains uncompiled and unrun. The worker must acknowledge this exact current revision before application, preserve its Base and carried changes, and receive a separate bounded source grant. Applied-source assessment and a separate serialized native grant remain mandatory. Actual baseline source facts, isolated old errors, combined priority and all assertions must qualify. Preserve unexpected actual frontiers without learning a new expectation from output. No semantic or provider completion follows from adoption.
+
+
+## Q1724 operative metadata contract adoption, 2026-12-01
+
+INT adopts the following complete composed metadata contract after genuine independent changed-contract pass2 records zero defects, zero smells and zero nitpicks. The report is `.claude/reviews/F-X387-Q1724-changed-contract-pass-2.md`, SHA256 `8e02b1c73a44682ee50570ef7841b83dbe0d84555b83b4c21bf0be2422d4b4c1`. It closes the Q1745 source-ancestry design defect prospectively. The complete previous702708-byte canonical plan0da0245e remains an exact prefix. The historical worker plan remains unchanged.
+
+The five reviewed materials below are incorporated into this sole plan. Final source-route/public representation is Q1745, then PUBLIC-SIDECAR-WORK-CLOSURE. PUBLISHER supplies successful old metadata selection and atomic expectation transport. UNIFIED supplies independent source/typed channels and finite metadata-only descent. COMPATIBILITY-CALLER-SUMMARY is explanatory closure, with its earlier representation alternatives superseded by the final two representation appendices. This explicit adoption supersedes only their prospective approval stops and unselected earlier placements. It does not turn any pending test or historical source statement into runtime evidence.
+
+Scope is the existing lower `crates/rdocx-oxml/src/properties.rs`, existing Native `crates/rdocx/src/comparison.rs`, their existing test modules, actual affected initializer/caller closure and the existing five declared HLD impact files. No new module, crate, trait, generic parameter, binary, parser/getter/writer read, Source permission or allowance is selected. Existing old public facades retain their signatures. The exact new public observation data shape is selected despite doc-hidden attribution and remains in the final SemVer/API inventory.
+
+Select all eleven new Native real-work fields and the concrete lower metadata/source-route units named in the final appendices. Preserve old94 meanings, equations and actual size-derived totals, with explicit declared containing-type growth and no double counting. Complete new observations must include the new fields and independent G/P baselines, never advertise old94 as the enlarged mechanism's complete work. No TEMP causal diagnostics are restored.
+
+Mandatory strict direct metadata comparisons, independent channel availability, old successful original-biased publication, both-origin-absent/equal-piece/nested transport, real source ancestry, atomic conflicting/missing target handling, old error priority, all directed growing/negative/lifecycle/Q195 controls and old physical/getter/source policy invariants remain. Unsupported constructors or empty observations cannot qualify a promised positive. HLD intent is updated before verification. Full original LOCAL, independent working microscope, scoped and final riders remain due.
+
+The separate retained-input enrollment mechanism3 is NOT adopted by this metadata approval. Q1709's producer custody and strict missing-child proof remain unchanged pending their own clean contract assessment. Source41 and all actual historical execution evidence stay immutable. Root assigns a separate actual source-writer lease only after this adoption is committed and acknowledged.
+
+
+### Incorporated material, UNIFIED-PROSPECTIVE-APPENDIX.md
+
+# Prospective Q1724 independent metadata carrier appendix
+
+NORMAL consolidated design material, not adopted. This document supersedes no immutable packet or canonical clause. It unifies the selected directions and Root's prose rulings into one reviewable proposal. It is NOT implementation-ready because the public no-origin retention closure in section9 is not established. No Rust candidate, source, plan, progress, HLD or runtime change follows.
+
+Source epoch: frozen Source38 comparison307018fcaf65c13741934e0a821a0c19bbd1527c6a842580f48e5022ef415587, progress d5ad643cc79ec61d1277315eb5682c787aee8ba9e0863da0c4afdb61bb19f46b, source24 MF3a104b2b. Current sole plan0da0245e0b1819d3ba9e906d9cfe78bccd3b662227a4800bf704681af0ae33c7,702708 bytes, retains complete D3f prefix. Q1724 clauses740/742/1063 are unchanged. Upper citations refer to the immutable Source38 AFTER-comparison.rs. Lower source is the corresponding authenticated map epoch, not another worker.
+
+## 1. Required behavior and separate authority
+
+Retain the original tag-only c0/c1 direct negative740. Its text/cache/properties and structural-domain counts are equal but metadata identity differs. Legal aliases/local shadows and redundant declarations with the same modeled semantics remain equal. Preserve every independently changed metadata, opaque context, order and presence negative. Tags/ids/values never identify structural domains or a Source owner.
+
+Source-biased public metadata retention742 remains original-owned under the existing diagnostics, both destinations and independent Q195 baselines. Direct/rejection guards receive no expected-policy rewrite. Neither strict read-only metadata observation nor equality creates a constructor receipt, physical Source, output map, canonical cell, policy owner or budget allowance. Existing Source qualifier checks are unchanged. No missing source proof is manufactured to satisfy the negative.
+
+## 2. Concrete source-node sidecar
+
+Keep protected_source_residual legacy facts and Result exactly unchanged. Extend only the existing observed facade's FieldControlResidualPiece with an owned metadata-node vector for the selected sdtPr/sdtEndPr pieces. Proposed node-event kinds are Enter, Exit and Empty. Each record carries expanded namespace/local element identity, parent identity within that same metadata-piece vector, and ordinal among actual metadata-parent children. Encoded prefix spelling and field-relative Run positions are excluded from semantic identity. The actual form remains recorded, but Empty and an otherwise identical paired known-empty node are semantically normalized where existing modeled semantics normalize them. Existing opaque facts retain every previously protected lexical/form distinction. Absence of the metadata root remains different from present-empty.
+
+Use a metadata-root-relative sequence/tree. A known attribute-free type child must leave a node identity/presence record. Known empty children cannot vanish because they have no attributes. Element order includes modeled and opaque sibling positions, while existing event facts preserve comment/PI/text/reference positions. Opaque subtrees remain existing exact facts and are not newly recursively interpreted. Unknown QName semantics are never invented. Known element names use expanded identity, so alias/declaration plumbing does not become a new difference.
+
+The same existing field_residual_emit_node at properties1663 already owns actual node.name, range/opening_end, selected piece, parent/child traversal and known classification. Append Enter before its actual child traversal and Exit afterward, or one Empty event. Observe only when the optional field-control observation is active. There is no new parser or whole-input pass. Existing modeled attributes remain FieldControlResidualModeledValue835, with the same reached decoder and encoded/decoded data. Bind each modeled attribute to its actual metadata-node record during that emit, not a later XML search or parsed fact string. Keep its old path for existing consumers. All extra node/path/string/vector work is actual measured storage.
+
+At Native field_source_metadata12805, move the new data with the existing control residual at12913. After all old lower reads succeed, construct immutable canonical source boundary records in actual control-record order. Each record owns a comparison-only normalized structural route and four piece-fact vectors. The route ignores ordinary Run/formatting-fragment ordinals but retains actual control/container ancestry and order. Piece paths are relative to their selected metadata root. Keep source/token/physical paths separately as selection evidence, never compare those raw paths as metadata equality domains.
+
+Canonical known values use existing normalization, including decoded tag/alias/binding strings and valid i32 ids. Invalid/unmodeled values retain their actual strict source identity and old errors, without a new validation Result. Preserve all four independent pieces: sdt opening, sdtPr, sdtEndPr, sdtContent opening. Existing opaque facts/context/declarations remain exact under their old rules. The new record does not contain control text or cloned content XML.
+
+## 3. Independent current typed carrier, not physical coverage
+
+The existing FieldControlModelCoverage.controls, runs and run_paths are consumed by physical qualification. They MUST retain their exact old producer population, order, paths and meaning. Q1732 metadata-only observations may not add any item to those lists. A broader model list must not cause previously unqualified source controls to become qualified.
+
+Add a distinct read-only typed-metadata vector and comparison-route bookkeeping to the existing G coverage object. Its concrete record contains normalized structural comparison route, properties presence, alias, tag, id, control type and data-binding values. A separate current-model availability/completion state distinguishes actual complete-empty from unavailable data. The old physical FieldControlModelValue and its selection path are not reinterpreted. The read-only vector contains no Source record or publication capability.
+
+For old graph_control_links visits, append the existing physical record exactly as before, and independently snapshot the current typed metadata. At the same append, retain an explicit physical-model-index to read-only-index association for later EXPECTED comparison-copy updates. This association cannot add a physical record or make a qualifier succeed. New MetadataOnly visits append only read-only records. A missing read-only association may make a required later receipt unconsumable, but must not alter the old physical qualifier result or return an early error.
+
+GuardField gains two independent owned optional comparison observations, source metadata and current typed metadata. They supplement the old instruction/cache/form/flags/legacy/graphs/descendant/display comparisons. No generic observation framework is needed. GuardField::of initializes both unobserved, preserving its existing semantic getter. Actual same-operation G data is installed only from the matching current snapshot records, without another getter or model clone. Whole control observation snapshots, clones and failed-prefix work are counted. Metadata values are never read from a copied normalized string to fabricate a model.
+
+## 4. Q1732 finite metadata-only descent
+
+Root's prose ruling permits finite missing Table/Row/Cell/Paragraph edge visits during the EXISTING graph_control_links phase. It permits no second owner-wide pass, checked Field getter, new parser, new relationship fact or old-error reordering.
+
+The current ordered route is graph_owner19279 -> graph_paragraph19175 -> graph_links19092 -> graph_control_links19114. The final wildcard omits block branches. Accepted run paths do not cover them secretly: content_control1907..1944 excludes Paragraph/Table/Row/Cell/RawXml. Merely threading a borrow cannot supply unvisited current metadata.
+
+Use explicit concrete ExistingGraph and MetadataOnly modes plus the same optional G read-only accumulator. ExistingGraph preserves old graph bodies, checked getters, relationship pushes and Results exactly. MetadataOnly borrows actual held typed members, records metadata and recurses containers, but never calls graph_runs/graph_tree, accepted_run_paths, normalization or relationship lookup. It cannot fill physical coverage. Existing metadata-only raw/table branches do not cross RunContent::Field or Drawing into a different owner scope.
+
+| Existing method | All current callers | Migration |
+|---|---|---|
+| graph_paragraph19139 | graph_cell19183, graph_control19216/19236, graph_body19252, graph_owner19279 | Add mode. In MetadataOnly skip accepted-run/graph work and call the metadata phase only |
+| graph_links19053 | itself19085, graph_control_links19116/19134, graph_paragraph19175 | Add mode and mutable receiver as necessary. MetadataOnly skips the existing hyperlink accepted-path probe |
+| graph_control_links19099 | graph_links19092, itself19119 | Record the distinct read-only value. Retain old physical append only for exactly the old paths. Handle finite missing edges |
+| graph_cell19179 | graph_table19195, graph_control19221/19224 | Add mode/accumulator and propagate through actual Paragraph/Table/Control children |
+| graph_table19192 | graph_cell19185, graph_control19218, graph_body19254 | Add mode/accumulator. Keep row inline iteration, cells, row controls and table controls, no new row helper |
+| graph_control19207 | graph_cell19186, graph_table19198/19202, itself19225, graph_body19255 | MetadataOnly delegates to its metadata phase once, not its old graph body. ExistingGraph body stays exact |
+| graph_body19244 | graph_runs19001 | Keep drawing/textbox scope independent. Old calls pass None and ExistingGraph to changed callees |
+| graph_runs18964 | graph_paragraph19174, graph_control19214, graph_owner19289 | No signature or behavior change. MetadataOnly does not enter it |
+| graph_owner19262 / graph_tree19320 | Existing original capture/tree sites | No new call, getter, projection, normalization or memoization change |
+
+The checked current ordered CT_P is already held before graph_owner19279. Tables, rows, cells, controls and properties reached here are actual borrowed members of that owned snapshot. Do not call stored_ordered_result as a substitute current-payload getter, because it may be pending/stale. A nested Field not already reached by the old graph/capture path remains unavailable, never newly opened with a checked getter. It retains its legacy domain unless a real existing path supplies its observation.
+
+The mutable accumulator is local to graph_owner and installed into the snapshot map after the walk. No mutable map borrow spans recursive mutation of snapshots. Keep old coverage.path unchanged. A separate comparison route counts structural containers/control ancestry while ignoring ordinary physical Run fragments. Source and model routes organize equality, not owner selection. Every new held-node visit, route and copy is measured without a new allowance.
+
+## 5. Independent availability rule adopted by Root for prose
+
+For EACH channel independently, compare corresponding complete observations when both exist. A known mismatch in one complete channel is not waived because another channel is unavailable. Absence is neither complete-empty nor automatic inequality. No counterpart fact is fabricated from another input/frame or from text.
+
+An unavailable channel keeps its original legacy semantic/segment boundary for that portion. It does not enable the new fragment-equivalence shortcut to hide an old unequal legacy vector. Keep actual captured facts as owned data without claiming current matched source admission. A legacy equality result under unavailable data is not new metadata qualification, support or receipt permission. Required admitted target contradictions or missing required comparison-copy targets decline only at the existing post-validation correlation seam. There is no new early parser Err or sticky resource/Source channel.
+
+| Actual reachable case | Channel handling |
+|---|---|
+| Fresh matching G capture with complete lower source and current ordered model | Both observations complete, independent of constructor/part permission |
+| Main10339, host16229, selected-related16939 and ordinary-related16967 | Same-call story_document_with_input3801 supplies parser range after successful read. Optional physical map remains separate |
+| Direct coordinate-less wrapper16453 | Parser body may be None while actual source/model observations are complete. Strict metadata still applies |
+| Ignored Fields | The !ignore_fields gate16304 creates no new GuardField, so no reactivation |
+| Actual physical-run fallback19281 | Actual Run coverage is retained. Do not invent an ordered CT_P/control tree or infer that raw source has no control |
+| GuardField::of without a subsequent capture attempt | Unobserved metadata, exact old semantic behavior, no new getter |
+| Foreign Field with another snapshot432... | No matching live record/coverage. Unavailable, never equal-text-neighbor recovery |
+| Missing occurrence, invalid bounds or wrong role faults | Preserve actual captured data and old failed source/display admission. No repair or permission. Compare any OTHER complete corresponding channel, preserve old legacy mismatch |
+| Missing current G coverage43335 | Source data remains independent. Current-model metadata is unavailable, not empty or complete |
+| Instruction child with no captured Field occurrence, Q1717 | No ancestor Source is borrowed. Any actual current graph data is retained independently, no new child source or permission |
+| Old source/graph Result Err | Preserve exact old cause and prefix work, no installed partial new carrier |
+
+The captured-data rule does not claim a private postcapture mutation is a new successful source observation. Existing source guards still classify that corruption, and a required receipt cannot use fallback to pass. No reparse or whole-Field hash is introduced to repair a corrupted snapshot. New supported positives remain required to provide genuine complete observations and cannot be reclassified unavailable to claim success.
+
+## 6. Qualified expected-policy updates
+
+Read-only data does not itself justify a rewrite. The one current producer call is compare_control_from_xml33946, after existing child output, root restoration and leaf shift. Its eight direct caller sites are24505,29159,31920,32315,32840,33256,33311 and34010. They retain their existing old Result/source behavior. Matched prepared-Field contexts may supply the real policy origins. Ordinary controls outside Field guard metadata do not acquire new Field policy.
+
+record_field_control_policy34781 already selects original/edited control records from the current frame. At34814 it has the actual two CT_Sdt models. Extend the existing FieldControlPolicySource with the necessary immutable normalized original/edited read-only metadata, selected by the actual source.site and model, without a new getter. The34839 equal-old-pieces shortcut must also compare the new source-node/model facts. Otherwise an order-only or attribute-free metadata change can publish original while earning no receipt.
+
+For a genuinely qualified target, preserve every old role/story/owner/domain/parser/part/proof/payload/canonical/duplicate check. The current physical model match may retain its actual read-only model index/owner route as a comparison-copy handle, never a new Source fact. Source records keep the actual site.record index. A tag/value/route alone never chooses an expected target. Missing read-only handles do not create physical sites.
+
+At9236..9294, validate edited source/current-model observations against the receipt. Stage only matched expected metadata replacement using original observations. Preserve target structural route and record position. Stage the source/current-model channels together with the existing Control atom and field-control cell. All root/cached representations and the one canonical metadata cell must agree. Repeated receipts, overlaps, conflicting replacements or missing targets retain the owning correlation Error. Duplicate representation of the same verified logical site is not a second receipt.
+
+Extend the existing staged plan and validated installation9323..9398. No part of expected changes before all planning succeeds. Failure preserves the entire expected display/source/model/metadata copy. Direct/rejection guards are never rewritten. Existing ordinary old errors remain earlier than the new required correlation disposition.
+
+## 7. Once work and lifecycle
+
+The lower old reader/attribute/decode Result completes in its current order. Added events come from the existing emit after those reads, not another parser. Each actual source boundary is canonicalized once per actual record, not per scalar fragment. Each current typed metadata node is visited once per actual metadata phase. Permission-bearing control_payload/checks keep their current order/multiplicity unless a separately reviewed exact reuse removes only duplicate new bookkeeping, never an old check. New payloadization does not precede a reached old Err.
+
+Count node/event visits, expanded names, relative-route entries, modeled values, Vec capacities, String capacities, read-only source/model copies, record/receipt interning, clone alias transport, model-index associations, expected staging and all failed-prefix allocations at real sites. Old physical coverage moved_storage and clone census must include new distinct retained storage without relabeling old physical controls. Zero Source/account allowance is gained and no demand refunded. No constant invoice, fake counter, per-fragment metadata parse or allocator-calibrated expected capacity.
+
+Owned facts follow actual snapshot/alias/clone lifetimes. Prepared-to-original handback carries the new read-only vector only through the same actual alias correspondence already used for its owning data. Do not retarget by text, equal models or another field's ordinal. Existing normal/error reverse-restore and transaction suffix rollback remain exact. No borrowed model/frame/account or stale display_nodes index escapes. The old physical node Vec remains dropped immediately after its sole qualifier.
+
+## 8. Required discriminators
+
+Retain exact c0/c1 direct negative and full740 metadata family. Prove known attribute-free node identity, ordered known empty children, absent/present-empty/nonempty metadata, both retained openings, current typed change under unchanged raw source and raw source change under unchanged typed model. Preserve alias/local-shadow/redundant-declaration positives and opaque QName negatives. Do not globally canonicalize unknown material.
+
+Prove nested controls and table/row/cell metadata-only edges with unchanged physical controls/runs/run_paths and unchanged checked-getter/relationship/error counts. Metadata-only records must not make a formerly missing physical site appear. Prove actual unavailable/foreign/missing-coverage/wrong-role/bounds cases and retain all old legacy discriminators. Required admitted target removal/corruption refuses atomically.
+
+Keep plan764 fan-in/fan-out, Unicode scalar versus UTF8 cuts, Text/CData/entity provenance, empty Run/property and special-tab classification intact. Metadata observation cannot consume Run property selections or cross another owner's boundary. Public metadata retention needs both destinations, pending/reopened output, independent Q195 second comparison, ignored-option partners and every original support/lifecycle test. Sensitivities remove only one new channel or consumer at a time, require named failures, then exact source restoration under separate grants.
+
+## 9. Remaining public compatibility fact, blocker before approval
+
+The mechanism above does NOT yet establish all legacy/unqualified public retention paths. record_field_control_policy returns no receipt when BOTH source entries are absent at34794. Its retained/equal-output parents may also bypass compare_control_from_xml. Independent metadata comparison can expose a real difference even though no physical site is available. The availability rule cannot waive that complete known mismatch. Nor may the implementation force a qualified site or borrow whole-field encoding/conversion authority merely to make acceptance pass.
+
+For ordinary non-Field controls this new Field carrier does not apply, which is a source-backed safe case. For a real matched Field-result publisher with both genuine origins and target proof, section6 supplies the existing authority. Exactly one missing origin retains the existing pending/correlation disposition. The unresolved case is a formerly successful Field-bearing legacy/unqualified publication retaining original metadata, with newly complete read-only facts but neither policy origin. No source evidence in this packet proves that case unreachable or identifies its existing sufficient correspondence authority.
+
+Before canonical adoption, enumerate the exact early-retain/None-origin Field publishers and show one of: their old Result already refuses before the new channel matters, their read-only comparison is genuinely unavailable under the adopted rule, or their actual successful old publication supplies a separately specified source-backed retention correspondence sufficient to rewrite ONLY the expected read-only metadata. The third option would need an explicit bounded policy contract and full caller proof. It must not grant tracked formatting, a constructor Source or a canonical control cell. No new such policy is selected here, because its actual operand closure has not been established.
+
+Global Field equality intentionally permits Some/None cross-form projection at text13311..13322. This cannot be silently changed to Some/None metadata inequality. The no-origin return34794 cannot be silently replaced by fabricated data or a blanket postcondition exemption. Preserve public742 and the old outside-domain behavior. A proposed complete contract must close this concrete remaining path before implementation authority.
+
+## 10. Status
+
+Root has adopted Q1732 and the independent availability interpretation for PROSE only. All original A1-A12/consumer/LOCAL/HLD/final debts remain. The full mechanism remains prospective, with the section9 public compatibility fact explicitly open. It is not ready for source implementation or for a clean complete-contract claim. Root can assess this whole material, then assign the bounded publisher/authority trace needed to close that fact before genuinely different full changed-contract review and sole-plan adoption.
+
+
+### Incorporated material, PUBLISHER-COMPATIBILITY-PROSPECTIVE-APPENDIX.md
+
+# Q1724 prospective publisher compatibility amendment
+
+NORMAL design continuation, not independent review or self-approval. Prospective amendment to the existing unified metadata direction, not a second plan or tracker. Canonical F387 contract0da0245e retains its strict direct metadata duty at740 and original-biased public publication duty at742. UNIFIED-MANIFEST13a1ec26 and LEGACY-RETENTION-MANIFEST2127641e remain immutable. Source citations below use frozen Source41 AFTER-comparison.rs, SHA43d8 identified by its actual source packet. No source, Rust fixture, parser, runtime or implementation permission is supplied.
+
+## Source conclusion and limit
+
+An old successful local tracked publisher is not logically conditioned on a PendingControls receipt. record_field_control_policy34794 returns without pending when both per-control origins are absent, and its34841 equal-piece path also appends no receipt. tracked_field_result starts its inner pending state false37029, accepts its actual compare_paragraph Result37032, transfers the actual policies and pending state, then returns the actual result substring37078. There is no later receipt-required check inside that function. The Source/decoder/model/correlation Results retain their real prerequisites. Thus missing per-control origins do not prove local publication impossible.
+
+For the existing tag-bearing control geometry, control_property_signature39304 excludes diagnostic metadata, control_metadata_diagnostics39314 explicitly accepts differing tags with original-retained diagnostics, and all content-writing branches of compare_control_from_xml preserve original_xml's metadata while replacing only sdtContent. The Run branch33460 returns that replacement to the outer success closure. The common success tail restores the actual original root33941, performs the existing fallible leaf shift, then records policy33946. This is an executing old writer selection with meaningful metadata retention authority, even when physical Source permission is unavailable.
+
+The actual nested diagnostics fixture43636 uses this publisher and expects two original-retained tag diagnostics. It does not assert both per-control origins absent, so it must not be called a qualified both-None public baseline. No new runtime success of that branch is claimed. A real missing-origin success discriminator remains required. This uncertainty does not justify designing the new strict comparator to reject an existing local successful writer branch automatically.
+
+## Selected metadata-only observation
+
+Use the already proposed independent source/model node observation carrier. Do not add entries to FieldControlModelCoverage.controls, checked Run coverage, qualified_controls, producer controls, physical indexes or Source policy owners. The metadata-only correspondence attaches during existing capture to each actual publisher control pointer and its normalized Field-relative node position. Its values are the complete actual captured SOURCE node events and complete CURRENT TYPED node events, independently available. Transparent run splitting does not rename the normalized control/node order. The observation retains exact source capture record/node identity and the actual typed owner/node identity. It is not derived from tag equality, diagnostics, physical bounds, a default tuple or part permission.
+
+At a control publisher, retrieve the original and edited read-only observations from that existing source frame using the two actual CT_Sdt references. The new metadata-only map provides the exact captured node handle and domain, independently of field_policy_controls. If no new observation is available, do not manufacture one from location text or the model pointer alone. SourceSnapshots.controls/roots contain the actual source operands but are not by themselves complete normalized metadata observations. The planned existing source/model capture must retain the corresponding node observation while it already visits those nodes. No new scan of original_xml, control_xml call, reader or getter is added here.
+
+FieldSourceMetadata::control_payload12430 already demonstrates the necessary distinction: it can compare a captured node's modeled attributes and presence with FieldControlModelValue, without a producer permission check inside that function. The new read-only correspondence must identify its actual captured node independently. Reuse the captured residual/typed values semantically, including attribute-free nodes and order from the proposed node event stream. Do not reuse the qualified index to select a node, and do not call a permission-producing helper just to obtain metadata. A typed value alone cannot certify the actual restored raw root, because current typed properties can contradict old source XML.
+
+## Actual producer and private callable closure
+
+Keep compare_control and compare_control_from_xml public/private call shapes and their Result<String> outputs unchanged. There are three calls of compare_control at24507/29740/34012, and eight calls of compare_control_from_xml at24505/29159/31920/32315/32840/33256/33311/34010. They all enter the same existing substantive publisher. No new publication path is added.
+
+The publisher has a local optional metadata-only selection record, not another output String. It retains the paired read-only node observations and the fact that the actual old operation selected original metadata for this exact output. That fact becomes eligible only after the old sdtContent replacement, actual root restoration and leaf-offset shift have succeeded. The old tag/type/binding diagnostics and child Results run first. It is cleared on any old Err. The selected values are original captured source metadata and the corresponding original current typed metadata, each independently observed. The edited observation supplies the exact expected destination target and its pre-policy values, not permission.
+
+To observe root selection accurately, extend existing restore_owner_root21285 with one optional metadata-selection output operand. Its existing five callers remain the same: paragraph26673, table31934, row32335 and cell33287 pass no metadata observation, while control33941 supplies its local optional selection. This observes the existing root count scan and restore_extracted_root call, not a second reader. Its no-root and multiple-root paths keep their existing outputs. They do not claim root restoration. A control metadata selection may still attest sdtPr retained by the actual original_xml content replacement, but root metadata can be attested only from the actual chosen root operand. If roots differ or correspondence is incomplete, retain separate unavailability for that subchannel rather than claim that all original metadata was restored.
+
+The existing record_field_control_policy has one call33946. Add its local optional metadata-only selection operand there and append the metadata-only expectation before its existing permission-only early returns. Preserve its PendingControls attempt exactly: both missing origins still do not grant Source, exactly one missing still sets the same old pending flag, and existing unequal-piece receipts keep their original proof checks. An equal old control_payload piece comparison cannot suppress the new node observation or its expectation. Full node metadata equality may produce a no-change expectation, but its actual publication selection and destination correspondence still remain explicit.
+
+The prospective metadata-only expectation contains: actual original and edited node observation handles, normalized metadata target identity, independently available selected source and typed node events, edited pre-policy events for complete channels, and the actual retained-root/properties selection status. It contains no FieldProducerReceipt, Source, output quota, qualified-control index or fabricated physical coordinate. Its scope is this publisher's selected metadata subtree only. Child text, opaque content, control type/data-binding compatibility, graph, Field identity and other nodes stay guarded by their existing channels.
+
+## Transport and atomicity
+
+Add a distinct metadata-only expectation vector and its finite conflict index to existing Metadata869. Extend field_policy_mark21038 and rollback_field_policy21046 with that vector/index frontier. All fourteen existing mark callers and sixteen rollback callers then cover both families without changing their control flow or source-policy semantics. Keep the old owners/policies/pending fields separate. The metadata-only conflict state must have its own saved frontier and must never mutate a permission state as a side effect.
+
+Every actual Metadata initializer receives empty independent metadata-only storage. There are31 literals in this Source41 epoch at1404/1547/37010/43098/43581/44538/46435/48372/48463/48824/49121/49531/49847/50052/50321/50679/54360/54639/57111/58011/59920/60797/61719/63160/63403/63632/65319/67570/75906/76695/76890. Recount this exact closure before implementation if source epochs change.
+
+tracked_field_result transfers these observations along with the already successful inner comparison. It must move them through the same prepared/original Field alias correspondence used by the planned metadata-only observation carrier. Do not substitute the physical policy index or copy an enclosing owner key. Duplicate identical observations of the same real retained node may share the same target only under that carrier's exact same-observation identity rule. Conflicting selected values, different original nodes or incompatible target correspondence are staged as an unresolvable metadata expectation, without changing an earlier old Result. No partial expected update is committed.
+
+The actual original_xml operand must retain the read-only node association of its existing source capture/child-copy lineage. All eight source-taking callers must preserve that association when they select or namespace-close the corresponding control span. Looking up a typed pointer after an unrelated source selection is insufficient. The new carrier records this association in the existing frame while those old producers run. It does not establish correspondence by comparing XML bytes or parsing the publisher input again. A stale or contradictory source/model association remains an unavailable or conflicting observation under the independent-channel rules, never a successful retained-node claim.
+
+The outer paragraph/control/table/cell/Field rollback marks already enclose nested publication. Extending those marks makes later old Err remove nested metadata selections together with their pending/conflict state. Source storage costs incurred before rollback remain counted. No expectation escapes a failed local publisher or failed tracked_field_result. A successful caller which later drops its private candidate does not publish metadata expectations into another operation.
+
+## Expected comparison without new authority
+
+At the existing postcondition reconciliation seam1935, plan metadata-only expected changes alongside the old source policy stages, then validate all targets before atomically installing either family. Preserve any old pending/error before otherwise-successful new acceptance. The current policies.is_empty early return at8928 must test that BOTH old Source policies and new metadata-only expectations are empty. Metadata-only reconciliation uses the independent node observations already attached to GuardField by the same existing G construction. Its target index must not be filtered by qualified_controls, a physical Source index or producer completeness. No new guard acquisition or second whole-owner walk is introduced. Never add an eager publication Err because the optional new observation cannot be constructed. Each expectation must match the actual edited expected node and its complete pre-policy value before replacing only that node's expected metadata with the original value selected by the writer. The original strict guard remains unchanged when no successful publisher observation is supplied.
+
+Compare each corresponding complete independent channel. Unavailable is neither empty nor automatic inequality. One channel's unavailability does not waive another complete channel's known contradiction. A metadata-only observation cannot promote incomplete input to Source, clear pending physical correlation or validate a control type/dataBinding change. An expectation with an admitted complete target whose identity or pre-policy facts contradict the actual captured node declines at the existing correlation seam. No blanket fallback removes a known mismatch. Source, typed and legacy opaque facts retain their separate duties under the existing availability ruling.
+
+Both-None PendingControls paths can therefore preserve the actual old writer's metadata policy through this new independent observation. They still cannot earn a physical receipt. Equal-piece and nested publisher paths transport the same metadata-only expectation. Direct c0/c1 guards without a publisher remain unequal. A changed payload, lost metadata node, wrong control position, unexpected order change or a duplicated node in actual accepted output remains a mismatch against the exact selected metadata expectation. The expectation cannot normalize all controls to the original package or ignore their contents.
+
+## Resource and discriminator obligations
+
+Borrow existing observation handles where lifetimes permit. Actual retention across inner Metadata uses counted Arc moves/clones or owned descriptor storage, not a whole CT_Sdt/Field clone or copied XML. Charge node/key/event/path visits, source/model payload retention, actual vector/hash capacities, conflict checks, staged updates and failed-prefix storage at incurrence. Finite scalar/root-selection status is observed from already executing branches. No extra input/namespace/root budget, scan or callback follows from this policy.
+
+Required new controls remain in the existing selected metadata test carriers. Retain original c0/c1 direct inequality and all740 node/presence/order/namespace cases. Add source-backed public tag retention with both actual permission origins absent, independent read-only source/model observations present, and no physical receipt before or after. Assert actual compare success, exact original retained metadata, changed payload handling, selected/all accept/reject and save/reopen/Q195 baselines. Runtime qualification is pending and its prerequisites must be asserted before the claim.
+
+Also cover both origins present, exactly one absent with its unchanged old correlation refusal, equal old pieces but distinct newly observed metadata node facts, nested publishers and alias rebinding, source/current typed contradiction, absent source versus complete typed and its inverse, old restore/leaf-shift failure with rollback, later child error after an earlier metadata selection, duplicate/conflicting/equal-text-neighbor targets and no partial expected changes. Faults must not add a synthetic Source, inject a qualified index or change constructor support. Healthy metadata-only transport cannot erase a changed payload or suppress its existing semantic/opaque guard.
+
+This closes the proposed publisher compatibility composition at source and callable level, subject to Root's adoption and different changed-contract assessment. The independent observation carrier still must be implemented and qualified under its full existing node/caller/work contract. No current runtime public both-None success, whole carrier approval, full LOCAL or implementation readiness is asserted here.
+
+
+### Incorporated material, COMPATIBILITY-CALLER-SUMMARY.md
+
+# Q1724 whole proposal compatibility and caller summary
+
+NORMAL preparation for a different whole changed-contract reviewer. This summarizes UNIFIED-PROSPECTIVE-APPENDIX and PUBLISHER-COMPATIBILITY-PROSPECTIVE-APPENDIX only. Neither is approved by this summary. The two appendices and all earlier manifests remain immutable. No code, sole-plan edit or execution follows.
+
+## Compatibility contract
+
+The current canonical0da0245e promises BOTH strict direct metadata identity at740/1063 and original-biased public metadata retention at742. The proposal changes the mechanism so both remain true. A direct c0/c1 pair without successful publisher evidence stays unequal. An actual successful paired control publisher may alter ONLY its matched expected metadata to the original metadata it actually selected, independently of physical Source permission. Type/dataBinding incompatibility and every actually reached old Result retain their original priority. Source or current typed metadata cannot disappear merely because physical qualification fails.
+
+| Data | Observed from | Meaning and target |
+|---|---|---|
+| SOURCE metadata | Existing lower field_residual_emit_node and actual Field residual/capture stream | Metadata-root-relative node identity/order/presence and existing attributes/facts. Four pieces remain sdt opening, sdtPr, sdtEndPr and sdtContent opening. No control text or whole-content clone |
+| CURRENT TYPED metadata | Actual held current ordered model during existing G graph phase | Separate normalized structural control/container route and properties presence/tag/alias/id/type/binding. Not reconstructed from raw source |
+| Physical controls/runs/run paths | Their unchanged existing producers | Permission-bearing coverage and physical qualification retain exact old population and checks. New metadata-only descent cannot populate them |
+| Publisher selection | Existing successful compare_control_from_xml output, root restoration and leaf shift | Actual original source/root and corresponding original typed observation selected into this output. No equality heuristic or diagnostic-as-receipt |
+| Expected target | Planned independent captured node correspondence on actual edited expected GuardField | Complete pre-policy source/typed observations must match before replacing only metadata. No physical qualified index is required or fabricated |
+
+Source node events are Enter/Exit/Empty with expanded element identity, metadata-parent identity and sibling ordinal. Known attribute-free nodes remain present. Known empty syntactic variants normalize only where existing modeled semantics already do. Root absence differs from present-empty. Modeled attributes bind to their actual emitted node. Old opaque lexical/context/declaration/comment/PI/text facts remain protected. Normalized metadata comparison routes ignore transparent Run splitting, while retaining container/control ancestry and order. Tag or id values never become domain identifiers.
+
+Each source and typed channel compares independently when corresponding observations are complete. Unavailable is neither empty nor automatic inequality. Its portion retains the old legacy boundary, without waiving another complete channel's known mismatch. Retained facts do not claim matched Source admission. Required admitted target contradiction declines at the existing postcondition correlation seam, not an earlier parser failure.
+
+## Historical mechanism statements prospectively replaced
+
+These replacements become operative only if the whole prospective material is adopted. They do not rewrite any immutable historical evidence or current canonical clause.
+
+| Historical statement or behavior | Prospective disposition |
+|---|---|
+| Initial direction could reuse a broadened FieldControlModelCoverage.controls list | UNIFIED3 forbids this. New typed records and routes are distinct, including explicit old physical-index to read-only-index association |
+| Missing Table/Row/Cell/Paragraph graph edges could remain absent from current metadata | UNIFIED4 applies Q1732 finite MetadataOnly descent during the existing graph phase. No full graph/getter/relationship traversal is added |
+| No physical source admission means modeled metadata need not compare | UNIFIED1/3/5 require independent strict read-only source and typed facts. Permission remains unavailable |
+| UNIFIED6 uses only FieldControlPolicySource and qualified ControlPayload receipts for expected metadata | PUBLISHER amendment adds a separate metadata-only publication expectation. Old qualified receipt checks stay intact. It is not the sole metadata compatibility route |
+| Both origins absent or equal old control pieces can return without any metadata expectation | PUBLISHER requires successful metadata selection to be staged before those permission-only early returns. Equal-piece behavior no longer suppresses metadata-only evidence |
+| reconcile_field_expected_policy may return when old policies is empty | New early return requires BOTH families empty. Metadata-only expected targets do not require qualified_controls/physical Source |
+| UNIFIED opening, section9 and section10 say no-origin publisher closure is unspecified | PUBLISHER supplies the prospective source/callable/atomicity contract for that branch. Runtime public both-None qualification remains missing. This is no assertion that the new whole mechanism is approved or implemented |
+
+The earlier normal unsupported-oracle recommendation is withdrawn under Q1729. The direct tag-only duty is preserved, not superseded. No field equality, Source availability or public retention contract is relaxed.
+
+## Caller and storage closure
+
+UNIFIED4's finite existing methods gain explicit ExistingGraph/MetadataOnly mode and the optional read-only accumulator as listed there: graph_paragraph, graph_links, graph_control_links, graph_cell, graph_table and graph_control. graph_body passes ExistingGraph/None across independent textbox/drawing scope. graph_runs, graph_owner and graph_tree gain no new checked operation. MetadataOnly borrows actual held containers and properties, never crosses into an unreached Field through a new getter, never calls old graph/relationship helpers and never expands physical coverage. Existing old graph bodies retain their old Results and multiplicity.
+
+On Source41, compare_control_from_xml has eight actual callers24505/29159/31920/32315/32840/33256/33311/34010. compare_control has three24507/29740/34012. Their signatures and Result<String> remain unchanged. Their original_xml child-copy/capture lineage must preserve the actual read-only node association. A typed pointer looked up after unrelated source selection is not correspondence.
+
+restore_owner_root has five callers. Paragraph26673, table31934, row32335 and cell33287 pass no new observation. Control33941 passes its optional metadata-selection output operand. The existing root-count reader and restore_extracted_root operation supply root selection. No-root/multiple-root still return their old output, and do not attest a restored root. Original sdtPr retention from the content replacement and actual root restoration are separate recorded subchannels. The one record_field_control_policy call33946 receives the local optional metadata selection after all old output/restore/leaf-shift Results succeed, then retains unchanged permission behavior.
+
+Metadata gains an independent expectation vector, conflict index and saved conflict/frontier state. Its existing fourteen mark consumers and sixteen rollback consumers cover this storage through the extended field_policy_mark/rollback_field_policy methods. Source41 has31 Metadata literals, fully listed in the PUBLISHER appendix, all initialized empty. tracked_field_result37032 transfers the successful inner observations with actual alias correspondence and moves them to the outer transaction. No observation survives a failed publisher or failed tracked result. Aliases do not retarget by equal text/model or copied enclosing cursor.
+
+GuardField gains owned optional source and typed observations. SourceSnapshots/the existing G coverage object retain the new distinct typed/node data and pointer-to-read-only-observation associations through their actual current snapshot lifetime. The old physical display_nodes Vec still drops after its sole qualifier. Field metadata capture retains canonical source records and modeled-attribute node associations. Actual cloning, alias restoration and expected staging include this new storage. No Field, Body, Source or public renderer persistent storage changes are selected by these appendices.
+
+At reconciliation, plan both policy families completely before installing either. Known duplicate/conflicting/neighbor targets cannot produce partial expected updates. Metadata replacement preserves structural target position and cannot change content, opaque residual of another owner, Field identity/form/instruction, graph or physical control permission. Direct/rejection guards receive no publisher rewrite.
+
+## Public exposure and compatibility disclosure
+
+No existing function signature changes in the public lower protected_source_residual or protected_source_residual_with_field_controls facade. No public Native Document, comparison-option, Field, Source, Body, renderer or Python method signature changes are selected. All changed graph/publisher/root-restore/reconciliation methods are private implementation details in existing files. No new module, source file, trait, generic, allowance or Source capability is selected.
+
+There IS a public Rust observation-struct shape change. properties.rs FieldControlResidualPiece823 is pub, doc(hidden), with public fields. Adding its node vector changes external struct-literal construction and memory/storage shape. Binding FieldControlResidualModeledValue835 to its actual node also changes that public observation struct if represented by the selected explicit association field. Native is a different crate, so any node-event record and event-kind types exposed through the public vector must themselves be usable across that crate boundary. doc(hidden) does not make these private or remove source compatibility impact. The appendices specify their semantics but have not pinned Rust identifier spelling or final field representation.
+
+The public FieldControlResidualWork846 may need new real-work fields or another explicitly disclosed observation representation for the selected node costs. The appendices require all real costs but do not pin those final counter member names. This summary does not silently approve extra public fields or claim an API-compatible no-shape-change. Whole-contract assessment must explicitly accept the observation API shape change and finish this narrow naming/representation disclosure before a source candidate is called exact. Existing facade return meaning and old legacy facts/Results remain unchanged.
+
+## No-new-read and old-Result precedence
+
+Lower events attach to the existing emit after the same reached attribute/decode operations. Source facts move with existing Field residual capture. Typed records borrow existing held current payload during the old graph phase, with Q1732's finite metadata-only missing edges and no checked getter/reader. Publisher expectations borrow/move actual captured node observations and observe the existing copy/root-selection branches. Expected comparison consumes retained data. There is no added parser, XML serializer, normalization, physical qualifier replay, current-payload getter or whole-owner scan.
+
+A missing observation never raises a new eager publication Err. A reached old output/root/leaf/child Err runs first and rolls back the new suffix. New complete known mismatch is not hidden by an unavailable physical Source. Actual new held visits/storage/copies/capacities and failed-prefix costs remain measured at incurrence without quota credit or refund. Body/provenance/work capability is not created by these metadata observations.
+
+Required qualification includes the original strict metadata family, actual no-origin and equal-piece publisher retention, exact selected/all accept/reject/save-reopen/Q195 outcomes, nested/alias transport, incomplete/contradictory independent channels, rollback and atomic conflicts, unchanged physical lists/getter counts/old errors and one-axis sensitivities with restoration. Existing successful local branch source reasoning is not a runtime public success receipt. Full LOCAL/HLD/working/scoped/final debts remain.
+
+
+### Incorporated material, PUBLIC-SIDECAR-WORK-CLOSURE.md
+
+# Q1724 concrete public sidecar and work contract
+
+NORMAL prospective amendment under Q1740, not implementation or self-approval. The original UNIFIED, PUBLISHER and SUMMARY files/manifests remain immutable. Root selected a separate source sidecar and separate new metadata-only observer counters. Its clarification preserves the original94 meanings, equations and assertions, while permitting honestly measured size changes from declared new storage. It does not require fake identical totals after a real layout change. This appendix pins the selected public representation and proposed counter names for different contract review and canonical adoption before code.
+
+Source epoch: immutable Source41 AFTER-comparison.rs in F-X387-Q1730-source41-oracles-20261201. Lower source is the matching existing rdocx-oxml properties.rs. Existing canonical0da0245e remains unchanged. No module, crate, trait, generic parameter, new budget, Source permission, XML getter, parser or serializer is introduced.
+
+## Final cross-crate public representation
+
+All following names live in the EXISTING rdocx_oxml::properties module, are pub and doc(hidden), and are ordinary concrete observation data. Names below are final prospective spellings. This is prose, not a Rust candidate.
+
+| Type or member | Exact type and semantics |
+|---|---|
+| FieldControlMetadataNodeKind | Enum variants Enter, Exit, Empty. Derive Clone, Copy, Debug, PartialEq, Eq. It describes the actual emit form, not a new XML grammar |
+| FieldControlMetadataNode | Struct, derive Debug, with the six public members in the following six rows |
+| kind | FieldControlMetadataNodeKind |
+| node | usize. Monotone node ordinal local to this metadata piece, assigned on Enter or Empty. Exit refers to that same node |
+| parent | Option<usize>. Enter/Empty parent node ordinal, None only for the metadata root. Exit uses None |
+| ordinal | usize. Enter/Empty ordinal among this actual metadata parent's element children. Root and Exit use0. Existing facts independently preserve comment/PI/text event positions |
+| name | Option<(Option<String>, String)>. Enter/Empty contains Some((expanded namespace URI or None, local name)). Exit contains None, and makes no duplicate name allocation |
+| modeled | bool. Enter/Empty uses the already reached field.known classification. Exit uses false. This does not reclassify unknown subtrees |
+| FieldControlMetadataPiece | Struct, derive Debug, with public control:usize, piece:usize, nodes:Vec<FieldControlMetadataNode>, modeled_nodes:Vec<usize> |
+| control | Actual ordinal in THIS observation.controls, not an owner key or Source coordinate |
+| piece | Exactly1 for sdtPr or2 for sdtEndPr. Openings0/3 keep their existing piece facts/attributes/context. A missing root has no metadata-piece entry and is still distinguished by the unchanged piece.source/presence facts |
+| nodes | Actual node events in the existing emit order. Root node ordinal0. Unknown subtree root identity is recorded, but its children are not newly traversed or interpreted |
+| modeled_nodes | One node ordinal for each entry in controls[control].pieces[piece].modeled, in exactly that existing vector order. Every binding is recorded during that node's existing modeled-value transfer, not by searching a source path later |
+| FieldControlMetadataWork | Separate struct, derive Debug, Default. Its exact seven public members are specified in the next section |
+| FieldControlResidualObservation.metadata | NEW public Vec<FieldControlMetadataPiece> |
+| FieldControlResidualObservation.metadata_work | NEW public FieldControlMetadataWork |
+
+FieldControlResidualPiece, FieldControlResidualModeledValue and FieldControlResidualWork remain byte-for-byte shape and semantic contracts. In particular, no node member is added to ModeledValue and no node Vec is added to Piece. The separate modeled_nodes association binds the existing decoded value without enlarging the old public piece/control payload layout.
+
+This supersedes only the prospective direct Piece-vector and ModeledValue-member placement in UNIFIED2/SUMMARY. Their node semantics remain. It preserves the old94 control-capacity unit computed with sizeof(FieldControlResidual) at comparison12815. It does not claim that every new private containing type has unchanged size.
+
+The public observation result shape DOES change. Adding metadata and metadata_work breaks downstream explicit FieldControlResidualObservation struct literals and exhaustive destructuring. New public node/piece/work types are cross-crate usable. doc(hidden) is not privacy or a SemVer exemption. A versioned release must treat this Rust source compatibility change explicitly. Existing two-argument protected_source_residual and protected_source_residual_with_field_controls signatures and their Result types remain unchanged. No public authoring/Document/Field/Body/Source/renderer/Python signature changes are selected.
+
+## Exact lower producer and work fields
+
+FieldControlMetadataWork has six usize members followed by invalid:bool:
+
+| Member | Actual unit at incurrence |
+|---|---|
+| node_events | One for each successful push of Enter, Exit or Empty to metadata piece nodes |
+| modeled_bindings | One for each actual modeled_nodes entry written for an already decoded/transferred modeled value |
+| name_bytes | Sum of the actual namespace/local UTF-8 byte lengths copied into NEW Enter/Empty name Strings. Moving a String is not another copy |
+| vector_capacity_bytes | Actual capacity growth times element sizeof for the NEW outer metadata Vec, each nodes Vec and each modeled_nodes Vec. Count retained spare capacity, not length or allocator overhead |
+| string_capacity_bytes | Actual capacities of the NEW namespace/local Strings at creation or actual reallocation. No charge for Exit's None |
+| fixed_storage_bytes | Actual logical retained fixed members added to the returned observation: the new Vec header and new metadata_work value, once per returned observation. Element headers are already included in vector capacity bytes and are not counted again |
+| invalid | Checked arithmetic or observation-counter accumulation could not represent its actual unit. It disqualifies the work measurement. It does not create a budget, clear metadata mismatch, mutate Source permission or alter an old Result |
+
+Existing lower11 FieldControlResidualWork members retain their exact old producers and meanings. New node pushes do not inflate old read_events, nodes or emit_visits as though another parser/emit traversal ran. Existing modeled decoded strings, legacy/qualified fact strings and old payload/context copies remain their existing units. Only genuinely NEW name/binding/sidecar storage is in metadata_work.
+
+Create the new sidecar during field_residual_partitions1513 and field_residual_emit_node1663, after the existing fallible reader/attribute/decode/legacy Result prefix. Reuse selected/control/piece and the actual node classification. Carry the current new metadata-piece/node parent through that same existing recursion. Enter precedes the existing child traversal, Exit follows it, and Empty is one event. Unknown nodes retain their existing early return after recording only their actual root event boundary. No subtree walk is added beneath an opaque root.
+
+The existing modeled-value append remains in its same position. Record its actual element count and append the corresponding node ordinal into the separate association vector. This is new finite metadata writing with modeled_bindings accounting, not another attribute decode or path search. Existing source/token paths remain selection evidence and are not normalized comparison domains.
+
+All new dynamic lower storage begins only in this infallible post-read observation phase. If an earlier old lower parse/decode fails, no new retained sidecar has been emitted. Fixed logical returned-observation storage is recorded only when an observation is actually returned. This is not a claim about compiler stack allocation or allocator behavior.
+
+## Native ownership and nine additional counters
+
+Keep FieldControlModelCoverage and all its permission-bearing members/layout/population unchanged. Its moved_storage and physical coverage transfer retain their exact old units. Keep the old FieldControlModelValue type unchanged. The new read-only G accumulator is a distinct FieldReadonlyModelMetadata, passed alongside old optional physical coverage through the selected existing graph methods and finite MetadataOnly mode. It is installed in a distinct SourceSnapshots.field_readonly_metadata map keyed by the actual Field pointer. Publisher control-node associations live in a distinct SourceSnapshots.control_readonly_metadata map. Neither map is read by physical qualification.
+
+FieldSourceMetadata owns its canonical source metadata sidecar, moved from the public observation and its exact control/piece associations. GuardField owns independent optional source and typed observations as the existing whole proposal specifies. Metadata owns the distinct successful publication expectation vector/index. These are direct concrete retained data, no wrapper or tuple introduced merely to freeze sizeof. Actual source/model/control-node handles remain separate from constructor receipts.
+
+Extend the EXISTING cfg(test) F387GuardWork with exactly the following nine new members, initialized0/false in its existing TLS literal and Default. This is proposed real-work instrumentation for Root's explicit adoption before code. It is not another TEMP causal probe and is not an allowance:
+
+| Member | Exact unit |
+|---|---|
+| metadata_readonly_source_events:usize | Lower metadata_work.node_events, transferred once immediately after each successful actual lower observation call |
+| metadata_readonly_binding_visits:usize | Lower modeled_bindings plus actual new index-association writes/visits during canonical source/model binding. Each real execution counts once |
+| metadata_readonly_model_visits:usize | One per actual held container/control visited in the new metadata phase or actual typed metadata snapshot at the selected publisher. No new checked getter is implied |
+| metadata_readonly_policy_visits:usize | Actual new publication, transfer, target-index operation and metadata node/value comparison/staging visits. Count the operations actually reached, including failed planning prefixes, rather than declared receipts or unvisited branches |
+| metadata_readonly_path_entries:usize | Actual normalized route/index entries written, copied or compared by the new metadata logic. Increment inside the actual operation, without a counting traversal |
+| metadata_readonly_copy_bytes:usize | Lower name_bytes plus actual NEW canonical String/node-value payload bytes materialized or copied in Native. This is copied/materialized UTF-8 input/output bytes, not claimed low-level bytes scanned by Rust string equality |
+| metadata_readonly_capacity_bytes:usize | Lower vector/string/fixed bytes plus actual NEW Native vector/map/string backing growth and direct new retained headers. Do not count old-owned storage or a moved allocation as newly allocated |
+| metadata_readonly_arc_copies:usize | Each actually executed Arc::clone for the new independent sidecars/expectations. A borrow/move/drop is not an Arc copy |
+| metadata_readonly_work_invalid:bool | Checked measurement overflow or lower invalid. Tests may not qualify a complete work claim with it set. It does not alter product permission, equality, old Results or budget state |
+
+Name source_events means emitted observation events, not parsed reader events. Policy visits are semantic metadata operations, not a claim about HashMap internals, CPU instructions or allocator calls. Capacity units are logical retained backing/headers, not RSS. Count failed-prefix copies/storage where they occur and do not refund on rollback. New data validity/completion is independently checked by the carrier contract and must not be conflated with this work measurement flag.
+
+Immediately account metadata_work after EACH successful lower call at Native12718/12767/12774, BEFORE pushing its batch or executing any later old lower read. The old94 aggregation stays in its existing position12809 onward. This is essential: a result batch can already have emitted new metadata before a later shell read returns an old Err. Deferring new work accounting until the existing final batches loop would lose that genuine prefix. Do not run a second lower call, scanner or metadata emitter to recover it. On a lower Err, retain its exact cause. Its new dynamic sidecar phase has not started, so no new emitted prefix is invented.
+
+At graph, clone, alias bind, metadata-only missing edges, root selection, policy transfer, reconciliation and rollback, update the corresponding new units at the actual site. Any helper used to observe these operations must not borrow the TLS across recursion or acquire a nested RefCell borrow. Existing old94 update sites remain separate. Lower work aggregates are not re-added during an Arc clone or alias move.
+
+## Truthful old sizeof changes and non-double-counting
+
+Q1740 clarification does not require identical historical numbers after a real approved layout addition. Existing94 field names, their measured quantities and their independent equations remain. In particular:
+
+* Piece/ModeledValue/physical coverage layouts stay unchanged, so the old control capacity at12815 and physical map-growth entry size at19587 are not enlarged by this sidecar.
+* The two new SourceSnapshots map headers enlarge sizeof(SourceSnapshots). The existing classifier_transient_stack_bytes expression13570 must measure the truthful new total. Its sizeof-based test expectations may change only by this declared layout addition, using the actual current type, without subtracting new members, fake historical constants or padding assumptions.
+* Any old observer that measures an entire containing current type must continue reporting that actual current type size. A full applied sizeof-use census must identify such sites. Do not add that same whole-object header again to metadata_readonly_capacity_bytes. Count only new heap/backing not covered there, or explicitly disjoint new retained headers outside that old whole-object unit.
+* New graph/read-only maps and sidecar heap vectors are absent from old physical moved_storage. Their real storage goes into the new capacity unit. The old coverage quantities are neither broadened to pretend they include new maps nor removed.
+
+The original94 acquisition/work assertions and G/P sum equations remain. Where they derive current sizeof, they observe the declared current layout. The old94 vector is no longer advertised as a total complete measure of this enlarged mechanism. Every complete new work assertion must ALSO check the nine new labeled fields and invalid=false. No double-counted summed total is introduced across overlapping old whole-type and new component units.
+
+## Exact initializer and consumer closure
+
+Public lower initialization:
+
+* One FieldControlResidualObservation initializer at properties.rs1287 gains metadata and metadata_work. Legacy observe=false returns empty metadata and default-zero work. Its old facts/controls/partitions/work remain exact.
+* One FieldControlResidualPiece initializer1562 remains unchanged. One FieldControlResidualModeledValue initializer1133 remains unchanged. FieldControlResidualWork's existing Default and eleven fields remain unchanged.
+* New metadata records/events are constructed only by the existing post-read emitter. New work has one default initialization per selected observation. No initializer can claim a complete node without its actual emit.
+* protected_source_residual_impl has its two unchanged facade callers. field_residual_partitions has its one call1283 and field_residual_emit_node its existing root call1630 and recursive call1738. They receive the concrete new sidecar/work and parent-node state, with no second traversal.
+* The observed public facade has three Native calls12718/12767/12774 and four existing lower test calls4097/4253/4317/4328. Signatures stay unchanged. Native moves new data and accounts it immediately. Existing lower tests preserve every old assertion and additionally inspect new metadata/work where selected. Their malformed-input comparison retains the same old Err.
+
+Native initialization/transport:
+
+* The two FieldSourceMetadata literals12799 and43605 gain the explicit new independent source carrier. The synthetic no-capture test initializes unavailable, not successful-empty. GuardField::of14146 initializes both observations unobserved and its existing derive Clone shares/copies only actual retained data with new work observation.
+* SourceSnapshots keeps derive Default. Its34 actual literals already use their selected existing/default context. They gain empty independent maps through Default, with no fake complete observation. Definition, impl and functions returning SourceSnapshots are not counted as literals.
+* The original94-field F387GuardWork definition72 and its one explicit TLS literal gain the exact nine new members. All existing Default resets initialize them automatically. Audit every old94 initializer/reset/read and all new producers/readers before application.
+* UNIFIED's exact graph caller table, its no-new-getter and MetadataOnly scope limits, and PUBLISHER's8+3 control callers/5 root-restore callers/31 Metadata initializers/14 marks/16 rollback consumers retain their complete obligation. New map handling belongs to the same actual alias/clone source and rollback scopes, with no Source promotion or graph memoization change.
+
+Required work tests extend the existing lower observation tests and existing Native work body, not new binaries or a repeated full-bank runner. Capture independent G and independent P baselines for the new nine fields, including nested prepared owners and metadata-only block edges. Combined acquisition equals the separately observed G+P vector on the same fixed literal, not2*G. Publisher/expected work occurs in its actual later phase and is asserted separately, not fabricated into acquisition. Old snapshot/read counts and physical lists remain exact. Old lower parse Err has zero new emitted metadata, while a successful earlier batch followed by a later old shell Err retains that earlier new prefix. Add actual missing/duplicate/conflict, alias, no-decrease, absent/empty root and malformed old Result controls. Runtime remains unqualified.
+
+Root must adopt this exact public shape, Q1740 clarification and nine added counter names/units before a source grant. Different independent whole-contract assessment and canonical adoption still follow. This appendix supplies no approval, compiled API, real counters, LOCAL qualification or execution authority.
+
+
+### Incorporated material, Q1745-SOURCE-ROUTE-WITNESS.md
+
+# Q1745 same-walk source route witness amendment
+
+NORMAL prospective remediation of changed-contract pass1 D1. The review remains immutable and nonzero. This amendment neither approves the mechanism nor alters the sole plan/source. All earlier appendices/manifests remain immutable. It supersedes only their unspecified source-container route handback and adds the necessary route work units. Other requirements assessed without additional findings remain applicable.
+
+Pins: canonical0da0245e, Source41 comparison43d8dc8d0d2c4b30e33f8f8a42f30511a22b5b6c80cad47c3be9e31ac70e0ef3, matching properties.rs f9d9e1d356a45f24a37b3dfe7c54c5c85896c981fd18563e635ded0eb8cf73c3. Actual finding is .claude/reviews/F-X387-Q1724-changed-contract-pass-1.md D1. No runtime qualification, Rust candidate, new parser/read/getter, Source permission or quota follows.
+
+## Missing operand and selected repair
+
+Old FieldControlResidual.path carries numeric physical child ordinals, not ancestor names/kinds. Metadata-root-relative node events also cannot identify a Paragraph, Run, table or hyperlink outside sdtPr/sdtEndPr. Therefore Native must not normalize those numeric paths using current typed routes or a physical projection. Retain an independent source node forest from the same ALREADY PARSED lower nodes. Names, kind, ancestry and order are actual source facts, not inferred from tag values, text or model equality.
+
+The old reader already owns every ResidualNode.name/range/opening_end/items and its FieldResidualNode.path. Nodes are inserted in source preorder. Synthetic wrapper is node0. The already existing field_residual_partitions first nodes.iter loop1519 visits the whole retained node array. The selected producer appends the new witness there after the old fallible read/decode/legacy prefix. It adds no node walk or reader. It uses an observer-only preorder stack to recover parent indexes from the existing physical path depth, checking actual parent-prefix relations while those paths are available. A record's last physical path component supplies its actual sibling element ordinal. This preserves the same source tree without cloning every ancestry path.
+
+## Exact public source witness
+
+Add the following pub/doc(hidden) types to existing rdocx_oxml::properties. They are concrete observations, not capabilities.
+
+| Name/member | Exact prospective representation |
+|---|---|
+| FieldControlMetadataSourceKind | Enum: Paragraph, Run, Table, Row, Cell, Control, ControlContent, Hyperlink, SimpleField, Other. Derive Clone, Copy, Debug, PartialEq, Eq |
+| FieldControlMetadataSourceNode | Struct, derive Debug, with the following ten public members |
+| parent | Option<usize>, index into this observation.source_nodes forest, None for an actual input root. Synthetic wrapper is excluded |
+| ordinal | usize, actual element-child ordinal in the original source parent, including ordinary Run fragments. Never a normalized ordinal |
+| kind | FieldControlMetadataSourceKind from actual expanded name. Only W_NS p/r/tbl/tr/tc/sdt/sdtContent/hyperlink/fldSimple select named kinds. Foreign same-local nodes are Other |
+| namespace | Option<String>, actual expanded namespace URI, including None for unbound/no namespace as classified by the old reader |
+| local | String, actual local element name |
+| source | std::ops::Range<usize>, actual node interval relative to this lower input, excluding the synthetic wrapper. This is NOT a physical part range |
+| opening_end | usize, end of the actual opening event in the same input coordinates |
+| empty | bool, actual old Empty-event form, obtained from the retained node opening/range form |
+| modeled | bool, the already captured FieldResidualNode.known classification, not a new parse/permission decision |
+| metadata | bool, the already captured FieldResidualNode.metadata flag. Metadata children never become outside-container route ancestors merely because they have a container-like name |
+| FieldControlMetadataSourceRoute | Struct, derive Debug, public control:usize and node:usize. control is the actual observation.controls ordinal, node is the corresponding source_nodes index. This links the old selected control record to its independent source ancestry |
+| FieldControlResidualObservation.source_nodes | NEW public Option<Vec<FieldControlMetadataSourceNode>>. Successful observe=true yields Some of the complete actual forest, including Some(empty) if there are no element nodes. observe=false is None |
+| FieldControlResidualObservation.source_routes | NEW public Vec<FieldControlMetadataSourceRoute>, in exact existing controls order, one unique link per old selected control |
+
+All names/members above are pinned. Earlier metadata node/piece/work names remain unchanged. Piece, ModeledValue, physical coverage and existing lower11 work layouts remain unchanged. Observation's already disclosed public struct-literal/exhaustive-destructuring SemVer break includes these two additional fields and public support types. Facade signatures stay exactly two arguments with the same Result types.
+
+At the existing second control-record loop1539, append the control-to-source-node link only when that old loop actually creates its control ordinal. Since every actual source node was recorded in the first loop, its exact index is available from that old node index, with checked synthetic-wrapper exclusion. No typed lookup, token, parser arena or Source qualification is consulted. Witness records inside opaque material do not make new controls: source_routes links ONLY old controls. Unknown subtrees are not newly interpreted by the metadata emitter.
+
+## Native route derivation and root scope
+
+Native derives private FieldReadonlySourceRouteStep values from this source forest. A step contains kind and normalized sibling ordinal. The private FieldReadonlySourceRouteKind variants are Paragraph, Table, Row, Cell, Control, Hyperlink, SimpleField, and Other with its expanded namespace/local identity. The observation's actual Field input frame is the route scope, not a document/part/physical Source identity. Keep that frame's expanded name separately in source-channel comparison so a changed input-root kind is not erased.
+
+The existing Field metadata producers20251 and20999 supply a paragraph-framed selected Field source. The test59446 is the one direct private caller. The framing paragraph root is implicit in the route because its actual identity is retained in the frame observation. A simple Field's actual selected outer fldSimple carrier is implicit in that owner scope, identified by the existing unique direct simple[0] selection12686 and the source witness. Nested SimpleField containers are retained, not treated as the outer frame. Complex Field ownership remains the old Field record/descendant guard scope. This amendment invents no complex marker grammar or new Field boundary parser.
+
+Derive the normalized source tree from actual source records ONLY:
+
+1. Omit metadata=true nodes from outside-container route numbering. Their full metadata events/facts remain in the piece channel.
+2. A W_NS Run is transparent to container identity. Promote its relevant children to the same nearest retained source container. Dropping a Run does not permit dropping a Paragraph, table, row, cell, control or hyperlink. A foreign same-local Run is not transparent.
+3. ControlContent is a transparent XML carrier under its own control, whose Control step remains. Exclude only the actual selected outer Field carrier and explicit framing root identified above. Do not strip arbitrary same-local ancestors.
+4. Retain each actual nonmetadata named semantic container, including empty containers that affect sibling order. Retain an Other ancestor of a linked old control with its expanded identity. Noncontainer leaves keep their old opaque/semantic channels and do not create artificial container positions.
+5. Number retained children in source order under their nearest retained parent, across retained kinds, after transparent promotion. Thus fragment count does not change a Control route. Inserting or moving a real container changes that route. A control's normalized route is the retained ancestor chain plus its own Control step.
+
+Use the returned parent/ordinal/name data, not raw ordinal arithmetic guessed from FieldControlResidual.path. Retain the old physical path separately as selection evidence. Model routes are independently derived by the already selected current-model metadata phase with the same declared transparent-versus-container rule. The model is not a source-route repair oracle. A complete source observation remains complete when typed coverage is missing, foreign, contradictory or unavailable.
+
+## Simple-field batch source ordering
+
+field_source_metadata12674 has a one-batch complex path and a real multi-batch simple path. The old fact order is shell-first then result Runs12781. That order MUST NOT become physical route order, and no extra whole-view lower call is allowed to avoid this issue.
+
+Extend the EXISTING batches tuple with a private FieldMetadataSourceBatchOrigin value. Its cases are WholeView, SimpleShell and SimpleRun. WholeView needs no transport. The two simple cases retain the actual selected simple owner span, the existing direct Run spans and the actual namespace-insertion scalar descriptors of the already executed child copies. These are source-view-relative metadata transforms, not physical part maps. Preserve the original ordered Run spans through the existing deletion loop by borrowing them for deletion and then moving them into one shared immutable transport record. Do not clone that complete list per batch. Count its real retention and any Arc clone.
+
+The actual selected Field copy and each actual selected Run copy are insertion-only namespace closure at the already executing source_child_observed12691/12705. After a successful lower return, its witness supplies the actual copied root opening_end/empty. The original span and successful output length supply growth. The root header insertion point is opening_end minus growth minus the actual final header delimiter length,1 or2 according to that returned form. This is an observation of that specific old insertion-only copy, not equal-string proof. No extra element_opening call or reader is allowed. Retain checked arithmetic and the existing producer's insertion-only condition. No transport can be claimed from unrelated output of the same length.
+
+For SimpleShell, invert the exact existing Run deletions and Field-root namespace insertion to place its retained witness nodes in the original view order. The old ordered spans/edits are the actual deletion operands. For SimpleRun, remove only that Run copy's generated namespace insertion, map its copied nodes back through the actual Run span, then through the selected Field copy to the same original view. Its root is grafted at the actual selected fldSimple parent, between the surrounding shell children according to the original source position. Parent indexes inside a batch remain its own actual links. Root/ancestor joins use these actual copy/edit descriptors, not a typed route, final fact string or token/part lookup.
+
+Generated namespace header bytes do not create element nodes. Original element ordering can therefore be recovered without a new XML scan. Rebuild normalized child counters from this stitched source witness after all old lower Results succeed. Keep the old controls/facts/partition order and old ordinal rebasing unchanged. Only the new canonical metadata route lookup uses restored source order. Duplicate physical origins, overlapping contradictory copy selections or missing required parent joins cannot be resolved by a neighbor. Preserve the captured forest and mark that SOURCE comparison scope uncompleted if its own required composition cannot be proven. Other complete channels and old legacy inequalities remain active. No incomplete scope may be advertised as a new supported positive.
+
+A full proof packet must include these exact simple batch transforms even if current simple Run observations contain no linked controls. This contract does not assume an empty result vector or a presently unsupported child in order to omit a producer branch.
+
+## Initializer and callable closure
+
+The one public Observation initializer properties.rs1287 gains source_nodes/source_routes. Its old fields and previously selected metadata/metadata_work remain. The existing first and second field_residual_partitions node loops produce the witness and links. The existing emitter still produces metadata-root events, with no second read. No new initializers are added to Piece or ModeledValue. The previously pinned facade consumers remain three Native calls12718/12767/12774 and four lower tests4097/4253/4317/4328.
+
+At each successful Native lower call, immediately account the new work before another old read can fail, then move its forest/routes with that exact batch origin. After all old lower reads, derive and move the canonical source routes with FieldSourceMetadata's sidecar, rebasing only actual control-record indexes. Do not obtain ancestry through optional projection.current_view, FieldMetadataToken or physical control_original. Those existing permission consumers remain unchanged.
+
+The two actual Native producers20251/20999 and direct test59446 retain the same substantive field_source_metadata signature. They do not supply a typed route to fill this source operand. SourceSnapshots control-node correspondence, successful root metadata selection, both-None/equal-piece paths, aliases and atomic expected staging continue to consume this now concrete independent route under the unchanged full publisher contract. All old mark/rollback/Metadata/caller census obligations remain applicable.
+
+## Exact additional work units
+
+Append two usize fields to the prospective public FieldControlMetadataWork:
+
+* source_route_nodes: one per actual source witness node appended. It does not inflate old read_events/nodes or the metadata-piece node_events unit.
+* source_route_steps: actual observer stack push/pop, parent-prefix/index validation and source-route link writes performed by this new producer. Count the operations actually reached, not depth multiplied by a declared total.
+
+Existing new name_bytes and string_capacity_bytes include actual additional witness-name copies/capacities. Existing new vector_capacity_bytes includes actual source_nodes/source_routes and observer-stack capacity growth. fixed_storage_bytes includes the two new public observation members and enlarged metadata_work value exactly once at their real retention point. Do not charge old-owned node/name/path storage again. Old lower11 fields keep their old quantities.
+
+Append two additional Native F387GuardWork fields beyond the previously selected nine:
+
+* metadata_readonly_source_route_nodes: lower source_route_nodes transferred once after each successful observation.
+* metadata_readonly_source_route_steps: lower source_route_steps plus actual Native source-batch composition, parent/child/order normalization and route-link/lookup steps. Typed route work remains in its distinct model/path units.
+
+These are prospective real units for Root adoption before code. The original94 fields retain their meanings and truthful sizeof equations under Q1740. The new mechanism has eleven additional Native fields, not nine, and every complete assertion must include them with labeled source-derived expectations. No old TEMP fields or causal probes are restored. Existing new path_entries/copy/capacity/Arc units account actual Native route vectors, expanded Other names, shared transport headers and failed-prefix storage without counting lower work twice.
+
+New lower dynamic witness storage begins only after all old lower reads succeed. A lower old Err therefore has no new emitted witness. Account each successful earlier batch's new witness immediately so a later shell Err retains its actual prefix. Native post-read composition/contradiction work is counted where incurred. No counter is a work allowance or product permission, and measurement overflow does not change old Results or erase known metadata.
+
+## Directed qualification and disposition
+
+Keep c0/c1, all metadata node/attribute/presence/order cases and both-None publisher controls unchanged. Add source-backed directed controls in the existing selected carriers:
+
+* One Run versus several adjacent Runs surrounding the same actual control must produce the same normalized control route. Inspect the different physical witness ordinals independently, so equality cannot come from an empty observation.
+* Move the same tagged control under or across an actual Paragraph, table/row/cell, hyperlink or enclosing control, retaining equal metadata/text where the old admitted grammar permits. Actual source ancestor kinds/order must differ. Do not obtain a pass from constructor refusal.
+* Alias/declaration variants with the same expanded kinds keep routes equal. A foreign same-local r is never normalized as Word Run. Unknown actual ancestry remains source-owned and opaque facts are not globally canonicalized.
+* Complete SOURCE and unavailable TYPED must still reject changed source ancestry/order and allow the transparent-Run partner. Independently remove/foreign only typed coverage without deleting the source forest. Observe SOURCE completion and nonempty witness/link premises before claiming the discriminator.
+* Cover simple shell/result-Run stitching with actual physical order different from legacy shell-first batches, no physical projection and independently missing typed coverage. Preserve every old raw fact/error and assert exact control-to-witness mapping and work.
+* Missing, duplicate, foreign and conflicting source-node links cannot select an equal neighbor or partially update expected metadata. Keep old missing Source refusal and new metadata-only expectations distinct. Include actual earlier successful batch followed by later old Err and zero new checked reads/parser/qualification replay.
+
+All new inputs and runtime remain UNAUTHORED/UNQUALIFIED until separately granted. This narrow amendment supplies the missing callable source operand and derivation contract for different affected review. It does not close the nonzero review by self-assessment, approve source, alter an oracle or claim LOCAL/HLD/runtime completion.
