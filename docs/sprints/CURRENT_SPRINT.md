@@ -10414,9 +10414,27 @@ Independent Source42 incremental pass1 D1 identifies current-model metadata trav
 
 Independent Source42 incremental pass1 D2 finds unobserved route-link writes and root-selection scans, plus derived node/vector equality hidden behind one per-control visit. Observe actual reached operations and node/value comparisons with existing selected units, preserving short-circuiting, failed-prefix costs, old Results and measurement-only overflow. No replay or success-derived invoice. Retain independent G/P additivity but add operation-specific growth and early mismatch/refusal discriminators.
 
+Source43 remediates Q1752 and Q1753 in source. Genuine independent affected pass1 reports zero defects, smells and nitpicks, and the actual all-target/all-feature CHECK passed with all source/configuration guards. Root waited for owned7044, read the real logs and sealed execution17 manifest4f33c8b4. One existing unused-key warning remains. Directed runtime controls, full working microscope, LOCAL and final acceptance are not supplied by that CHECK. The next Q1749 source block is now authorized, with no input-enrollment code lease.
+
 
 ## Q-S961-INT-1754, F-X387 correct retained-input incorporation prose
 
 Explicit-file prose checking finds two prose-semicolon locations in the reviewed amendment1. Preserve that exact original and use sentence/list punctuation only in its canonical incorporated copy. No selected contract operation, work schema, timing, finding or runtime status changes. The canonical adoption records the corrections and both source epochs before source authority is expanded.
 
 Q1747/Q1748 prospective contract adoption: the ended independent composition and affected review chain now closes the two input-enrollment contract findings. The sole plan incorporates COMPLETE3, both amendments, final43-member work schema and caller inventories, preserving its entire prior metadata-adopted prefix. No input code lease, F405 provider readiness, LOCAL or current runtime is granted. Q1749 remains separately pending.
+
+
+## Q-S961-INT-1755, F-X405 make the Source13 CHECK request describe its actual inputs
+
+Root material pass1 finds stale unused Source10 current-source/progress pins and Source9 failed-execution fields in the Source13 capture request, despite correct runtime Source13 and ended Source12 GREEN68 bindings. Preserve preparation1 and create a minimal immutable successor describing the actual current source, progress and prior target ownership. Keep the exact one upper CHECK command and all source/progress bytes. Reassess before any grant. This is an evidence-description repair, not a product failure or semantic RED. Adopt the INT recommendation without another question.
+
+Preparation2 corrects the request with unchanged helper/command and source/progress. Root material pass2 reports zero findings after authenticating helper12, source36 and actual Source12 GREEN68. Q1755 is closed as a capture-description repair. The later actual Source13 compiler failure is separately registered as Q1756, with Q1757 covering the independent semantic review finding.
+
+
+## Q-S961-INT-1756, F-X405 finish the renamed staged-reopen test callers
+
+Actual Source13 upper-only CHECK compiles production and fails on three old private test calls to removed reopen_staged at document.rs:98273, :98292 and :98908. Complete their exact contextual-core migration while retaining the real independent-versus-inherited operand, old fixture, literals, assertion and error semantics. Freeze and assess the affected repair before a fresh ordinary CHECK. The actual Cargo101, owned outer1 and qualified guards are compiler evidence, not semantic RED.
+
+## Q-S961-INT-1757, F-X405 preserve debug reference semantics after shared Body refusal
+
+Independent Source13 review identifies a source-proven resource-state equivalence defect at document.rs:33987 and :33991. The actual in-memory reopen and later debug ZIP reference now spend on the same sticky mutable capture, then assert_same_reopen at :10589 requires their Results to agree. Different reached namespace work or refusal state can make a reference-only Body error panic after an otherwise successful actual reopen. Preserve the real primary/reference work, old errors and final same-parent refusal without comparing different resource frontiers as equivalent parser results. Do not skip the old reference, drop charges, reset or renew a budget, use a blind None account or re-seed generated output. Close any required exact refusal-witness/comparison-policy contract before coding, with directed actual/reference budget controls and a different affected assessment. No current runtime witness is claimed.
