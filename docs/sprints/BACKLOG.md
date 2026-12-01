@@ -9426,3 +9426,8 @@ The current Ruby annotation writer directly calls the selected Run writer and pu
 ## Q-S961-INT-1739, F-X405 keep the Body parent separate from template capture
 
 Actual checkpoint6 finite qualification reaches compiler E0308 at text.rs:7340. The existing local template capture shadows the new borrowed Body capture inside normalized_from_plan, so the mapped paragraph writer receives the wrong account type. Adopt distinct local naming for the actual old template capture and continue forwarding the unchanged genuine Body parent. Preserve the template lease operand, old algorithm and error order. Seal the failed compiler evidence, obtain affected independent source assessment and compile the successor before behavior qualification. No semantic test body ran and this failure supplies no semantic RED or provider credit.
+
+
+## Q-S961-INT-1740, F-X387 separate new metadata observation work from existing units
+
+The prospective metadata node storage would enlarge existing residual pieces and model coverage. Current comparison.rs:12815 and :19587 measure their actual type sizes, so such storage would silently change the original observer byte units. Adopt a separate source sidecar on FieldControlResidualObservation, preserving existing Piece, ModeledValue and permission coverage layouts, with explicitly separate new metadata observation counters. Pin every public member/type and actual work unit before independent changed-contract review. Preserve the original94 values and baseline vectors, and assert complete additional work separately including failed prefixes. Disclose additive public observation shape changes for SemVer. This is a prospective design ruling, not source approval or a current runtime claim.
