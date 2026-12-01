@@ -10004,3 +10004,28 @@ The actual prose gate finds one prose semicolon in the adopted Q1827 sensitivity
 ## Q-S961-INT-1844, F-X405 qualify declaration fixtures without parsing intentionally unbound input
 
 The actual Source34 finite run ends with one complete pass and three fixture-parse failures. The changed ten-row matrix and new Vec control stop at document.rs34756 and17229 while parsing original lexical inputs whose w14 prefix is intentionally unbound. The new Whole/parts control stops at17302 for the same setup cause. No new declaration producer or later tail runs in those failures, so they are not product RED. Preserve all old matrix bytes and oracles, production parser policy and original-input eligibility. Specify a genuine held original-XML account and constructor operands without a fabricated host, added namespace in old input, output credit, padding or quota change. New positive model fixtures must use valid local namespace context and account for their actual captured output. Obtain independent causal assessment and a clean bounded setup contract before source remediation. Preserve the sealed failed run and actual unfunded/refused-control pass.
+
+
+## Q-S961-INT-1845, F-X355 provide legal owned-transcript copy and namespace-close callables
+
+Independent bounded first-origin transport review finds the proposed opaque lower carrier exposes only untracked, as_bytes and into_bytes, while Native must preserve its lineage through actual slices, nested splices, concatenation and opening restoration at P1909,2141,2203,2245 and2360. The same scalar ingress closes namespaces into a new bare Vec at P1952-1955 before parsing, without a selected carrier-aware producer. Select concrete legal cross-crate operations or an explicitly reviewed representation change at each actual copy/output producer. Preserve old error and reservation order, generated syntax, complete versus cut coverage, failed-prefix metadata chronology and actual work. No mutable provenance setters, Source promotion, equal-byte origin inference or silent discard is selected. Reconcile the material API inventory and obtain clean independent review. The separately disclosed final document-read/install and ordinary publication counterpart remains the original B1/B2 debt, not a duplicate finding. No source or runtime grant follows.
+
+
+## Q-S961-INT-1846, F-X405 make the new layout test byte view explicit
+
+Source36 combined lower and layout CHECK1 reports E0282 at engine.rs19122 because output.as_ref().ends_with has an ambiguous byte view in the new test. Select an explicit borrowed slice local and retain the same ends_with assertion and actual bytes. Preserve the failed image and actual101 receipt. The granted second ordinary check then passes with actual waits and full guards. This is a test type correction, with no product behavior, semantic RED, extra API, source permission or runtime credit. Independent applied review must confirm the exact change and both actual compile epochs.
+
+
+## Q-S961-INT-1847, F-X355 make the three selected Native transport companions callable
+
+Independent first-transport direction2 review closes Q1845 but finds package_template_body_publication, package_authoritative_body_publication and Document::template_require_cell_publication declared plain fn in Native document.rs while their selected callers are sibling template.rs sites P2179,2182 and2363. Select explicit pub(crate) visibility, retaining the same signatures, substantive shared bodies and old Vec wrappers. This is crate-local access, with no increase to the thirteen-method/two-type lower public subtotal. Preserve both ended packets and obtain clean affected review. The separate final read/install and ordinary publication contract remains unclosed, with no source or runtime grant.
+
+
+## Q-S961-INT-1848, F-X405 account for packed namespace context in the new control premises
+
+Independent Source36 causal review finds the header test expects only bare w in word_prefixes, while the actual parser preserves packed NUL-delimited bindings for w, x and wp as well. The layout equation likewise omits its packed w and x entries. Preserve that representation and count all original stored context strings. For the unchanged layout literal, original held input is106 bytes, K124 gives13144, and486 actual27-byte declarations leave22 while clear. The subsequent nested27-byte declaration must refuse. The lower test already sums all stored strings after its false assertion and needs no budget retuning. Correct only these test premises and preserve production, old input bytes, actual failed evidence and prior three cache passes. Obtain a clean bounded setup contract and applied review before the three repaired bodies run.
+
+
+## Q-S961-INT-1849, F-X405 use a genuinely weighted Word model for error priority
+
+Source36 causal review finds Field::new has Simple form and no ordered_result. Its nested instruction fields are traversed but have zero local weighted depth, so the authored300-node chain is correctly admitted and cannot establish old Word-error priority. Preserve production traversal and policy. Use the existing supported typed text-box-anchor construction with16 anchors admitted and17 rejected at the unchanged weighted limit256, and compare ordinary and inherited header/footer failures against that same actual old cause. Preserve the genuine refused zero-input parent, failed pending bytes and healthy scalar independent-part partner. No arbitrary Err, scalar padding, profile change or allowance setter is selected. Record exact construction and admission controls, obtain independent clean amendment review, then repair only the test.

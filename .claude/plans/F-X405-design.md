@@ -24261,3 +24261,192 @@ All captured records remain actual original model input. The separate partner ne
   "runtime": "Prospective unimplemented/UNRUN. BODY02 prior actual fullPASS narrow applicability preserved, no rerun promised."
 }
 ```
+
+
+## Adopted Q1848 and Q1849 header/footer test-premise corrections
+
+INT adopts this bounded test-only amendment after the different causal assessment and independent clean contract pass. Root read the complete amendment, exact calls, original-input terms and both reports, and authenticated all5 packet members. The complete1727387-byte74a6bf43 contract remains verbatim as the prefix. Source36 production and actual runtime stay attributed to their real epoch: three old cache controls passed, while three new tests failed their premises. No producer RED or corrected runtime result is inferred.
+
+This supersedes only the false bare-prefix and incomplete layout-forest test assumptions, and the zero-weight instruction-chain assumption for the new old-Word-error control. Preserve all actual packed namespace context, original fixture bytes and production input policy. Use source-derived storage terms and genuine actual namespace pushes for the layout failure case. Use the existing16/17 typed-anchor admission construction for the old Word cause. No numerical quota, profile, parser, Source permission, public API or product behavior changes.
+
+Only three test bodies and their local progress may change in the later source phase. Entire Source36 production, three passing old cache controls and their actual dependency closure, Source35 four w14 controls and Source32/33 complete tests remain exact. Failed evidence is immutable. Different applied review, actual focused execution and every complete later tail remain required. Native and whole F405 LOCAL/provider/INPUT/HLD/API/final gates remain pending. No formal status or completion ledger changes follow.
+
+### Complete adopted Q1848 and Q1849 amendment
+
+# Q1848 and Q1849, exact Source36 test-premise corrections
+
+Normal scratch-only prospective amendment for DIFFERENT affected contract review and Root adoption. Canonical1727387B74a6/metadatae42 remain, no product or progress edit. Actual EXEC1279a95396d and causal1c0f34e4 preserve all three new failures as setup/oracle defects, no product failure or semantic RED. Only the three new Source36 test bodies may change. Every production function, old three cache tests, Source35 four qualified w14 bodies and Source32/33 controls stay exact. All original input literals and later applicable tails remain.
+
+## Q1848, complete original namespace representation
+
+Frozen numbering630 encodes a binding as NUL+prefix+NUL+URI, and675 stores that alongside a separate bare alias only for Word. Frozen header_footer336 retains the entire vector. Change only the lower new control's first false ["w"] expected vector to the exact four entries in PINS-AND-EXACT-TERMS.json: packed canonical w, bare w, packed decoded x, packed canonical wp, in that order. Keep the SAME original XML literal, all later namespace/raw/record/ordinary/contextual/refusal assertions and the existing later sum over EVERY actual stored string unchanged. Do not decode away, remove, normalize or make storage public. The x packed value is the original decoded urn:fx405:A&"'<>. No escaping or declaration changes.
+
+Layout also keeps its original literal/model and all healthy/negative/cache/media/source/finish tails unchanged. Replace only the incomplete original forest formula with exact original storage terms: captured namespacepair key7+URI16, packed Word binding63, bare w1, packed x binding19. These are independently derived from existing encoder's TWO NUL separators and fixed original URI lengths, not a learned runtime limit. Total106 times unchanged K124 gives13144. The actual selected xmlns:x push has7+16+4=27 output bytes. Exactly486 successful real pushes spend13122 and leave22 while clear. All attempts still construct real fresh pending BytesStart output and use the same inherited original-layout parent. No setter, fake debit, padding, generated input, new getter, cross-crate storage visibility, profile tuning or renewed root.
+
+Keep old actual push loop and success/pending-byte checks, but use this corrected checked limit. Add exact arithmetic premises from CALL-EXPRESSIONS.md before the loop. Assert actual parent clear BEFORE the nested serializer, whose next real27-byte captured declaration exceeds remaining22. Preserve actual same-parent refusal and all cache/result/snapshot/media/fresh-independent tails. A later runtime failure is not permission to retune these literal terms.
+
+## Q1849, actual weighted model instead of zero-cost Field nodes
+
+Frozen Field::new has no ordered result, so its nested instruction chain has zero local weighted cost despite real traversal. Do not change admission policy to reject it. Replace the new test's unsupported old-error construction with the existing document27569-27616 concrete typed textbox-anchor construction, narrowed to its real shape.text path. CALL-EXPRESSIONS.md pins the exact closure. Each CT_Anchor with shape.text paragraphs has local cost16 and its actual Run/Drawing/Shape/Paragraph chain is traversed. Sixteen anchors must admit and report old weighted maxima256,17 must fail the exact existing cause Word owner nesting exceeds weighted limit 256 (content control 1, typed text box 16).
+
+The16 model is an admission-positive partner, no unsupported writer success is claimed for zero-size background geometry. Put the17-anchor drawing run in the header/footer paragraph exactly where the old test put the Field run. Derive expected Err from existing admit_word_model for that same paragraph and additionally require its exact typed InvalidValue cause, not arbitrary Err or normalized text. Keep the original genuine scalar-zero-input parent and failed actual namespace push/pending bytes unchanged. Keep all FOUR ordinary/inherited header/footer priority comparisons against that old cause, plus sticky finish and original healthy-scalar independent/inherited-refusal partners. The parent is already refused, but old leading Word admission must remain the earlier actual cause.
+
+No new factory/type/module/flag/parser/callback/counter or quota. Only these test bodies change, not the existing source document guard fixture. Historical300Field input remains in Source36 beforeimage/failed logs, not relabeled as old Word refusal. It may optionally remain as a direct admission-positive assertion, but is not necessary for this minimal correction and cannot replace the real16/17 control.
+
+## Qualification boundary
+
+Three old cache bodies actually completed PASS on Source36, retain their exact function/dependency-scoped attribution and no rerun is promised. They do not qualify the failed new three controls. Proposed correction is unimplemented/unrun. Future focused execution uses two fresh LIB artifacts, all3 CAT then3 independent BODY commands, finite8, only after source application/freeze/different applied review/material/Root grant. No runtime/source/progress/HLD/plan/target activity here. Native Q1827/other F405/fullLOCAL/provider/final debt remains.
+
+
+### Exact existing test constructions
+
+# Exact prospective expressions in the existing three tests
+
+Lower replacement, SAME XML and complete later stored-string sum:
+
+```rust
+assert_eq!(part.word_prefixes, [
+    format!("\0w\0{}", W_NS),
+    "w".to_owned(),
+    "\0x\0urn:fx405:A&\"'<>".to_owned(),
+    "\0wp\0http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing".to_owned(),
+]);
+```
+
+Layout replaces ONLY the old incomplete limit expression:
+
+```rust
+let packed_word = 2 + "w".len() + rdocx_oxml::namespace::W_NS.len();
+let bare_word = "w".len();
+let packed_x = 2 + "x".len() + URI.len();
+assert_eq!(("xmlns:x".len(), URI.len(), packed_word, bare_word, packed_x), (7, 16, 63, 1, 19));
+let held = "xmlns:x".len().checked_add(URI.len())
+    .and_then(|n| n.checked_add(packed_word))
+    .and_then(|n| n.checked_add(bare_word))
+    .and_then(|n| n.checked_add(packed_x)).unwrap();
+let limit = held.checked_mul(rdocx_oxml::namespace::W_NS.len() + 64).unwrap();
+let demand = "xmlns:x".len() + URI.len() + 4;
+assert_eq!((held, limit, demand, limit / demand, limit % demand), (106, 13144, 27, 486, 22));
+// Keep existing actual loop 0..limit/demand, actual pushes, pending-byte
+// checks, clear-before-entry, real nested writer and every later assertion.
+```
+
+Lower weighted replacement uses existing types and real shape.text constructor, no new helper file/API:
+
+```rust
+let drawing_run = |depth: usize| {
+    let mut run = crate::text::CT_R::new("leaf");
+    for _ in 0..depth {
+        let mut paragraph = crate::text::CT_P::new();
+        paragraph.runs.push(run);
+        let mut shape = crate::drawing::CT_Shape::default();
+        shape.text.push(paragraph);
+        let mut anchor = crate::drawing::CT_Anchor::background("", 0, 0);
+        anchor.shape = Some(shape);
+        let drawing = crate::drawing::CT_Drawing::anchor(anchor);
+        run = crate::text::CT_R::new("");
+        run.content.push(crate::text::RunContent::Drawing(drawing));
+    }
+    run
+};
+let positive = drawing_run(16);
+crate::document::admit_word_model(crate::document::WordOwner::Run(&positive)).unwrap();
+assert_eq!(crate::document::MODEL_LAST_ROOT_MAXIMA.get(), (256, 0));
+let mut paragraph = CT_P::new();
+paragraph.runs.push(drawing_run(17));
+let error = crate::document::admit_word_model(crate::document::WordOwner::Paragraph(&paragraph)).unwrap_err();
+assert!(matches!(&error, OxmlError::InvalidValue(cause) if cause ==
+    "Word owner nesting exceeds weighted limit 256 (content control 1, typed text box 16)"));
+let expected = error.to_string();
+// Original part.paragraphs.push(paragraph), FOUR writer-priority comparisons,
+// refused zero-input parent/pending output, finish and healthy scalar tails stay.
+```
+
+This is source-backed prospective construction only, never an executed prototype or a new product operation. Actual runtime must establish every setup and old-error tail.
+
+
+### Exact original input terms and phase pins
+
+```json
+{
+  "Source36_manifest": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/F-X405-Source36-lower-hdrftr-layout-20261201/MANIFEST.json",
+    "bytes": 5110,
+    "sha256": "f09d94dc1d17f0931b9640ebc7e43b29d26c8051148dc1caa25bc547575f0d84"
+  },
+  "current355": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/F-X405-Source36-lower-hdrftr-layout-20261201/SOURCE355.after.json",
+    "bytes": 38921,
+    "sha256": "03c61130694715d851c293a2ed0f33d2b551e306dd3db1b5a7fae7e8cc11e095"
+  },
+  "current_progress": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x405-codex/.claude/scratch/F-X405-progress.md",
+    "bytes": 158760,
+    "sha256": "7c3f3628d6f91a5aefbb763d75e819074bfb522be6d6ba8d3ba7b093d0334e56"
+  },
+  "current_canonical": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/plans/F-X405-design.md",
+    "bytes": 1727387,
+    "sha256": "74a6bf43240cd577e5a7ce2a6b5c6d8c2965afac46e7d601ea6f5eaa7889b211"
+  },
+  "Root_metadata_checkpoint_not_product_identity": "e42aded31",
+  "failed_execution127": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/F-X405-Source36-lower-layout-native-preparation1-20261201/EXECUTION1/MANIFEST.json",
+    "bytes": 17733,
+    "sha256": "9a95396db756b59cb07096952a2be3f96b7df42577688b0add3cfd0a745b4d52"
+  },
+  "actual_Root_wait": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/F-X405-Source36-lower-layout-native-preparation1-20261201/EXECUTION1/ROOT-OWNER-WAIT.json",
+    "bytes": 615,
+    "sha256": "44337835b9f4e2ae6c235e91c2667ef448d7bb292e63a17d590df85643ff72de"
+  },
+  "ended_causal_report": {
+    "path": "/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/reviews/F-X405-Source36-runtime-cause-pass-1.md",
+    "bytes": 10285,
+    "sha256": "1c0f34e489a30189ad0998f4950ab65237129f495a021915ccc40d113eac3000"
+  },
+  "lower_expected_complete_prefix_vector": [
+    "\u0000w\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+    "w",
+    "\u0000x\u0000urn:fx405:A&\"'<>",
+    "\u0000wp\u0000http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+  ],
+  "layout_original_literal_unchanged": "<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:fx405:layout\"><w:p><w:r><w:t>held furniture</w:t></w:r></w:p></w:hdr> and exact original ftr counterpart",
+  "layout_original_forest_terms": {
+    "namespace_key": 7,
+    "namespace_URI": 16,
+    "packed_w": 63,
+    "bare_w": 1,
+    "packed_x": 19
+  },
+  "layout_expected": {
+    "held_original_bytes": 106,
+    "K": 124,
+    "original_limit": 13144,
+    "actual_attribute_demand": 27,
+    "successful_actual_pushes": 486,
+    "clear_residual": 22
+  },
+  "new_apis_or_source_inputs": false
+}
+```
+
+
+### Three affected selectors
+
+```json
+{
+  "changed": [
+    "header_footer::tests::fx405_whole_header_footer_keeps_real_parent_escaping_records_and_paid_prefix",
+    "header_footer::tests::fx405_whole_header_footer_keeps_old_word_error_before_refused_parent",
+    "engine::tests::fx405_header_footer_nested_writer_keeps_original_context_and_caught_refusal"
+  ],
+  "unchanged_actual_Source36_PASS": [
+    "engine::tests::safe_header_footer_variants_reuse_exactly",
+    "engine::tests::header_footer_media_geometry_and_context_changes_miss",
+    "engine::tests::header_footer_cache_publishes_transactionally_and_stays_bounded"
+  ],
+  "future_scope": "two fresh LIB +ALL3 soleCAT +3 independentBODY finite8, not granted here",
+  "old_pass_attribution": "Original actual Source36 artifacts/EXEC127, exact functions/product closure preserved, no new binary claim or rerun promise"
+}
+```
