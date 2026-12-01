@@ -10522,3 +10522,11 @@ Actual Source46 CHECK gets past earlier lower errors and reports Native E0277 at
 
 
 F-X387 Source46 review disposition: genuine independent affected review confirms the selected Q1767 vector/fact units, meaningful original wrong-unit invoice discriminator and Q1769 actual work ownership repairs, with no additional supported accounting or ownership defect. Its sole defect is registered Q1770 actual Native compilation. Source47 bounded Native caller/fixture repair is authorized after the ended review. All directed runtime controls, full working review, HLD, INPUT, Q1709 receipts and LOCAL remain pending.
+
+
+F-X355 Q865 evidence checkpoint: recovered frozen input and current source attribution received a genuine independent zero-finding assessment. Generated hyperlink declarations and retained copied attributes are distinct producers, but the actual first invocation and copy-to-final-owner receipt remain unproved. Root accepts these bounded facts, with no namespace deletion, private observation mechanism or source permission selected. B1/B2/Q865 remain open and the sole plan stays draft.
+
+
+## Q-S961-INT-1771, F-X387 bind the public metadata control to its actual source fixture
+
+Independent Source47 review traces the new publication setup at comparison.rs48789 to the shadowed a declared48535, a nested-Field negative without result-control SDT. The intended equal-text original with result-control is the earlier compact fixture at48416, while edited48787 uses split plus changed-control. Select an explicit actual original control document for the new public leg, assert equal text and the intended different metadata before compare, and retain actual package/save/ZIP admission/compare/accept/reject/reopen assertions. Preserve all earlier negative fixtures and original assertions. Do not infer Source from equal text or fabricate metadata. Source47 pure CHECK preparation remains sealed and unexecuted because this known setup repair can be batched into the next source. No runtime/product failure or RED is claimed.
