@@ -9371,3 +9371,8 @@ Actual LOCAL13 BODY11 begins the authored MX Word cell with expected4 and refuse
 ## Q-S961-INT-1728, F-X387 qualify MX plus outer-control Word correspondence
 
 Actual TAIL2 BODY13 begins MX-plus-Z Word with expected5 and refuses public comparison at comparison.rs81133 with the Field source-policy correlation error. Its separate outer-control and ignored-policy partners and lifecycle tails remain unvisited. Diagnose this literal independently from MX before claiming a shared cause, and preserve every authored mode, flag, count and Source/refusal invariant.
+
+
+## Q-S961-INT-1729, F-X387 preserve the operative metadata guard contract
+
+A preliminary read-only assessment classified the tag-only reordered-control negative from early domain clauses while omitting the later adopted metadata Boundary requirements. Current plan Q1334 explicitly retains that exact direct negative independently of structural domains and publication qualification. Preserve the original literal and unequal expectation. Reconcile every applicable adopted clause before recommending an oracle correction. The independent assessment withdraws its unsupported-oracle recommendation and retains Q1724 as an unmet read-only metadata obligation. No new Source permission, tag-based owner key or opaque-fact reclassification follows.
