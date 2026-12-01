@@ -23967,3 +23967,297 @@ All controls remain prospective existing-carrier work, no new test file. Full wo
   }
 ]
 ```
+
+
+## Adopted Q1844 declaration fixture ingress correction
+
+INT adopts this bounded test-only amendment after the independent clean affected review. Root read the complete amendment, exact calls and literal matrix, causal report and clean contract report, and authenticated all6 packet members. The complete1707876-byte51b8ef57 contract remains verbatim as the prefix. The supersession is narrow: Q1834 and Q1835 healthy fixture setup no longer requires a typed parse or model enrollment of the intentionally unbound original lexical inputs. Their actual producer, old input bytes and output, Source, Word and work oracles remain. Production parser and namespace policy are unchanged.
+
+Use the existing substantive private raw-slot acquisition on the exact original Arc, then the existing Template constructor with its actual original part and Word-source views and empty model lists. No fabricated host, fallback, expected-output input, source admission, new allowance or API is selected. The separate new typed document and related-part fixtures use their exact valid local namespace context and retain actual records. Observe the genuine conditional insertion and fixed-schema no-op paths separately.
+
+Only three test bodies may change. Source34 production and complete BODY02 dependency closure, Source32 and Source33 complete controls remain exact. The actual prior one pass and three fixture failures stay sealed at their real epoch. No semantic RED, corrected runtime result or whole feature gate is inferred. Different independent applied review and actual execution of the three changed controls remain due. No formal feature status, HLD or completion ledger changes follow.
+
+### Complete adopted Q1844 amendment
+
+# Q1844 test-ingress correction to Q1834
+
+Normal prospective amendment for a different affected contract review and Root adoption before implementation. Current canonical1707876B51b8 retains complete historical d151/ed99 prefixes. Source34 source36, failed EXEC85d975 and causal reportc6694a24 stay immutable. Only three test functions may change. All production in document/text/comments/footnotes, complete BODY02 and its production dependency closure, Source32 observer/three tests, Source33 three tests, config30/HLD5/modes/progress stay byteexact. No new API, input class, parser policy, Source eligibility, K, profile or production error behavior.
+
+## Original raw ingress, no typed-model premise
+
+For the unchanged ten-row lexical matrix, use the exact raw-only expression and Template operands in CALL-EXPRESSIONS.md. Existing private acquire_model_capture([HeldModelInput::SharedRaw(&original)]) acquires precisely the original Arc once. The four current model-root lists are EMPTY. Original part and current Word-source views still name the same actual original bytes. Null is the required constructor datum and supplies no capacity. There is no CT_Document parse, empty fabricated model, catch/fallback, derived input or later allowance extension. This replaces only the false ADDED typed-read setup, not any actual product parser. Ordinary typed unbound-attribute rejection stays exact.
+
+Frozen document6293/6437 collect the actual original raw slot and6478 computes its checked len*(W_NS.len()+64). Assert EXACT raw-only limit, baseline0/spent0/refusedfalse before move. Existing constructor7190-7200 consumes that Owned Mutex exactly once, passes inherited_model=true and does not reseed. Assert exported alias has the same numerical tuple, actual operation identity and inherited_model. Original Arc/Null remain alive through Source uses. Source/Word membership remains independently proved by existing original-part/current-word-source registration, never by equality or raw funding. No finalization between acquisition and publisher.
+
+All ten unchanged original byte literals/BOM prefixes/order/insertion flags and every old byte/length/physical geometry/generated map/Word-state/pointer/publication/events/constructor/identity/initial_delivery assertion remain. Expected output is cloned AFTER acquisition and never supplies input. Keep old generated compose_sources(None,0..0,original.as_slice()), real preparation/reservation, pair/materialization snapshots after initial composition and before Source call. True insertions retain(1,1,1) logical deltas and65 namespace, no-op(0,0,0)/zero namespace and moved pointer/payload. Keep separate original zero-Body/refused/no-op partners unchanged. Any actual constructor/acquisition/source failure is a test failure, never skipped or replaced.
+
+The new Vec control uses the same unchanged134B original Arc and same one-slot raw acquisition, without a Template operation or typed model. Assert exact raw-only initial state before generating output. Preserve two true insertions from independent original-derived buffers, repeated real producer refusal, failed pending byte identity/earlier prefix, no-op/planner priority and sticky finish. No generated buffer returns as input.
+
+## Valid new model fixtures and channels
+
+EXACT-LITERALS.json specifies three revised newly authored typed inputs plus a distinct comments paraId partner. Document and notes have canonical paragraph-local xmlns:w14 and retain paraId1/3. Their real typed reads and retained paragraph records stay, no record stripping. Frozen text1877 late_w14 rule omits that used canonical local declaration under actual document/notes part context. Their conditional output must have actual attempt delta1 and namespace delta65, independently asserted, with old ordinary byte parity retained. Frame remains actual attempt0/namespace0 and returns before this publisher.
+
+Comments main positive uses locally bound textId2. Actual paragraph_ids must be [None]. Existing late_w14 omission leaves w14 used, so conditional output requires attempt1/namespace65. Preserve old comments positive byte and65 assertions on THIS positive path. New separately acquired locally bound paraId2 partner must have [Some("2")]. Existing comments282-288 writes fixed-schema w14 before the conditional helper, which therefore requires attempt0/namespace0 with ordinary byte parity. Do not charge that schema declaration as a conditional attribute, suppress ids or discard records.
+
+Main original-model parent remains for_document(&document,Some(&notes),Some(&comments_text_id),None,&[]), acquired once before output. Existing Frame/Whole/comments/footnotes/endnotes/finish order and all assertions stay. Add only the distinct original-model comments paraId parent for_document(&document,None,Some(&comments_para_id),None,&[]), finish at its own outer success boundary. This is a separate genuine partner, not a renewal inside the first chain. Retain real captured namespace records and assert their existence. Compare existing actual counter entry1 and namespace_spent immediately BEFORE and AFTER each contextual writer, then run its independent ordinary reference, so reference attempts cannot contaminate denominators.
+
+## Evidence and future qualification
+
+BODY01/03/04 actual setup panics precede selected new producers and establish no product defect or semantic RED. BODY02 actually passed all original zero/refused/preflight/noop/foreign/sticky tails and must remain complete byteexact, with applicable narrow dependency-scoped history, no rerun promised. Only the three changed bodies need later scoped qualification under Root separate grant, not a broad replay. No acquisition/root/prefix assertion is weakened to manufacture GREEN. These new setups and channels remain prospective/unimplemented/UNRUN. Native/fullLOCAL/provider/API8/HLD/final debt stays.
+
+
+### Q1844 exact existing call expressions
+
+# Existing calls, exact prospective replacement
+
+No signatures change. Existing private acquire_model_capture(inputs:&[HeldModelInput<'_>])->Result<ParseCaptureWork<'static>> is used directly inside its existing child test module. Matrix replacement after unchanged xml construction:
+
+```rust
+let original = std::sync::Arc::new(xml);
+let data = serde_json::Value::Null;
+let work = super::acquire_model_capture(&[
+    super::HeldModelInput::SharedRaw(&original),
+]).unwrap();
+let expected_limit = original.len().checked_mul(crate::namespace::W_NS.len() + 64).unwrap();
+let before_move = {
+    let state = work.state().lock().unwrap();
+    assert_eq!((state.capture_baseline, state.capture_limit, state.namespace_spent, state.refused),
+        (0, expected_limit, 0, false));
+    (state.capture_baseline, state.capture_limit, state.namespace_spent, state.refused)
+};
+let mut operation = super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+    vec![("word/document.xml", original.as_slice())],
+    Vec::new(), Vec::new(), Vec::new(), Vec::new(),
+    vec![original.as_slice()], super::TemplateBodyInput { data: &data, work },
+).unwrap();
+let capture = operation.body_capture_work();
+{
+    let state = capture.state().lock().unwrap();
+    assert_eq!((state.capture_baseline, state.capture_limit, state.namespace_spent, state.refused), before_move);
+}
+assert!(operation.identity.inherited_model);
+// Match actual ParseCaptureOwner::Scoped identity to operation.identity.
+// Existing expected clone/generated compose/oracles follow, no parser or fallback.
+```
+
+Vec control uses its SAME original134B Arc:
+
+```rust
+let capture = super::acquire_model_capture(&[
+    super::HeldModelInput::SharedRaw(&original),
+]).unwrap();
+let limit = original.len().checked_mul(crate::namespace::W_NS.len() + 64).unwrap();
+// Assert (baseline,limit,spent,refused)==(0,limit,0,false), then old output assertions.
+```
+
+Main model literal calls and actual root:
+
+```rust
+let document = super::CT_Document::from_xml(document_xml.as_bytes()).unwrap();
+let comments = crate::comments::CT_Comments::from_xml(comments_text_id_xml.as_bytes()).unwrap();
+let notes = crate::footnotes::CT_Footnotes::from_xml(notes_xml.as_bytes()).unwrap();
+assert_eq!(comments.comments[0].paragraph_ids, vec![None]);
+let capture = super::ParseCaptureWork::for_document(
+    &document, Some(&notes), Some(&comments), None, &[],
+).unwrap();
+// Original Frame/Whole/comments/footnotes/endnotes/finish sequence.
+// Each contextual attempt/namespace snapshot excludes later ordinary reference.
+```
+
+Separate original paraId comments no-op partner:
+
+```rust
+let para_comments = crate::comments::CT_Comments::from_xml(comments_para_id_xml.as_bytes()).unwrap();
+assert_eq!(para_comments.comments[0].paragraph_ids, vec![Some("2".into())]);
+let para_capture = super::ParseCaptureWork::for_document(
+    &document, None, Some(&para_comments), None, &[],
+).unwrap();
+// Actual to_xml_with_body_work once, require conditional attempt0/namespace0 and old byte parity.
+para_capture.finish().unwrap();
+```
+
+All captured records remain actual original model input. The separate partner never extends the first account. No public/debit/getter API or new observer is selected.
+
+
+### Q1844 exact immutable literals and expected channels
+
+```json
+{
+  "unchanged_ten_lexical_rows": [
+    {
+      "row": 1,
+      "prefix": "empty",
+      "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 134,
+      "original_sha256": "6c2085c228f958501ef72bbb2f9fa8f89285c58256511adfd62af31b258dbe80",
+      "insert": true,
+      "existing_body_limit_lower_bound": 16616,
+      "healthy_namespace_spent": 65,
+      "old_zero_body_expected": "Body exceeded Err, no Source, no materialization"
+    },
+    {
+      "row": 1,
+      "prefix": "BOM-space-newline",
+      "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 139,
+      "original_sha256": "67cabfb431b887442092423e5a7389dbf1d83f05b0683a8cef05c49ddd3ff351",
+      "insert": true,
+      "existing_body_limit_lower_bound": 17236,
+      "healthy_namespace_spent": 65,
+      "old_zero_body_expected": "Body exceeded Err, no Source, no materialization"
+    },
+    {
+      "row": 2,
+      "prefix": "empty",
+      "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p><q:r><q:t>w14</q:t></q:r></q:p></q:body></q:document>",
+      "original_bytes": 149,
+      "original_sha256": "14f5e69a30676ac00d7ca2e704c332b559a10f1db06c48e55da3ec30b04742d7",
+      "insert": false,
+      "existing_body_limit_lower_bound": 18476,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 2,
+      "prefix": "BOM-space-newline",
+      "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p><q:r><q:t>w14</q:t></q:r></q:p></q:body></q:document>",
+      "original_bytes": 154,
+      "original_sha256": "45b207070d517f697fedcb68f0a750b09e4748a5b17e3cb5b9b9ed1b7a06c6a0",
+      "insert": false,
+      "existing_body_limit_lower_bound": 19096,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 3,
+      "prefix": "empty",
+      "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"urn:foreign\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 158,
+      "original_sha256": "46754eb8027ec127abbfd3eb0a61143e28b264d00ab8d6394f83cc3b7ea0bb44",
+      "insert": false,
+      "existing_body_limit_lower_bound": 19592,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 3,
+      "prefix": "BOM-space-newline",
+      "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"urn:foreign\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 163,
+      "original_sha256": "b4d95026b8bde18cbf8d7f4d259e92703a0edf45cf9455c4360c6647fc2c4c89",
+      "insert": false,
+      "existing_body_limit_lower_bound": 20212,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 4,
+      "prefix": "empty",
+      "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 199,
+      "original_sha256": "1e580c0551693f6f6b6f8c48184adaca13ff5105327a13f841c126b9dbbba803",
+      "insert": false,
+      "existing_body_limit_lower_bound": 24676,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 4,
+      "prefix": "BOM-space-newline",
+      "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 204,
+      "original_sha256": "208e4419a2af9fde75ec8f4dd1e36ff0753f68380fc669d7cc8150956ee90a5f",
+      "insert": false,
+      "existing_body_limit_lower_bound": 25296,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 5,
+      "prefix": "empty",
+      "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p xmlns:i=\"http://schemas.microsoft.com/office/word/2010/wordml\" i:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 195,
+      "original_sha256": "588411fe23f7fd09bc0cccfed73ff0ef1b80b9efac273635d49a73a5833daba3",
+      "insert": false,
+      "existing_body_limit_lower_bound": 24180,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    },
+    {
+      "row": 5,
+      "prefix": "BOM-space-newline",
+      "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p xmlns:i=\"http://schemas.microsoft.com/office/word/2010/wordml\" i:paraId=\"1\"/></q:body></q:document>",
+      "original_bytes": 200,
+      "original_sha256": "157a55439cee9b34a1efe7e2b128c43e30656d517693464d997ba11773938e66",
+      "insert": false,
+      "existing_body_limit_lower_bound": 24800,
+      "healthy_namespace_spent": 0,
+      "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+    }
+  ],
+  "unchanged_Vec_input": "exact row1 empty-prefix original134B",
+  "new_valid_typed_inputs": {
+    "document": {
+      "utf8": "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" w14:paraId=\"1\"/></w:body></w:document>",
+      "bytes": 199,
+      "sha256": "65aa58e3c391a7b632477aa6a9a4b743d8550f7337f2caf2823f865d1c1f4ec6"
+    },
+    "notes": {
+      "utf8": "<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:footnote w:id=\"1\"><w:p xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" w14:paraId=\"3\"/></w:footnote></w:footnotes>",
+      "bytes": 218,
+      "sha256": "b07f037db735afc943dd97bfeab81845b44e8cc0791b73a8182a03cacb12c16e"
+    },
+    "comments_textId": {
+      "utf8": "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:comment w:id=\"1\" w:author=\"A\"><w:p xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" w14:textId=\"2\"/></w:comment></w:comments>",
+      "bytes": 227,
+      "sha256": "ab91078f9472b6a2fd31580219a9aefb11aa25c10180355dab9b15460d1a30fb"
+    },
+    "comments_paraId": {
+      "utf8": "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:comment w:id=\"1\" w:author=\"A\"><w:p xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" w14:paraId=\"2\"/></w:comment></w:comments>",
+      "bytes": 227,
+      "sha256": "2f7e8168d5a7dc30a095f23bc57ab17ae03a8b2cf3f10c2b41a3d2d5a8f161df"
+    }
+  }
+}
+```
+
+
+### Q1844 affected selectors
+
+```json
+{
+  "changed": [
+    "document::tests::scoped_w14_source_matches_shared_policy_aliases_bom_and_noop_moves",
+    "document::tests::fx405_w14_vec_real_output_keeps_planner_priority_and_failed_pending_bytes",
+    "document::tests::fx405_w14_whole_and_optional_parts_charge_the_real_parent_frame_does_not"
+  ],
+  "unchanged_actual_pass": "document::tests::fx405_w14_source_unfunded_and_refused_keep_actual_prefix_without_materialization",
+  "expected_channels": {
+    "Frame": {
+      "attempts": 0,
+      "namespace": 0
+    },
+    "Whole": {
+      "attempts": 1,
+      "namespace": 65
+    },
+    "Comments_textId": {
+      "attempts": 1,
+      "namespace": 65
+    },
+    "Comments_paraId_fixed_schema_root": {
+      "attempts": 0,
+      "namespace": 0
+    },
+    "Footnotes": {
+      "attempts": 1,
+      "namespace": 65
+    },
+    "Endnotes": {
+      "attempts": 1,
+      "namespace": 65
+    }
+  },
+  "runtime": "Prospective unimplemented/UNRUN. BODY02 prior actual fullPASS narrow applicability preserved, no rerun promised."
+}
+```
