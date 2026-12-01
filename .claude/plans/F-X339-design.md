@@ -383,3 +383,343 @@ Canonical normal design draft only. A different actual author must perform the f
 ## Retained evidence paths, Q-S961-INT-456
 
 INT adopts current contract pass1 N1 and names the exact R2 custody root and retained filenames above. Historical provider read snapshots remain separate from current sole provider contracts. This corrects evidence location only. All actual graph, source, provider, prototype and final qualification remains pending. The49 semantic observations and49 hash entries remain distinct.
+
+
+## Current provider contract reconciliation adopted by INT
+
+Root adopts this bounded rebind after genuine independent provider-rebind contract pass1 returned zero defects, smells and nitpicks. The complete64785-byte revision3 prefix167c5d96 and all22 acceptance rows remain byteexact. The following current-provider interpretation supersedes only the historical approval-state, seven-only surface and two-channel factory descriptions identified below.
+
+F339 remains draft. The existing named revised-source graph, source/comment-anchor, borrow/drain/error and representative fixture qualification required before approval remains unperformed. This adoption removes obsolete provider approval-state claims without granting approval, claim, implementation, runtime or provider completion. HLD10/HLD14 approval-time alignment remains pending.
+
+# Proposed F339 current-provider contract rebind
+
+NORMAL author material for different-agent assessment and Root adoption. This is an append-only amendment proposal to the existing sole draft, not another plan, a review verdict, an approval or a source grant. The complete64785-byte revision3 plan167c5d96 and clean current-contract-pass3 remain unchanged. Exact full identities are in READSET.json. Preserve all22 A rows and Q-F339-1 through4 verbatim. No acceptance, prototype requirement, historical failed observation or final rider is deleted.
+
+## Current facts and precise supersession
+
+CURRENT-RUN-FEATURES.json binds the actual run-state read, not an interpretation of delivery-table wording. F329/F331 are completed. F333/F353/F362 are approved and unowned. F341 is reviewed with recorded integration bac288b96dca1f793d59a54e23a190671388f69f, not running and not completed. F339 remains draft/unowned. F405 is running. CURRENT/BACKLOG's pending/in-progress labels are retained in their own vocabulary. No status changes are proposed.
+
+F329 integration615790ca, F331 integration71b2cb7d and the recorded F341 integration are actual ancestors of this packet's read HEAD. That ancestry does not turn F341 reviewed into completed. The three current sole F333/F353/F341 plan headers are approved. Their old embedded statements that the same plan stays draft preserve their original author epochs, not a competing present status. Approval supplies selected contracts only.
+
+Supersede the current-read interpretation of F339 lines19,222,330,346 and378 that describes these providers as unapproved/draft or limits F353's entire selected surface to seven additions. Preserve those paragraphs as historical provenance after this operative rebind. Their source/API availability, qualification, provider completion and claim prohibitions remain. The original seven methods remain in F353, but the current approved total is39 additive public callables plus the separately changed capture_element generic. F339 introduces no public callable or duplicate accounting mechanism.
+
+The old linear scheduling phrase F329 -> F331 -> F353 -> F333 -> F341 -> F339 is not the current causal graph. Current direct F339 dependencies remain F329, F331, F333 and F341. F341's approved mechanism depends on F329, and its existing F331 ancestry does not require unfinished F333/F353 before its implementation. F333 requires F329/F353. F353 requires F331/F360/F362. F362's approved dependency list includes F331/F363/F393/F405. These are inherited provider edges, not new direct F339 edges. F352 remains after F339/F405, never a reverse F339 prerequisite. This proposal changes no graph status or LOCAL allocation.
+
+## Exact selected callable and consumer graph
+
+PROVIDER-API-INVENTORY.json reproduces the exact39 declarations from current F353 with provider line anchors. It is a pinned contract index, not a second implementation or an assertion that these methods exist. Static current Root source contains none of those39 definitions and no NativeProducerFailure declaration. Therefore no new method is currently callable merely because its plan is approved. Rebind actual implementations and all live callers again at legitimate claim Base.
+
+Use F333's operative Q560 consumer adoption at lines557 onward and F353's Q560 complete public/root and Q1680 consolidation. Their scope is public39, provider-private309 enclosing nodes,19 provider files, and F333's56 current Native owners/159 selected calls, including its expressly ordinary restart_numbering exclusion. These are provider inventories, not an obligation to fabricate a F339 call for every signature. F339's changed reference/trace/drain consumers join the real applicable Native typed paths, without leaving a newly reached producer flattened at an intermediate helper.
+
+| Existing or selected consumer | Governing exact provider interface | F339 disposition |
+|---|---|---|
+| Reference operand analysis and checked recipe | bookmark_reference_instruction_target and bookmark_reference_edits, F353952/956 | Keep actual current Source/topology/qualified occurrence. Pure recipes return no Source authority or producer classification |
+| Initial, wrapper, gap/item and aggregate Source composition | compose_sources_with_retained_note_fields, F353962 | Same pieces and real producer option. None only where retained-note producer eligibility is genuinely absent. No extra ordinary composition sibling is invented |
+| Reference/identity rewrite | consuming rewrite_reference_source, F353968 | Keep actual renames, other edits, original Source and returned maps. Preserve distinct ordinary and work outcomes through import/trace/drain |
+| Actual materialized repeat | repeat_source_with_work_outcome, F3531078 | Consume only the real selected producer result. Requests, equal bytes and trace context do not earn credit |
+| Story activation | enter_template_story, F353974 | Use the actual checked expanded-original owner, clear at its existing boundary. Header/body origin or optional part name alone is insufficient |
+| Template note factory and its immediate fragment receiver | source_notes_with_producer_metadata_and_work_outcome, F3532534 and F333662 | Use this combined result at the actual factory, not the older metadata-only sibling. Carry only that real call's completion to the actual current Native receiver |
+| Other actual note reads, model/read-backed writes, comments, publication, namespace closure, formatting and text-copy roots | F353's selected with_work_outcome siblings, exact declarations in the index | F333's same substantive typed cores carry tags to the actual policy owner. No public facade flattening inside the active F339 path |
+
+A F339 trace still observes every actual qualified reference occurrence before identity deduplication, joins the complete returned NoteCopy batch by actual kind/part/old and new IDs, and records per-import contexts. It does not consume a new provider frame, mint a producer or derive Source from a route key. If an actual newly reached producer lacks one of the selected current typed continuations, report that exact caller before source selection. Do not fall back to the old seven-only assumption or invent another lower API.
+
+## Private error and caller closure
+
+Reuse the F333-selected crate-private NativeProducerFailure in existing Native document.rs: Ordinary(crate::Error) and NormalizedWork(rdocx_oxml::OxmlError). This is neither a public Native error nor a new F339 type. Arbitrary Native/Oxml errors and callback Results enter Ordinary. Only consuming an actual inner normalized-work failure from a selected lower producer creates NormalizedWork. An old catch keeps its original branch and payload. A swallowed error's tag dies at that catch and cannot classify a later callback, metadata error or sticky state.
+
+The selected new drain_template_allocations keeps all its existing proposed document/program/work/pending_drawings/evaluation operands and lifetimes from F339 lines97 onward. Its operative return becomes std::result::Result<(), crate::document::NativeProducerFailure>. It is one substantive private drain, not a forwarding adapter or a second execution. The same typed result propagates through actual shared replay/import/publication helpers into F333's render_grammar_with_producer_outcome. Existing public render methods retain their exact arguments and Result<usize>. F339's producer-free graph/site/context resolution helpers keep their proposed crate Result values and are mapped to Ordinary only at their actual consumption point. No reference predicate is replayed to identify a cause.
+
+For compose, rewrite, repeat and other work siblings: outer Err is the actual ordinary producer error, Ok(Err(old)) is the real selected normalized-work refusal, and Ok(Ok(value)) is the genuine successful old value. Preserve reached membership, registry, range/map, arithmetic, admission, metadata and I/O error order. A callback with identical historical variant/text remains Ordinary. The independent template-copy budget failure remains ordinary even when a Field guard also exists. Do not select the named Field refusal using error text, a global flag or a later resource query.
+
+The actual main template policy owner maps only NormalizedWork to the selected existing F333 reason. F336's part suffix belongs only to its genuine checked related-owner boundary and actual physical part, not every F339 note. Preserve exact existing owner/callback semantics and every earlier provenance refusal. No F339-specific public error is added.
+
+## Combined loader and completion lifetime
+
+The selected signature is source_notes_with_producer_metadata_and_work_outcome(&mut self, source:&ScopedWordSource) -> Result<Result<(CT_Footnotes, Result<()>)>>. The three levels have different meaning:
+
+1. Outer Err follows only the actual old ordinary loader error branch. Execute the existing zero-text reservation at its old position using reserve_template_text_copy_with_work_outcome(0). Its ordinary error stays Ordinary, its genuine inner Field-work refusal stays NormalizedWork, and only successful reservation permits the original Default. No model Read or retained binding is recorded for fallback.
+2. Ok(Err(old_work)) immediately propagates NormalizedWork. No notes were returned. It cannot take malformed-note Default.
+3. Ok(Ok((notes, metadata))) installs the same actual returned notes. Metadata success permits only the real current package/Source/model binding. Metadata Allocation/Size is staged in F333's actual completion/Native owner with persistent incomplete status. It neither becomes Default nor Unknown nor normalized work.
+
+The older source_notes_with_producer_metadata remains a selected compatibility method, but flattens the work channel into its outer error and is not the current template factory choice. F339185's two-level factory description is historical where it conflicts with the three-level rule above. Other note readers use their applicable typed sibling without pretending to deliver the factory's producer completion.
+
+Keep the real ScopedDocumentRead optional output borrow and ScopedNoteReadCompletion selected by F333. The immediate fragment caller receives this call's completion with the actual Source/package/model custody. The installed notes Arc, current Weak triple, physical locators and invalidation are provider-owned facts. End Field/source/package borrows before pending delivery, then reborrow only current actual entries. No second parse, clone of a model for credit, latest-read lookup, delayed attachable token or reconstructed Source is selected. Missing or contradictory custody is not repaired from note IDs, equal XML or F339's reference graph.
+
+## Context, old finalization and compatibility
+
+All revision3 lexical policies remain exact: finite simple minimum-depth/earliest complete physical route, actual For identities, separate retained-original winner and allocated-copy contexts, no blanket differing-context refusal, opaque comments, root header programs, retained originals/intermediates and their formatter counts. The common allocation/copied-story drain remains operation-local and reaches quiescence before complete binding and callbacks. Source authority stays in the original actual operation/lineage. Bound Scope borrows remain tied to input data. Only checked context/provenance keys survive an import, never a borrowed provider frame. Drop trace/queue/context state on completion or failure.
+
+Preserve F341's current disappeared-header/footer skip, unnamed tagged-part removal and redundant relationship retirement. A disappeared note/body/cell/text-box owner retains its existing error. Removing a header does not garbage-collect normal notes or authorize dropping their already allocated callbacks. F341 reviewed integration and local evidence do not constitute the required F339 composed run.
+
+Current Root template.rs3282 calls prepare_template_publication(before). Current document.rs33746 first executes prepare_and_reopen_staged, then validate_template_comment_publication(before), then returns the prepared candidate. F333's current Q560 order is binding: retain all old reached work through charts and this complete finalizer, select pending Native metadata only after old success, then drop evaluation and commit once. On the genuine no-change path retain the old absence of finalization and check pending just before the original count. Do not bypass comment proof, reorder it behind new metadata or add an unnecessary finalizer. F405's later parent-taking signature changes remain separately owned and require exact integrated caller rebind, not an invented F339 root or a completed F405 assumption.
+
+The original Q432 reached-old-lower/new-call boundary remains: new metadata after a required successful old lower owner can precede later unvisited Native work. The new factory distinctions do not promise priority over all future work. Native completion metadata follows the separate old-finalizer law above. These are different real creation/consumer boundaries, not one generic early error rule.
+
+## Acceptance, HLD and remaining gates
+
+PRESERVATION.json binds every original A1-A22 row byte-for-byte and the answered Q1-Q4. A13/A19/A20 and the existing source/work tests now consume the current typed continuation. Preserve original32 and reconstructed17 attribution, all graph/cycle/comment-anchor/late-header fixtures, successful-output disclosures, meaningful mutants and exact restoration. Add affected discrimination using actual producers: ordinary loader fallback, real middle work refusal, successful notes plus metadata failure, callback collision, swallowed tag then later error, zero-change pending, old prepare/F407 error versus later pending, and main versus checked related-owner policy. These reuse F333's Q560-C01 throughC12 obligations and existing F339 carriers, not forged variants or another public fixture API.
+
+F4c remains an unperformed post-provider related-range qualification owned by F336/F333. Its historical pooled-credit mask cannot qualify a F339 import, new same-part Source or representative composition. Required actual unbound note/endnote/import or generated-inside-root positives needing nonzero credit retain their provider conditional coverage stop. Name the real missing producer/custody operand if encountered. Never turn an obligatory positive into Unknown or invent an allowance.
+
+Keep F339's exact HLD10/HLD14 impact only. HLD10 retains the adopted opaque-comment, lexical-copy/original/tie/count and intentional-output wording and adds the precise caller/error distinction without exposing private Native tags. HLD14 aligns the direct dependency list to F329/F331/F333/F341 and removes its obsolete promise of comment interpolation under answered Q1. Provider public39/HLD03/04/10/14/API/SemVer work remains F353-owned. F333 keeps its own HLD04/10/14 work. No HLD04 policy change or new F339 public/binding surface is selected.
+
+Approved provider contracts remove the former approval-state blocker only. The existing F339 prototype/representative composition, physical source/comment anchor join, graph cycles/ties, common late drain, work/borrow/error qualification and full independent changed-contract assessment remain due. Claim still requires actual completed providers and applicable ancestry. F333/F353/F362 are not completed. F341 reviewed is not completed. F329/F331 ancestry does not fill those gaps. Full F339 LOCAL, installed/Python/Word/schema, unchanged49 hashes, scoped/independent implementation review, final union and delivery gates remain unchanged. No approval, source lease, Native run or completion follows from this author packet.
+
+
+### Adopted exact provider interface index
+
+The following index is the captured prospective contract, not implemented availability. Rebind against actual integrated providers at legitimate claim Base.
+
+```json
+{
+  "provider": {
+    "path": ".claude/plans/F-X353-design.md",
+    "bytes": 633228,
+    "sha256": "dd8aefa785cd3d9c49e3d9360769262c88fd9cb4776c9fe07bd2bb04a4e46479"
+  },
+  "additive_count": 39,
+  "changed_existing_signature_separate": "capture_element<R: std::io::BufRead>(reader:&mut Reader<R>,start:&BytesStart) -> Result<Vec<u8>>",
+  "methods": {
+    "bookmark_reference_instruction_target": {
+      "provider_line": 952,
+      "selected_declaration": "pub fn bookmark_reference_instruction_target(\n    instruction: &str,\n) -> Option<(std::ops::Range<usize>, String)>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "bookmark_reference_edits": {
+      "provider_line": 956,
+      "selected_declaration": "pub fn bookmark_reference_edits(\n    xml: &[u8],\n    renames: &std::collections::BTreeMap<String, String>,\n) -> Result<(Vec<String>, Vec<(std::ops::Range<usize>, Vec<u8>)>)>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "compose_sources_with_retained_note_fields": {
+      "provider_line": 962,
+      "selected_declaration": "pub fn compose_sources_with_retained_note_fields(\n        &mut self,\n        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],\n        producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,\n    ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "rewrite_reference_source": {
+      "provider_line": 968,
+      "selected_declaration": "pub fn rewrite_reference_source(\n        &mut self, source: ScopedWordSource,\n        renames: &std::collections::BTreeMap<String, String>,\n        other_edits: &[(std::ops::Range<usize>, Vec<u8>)],\n    ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "enter_template_story": {
+      "provider_line": 974,
+      "selected_declaration": "pub fn enter_template_story(&mut self, original_part: Option<&str>);",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_notes_with_producer_metadata": {
+      "provider_line": 1053,
+      "selected_declaration": "pub fn source_notes_with_producer_metadata(\n        &mut self, source: &ScopedWordSource,\n    ) -> Result<(crate::footnotes::CT_Footnotes, Result<()>)>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "repeat_source_with_work_outcome": {
+      "provider_line": 1078,
+      "selected_declaration": "pub fn repeat_source_with_work_outcome(\n        &mut self,\n        source: &ScopedWordSource,\n    ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "reserve_template_text_copy_with_work_outcome": {
+      "provider_line": 2327,
+      "selected_declaration": "pub fn reserve_template_text_copy_with_work_outcome(&mut self, bytes: usize) -> Result<Result<()>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_paragraph_with_work_outcome": {
+      "provider_line": 2329,
+      "selected_declaration": "pub fn source_model_paragraph_with_work_outcome(\n            &mut self,\n            paragraph: &'a CT_P,\n        ) -> Result<Result<(CT_P, ScopedWordSource)>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "prepare_template_field_with_work_outcome": {
+      "provider_line": 2334,
+      "selected_declaration": "pub fn prepare_template_field_with_work_outcome(\n            &mut self,\n            current: &crate::text::Field,\n            frozen: &'a crate::text::Field,\n            normalize: bool,\n        ) -> Result<Result<crate::text::Field>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "install_template_prepared_fields_with_work_outcome": {
+      "provider_line": 2341,
+      "selected_declaration": "pub fn install_template_prepared_fields_with_work_outcome(\n            &mut self,\n            paragraph: &mut CT_P,\n            path: &crate::text::AcceptedRunPath,\n            fields: Vec<(usize, crate::text::Field)>,\n            frozen: Option<&'a CT_P>,\n        ) -> Result<Result<bool>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "prepare_template_field_from_read_with_work_outcome": {
+      "provider_line": 2349,
+      "selected_declaration": "pub fn prepare_template_field_from_read_with_work_outcome(\n            &mut self,\n            current: &crate::text::Field,\n            source: &ScopedWordSource,\n            normalize: bool,\n        ) -> Result<Result<crate::text::Field>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_body_item_with_work_outcome": {
+      "provider_line": 2356,
+      "selected_declaration": "pub fn source_model_body_item_with_work_outcome(\n            &mut self,\n            frame: &CT_Document,\n            item: &BodyContent,\n            ancestors: &[&[(String, String)]],\n            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],\n            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],\n            raw_origins: &[(&[u8], &'a [u8])],\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_document_with_work_outcome": {
+      "provider_line": 2366,
+      "selected_declaration": "pub fn source_model_document_with_work_outcome(\n            &mut self,\n            document: &CT_Document,\n            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],\n            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],\n            raw_origins: &[(&[u8], &'a [u8])],\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_document_from_read_with_work_outcome": {
+      "provider_line": 2374,
+      "selected_declaration": "pub fn source_model_document_from_read_with_work_outcome(\n            &mut self,\n            document: &CT_Document,\n            source: &ScopedWordSource,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_body_item_from_read_with_work_outcome": {
+      "provider_line": 2380,
+      "selected_declaration": "pub fn source_model_body_item_from_read_with_work_outcome(\n            &mut self,\n            frame: &CT_Document,\n            item: &BodyContent,\n            source: &ScopedWordSource,\n            body_index: usize,\n            ancestors: &[&[(String, String)]],\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_notes_with_work_outcome": {
+      "provider_line": 2389,
+      "selected_declaration": "pub fn source_model_notes_with_work_outcome(\n            &mut self,\n            notes: &crate::footnotes::CT_Footnotes,\n            endnotes: bool,\n            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],\n            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],\n            raw_origins: &[(&[u8], &'a [u8])],\n            prepare_drawing_namespaces: bool,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_comments_with_work_outcome": {
+      "provider_line": 2399,
+      "selected_declaration": "pub fn source_model_comments_with_work_outcome(\n            &mut self,\n            comments: &crate::comments::CT_Comments,\n            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],\n            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],\n            raw_origins: &[(&[u8], &'a [u8])],\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_comments_with_work_outcome": {
+      "provider_line": 2407,
+      "selected_declaration": "pub fn source_comments_with_work_outcome(\n            &mut self,\n            source: &ScopedWordSource,\n        ) -> Result<Result<crate::comments::CT_Comments>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_comments_from_read_with_work_outcome": {
+      "provider_line": 2412,
+      "selected_declaration": "pub fn source_model_comments_from_read_with_work_outcome(\n            &mut self,\n            comments: &crate::comments::CT_Comments,\n            source: &ScopedWordSource,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_glossary_with_work_outcome": {
+      "provider_line": 2418,
+      "selected_declaration": "pub fn source_model_glossary_with_work_outcome(\n            &mut self,\n            glossary: &crate::glossary::CT_GlossaryDocument,\n            text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],\n            field_origins: &[(&crate::text::Field, &'a crate::text::Field)],\n            raw_origins: &[(&[u8], &'a [u8])],\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "declare_source_w14_on_root_with_work_outcome": {
+      "provider_line": 2426,
+      "selected_declaration": "pub fn declare_source_w14_on_root_with_work_outcome(\n            &mut self,\n            source: ScopedWordSource,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "close_source_namespaces_with_work_outcome": {
+      "provider_line": 2431,
+      "selected_declaration": "pub fn close_source_namespaces_with_work_outcome(\n            &mut self,\n            source: ScopedWordSource,\n            scope: &std::collections::BTreeMap<String, String>,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_document_with_work_outcome": {
+      "provider_line": 2437,
+      "selected_declaration": "pub fn source_document_with_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<CT_Document>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_paragraph_with_work_outcome": {
+      "provider_line": 2439,
+      "selected_declaration": "pub fn source_paragraph_with_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<CT_P>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_notes_with_work_outcome": {
+      "provider_line": 2441,
+      "selected_declaration": "pub fn source_notes_with_work_outcome(\n            &mut self,\n            source: &ScopedWordSource,\n        ) -> Result<Result<crate::footnotes::CT_Footnotes>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_notes_from_read_with_work_outcome": {
+      "provider_line": 2446,
+      "selected_declaration": "pub fn source_model_notes_from_read_with_work_outcome(\n            &mut self,\n            notes: &crate::footnotes::CT_Footnotes,\n            endnotes: bool,\n            source: &ScopedWordSource,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_model_note_from_read_with_work_outcome": {
+      "provider_line": 2453,
+      "selected_declaration": "pub fn source_model_note_from_read_with_work_outcome(\n            &mut self,\n            note: &crate::footnotes::CT_Footnote,\n            endnotes: bool,\n            source: &ScopedWordSource,\n            note_index: usize,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "template_replaceable_texts_with_work_outcome": {
+      "provider_line": 2461,
+      "selected_declaration": "pub fn template_replaceable_texts_with_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<Vec<String>>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "replace_original_template_literals_with_work_outcome": {
+      "provider_line": 2463,
+      "selected_declaration": "pub fn replace_original_template_literals_with_work_outcome(\n            &mut self,\n            source: &ScopedWordSource,\n            excluded: &[std::ops::Range<usize>],\n            replacements: &[(&str, &str, &[&'a serde_json::Value])],\n        ) -> Result<Result<(ScopedWordSource, usize, Vec<String>)>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "template_row_replaceable_texts_with_work_outcome": {
+      "provider_line": 2470,
+      "selected_declaration": "pub fn template_row_replaceable_texts_with_work_outcome(\n            &mut self,\n            source: &ScopedWordSource,\n        ) -> Result<Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "format_paragraph_with_work_outcome": {
+      "provider_line": 2475,
+      "selected_declaration": "pub fn format_paragraph_with_work_outcome(\n            &mut self,\n            source: ScopedWordSource,\n            children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,\n            occurrences: &[(\n                usize,\n                std::ops::Range<usize>,\n                &str,\n                Option<&crate::properties::CT_RPr>,\n                Option<&std::cell::Cell<bool>>,\n                &[&'a serde_json::Value],\n            )],\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_imported_field_xml_with_work_outcome": {
+      "provider_line": 2489,
+      "selected_declaration": "pub fn source_imported_field_xml_with_work_outcome(\n            &mut self,\n            source: &ScopedWordSource,\n            owner: std::ops::Range<usize>,\n            value: &str,\n            escape: bool,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "rewrite_imported_source_with_work_outcome": {
+      "provider_line": 2497,
+      "selected_declaration": "pub fn rewrite_imported_source_with_work_outcome(\n            &mut self,\n            source: ScopedWordSource,\n            edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,\n        ) -> Result<Result<ScopedWordSource>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "paragraph_with_work_outcome": {
+      "provider_line": 2503,
+      "selected_declaration": "pub fn paragraph_with_work_outcome(\n            &mut self,\n            range: std::ops::Range<usize>,\n            scope: &std::collections::BTreeMap<String, String>,\n        ) -> Result<Result<CT_P>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "document_block_with_work_outcome": {
+      "provider_line": 2509,
+      "selected_declaration": "pub fn document_block_with_work_outcome(\n            &mut self,\n            range: std::ops::Range<usize>,\n            scope: &std::collections::BTreeMap<String, String>,\n        ) -> Result<Result<CT_Document>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "replace_block_with_work_outcome": {
+      "provider_line": 2515,
+      "selected_declaration": "pub fn replace_block_with_work_outcome(\n            &mut self,\n            range: std::ops::Range<usize>,\n            scope: &std::collections::BTreeMap<String, String>,\n            paragraph: Option<usize>,\n            placeholder: &str,\n            replacement: &str,\n        ) -> Result<Result<(Vec<u8>, usize)>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "replace_block_with_literal_input_with_work_outcome": {
+      "provider_line": 2524,
+      "selected_declaration": "pub fn replace_block_with_literal_input_with_work_outcome(\n            &mut self,\n            range: std::ops::Range<usize>,\n            scope: &std::collections::BTreeMap<String, String>,\n            paragraph: Option<usize>,\n            placeholder: &str,\n            replacement: &str,\n            delivered: &std::cell::Cell<bool>,\n        ) -> Result<Result<(Vec<u8>, usize)>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    },
+    "source_notes_with_producer_metadata_and_work_outcome": {
+      "provider_line": 2534,
+      "selected_declaration": "pub fn source_notes_with_producer_metadata_and_work_outcome(\n        &mut self, source: &ScopedWordSource,\n    ) -> Result<Result<(crate::footnotes::CT_Footnotes, Result<()>)>>;",
+      "status": "approved prospective provider contract, not current callable",
+      "current_lower_definition_present": false
+    }
+  },
+  "Native_transport": {
+    "provider": ".claude/plans/F-X333-design.md:578",
+    "type": "crate-private NativeProducerFailure with Ordinary(crate::Error) and NormalizedWork(rdocx_oxml::OxmlError)",
+    "current_definition_present": false
+  },
+  "F339_public_additions": 0
+}
+```
