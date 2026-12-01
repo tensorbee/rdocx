@@ -10498,3 +10498,16 @@ Q1763 causal regression disposition: the exact five-parent OLD candidate freshly
 
 
 Q1763 restored GREEN disposition: exact known-only restoration returned the full Source16 fixed source map. Fresh restored build, sole catalogue and whole unchanged paragraph body all passed. Root actually waited92044 outer0 and all children, read actual logs and qualified source/artifact guards. Both Source and Publication roles and physical-span/single/mixed shapes complete in GREEN. Edited-span operands remain source-census coverage only. This closes the selected local regression proof and permits the adopted F-X405 save continuation to proceed, with full implementation, work, HLD, LOCAL, microscope/scoped and provider gates still pending.
+
+
+## Q-S961-INT-1768, F-X387 describe the actual failed CHECK predecessor consistently
+
+Root Source45 CHECK material assessment finds TARGET-REUSE.json:6 describes the actual Source44 outer exit as0, while bound actual receipts, HANDOVER and operative guards correctly require1. Preserve unexecuted preparation1 and correct that descriptive field in preparation2, retaining exact source/helper/commands and a fresh owned execution path. This material nitpick changes no product code or test outcome. A fresh Root material assessment precedes execution.
+
+
+## Q-S961-INT-1769, F-X387 retain unique mutable work ownership through accounting
+
+Actual Source45 scoped CHECK reaches new lower accounting code and fails with E0382 at properties.rs2041 after work was moved into the view at2030, and two E0524 diagnostics from adjacent iterator closures at2645/2654 simultaneously borrowing the same route/invalid fields. The earlier Q1766 tuple error is repaired. Move actual work into its owner only after the reached accounting or mutate its actual owned field, and combine sequential iterator work without overlapping mutable closures, preserving every visited step and old short circuit. Do not clone/reset work to satisfy borrowing. Actual Root5211 outerwait1 and all guards qualify, but Native compilation and all runtime remain unvisited. Preserve source until independent applied review ends, then repair with the continuing Q1767 family.
+
+
+Q1767 Source45 affected disposition: independent review confirms the original sentinel/growth invoice and alias-map repairs, but retains two actual selection/index observations and a nondiscriminating capacity assertion. Complete current_attributes root-selection comparisons and chosen-source index lookup accounting, including missing prefixes. Replace the lower successful >= capacity check with an independently derived relation that rejects the known duplicate invoice, retaining failure-prefix coverage. The next normal repair includes separate Q1769 Rust ownership diagnostics. No semantic runtime has occurred, and current source stays unqualified until review and compilation pass.
