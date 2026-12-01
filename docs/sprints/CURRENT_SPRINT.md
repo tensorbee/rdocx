@@ -10244,3 +10244,33 @@ Independent Q1719 candidate review finds one documentary provenance nit. The han
 ## Q-S961-INT-1722, F-X405 match the preparation manifest to its flat validator
 
 The resumed baseline stops before all tool, target and compiler work. Its new preparation manifest has a scope/files envelope, but the unchanged generic packet validator treats each top-level key as a member filename. Preserve the fully waited zero-child failed attempt. Create a separate successor with the exact flat twelve-member manifest expected by that validator, retaining identical helper, source, test rows, build configuration and ended-target ownership. Verify the exact validator lookup against all successor members before a fresh explicit native grant. No source fix, semantic RED, retry within the old attempt or provider credit follows.
+
+
+## Q-S961-INT-1723, F-X387 retain the authored Word-first MX support order
+
+The first actual LOCAL13 capture reaches all thirteen catalogues and eleven bodies, then its evidence wrapper stops because its MX cell census assumes default-first order. The existing test is Word-first. Preserve the actual partial capture and its real body failures. Correct only the documentary census in a separate reviewed supplement, read the already executed MX result against actual authored order, and run only the two unvisited bodies under a fresh bounded grant with prior exact catalogue/source/artifact applicability. Do not rerun completed functions or change the input, expected counts or production code to satisfy the wrapper.
+
+
+## Q-S961-INT-1724, F-X387 retain distinct unqualified fragment domains
+
+Actual LOCAL13 BODY02 fails the reordered-control assert_ne at comparison.rs44924 because its guards compare equal. Preserve actual control order, opaque metadata and event/domain distinctions before source qualification. Trace the guard and source snapshot paths against the approved invariant before a bounded repair. No literal, equality expectation or Source permission is relaxed.
+
+
+## Q-S961-INT-1725, F-X387 correct the old-error discriminator without changing the inherited helper
+
+Actual LOCAL13 BODY05 stops at comparison.rs45583 because the PAGE-to-DATE span helper call returns Ok76..300. Independent baseline review proves modeled_paragraph_run_spans is byte-identical at claim Base50ff and Source36, including its physical run-count fallback. This is an unsupported test-error premise, not a newly lost production refusal. Preserve the inherited helper and retain the original literal as an applicable geometry-output control. Select a genuinely source-backed old error plus its later competitor through separate contract review, with actual native qualification before claiming error-priority coverage. No overall Source permission follows from a span result.
+
+
+## Q-S961-INT-1726, F-X387 account for both inherited control-census consumers
+
+Actual LOCAL13 BODY06 reaches comparison.rs45943 with control_censuses2 against expected1. Independent baseline review proves both the initial SourceSnapshots body and the separate properties-only projection consumer predate F387 and perform real control discovery. The new counter observes inherited work. Correct the test accounting through a separately reviewed source-derived unit for both consumers and any required recursion. Preserve all old reads, property capture and Result order. Do not remove a substantive pass, move the counter or learn a generic multiplier from the failure. Later nonzero/nested/work assertions remain unvisited.
+
+
+## Q-S961-INT-1727, F-X387 qualify MX Word source-policy correspondence
+
+Actual LOCAL13 BODY11 begins the authored MX Word cell with expected4 and refuses public comparison at comparison.rs80733 with the existing Field source-policy correlation error. Constructor admission precedes that failure. Pending output, resolution and reopen tails are unvisited. Reconcile the actual source, logical-owner and canonical-policy joins while retaining strict physical, role and original opaque authority. No product cause is assumed from the error text.
+
+
+## Q-S961-INT-1728, F-X387 qualify MX plus outer-control Word correspondence
+
+Actual TAIL2 BODY13 begins MX-plus-Z Word with expected5 and refuses public comparison at comparison.rs81133 with the Field source-policy correlation error. Its separate outer-control and ignored-policy partners and lifecycle tails remain unvisited. Diagnose this literal independently from MX before claiming a shared cause, and preserve every authored mode, flag, count and Source/refusal invariant.
