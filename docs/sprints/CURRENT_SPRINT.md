@@ -10382,3 +10382,20 @@ Independent retained-input contract pass1 D1 proves that pairing immediately aft
 ## Q-S961-INT-1748, F-X387 measure all actual receipt validation work
 
 Independent retained-input contract pass1 D2 identifies newly executed complete_selected scans outside the selected31-unit schema: unselected constructor controls, layout tests, observed-control search comparisons and the temporary cloned layout before possible refusal. Adopt explicit real validation and temporary-storage units at incurrence, preserving existing31 units and old94 meanings. Cover unrelated-control growth with the same selected receipt and refusal after the real layout clone. No counting replay, success-derived bill, new quota or performance defect is inferred. Different affected assessment and canonical adoption precede code.
+
+
+## Q-S961-INT-1749, F-X387 close independent metadata lineage across Field publication
+
+Implementation source inspection finds that old field_xml_observed at Source41 comparison.rs:36577 returns FieldPublishedSource with XML and only an optional permission-bearing projection, while tracked_field_result and child_source at :36764 and :18131 cannot retain an independent source-node lineage when that projection is absent. The approved metadata contract requires that actual copy/writer lineage, but its concrete producer handback is not yet selected at this seam. Adopt bounded additional contract closure for a metadata-only handback from the same already executing writer and child copy. Preserve every old Result and read/getter/writer count, independent availability and all physical permission rules. Do not borrow typed routes or equal XML, use the unapproved input enrollment, or perform another parse to fill the gap. Pin exact private/public interfaces, caller and work/test obligations, then obtain genuine affected review and canonical adoption before coding that supplement. Other approved metadata implementation continues.
+
+
+## Q-S961-INT-1750, F-X405 finish the reader context caller migration
+
+Independent Source9 incremental pass1 D1 and actual ordinary CHECK identify one incomplete signature/ownership migration: nine production type/ownership errors and five additional test callers. Correct all actual capture/ordinary argument positions, optional-cursor access, missing parent binding, raw-cursor/context adapters and moved-cursor use. Preserve old Result order, genuine independent versus inherited ownership and every existing literal/assertion. Compiler101 is not semantic RED. Freeze and obtain different affected assessment before fresh execution.
+
+
+## Q-S961-INT-1751, F-X405 retain the parent at cell row and table SDT closure
+
+Independent Source9 incremental pass1 D2 finds three actual SDT namespace producers in table.rs:3814, :4252 and :4820 passing None despite the held WordParseContext capture. Forward that actual parent before output allocation, preserving old discovery/arithmetic/reservation ordering and cursor/map independence. Add discriminating valid-SDT companions for all three reached owners with genuine paid, exhausted and sticky parent states. Preserve the same input and old errors, and qualify runtime separately without claiming the Source9 compiler failure as a semantic regression result.
+
+Q1748 affected contract pass2 retains one work-definition defect. The new temporary capacity unit includes local indexes and completed caches implemented as BTreeMap, whose backing capacity is not observable. Select explicit logical entry/payload units for those maps and keep actual Vec/HashMap capacity separate. Preserve unknown tree allocator overhead rather than estimating it, preserve all original31 meanings and real scan units, and obtain another affected assessment. Q1747 safe-point timing is prospectively closed, without input source approval or runtime credit.
