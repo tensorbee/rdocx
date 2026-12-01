@@ -9836,3 +9836,374 @@ The historical proposal status inside this immutable JSON records its authored e
   "runtime_qualification": "all premises and every repeated read must actually pass before any RED/GREEN claim"
 }
 ```
+
+
+## Q1788 adopted distinct C9b kept-primary fixture, 2026-12-01
+
+Root adopts the complete bounded proposal and static profile below after a genuinely independent changed-contract review reports zero defects, zero smells and zero nitpicks. Preserve the entire prior approved contract. The original fixed344 input, all old profiles and actual primary-refusal history remain immutable. This amendment requires original-case primary refusal, outer rejection and healthy input controls, and separately owes the kept-primary/fresh-reference proof through distinct C9b. No runtime, OLD sensitivity, product or provider completion follows. Current source rebind and implementing owner acknowledgment are mandatory before its tests. No parser, writer, cache eligibility, operation schedule, API, Source, account or budget is changed.
+
+# Q1788 distinct C9b complete static fixture and profile proposal
+
+Normal design-author amendment for different independent assessment and separate Root adoption. This packet changes no canonical plan, source, progress, story state or runtime input. It is not an independent review or a second tracked plan. Current Root canonical712936B/bc3cb528 and actual Source24 Native2affb105 govern the documentary rebind. The Source24 batch's actual16PASS/2FAIL is immutable evidence, not a new run. This proposed C9b is unadopted and unexecuted.
+
+## Exact distinct literal and held input
+
+C9b-FIXTURE-PROFILE.json fixes a409-byte UTF-8 literal, no trailing newline, SHA-256 ca7f1d81ce0fa3732d22a0292b26844c7af1a18f6bc55185087def6cca6b58f0. It is the independently authored original344 structure with only an explicit xmlns:w14 declaration on w:document, after xmlns:w. It has no XML declaration. The actual Body retains its q then x local declarations, the same q table/row/cell/SDT/paid paragraph and x:opaque raw root slot. No emitted writer output is read back as a new input. No extra part, Field, note, comment, glossary, header or footer is introduced.
+
+Use the existing real minimal OpcPackage::with_main_part, set this literal as word/document.xml, write_to_buffer and Document::from_bytes sequence. Assert exact held OPC bytes and read-from-bytes opening, sole actual package part, original body content/type shape, one table/row/cell/SDT, actual paid paragraph/run/text, no Field/tab/bookmark disqualifier and absent related stories. Main_part_blocks and scans.frame remain absent, as in the original fixture. Do not remove the actual opening's independently created scans.serialized writer record or the retained model memo.
+
+The actual CT_Document extra_namespaces contains the single stored xmlns:w14 pair, key9 plus URI52 =61. The inherited w declaration is not stored as an extra pair. Body.root_attributes remains the exact original local q/x120-byte record. Root w14 is inherited input context, not an extra local Body declaration. The actual parsed SDT's q/x extra namespace bag remains90 bytes, its raw x:opaque slot11, and each of its two DISTINCT retained prefix vectors grows from147 to204 by one encoded57-byte w14 binding. Each vector is encoded w63, bare w1, encoded w1457, encoded q63, bare q1 and encoded x19. No additional bare w14 alias exists because its URI is not Word's namespace.
+
+The model census is61+120+90+204+204+11 =690. Add the actual selected original OPC Arc409 ONCE for B1099. The multiplier remains W_NS.len()+64 =124, giving L136276. F:1062 field_body_work(Staging) selects no related story and the genuine held main Arc. L:6508 for_document acquires the actual model plus that selected Arc. Distinct member slots count separately. Cached writer bytes, Parsed, canonical serialization proof, a future frame buffer and the temporary repeated reader result are not extra held input. No capacity getter, setter, new observation API, account renewal or allowance is selected.
+
+Every actual fixture/storage assertion must qualify this classification. The source-derived prefix vector lengths and exact Root record law remain in their actual owning lower modules. Native tests may not assume private dependency cfg(test) observations are available or expose a new public observer merely to inspect this census. Failure of any required storage or admission premise returns to Root as setup failure without changing the literal or count.
+
+## Actual opening record and one-frame primary
+
+N:33068 already calls the substantive MainPartBlocks::serialize_in during the genuine successful opening. N:33081 retains its actual normalized writer proof and nonempty-head block record, N:33123 installs the real opened model memo and N:33192 stores the actual writer record in scans.serialized. This is the canonical writer record for those actual model bytes, not a source_blocks proof for the original raw frame. The raw literal does not need to equal canonical writer output. Require actual serialization_proof Some, scans.serialized Some, unchanged complete opened model and real record/current-item equality before parent acquisition. Inspect these existing private fields without emitting a funded frame, invoking the primary or constructing a replacement record.
+
+The real opening writer emits its fixed declaration/root/body frame. Explicit model w14 is stored among extra namespaces and replayed by the current root writer. It makes conditional root w14 handling inert. Thus the actual current frame is exactly the frame used by its own opening writer record. The unchanged plain table is reusable by value and contains no Field words. Its staged item is the actual opening model clone, not an invented input. Require these concrete existing record premises and actual expected complete writer proof, not a fabricated true flag.
+
+opened_main_still_serializes at N:31154 checks actual retained package, namespace correspondence and already initialized opened model. Its main_document access reads that memo, not a new parser. serialized_main_part_matches at N:34321 calls the existing record.writer_bytes_match at N:12994. The method still emits a complete actual Body frame FIRST, then checks model w14, head/tail, actual child count/reuse/staged values and every expected writer byte. This fixture meets the existing explicit-w14 condition, so a genuine true primary returns after this one98-byte frame. Neither the second writer_bytes_match fallback nor MainPartBlocks assembly is visited. No eligibility check, producer order or cache algorithm is changed to achieve this.
+
+The primary's actual Body frame uses L:16654 and the existing root merge T:1618. With no q/x in the document root destination, its retained Body q declaration costs71 and x costs27. Both are real positive reservations at T:1937 before their attribute pushes. The frame's aggregate is98. No generated root declaration, old Body metadata or frame plan becomes fresh input. No debit from the original candidate is removed or refunded.
+
+## Exact repeated reader and fixed near-limit prefix
+
+One actual CT_Document::from_xml_with_body_work on this unchanged409-byte input follows the same original q table/row/cell/SDT path. The root w14 binding is inherited context and is not an owner-local replay binding. The only body-local q/x bindings required to close the actual q:sdt and x:opaque are q71 plus x27. The same existing raw_with_root_bindings_and_map_in at T:32536 derives their combined98 and reserves it ONCE at T:32595 before allocating output. This is distinct from the writer's separate per-attribute reservations. No extra positive w14 invoice is selected by this input. Preserve the actual parser, alias handling, full typed result and old admission/error order.
+
+Fix N1389 full contextual reads before execution. Each is of the unchanged actual held409-byte main source, on ONE genuine parent acquired from the original fixture. Every read must succeed with the complete same typed model, q/x context, paid paragraph and admitted raw slot. Drop the temporary result before the next read. Require the parent clear initially and after the full fixed prefix. Do not retain extra temporary forests, add input roles, calibrate from observed status or stop early and count that as success.
+
+1389*98 =136122. L136276 minus that real fixed prefix leaves154. The actual primary frame costs98 and must succeed, leaving56. The actual subsequent fresh parser requires the aggregate98 invoice and refuses with56 left. Its failed reservation adds no positive debit and sets sticky refusal. The resulting successful spent prefix is136220. These amounts and N were selected from the fixed source/model path before runtime. A different first refusal, false primary, different actual stored shape or clear final parent is setup/profile failure, never permission to adjust N or claim semantic RED.
+
+## Complete manual qualification and actual selector control
+
+Use one fresh genuine C9b document/account for manual frontier qualification, separate from the actual-selector document/account. Assert the real opening memo is already initialized and save its actual pointer plus model/package/source bytes and the relevant shared memo initialization states using .get(), never get_or_init. Record the real scans.serialized identity and required fields without running writer_bytes_match as a charged probe.
+
+On that manual parent, execute the fixed1389 reads, then invoke opened_main_still_serializes(Some(parent)) exactly once. It must return true and leave the parent clear. Invoke the EXISTING assert_kept_main_document_without_initializing at N:10655 with that same kept source/model and parent, primary_clear=true. It must perform its real fresh parse exactly once, avoid semantic panic under the selected policy, and leave actual parent.finish refusing with the existing Body work error. The genuine opened memo pointer and prior initialization states must remain unchanged. The helper has no Result value to replace an error with and is not this independent owner's finalizer.
+
+Use a SECOND fresh same-literal document and freshly acquired original-input parent for the actual opaque_relationship_ids_from_serialized_story control. Do not reset or reuse the refused manual parent. Save the actual opened memo pointer, package/model and shared memo states first. Execute the exact fixed1389 reads. Call the actual selector once with empty modeled candidates and Some(parent), under catch_unwind only to observe the intended no-panic policy. Require successful empty relationship inventory, exact original package/model/bytes and unchanged original memo pointer/states. Require actual parent.finish to refuse. A skipped real reference leaves the owner clear and fails that final discriminator. A primary that falls back or refuses cannot be credited from its later status alone and must fail manual primary qualification first.
+
+The actual selector at N:30830 obtains its real kept opening, computes model_kept by that one primary, and then invokes the SAME existing fresh-reference helper under its old staging-work pause. Successful primary remains the old true matches result. Its ordinary relationship continuation returns the actual old inventory while the same numeric owner is sticky. No Source is minted and no provider returns a substitute model. The root's actual finish or existing later outer publication must refuse, rather than turn the already returned utility value into final success. Do not remove or exempt the fresh read under the diagnostic pause.
+
+Healthy partners use two further genuine fresh C9b inputs without the near-limit prefix. Invoke the actual selector once with Some(parent) and once with ordinary None. Retain and assert both actual empty inventories and their equality, unchanged package/model/source and memo custody. Finish the actual Some owner clear. Ordinary None keeps its actual existing ownership behavior, without supplying a synthetic parent. Independently normal save/reopen must accept the real healthy source. A Boolean Ok check alone is insufficient. No callback is added or classifier inferred from an error payload.
+
+For future OLD/GREEN, freeze one completed contextual transport, fixture and fixed N. Only restore the old unconditional semantic comparison policy in OLD at the same existing fresh-reference helper. Require genuine setup/true clear primary first. Its actual refused fresh parse is then expected to trigger the old assertion. GREEN must retain the actual fresh execution and old utility result, avoid that incomparable assertion and reject real final success through the same sticky owner. These are prospective obligations, not observed OLD/GREEN, and a compiler/setup failure or earlier primary refusal is not semantic RED. Clear real model disagreements must retain their original panic under both policies.
+
+## Original C9 disposition, input acceptance and custody
+
+The original344/B859/L106516/N1084 candidate remains immutable. Its actual Source24 first frontier is retained as a primary-refusal setup result under Q1788. Keep the old failing expectation and exact original source/test history sealed in Source23. The future original test body's expectation must explicitly acknowledge that real primary frontier instead of falsely claiming fresh-reference-only qualification.
+
+For that original document, require actual valid opened state, kept package/model memo, exact original source bytes, real canonical writer record, unchanged initial memo and absent carried source proof. Acquire a genuine parent, run the fixed1084 full reads and require clear status. Call its actual primary once and require false followed by the real sticky Body refusal. Preserve the source-derived two complete98-byte frames and successful third q71 prefix, with the third x27 refused. The existing primary Result-to-false boundary and all reached work remain unchanged. No new counter setter or inferred fresh-reference execution is introduced.
+
+Then test the real outer refusal on a staging clone using the same refused parent through existing to_bytes_in(Some(parent)). It must return the actual reached Body refusal rather than bytes or a partial publication. Retain the original package/model/live memo identity and original source bytes throughout, and require real parent.finish refusal. This is a refused-owner continuation, not a successful admission, renewed account or refund. Earlier actual old errors retain their exact Result priority. This fixed valid fixture supplies no competing callback or fabricated old error.
+
+Also continue through separate healthy original344 inputs with fresh clear Some and ordinary None. Require actual selector success and the same empty inventories, clear Some finish, exact original model/package/source and memo custody, plus normal save/reopen acceptance. These controls preserve ordinary valid-input behavior. There is no early return, skip or discarded Err replacing the original test with an automatic pass. Its intended fresh-reference-only branch is explicitly unqualified in the original case and is separately owed by distinct C9b. If the old original inequalities/custody observations cannot hold under actual valid setup, preserve the new failure and return to Root, never weaken the result.
+
+No historical C2/C6/C9/C10 input, count, profile or actual failure is overwritten. C10b's actual fixed6847 PASS remains its distinct proved-cache branch. It provides no kept-serialization C9 credit. Original1084/414/1086/1085 profiles and49 hash baselines are immutable. This proposal adds a separately named prospective fixture, not a retrofit of measured capacity.
+
+## Source binding, coverage and remaining debt
+
+Exact file identities and source excerpts are in PINS.json and SOURCE-EXCERPTS.txt. N is frozen Native2affb105 from Source23, still exact in Source24. L is Source24's frozen lower documentfd0096a6. T is its exact lower text246cae7a, archived in Source18. C is the actual Source24 control input6009aa9a archived in Source15. F is the unchanged field acquisition source8c9b0c87 archived in Source14. W and B bind the actual prefix codec and cell/SDT dispatch. These are literal source contracts and static derivations, not current unexecuted output or a new runtime grant.
+
+No parser, writer, operation order, cache eligibility, public signature, F394 domain, private allowance, Source role, broader acceptance rule or API is changed. Existing test carrier document.rs and its ordinary current test module are sufficient after separate Root authorization. No new tracked plan, product module, test binary, public observer, runtime helper or controller is proposed. No current plan/progress/HLD/status edit occurs in this packet.
+
+C11 retained/proved late-refusal and related/live-install profiles, C12 consumed-start reparses, full FieldStories migration, actual75+14 caller edges, detached/deep/setter/layout/Table/HTML/Markdown consumers, work/error/lifetime/storage proofs, HLD03/04/10/12/14, complete21-selector/four-configuration LOCAL, full working microscope, integration/provider ancestry and final Native/Python/Word/schema/hash/resource/API/CI/SemVer/F321/sprint union remain due. Source24 namespace replay's separate actual failure is not closed here. Actual16PASS/2FAIL keeps its source epoch and visited tails only.
+
+Different independent contract review must authenticate the fixed literal, ALL held slots and invoices, genuine opening record/primary path, original failure disposition, same-parent reference/finalizer, both healthy partners and immutable evidence before Root adoption. Source authoring and ordinary execution require separate grants afterward. All proposed outcomes remain unrun. END author proposal.
+
+
+### Adopted exact C9b static literal and complete profile
+
+The historical proposal status in this JSON describes its authoring epoch. Root selects the exact prospective source and derivation without claiming execution.
+
+```json
+{
+  "status": "PROPOSED static fixture and profile, UNADOPTED and UNEXECUTED",
+  "name": "C9b409",
+  "literal_utf8": "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:body xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:fx405:opaque\"><q:tbl><q:tr><q:tc><q:sdt><q:sdtContent><q:p><q:r><q:t>paid</q:t></q:r></q:p></q:sdtContent><x:opaque/></q:sdt></q:tc></q:tr></q:tbl></w:body></w:document>",
+  "literal_bytes": 409,
+  "literal_sha256": "ca7f1d81ce0fa3732d22a0292b26844c7af1a18f6bc55185087def6cca6b58f0",
+  "provenance": "Independently fixed original literal plus explicit root w14 declaration. No generated writer output or runtime measurement supplies input or count.",
+  "root_declarations": [
+    [
+      "w",
+      "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ],
+    [
+      "w14",
+      "http://schemas.microsoft.com/office/word/2010/wordml"
+    ]
+  ],
+  "body_declarations": [
+    [
+      "q",
+      "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ],
+    [
+      "x",
+      "urn:fx405:opaque"
+    ]
+  ],
+  "sdt_in_source_local_declarations": [],
+  "sdt_model_prefix_vectors": {
+    "word_prefixes": [
+      "\u0000w\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "w",
+      "\u0000w14\u0000http://schemas.microsoft.com/office/word/2010/wordml",
+      "\u0000q\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "q",
+      "\u0000x\u0000urn:fx405:opaque"
+    ],
+    "content_word_prefixes": [
+      "\u0000w\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "w",
+      "\u0000w14\u0000http://schemas.microsoft.com/office/word/2010/wordml",
+      "\u0000q\u0000http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "q",
+      "\u0000x\u0000urn:fx405:opaque"
+    ],
+    "each_bytes": 204
+  },
+  "held_slots": [
+    {
+      "owner": "Document",
+      "member": "extra_namespaces xmlns:w14 pair",
+      "bytes": 61
+    },
+    {
+      "owner": "Body",
+      "member": "unchanged local q/x root record",
+      "bytes": 120
+    },
+    {
+      "owner": "Control",
+      "member": "extra_attributes q/x namespace bag",
+      "bytes": 90
+    },
+    {
+      "owner": "Control",
+      "member": "word_prefixes distinct context strings",
+      "bytes": 204
+    },
+    {
+      "owner": "Control",
+      "member": "content_word_prefixes distinct context strings",
+      "bytes": 204
+    },
+    {
+      "owner": "Control",
+      "member": "opaque RootSlot::Raw",
+      "bytes": 11
+    },
+    {
+      "owner": "selected original main OPC Arc",
+      "member": "SharedRaw",
+      "bytes": 409
+    }
+  ],
+  "model_bytes": 690,
+  "B": 1099,
+  "multiplier": 124,
+  "L": 136276,
+  "one_complete_reader_invoice": 98,
+  "reader_invoice_detail": {
+    "q": 71,
+    "x": 27,
+    "reservation": "ONE aggregated98 reservation in raw_with_root_bindings_and_map_in before output allocation"
+  },
+  "N": 1389,
+  "repeat_spent": 136122,
+  "remaining_before_primary": 154,
+  "primary_invoices": [
+    {
+      "producer": "first writer_bytes_match actual Body frame",
+      "q": 71,
+      "x": 27,
+      "total": 98
+    }
+  ],
+  "remaining_after_primary": 56,
+  "fresh_reference_invoice": 98,
+  "fresh_reference_outcome": "aggregate98 fails with56 remaining, no new namespace debit, sticky refusal",
+  "final_spent_on_proposed_successful_primary_then_failed_reference": 136220,
+  "primary_cache_qualification": "actual opening canonical record, explicit CT_Document extra namespace w14, complete frame equality, actual staged table by-value and no Field words, expected full writer bytes",
+  "forbidden_profile_changes": "No retuning, budget setter, generated reseed, parser/writer/cache eligibility or API change",
+  "runtime_qualification": "Every factory, model, cache, B classification, full read, primary and fresh reference premise must actually qualify before runtime/RED/GREEN credit"
+}
+```
+
+
+## Q1792 adopted ancestor-aware inherited item writer, 2026-12-01
+
+Root adopts the complete bounded companion, caller inventory and discriminator obligations below after genuinely independent changed-contract pass 1 reports zero defects, zero smells and zero nitpicks. This adds exactly one visible doc-hidden Rust method to API8 and preserves all old signatures and contracts. Existing approved FieldStories and layout work may use it after current-source rebind and implementing owner acknowledgment. No implementation, runtime, provider or full feature acceptance is supplied by adoption. Preserve the entire earlier734790-byte contract, including distinct C9b and all original immutable profiles.
+
+# F405 Q1792 ancestor-aware inherited item writer proposal
+
+Normal DESIGN AUTHOR amendment, unadopted and unimplemented. This is a bounded proposed appendix for the existing sole F405 plan, not a second plan or independent review. Only this scratch folder changes. No canonical plan, progress, source, HLD, status, controller, target or runtime action is authorized. Different independent assessment and separate Root adoption precede source work.
+
+## Governing contract and source gap
+
+Current Root F405 is734790 bytes, SHA-25663d9c7af7a6d137244fb1c5f4578a0c3d4f757ba31cdf10bcbabe1047e112d5c. Its exact earlier712936-byte bc3cb528 prefix and complete adopted C9b suffix remain. Approved whole-contract/API8 factory, context, old-result, same-parent, storage and finalizer laws remain normative. Q1792 adds one missing public callable seam. It does not modify any C9/C9b/C10b/profile/evidence.
+
+N denotes immutable Source25 Native document603b849b. L denotes Source24 lower documentfd0096a6. F denotes Source14 Native field8c9b0c87. T denotes their exact Source18 lower text246cae7a. Full hashes are in PINS.json and source excerpts retain original path/lines. f401 is actively writing later Native document/field/layout. Those moving images are not used as frozen authority. After adoption its actual owner acknowledges this revision and re-censuses its current Base before source continuation or freeze.
+
+L:16685 body_item_xml_with_ancestor_declarations accepts the actual item and borrowed ordered ancestor frames, then calls the existing substantive write_body_item_in with work=None and capture=None. L:16675 body_item_xml_with_body_work accepts a parent but fixes ancestors to []. F:4746 updated_main_field_source requires the actual writer-time ancestors from canonical physical paragraph starts at F:4713. Neither existing entry expresses both operands. Dropping frames or invoking ordinary None from that continuing FieldStories path violates the inherited-parent contract. This is a real consumer callable gap.
+
+## One exact additive public method
+
+In existing rdocx_oxml::document::CT_Document select:
+
+```rust
+#[doc(hidden)]
+pub fn body_item_xml_with_ancestor_declarations_and_body_work(
+    &self,
+    item: &BodyContent,
+    ancestors: &[&[(String, String)]],
+    capture: &ParseCaptureWork<'_>,
+) -> Result<Vec<u8>>;
+```
+
+These are the existing concrete lower types and OxmlError Result. Parent is mandatory, not Option. No public generic, Source parameter, amount, error type, callback, factory, token, module or crate is added. The owned Vec borrows neither self/item/frames nor parent. No new explicit lifetime or auto-trait promise is selected.
+
+The entry owns one Writer<Vec<u8>>, calls existing write_body_item_in(item, ancestors, &mut writer, None, Some(capture)) ONCE, then returns that writer's actual owned bytes after success. An actual core Err escapes unchanged with no Vec. This is a real output-producing entry with its destination writer, not a forwarding-only debit or numerical hook. The substantive algorithm remains in the existing private core. No second writer/parser, wrapper XML, reconstructed Body, new model clone, duplicate reserve or after-success serialization is introduced.
+
+Keep the existing ordinary body_item_xml, body_item_xml_with_ancestor_declarations and inherited body_item_xml_with_body_work signatures and bodies. Their ordinary []/None, actual ancestors/None and []/Some policies remain exact respectively. Do not force ordinary callers to acquire an owner or turn them into additional wrappers. The existing private writer generic is unchanged, with no new type/module/trait/file.
+
+## Core order, role and ownership
+
+Preserve the existing core at L:16705 onward. First census actual borrowed ancestor binding work/scope, actual current root declarations and retained paragraph-source work, then the existing one source-envelope check/arithmetic and item model admission. These are old source/frame Results and the old retained-source envelope, not Body capacity. No new early parent check moves ahead of those reached old causes.
+
+Keep the actual root binding scope and current Body record read. The synthetic Body start at L:16763 stays Publication scope preparation with the actual parent snapshot Some, emission=None and capture=None. It is not emitted output and not a namespace invoice. Then install actual Body scope and ancestors outer-to-inner, retain current destination and decoded original declaration overlay, and place the SAME mandatory parent only in the existing BodyPublicationContext capture. This is the existing [] work companion policy with the real ancestor operand restored, not an extra charge or new accounting algorithm.
+
+Actual local declarations win over inherited frames under the same current planner. Empty ancestor list, empty frames, default/undeclaration, aliases, duplicate equivalent layers and shadowed x/w keep the accepted existing domain. No stricter validator is added. Callers prove current writer-time frames. This method has no Source/path operand and cannot independently prove Source currency or invent a membership error from frame strings.
+
+The paragraph-local foreign-w branch at L:16776 remains the actual Source path using the real borrowed original root/Body/ancestor declarations. Other Paragraph/Table/Control/RawXml variants retain the existing write_body_content Publication/opaque behavior. Finalizer-added emitted w14 never becomes earlier original context. No role, absolute range, map, reference recipe or unknown XML changes. Existing item need-not-be-direct-Body-member behavior remains, without a new membership refusal.
+
+The same inherited parent continues through actual PropertyReplayContext and every reached selected descendant. Existing Field WordOperationWork is separate. Every actual new namespace output pays before its selected allocation/push, including an intermediate later discarded. Repeated writes pay repeatedly. Failure retains successful spent prefix, does not debit a failed reservation, and stays sticky. Ancestor/source-envelope work is not additional MODEL raw input. No refund, input reset, per-frame/paragraph/Field account or grant is introduced.
+
+The new entry neither acquires nor finishes its parent. Actual successful output returns locally under that continuing owner, while the real enclosing root retains ownership through its existing output/install acceptance. Real escaping old errors keep exact payloads, order and partial effects and are never replaced by a success finalizer. A genuinely earlier old source/model/ancestor error wins where reached. No unvisited later old error is promised priority over actual new selected-output refusal. Existing guards restore reverse scope order on Ok, Err and unwind. Account result retains no model/frame borrow.
+
+No retry through ordinary None, bytes fallback, callback/message classification, conversion into Field normalized-work cause or swallowed error is selected. Existing optional catches may retain their old choice, but a swallowed Body refusal remains sticky in that SAME owner and prevents otherwise-successful outer acceptance. No compatibility validator finish followed by a new continuing owner is allowed.
+
+## All frozen actual callers
+
+CALLERS.json enumerates seven calls plus the declaration. Frozen Source21's selected transport census omitted the ancestor method. The ordinary integrated crates search confirms these same owner families at its own older line epoch, not current moving worker identity. Actual current-Base/cfg/constructor and signature re-census remains mandatory before source freeze.
+
+| Frozen call | Disposition |
+| --- | --- |
+| F:4746 updated_main_field_source, declaration F:4638 | Production continuing FieldStories uses the NEW companion with same item, exact actual ancestors and inherited parent |
+| N:96141 fx272_public_page_cache_update_preserves_ancestor_namespace_context::run_case | Keep existing ordinary None coordinate oracle, literal matrix and every result/custody assertion. Add genuine Some companion and actual public field-update coverage, never test-only fake production migration |
+| L:16671 CT_Document::body_item_xml | Unchanged ordinary adapter using existing [] ancestor method and None, no new owner |
+| L:31456 scoped_template_word_nested_ordered_request_requires_actual_reparse_facts | Keep ordinary expected-byte oracle and real existing Source/Field/map assertions. Add separate inherited parity, without altering constructors or Source roles |
+| L:31751 scoped_template_word_parsed_changed_cache_maps_survive_publication | Keep ordinary expected output and real consuming source/map flow, with additional inherited parity only |
+| T:47739 existing emitted/original namespace producer control | Keep ordinary finalizer-added-w14 and ruby/context assertions, add genuine inherited parity at original writer frame |
+| T:47952 ancestor_frame_work_is_admitted_with_one_shared_envelope | Keep ordinary long-frame envelope test, add inherited equivalent from actual held input. Unused long namespace text is not positive output demand |
+
+FieldStories production migration remains the separate active implementation block. updated_main_field_source uses its already selected private inherited-parent transport under its actual independent root. Keep the old mandatory resource/validation frontier and retain the genuine owned parent returned from substantive validation-in. Public evaluate/update/update-all/layout-backed/REF/TOC shapes and their old root acceptance/partial-effect policy remain. Q1792 adds no Native root, constructor or scope discriminator.
+
+Within that method retain the one current canonical writer, restored-source boundary/inverse maps, source paragraph inventory, actual certified roots and checked physical paths. story_namespace_ancestors_at receives the SAME canonical starts and its real frame indices supply the SAME outer-to-inner ancestors. Keep checked first/last bounds, paragraph admission and missing-ancestor error before output. Pass those exact operands to the new companion.
+
+Keep the already existing BodyContent::Paragraph(Box::new(paragraph.clone())) temporary at its original evaluation point. It is an old writer temporary, not a new clone for acquisition or new input funding. No extra clone, wrapper, regenerated root or frame substitution is added. Preserve emitted-buffer observation, exact canonical[first..last] equality, same_field_inventory, update cursor/replacement maps and current-source install. Do not change coordinates or invert regenerated output to hide a mismatch. Stale/missing paths or wrong frames retain their real earlier error or existing proved-path mismatch. Lower receives no artificial Source to validate.
+
+Any actual owner/model/package/frame replacement retires correspondence according to its existing Native law and re-enters the real current writer proof where required. Equal bytes, old paragraph ordinal, related part name or a previous true comparison cannot recover stale lineage. The numeric companion supplies neither currentness nor new Source authority. Active f401 acknowledges adopted plan and actual caller/lifetime/cfg implications before continuing.
+
+## Required discriminating controls in existing carriers
+
+Preserve all old tests/literals. Use current Native/lower unit modules and existing integration banks, with no new test file/module/binary or helper framework.
+
+| Control | Concrete input and assertion |
+| --- | --- |
+| Nonempty physical ancestors | Existing fx272 paragraph/table/cell owner, global/shadow/duplicate-frame cases. Actual canonical slice, current path and real collected frames. Some and ordinary outputs equal that exact slice. A genuine differing case must reject [] or wrong-frame substitution, not just compare two equally wrong outputs |
+| Foreign w and alias | Actual paragraph-local foreign-w/Word alias and opaque QName-valued/root/child payloads from existing tests. Retain exact Source-role output and errors. Keep finalizer-added-w14 exclusion and original ruby/source context |
+| Empty ancestors and None | New companion [] on SAME item/frame and healthy genuine parent equals current body_item_xml_with_body_work. Old ancestor method [] stays ordinary. Empty individual frames and duplicate equivalent layers retain prior overlay/order and zero additional declaration output where unused |
+| Body root states | None, Some(empty record), declaration-only and semantic attributes under actual parent snapshot. Distinguish absent record from absent parent. Synthetic Body scope stays uncharged. Item-local binding overrides inherited ancestor, including default/foreign/alias |
+| Actual item variants | Paragraph/Table/Control/RawXml retain their existing variant bytes/error counterpart, selected maps/roles and old resource semantics. No ignored item variant or new general serializer fallback |
+| Currentness/source errors | Actual Native missing ancestor path, stale physical owner, escaped certified interval and post-emission source mismatch retain old errors and no installation. Lower signature promises no Source identity check it cannot perform |
+| Positive actual invoice | Real parsed held paragraph with canonical w, retained local xmlns:x=urn:inner and x:flag=keep under actual ancestor x=urn:outer. Establish actual retained root record and emitted local x declaration. Its real namespace syntax is7+4+9 =20. Canonical w is omitted by the existing planner. Verify actual producer and old output independently, never infer work from whole output size |
+| Repeated same parent and refusal | One actual input acquisition, repeated actual positive companion, successful paid prefix then sticky refusal with no returned partial Vec and no failed debit. Actual current model slots are enumerated independently before fixing a finite count exceeding their bound. No setter, fabricated state, generated reseed, copied input frame or renewed parent |
+| Old error and restoration | Genuine existing representable invalid item/root-record/ancestor-envelope constructors, clear and already refused parents. Assert exact earlier old Result where reached before the first Body gate. Preserve later/unvisited branches as unqualified. After actual failure or caught unwind, independent ordinary scope sees original namespace state/bytes |
+| Lifetime/root finalizer | Scheduling borrows end before mutation. Returned Vec survives local frame/parent drop and stores no borrow. No local acquisition/finish. Actual update/evaluate/layout roots retain same owner through final output/install. Caught optional refusal blocks later success, escaping old error retains old cause/effects |
+
+The positive20-byte invoice is prospective source-derived fixture material, not new allowance or runtime evidence. T:1937 reserves actual emitted namespace syntax. The full held forest for the concrete input must be independently enumerated from actual retained raw/context/member storage BEFORE authoring its fixed finite repeat count. No output-derived count or after-failure retuning qualifies. Use existing private owning-module acquisition/observations on actual document and detached item references, without clone/wrapper solely for capacity and without exporting dependency cfg(test) counters. Actual same owner supplied twice still deduplicates, separately owned equal storage does not. Ancestors are context operands and do not become extra selected MODEL input merely because passed here.
+
+The old long-frame test has unused x and can produce zero positive namespace demand. It proves its retained envelope/context law and cannot replace the required positive-output/refusal control. A setup-only pass or swallowed error does not qualify that control. Where no genuine old error/poison/overflow input is available, keep it explicitly unqualified rather than fabricate a giant slice, field/state assignment or arbitrary callback error. All reached errors use actual original causes.
+
+Native controls compare actual ordinary/inherited values, field instructions/cache/properties/references, counts/callback order where reached, original package/model/held state and required save/reopen. A test must reach the real new call and existing public update path, not merely compile its signature. Keep source/capture proof, publisher and finalizer observations separate. Missing supported premise reopens normal design/source work. Characterization plus genuine missing-parent sensitivity may be appropriate for an additive API. Compiler/setup failure is not semantic RED.
+
+## HLD, public API8 and compatibility
+
+Add exactly one row to the operative API8/current public-method inventory using the signature above. Preserve all existing rows, factories, public Body-field break, selected [] work companion, Q1777 actual namespace attribute push API and adopted C9b. This new doc-hidden method is still additive public Rust surface. Existing public source signatures, literals, binding APIs, dependency direction and layout inputs remain unchanged by this method. Include its symbol in API docs, installed/WASM/packaging applicability and final three-host SemVer/F321 union. No version or publication action is selected.
+
+Use the existing required HLD03/04/10/12/14 file set. Reconcile03 lower writer ownership/actual inherited entry,04 physical writer-time namespace frames and no Source authority,10 exact lower public signature and unchanged Native/Python consumers,12 ordinary/inherited/old-error/prefix/caller sensitivities, and14 this concrete FieldStories closure. No new HLD file or competing accounting policy. These are implementation work before freeze/verification, not completed by the packet.
+
+## Remaining work and end
+
+No source lease/compiler lane/runtime/controller follows. After different assessment and adoption, actual source owner acknowledges current revisions, rebinds receivers/cfg/callers and performs ordinary implementation, borrow/type/lifetime checks, genuine tests/sensitivities, independent microscope to0D/0S/0N and scoped checks. Newly incompatible current callers are normal registered findings, never implicit API expansion.
+
+Complete FieldStories roots/descendants/update/evaluate/layout/REF/TOC,75+14/C12, all actual C9b premises/execution, C11 near-limit/related/live-install, detached/deep/setter/property/boundary/section/raw/layout/Table/HTML/Markdown, work/storage/error proofs, HLD/API/compatibility,21-selector/four-configuration LOCAL, full working microscope, provider integration/ancestry and final Native/Python/Word/schema/hash49/resource/CI/SemVer/F321/sprint union remain. No full source, provider or status credit follows from this proposed endpoint. END normal author.
+
+
+### Adopted complete frozen ancestor-item caller inventory
+
+This inventory identifies its actual frozen source epoch. Current authoring must rebind the same operation and operands without treating old line positions as current evidence.
+
+```json
+{
+  "actual_frozen_matches": [
+    {
+      "path": ".claude/scratch/F-X405-Q1787-source25-20261201/after/crates/rdocx/src/document.rs",
+      "line": 96141,
+      "kind": "call",
+      "text": ".body_item_xml_with_ancestor_declarations("
+    },
+    {
+      "path": ".claude/scratch/F-X405-Q1784-source24-20261201/after/crates/rdocx-oxml/src/document.rs",
+      "line": 16671,
+      "kind": "call",
+      "text": "self.body_item_xml_with_ancestor_declarations(item, &[])"
+    },
+    {
+      "path": ".claude/scratch/F-X405-Q1784-source24-20261201/after/crates/rdocx-oxml/src/document.rs",
+      "line": 16685,
+      "kind": "declaration",
+      "text": "pub fn body_item_xml_with_ancestor_declarations("
+    },
+    {
+      "path": ".claude/scratch/F-X405-Q1784-source24-20261201/after/crates/rdocx-oxml/src/document.rs",
+      "line": 31456,
+      "kind": "call",
+      "text": ".body_item_xml_with_ancestor_declarations(&item, &[])"
+    },
+    {
+      "path": ".claude/scratch/F-X405-Q1784-source24-20261201/after/crates/rdocx-oxml/src/document.rs",
+      "line": 31751,
+      "kind": "call",
+      "text": ".body_item_xml_with_ancestor_declarations(&item, &[])"
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint14-20261201/after/crates/rdocx/src/field.rs",
+      "line": 4746,
+      "kind": "call",
+      "text": "let emitted = self.document.body_item_xml_with_ancestor_declarations("
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 47739,
+      "kind": "call",
+      "text": ".body_item_xml_with_ancestor_declarations("
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 47952,
+      "kind": "call",
+      "text": ".body_item_xml_with_ancestor_declarations("
+    }
+  ],
+  "calls": 7,
+  "declarations": 1,
+  "new_public": "CT_Document::body_item_xml_with_ancestor_declarations_and_body_work(&self, item: &BodyContent, ancestors: &[&[(String, String)]], capture: &ParseCaptureWork<'_>) -> Result<Vec<u8>>",
+  "integrated_search_scope": "ordinary crates confirms same owner families at an older integrated epoch",
+  "current_Base_rebind_required": true
+}
+```

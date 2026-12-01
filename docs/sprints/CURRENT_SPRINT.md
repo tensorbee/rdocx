@@ -10613,3 +10613,57 @@ Independent Source50 review identifies the new project_empty_run_presence at com
 ## Q-S961-INT-1786, F-X387 qualify the empty-run guard fixture
 
 Actual Source50 Native fragment-domain body fails at comparison.rs49223, empty-run actual empty-owner capture. Earlier property-presence and preceding controls complete, while later empty-owner/public-lifecycle tails are unvisited. The separate actual source-work carrier passes. Preserve exact source/input/logs and obtain a different causal assessment before deciding fixture versus product. No blanket GREEN, semantic RED, provider or full LOCAL acceptance follows.
+
+
+## Q-S961-INT-1787, F-X405 qualify the Native namespace replay control continuation
+
+Actual Source24 Native batch executes eighteen tests. The namespace replay producer control fails at document.rs127547 by unwrapping the Body namespace refusal. Preserve the exact same-parent prefix, input and old error-order assertions, and obtain an independent causal assessment before changing production or fixture. Later assertions in this body are unvisited. Lower namespace and foreign-owner regressions passed separately. No quota adjustment or semantic RED follows.
+
+## Q-S961-INT-1788, F-X405 qualify the C9 kept primary at its fixed profile
+
+The actual kept-selector test fails at document.rs89544 because opened_main_still_serializes(Some(parent)) does not qualify after the unchanged1084-read profile. The real fresh reference discriminator and later C9 assertions are unvisited. Preserve original344-byte input, B859/L106516 and profile history. Trace actual primary producer/error/status before any amendment. No profile retuning, inferred reference reach, ignored error or new capacity is permitted.
+
+
+## Q-S961-INT-1789, F-X387 qualify packed child display capture geometry
+
+Independent Source51 applied review identifies the packed child completion assertion at comparison.rs49321 assumes a single-root occurrence for each child, while retained shared-source normalization gives each logical child the whole multi-root physical span. Preserve the strict shared-Run projection requirement and actual child geometry. This is a fixture premise finding, not a product projection defect or observed assertion failure. The actual run stopped earlier in source/graph correlation.
+
+## Q-S961-INT-1790, F-X387 qualify the actual new graph correlation fixture
+
+Actual Source51 fragment body fails at generic helper comparison.rs48661 with the existing ordinary error: paragraph run owner1, one physical run from cursor1, one available. The raw output does not identify which new fixture called the helper. Preserve exact source, data and error. Independently identify the real creator/case/typed-raw graph correspondence before changing fixture or product. Build and source-work carrier pass. The packed-child assertion and later tails are not credited.
+
+
+## Q-S961-INT-1791, F-X405 distinguish the recipe and direct conflict ownership census
+
+Source25 independent applied review reports zero source defects and one documentary nitpick. Its ownership census places clear/sticky conflict calls under the recipe account, while actual Native127594/127611 use the separate outer parent acquired at127525 after recipe scope ends127590. Correct only that census attribution with an immutable successor errata. Preserve source and both valid ownership chains. The actual corrected namespace body passes separately, without full feature acceptance.
+
+
+## Q-S961-INT-1792, F-X405 preserve ancestor declarations in the inherited item writer
+
+FieldStories caller migration identifies an actual callable gap: updated_main_field_source at frozen Native field.rs4746 requires body_item_xml_with_ancestor_declarations, while lower document.rs16685 has only its ordinary signature and the selected body_item_xml_with_body_work sibling carries no ancestor operand. The lower substantive core is private across crates. Register and independently review a bounded exact inherited companion before application. Preserve genuine ancestor declarations, old output/errors and same parent. Do not drop ancestors, invoke ordinary None, synthesize a wrapper or infer a new public signature. Existing FieldStories/layout migration may continue on independent edges.
+
+
+## Q-S961-INT-1793, F-X387 qualify raw empty-Run display availability
+
+Actual Source52 fragment body advances through the corrected shared-Run creator, root/child completeness, multiple property records and exact projection visit assertions. It then fails at comparison.rs49470 because raw_empty display is None when the new raw-case premise unwraps it to require a Boundary atom. Preserve the self-closing literal, actual raw owner/capture evidence and both still-unvisited strict inequalities. Obtain a separate causal assessment before selecting an accurate optional-display premise or production change. No fake typed capture, skipped negative or blanket GREEN follows.
+
+
+## Q-S961-INT-1794, F-X387 qualify the typed empty-property Run display premise
+
+Actual Source53 fragment body advances through the raw None/empty-segment/package checks and genuine typed partner model assertions, then fails at comparison.rs49492 because typed_guard display_source_complete is false. Both original strict raw/typed inequalities remain unvisited. Preserve all literals, real model/cache facts and actual result. Independently trace source/capture and zero-width semantic completion before deciding fixture or product. No forced complete flag, synthetic text/slot, skipped inequality or fallback change is authorized by this observation.
+
+Q1794 causal disposition: the ended independent assessment establishes a product qualification defect, not another unsupported typed fixture. A genuine cached empty Run binds and produces its actual empty-owner property atom, but the zero-text fallback segment is never reconciled, so final qualification discards it. Preserve the real typed premise and both strict negatives. Repair the actual empty-owner semantic/source completion invariant without inventing a Text atom, model slot or global fallback rule.
+
+
+## Q-S961-INT-1795, F-X387 preserve zero-text property distinction at the actual guard boundary
+
+Actual Source54 fragment body reaches the first original raw/typed empty-Run strict inequality at comparison.rs49559 and compares equal. The raw side has unavailable display/incomplete capture, while the genuine typed side now has a complete Properties empty-run observation with Some(default) presence. Both legacy segments remain empty/None and other independent channels compare equal. Preserve the complete actual guard snapshots and selected global None fallback. Obtain independent causal disposition and a genuine observation/association repair without weakening either strict negative, inventing a model/Source lease or changing global fallback by assumption. Reverse inequality and later tails are unvisited. The separately rerun source-work test passes.
+
+
+## Q-S961-INT-1796, F-X405 close actual FieldStories constructor and caller operands
+
+Source26 incremental review finds mandatory Evaluator constructors still reference undeclared lifetimes/body_work and omit the required parent argument, while installed callers pass it. Three implemented main_part_with_body_spans_in callers also supply a spurious Template-style None before the actual Body argument. Actual default all-target CHECK confirms those failures and additional caller arities, with19 library and20 library-test errors overall. Repair genuine signatures and same-parent operands together. Declared missing layout hooks and unfinished test/TOC consumers remain explicit separate implementation debt.
+
+## Q-S961-INT-1797, F-X405 retain the parent in implemented story readers and debug references
+
+Source26 independent incremental review finds both actual legacy_story_paragraphs_in paragraph branches call the ordinary parsed_physical_field_paragraph wrapper after contextual namespace production. The contextual story setter's debug agreement reference also calls the ordinary CT_Document reader and both ordinary serializers inside the inherited operation. These installed paths reacquire from derived inputs or lose the current parent. Use the actual inherited parser/evaluator seams while preserving original reader/error/status/policy order and ordinary independent adapters. No new Root, allowance, Source or global assertion suppression follows.
