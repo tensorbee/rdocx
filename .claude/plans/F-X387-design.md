@@ -8747,3 +8747,291 @@ This is a narrow source-free proposed remedy for the remaining Q1748 storage-uni
   "public_surface": "Only proposed FieldInputReadWork adds9 usize fields. Existing public endpoint signatures and no-reset observation remain as COMPLETE3."
 }
 ```
+
+
+## Q1749 approved selected publication metadata contract, 2026-12-01
+
+Root adopts the complete prospective amendment below after genuine independent changed-contract pass1 reported zero defects, smells and nitpicks. The preceding952573 bytes at f054b7df remain byte exact. The amendment's introductory references to356404 name its historical drafting context. Current authority is this sole plan and this adoption, including all intervening approved input-contract material. Original reviewed files and all failed or bounded earlier observations remain immutable evidence.
+
+The selected decisions are explicit: interpret control metadata on the two already executing selected scanner event streams, retain bounded structured captured metadata through actual copy/root/namespace transformations, reuse the existing lower classification/emission core without a new XML read, and add the three separately defined Native work counters. Same-event attribute interpretation is newly introduced work and is approved as such. It does not permit another Reader/read_event traversal, getter, writer, FieldSource lease, input enrollment or physical Source permission. The thirteen numeric metadata fields plus invalid flag preserve the old94 and all prior meanings.
+
+The full amendment and its exact API/work index follow. The original five-member manifest e114b9e4 and caller/readset evidence in .claude/scratch/F-X387-Q1724-metadata-direction1-20261201 remain implementation rebind evidence, not another plan. Rebind every actual current caller before application. Existing Q1752 and Q1753 implementation repairs remain separate obligations. The retained-input contract remains approved prospectively, without an input code lease or a bypass of genuine F-X405 provider composition.
+
+The HLD impact list remains exactly docs/hld/03-architecture.md, docs/hld/04-opc-and-packaging.md, docs/hld/10-bindings-spec.md, docs/hld/12-testing-strategy.md and docs/hld/14-development-backlog.md. Before verification, update HLD03 for independent selected metadata ownership, HLD04 for unchanged physical permission and no extra input read, HLD10 for the new lower capture/result/tree/work API and all three Native counters, HLD12 for event/attribute/emission prefixes and directed publication/rollback tests, and HLD14 for the complete F-X387 acceptance scope. No new source file or module is approved. Only existing properties.rs and comparison.rs are selected for this supplement.
+
+This is a contract adoption, not implementation or runtime acceptance. Source permission is issued separately after the current Source43 remediation checkpoint. Preserve every old error, scanner early stop, writer count, direct negative, unavailable-channel distinction, actual failure-prefix work and final gate. No provider completion or final rider evidence follows from this adoption.
+
+### Incorporated Q1749 amendment
+
+# Q1749 actual selected-source scan amendment
+
+NORMAL prospective design material, not independent review, canonical adoption or implementation. Preserve every earlier sealed appendix and review. Root canonical356404 remains unchanged. Source42's independent incremental review is2D/0S/0N and is not overwritten. Its model-route and work remedies remain separate prerequisites. Q1749 publisher expectations and rollback are unapplied. This proposal selects one bounded source producer and does not depend on retained-input enrollment.
+
+## Exact missing operand and selected producer
+
+Source41 FieldPublishedSource at comparison.rs11425 contains XML and optional physical projection only. field_xml_observed36557 performs the actual old publication once, but its physical origin construction36590 can fail independently of the XML. tracked_field_result36682 consequently has no independent SOURCE node handback when projection is None. child_source18115 retains only physical views/coordinates. Source42 adds canonical SOURCE values and current-model values but does not prove that a later publication's actual selected metadata is the earlier raw Field source. An actual Field pointer, source_owner_id, normalized route or equal bytes cannot supply that missing copy proof.
+
+Do not solve this with a retained Arc/Weak<FieldSource>, a constructor receipt, a new source getter or a second writer. The original Field source_id can explicitly be copied into a newly parsed source at frozen lower text.rs16913..16924. Field::comparison_source_observed(false) also deliberately selects the raw half only AFTER its actual source_replacement writer, at text.rs12956..12980. Publication true executes its separate real writer at12851..12912. These are distinct operations. Treating one as the other would be a false lineage claim.
+
+Instead observe the **actual already selected source XML** at its already mandatory scan before tracked_field_result:
+
+* Complex same-form input: the existing complex_field_result_markers37338 reader, called by complex_field_result37294, visits the result's source events before its unchanged outer-end stop. Preserve that stop, including its already reached marker attribute errors. Do not read a suffix or EOF merely to complete observation.
+* Simple same-form input: the existing original/edited fldData calls35541/35542 invoke direct_word_element_spans_in_scope41705. Those exact readers already traverse the complete chosen XML to EOF. Observe them once, without an additional direct-span invocation.
+
+These readers consume the XML selected AFTER the old real-publication versus existing proved raw-carrier choice35502..35508. Thus the handback describes the actual original_xml later used by the control writer, including publication-generated values. It does not assert that Publication and ParsedRaw are the same input. No private Field raw identity, constructor completeness, arena join or Source grant is needed to describe this real read-only operand.
+
+This is a concrete change from the earlier appendices' assumption that every publication SOURCE observation can simply be retrieved from the captured Field record. It also explicitly introduces **new metadata interpretation on already delivered scanner events**. The old scanners do not currently decode every metadata attribute. Reusing their Reader is not a claim that this new attribute work existed before. This prospective observer frontend and its work fields require explicit different-author contract review and Root adoption before code. It adds no Reader, read_event call, restart, XML-byte traversal, semantic getter, serializer, output change or input budget. If Root interprets the no-new-parse boundary as prohibiting even such same-event metadata interpretation, this mechanism is not admissible and Q1749 remains blocked. Do not quietly rename that interpretation as a pre-existing writer observation.
+
+## Lower public interface and exact ownership
+
+Use existing properties.rs for one substantive doc-hidden public FieldControlMetadataCapture<'src>. It owns capture state and borrows the exact old scanner input for its lifetime. No new module, crate, trait or type-generic parameter. Its one lifetime prevents source substitution and dangling raw slices. Its state has more than four real members: borrowed input, selected window, namespace/node stack, emitted ResidualNode storage, open-node state, observed coverage, pending flag and checked work. It never owns a FieldSource, Field, Source, Reader, output XML String or allowance.
+
+Pin these public callable shapes in prose:
+
+* FieldControlMetadataCapture::new(input: &'src [u8], window: Range<usize>, inherited: &[(String,String)]) -> Self. The input is the actual old wrapped scanner bytes. window identifies the actual XML operand within the existing wrapper, using its already computed offset. Creating the observer does not clone input or scan it.
+* FieldControlMetadataCapture::event(&mut self, event: &quick_xml::events::Event<'_>, range: Range<usize>). The actual old loop supplies that borrowed event and its already measured before..after positions. No Result is returned. The observer interprets only delivered events, records actual scope/node/metadata information and marks its own pending state on any observation error. It never reads from a Reader or calls the old parser.
+* FieldControlMetadataCapture::abort(self) -> FieldControlMetadataCaptureWork. This consumes an errored/incomplete capture, moves out the actual observed work and drops its data without metadata emission. It does not reset a live state or change the old parser Result.
+* FieldControlMetadataCapture::finish(self) -> FieldControlMetadataCaptureResult. This consumes state without reading XML. It emits from the captured nodes with the same existing lower control metadata classification, decoded-value semantics, opaque handling and piece emitter used by protected_source_residual_with_field_controls. It must not call that byte-reading facade. Share its private node/attribute/emission core rather than implement a divergent second set of metadata rules.
+
+FieldControlMetadataCaptureResult has these exact public doc-hidden fields: tree:Option<FieldControlMetadataCapturedTree>, covered:Vec<Range<usize>>, pending:bool, work:FieldControlMetadataCaptureWork. tree is owned structured event-derived forest/piece data, possibly covering only a closed selected interval. It is NOT a canonical whole-Field completeness assertion, physical Source, permission or current typed value. covered contains actual delivered lexical intervals in the scanner's operand coordinates, coalesced only when adjacent. A hole or open required metadata subtree cannot be represented as complete. All fields are owned after finish. No borrowed Event, input or decoder escapes.
+
+FieldControlMetadataCapturedTree is a public doc-hidden opaque substantive data type, not an XML or permission wrapper. Its private retained data consists of the existing ResidualNode records, the original lexical element/attribute names, encoded/decoded attribute data and declaration layers, node scope associations, per-node closed flags, source/control links, and disjoint owned lexical payloads for maximal selected metadata subtrees/opaque metadata events. Nonmetadata text/body XML is not copied. Lexical metadata payload is copied once at finish while the borrowed input is still live, with its actual bytes and capacity observed. Namespace-sensitive facts cannot be retained merely as opaque formatted Strings and later rewritten by string replacement. These structured data are necessary to rerun the existing metadata emitter after an actual scope/root selection WITHOUT rereading XML. SOURCE values still originate only from delivered actual XML events.
+
+The type has exactly these substantive projection operations, each returning FieldControlMetadataCaptureResult with the actual new work delta:
+
+* copy_parts(&self, parts: &[Range<usize>], output_len: usize) for the two actual complex split operations and selected contiguous result slicing. Output order is exactly the supplied actual old copy order, and repeated ranges remain separate occurrences. Partial required metadata roots become pending.
+* close_run(&self, span: Range<usize>) for the exact already executing containing_run return. It completes only the matching observed Word Run scaffold in the current view, never a control/metadata node. It does not grant coverage to unknown metadata outside the observed selected interval.
+* child(&self, span: Range<usize>, insertion: usize, bindings: &[(String,String)], output_len: usize) for the actual child-copy/namespace producer. It validates the known insertion-only length equation and updates its scope layers from the actual existing decoded bindings. No source_fragment, decoder or writer is called again.
+* paragraph(&self, framing: Range<usize>, output_len: usize, prefix: &str, bindings: &[(String,String)]) for the actual existing result wrapper handback. It attaches only that actually emitted paragraph frame and mapped selected children. No Original interval or input root is fabricated.
+* retained_control(&self, control: usize, root: Option<(&FieldControlMetadataCapturedTree,usize)>) for the exact successful control publisher's metadata-root/attributes selection. The optional second node is the real old root-restoration operand, not a lookup by tag or text. It combines actual selected root attributes with the untouched metadata children and recomputes their effective scope layers from retained structured declarations. It does not reinterpret byte payloads or accept an unresolved prefix. It emits the resulting selected node observation through the existing shared metadata emitter.
+* emit(&self) -> (Option<FieldControlResidualObservation>, FieldControlMetadataCaptureWork) only after the actual selected result is framed/covered. This creates the existing observation/canonicalization input from owned structured data with no Reader. The tree remains available for actual later child/root projections. This is substantive metadata emission, not a Field/XML getter. Observe every real emission, and do not call it again merely to recover counters or a discarded observation.
+
+Keep a finite Arc-owned captured data object and private per-operation view descriptors. These Arcs retain metadata only, never FieldSource or raw Field/body XML. Copy operations share immutable captured metadata and record actual views instead of cloning a whole owner. Each operation validates range/coverage/parent/node cardinality before claiming a complete view. ambiguity is pending, not generated truth. Drop obsolete intermediate views after the selected result is handed off. A successful expectation retains only its selected metadata record, not an ever-growing operation history. Both copy_parts consumers and child are actual existing source producers, not hypothetical generic extensibility. No callback trait or generic transformation framework is selected.
+
+FieldControlMetadataCaptureWork has these exact public members: metadata:FieldControlMetadataWork, event_visits:usize, attribute_visits:usize, emit_visits:usize, fact_copy_bytes:usize, fact_capacity_bytes:usize, arc_copies:usize, invalid:bool. metadata preserves all eight existing numeric definitions and its invalid flag. Additional fact fields account newly materialized SOURCE fact payload/capacity and selective lexical metadata payload, not included in metadata name/vector/string quantities. arc_copies counts actual captured-metadata Arc clones, never a FieldSource or physical-source clone. An existing allocation charged in metadata is excluded from fact_capacity_bytes. The three visit fields mean actual delivered event callbacks, actual metadata attribute iterator items and actual metadata emitter node/event operations. No inferred parser work, allocator total or quota. All are checked and default zero. invalid is sticky and does not replace a product Result.
+
+Implement the public observer in the existing properties.rs, using its existing private residual node representation and emitter. The existing protected-source facade retains its old Reader, reached attribute/decode order and old legacy facts. It may share fact construction/emission functions, but may not be routed through an extra event observer or second decoder pass. In the new Native frontend, new metadata attribute decoding is observational only. An error makes this observation unavailable/pending, not an earlier OxmlError. This distinction is essential and must be covered by tests.
+
+No FieldComparisonSource member or Field method changes are required for the selected direction. Its existing public shape, old comparison_source_observed signature, two real clone steps and writer/getter counts remain unchanged. The frozen lower text image is a readset and semantic boundary, not a proposed edit. No FieldSource Arc/Weak or source_id field is added, held or consulted by this mechanism. The new lifetime-bearing API and result/work structs are explicit additive public/doc-hidden surface. They do not alter existing public struct literals. Any private core refactor must preserve all old property-parser outcomes and the Source42 sidecar API.
+
+## Old Result order, early stop and coverage
+
+Add a final optional output operand Option<&mut FieldControlMetadataCaptureResult> to the existing private Native scanners. Ordinary callers pass None. The scanner itself constructs the borrowed capture only AFTER its existing wrapped input has actually been produced, using that exact local allocation and offset. The caller cannot create a capture of a different or duplicated wrapper. Their substantive old algorithms remain in those functions, not a new forwarding-only facade. Deliver a borrowed event to the capture only after that event's existing fallible reader/marker interpretation has succeeded. Do not clone Event or XML merely to make it available. Existing match code can borrow the event, retaining it until the observation call, without replaying a predicate. If an old branch is about to return successfully, perform only the already reached observer callback and return that SAME old result. An old Err bypasses observation of that failing semantic operation, retaining prior observer work. Never finish a scan after its original return.
+
+The complex marker scan stops on the outer end marker. This does not prove a whole XML tree. At that point a direct marker is recognized only under its old xml_depth2/direct_run condition, so every selected result control/metadata subtree preceding that direct marker must already have closed for a valid tracked interval. The current end Run and artificial paragraph may remain open. Keep their closed flags false, not a made-up range/end event. Do not fabricate their end events. complex_field_result already executes containing_run and split_field_run afterwards. The already executing containing_run returns feed close_run for only the matching observed Run scaffold, after each old Result. Those actual returned Run boundaries and copy edits can complete or exclude the transparent scaffolding needed for the selected interval. close_run validates the captured Run start/kind against that actual current-view span. It cannot close a required sdtPr/sdtEndPr/control or assume that unvisited child metadata was read. The selected result must contain only metadata subtrees already closed by the marker scan. An observed open paragraph is replaced only by the actual later emitted wrapper frame, never by a synthetic EOF event. If any REQUIRED metadata/control subtree is still open, crosses the selected result boundary, lacks actual coverage or cannot be mapped, the result is pending/unavailable. An unobserved suffix never becomes SOURCE from a bounding interval. Strict required target handling stays at the existing correlation seam after old Results.
+
+No otherwise unsupported input is admitted by the observer. In particular, a malformed open SDT, marker crossing real containers, incomplete source interval or missing old separate/end still keeps its old failure or strict absence. Do not widen the old direct-marker grammar to obtain metadata. The simple EOF scan can establish whole chosen-input coverage only after its actual old Ok, not from its declared input length.
+
+Observe work incrementally in that call-local capture state. Preserve the old scanner Result in a local, then populate the actual supplied output receiver before propagating it. On an old scan Err, consume capture.abort into the receiver work, leave tree absent/pending and propagate the exact old Err. On old Ok, consume finish into the receiver, including its actual emission work. The caller observes that receiver immediately before using ? or making another old call. A wrapping failure before capture construction leaves a zero prefix. A fresh receiver is required for each actual scan, with Default tree=None, covered empty, pending=false and zero work. A reused nonfresh receiver cannot be cleared to pretend no work occurred: leave it unusable for metadata, checked-add the actual new work and preserve the old scanner Result. No successful finish call is required to expose prefix counts. Provide FieldControlMetadataCapture::work(&self) -> &FieldControlMetadataCaptureWork for a borrowed in-call observation only. This does not let a caller borrow the scanner input after return. It is an observation accessor, never an XML getter, parser or reset. No live reset method is added. On old success, consuming finish exposes the same cumulative prefix plus actual reached emission work. Native merges only the checked new delta, not the entire prefix twice.
+
+## Private selected-source view and real transforms
+
+Add one concrete private FieldReadonlyPublishedSourceView to comparison.rs. It owns an Arc<FieldReadonlyPublishedSourceRecord> and one view identifier. The record retains actual observed forest/control/piece data, actual input length/covered intervals and the finite copy/edit views of THIS selected Field result operation. It is not FieldMetadataProjection, FieldPublishedSource physical origin, constructor state or a part root. It carries no Source/capability and cannot be passed to physical qualification. Record/view storage is scoped to the existing Field result comparison and its nested successful publisher expectations, never a global operation history.
+
+FieldPublishedSource gains readonly:Option<FieldReadonlyPublishedSourceView>. Its plain field_xml/metadata=None branch supplies None. Real publication does not fill this merely because it returned bytes. The selected existing scan fills the view only for the exact actual XML it consumed. The existing raw-carrier selection can provide its captured SOURCE view when that exact actual carrier is selected, or use the same mandatory scan. Never replace the XML selection to obtain a view. Each selected original/edited operand has its own record and role/story/actual Field occurrence. A same-name or same-bytes neighbor is not an alias.
+
+Pin these transform cases:
+
+| Actual old operation | Metadata-only handback |
+|---|---|
+| complex split_field_run37469 no-op | Move/retain the same view, no fictitious edit or copy |
+| Actual complex split37500 | Apply the exact old slices: 0..at, close_start..run_end, run_start..run_start+head.len, at..input.len. Record repeated copies separately. No deduplication by bytes |
+| complex selected result37318..37333 | Slice only the actual result_start..result_end after BOTH old split Results. A cut through a required metadata root is not complete |
+| simple append_word_child41635 | Observe its actual expanded XML at the later mandatory fldData scanner. No inferred correspondence from the pre-expansion empty syntax is needed |
+| simple old_start..original_inner.end35554..35580 | Slice that actual selected interval after old fldData ambiguity checks. fldData and non-result bytes are excluded by the exact old boundaries |
+| field_result_source_paragraph36646 | Wrap the selected view with its actual generated opening/closing extents from the existing framing out operand. The new paragraph frame is actual existing writer output, not an Original interval or Source root |
+| SourceSnapshots::child_source18115 / source_child_observed4672 | Carry the selected parent's read-only view separately from optional physical projection. After the existing source_fragment Result, apply its actual span, insertion point and growth from4758..4774. Inserted namespace bytes are Generated, not copied input |
+| Nested successful result comparison | Preserve actual view identity and Field occurrence/role/story while using the already existing prepared-child alias handback. Never borrow the parent's physical owner key or rename an independent child as its ancestor |
+
+These transforms retain actual control-node identity plus occurrence and normalized SOURCE route. They map bytes only to determine which already observed subtree was copied, cut or retained. They neither reparse nor infer node values from current typed metadata. Unknown/ambiguous mapping remains unavailable/conflicted. Parent and child controls at the same source interval are not substituted for one another. A repeated actual copy is a distinct occurrence and must match the destination node separately.
+
+Retain observation coverage until selecting the actual result view. When field_result_source_paragraph has actually emitted the generated p shell, attach its known real frame and graft only fully observed selected nodes. Then use the existing Source42 source canonicalization to derive the result's complete SOURCE record. This is not a generic claim that every prefix forest has one root or that an open wrapper was read. FieldReadonlySourceMetadata.frame is derived from that actual old wrapper. No source interval outside the mapped observation becomes complete.
+
+## Native caller and storage closure
+
+The attached Q1749-CALLER-CENSUS.json records all Source41 occurrences of the selected private helpers, including tests. It is a rebind list, not a new tracker. Extend existing functions rather than create an unreviewed wrapper hierarchy:
+
+* complex_field_result: final optional mutable published-source view output, Option<&mut Option<FieldReadonlyPublishedSourceView>>. It owns a fresh local lower CaptureResult for the scanner and merges that work before propagating the old scanner Result. It creates no duplicate wrapper. Its two production same-form callers pass actual original/edited captures. All existing diagnostic tests pass None unless they explicitly inspect the new sidecar. It forwards the observer to its sole complex_field_result_markers call and the resulting view through its two actual split calls.
+* complex_field_result_markers: final optional output Option<&mut FieldControlMetadataCaptureResult>. Its one actual caller supplies the selected operation capture. It retains exact old marker errors and stop.
+* split_field_run: optional mutable read-only view alongside existing optional physical projection. Both actual callers forward the same selected operation. The two transports are independent.
+* direct_word_element_spans_in_scope: final optional output Option<&mut FieldControlMetadataCaptureResult>. Only the two selected fldData calls35541/35542 pass Some. Every other actual production/test caller, including the existing direct_word_element_spans facade, passes None. Do not attach a capture to multiple scans of the same operand and call the duplicate work once.
+* SourceSnapshots::child_source: preserve its existing return triple and add a distinct optional read-only child-view handback in its actual internal context. Store owner views in SourceSnapshots.field_readonly_views, keyed by the ACTUAL parent/child owner used in that copy. Its one-field-per-role builder is seeded at tracked_field_result after the actual result wrapper, and cleared at the same role boundary as the old physical builder. Existing child callers continue their exact old operations.
+
+Add distinct SourceSnapshots.control_readonly_metadata associations at the actual existing control capture where child_source assigns the current CT_Sdt key. The SOURCE node comes from the current actual parent view and unique full selected control subtree. The TYPED node comes independently from the already adopted held-model accumulator. The actual model/control pointer is a local association key, not a value identity or Source permission. OriginalSource guards keep their own captured handles and pre-policy values. Publisher views do not overwrite them at capture time.
+
+All SourceSnapshots default/explicit literals gain empty new maps via their existing Default or exact explicit initialization. bind_field_clone, FieldCloneBinding and unbind must save/restore read-only aliases with the same actual scoped owner and failure cleanup as the existing occurrence/facts bindings21100 onward. Source42's prepared-child move must carry these distinct views/control associations under the same actual role/story/alias agreement, without populating physical coverage. Recount all FieldPublishedSource construction/destructure sites in the census. No public FieldComparisonSource or Field initializer changes occur.
+
+## Actual root selection and atomic expectation
+
+At compare_control_from_xml33322, old property compatibility, metadata diagnostics and child Results run before new selection. The actual output keeps original_xml metadata and replaces only its sdtContent, then restore_owner_root33941 and actual leaf shifts complete before record_field_control_policy33946. The existing root restoration can choose a source_frames.roots root independently of original_xml. The new selection therefore records BOTH the exact content-shell metadata source and the final actual root operand chosen by restore_owner_root21285. A default assumption that both came from original_xml is forbidden.
+
+Extend restore_owner_root with an optional metadata-only root-selection out operand, and forward it at its five already approved publisher callers. It describes which actual held roots entry was selected, or that no restoration occurred, after old scan/restore Result. No new root getter or read. It does not claim untouched sdtPr came from the restored root opening. Combine only the actual selected root/attributes from that operand and the actual retained sdtPr/sdtEndPr/other metadata subtrees from the original_xml view. If their correspondence is contradictory or unavailable, preserve that status rather than normalizing all metadata to one side.
+
+After all old control work succeeds, form the previously adopted separate metadata-only expectation. Its selected SOURCE values come from the actual XML scan/view and root-selection observations above, not automatically from the earlier raw Field snapshot and not from typed values. Its selected TYPED values come independently from the actual original held control. Its destination is the captured edited expected node with its actual Field/role/story/normalized-node correspondence and complete pre-policy facts. The original captured SOURCE channel may differ from a normalized publication. never pretend publication was a raw input copy. Only this exact successful writer selection can stage the corresponding expected metadata replacement.
+
+record_field_control_policy appends this expectation BEFORE its old permission-only early returns, including both control origins None and equal old payload pieces. PendingControls owners, qualified control indexes, physical receipts and Source are unchanged. Exactly-one-missing old correlation behavior remains. No successful metadata observation clears old pending policy or authorizes an unsupported control/type/dataBinding edit.
+
+Keep the adopted Metadata expectation vector/conflict frontier in all actual initializers and mark/rollback consumers. Both policy families are planned and validated completely at the existing reconciliation seam, then installed atomically. A complete destination with conflicting identity/pre-policy value refuses there, after old errors. One unavailable channel is not empty and never waives a contradiction in another complete channel. Direct c0/c1 guards without a successful publisher observation remain unequal. Equal metadata may produce an explicit no-change expectation, not erase the writer event. Equal-text neighbors, duplicate observations with different lineage and overlapping targets are conflicts, not interchangeable.
+
+## Truthful work and API inventory
+
+Select three additional Native numeric fields, subject to Root adoption before code: metadata_readonly_capture_events, metadata_readonly_attribute_visits and metadata_readonly_emit_visits. They correspond exactly to CaptureWork event_visits, attribute_visits and emit_visits. Existing eleven Source42 fields retain their exact meanings. The metadata family becomes fourteen fields including its existing bool, not fourteen usize fields. Do not relabel the original old94 as complete measurement.
+
+Transfer CaptureWork.metadata exactly once into the existing new-unit mapping. Transfer CaptureWork.arc_copies once into metadata_readonly_arc_copies. Add fact_copy_bytes to metadata_readonly_copy_bytes and fact_capacity_bytes to metadata_readonly_capacity_bytes. Count actual view/index/route operations in the corresponding existing binding/path/source-route units, actual Arc clones in metadata_readonly_arc_copies, actual expectation/equality/rollback operations in policy visits, and every actual new capacity/direct retained header at incurrence. No old reader event, old XML output copy or old output allocation is moved out of its existing old unit or charged twice. The three new counters describe new observation executions, not added Reader calls.
+
+Capture new per-event/attribute/emission work before any later old Err. Finish and view operations expose actual prefixes even when observation is unavailable. Add complete explicit/default/reset/read/copy/checked-delta closure for all fourteen metadata fields. Native reading an error prefix then later consuming a successful result must merge only the new suffix. No live-state reset, recursive TLS borrow, work quota, refund or global success invoice. Existing SourceSnapshots sizeof observations report the genuine additional map headers. Do not double bill those headers in new capacity totals. Observer borrowed input has no retained FieldSource/raw XML allocation, so no source-retention footprint is invented.
+
+The only additional lower shipping file selected by this recommendation is existing properties.rs. Existing comparison.rs owns the two scanner hooks, independent views and publisher transport. No text.rs, FieldComparisonSource, constructor/FieldSource, private input-pairing, content-control writer or public provider signature change is selected. The sole plan's HLD/API impact must explicitly add the capture API and three metadata counters before implementation. The core extraction stays in properties.rs: protected_source_residual_impl and its existing FieldResidualNode construction/attribute classification, field_residual_partitions and field_residual_emit_node. The Native frontend must use those same private interpretation/emission rules. If source rebind shows that sharing this core requires another existing lower file, disclose and review that exact extension before editing it. Do not add a new source file or module.
+
+## Directed material and qualification
+
+Use existing carriers and original fixtures, without changing their assertions to observed values:
+
+1. Keep original c0/c1 tag-only reordered controls as a strict direct negative, with both channels asserted complete where available. No publisher observation means no expected rewrite.
+2. Use the existing compact versus split result-control literal at Source42 comparison.rs46289..46302: PAGE result A plus result-control containing one two, versus one/space/two Runs. Prove genuine Field admission and one actual metadata scan on each chosen carrier, then exact metadata nodes/values/order and unchanged physical coverage. The transparent Run change must not create new control identity.
+3. Extend that existing carrier with original/changed tag, alias and attribute-free type metadata cases already in the approved matrix. The exact proposed tag partner replaces only the compact literal's result-control tag with changed-control on the edited side, keeping PAGE, A and one two unchanged. control_property_signature39304 excludes tag/alias and retains control_type/dataBinding, while control_metadata_diagnostics39314 reports and retains original metadata. This source fact proves its old property-compatibility stage, not runtime success of all later callers. For a genuinely old successful retained-root path, assert actual root/pr selection, both None PendingControls, nonempty independent SOURCE expectation and independent TYPED expectation before final success. Constructor/setup/old property refusal does not qualify this positive. If that existing typed old discriminator refuses before publication, preserve the refusal and retain the exact failure as an unqualified frontier rather than invent a different accepted grammar or call this positive passed.
+4. Exercise actual Publication with physical projection absent, existing proved raw-carrier selection, ParsedRaw versus changed current model, same-owner clone and changed-owner normalization. Assert which real source was scanned, with no equality-selected input, extra writer/getter or altered old Result. Include generated publication with no physical Source. SOURCE and physical availability are separate assertions.
+5. Directed packed complex Run splitting must assert actual close/head copy pieces and selected result interval from the old operation. Include shared source, two real controls with equal text and metadata-neighbor collision. Required partial/cross-boundary/duplicate/foreign view cannot select the equal neighbor. Keep unsupported marker/control crossings refused.
+6. Preserve the original source-only text/date and paired/empty metadata cases. Add genuine empty/present sdtPr, sdtEndPr opaque payload, namespace alias/rebinding, original root attributes distinct from retained child metadata, and the actual final root-restoration operand. No extra raw parse may obtain the expected facts.
+7. Keep old bad marker/old reader errors and earlier child Results in their exact stages. Observe a successful metadata prefix before a later old scanner or child error. Both expectation families and alias maps restore exactly. no partial expected update or new early metadata Err is permitted.
+8. Required missing/ambiguous SOURCE capture, complete TYPED mismatch, inverse availability, equal-piece metadata change, nested publishers, duplicate/conflicting targets and foreign actual Field role/story all keep their independent strict postconditions. A missing optional observation is never a receipt or automatic equality.
+9. Check actual event/attribute/emitter prefix counts, the complete new fourteen-field vector and old94/G/P equations. G/P acquisition has zero selected publication-scan work where not executed. Publisher work is measured in its real later phase. Assert no new Reader/read_event count, getter, writer invocation or grammar change. A positive needs named assertions reached with invalid=false, not arbitrary101 or setup failure.
+
+All fixtures, work and lifecycle are prospective and UNRUN. Full acceptance/Reject/save-reopen, current lower/Native scope, HLD, independent full working and LOCAL/final gates remain due. The source-based producer avenue and callable/storage boundaries are specified, but it is **not yet adopted or implementation-ready permission**: independent review must specifically assess the same-event interpretation boundary, marker-stop coverage proof, property-core reuse, all current caller rebinds and the three new counters. Root must make those exact contract choices before any source grant. No plan/status/provider claim or Rust candidate accompanies this material.
+
+## Concrete captured-tree schema and projection rules
+
+The following fixes the internal state/data spelling for implementation and review. These are private concrete members in existing properties.rs unless explicitly public above. They are not another public parser or a caller-supplied proof object.
+
+FieldControlMetadataCapture<'src> has input:&'src [u8], window:Range<usize>, nodes:Vec<ResidualNode>, lexical_names:Vec<String>, attributes:Vec<Vec<FieldControlMetadataCapturedAttribute>>, scopes:Vec<Vec<(String,String)>>, closed:Vec<bool>, stack:Vec<usize>, covered:Vec<Range<usize>>, pending:bool and work:FieldControlMetadataCaptureWork. The existing ResidualNode child/event indexes and same field classification are retained. Each aligned vector slot refers to the same captured node id. Index mismatch, duplicate source-node/route association, range overflow or an unresolved required name sets pending. It does not become a new old-parser error. Additional actual storage for each aligned vector is observed when it grows.
+
+FieldControlMetadataCapturedAttribute has lexical_name:String, namespace:Option<String>, local:String, encoded:String, decoded:Option<String> and declaration:bool. decoded None records the actual observation decode failure and makes a required metadata observation pending. It is not an empty value. namespace/local derive from the actual delivered event's active declaration stack. Namespace declarations retain their decoded URI and lexical prefix. Empty namespace and unavailable namespace are not conflated. Keep order/duplicate status from the actual iterator. do not insert into a map and silently erase duplicates. Unknown metadata attributes remain exact encoded payload with their real expanded name and actual scope. Known modeled values use the existing protected-source classification and normalization, including id handling, not the current typed model.
+
+FieldControlMetadataCapturedData owns nodes, lexical_names, attributes, scopes, closed:Vec<bool>, payloads:Vec<(Range<usize>,String)>, control_nodes:Vec<usize>, source_routes:Vec<FieldControlMetadataSourceRoute>, covered, input_len:usize and pending:bool. payloads contains nonoverlapping maximal selected sdtPr/sdtEndPr opaque/event lexical material needed by the old metadata emitter. It does not hold a whole Field result or body XML. Metadata root opening/attribute values are already structured. For an unknown metadata subtree whose old semantics require verbatim raw XML, retain its exact selected lexical bytes, once, while finish still borrows input. Record actual String length/capacity and vector growth. A metadata emitter raw lookup must be fully contained in one real retained payload range. a missing range is pending, never fabricated from another equal subtree. No source buffer reference escapes finish.
+
+FieldControlMetadataCapturedTree has data:Arc<FieldControlMetadataCapturedData>, views:Vec<FieldControlMetadataCapturedView>, current:usize and pending:bool. FieldControlMetadataCapturedView has pieces:Vec<FieldControlMetadataCapturedPiece>, ends:Vec<usize>, output_len:usize and frame:Option<FieldControlMetadataCapturedFrame>. FieldControlMetadataCapturedPiece is exactly Input(Range<usize>), Prior{view:usize,source:Range<usize>}, or Generated(usize). Prior must name an earlier view, with checked in-bounds interval. Input refers only to actual delivered captured input. it does not mean Original/Source. Repeated parts remain repeated. Output ends are checked cumulative lengths and must equal output_len. There is no cyclic reference, arbitrary external source or new root allowance.
+
+FieldControlMetadataCapturedFrame has prefix:String, bindings:Vec<(String,String)>, opening:usize, closing:usize and output_len:usize. Its values come only from the ACTUAL existing field_result_source_paragraph handback. Verify opening+selected_length+closing equals output_len. Do not use it to repair a missing real control parent, field marker, SOURCE node or captured event. It supplies only the actual generated paragraph scaffold omitted by the selected source slice.
+
+copy_parts creates a view of the actual selected parts and validates their checked concatenated length against the actual old output length supplied by its caller. child creates a view with the actual old source interval split around its known namespace insertion, with Generated covering exactly the inserted declaration bytes. paragraph adds only its actual generated opening and closing. All public operations return their new work delta in CaptureResult, not a cumulative bill silently merged twice. They clone only the metadata data Arc, and observe that clone. New view storage is observed at allocation. A no-op can move the existing view where ownership permits. it must not invoice a nonexistent copy. Drop obsolete transient view descriptors after the handback rather than retaining every old operation beyond this comparison.
+
+retained_control selects metadata for the exact control occurrence in current view. Its root argument is the actual roots-entry node view returned by old root restoration. It retains the selected root's lexical/expanded name and actual selected attributes, and the original_xml view's sdtPr/sdtEndPr/other selected metadata children. Recompute effective scopes using the structured declaration layers, preserving each child's own real local declarations and namespace undeclarations. Resolve the retained lexical names/attribute prefixes under that resulting scope without an XML Reader or lexical tokenization. A required unresolved/contradictory name, duplicate expanded attribute or ambiguous node is pending. It cannot be relabeled as an empty observation. Unknown attribute values or raw opaque payload are not decoded into a new typed permission. Their exact bytes and resulting effective scope remain the SOURCE facts compared by the existing emitter.
+
+The source/piece emitter is reused over these OWNED structured nodes and lexical metadata payloads. It does not scan payload strings to discover elements or invoke protected_source_residual_impl. The same old opaque boundary rule remains: an opaque metadata subtree's raw payload stays raw, with its actual scope. it does not become newly modeled child permission. Node/source-route ancestry outside metadata roots remains the same actual witnessed forest. Emission/canonicalization may walk those retained nodes as selected metadata work, but never repeat an XML reader traversal or entire held-model walk. Count each actual new emitter and scope/attribute binding operation.
+
+Work includes construction and temporary data even if the eventual view is pending. Arc allocation headers are not claimed exact allocator bytes. Direct concrete captured-data/view/capture state payload sizes and actual Vec/String capacities are logical storage units, distinct from unknown allocator/control-block overhead. The borrowed input is not charged as copied XML or retained FieldSource memory. Captured lexical metadata String bytes are new real copied payload and are charged. The original old XML allocation/copy counters continue their old quantities and no new numerical allowance appears.
+
+## Exact Source41 rebind census and target correspondence
+
+The JSON occurrence list includes definitions separately and is not an invented function-count assertion. Source41 has8 actual `.child_source` calls at20442/20524/20561/20616/20653/20701/20785/20852. All propagate the separate read-only owner-view context where present, regardless of parser/physical availability. otherwise they leave it absent. All9 source_child_observed lexical occurrences, including the existing facade and tests, retain their current old output/Result behavior. Only the actual SourceSnapshots child producer installs the mapped read-only view for its actual child owner. Do not turn every unrelated source_child facade into a metadata observer.
+
+There are10 complex_field_result occurrences including its definition, with2 production selected publishers and7 existing test calls. There are2 complex_field_result_markers occurrences including its definition and sole caller. There are3 split_field_run occurrences including its definition and two calls. direct_word_element_spans_in_scope has25 occurrences including its definition, the existing facade, selected two fldData producers and all ordinary/test consumers. Every nonselected call supplies None. restore_owner_root has6 occurrences including its definition and exactly five publishers26673/31934/32335/33287/33941. FieldPublishedSource has11 construction/destructure occurrences. field_xml_observed has4 occurrences including definition, two publishers and the plain facade. field_policy_mark has15 occurrences including definition and14 callers. rollback_field_policy has17 including definition and16 callers. Rebind every occurrence before code application and regenerate the same bounded census at actual Base, not only these historical line numbers.
+
+Keep TWO SOURCE route identities through projection: the control's independently observed full chosen-input normalized ancestry and its actual selected-result-relative ancestry. Cutting a result does not rename the captured expected Field's node silently. The actual existing Field occurrence, role/story, alias binding and control-capture owner establish the containing comparison domain. Within that domain the independently observed SOURCE route/node/control association identifies the candidate target. The separate TYPED route cannot fill a missing SOURCE node. A root from a different Field, story, role or captured data object cannot match by metadata/text/route equality alone. A copied occurrence needs its actual copy edge and unique target. Missing or ambiguous complete destination correspondence remains an unresolved expectation at the existing correlation seam. It never authorizes Source or a blanket fallback.
+
+Native uses emit output control/source-route indexes only with that same tree/view. retained_control validates that the selected source route belongs to its current view and names the exact copied control root. A foreign view index or equal neighbor cannot select it. No caller constructs a source token from control index0 alone.
+
+The final public Capture API additionally includes work(&self) as the immutable observation snapshot specified above. It has no source getter, reset, serializer or Reader accessor. No Field/FieldComparisonSource public API or storage changes are selected. The fourteen-field Native family and this new public observation API are the exact choices requiring fresh contract review and canonical adoption. This single proposal contains the whole selected direction. no competing implementation plan or patch is supplied.
+
+A copy view may fragment only a Run scaffold that the ACTUAL old split operation fragmented, with close_run supplying its real already-read boundary. It must retain full chosen-input ancestry separately from selected-result-relative ancestry. It cannot transparently fragment a Paragraph/Table/Row/Cell/Control/Hyperlink or unknown real container merely because doing so would find an equal metadata neighbor. Whole closed metadata roots can travel through actual copy parts. A required root that crosses a cut becomes pending. The current open end Run outside the selected result is excluded, not closed by assumption. These rules are independent of physical owner qualification.
+
+The observer still processes delivered wrapper events for namespace stack balance, but adds SOURCE forest nodes only for its actual selected window. Artificial scope scaffolding from direct_word_element_spans_in_scope is not a Field root. A genuine generated paragraph frame is attached only after the old result wrapper has executed, using its actual framing lengths/prefix/bindings. No public capture result by itself confers whole-input completeness. emit succeeds only after the selected view's required nodes/coverage and real frame have been checked.
+
+For work/ownership precision, finish takes any selective lexical metadata copies before its borrowed input dies. abort takes none of those deferred copies. It still returns the actual earlier namespace/name/attribute/state storage prefix. Logical concrete temporary state payload is an explicit size_of unit, not claimed compiler stack allocation or RSS. Arc control-block/allocator/tree implementation overhead remains unknown. Retaining an immutable metadata record is distinct from retaining raw FieldSource. Every new metadata Arc hold, including one dropped on later old failure, is observed without enclosing an old operation or recursive callback in a work lock.
+
+The proposal's exact remaining qualification boundaries are actual post-remedy Base/caller rebind, independent changed-contract assessment, canonical adoption, implementation/type-check, directed old/positive/error-prefix tests and full LOCAL/lifecycle. It does not claim that a current SOURCE observation, public success, completed producer or runtime example already exists. These boundaries are not permission to leave a missing source association as an equal empty channel. A known complete target contradiction remains strict at the existing correlation seam, and all old results precede that new postcondition.
+
+
+### Incorporated Q1749 API and work index
+
+```json
+{
+  "mode": "NORMAL prospective Q1749, no implementation or approval",
+  "public_types": {
+    "FieldControlMetadataCapture": {
+      "lifetime": "src, borrows actual old scanner input",
+      "private_members": [
+        "input",
+        "window",
+        "nodes",
+        "lexical_names",
+        "attributes",
+        "scopes",
+        "closed",
+        "stack",
+        "covered",
+        "pending",
+        "work"
+      ],
+      "methods": [
+        "new",
+        "event",
+        "work",
+        "abort",
+        "finish"
+      ]
+    },
+    "FieldControlMetadataCaptureResult": {
+      "public_members": {
+        "tree": "Option<FieldControlMetadataCapturedTree>",
+        "covered": "Vec<Range<usize>>",
+        "pending": "bool",
+        "work": "FieldControlMetadataCaptureWork"
+      }
+    },
+    "FieldControlMetadataCapturedTree": {
+      "private_members": [
+        "data",
+        "views",
+        "current",
+        "pending"
+      ],
+      "methods": [
+        "copy_parts",
+        "close_run",
+        "child",
+        "paragraph",
+        "retained_control",
+        "emit"
+      ],
+      "ownership": "Arc retains structured metadata/selective metadata lexical payload only, no FieldSource or full Field/body XML"
+    },
+    "FieldControlMetadataCaptureWork": {
+      "public_members": {
+        "metadata": "FieldControlMetadataWork",
+        "event_visits": "usize",
+        "attribute_visits": "usize",
+        "emit_visits": "usize",
+        "fact_copy_bytes": "usize",
+        "fact_capacity_bytes": "usize",
+        "arc_copies": "usize",
+        "invalid": "bool"
+      }
+    }
+  },
+  "new_native_fields": {
+    "metadata_readonly_capture_events": "usize",
+    "metadata_readonly_attribute_visits": "usize",
+    "metadata_readonly_emit_visits": "usize"
+  },
+  "native_metadata_family_total": 14,
+  "native_metadata_family_numeric": 13,
+  "native_metadata_family_bool": 1,
+  "old94_preserved": true,
+  "source42_11_preserved": true,
+  "public_FieldComparisonSource_changed": false,
+  "FieldSource_lease_or_constructor_binding": false,
+  "new_lower_shipping_file": "crates/rdocx-oxml/src/properties.rs",
+  "new_upper_shipping_file": "crates/rdocx/src/comparison.rs",
+  "new_xml_readers": 0,
+  "new_reader_events": 0,
+  "new_semantic_getters": 0,
+  "new_writers": 0,
+  "new_metadata_interpretation": true,
+  "separate_explicit_review_choices": [
+    "same-event metadata attribute interpretation/core reuse",
+    "bounded captured-tree projection and real marker early-stop coverage",
+    "three additional Native actual-work fields"
+  ]
+}
+```
