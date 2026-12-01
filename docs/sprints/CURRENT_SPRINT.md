@@ -10324,3 +10324,8 @@ The native handover labels the new unexecuted Source39 helper as the qualified S
 ## Q-S961-INT-1738, F-X405 forward the context through existing Ruby writers
 
 The current Ruby annotation writer directly calls the selected Run writer and publishes Ruby properties and retained raw vectors, but lacks the surrounding Body parent. Extend the migration scope to existing ruby.rs and group its private property/start/end role, original context and emission operands in the existing PropertyReplayContext. Forward the same actual Body account and genuine maps through annotation Runs and raw writers, preserving the old annotation template-capture None, schema order, source policy and scope lifetime. Keep central storage collection unchanged. Different changed-contract assessment and explicit implementation grant precede this existing-file transport migration. No new public API, Source or allowance is created.
+
+
+## Q-S961-INT-1739, F-X405 keep the Body parent separate from template capture
+
+Actual checkpoint6 finite qualification reaches compiler E0308 at text.rs:7340. The existing local template capture shadows the new borrowed Body capture inside normalized_from_plan, so the mapped paragraph writer receives the wrong account type. Adopt distinct local naming for the actual old template capture and continue forwarding the unchanged genuine Body parent. Preserve the template lease operand, old algorithm and error order. Seal the failed compiler evidence, obtain affected independent source assessment and compile the successor before behavior qualification. No semantic test body ran and this failure supplies no semantic RED or provider credit.
