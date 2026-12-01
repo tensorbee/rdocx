@@ -10309,3 +10309,18 @@ Independent material review of the temporary taken-gate proposal finds that its 
 ## Q-S961-INT-1735, F-X405 retain independent state until document output acceptance
 
 The independent document account must be acquired after the existing validation/root-scope prefix and remain alive through the caller's later fallible w14 declaration and final Vec acceptance. Return the optional newly owned independent account from existing write_part_contents, retaining it in existing write_part until the old output Result succeeds and same-state finish runs. Actual Some-parent scoped/contextual calls return no new owner and retain their inherited terminal boundary. Preserve old error priority, one acquisition and all existing public paths. Different contract assessment and explicit implementation grant precede this private return refinement.
+
+
+## Q-S961-INT-1736, F-X387 qualify rendered warning observations
+
+The current diagnostic mode renders compiler diagnostics to stderr. The proposed native capture counts only compiler-message JSON records under a generic warning_count, which can falsely report zero. Preserve complete stderr, label the JSON-only unit explicitly and report actual rendered warning count only when independently qualified. Keep an unqualified count explicit instead of inferring warning-free output. Preserve the unexecuted preparation and seal a corrected successor before different assessment or execution.
+
+
+## Q-S961-INT-1737, F-X387 separate predecessor and new helper identities
+
+The native handover labels the new unexecuted Source39 helper as the qualified Source38 helper. Name the actual executed Source38 predecessor4d57c2a4 separately from the unexecuted successor75dd806e. Preserve the historical preparation and exact source attribution. Static preparation does not supply actual execution credit.
+
+
+## Q-S961-INT-1738, F-X405 forward the context through existing Ruby writers
+
+The current Ruby annotation writer directly calls the selected Run writer and publishes Ruby properties and retained raw vectors, but lacks the surrounding Body parent. Extend the migration scope to existing ruby.rs and group its private property/start/end role, original context and emission operands in the existing PropertyReplayContext. Forward the same actual Body account and genuine maps through annotation Runs and raw writers, preserving the old annotation template-capture None, schema order, source policy and scope lifetime. Keep central storage collection unchanged. Different changed-contract assessment and explicit implementation grant precede this existing-file transport migration. No new public API, Source or allowance is created.
