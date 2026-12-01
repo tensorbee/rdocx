@@ -9469,3 +9469,13 @@ Q1724 and Q1745 contract adoption: independent changed-contract pass2 records ze
 ## Q-S961-INT-1746, F-X387 correct incorporated source-route prose
 
 The staged gate finds a prose semicolon in the newly incorporated Q1745 route rule at the sole plan line5193. Preserve all original reviewed appendices and the unamended canonical adoption image, then use a sentence boundary in the canonical prose. The source-route semantics, public/work schema, findings and runtime status are unchanged. Record both canonical hashes and rerun the actual staged gate before committing or granting source work.
+
+
+## Q-S961-INT-1747, F-X387 pair source Weak handles after real exclusive-access barriers
+
+Independent retained-input contract pass1 D1 proves that pairing immediately after complex binding crosses the old unconditional Arc::get_mut exclusive-access operand and would panic with a live Weak. The grouped pairing also needs a point after its old mutable-source borrow ends. Adopt exact final safe handoffs after those old barriers and bookkeeping, preserving get_mut, old facts and Result order. Do not force extra COW, weaken source identity or replay a constructor. Pin all pairing/caller/work changes and directed absent-publication-operand and real-group controls before a different affected contract review.
+
+
+## Q-S961-INT-1748, F-X387 measure all actual receipt validation work
+
+Independent retained-input contract pass1 D2 identifies newly executed complete_selected scans outside the selected31-unit schema: unselected constructor controls, layout tests, observed-control search comparisons and the temporary cloned layout before possible refusal. Adopt explicit real validation and temporary-storage units at incurrence, preserving existing31 units and old94 meanings. Cover unrelated-control growth with the same selected receipt and refusal after the real layout clone. No counting replay, success-derived bill, new quota or performance defect is inferred. Different affected assessment and canonical adoption precede code.
