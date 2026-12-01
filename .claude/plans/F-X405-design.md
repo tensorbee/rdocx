@@ -15496,3 +15496,3368 @@ Different contractpass3, explicit Root decision and coherent source qualificatio
   "classification": "PROPOSAL finite producer table governs classification. Diagnostic format strings and raw unchanged payload copies are not automatically namespace insertions. Every actual generated wrapper prefix and named closure in these ranges is explicitly selected."
 }
 ```
+
+
+## Q-S961-INT-1817 and Q-S961-INT-1821 adopted complete continuation contracts
+
+INT adopts the complete independently clean direction3 building-block and TOC contracts below under the standing user ruling. Building-block contract pass3 95fe1826 and TOC substantive pass1 plus affected clean pass2 15e7b799 are the independent review basis. Source31 author has ended its source phase and released the compiler lane. Its original1106813-byte906dd authoring and check identity remains historical and is preserved verbatim as this plan prefix. This adoption does not relabel Source31 or extend its implemented scope.
+
+Q1817 explicitly adds TWO purpose-bound lower Rust APIs: ParseCaptureWork::for_document_with_building_block_body and CT_Body::to_xml_with_body_work with the specified concrete Vec writer. Q1825 explicitly selects only the six named actual held internal glossary relationship families inside building_block_body_work before its sole acquisition. Global Staging, K, fixed profiles, Source policy and the Q1810 roster stay unchanged. The actual metadata selection and allocation work remains measured. These two additions are separate from the TWO Q1810 lower additions already selected, for four additions across those two amendments. API8, HLD5, installed/package/WASM and final SemVer/F321 inventory must disclose them. No new file, module, crate, trait, generic or flag is selected.
+
+Q1821/Q1830 select private transport and existing contextual readers/producers only, with no additional public API. All old typed reads and actual producer positions remain, including genuine GeneratedTables/Bibliography simple construction, standalone validation, the distinct consumed-start role, clone-only fast path, fallback, style/layout and reopened acceptance. Future Q1826 root-publisher work must reuse the selected concrete Native root-binding core rather than creating a parallel helper.
+
+The later direction3 clauses below supersede earlier quoted direction1/2 closure or prospective adoption wording only for their explicitly corrected edges. Earlier unrelated ordinary operation root debt stays pending. These are selected contracts, not implemented or qualified capabilities. Explicit bounded writer grants, current-source rebind, meaningful controls, genuine independent microscope, LOCAL/provider/INPUT, HLD and all final gates remain required. No formal story status changes or completion claim follow.
+
+
+### Adopted complete Q1817/Q1818/Q1823/Q1825 proposal
+
+# Q1817 direction3, Q1818 glossary discovery, Q1823 and Q1825
+
+Normal prospective design for a DIFFERENT independent contract review and separate Root adoption. This is a distinct sibling to Q1810/Q1815, not a silent extension of their selected update-from-fragment/extraction operations. Exact current plan/source/dependency pins are in PINS.json. Preserve all prior F405 contract/input/domain/acceptance/profile/LOCAL/HLD/final obligations. No source, runtime, implementation readiness or approval follows.
+
+## Concrete old operation and real gap
+
+Aliases B,C,N,D mean crates/rdocx/src/building_block.rs, comments.rs, document.rs and crates/rdocx-oxml/src/document.rs in the exact Source28-compatible images. Complete191 Rust input/caller pins are reused, not moving Source29/56. B352 replace_building_block validates stale glossary part then clones host, looks up ordinal, compares facade_block(part).body with actual supplied block.body, serializes changed Body at370, UTF8-decodes and performs the exact literal first replacement at373-377, omits comments, wraps at380, reparses, applies metadata, preserves drawing ids, reconciles comment removal, reopens and validates result identity/equality before final commit. Body::to_xml acquires only the Body locally. Late reopen acquires from already mutated candidate. Neither is original host+supplied Body admission.
+
+B540 update_building_block is a real public alias. Its checked snapshot, duplicate-name and unchanged dependency-backed Body guards precede its B558 delegation. Tests in existing integration/regression binaries call replace directly. No selected Q1810 import/extraction path calls this replacement. Shared wrapper is a leaf only. The new root below fixes this exact public operation and alias, preserving their earlier required guards and staged atomicity.
+
+## Chosen original inputs and exact lower factory
+
+Original numeric inputs are actual current host CT_Document/notes/comments/glossary and its actual Staging XML slots, PLUS the actual supplied BuildingBlock.body. Name/category/description/GUID/gallery/behaviors/policy strings provide no Body capacity. No serialized Body, rewritten/wrapped bytes, reopened model or cloned candidate is new input. Supplied Body current/original/raw/property alternatives are counted by the existing real WordOwner::Body fold. Owner/member/Arc deduplication remains existing protocol. Equal independent owned payloads remain separate, actual shared children count once under existing identities. K/baseline0/spent/sticky law remains exact.
+
+Add this one additive doc-hidden PURPOSE-BOUND public constructor on existing ParseCaptureWork<'static>.
+
+```rust
+#[doc(hidden)]
+pub fn for_document_with_building_block_body(
+    document: &CT_Document,
+    footnotes: Option<&crate::footnotes::CT_Footnotes>,
+    comments: Option<&crate::comments::CT_Comments>,
+    glossary: Option<&crate::glossary::CT_GlossaryDocument>,
+    story_parts: &[&std::sync::Arc<Vec<u8>>],
+    body: &CT_Body,
+) -> Result<Self>
+```
+
+It uses the SAME existing held-input frontier once, adding HeldModelInput::Word(WordOwner::Body(body)) alongside current for_document roots. Factor existing for_document acquisition into a private concrete common function with the same first five operands and final building_block_body:Option<&CT_Body>. Existing for_document passes None, this new constructor Some. Preserve old caller signatures, root selection and actual checked reserve count with one additional potential slot. No new HeldModelNode/Input variant, trait, generic, public numeric hook, source map/role, callback or factory for arbitrary detached models. Actual two public operation roots replace/update are the named consumers.
+
+Add exact private substantive Native root in existing field.rs ownership neighborhood:
+
+```rust
+pub(crate) fn building_block_body_work(
+    &self,
+    body: &rdocx_oxml::document::CT_Body,
+) -> Result<rdocx_oxml::document::ParseCaptureWork<'static>>
+```
+
+It selects the SAME original Staging physical slots F1065 uses and calls the new purpose-bound lower factory with actual self document/notes/comments/glossary and supplied Body. Share actual host slot-selection code with existing field_body_work, no copied policy or account acquisition followed by extension. Counts/capacity/reservation/private metadata work are observed separately. Result stores numeric state only. No original borrowed model or Body lifetime escapes.
+
+## Exact public-root and staged-result structure
+
+Keep public replace_building_block/update_building_block signatures unchanged. Add two private substantive methods in existing building_block.rs:
+
+```rust
+fn check_building_block_replacement_target(
+    &self, glossary_part: &str, ordinal: usize,
+) -> Result<()>
+
+fn prepare_building_block_replacement(
+    &self,
+    glossary_part: &str,
+    ordinal: usize,
+    block: BuildingBlock,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<(Document, BuildingBlockInfo)>
+```
+
+The target check contains actual stale-part and stale-ordinal errors once, using borrowed original self rather than cloning just to validate existence. Public replace runs it, then acquires building_block_body_work(&block.body), then calls the preparation core. Moving the old ordinal existence check before candidate clone is explicit. It preserves the same error and unchanged original state, avoids a derived clone before entry admission and gives stale target priority over new acquisition failure. It does not clone facade/body or perform semantic writer validation. The original selected part remains valid across readonly acquisition and exact clone. Preparation selects the already checked ordinal in the candidate without a second fallible validation pass.
+
+Public update keeps its OLD checked_building_block, building_blocks duplicate-name and unchanged dependency-backed Body guards before entering this same target check/acquisition. Those existing guard snapshots may clone old model data as part of their required validation prefix, but supply no new numeric input credit. They are not namespace outputs or the replacement candidate. Do not move their established errors behind a new root failure. Then update acquires from original self and actual supplied block.body and invokes the SAME preparation core, instead of calling public replace and reacquiring.
+
+The preparation core contains the current replacement body algorithm ONCE, clones original host once AFTER acquisition, and returns the fully reopened candidate plus validated result. It does not commit self and does not finish. Each public root finishes its actual owned account only after old result lookup and result.block equality checks succeed, then calls existing commit_staged_mutation. Failure anywhere leaves the live original host unchanged, while actual incurred work/I/O prefix remains. No additional root is made from candidate, reopened result or output XML. No universal rollback of old external effects is promised.
+
+New entry acquisition refusal is an explicit acceptance boundary after required old guards and before candidate production. With acquisition success, old Body writer/UTF8/comment/metadata/dependency/read/reopen/result errors keep their reached order. Do not promise every later old error wins after a genuinely failed new acquisition. No error-string classifier or catch-and-false behavior.
+
+## Concrete inherited Body writer
+
+Frozen D16025 exposes ordinary CT_Body::to_xml<W> but its private substantive write_marked already takes capture. Add one public doc-hidden substantive companion with the ACTUAL current Native Vec sink, without a speculative new generic parameter:
+
+```rust
+#[doc(hidden)]
+pub fn to_xml_with_body_work(
+    &self,
+    writer: &mut quick_xml::Writer<Vec<u8>>,
+    capture: &ParseCaptureWork<'_>,
+) -> Result<()>
+```
+
+It invokes the SAME write_marked(writer,PartWrite::Whole,&mut |_|{},None,None,Some(capture)) once. Word work None and actual standalone emitted-parent None preserve the old writer policy. It never acquires/finishes. Old CT_Body::to_xml signature/body remains. The companion is substantive actual Body output, not a numerical forwarding hook. Body storage, schema child order, current record/section/source authority and writer error behavior remain exact. B370 calls this companion on actual supplied Body with the root parent. No temporary Document/Body clone, alternate parser or synthetic parent scope.
+
+## Literal declaration producer, exact old oddities
+
+After actual Body serialization retain exact String::from_utf8 and old invalid glossary body encoding error BEFORE the next producer. Add private substantive helper:
+
+```rust
+fn restore_bare_body_word_declaration(
+    xml: String,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<String>
+```
+
+It preserves the OLD first literal String::replacen("<w:body>", replacement,1) policy. Do not restrict it to a presumed root, normalize another prefix or fix an unrelated lexical oddity. If the old exact literal is absent, no namespace is inserted, but actual parent refusal still gates successful output copy. If present, construct the one REAL replacement start w:body, call existing public try_push_preescaped_namespace_attribute with xmlns:w and W_NS before its actual writer emission, then use that exact replacement string once. Keep old bytes and quotation. No duplicate parser/writer of the full Body, no numeric debit interface and no escaped/rebuilt output as input. Ok(false) becomes Error::Other("building block Body declaration byte overflow".into()), Err retains existing Body error conversion. This explicit new producer error is after old UTF8 decode. Actual namespace byte demand is the existing push's physical escaped declaration, once, never whole output length or replacement count guessed from final bytes.
+
+Document::omit_comment_markers stays lexical and unchanged. B380 then calls Q1815's exact glossary_body_as_document_in(&omitted,Some(capture)), not its unowned legacy facade. It retains actual prefix search, one namespace producer, old body attrs/Start/Empty/Eof/XML errors and parent result gate. Existing contextual CT_Document::from_xml_with_body_work(&body,capture) reparses at the old point, and its body is installed ONLY in the local supplied block. Actual metadata apply_block then runs in original order. No projection equality shortcut or altered Body comparison. The wrapper/helper contract depends on separate adoption of Q1815 or simultaneous independent review of its exact signature here. Its actual selected Q1810 B654 caller remains same parent, and its formerly unowned B380 caller is closed by THIS amendment.
+
+## Exact drawing and comment continuation
+
+Select existing Native document.rs method core:
+
+```rust
+pub(crate) fn preserve_glossary_drawing_ids_staged_in(
+    &mut self,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+```
+
+Existing preserve_glossary_drawing_ids_staged() remains a compatibility facade passing None for its other already existing operation roots, with their independent F405 implementation debt unchanged. The common body is the SAME actual glossary serialization/drawing id scan/identifier extension. Some calls existing glossary.to_xml_with_body_work, None old to_xml. Selected B385 passes Some root. No held model root renewal or interpretation of drawing id output as input. Actual other B472/611/631 callers are in CALLERS and are not silently qualified by this new helper.
+
+Comments require concrete same-parent transport through their actual source clone and install descendants. Select exact private/public(crate) common forms in EXISTING Native comments.rs:
+
+```rust
+pub(crate) fn reconcile_comment_removal_in(
+    &mut self,
+    before: &Document,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+
+fn reconcile_comment_removal_at(
+    &mut self,
+    before: &Document,
+    owner: &str,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+
+fn remove_comment_ids_staged_at(
+    &mut self,
+    owner: &str,
+    ids: &HashSet<i32>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+```
+
+Old reconcile_comment_removal(before) signature stays and delegates None to the common body. All its actual callers and their existing root debts are recorded, not called valid independent ownership by this packet. Selected B386 invokes common Some(capture), whose owner loop keeps actual main/local glossary ownership checks and passes capture unchanged to _at. The _at method's only caller is that loop. It clones actual BEFORE host at C5940 and flushes source and self via EXISTING flush_to_package_in(None,None,capture) instead of public None wrappers. Make existing N35259 flush_to_package_in pub(crate) with its EXACT optional TemplateMainWriter, read_receipts and capture operands, no algorithm or Source policy change. It is an inherited body, not a new root.
+
+Marker inventory and definition-entry scans retain their actual lexical source algorithms. Ownership is a TYPED-read boundary, not a Reader-only leaf. The exact ownership-wrapper/graph/contextual reader continuation and caller dispositions are selected in direction2 below. Preserve owner error, no-decrease and no-defined-decrease early returns and actual missing/duplicate/ambiguous source proofs. Only if real removals exist does _at call remove_comment_ids_staged_at(owner,&removed,capture). The other actual direct caller C2593 passes None, preserving its existing separate operation root obligation. No new input or account is created by either branch.
+
+C6023 retains actual ownership/range selection, ambiguous overlap errors, source XML slices, drain order, CT_CommentsEx parse, identifier retirement, empty-part removal and layout invalidation. At its C6093 install invoke actual set_story_source_xml_with_body_work(self,&part,xml,None,capture). Make that EXISTING N19452 method pub(crate), with EXACT existing XML/optional Source tuple/optional Body operands and its current contextual read/primary/fresh-reference/serializer/install gates. No new parser, source map or model root. Some arrives from Q1817 root all the way down. Old None consumers remain separate existing roots. CT_CommentsEx::from_xml is a lexical sidecar parser that creates no Body work owner or namespace closure and keeps its existing old Result. No Parent argument is invented merely for string/range scanners.
+
+Finally selected candidate uses existing prepare_and_reopen_staged_in(capture), keeping actual same parent through normalization, package preparation, readback and debug reference. No ordinary prepare_and_reopen_staged or late original-document reacquisition. Obtain old BuildingBlockInfo and compare full old result before public root finish and final commit. Separate Word limits/leases/maps and Source eligibility retain exact old owners throughout.
+
+## Finite caller/visibility and scope contract
+
+CALLERS.json is the full exact-token census in191 frozen Rust inputs, including actual12 direct test calls to replace_building_block plus B558 alias, unchanged metadata helpers and every affected existing optional-core caller. Public test callers keep old APIs, setup, payloads and exact expected errors. No test is converted to a fake parent or normalized source. Common helper changes carry explicit old None for callers outside the selected replacement operation, without asserting those unrelated operations completed their original F405 root migration.
+
+Existing product files: lower document.rs for purpose-bound constructor and concrete Body writer, Native field.rs for actual host slots, Native building_block.rs for two roots/staged core/two namespace producer continuations, Native document.rs for contextual drawing method and the two narrowly required pub(crate) visibilities, Native comments.rs for this finite comment continuation. comments.rs is already selected in current F405 scope, but Q1817 explicitly names these additional methods before any source grant. No new source file/module/trait/generic/feature or public Native input field. No new persistent Body account, Source role/constructor, output invoice or allowance. Two new public lower symbols above must be explicitly added to API8, rather than claiming they already exist.
+
+All borrowed inputs are consumed synchronously by acquisition, which owns numbers only. Original self and supplied Body lifetime end normally after Root construction. Capture is borrowed across actual staged calls and dropped after finish/commit acceptance. No capture, Word lease or emitted scope is stored in block/result/package/Document. Existing metadata/Body clones keep their real costs and do not add capacity. Every actual new factory-slot allocation, helper output, payload/capacity/handle and failed work prefix needs ordinary F405 observation and independent review.
+
+## Directed prospective cases and gates
+
+- Stale glossary part and stale ordinal keep exact errors before root, unchanged live self. Update alias keeps stale snapshot/duplicate-name/dependency-backed-body errors. Successful acquisition preserves later old writer/UTF8/namespace/metadata/reopen/identity errors in order.
+- Zero/one/many current host owners and supplied Body owners, repeated shared Arcs, equal independent models, unchanged vs changed Body and current/original/raw/property alternatives prove exact original-input fold and no output/candidate/scalar credit.
+- Some Body root record versus actual None, alternate/foreign prefixes and bare-literal absent/present controls preserve old wrapper authority and exact first replacement semantics. No record baseline/profile is changed.
+- No-op Body equality still runs metadata/drawing/comment/reopen under same root and refuses sticky success. Actual changed Body reaches both genuine namespace producers and contextual reparse, with exact bytes and semantic reopen values.
+- Actual earlier valid prefix plus later producer refusal retains measured spent work and no install. Writer/namespace/XML/metadata error precedence, poison, no-decrease comment fast return and true removal all preserve old results and live host atomicity.
+- Comment continuation0/1/many owners, glossary-local/main ownership disagreement, undefined entries, ambiguous surviving markers, descendants and overlap tests exercise actual clone/flush/source setter/read/reference branches under the same parent.
+- Both public roots acquire exactly once from ORIGINAL self+supplied Body, never at writer/part/reopen. Actual alias and direct public callers produce identical intended results. Instrument real Root/finalizer/producer transitions and bytes, not a success count alone.
+- Preserve all old integration/regression payloads/literals/errors and metadata tests. New API/current private callers and borrow/Word/Source semantics need actual configured all-target/strict/API/installed/WASM/packaging checks and different microscope after source, no current runtime or RED/GREEN claim.
+
+HLD5 remains03-architecture.md,04-opc-and-packaging.md,10-bindings-spec.md,12-testing-strategy.md,14-development-backlog.md. Disclose actual original input/late-prefix changes, narrow new APIs, contextual copy/namespace/error/install behavior, measurement and true work list. Include two additive doc-hidden lower symbols and unchanged public Native/Python behavior in final three-host SemVer/F321 union. No version/tag/release/publication or final waiver. All provider/ancestry, original profiles/baselines, complete LOCAL, INPUT, schema/Word/performance/hosted CI/full verification/review/close/final riders remain separate pending obligations.
+
+
+## Q1818 direction2 exact typed comment ownership continuation
+
+Independent pass1 found one defect: the selected true-removal ownership reads still chose ordinary CT_Comments input and a separate initial Body account. Root registered Q1818. This successor preserves original host/supplied Body root, both prospective public API choices, staged commit and all supported direction1 choices. Direction1 remains immutable. The correction below is private callable transport into an ALREADY EXISTING contextual reader, not a new input role, parser, Source receipt or account.
+
+### Exact wrapper and core signatures
+
+Change ONLY the actual private wrapper's signature in existing Native comments.rs:
+
+```rust
+fn comment_ownership_at(
+    &self,
+    owner: &str,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<CommentOwnership>
+```
+
+Its first substantive call is EXACTLY:
+
+```rust
+let ownership = self.comment_owned_graph_at(
+    owner,
+    None,
+    None,
+    None,
+    false,
+    capture,
+)?;
+```
+
+Preserve its subsequent marker-count/missing-definitions/missing-parent validation and errors unchanged. Do not use cached typed comments, an after-model clone, selected id projection or parsed override to avoid the old read. The optional parameter is concrete: selected Q1817 flows Some(root) unchanged from its existing reconcile/remove common core, while the explicitly listed unrelated old consumers pass None. No callee acquires/finishes on behalf of the inherited selected root.
+
+The existing substantive graph signature remains EXACT and does not need a new wrapper or generic carrier:
+
+```rust
+fn comment_owned_graph_at(
+    &self,
+    owner: &str,
+    parsed: Option<&CT_Comments>,
+    companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
+    selected: Option<&HashSet<i32>>,
+    require_proven_unselected: bool,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<CommentOwnership>
+```
+
+Exact original-source header is C4985, with actual contextual reads5029/5034 versus ordinary5030/5035. The ended review's nearby shorthand does not replace these authenticated original lines. It is preserved unchanged. No factual correction changes the supported defect or scope.
+
+### All three selected reads, multiplicity and source identity
+
+C5979 source.comment_ownership_at(owner,capture), C5980 self.comment_ownership_at(owner,capture), and C6024 self.comment_ownership_at(owner,capture) pass the EXACT same optional capture already carried by direction1's reconcile_comment_removal_at/remove_comment_ids_staged_at. On selected public replace/update roots, that value is Some of the one original host+supplied Body account. The first original graph, the candidate graph and the subsequent actual removal graph remain THREE genuinely reached reads on a true defined-removal path. No state reuse, precomputed typed model, deleted read, combined graph pass, cache/equality shortcut, reader reset or replay.
+
+Each graph is evaluated against the actual current source/package bytes of its receiver after the old source/self flushes. The source clone and candidate remain distinct actual objects. Do not select a definition by text equality, borrowed parent identity or old cached model. Existing source definitions part selection, raw entry scan, id/paragraph/thread association, physical source geometry, ambiguity and opaque ownership checks stay in place. Parent changes numeric work only. It does not confer Source/read-map association or legitimize an unproved owner.
+
+The selected wrapper supplies parsed None, companion_overrides None, selected None and require_proven_unselected false EXACTLY as before. Therefore a present definitions part takes the actual full-part typed reader at C5034 with Some(parent), rather than the ordinary C5035 path. If no definitions part exists, existing CT_Comments::new remains and no typed read is manufactured. Selected empty-id projection remains an early path for its existing other direct graph consumers, not a way to make this operation pass.
+
+At C5027-5030, the existing projected-input branch for other selected graph callers also already selects contextual CT_Comments when captureSome. Its exact current tuple/source/projection behavior is unchanged. This amendment neither introduces projection nor permits passing selected ids into the three old Q1817 reads. The newly selected glossary-discovery and paragraph-publication graph callers are specified in direction3 below. All unrelated direct graph callers retain their current operands. All parsed/companion/selected/flag modes remain exact. CALLERS contains every actual occurrence across191 immutable Rust inputs, so no reused method name hides another selected parse.
+
+### Existing lower typed reader, no fresh Body owner
+
+Actual lower comments.rs61 ordinary from_xml delegates inherited None. Actual66 contextual from_xml_with_body_work delegates Some(capture). Actual70-81 common core ALWAYS performs the SAME admit_reader_source with Comments Part reader, preserving original XML framing/depth/resource/namespace checks and actual controls/read facts. It creates initial body_capture ONLY when inherited None. With Some(parent), initial is None and WordParseContext.capture is exactly that borrowed account. It calls the SAME from_xml_with_read_output, status-gates successful parsed result and finishes ONLY an owned initial account. No inherited finish, original XML substitution or new source registration.
+
+Lower113 parse_comment receives that SAME mutable WordParseContext. At lower330-340 actual paragraph parsing uses CT_P::from_xml_with_read_output with Some(&mut *context), actual consumed Start, child prefixes and old read-output operands. Unknown children and raw facts retain their original cursor/capture mapping, XML bytes and fallible old parse order. A typed reader is not merely a lexical scanner even when it returns a model equal to a cached one. Its actual reached raw/namespace/capture work is accumulated in the one selected account.
+
+Unrelated paragraph publication calls are not silently migrated by this packet. Only the existing graph capture handoff is corrected for the three selected reads. Existing public lower contextual reader is already selected/available in the frozen source, so no new public method beyond the two supported direction1 choices is required. Shared Q1810D4 wrapper/source-setter private/public signatures remain unchanged.
+
+### Complete wrapper consumer disposition
+
+| Actual consumer | New final wrapper operand and scope |
+|---|---|
+| C5979/C5980 in reconciliation | Existing capture Option, selected Some(original host+Body root), with both actual reads preserved |
+| C6024 in removal | SAME capture, third actual ownership read before range selection/install |
+| C1022 checked_movable_comment | Explicit None, unchanged existing unrelated root migration debt, not certified as independent ownership |
+| C2591 public remove_comment | Explicit None for this existing separate operation, unchanged original root debt and old results |
+| C5527 public validate_comment_ownership | Explicit None, unchanged separate operation scope |
+| C6872/C6929 existing fx292 test helper | Explicit None, original ordinary parser/graph tests and error expectations stay. No fabricated parent or weakened fixture |
+| C5493 wrapper-to-graph | Last graph operand is capture instead of literal None, other five operands exact |
+| Every existing direct graph call in CALLERS | No signature change, preserve original full operand tuple. Existing contextual calls remain contextual, ordinary None callers remain explicit unrelated debt |
+
+The direct graph census includes ordinary production callers C1337/C3686, existing template proof calls C5734/C5742 and the actual tests beginning C9918 through C10537. Their last operands and parsed/selected modes are not replaced merely to add this parameter to one wrapper. The graph implementation keeps its actual source/identity/metadata observations, ordinary error result and capacity work. No caller is removed, newly legitimized or moved into the selected root by name alone.
+
+### Preserve early returns, first errors and real output subtree
+
+Do not move the ownership reads above the actual no-marker-decrease return C5957 or undefined-definition return C5977. Those branches deliberately avoid the THREE later ownership/removal graph reads, while preserving genuinely reached earlier glossary discovery parses. Their existing missing/ambiguous owner errors retain old order. A meaningful true-removal test must have ACTUAL defined comment ownership and a real marker decrease so C5979/5980 and C6024 are visited. An undefined marker or missing definition fixture cannot prove this closure.
+
+Once reached, each graph keeps C5016 definition lookup and optional identity projection before typed parse, typed parser errors before later logical ownership validation, and all old missing part/invalid id/duplicate/paragraph/thread/opaque/cycle errors. The wrapper's marker-with-no-definitions/parent checks remain AFTER successful graph, as before. Do not make a frontloaded capture.check_refusal mask a reached older source/grammar error. The EXISTING contextual reader imposes its existing input-admission-before-context/status order. Actual new Body refusal inside a reached parser is its genuine failure, not an old XML error relabel.
+
+After true selection, direction1's removal range/overlap/source-slice/drain path and existing contextual set_story_source_xml_with_body_work(...,None,capture) remain exact. CT_CommentsEx lexical sidecar parse is not an alternate CT_Comments graph parse and does not replace one. Setter contextual parser/reference/writer/install gates and prepare/reopen actual parent are unchanged. Owned finish remains at the TWO public operation roots only, after old result identity/equality checks and before commit. None of the three ownership reads or graph returns finishes, renews, releases or refunds that root.
+
+### Namespace and typed-output producer audit
+
+PRODUCER-AUDIT records all namespace/output/reader/context tokens in the selected reconciliation/ownership/graph and lower reader ranges. Actual classification:
+
+- Native marker inventory and definition-entry algorithms are lexical source scans with their existing raw result and metadata allocations. They are not the typed graph and do not create a Body work owner. Keeping their signatures is valid, but cannot stand in for the three typed ownership reads.
+- C4985 graph has no Writer/format/replacen namespace start producer. It has actual full-part and projected typed CT_Comments parses, with contextSome branches preserved. The selected Q1817 path uses full original definitions part each time. Existing graph source observations/read proofs and raw copied metadata remain real, not zero work.
+- Lower CT_Comments parser actually captures attributes/raw children and passes actual context into paragraph parsing. It is an XML/model/capture consumer and may incur selected capture/namespace closure work in existing lower internals. It is NOT Reader-only and may not obtain an initial account when inherited. Its underlying raw/typed producer signatures and allowed Source roles are not expanded or reimplemented.
+- No new temporary xmlns wrapper is introduced by this fix. Earlier selected Body/bare-body/glossary declaration writers remain direction1/Q1815 actual producers with same parent. There is no extra copy of a whole part, new Reader, parser, model projection, output-derived input or constant invoice.
+- Actual downstream deletion emits edited original source and hands it to the already selected contextual setter. That is a real read/write/install continuation under the same parent, not a lexical-only terminal or a new namespace origin receipt. Existing fixed schema/Word root behavior and all unchanged source/namespace errors remain governed by their selected core contract.
+
+### Prospective meaningful controls
+
+1. Construct a real main-owned comment definition and valid start/end/reference marker graph, then actually remove those markers through replacement. Verify before/after source geometry and semantic ownership, both reconciliation graphs and the removal graph invoke their actual lower typed reader, source and candidate own distinct old operands, and parent work is cumulative. Instrument actual lower entry/context/record work, not only native function counts.
+2. Preserve ordinary no-decrease and undefined-definition controls, asserting they do NOT visit the three later ownership/removal parses, while earlier glossary-discovery parses remain reached exactly as before, and retain their exact old results. This distinguishes calling extra readers unconditionally from the required branch closure.
+3. Use real qualified raw/property/namespace content so the first graph completes actual work and a later reached graph/paragraph parser refuses on the SAME genuine account. Derive original fixture demand/work analytically, with fixed K and no quota calibration or profile rewriting. Assert original paid prefix, no extra initial account, actual typed Result and no live part/host install.
+4. Compare ordinary None graph behavior with inherited Some on healthy actual input, checking complete actual ownership structure/source bytes and old error strings, not merely is_ok. Keep old direct graph selected/parsed/alias/opaque tests unchanged.
+5. Malformed source/admission, duplicate/undefined/opaque/thread errors versus already sticky parent follow the old reached-prefix/context reader order. No finalizer overwrites the original error. Late Body refusal after genuine success prefix cannot disappear into an undefined-marker fast path or a cached parsed model.
+6. Exercise both public replace and update alias, metadata-only and changed Body, main and glossary-local comment owners, and actual downstream comment deletion/source-setter/reopen. Final identity/equality checks and owned finish precede commit. Root inputs remain original host+supplied Body, never the typed graphs or their output.
+7. Configured all-target/strict/API/installed/WASM/package and independent microscope must actually verify current code after separate source grant. Preserve all old ordinary test payloads/errors/names and fixed profiles/baselines. No behavioral RED/runtime/LOCAL/provider result is claimed here.
+
+Exact existing files remain Native comments.rs for the private parameter/caller correction and existing lower comments reader as an unchanged substantive endpoint. No new source seat, public API, type/module/trait/generic/flag, Source permission, account or allowance. Original two direction1 lower API choices, shared Q1810D4 signatures, HLD5/API8/SemVer, input/Word/lifetime/error/memory/atomicity laws and all original provider/ancestry/INPUT/LOCAL/final riders stay. Different independent pass2 and Root adoption precede implementation. This proposal does not certify unrelated ordinary None Root debt or claim full sprint acceptance.
+
+
+## Direction3 exact glossary discovery and nested caller closure
+
+Independent pass2 identified residual Q1818 in the prefix before the three ownership reads, plus Q1823 caller-table errors. Root separately selected Q1825 for explicit original held local XML input selection. D1/D2 stay immutable. This section preserves original roots, two lower APIs, Source/Word policies and all supported continuation, correcting the finite reached graph rather than classifying calls as unrelated by name.
+
+### Exact common glossary-owner and inventory signatures
+
+Keep existing ordinary glossary_comment_owner(&self)->Result<Option<String>> signature. Its body delegates to this new substantive common method with None, acquiring nowhere:
+
+```rust
+pub(crate) fn glossary_comment_owner_in(
+    &self,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<Option<String>>
+
+fn comment_source_inventory_at_in(
+    &self,
+    owner: &str,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>>
+```
+
+The first contains the WHOLE current C4310-4407 algorithm once. Preserve missing glossary name returnNone, actual definitions relationship lookup, companion-without-definitions error or None, C4326 definition-entry validation, graph, later internal companion and two-graphs-sharing-physical-target/marked-note checks in that exact order. Its C4327 graph tuple remains owner,None,None,None,false,capture. Thus Some uses the EXISTING contextual full-part CT_Comments reader, without a parsed override, Source inference or new initial account. Relationship names do not themselves qualify source ownership. No new XML parser/preflight is introduced.
+
+Keep existing comment_source_inventory_at(&self,owner) signature as a None compatibility facade with NO acquisition. Its common core contains the existing C4473 source inventory algorithm. In its MAIN-owner branch only, replace C4482's ordinary glossary call with glossary_comment_owner_in(capture). Actual local-owner inventory does NOT call glossary discovery. Preserve source-part selection, lexical markers, error/membership checks and all outputs. The inventory's lexical scan body is unchanged, but the WHOLE method is not purely Reader-only: main inventory can reach actual local-definition graph parsing. This exact bounded main→local graph must not lose the parent.
+
+### All selected edges, including prefix and recursive discovery
+
+- In direction1's reconcile_comment_removal_in(before,capture), C5926 before.glossary_comment_owner_in(capture) and C5927 self.glossary_comment_owner_in(capture) retain BOTH real discoveries, after old owner Vec setup and before ownership mismatch/loop selection. On selected replace/update they receive the SAME Some(original root).
+- Selected C5944 source marker inventory and C5946 candidate marker inventory call comment_source_inventory_at_in(owner,capture). Those precede the old no-decrease and undefined-definition decisions. Do not skip their original main-owner discovery reads just because marker scanning is lexical.
+- Existing graph C5010 calls comment_source_inventory_at_in(owner,capture) instead of the ordinary facade. A main-owned graph therefore forwards capture into its nested local discovery. A local graph's inventory avoids main discovery, so the existing traversal stays finite with no new recursion or combined pass.
+- C5979/C5980/C6024 keep direction2's exact comment_ownership_at(owner,capture), parsed/overrides/selectedNone,false, and existing lower contextual reader. No replacement or caching of these later three reads.
+- Q1810's genuinely selected shared building_block_fragment B653 now invokes glossary_comment_owner_in(Some(capture)), using its already selected original extraction account. It is an actual other caller of this common method, not a new public root or additional input-domain extension for Q1810. Its wrapper/factory/Source-helper signatures remain unchanged. All unrelated ordinary/test glossary facades remain explicit None under their existing root migration debt.
+
+A simple glossary-local removal can execute TWO initial before/self discovery parses, TWO additional discovery parses while main-owner marker inventories run, then THREE later local ownership/removal parses. That is an example of seven actual selected reads in that branch, not a global fixed parse count. Main removal or later publication may visit more nested discovery reads, and no-local/no-definition paths visit fewer. Tests must derive and observe actual branch multiplicity from concrete source ownership, without deleting, caching or merging an old read.
+
+### Paragraph-publication graph through the actual source setter
+
+Selected removal's source setter can call C4857 reconcile_comment_paragraph_publication. Its graph calls C4878/4970 use parsedSome, so they may avoid a direct main-part typed read, but their main inventory can STILL discover and parse local glossary definitions. They are not unconditionally unrelated to the selected operation.
+
+Change this EXISTING private(crate) method's signature, no forwarding facade or new public API:
+
+```rust
+pub(crate) fn reconcile_comment_paragraph_publication(
+    &mut self,
+    next: &mut CT_Comments,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<bool>
+```
+
+Its ONLY actual caller N19625 in set_story_source_xml_with_body_work passes the existing capture operand unchanged. Source setter signature/visibility/Source tuple remain EXACT as already selected. All of C4857's old algorithm stays: no-old model early return, old_by_id, needs_publication=false early return, graph-before, definition id equivalence, real para-id/extended updates, graph-after, staged sidecar installation and bool. C4878 keeps owner,Some(old),None,None,false and passes capture as last operand. C4970 keeps owner,Some(next),Some(&updates),None,false and capture. No old read added or removed. ParsedSome modes stay, while recursive glossary discovery receives parent through graph→inventory core. Existing typed graphs no longer acquire from ordinary reader on any of these selected routes.
+
+This changes one real private signature with one current caller, so no zero-use facade is retained. It adds no external Rust API, current source ownership, parser, root or account. Noncontextual legacy source setter invocations still pass None through their existing capture. Their unrelated root debt is not certified by this amendment.
+
+### Finite ordinary/test and Q1823 classification table
+
+CALLERS.json is the complete exact-token census across191 immutable inputs and gives METHOD-SPECIFIC dispositions. The earlier generic unchanged/direct-graph label is removed for these real changed methods:
+
+| Actual rows | Exact selected disposition |
+|---|---|
+| C2593 remove_comment_ids_staged_at call | Append explicit None for separate remove_comment root, keep exact old arguments/results/debt |
+| C5934 reconciliation _at call | Append current capture, selected Some(root), no new owner |
+| C5939 reconciliation _at definition | Exact direction1 optional final capture signature, not an unchanged graph consumer |
+| C6008 removal call | Append current capture, selected Some(root) |
+| C6023 removal definition | Exact direction1 optional final capture signature, not an unchanged graph consumer |
+| C5926/C5927, C4482, C5010/C5944/C5946 | Contextual common helper calls as listed, same capture |
+| C5525 validation glossary facade, C9945 inventory test, N18852 element identity inventory | Existing ordinary facades unchanged, None passed into their common cores. Separate original root debt and tests retained, no fake parent |
+| B653 public extraction | Existing selected extraction capture Some, common glossary helper only |
+| N19625 setter→publication | Exact existing setter capture appended to sole changed private publication call |
+| All other direct graph calls | Preserve all current mode/source tuples and existing capture, except specifically enumerated common glossary/publication/ownership final-operand handoffs |
+
+All existing ordinary wrapper/test expectations and source aliases remain. No new graph is made merely to populate a counter, and no ordinary None is certified legitimate by its name. Neither the two direct discovery invocations nor nested main inventory discoveries may be dismissed by that table.
+
+## Q1825 explicit original physically held local input selection
+
+This is a MATERIAL additional original-input SELECTION choice for the already selected building_block_body_work purpose-bound root. Root directed it for independent review. It does not alter global Staging, K, public factory signatures, Source role, account or allowance. Earlier D2 input selection is preserved historically and superseded only in this exact purpose-bound helper after adoption.
+
+Actual current F1015 field_story_source_slots chooses main-related header/footer/notes/comments. F1065 Staging adds original main/glossary slots, but does not enumerate glossary-local comment definitions/companions/notes that the selected original ownership subtree reads. The two selected public replacement roots must not acquire from a later parsed local graph or its serialized output to make up that omission.
+
+Extend ONLY building_block_body_work's original slot list AFTER its unchanged original Staging slots, BEFORE its sole lower for_document_with_building_block_body acquisition. If original self.glossary_part_name is None, there is no local group. Otherwise visit that original owner's actual stored relationship list ONCE in existing items order. Select only internal entries in these EXACT families:
+
+1. rel_types::COMMENTS.
+2. rel_types::FOOTNOTES.
+3. rel_types::ENDNOTES.
+4. http://schemas.microsoft.com/office/2011/relationships/commentsExtended.
+5. http://schemas.microsoft.com/office/2016/09/relationships/commentsIds.
+6. http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible.
+
+For each qualifying entry, resolve its actual target using existing OpcPackage::resolve_rel_target from the actual glossary owner. If that original package member has a real get_part_shared Arc, append a BORROWED reference to that Arc. Do not follow further relationships, create/parse/normalize/fetch a member, use compressed size, infer bytes from a relationship name, count a missing target or add URI length as input. No generic all-XML package scan. Unknown/external families are not selected.  missing/external/malformed/duplicate ownership semantics remain errors at their OLD glossary helper. The pure selector must not call glossary_comment_owner, comment_relationship_part_at, typed readers or a new semantic preflight before acquisition. It does not repair or validate a bad relationship. Successful selection/acquisition preserves old semantic error positions. A genuine new allocation/acquisition failure remains its already selected entry refusal, not a fabricated old missing-target error.
+
+Preserve original Staging relative order exactly, then original local relationship order. Do not sort by URI, merge by part-name equality or normalize content. Actual existing SharedRaw/owner-slot identity deduplication in the lower fold counts each actual Arc storage once across host selection and local references. Duplicate entries can remain in the borrowed metadata vector, with their real selection/entry/reservation work observed, while the established acquisition ledger deduplicates actual physical input. Equal bytes in independent Arcs remain separate held slots. Distinct shared typed/raw members keep existing owner/member rules. Nothing labels the raw slot Source, current owner, grammar-valid XML or healthy ownership. All old reader/source/relationship guards still execute.
+
+ONLY the actual lower entry inside building_block_body_work consumes this extended list. Existing field_body_work(Staging/FieldStories/Template), Q1810 fragment root's established input roster, layout factories and unrelated Native operations are unchanged. Actual callers remain the TWO chosen public replace/update operation roots before candidate production. No per-loop, per-discovery, per-part or parsed-output input registration. Captures and all later graphs continue sharing the one state.
+
+This selection borrows already held Arc storage, adding no XML payload copy or persistent retention field. It adds real call-local metadata vector entries/capacity, target-name resolution allocation and iteration/reservation/identity-dedup work. Measure all attempts/failures, actual present/absent/family/internal decisions, order, capacities and folded unique bytes. The vector/temporary targets drop after actual root acquisition. The numeric state remains numbers only. Input bounds depend on actual stored XML payload length ONCE, not namespace count, declaration syntax, output demand, compressed data or a success invoice.
+
+Prospective controls must cover no glossary, no local definitions, valid local definitions plus each actually read companion/note family, missing/internal/external/unknown/bad/multiple relationships, duplicate physical Arcs and independent equal payloads. Observe exact folded B and unchanged K independently from actual namespace demand. Old malformed/missing/shared-owner errors stay at the helper after successful entry, no repair/fetch/early classifier. An unused unrelated binary/member must add ZERO local capacity. Metadata failure is its actual entry error, with no XML clone or fake Source receipt. Fixed C2/C9b/etc profiles are unchanged because global Staging is unchanged.
+
+## Meaningful reached-graph and namespace controls
+
+Add a genuine glossary-local definitions relationship on BOTH original before and candidate, with a valid separate main graph and real removable local markers/definition. Assert actual original and candidate discovery graphs BEFORE the old owner-equivalence and owner-loop decisions. Preserve later no-decrease/undefined-definition behavior but distinguish those later three avoided ownership reads from earlier legitimately reached discovery reads. A no-local fixture cannot prove this repair.
+
+Observe real contextual CT_Comments entries and actual parent work for top-level discoveries, main inventory nested local discoveries and later true-removal ownership graphs. Test main no-decrease plus local real removal, main real removal with nested local discovery, and local absent/missing/ambiguous/companion/shared-target errors. Do not cache a discovery result, provide parsedSome to replace its actual old parse, skip source-vs-candidate calls or combine owner passes. Actual receiver bytes and graph modes remain source-backed.
+
+Derive a real successful prefix followed by late discovery/paragraph parser refusal under the SAME genuine root, with actual original input selection and fixed K. Assert no fresh initial Body owner, exact paid prefix, unchanged live host and direct error priority. Existing lower admission/parser/Word guards still run at their old positions. No numeric setter, quota calibration, extra reader, deleted read, output reinput or Source grant. If publication needs no change, its early false stays.  if it reaches parsedSome graphs, validate nested local discovery still uses the actual parent and actual updated companion overrides.
+
+PRODUCER-AUDIT now includes the selected full glossary helper, inventory dependency, graph, publication, reconciliation/removal and typed-reader/output paths. Glossary/inventory methods are not categorically Reader-only: their graph descendant is real typed input/capture work. Their remaining relationship/marker/range scans introduce no new namespace start. Publication's existing sidecar identity patches preserve names and original source policy. Existing Body/bare-body/glossary output writers and source setter/contextual readers carry the same root. No new literal xmlns wrapper or public API is introduced by this amendment.
+
+The shared Q1810D4 helper signatures and sourceSetter public(crate) signature stay exact. Q1810 clean source-wrapper/caller correction adoption does not approve a Q1817 implementation. Current canonical successor is separately pinned, preserving the whole937603-byte1a042 prefix. Original root/two prospective lower APIs, all metadata/Word/lifetime/error/install/memory laws, HLD5/API8/installed/WASM/package/SemVer and every original profile/baseline/provider/ancestry/INPUT/LOCAL/microscope/final sprint/release rider remain. Different independent review and Root adoption are required before source grant. No source/runtime or completion evidence is provided here.
+
+
+### Q1817/Q1818/Q1823/Q1825 normative CALLERS.json
+
+```json
+[
+  {
+    "symbol": "glossary_comment_owner",
+    "path": "crates/rdocx/src/building_block.rs",
+    "line": 653,
+    "text": "        candidate.glossary_comment_owner()?;",
+    "owner": {
+      "line": 639,
+      "header": "pub fn building_block_fragment(&self, entry: &BuildingBlockInfo) -> Result<DocumentFragment> {"
+    },
+    "selected_disposition": "Selected shared Q1810 extraction B653: call glossary_comment_owner_in(Some(capture)), no root renewal."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 1022,
+    "text": "        let ownership = proof.comment_ownership_at(&proof.doc_part_name)?;",
+    "owner": {
+      "line": 1019,
+      "header": "pub(crate) fn checked_movable_comment(&self, id: i32) -> Result<StoryRangeRef> {"
+    },
+    "selected_disposition": "Append explicit None for existing unrelated ordinary/test caller, no new ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 1337,
+    "text": "        let graph = source.comment_owned_graph_at(&source.doc_part_name,",
+    "owner": {
+      "line": 1287,
+      "header": "pub(crate) fn fragment_modern_comment_parts("
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 2591,
+    "text": "        let ownership = candidate.comment_ownership_at(&candidate.doc_part_name)?;",
+    "owner": {
+      "line": 2585,
+      "header": "pub fn remove_comment(&mut self, id: i32) -> Result<bool> {"
+    },
+    "selected_disposition": "Append explicit None for existing unrelated ordinary/test caller, no new ownership claim."
+  },
+  {
+    "symbol": "remove_comment_ids_staged_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 2593,
+    "text": "        candidate.remove_comment_ids_staged_at(&candidate.doc_part_name.clone(), &removed)?;",
+    "owner": {
+      "line": 2585,
+      "header": "pub fn remove_comment(&mut self, id: i32) -> Result<bool> {"
+    },
+    "selected_disposition": "Append explicit None, unrelated current remove_comment operation."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 3686,
+    "text": "            source.comment_owned_graph_at(&source.doc_part_name,",
+    "owner": {
+      "line": 3684,
+      "header": "fn from_prepared(source: &Document, selected: Option<i32>) -> Result<Self> {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "glossary_comment_owner",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4310,
+    "text": "    pub(crate) fn glossary_comment_owner(&self) -> Result<Option<String>> {",
+    "owner": {
+      "line": 4310,
+      "header": "pub(crate) fn glossary_comment_owner(&self) -> Result<Option<String>> {"
+    },
+    "selected_disposition": "Existing facade signature unchanged, delegates common helper(None), no acquisition."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4327,
+    "text": "        self.comment_owned_graph_at(owner,",
+    "owner": {
+      "line": 4310,
+      "header": "pub(crate) fn glossary_comment_owner(&self) -> Result<Option<String>> {"
+    },
+    "selected_disposition": "Existing graph signature unchanged. Common glossary/publication/ownership method passes actual capture as final operand, retaining ALL other mode/source operands."
+  },
+  {
+    "symbol": "comment_source_inventory_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4473,
+    "text": "    pub(crate) fn comment_source_inventory_at(",
+    "owner": {
+      "line": 4473,
+      "header": "pub(crate) fn comment_source_inventory_at("
+    },
+    "selected_disposition": "Existing facade signature unchanged, delegates common inventory_in(owner,None)."
+  },
+  {
+    "symbol": "glossary_comment_owner",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4482,
+    "text": "            self.glossary_comment_owner()?",
+    "owner": {
+      "line": 4473,
+      "header": "pub(crate) fn comment_source_inventory_at("
+    },
+    "selected_disposition": "Selected inventory core: call glossary_comment_owner_in(capture), main-owner branch only."
+  },
+  {
+    "symbol": "reconcile_comment_paragraph_publication",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4857,
+    "text": "    pub(crate) fn reconcile_comment_paragraph_publication(",
+    "owner": {
+      "line": 4857,
+      "header": "pub(crate) fn reconcile_comment_paragraph_publication("
+    },
+    "selected_disposition": "Private definition gains final optional capture exactly as PROPOSAL."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4878,
+    "text": "        self.comment_owned_graph_at(&self.doc_part_name,",
+    "owner": {
+      "line": 4857,
+      "header": "pub(crate) fn reconcile_comment_paragraph_publication("
+    },
+    "selected_disposition": "Existing graph signature unchanged. Common glossary/publication/ownership method passes actual capture as final operand, retaining ALL other mode/source operands."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4970,
+    "text": "        self.comment_owned_graph_at(&self.doc_part_name,",
+    "owner": {
+      "line": 4857,
+      "header": "pub(crate) fn reconcile_comment_paragraph_publication("
+    },
+    "selected_disposition": "Existing graph signature unchanged. Common glossary/publication/ownership method passes actual capture as final operand, retaining ALL other mode/source operands."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 4985,
+    "text": "    fn comment_owned_graph_at(",
+    "owner": {
+      "line": 4985,
+      "header": "fn comment_owned_graph_at("
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_source_inventory_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5010,
+    "text": "                self.comment_source_inventory_at(owner)?",
+    "owner": {
+      "line": 4985,
+      "header": "fn comment_owned_graph_at("
+    },
+    "selected_disposition": "Selected graph/reconciliation: call inventory_in(owner,capture), preserving glossary-discovery typed descendants."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5492,
+    "text": "    fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {",
+    "owner": {
+      "line": 5492,
+      "header": "fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {"
+    },
+    "selected_disposition": "Definition adds final optional capture as D2."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5493,
+    "text": "        let ownership = self.comment_owned_graph_at(owner,",
+    "owner": {
+      "line": 5492,
+      "header": "fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {"
+    },
+    "selected_disposition": "Existing graph signature unchanged. Common glossary/publication/ownership method passes actual capture as final operand, retaining ALL other mode/source operands."
+  },
+  {
+    "symbol": "glossary_comment_owner",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5525,
+    "text": "        owners.extend(candidate.glossary_comment_owner()?);",
+    "owner": {
+      "line": 5521,
+      "header": "pub fn validate_comment_ownership(&self) -> Result<()> {"
+    },
+    "selected_disposition": "Unrelated ordinary facade unchanged, explicit None through facade. Existing root debt not certified."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5527,
+    "text": "            let ownership = candidate.comment_ownership_at(&owner)?;",
+    "owner": {
+      "line": 5521,
+      "header": "pub fn validate_comment_ownership(&self) -> Result<()> {"
+    },
+    "selected_disposition": "Append explicit None for existing unrelated ordinary/test caller, no new ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5734,
+    "text": "                        .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 5549,
+      "header": "pub(crate) fn validate_template_comment_publication(&self, before: &Document,"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5742,
+    "text": "                        .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 5549,
+      "header": "pub(crate) fn validate_template_comment_publication(&self, before: &Document,"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "glossary_comment_owner",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5926,
+    "text": "        let local = before.glossary_comment_owner()?;",
+    "owner": {
+      "line": 5924,
+      "header": "pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {"
+    },
+    "selected_disposition": "Selected reconciliation: call glossary_comment_owner_in(capture), preserving BOTH before/self reads."
+  },
+  {
+    "symbol": "glossary_comment_owner",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5927,
+    "text": "        if local != self.glossary_comment_owner()? {",
+    "owner": {
+      "line": 5924,
+      "header": "pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {"
+    },
+    "selected_disposition": "Selected reconciliation: call glossary_comment_owner_in(capture), preserving BOTH before/self reads."
+  },
+  {
+    "symbol": "reconcile_comment_removal_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5934,
+    "text": "            self.reconcile_comment_removal_at(before, &owner)?;",
+    "owner": {
+      "line": 5924,
+      "header": "pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {"
+    },
+    "selected_disposition": "Forward actual enclosing capture from common reconciliation, selected Some(root)."
+  },
+  {
+    "symbol": "reconcile_comment_removal_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5939,
+    "text": "    fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {",
+    "owner": {
+      "line": 5939,
+      "header": "fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {"
+    },
+    "selected_disposition": "Definition: selected D1 signature adds final optional capture."
+  },
+  {
+    "symbol": "comment_source_inventory_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5944,
+    "text": "            CommentOwnership::marker_counts(&source.comment_source_inventory_at(owner)?);",
+    "owner": {
+      "line": 5939,
+      "header": "fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {"
+    },
+    "selected_disposition": "Selected graph/reconciliation: call inventory_in(owner,capture), preserving glossary-discovery typed descendants."
+  },
+  {
+    "symbol": "comment_source_inventory_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5946,
+    "text": "            CommentOwnership::marker_counts(&self.comment_source_inventory_at(owner)?);",
+    "owner": {
+      "line": 5939,
+      "header": "fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {"
+    },
+    "selected_disposition": "Selected graph/reconciliation: call inventory_in(owner,capture), preserving glossary-discovery typed descendants."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5979,
+    "text": "        let original = source.comment_ownership_at(owner)?;",
+    "owner": {
+      "line": 5939,
+      "header": "fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {"
+    },
+    "selected_disposition": "Append enclosing capture unchanged, selected Some(root)."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 5980,
+    "text": "        let remaining = self.comment_ownership_at(owner)?;",
+    "owner": {
+      "line": 5939,
+      "header": "fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {"
+    },
+    "selected_disposition": "Append enclosing capture unchanged, selected Some(root)."
+  },
+  {
+    "symbol": "remove_comment_ids_staged_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 6008,
+    "text": "            self.remove_comment_ids_staged_at(owner, &removed)?;",
+    "owner": {
+      "line": 5939,
+      "header": "fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {"
+    },
+    "selected_disposition": "Forward actual enclosing capture unchanged, selected Some(root)."
+  },
+  {
+    "symbol": "remove_comment_ids_staged_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 6023,
+    "text": "    fn remove_comment_ids_staged_at(&mut self, owner: &str, ids: &HashSet<i32>) -> Result<()> {",
+    "owner": {
+      "line": 6023,
+      "header": "fn remove_comment_ids_staged_at(&mut self, owner: &str, ids: &HashSet<i32>) -> Result<()> {"
+    },
+    "selected_disposition": "Definition: selected D1 signature adds final optional capture."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 6024,
+    "text": "        let ownership = self.comment_ownership_at(owner)?;",
+    "owner": {
+      "line": 6023,
+      "header": "fn remove_comment_ids_staged_at(&mut self, owner: &str, ids: &HashSet<i32>) -> Result<()> {"
+    },
+    "selected_disposition": "Append enclosing capture unchanged, selected Some(root)."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 6872,
+    "text": "            .comment_ownership_at(&document.doc_part_name)",
+    "owner": {
+      "line": 6863,
+      "header": "fn fx292_check_imported_shape(shape: usize) {"
+    },
+    "selected_disposition": "Append explicit None for existing unrelated ordinary/test caller, no new ownership claim."
+  },
+  {
+    "symbol": "comment_ownership_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 6929,
+    "text": "            .comment_ownership_at(&document.doc_part_name)",
+    "owner": {
+      "line": 6863,
+      "header": "fn fx292_check_imported_shape(shape: usize) {"
+    },
+    "selected_disposition": "Append explicit None for existing unrelated ordinary/test caller, no new ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 9918,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 9931,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_source_inventory_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 9945,
+    "text": "                .comment_source_inventory_at(&owner)",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "Unrelated ordinary/test facade unchanged. None through its common core, no acquisition/new legitimate-root claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 9967,
+    "text": "            matches!(unrelated.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 9976,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 9987,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10017,
+    "text": "                matches!(ambiguous.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10027,
+    "text": "                    .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10050,
+    "text": "            matches!(nonterminal.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10060,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10079,
+    "text": "            matches!(durable.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10093,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10111,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10124,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 9913,
+      "header": "fn f407_common_selected_graph_keeps_none_scope_and_physical_alias_guards() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10202,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10221,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10233,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10241,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10292,
+    "text": "                matches!(duplicate.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10315,
+    "text": "            matches!(invalid_first.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10338,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10353,
+    "text": "            matches!(terminal.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10387,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10396,
+    "text": "            matches!(missing.comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10408,
+    "text": "                .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10423,
+    "text": "            .comment_owned_graph_at(&owner,",
+    "owner": {
+      "line": 10196,
+      "header": "fn f381_selected_transport_requires_proved_unselected_ownership() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10445,
+    "text": "            let result = document.comment_owned_graph_at(&document.doc_part_name,",
+    "owner": {
+      "line": 10438,
+      "header": "fn f381_selected_transport_work_counts_keys_and_failed_prefix() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_owned_graph_at",
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 10537,
+    "text": "        let empty = failed.comment_owned_graph_at(&failed.doc_part_name,",
+    "owner": {
+      "line": 10438,
+      "header": "fn f381_selected_transport_work_counts_keys_and_failed_prefix() {"
+    },
+    "selected_disposition": "UNCHANGED direct graph tuple and actual existing final capture. No new mode, parser or ownership claim."
+  },
+  {
+    "symbol": "comment_source_inventory_at",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18852,
+    "text": "        let inventory = prepared.comment_source_inventory_at(&prepared.doc_part_name)?;",
+    "owner": {
+      "line": 18813,
+      "header": "fn validate_element_xml_identity_change("
+    },
+    "selected_disposition": "Unrelated ordinary/test facade unchanged. None through its common core, no acquisition/new legitimate-root claim."
+  },
+  {
+    "symbol": "reconcile_comment_paragraph_publication",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19625,
+    "text": "        let changed = document.reconcile_comment_paragraph_publication(&mut comments)?;",
+    "owner": {
+      "line": 19452,
+      "header": "fn set_story_source_xml_with_body_work("
+    },
+    "selected_disposition": "SOLE actual caller N19625 passes existing source setter capture unchanged. Source setter signature remains exact."
+  }
+]
+```
+
+
+### Q1817/Q1818/Q1823/Q1825 normative PRODUCER-AUDIT.json
+
+```json
+{
+  "rows": [
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4310,
+      "text": "    pub(crate) fn glossary_comment_owner(&self) -> Result<Option<String>> {"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4327,
+      "text": "        self.comment_owned_graph_at(owner,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4398,
+      "text": "                && !comment_source_markers(xml)?.is_empty()"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4473,
+      "text": "    pub(crate) fn comment_source_inventory_at("
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4482,
+      "text": "            self.glossary_comment_owner()?"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4516,
+      "text": "                markers.insert(part, comment_source_markers(xml)?);"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4878,
+      "text": "        self.comment_owned_graph_at(&self.doc_part_name,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4963,
+      "text": "                next_extended = Some(CT_CommentsEx::from_xml(&xml)?);"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4970,
+      "text": "        self.comment_owned_graph_at(&self.doc_part_name,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4985,
+      "text": "    fn comment_owned_graph_at("
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 4992,
+      "text": "        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5010,
+      "text": "                self.comment_source_inventory_at(owner)?"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5028,
+      "text": "                        match capture {"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5029,
+      "text": "                            Some(capture) => CT_Comments::from_xml_with_body_work(&projected, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5030,
+      "text": "                            None => CT_Comments::from_xml(&projected)?,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5033,
+      "text": "                        match capture {"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5034,
+      "text": "                            Some(capture) => CT_Comments::from_xml_with_body_work(xml, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5035,
+      "text": "                            None => CT_Comments::from_xml(xml)?,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5493,
+      "text": "        let ownership = self.comment_owned_graph_at(owner,"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5926,
+      "text": "        let local = before.glossary_comment_owner()?;"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5927,
+      "text": "        if local != self.glossary_comment_owner()? {"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5944,
+      "text": "            CommentOwnership::marker_counts(&source.comment_source_inventory_at(owner)?);"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 5946,
+      "text": "            CommentOwnership::marker_counts(&self.comment_source_inventory_at(owner)?);"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 6014,
+      "text": "        if let Some(marker) = comment_source_markers(xml)?.first() {"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 6091,
+      "text": "                self.comments_extended = Some(Arc::new(CT_CommentsEx::from_xml(&xml)?));"
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 6093,
+      "text": "            crate::document::set_story_source_xml(self, &part, xml)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 19622,
+      "text": "            (match capture { Some(work) => rdocx_oxml::comments::CT_Comments::from_xml_with_body_work(&xml, work), None => rdocx_oxml::comments::CT_Comments::from_xml(&xml) })?"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 19624,
+      "text": "        if let Some(work) = capture { work.check_refusal()?; }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 19627,
+      "text": "        if let Some(work) = capture { work.check_refusal()?; }"
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 647,
+      "text": "        let glossary = CT_GlossaryDocument::from_xml(xml)?;"
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 652,
+      "text": "        // remains on the source document body for package-authoritative capture."
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 653,
+      "text": "        candidate.glossary_comment_owner()?;"
+    }
+  ],
+  "classification": "PROPOSAL exact subtree distinguishes lexical scan body from typed glossary discovery descendants and parsed override graph branches. No new xmlns writer introduced. Existing contextual output/setter gates remain."
+}
+```
+
+
+### Adopted complete Q1821/Q1830 proposal
+
+# Q1821 direction3, Q1830 simple-path producer and typed-read closure
+
+Normal design author only. No source, canonical plan, progress, HLD, API or runtime changed. Source30 is frozen, authoring prefix937603B1a042. Current Root successor is separately pinned in PINS and retains that prefix. Root adoption after a DIFFERENT contract review is required. Source30 ordinary typecheck and completed old C9 are historical narrow evidence, not evidence for this proposal.
+
+## Chosen boundary and actual scope
+
+Keep rebuild_toc_reporting_rebuilt's original FieldStories acquisition at field3811 and success finish. Keep its in method's mandatory borrowed body_work. No account in returned models, Field, TocRebuildInput, projected cache/index, callbacks or layout Engine. All signature rows in SIGNATURES are normative, not examples. The29-field-function closure includes typed SDT scan, bookmark/physical scan, namespace overlay/edit and actual reopen/layout descendants. Existing project and parse_dynamic_toc_fields already have mandatory parent and keep their signatures. Other26 functions take the final optional borrow, with the shared xml facade exception below. Direct ordinary/test call rows are exhaustive in CALLERS. No parent may be inferred from an XML slice, lexical equality, cursor or typed classification.
+
+Navigation_exclusions_for_input_in already receives capture. Its actual scan at3116 forwards that optional capture, including Some. Every selected TOC descendant forwards Some(body_work) or its current capture. Existing generated-table/bibliography/diagnostic/test entry callers outside this selected closure explicitly retain None. This amendment does not declare those separate operation roots complete. Private test callers pass None without changing any old fixture, test name, expected count or ordinary semantics. New directed accounted controls use genuine initial roots.
+
+validate_dynamic_content_control currently has seven arguments. Group its two existing mutable classification outputs into typed: (&mut Option<TypedBlockOwner>, &mut bool) and add the final optional capture, retaining seven total arguments. Reborrow those same outputs in the old order. There is no new type, trait, generic, public input or callback. All six production helper callsites15157/15938/17179/17313/19067/19858 migrate, not only the first scanner. Their ancestors inspect_toc_bookmarks, marker/source-token scans, whole-paragraph identities, fragment_index/physical scan and paragraph insertions carry the same borrow. Existing false classifications and counters remain.
+
+## Exact substantive read and namespace joins
+
+Typed SDT qualification keeps dynamic_element_end then original namespace wrapper construction then the same ONE CT_Document parse. With Some, call existing CT_Document::from_xml_with_body_work on the same finished bytes. None calls the old method. Keep actual Err-to-Ok(false) catch where it is, including old malformed/unsupported handling. A swallowed Body error remains sticky, is not classified by message or promoted ahead of a later old escaping error, and the true root cannot accept it. Wrapper selects current actual owner type and original prefix/suffix, no new parser, authority or permissive typed fallback.
+
+parse_dynamic_toc_field keeps its first simple_field clone-only return byte-for-byte. No wrapper read, namespace invoice or new precheck enters that path. Non-simple paths retain the existing source reconstruction and validation order: actual inherited run insertion, wrapper closure, standalone CT_P validation, canonical projected instruction, then consumed-start paragraph parse. Under Some use existing CT_P::from_xml_fragment_with_body_work for the standalone validation, then existing CT_P::from_xml_after_start_with_body_work at the exact existing consumed Event::Start point. Preserve the original reader and root-role semantics. Neither parser is removed or repeated, no reader rewind, new getter, source-input admission credit or change to the selected Field result search. None uses the exact old adapters.
+
+Manual producers14636 and16863 still scan the same start/empty event and local namespace names first. Preserve binding order, xml prefix/local-declaration skips, exact space/equal/double-quote bytes, existing single escape_word_attribute result and old errors. At the old declaration emission position, Some uses the existing public try_push_preescaped_namespace_attribute, whose actual contract performs no new parse, validation or escaping. Its actual BytesStart attribute bytes are the bytes appended/spliced into the result. They MUST replace the old manual attribute append. Never call it on a discarded dummy as an invoice then separately regenerate the old bytes. A minimal one-name attribute carrier is the same actual producer pattern already used at field27063: append its actual serialized attribute region, not its synthetic tag name. Record its real temporary storage and output copy once, grant no capacity from it. None retains the old append body.
+
+Before otherwise-successful zero-insertion output allocation/publication, after old reached root/attribute validation, Some checks the same borrowed refusal state. This is a status check, not finish, admission renewal or a new numeric debit API. Prior emitted attributes/caller append prefixes remain if a later producer fails. The failed attribute stays absent and previous namespace charge remains. try_push false retains the exact existing Native producer overflow mapping Error::Other("namespace replay declaration byte overflow"), as used at field27063, while Body Err propagates through the existing Native Oxml conversion. No arbitrary error string matching.
+
+Existing pub(crate) xml_fragment_with_namespaces(raw,bindings,description) remains a real None facade used by external ordinary callers. Move its old substantive algorithm into the exact new pub(crate) xml_fragment_with_namespaces_in signature. Accounted selected calls use that core, existing ordinary calls retain their API. Both ordinary callers and selected callers are actual current consumers. toc_close_fragment_namespaces, close_field_result_namespaces, dynamic/entry-boundary edits and property/tab/style overlays carry capture to that same producer, including every top-level Empty and Start/End root. No new lexical traversal is added and no old direct producer is bypassed.
+
+Typed SDT's fixed document xmlns:w wrapper, parse_dynamic_toc_field's fixed canonical paragraph xmlns:w wrapper and generated_simple_span's DISTINCT fixed paragraph xmlns:w wrapper are actual namespace producers too. Exact simple-span producer/read and simple-heading read policies are selected below. Under Some create those exact old root tags/attributes through the same checked actual BytesStart push, then publish those bytes with the old delimiters and body prefix/suffix. Their resulting byte sequence must equal the old format bytes on healthy parent. Do not charge non-namespace delimiters as extra namespace bytes. Actual inherited namespace attributes and fixed wrapper attributes each bill their own real output, exactly where produced. Later old parser namespace outputs remain separate actual work and are not skipped as prepaid. No new public lower API is required.
+
+## Full selected simple, provisional and final continuation
+
+Every CT_Document::from_xml in rebuild_toc_reporting_rebuilt_in's simple conversion, renamed-bookmark, provisional, staged and final validation uses the existing with_body_work sibling on the same bytes/position. Preserve all five old validations and their ordering relative to package edits and reopen. Do not substitute prepare-and-reopen for an already prepared reopen. All five reopen_staged_document calls forward the existing parent. Its new optional signature selects the current Document::reopen_prepared_staged_with_limits_in(PackageReadLimits::UNBOUNDED, Some(parent)) directly. Widen ONLY that existing substantive method to pub(crate), with the exact current arguments and body. None still uses old reopen_prepared_staged. Primary/reference work, resource-incomparable debug policy, old primary errors, cache/media/related lifetimes and result equality checks therefore stay in the same core. There is no new forwarding reopen API or second preparation.
+
+The three TOC calls to declare_writer_root_bindings at3822/4096/4204 require a borrowed selected producer as well. Retain its old signature as actual ordinary None facade. Add the exact private crate-visible declare_writer_root_bindings_in in SIGNATURES and move the actual algorithm once. Preserve writer_root_guarantee, name-use selection, rank, insertion offsets, raw existing namespace value bytes and all old errors. At the old format/splice insertion, Some pushes the actual same preescaped declaration through the existing checked attribute-output API and splices those actual produced bytes, not a fake numeric invoice. None retains old bytes. This is private Native factoring, no new public Rust API. Other main-part/w14 producer callers in the census remain separately registered Root work and must compose before claiming whole feature closure.
+
+The existing TOC style flush is also selected: replace its flush_to_package(None) call with the same existing flush_to_package_in(None, None, Some(body_work)), retaining BOTH unrelated Template and SavePartReadReceipts operands None. Make ONLY that existing substantive method pub(crate), keeping its existing self/template/read_receipts/capture signature and body unchanged. TemplateMainWriter and SavePartReadReceipts are existing crate-visible concrete types. This is a private callable visibility refinement, not a new facade or public Rust API. deterministic_toc_page_values takes optional capture. Some selects existing layout_deterministic_with_body_work, build_layout_input_in(Some) and existing rdocx_layout::engine::evaluate_sequence_fields_with_body_work. None uses old ordinary calls. All traversal and format/page-target checks stay unchanged. No navigation/cache/layout replay is added. Existing final refusal checks remain before receiver commit, root finish only after actual Ok, old escaping Err stays unchanged. Recursive TOC rebuild reborrows the same owner, never reacquires a derived candidate.
+
+## Error, work and custody laws
+
+The parent belongs to the original operation, never wrapper bytes, fresh parser result, prepared/reopened document, optional lookup or Scalar context. Actual Source/Word admission/map/role and namespace guard results remain distinct and mandatory. Optional typed-validation fallback does not grant Source or clear Body state. Keep clone-only simple selection, all actual Field/paragraph counts, physical offsets, namespace byte order/escaping, bookmark provenance, diagnostics, entry/repair ordering, immutable source custody and held atomicity. No blanket transaction rollback of partial local output or external callback side effects. Existing Word model checks remain on their old substantive readers/writers, no synthetic acquired Word membership.
+
+No new public counter, quota or hook. Existing observations must record actual new read attempts, successful/caught-failed reads, temporary attribute carrier capacity/copy and namespace attempted/succeeded/failed prefix at real owners. Both Namespace and Body status units use existing machinery, not allowance. None adds no Body checks. No guessed finite exhaustion count is approved. Full-cost/error-prefix and all LOCAL/config/HLD/strict/provider/final riders remain.
+
+## Required directed qualification, not current evidence
+
+1. Genuine current simple_field clone path with equal output and unchanged old parser/producer visit counts. Separate complex instruction with aliases/default/foreign bindings and old lexical output.  preserve original span/counts.
+2. Actual SDT Block/Table/Row/Cell/Inline candidates through real scanners, healthy Some before budget negatives. Invalid/unsupported SDT remains old false, including caught parse error followed by sticky-root refusal. A later real old escaping error must still win over that caught Body refusal.
+3. Actual inherited per-run namespace producer and empty/start-fragment producers: exact emitted bytes and exact sum of actual declaration name/value/4 delimiters, local duplicates/xml skip, zero insertion, late failed declaration with unchanged pending attribute/prior output retained. Exhaust only by repeated real admitted operations on the original account.
+4. Simple-heading conversion and all retained rename/provisional/staged/final parses/reopens use one real parent.  held receiver/source/package/bookmark provenance unchanged on refusal, healthy output/reopen identical. No invented private XML authority or learned layout results.
+5. Existing lower consumed-start role and standalone validation remain two old parses in the old order, only borrowed-parent continuation differs. Do not merge them. Malformed root/entity/attribute/EOF and prefix conflicts keep old Result/catch behavior.
+6. Actual style flush, deterministic layout, sequence and navigation/cache consumers preserve same-input success, older malformed page/target errors and real repeated work refusal before commit. Ordinary helper/test None partners preserve all old assertions and counters.
+7. Source-restored drop-parent mutations at the SDT read, consumed-start read, attribute producer and one reopen must be discriminated by named branch plus real pending-output/parent/root acquisition observation, not generic is_err that a later root catches equally. No code or mutations are applied by this proposal.
+
+New Root-selected namespace publisher callables, if separately changed by another approved amendment, must be reconciled before source application rather than introducing parallel helpers. HLD03/04 account/context, HLD10 refusal behavior, HLD12 same-input/error/resource tests and HLD14 actual status/work consumers need current-intent reconciliation under existing five-file list. No new public API/SemVer delta follows from this private transport amendment or existing public producer reuse. Existing public API8/material Body storage impacts remain. Independent contract assessment and Root adoption precede implementation, followed by actual affected OLD/GREEN/LOCAL evidence.
+
+
+## Q1830 exact simple-path producer and typed-reader joins
+
+Normal direction3 remediation after independent contractpass1 END. The report found one coherent simple-path closure defect, registered Q1830. Direction2 and original draft1 remain authenticated immutable. Current frozen canonical1106813-byte906dd remains exact, not replaced by Source31. ALL31 exact signature rows,128 actual caller expressions,29 existing selected functions, source scope, other old read/namespace/layout/reopen/flush choices and tests remain. The two interface/caller files are byte-exact copies. SELECTED-GRAPH adds only explicit substantive leaf edges, no new Rust function/signature/API or placeholder rebind.
+
+### generated_simple_span actual guard, closure, wrapper and reader sequence
+
+Keep its already selected final capture:Option<&ParseCaptureWork>. Actual scanner call15357 supplies the inherited current capture on the Empty owner path. Call15438 supplies that SAME capture on the closed Start/End path. Preserve both existing generated !=DynamicOwnerPolicy::Toc guards, modeled simple-owner and actual Word/accepted paragraph checks. The positive constructor controls therefore use actual supported GeneratedTables or Bibliography mode. Do not remove these guards just to create an apparently exercised Toc scanner path.
+
+Inside generated_simple_span preserve C45144-45154 early non-Word/not-fldSimple/invalid accepted parent/absent paragraph returns EXACTLY. Some does not add an unconditional precheck, parse or invoice above them. They still return Ok(None) under their old conditions, and the actual owning root remains responsible for final otherwise-successful acceptance.
+
+At45155 preserve the ONE old namespace closure on EXACT xml[closed.start..end], existing inherited_namespaces and description simple generated field. Some uses the already selected xml_fragment_with_namespaces_in with capture. None uses old ordinary adapter. A reached old binding/attribute/root/closure error escapes BEFORE the next fixed wrapper producer. Successful earlier namespace work stays paid if the later wrapper/read fails. No new input or Source role is supplied by this raw Vec.
+
+At45160 emit the DISTINCT fixed <w:p xmlns:w="...main"> wrapper once. Under Some construct ONE actual BytesStart("w:p"), call capture.try_push_preescaped_namespace_attribute(&mut start,"xmlns:w",W_NS), then write THAT actual start into the SAME actual fragment Vec sink. Append the existing closed raw bytes and exact </w:p> to that actual buffer. The actual root start/URI/quotes/delimiters and finished bytes must equal the old format+append on healthy parent. Do not use a discarded carrier then regenerate the old format, invent an ancestor frame, elide the fixed declaration because a raw child has one, or count delimiter/payload bytes as namespace output. No extra Reader or full-buffer writer pass.
+
+Ok(false) maps to Error::Other("namespace replay declaration byte overflow".into()), the same existing chosen Native producer mapping. Body Err retains the existing Oxml conversion. The failed attribute/start is not emitted. Its preceding raw closure work is not refunded, and existing earlier spans or work prefixes in the scanner are not rolled back by an Err. The fixed key/URI has bounded static lengths, so no numeric exhaustion quantity or tested overflow is asserted here. None retains old format/append behavior with no new Body checks or acquisition.
+
+At45163 choose EXACTLY ONE existing typed reader at the SAME old point:
+
+```rust
+let paragraph = match capture {
+    Some(capture) => CT_P::from_xml_fragment_with_body_work(&fragment, capture)?,
+    None => CT_P::from_xml_fragment(&fragment)?,
+};
+```
+
+Read the SAME finished wrapper bytes. Keep this typed paragraph model, accepted_toc_runs traversal, Field search/clone, opcode/policy filter and complete DynamicTocSpan source geometry/physical counters. No cached Field, source equality, old projection or new model substitute replaces this read. Existing lower standalone input validation/resource/namespace/role behavior remains, while Some inherits rather than acquiring a fresh initial Body root. Parser errors continue propagating with the old Result semantics.
+
+The Bibliography fallback remains AFTER this actual typed parse succeeds and returns no accepted projected Field. Preserve its old NsReader over raw, Start/Empty acceptance, instruction resolution, Field construction, locked/dirty lexical values and ambiguity error, policy filter and metadata. A failed typed read or Body refusal does NOT fall through to that fallback. No earlier raw parse is deleted, repeated or used as Source authority. None retains every existing fallback/false/Err result.
+
+### Simple-heading positive validation
+
+simple_heading_toc_edit keeps its already selected final optional capture and ALL existing diagnostics cardinality, NsReader grammar, physical/BOM offsets, ancestor structure, candidate.valid, field_start/end, instruction and locked guards. No parse or parent gate is moved above a current early Ok(None) or ordinary error.
+
+After those positive guards, the actual F15686 namespace closure is performed exactly once on xml[current.paragraph_start..after], its actual bindings and description simple heading TOC paragraph. Some reaches the selected namespace core, None old ordinary helper. At the actual F15691 point perform:
+
+```rust
+match capture {
+    Some(capture) => {
+        CT_P::from_xml_fragment_with_body_work(&paragraph, capture)?;
+    }
+    None => {
+        CT_P::from_xml_fragment(&paragraph)?;
+    }
+}
+```
+
+This is the existing standalone typed paragraph validation, not a new read or cached-field lookup. Its returned model remains intentionally discarded just as old code did, but its actual read/capture/namespace work is real. Keep old error ordering after closure and BEFORE constructing begin/instruction/separate/end replacement runs, xml:space, locks/dirty attributes and existing replacement namespace closure. No new fixed paragraph wrapper belongs here because paragraph is the existing contextualized actual source slice. Existing outer five CT_Document validations and all five reopens remain separate and unchanged.
+
+The source-authenticated line reference for this validation is F15691. Do not use the neighboring generated_simple_span location or replace the actual already-consumed parser role elsewhere. All existing current calls3819/38535/39670/39760 keep their direction2 Some/None dispositions and old test payloads/results. No new argument is added beyond the already selected capture.
+
+### Later simple_field clone remains a separate leaf
+
+At F16785-16788 parse_dynamic_toc_field STILL returns a clone of span.simple_field before any wrapper, read, invoice or new precheck. Keep this branch byte-exact as an algorithm. Some does not introduce a read just to check work. Earlier scanner construction of that Field has its OWN actual wrapper and typed read above. Clone-only no-read behavior therefore does not waive them. Complex instruction's existing standalone-plus-consumed-start two reads, old namespace joins, actual Reader cursor and Field search remain direction2's distinct policy.
+
+### Directed prospective controls and actual-prefix evidence
+
+1. Construct genuine accepted simple owners through BOTH scanner forms, Empty and Start/End, using actual GeneratedTables/Bibliography policy with accepted typed paragraph/run parent. Assert those actual branches reach generated_simple_span, namespace closure, fixed wrapper producer and exactly ONE old typed paragraph read before an actual simple_field is stored. Keep all original scanner guards, physical offsets and source spans. A Toc-mode nonvisit is a negative control, not evidence for this constructor.
+2. Healthy Some and ordinary None produce EXACT same full wrapper bytes, Field instruction/lock/dirty/opcode result, generated span/ranges and bibliography fallback result. No is_ok-only assertion. Include actual unsupported producer attributes that require fallback after successful typed read, plus malformed fallback instruction flags with old error.
+3. From a span genuinely built by the scanner, invoke later parse_dynamic_toc_field clone-only path and assert no ADDITIONAL wrapper/reader/namespace producer work beyond the old clone. Compare complete actual Field. Separately retain complex path's two old reads and consumed-start role controls. Do not build a fake Field in a span and call that scanner evidence.
+4. A positive simple-heading candidate must reach F15686 closure and F15691 typed validation before its actual edit. Assert Some/None equal complete edit range/replacement bytes and physical counts. Keep diagnostics0/many, malformed nesting, invalid/locked/unsupported instruction early None/Err paths and no new read above them.
+5. Derive original fixture/work analytically and create a real successful namespace prefix followed by fixed-wrapper refusal, then a distinct real late typed-read refusal. Same original parent throughout, no fresh ledger, quota/profile retuning or output-derived input. Assert earlier closure work paid, failed start/attribute absent, typed reader UNVISITED on wrapper failure, actual typed reader Err on later parse failure, no span/edit/receiver install and no original source/package/bookmark changes. Existing partial local output and prior work are not refunded.
+6. Earlier malformed namespace/root/attribute errors before the wrapper keep exact old error BEFORE attempted wrapper debit, including a previously sticky parent where old validation must run first. Actual new namespace producer/body failure occurs only at its reached old output position. Preserve old fallback/Result behavior and root otherwise-successful refusal. No string classifier or new error cache.
+7. Meaningful drop-parent sensitivities distinguish the real wrapper push and each typed CT_P validation using actual producer/reader/account/work observation. A generic final Err that a later root would report anyway cannot kill the missing handoff. Keep all ordinary None partners and existing old asserts, not re-recorded baselines or weakened expected outputs.
+
+All controls are prospective and unrun. Actual check/type/body/RED/GREEN/microscope evidence is still due after different review, Root adoption and separate source grant. No extra public API, source file/module/parser/generic/trait/flag/root/account/Source permission/model substitute/allowance/profile is selected. Existing HLD5/API8/material Body changes/SemVer, exact128 caller scope, all LOCAL/config/strict/provider and final schema/Word/resource/CI/sprint/release riders remain. Other main/w14 publisher, DocPart/import/building-block and full feature duties are not claimed complete.
+
+
+### Q1821/Q1830 normative SIGNATURES.json
+
+```json
+{
+  "existing_field_private_function_rows": 29,
+  "new_public_Rust_API": false,
+  "new_private_substantive_optional_namespace_core_and_Doc_root_core": true,
+  "rows": [
+    {
+      "name": "rebuild_toc_reporting_rebuilt_in",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 3814,
+      "current_signature": "fn rebuild_toc_reporting_rebuilt_in(&mut self, body_work: &ParseCaptureWork<'_>) -> Result<(TocRebuildReport, bool)>",
+      "prospective_exact_signature": "fn rebuild_toc_reporting_rebuilt_in(&mut self, body_work: &ParseCaptureWork<'_>) -> Result<(TocRebuildReport, bool)>",
+      "root_account": "existing mandatory same parent",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "xml_fragment_with_namespaces",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 14636,
+      "current_signature": "fn xml_fragment_with_namespaces(\n    raw: &[u8],\n    bindings: &BTreeMap<String, String>,\n    description: &str,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "pub(crate) fn xml_fragment_with_namespaces_in(raw: &[u8], bindings: &BTreeMap<String, String>, description: &str, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Existing xml_fragment_with_namespaces signature remains real None adapter to new substantive _in core"
+    },
+    {
+      "name": "close_field_result_namespaces",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 14929,
+      "current_signature": "fn close_field_result_namespaces(\n    fragment: &[u8],\n    bindings: &BTreeMap<String, String>,\n    scope: &BTreeMap<String, String>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn close_field_result_namespaces(\n    fragment: &[u8],\n    bindings: &BTreeMap<String, String>,\n    scope: &BTreeMap<String, String>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "dynamic_content_control_is_typed",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 14952,
+      "current_signature": "fn dynamic_content_control_is_typed(\n    xml: &[u8],\n    start: usize,\n    bindings: &BTreeMap<String, String>,\n    owner: DynamicContentControlOwner,\n) -> Result<bool>",
+      "prospective_exact_signature": "fn dynamic_content_control_is_typed(\n    xml: &[u8],\n    start: usize,\n    bindings: &BTreeMap<String, String>,\n    owner: DynamicContentControlOwner, capture: Option<&ParseCaptureWork<'_>>) -> Result<bool>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "validate_dynamic_content_control",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 15020,
+      "current_signature": "fn validate_dynamic_content_control(\n    xml: &[u8],\n    start: usize,\n    word: bool,\n    local: &[u8],\n    bindings: &BTreeMap<String, String>,\n    typed_block_owner: &mut Option<TypedBlockOwner>,\n    is_typed_inline_owner: &mut bool,\n) -> Result<()>",
+      "prospective_exact_signature": "fn validate_dynamic_content_control(xml: &[u8], start: usize, word: bool, local: &[u8], bindings: &BTreeMap<String, String>, typed: (&mut Option<TypedBlockOwner>, &mut bool), capture: Option<&ParseCaptureWork<'_>>) -> Result<()>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "scan_dynamic_table_spans",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 15101,
+      "current_signature": "fn scan_dynamic_table_spans(\n    xml: &[u8],\n    generated: DynamicOwnerPolicy,\n) -> Result<Vec<DynamicTocSpan>>",
+      "prospective_exact_signature": "fn scan_dynamic_table_spans(\n    xml: &[u8],\n    generated: DynamicOwnerPolicy, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<DynamicTocSpan>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "simple_heading_toc_edit",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 15535,
+      "current_signature": "fn simple_heading_toc_edit(\n    xml: &[u8],\n    diagnostics: &[(usize, String)],\n) -> Result<Option<FieldSourceEdit>>",
+      "prospective_exact_signature": "fn simple_heading_toc_edit(\n    xml: &[u8],\n    diagnostics: &[(usize, String)], capture: Option<&ParseCaptureWork<'_>>) -> Result<Option<FieldSourceEdit>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "collect_simple_toc_diagnostics",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 15899,
+      "current_signature": "fn collect_simple_toc_diagnostics(xml: &[u8]) -> Result<Vec<(usize, String)>>",
+      "prospective_exact_signature": "fn collect_simple_toc_diagnostics(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<(usize, String)>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "parse_dynamic_toc_fields",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 16745,
+      "current_signature": "fn parse_dynamic_toc_fields(\n    document: &Document,\n    xml: &[u8],\n    spans: &[DynamicTocSpan], body_work: &ParseCaptureWork<'_>) -> Result<ParsedDynamicTocFields>",
+      "prospective_exact_signature": "fn parse_dynamic_toc_fields(\n    document: &Document,\n    xml: &[u8],\n    spans: &[DynamicTocSpan], body_work: &ParseCaptureWork<'_>) -> Result<ParsedDynamicTocFields>",
+      "root_account": "existing mandatory same parent",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "parse_dynamic_toc_field",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 16785,
+      "current_signature": "fn parse_dynamic_toc_field(xml: &[u8], span: &DynamicTocSpan) -> Result<Field>",
+      "prospective_exact_signature": "fn parse_dynamic_toc_field(xml: &[u8], span: &DynamicTocSpan, capture: Option<&ParseCaptureWork<'_>>) -> Result<Field>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "append_with_inherited_namespaces",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 16863,
+      "current_signature": "fn append_with_inherited_namespaces(\n    output: &mut Vec<u8>,\n    raw: &[u8],\n    inherited_namespaces: &BTreeMap<String, String>,\n) -> Result<()>",
+      "prospective_exact_signature": "fn append_with_inherited_namespaces(\n    output: &mut Vec<u8>,\n    raw: &[u8],\n    inherited_namespaces: &BTreeMap<String, String>, capture: Option<&ParseCaptureWork<'_>>) -> Result<()>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "inspect_toc_bookmarks",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 16984,
+      "current_signature": "fn inspect_toc_bookmarks(body: &CT_Body, xml: &[u8]) -> Result<TocBookmarkState>",
+      "prospective_exact_signature": "fn inspect_toc_bookmarks(body: &CT_Body, xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<TocBookmarkState>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_bookmark_marker_offsets",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 17140,
+      "current_signature": "fn toc_bookmark_marker_offsets(xml: &[u8]) -> Result<HashMap<(i32, bool), usize>>",
+      "prospective_exact_signature": "fn toc_bookmark_marker_offsets(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<HashMap<(i32, bool), usize>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_paragraph_source_tokens",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 17291,
+      "current_signature": "fn toc_paragraph_source_tokens(xml: &[u8]) -> Result<Vec<TocParagraphSourceTokens>>",
+      "prospective_exact_signature": "fn toc_paragraph_source_tokens(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<TocParagraphSourceTokens>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "whole_paragraph_bookmark_ids",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 17422,
+      "current_signature": "fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>>",
+      "prospective_exact_signature": "fn whole_paragraph_bookmark_ids(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<HashSet<i32>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "project",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 18554,
+      "current_signature": "fn project(mut self, body_work: &ParseCaptureWork<'_>) -> Result<TocProjectedRebuild>",
+      "prospective_exact_signature": "fn project(mut self, body_work: &ParseCaptureWork<'_>) -> Result<TocProjectedRebuild>",
+      "root_account": "existing mandatory same parent",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_fragment_physical_scan",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 18938,
+      "current_signature": "fn toc_fragment_physical_scan(xml: &[u8]) -> Result<TocPhysicalFragmentFacts>",
+      "prospective_exact_signature": "fn toc_fragment_physical_scan(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<TocPhysicalFragmentFacts>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "fragment_index",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 19431,
+      "current_signature": "fn fragment_index<'a>(&'a self, spans: &[DynamicTocSpan]) -> Result<TocFragmentIndex<'a>>",
+      "prospective_exact_signature": "fn fragment_index<'a>(&'a self, spans: &[DynamicTocSpan], capture: Option<&ParseCaptureWork<'_>>) -> Result<TocFragmentIndex<'a>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "insert_toc_bookmarks_xml",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 19755,
+      "current_signature": "fn insert_toc_bookmarks_xml(\n    xml: &[u8],\n    bookmarks: &BTreeMap<usize, TocBookmark>,\n    repairs: &[TocBookmarkRepair],\n    all_toc_spans: &[DynamicTocSpan],\n    endpoints: &HashMap<usize, TocHeadingFragmentEndpoints>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn insert_toc_bookmarks_xml(\n    xml: &[u8],\n    bookmarks: &BTreeMap<usize, TocBookmark>,\n    repairs: &[TocBookmarkRepair],\n    all_toc_spans: &[DynamicTocSpan],\n    endpoints: &HashMap<usize, TocHeadingFragmentEndpoints>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_paragraph_insertions",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 19832,
+      "current_signature": "fn toc_paragraph_insertions(xml: &[u8]) -> Result<Vec<TocParagraphInsertion>>",
+      "prospective_exact_signature": "fn toc_paragraph_insertions(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<TocParagraphInsertion>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "dynamic_toc_replacement",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 20208,
+      "current_signature": "fn dynamic_toc_replacement(\n    xml: &[u8],\n    span: &DynamicTocSpan,\n    generated: &[u8],\n    end_boundary_bookmark_starts: &[u8],\n    parent_scope: &BTreeMap<String, String>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn dynamic_toc_replacement(\n    xml: &[u8],\n    span: &DynamicTocSpan,\n    generated: &[u8],\n    end_boundary_bookmark_starts: &[u8],\n    parent_scope: &BTreeMap<String, String>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "entry_boundary_toc_edits",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 20254,
+      "current_signature": "fn entry_boundary_toc_edits(\n    xml: &[u8],\n    span: &DynamicTocSpan,\n    paragraphs: &[TocParagraphInsertion],\n    generated: &[u8],\n    entry_style_ids: &BTreeSet<String>,\n    end_boundary_bookmark_starts: &[u8],\n) -> Result<Option<Vec<FieldSourceEdit>>>",
+      "prospective_exact_signature": "fn entry_boundary_toc_edits(\n    xml: &[u8],\n    span: &DynamicTocSpan,\n    paragraphs: &[TocParagraphInsertion],\n    generated: &[u8],\n    entry_style_ids: &BTreeSet<String>,\n    end_boundary_bookmark_starts: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<Option<Vec<FieldSourceEdit>>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_overlay_entry_properties",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 20801,
+      "current_signature": "fn toc_overlay_entry_properties(\n    original: &[u8],\n    scan: &TocFragmentScan,\n    generated: Option<&[u8]>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn toc_overlay_entry_properties(\n    original: &[u8],\n    scan: &TocFragmentScan,\n    generated: Option<&[u8]>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_retarget_style",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 20930,
+      "current_signature": "fn toc_retarget_style(\n    original: &[u8],\n    value: &str,\n    bindings: &BTreeMap<String, String>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn toc_retarget_style(\n    original: &[u8],\n    value: &str,\n    bindings: &BTreeMap<String, String>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_overlay_tab_particles",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 20962,
+      "current_signature": "fn toc_overlay_tab_particles(\n    original: &[u8],\n    generated: &[u8],\n    bindings: &BTreeMap<String, String>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn toc_overlay_tab_particles(\n    original: &[u8],\n    generated: &[u8],\n    bindings: &BTreeMap<String, String>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "toc_close_fragment_namespaces",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 21025,
+      "current_signature": "fn toc_close_fragment_namespaces(\n    fragment: &[u8],\n    bindings: &BTreeMap<String, String>,\n) -> Result<Vec<u8>>",
+      "prospective_exact_signature": "fn toc_close_fragment_namespaces(\n    fragment: &[u8],\n    bindings: &BTreeMap<String, String>, capture: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "reopen_staged_document",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 21172,
+      "current_signature": "fn reopen_staged_document(document: Document) -> Result<Document>",
+      "prospective_exact_signature": "fn reopen_staged_document(document: Document, capture: Option<&ParseCaptureWork<'_>>) -> Result<Document>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "deterministic_toc_page_values",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 21176,
+      "current_signature": "fn deterministic_toc_page_values(document: &Document) -> Result<HashMap<String, String>>",
+      "prospective_exact_signature": "fn deterministic_toc_page_values(document: &Document, capture: Option<&ParseCaptureWork<'_>>) -> Result<HashMap<String, String>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "generated_simple_span",
+      "Source30_path": "crates/rdocx/src/field.rs",
+      "Source30_line": 45136,
+      "current_signature": "fn generated_simple_span(\n    xml: &[u8],\n    closed: &DynamicXmlElement,\n    elements: &[DynamicXmlElement],\n    closing_start: usize,\n    end: usize,\n    policy: DynamicOwnerPolicy,\n) -> Result<Option<DynamicTocSpan>>",
+      "prospective_exact_signature": "fn generated_simple_span(\n    xml: &[u8],\n    closed: &DynamicXmlElement,\n    elements: &[DynamicXmlElement],\n    closing_start: usize,\n    end: usize,\n    policy: DynamicOwnerPolicy, capture: Option<&ParseCaptureWork<'_>>) -> Result<Option<DynamicTocSpan>>",
+      "root_account": "borrowed optional parent, Some only on selected accounted chain",
+      "ordinary_disposition": "Direct old ordinary and test callers add explicit None, selected callers forward current optional/Some parent"
+    },
+    {
+      "name": "declare_writer_root_bindings_in",
+      "Source30_path": "crates/rdocx/src/document.rs",
+      "Source30_line": 18086,
+      "current_signature": "pub(crate) fn declare_writer_root_bindings(xml: &mut Vec<u8>, bindings: &[(&str, &str)]) -> Result<()>",
+      "prospective_exact_signature": "pub(crate) fn declare_writer_root_bindings_in(xml: &mut Vec<u8>, bindings: &[(&str, &str)], capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>",
+      "ordinary_disposition": "Old signature retained, delegates None once. Actual original algorithm lives in new substantive core. Three selected TOC calls use Some. Other publisher parent migrations remain separate census work."
+    },
+    {
+      "name": "flush_to_package_in",
+      "Source30_path": "crates/rdocx/src/document.rs",
+      "Source30_line": 35249,
+      "current_signature": "fn flush_to_package_in(&mut self, template: Option<&mut TemplateMainWriter<'_, '_>>, read_receipts: Option<&mut SavePartReadReceipts>, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>",
+      "prospective_exact_signature": "pub(crate) fn flush_to_package_in(&mut self, template: Option<&mut TemplateMainWriter<'_, '_>>, read_receipts: Option<&mut SavePartReadReceipts>, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>",
+      "ordinary_disposition": "Body and all existing callers unchanged. Exact TOC style flush uses None, None, Some(body_work)."
+    }
+  ],
+  "existing_reopen_visibility_change": "Make ONLY Document::reopen_prepared_staged_with_limits_in pub(crate), current self/limits/capture signature and body unchanged. No new forwarding reopen API.",
+  "existing_flush_visibility_change": "Make ONLY Document::flush_to_package_in pub(crate), current &mut self, Option<&mut TemplateMainWriter>, Option<&mut SavePartReadReceipts>, Option<&ParseCaptureWork> signature and body unchanged. TOC calls flush_to_package_in(None, None, Some(body_work))."
+}
+```
+
+
+### Q1821/Q1830 normative CALLERS.json
+
+```json
+{
+  "all_direct_calls_to_changed_private_or_shared_signatures": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3116,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&xml, DynamicOwnerPolicy::Bibliography)",
+      "owning_function": "navigation_exclusions_for_input_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3816,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&input.document_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3817,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(&input.document_xml)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3819,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(&input.document_xml, &diagnostics)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3828,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(input.candidate)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3849,
+      "callee": "parse_dynamic_toc_fields",
+      "arguments": 4,
+      "actual_call": "parse_dynamic_toc_fields(&input.candidate, &input.document_xml, &toc_spans, body_work)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3923,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&rebuilt_toc_spans)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4051,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(projected.candidate)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4089,
+      "callee": "insert_toc_bookmarks_xml",
+      "arguments": 5,
+      "actual_call": "insert_toc_bookmarks_xml(\n            &projected.document_xml,\n            &bookmark_by_paragraph,\n            &bookmark_repairs,\n            &toc_spans,\n            &fragment_endpoints,\n        )",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4102,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(projected.candidate)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4104,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&provisional_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4123,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                    &end_boundary_bookmark_starts(\n                        toc_index,\n                        span,\n                        &provisional_spans,\n                        &toc_fields,\n                        &bookmark_by_paragraph,\n                        &bookmark_repairs,\n                    ),\n                    &word_binding(),\n                    &crate::document::with_writer_root_guarantee(\n                        &provisional_xml,\n                        end_scopes\n                            .get(&span.end_paragraph_content_start)\n                            .cloned()\n                            .unwrap_or_default(),\n                        &WRITER_ROOT_WORD,\n                    )?,\n                )",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4144,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(&provisional_xml)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4168,
+      "callee": "entry_boundary_toc_edits",
+      "arguments": 6,
+      "actual_call": "entry_boundary_toc_edits(\n                &provisional_xml,\n                span,\n                &provisional_paragraphs,\n                &generated,\n                &entry_style_ids,\n                &end_bookmark_starts[toc_index],\n            )",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4187,
+      "callee": "dynamic_toc_replacement",
+      "arguments": 5,
+      "actual_call": "dynamic_toc_replacement(\n                    &provisional_xml,\n                    span,\n                    &generated,\n                    &end_bookmark_starts[toc_index],\n                    &crate::document::with_writer_root_guarantee(\n                        &provisional_xml,\n                        span.start_paragraph_namespaces.clone(),\n                        &WRITER_ROOT_WORD,\n                    )?,\n                )",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4210,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(projected.candidate)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4212,
+      "callee": "deterministic_toc_page_values",
+      "arguments": 1,
+      "actual_call": "deterministic_toc_page_values(&provisional)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4218,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&final_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4252,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&final_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4259,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(provisional)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14911,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                &fragment[root..after],\n                &missing,\n                \"generated part element\",\n            )",
+      "owning_function": "close_used_namespaces",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "retain old ordinary facade, None remains internal"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14938,
+      "callee": "toc_close_fragment_namespaces",
+      "arguments": 2,
+      "actual_call": "toc_close_fragment_namespaces(fragment, &missing)",
+      "owning_function": "close_field_result_namespaces",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14959,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n        &xml[start..end],\n        bindings,\n        \"table of contents content control\",\n    )",
+      "owning_function": "dynamic_content_control_is_typed",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15040,
+      "callee": "dynamic_content_control_is_typed",
+      "arguments": 4,
+      "actual_call": "dynamic_content_control_is_typed(xml, start, bindings, owner)",
+      "owning_function": "validate_dynamic_content_control",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15157,
+      "callee": "validate_dynamic_content_control",
+      "arguments": 7,
+      "actual_call": "validate_dynamic_content_control(\n                    xml,\n                    before,\n                    word,\n                    &local,\n                    &namespace_bindings,\n                    &mut typed_block_owner,\n                    &mut is_typed_inline_owner,\n                )",
+      "owning_function": "scan_dynamic_table_spans",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15357,
+      "callee": "generated_simple_span",
+      "arguments": 6,
+      "actual_call": "generated_simple_span(xml, &closed, &elements, after, after, generated)",
+      "owning_function": "scan_dynamic_table_spans",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15438,
+      "callee": "generated_simple_span",
+      "arguments": 6,
+      "actual_call": "generated_simple_span(xml, &closed, &elements, before, after, generated)",
+      "owning_function": "scan_dynamic_table_spans",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15507,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(xml)",
+      "owning_function": "scan_dynamic_table_spans",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15686,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                                &xml[current.paragraph_start..after],\n                                &current.bindings,\n                                \"simple heading TOC paragraph\",\n                            )",
+      "owning_function": "simple_heading_toc_edit",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15706,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                                &replacement,\n                                &word_binding(),\n                                &crate::document::with_writer_root_guarantee(\n                                    xml,\n                                    namespace_scopes_at(xml, [*target])?\n                                        .remove(target)\n                                        .unwrap_or_default(),\n                                    &WRITER_ROOT_WORD,\n                                )?,\n                            )",
+      "owning_function": "simple_heading_toc_edit",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15938,
+      "callee": "validate_dynamic_content_control",
+      "arguments": 7,
+      "actual_call": "validate_dynamic_content_control(\n                    xml,\n                    before,\n                    word,\n                    &local,\n                    &namespace_bindings,\n                    &mut typed_block_owner,\n                    &mut is_typed_inline_owner,\n                )",
+      "owning_function": "collect_simple_toc_diagnostics",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 16758,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(xml, span)",
+      "owning_function": "parse_dynamic_toc_fields",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 16797,
+      "callee": "append_with_inherited_namespaces",
+      "arguments": 3,
+      "actual_call": "append_with_inherited_namespaces(\n        &mut source,\n        &xml[span.instruction_paragraph_start..span.result_start],\n        &span.start_paragraph_namespaces,\n    )",
+      "owning_function": "parse_dynamic_toc_field",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 16835,
+      "callee": "append_with_inherited_namespaces",
+      "arguments": 3,
+      "actual_call": "append_with_inherited_namespaces(\n            &mut projected,\n            &xml[run.start..run.end],\n            &run.inherited_namespaces,\n        )",
+      "owning_function": "parse_dynamic_toc_field",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 16985,
+      "callee": "whole_paragraph_bookmark_ids",
+      "arguments": 1,
+      "actual_call": "whole_paragraph_bookmark_ids(xml)",
+      "owning_function": "inspect_toc_bookmarks",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 16986,
+      "callee": "toc_bookmark_marker_offsets",
+      "arguments": 1,
+      "actual_call": "toc_bookmark_marker_offsets(xml)",
+      "owning_function": "inspect_toc_bookmarks",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 17179,
+      "callee": "validate_dynamic_content_control",
+      "arguments": 7,
+      "actual_call": "validate_dynamic_content_control(\n                    xml,\n                    before,\n                    word,\n                    &local,\n                    &namespace_bindings,\n                    &mut typed_block_owner,\n                    &mut is_typed_inline_owner,\n                )",
+      "owning_function": "toc_bookmark_marker_offsets",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 17313,
+      "callee": "validate_dynamic_content_control",
+      "arguments": 7,
+      "actual_call": "validate_dynamic_content_control(\n                    xml,\n                    before,\n                    word,\n                    &local,\n                    &namespace_bindings,\n                    &mut typed_block_owner,\n                    &mut is_typed_inline_owner,\n                )",
+      "owning_function": "toc_paragraph_source_tokens",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 17423,
+      "callee": "toc_paragraph_source_tokens",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_source_tokens(xml)",
+      "owning_function": "whole_paragraph_bookmark_ids",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 18559,
+      "callee": "inspect_toc_bookmarks",
+      "arguments": 2,
+      "actual_call": "inspect_toc_bookmarks(&self.candidate.document.body, &self.document_xml)",
+      "owning_function": "project",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 19067,
+      "callee": "validate_dynamic_content_control",
+      "arguments": 7,
+      "actual_call": "validate_dynamic_content_control(\n                    xml,\n                    before,\n                    word,\n                    &local,\n                    &namespace_bindings,\n                    &mut block_owner,\n                    &mut inline,\n                )",
+      "owning_function": "toc_fragment_physical_scan",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 19437,
+      "callee": "toc_fragment_physical_scan",
+      "arguments": 1,
+      "actual_call": "toc_fragment_physical_scan(xml)",
+      "owning_function": "fragment_index",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 19464,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(xml)",
+      "owning_function": "fragment_index",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 19762,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(xml)",
+      "owning_function": "insert_toc_bookmarks_xml",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 19826,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(&replacement, &binding, &scope)",
+      "owning_function": "insert_toc_bookmarks_xml",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 19858,
+      "callee": "validate_dynamic_content_control",
+      "arguments": 7,
+      "actual_call": "validate_dynamic_content_control(\n                    xml,\n                    before,\n                    word,\n                    &local,\n                    &namespace_bindings,\n                    &mut typed_block_owner,\n                    &mut is_typed_inline_owner,\n                )",
+      "owning_function": "toc_paragraph_insertions",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20240,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n        generated,\n        &word_binding(),\n        parent_scope,\n    )",
+      "owning_function": "dynamic_toc_replacement",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20330,
+      "callee": "toc_overlay_entry_properties",
+      "arguments": 3,
+      "actual_call": "toc_overlay_entry_properties(begin_properties, &begin_scan, None)",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20341,
+      "callee": "toc_overlay_entry_properties",
+      "arguments": 3,
+      "actual_call": "toc_overlay_entry_properties(\n                    end_properties,\n                    &end_scan,\n                    None,\n                )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20389,
+      "callee": "toc_overlay_entry_properties",
+      "arguments": 3,
+      "actual_call": "toc_overlay_entry_properties(\n                    begin_properties,\n                    &begin_scan,\n                    Some(generated_properties),\n                )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20397,
+      "callee": "toc_overlay_entry_properties",
+      "arguments": 3,
+      "actual_call": "toc_overlay_entry_properties(\n                end_properties,\n                &end_scan,\n                Some(generated_properties),\n            )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20403,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                b\"<w:p>\",\n                &new_paragraph_declarations,\n                \"generated TOC entry paragraph\",\n            )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20417,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n            &entry[properties_end..entry.len() - b\"</w:p>\".len()],\n            &generated_bindings,\n            entry_scope,\n        )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20447,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                &xml[span.result_end..end.content_end],\n                &end.namespaces,\n                &new_paragraph_scope,\n            )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20465,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                &xml[span.result_end..end.content_end],\n                &end.namespaces,\n                &begin_scope,\n            )",
+      "owning_function": "entry_boundary_toc_edits",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20824,
+      "callee": "toc_retarget_style",
+      "arguments": 3,
+      "actual_call": "toc_retarget_style(&original[old_range.clone()], new_id, &scan.namespaces)",
+      "owning_function": "toc_overlay_entry_properties",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20828,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(&generated[range], &canonical, &scan.namespaces)",
+      "owning_function": "toc_overlay_entry_properties",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20836,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(properties, &canonical, &scan.namespaces)",
+      "owning_function": "toc_overlay_entry_properties",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20859,
+      "callee": "toc_overlay_tab_particles",
+      "arguments": 3,
+      "actual_call": "toc_overlay_tab_particles(\n                    &original[range.clone()],\n                    replacement,\n                    &scan.namespaces,\n                )",
+      "owning_function": "toc_overlay_entry_properties",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20935,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 2,
+      "actual_call": "xml_fragment_with_namespaces(original, bindings, \"TOC style\")",
+      "owning_function": "toc_retarget_style",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 20988,
+      "callee": "toc_close_fragment_namespaces",
+      "arguments": 2,
+      "actual_call": "toc_close_fragment_namespaces(&generated[*new_opening..*new_closing], &declared)",
+      "owning_function": "toc_overlay_tab_particles",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21051,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                    &fragment[before..end],\n                    bindings,\n                    \"TOC fragment\",\n                )",
+      "owning_function": "toc_close_fragment_namespaces",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21065,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                        &fragment[root..end],\n                        bindings,\n                        \"TOC fragment\",\n                    )",
+      "owning_function": "toc_close_fragment_namespaces",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 32516,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_complete_property_case",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33234,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_b3_private_history_source_order_and_real_exhaustion_boundaries",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33240,
+      "callee": "inspect_toc_bookmarks",
+      "arguments": 2,
+      "actual_call": "inspect_toc_bookmarks(\n                        &operation.candidate.document.body,\n                        &operation.document_xml,\n                    )",
+      "owning_function": "fx359_b3_private_history_source_order_and_real_exhaustion_boundaries",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33275,
+      "callee": "inspect_toc_bookmarks",
+      "arguments": 2,
+      "actual_call": "inspect_toc_bookmarks(\n                        &operation.candidate.document.body,\n                        &operation.document_xml,\n                    )",
+      "owning_function": "fx359_b3_private_history_source_order_and_real_exhaustion_boundaries",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33479,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(xml.as_bytes(), DynamicOwnerPolicy::Toc)",
+      "owning_function": "fx359_direct_fragment_requires_qualified_complete_current_owner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33481,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(xml.as_bytes())",
+      "owning_function": "fx359_direct_fragment_requires_qualified_complete_current_owner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33482,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&spans)",
+      "owning_function": "fx359_direct_fragment_requires_qualified_complete_current_owner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33506,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&spans)",
+      "owning_function": "fx359_direct_fragment_requires_qualified_complete_current_owner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33513,
+      "callee": "whole_paragraph_bookmark_ids",
+      "arguments": 1,
+      "actual_call": "whole_paragraph_bookmark_ids(xml.as_bytes())",
+      "owning_function": "fx359_direct_fragment_requires_qualified_complete_current_owner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33531,
+      "callee": "inspect_toc_bookmarks",
+      "arguments": 2,
+      "actual_call": "inspect_toc_bookmarks(&model_a.body, a.as_bytes())",
+      "owning_function": "fx359_current_same_shaped_source_a_model_b_is_not_a_lineage_proof",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33532,
+      "callee": "inspect_toc_bookmarks",
+      "arguments": 2,
+      "actual_call": "inspect_toc_bookmarks(&model_b.body, b.as_bytes())",
+      "owning_function": "fx359_current_same_shaped_source_a_model_b_is_not_a_lineage_proof",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33567,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_current_same_shaped_source_a_model_b_is_not_a_lineage_proof",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33568,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_current_same_shaped_source_a_model_b_is_not_a_lineage_proof",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 33626,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_current_model_edit_is_published_before_capture",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 35713,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_pi_missing_author_original_refusal_and_admitted_partner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36029,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_b3_private_validation_and_lazy_geometry_priority",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36042,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&operation.document_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "fx359_b3_private_validation_and_lazy_geometry_priority",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36044,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(&operation.document_xml)",
+      "owning_function": "fx359_b3_private_validation_and_lazy_geometry_priority",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36047,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&spans)",
+      "owning_function": "fx359_b3_private_validation_and_lazy_geometry_priority",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36060,
+      "callee": "insert_toc_bookmarks_xml",
+      "arguments": 5,
+      "actual_call": "insert_toc_bookmarks_xml(\n                &operation.document_xml,\n                &selected,\n                &[],\n                &spans,\n                &index.endpoints\n            )",
+      "owning_function": "fx359_b3_private_validation_and_lazy_geometry_priority",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36082,
+      "callee": "insert_toc_bookmarks_xml",
+      "arguments": 5,
+      "actual_call": "insert_toc_bookmarks_xml(\n                &operation.document_xml,\n                &wrong_key,\n                &[],\n                &spans,\n                &index.endpoints\n            )",
+      "owning_function": "fx359_b3_private_validation_and_lazy_geometry_priority",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36120,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&operation.document_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "fx359_b3_actual_index_growth_observation_and_geometry_contract",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36124,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(&operation.document_xml)",
+      "owning_function": "fx359_b3_actual_index_growth_observation_and_geometry_contract",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36128,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&spans)",
+      "owning_function": "fx359_b3_actual_index_growth_observation_and_geometry_contract",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36164,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_b3_actual_index_growth_observation_and_geometry_contract",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36189,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&operation.document_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "fx359_b3_shared_endpoint_extrema_preserve_unclamped_bounds",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36190,
+      "callee": "toc_paragraph_insertions",
+      "arguments": 1,
+      "actual_call": "toc_paragraph_insertions(&operation.document_xml)",
+      "owning_function": "fx359_b3_shared_endpoint_extrema_preserve_unclamped_bounds",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36292,
+      "callee": "toc_fragment_physical_scan",
+      "arguments": 1,
+      "actual_call": "toc_fragment_physical_scan(&operation.document_xml)",
+      "owning_function": "fx359_q391_accepted_projection_gathers_each_owner_once",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 36299,
+      "callee": "fragment_index",
+      "arguments": 1,
+      "actual_call": "fragment_index(&[])",
+      "owning_function": "fx359_q391_accepted_projection_gathers_each_owner_once",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 38518,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(xml.as_bytes())",
+      "owning_function": "fx343_diagnostics_report_physical_offsets_without_using_the_edit_reader",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 38535,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(xml.as_bytes(), &[(start, \"independent target\".into())])",
+      "owning_function": "fx343_simple_heading_edits_accept_independently_located_physical_targets",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 38547,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&changed, DynamicOwnerPolicy::Toc)",
+      "owning_function": "fx343_simple_heading_edits_accept_independently_located_physical_targets",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 38562,
+      "callee": "toc_bookmark_marker_offsets",
+      "arguments": 1,
+      "actual_call": "toc_bookmark_marker_offsets(xml.as_bytes())",
+      "owning_function": "fx343_bookmark_markers_report_physical_source_bytes",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 38576,
+      "callee": "whole_paragraph_bookmark_ids",
+      "arguments": 1,
+      "actual_call": "whole_paragraph_bookmark_ids(xml.as_bytes())",
+      "owning_function": "fx343_whole_paragraph_bookmarks_validate_the_actual_marked_control_slice",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39669,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(&xml)",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39670,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(&xml, &diagnostics)",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39688,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&changed, DynamicOwnerPolicy::Toc)",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39709,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(themed_xml)",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39714,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(themed_xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39760,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(text.as_bytes(), &[(offset, String::new())])",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39853,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(\n                    document.package.get_part(&document.doc_part_name).unwrap()\n                )",
+      "owning_function": "issue289_adjacent_simple_heading_toc_rebuilds_zero_one_many_and_reopens",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39871,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "issue289_adjacent_simple_heading_toc_rebuilds_zero_one_many_and_reopens",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 40003,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(xml, DynamicOwnerPolicy::Toc)",
+      "owning_function": "issue289_simple_toc_resolves_aliases_and_local_foreign_w_shadow",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 40065,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(&before)",
+      "owning_function": "issue289_simple_toc_positive_late_bookmark_failure_is_atomic",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 40085,
+      "callee": "collect_simple_toc_diagnostics",
+      "arguments": 1,
+      "actual_call": "collect_simple_toc_diagnostics(&before)",
+      "owning_function": "issue289_simple_toc_conversion_commits_only_an_actually_rebuilt_owner",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 43541,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(candidate)",
+      "owning_function": "rebuild_generated_tables",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 43553,
+      "callee": "reopen_staged_document",
+      "arguments": 1,
+      "actual_call": "reopen_staged_document(candidate)",
+      "owning_function": "rebuild_generated_tables",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 43596,
+      "callee": "scan_dynamic_table_spans",
+      "arguments": 2,
+      "actual_call": "scan_dynamic_table_spans(&xml, policy)",
+      "owning_function": "generated_story_inventory",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 43658,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "generated_table_owners",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 44063,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                &generated,\n                &word_binding(),\n                &parent_scope,\n            )",
+      "owning_function": "generated_publish_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 44076,
+      "callee": "dynamic_toc_replacement",
+      "arguments": 5,
+      "actual_call": "dynamic_toc_replacement(&story.xml, span, &generated, &[], &parent_scope)",
+      "owning_function": "generated_publish_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45155,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n        &xml[closed.start..end],\n        &closed.inherited_namespaces,\n        \"simple generated field\",\n    )",
+      "owning_function": "generated_simple_span",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45302,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                &raw[start..after],\n                bindings,\n                \"simple generated cache subtree\",\n            )",
+      "owning_function": "generated_simple_cache_xml",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "retain old ordinary facade, None remains internal"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45362,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                &story.xml[span.field_start..span.field_end],\n                &span.start_paragraph_namespaces,\n                \"simple generated owner attributes\",\n            )",
+      "owning_function": "generated_normalize_simple_tables",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "retain old ordinary facade, None remains internal"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45435,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                format!(\"{begin}<w:r><w:instrText xml:space=\\\"preserve\\\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\\\"separate\\\"/></w:r>\", xml_escape_text(&span.instruction)).as_bytes(),\n                &binding,\n                &scope,\n            )",
+      "owning_function": "generated_normalize_simple_tables",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45444,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                b\"<w:r><w:fldChar w:fldCharType=\\\"end\\\"/></w:r>\",\n                &binding,\n                &scope,\n            )",
+      "owning_function": "generated_normalize_simple_tables",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45495,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "bibliography_reference_instructions",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45852,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "bibliography_citation_encounter_tags",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 46092,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "update_bibliography_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 46149,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                    &writer.into_inner(),\n                    &bindings_missing_from(&word, result_scope),\n                    \"native bibliography paragraph properties\",\n                )",
+      "owning_function": "update_bibliography_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "retain old ordinary facade, None remains internal"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 46238,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(&first_runs, &word, result_scope)",
+      "owning_function": "update_bibliography_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 46257,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(\n                        &writer.into_inner(),\n                        &word,\n                        parent_scope,\n                    )",
+      "owning_function": "update_bibliography_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 46352,
+      "callee": "close_field_result_namespaces",
+      "arguments": 3,
+      "actual_call": "close_field_result_namespaces(&writer.into_inner(), &word, result_scope)",
+      "owning_function": "update_bibliography_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/bibliography.rs",
+      "line": 1198,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n                xml,\n                &declared,\n                \"generated bibliography formatting\",\n            )",
+      "owning_function": "merge",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "retain old ordinary facade, None remains internal"
+    },
+    {
+      "path": "crates/rdocx/src/bibliography.rs",
+      "line": 16258,
+      "callee": "xml_fragment_with_namespaces",
+      "arguments": 3,
+      "actual_call": "xml_fragment_with_namespaces(\n            style,\n            &crate::field::bindings_missing_from(&word, &scope),\n            \"bibliography style\",\n        )",
+      "owning_function": "ensure_bibliography_style",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "retain old ordinary facade, None remains internal"
+    }
+  ],
+  "count": 128,
+  "source_authority": "Source30 immutable191 authenticated input map, not moving worker",
+  "ordinary_test_policy": "All rows outside selected closure and existing navigation capture route retain None. Existing tests get no artificial owner, original inputs/assertions/counts unchanged. Root public new controls acquire genuine original source/model roots before work.",
+  "project_existing_signature": "Only substantive internal calls gain reborrow; no account stored in TocRebuildInput, TocProjectedRebuild, indexes or Fields."
+}
+```
+
+
+### Q1821/Q1830 normative SELECTED-GRAPH.json
+
+```json
+{
+  "needed": [
+    "append_with_inherited_namespaces",
+    "close_field_result_namespaces",
+    "collect_simple_toc_diagnostics",
+    "deterministic_toc_page_values",
+    "dynamic_content_control_is_typed",
+    "dynamic_toc_replacement",
+    "entry_boundary_toc_edits",
+    "fragment_index",
+    "generated_simple_span",
+    "insert_toc_bookmarks_xml",
+    "inspect_toc_bookmarks",
+    "parse_dynamic_toc_field",
+    "parse_dynamic_toc_fields",
+    "project",
+    "rebuild_toc_reporting_rebuilt_in",
+    "reopen_staged_document",
+    "scan_dynamic_table_spans",
+    "simple_heading_toc_edit",
+    "toc_bookmark_marker_offsets",
+    "toc_close_fragment_namespaces",
+    "toc_fragment_physical_scan",
+    "toc_overlay_entry_properties",
+    "toc_overlay_tab_particles",
+    "toc_paragraph_insertions",
+    "toc_paragraph_source_tokens",
+    "toc_retarget_style",
+    "validate_dynamic_content_control",
+    "whole_paragraph_bookmark_ids",
+    "xml_fragment_with_namespaces"
+  ],
+  "calls": {
+    "toc_retarget_style": [
+      "xml_fragment_with_namespaces"
+    ],
+    "insert_toc_bookmarks_xml": [
+      "close_field_result_namespaces",
+      "toc_paragraph_insertions"
+    ],
+    "append_with_inherited_namespaces": [],
+    "toc_paragraph_insertions": [
+      "validate_dynamic_content_control"
+    ],
+    "toc_bookmark_marker_offsets": [
+      "validate_dynamic_content_control"
+    ],
+    "toc_close_fragment_namespaces": [
+      "xml_fragment_with_namespaces"
+    ],
+    "entry_boundary_toc_edits": [
+      "close_field_result_namespaces",
+      "toc_overlay_entry_properties",
+      "xml_fragment_with_namespaces"
+    ],
+    "whole_paragraph_bookmark_ids": [
+      "toc_paragraph_source_tokens"
+    ],
+    "toc_fragment_physical_scan": [
+      "validate_dynamic_content_control"
+    ],
+    "close_field_result_namespaces": [
+      "toc_close_fragment_namespaces"
+    ],
+    "rebuild_toc_reporting_rebuilt_in": [
+      "close_field_result_namespaces",
+      "collect_simple_toc_diagnostics",
+      "deterministic_toc_page_values",
+      "dynamic_toc_replacement",
+      "entry_boundary_toc_edits",
+      "fragment_index",
+      "insert_toc_bookmarks_xml",
+      "parse_dynamic_toc_fields",
+      "project",
+      "rebuild_toc_reporting_rebuilt_in",
+      "reopen_staged_document",
+      "scan_dynamic_table_spans",
+      "simple_heading_toc_edit",
+      "toc_paragraph_insertions"
+    ],
+    "toc_paragraph_source_tokens": [
+      "validate_dynamic_content_control"
+    ],
+    "reopen_staged_document": [],
+    "validate_dynamic_content_control": [
+      "dynamic_content_control_is_typed"
+    ],
+    "deterministic_toc_page_values": [],
+    "parse_dynamic_toc_field": [
+      "append_with_inherited_namespaces"
+    ],
+    "toc_overlay_entry_properties": [
+      "close_field_result_namespaces",
+      "toc_overlay_tab_particles",
+      "toc_retarget_style"
+    ],
+    "scan_dynamic_table_spans": [
+      "generated_simple_span",
+      "toc_paragraph_insertions",
+      "validate_dynamic_content_control"
+    ],
+    "project": [
+      "inspect_toc_bookmarks"
+    ],
+    "dynamic_content_control_is_typed": [
+      "xml_fragment_with_namespaces"
+    ],
+    "collect_simple_toc_diagnostics": [
+      "validate_dynamic_content_control"
+    ],
+    "toc_overlay_tab_particles": [
+      "toc_close_fragment_namespaces"
+    ],
+    "simple_heading_toc_edit": [
+      "close_field_result_namespaces",
+      "xml_fragment_with_namespaces"
+    ],
+    "parse_dynamic_toc_fields": [
+      "parse_dynamic_toc_field"
+    ],
+    "inspect_toc_bookmarks": [
+      "toc_bookmark_marker_offsets",
+      "whole_paragraph_bookmark_ids"
+    ],
+    "xml_fragment_with_namespaces": [],
+    "generated_simple_span": [
+      "xml_fragment_with_namespaces"
+    ],
+    "dynamic_toc_replacement": [
+      "close_field_result_namespaces"
+    ],
+    "fragment_index": [
+      "toc_fragment_physical_scan",
+      "toc_paragraph_insertions"
+    ]
+  },
+  "direction3_substantive_edges": [
+    {
+      "owner": "generated_simple_span",
+      "source_line": 45155,
+      "kind": "existing contextual namespace close before fixed wrapper",
+      "Some": "xml_fragment_with_namespaces_in(...,capture)",
+      "None": "old ordinary xml_fragment_with_namespaces adapter",
+      "new_public_API": false
+    },
+    {
+      "owner": "generated_simple_span",
+      "source_line": 45160,
+      "kind": "THIRD fixed namespace wrapper producer",
+      "Some": "actual BytesStart w:p and existing checked preescaped xmlns:w push before emission in same fragment buffer",
+      "None": "exact old format/append bytes, no Body checks",
+      "failure": "Err propagates, false maps existing namespace replay declaration byte overflow",
+      "new_public_API": false
+    },
+    {
+      "owner": "generated_simple_span",
+      "source_line": 45163,
+      "kind": "actual typed paragraph model input that creates simple_field",
+      "Some": "CT_P::from_xml_fragment_with_body_work(&fragment,capture)",
+      "None": "CT_P::from_xml_fragment(&fragment)",
+      "read_multiplicity": "one old read at same point, never removed/cached/replayed"
+    },
+    {
+      "owner": "simple_heading_toc_edit",
+      "source_line": 15686,
+      "kind": "existing contextual paragraph namespace closure",
+      "Some": "xml_fragment_with_namespaces_in same exact slice/bindings/description and capture",
+      "None": "old ordinary adapter"
+    },
+    {
+      "owner": "simple_heading_toc_edit",
+      "source_line": 15691,
+      "kind": "actual standalone typed validation before generated replacement",
+      "Some": "CT_P::from_xml_fragment_with_body_work(&paragraph,capture)",
+      "None": "CT_P::from_xml_fragment(&paragraph)",
+      "read_multiplicity": "one old read, old positive guards remain before it"
+    },
+    {
+      "owner": "parse_dynamic_toc_field",
+      "source_line": 16786,
+      "kind": "later simple_field clone-only branch",
+      "Some": "clone stored Field, no reader/wrapper/new check",
+      "None": "same old clone",
+      "note": "Does not waive scanner earlier construction/read"
+    }
+  ]
+}
+```
+
+
+### Q1821/Q1830 normative SIMPLE-PATH-JOINS.json
+
+```json
+{
+  "existing128_callers_preserved": {
+    "path": ".claude/scratch/F-X405-Q1821-TOC-parent-direction3-20261201/CALLERS.json",
+    "bytes": 63225,
+    "sha256": "c06741075a17d2980fdf077c58d704d0742209b904d4fa7a8aefa394d3c989ed"
+  },
+  "existing31_signatures_preserved": {
+    "path": ".claude/scratch/F-X405-Q1821-TOC-parent-direction3-20261201/SIGNATURES.json",
+    "bytes": 23389,
+    "sha256": "cc6b3143ab05cbf595769bcbb091319ecc15a85ef54c69ae277f34a09ff95d71"
+  },
+  "selected_existing_callers": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3819,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(&input.document_xml, &diagnostics)",
+      "owning_function": "rebuild_toc_reporting_rebuilt_in",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15357,
+      "callee": "generated_simple_span",
+      "arguments": 6,
+      "actual_call": "generated_simple_span(xml, &closed, &elements, after, after, generated)",
+      "owning_function": "scan_dynamic_table_spans",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 15438,
+      "callee": "generated_simple_span",
+      "arguments": 6,
+      "actual_call": "generated_simple_span(xml, &closed, &elements, before, after, generated)",
+      "owning_function": "scan_dynamic_table_spans",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 16758,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(xml, span)",
+      "owning_function": "parse_dynamic_toc_fields",
+      "existing_parent_in_signature": true,
+      "prospective_disposition": "forward existing Some(body_work) or optional capture"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 38535,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(xml.as_bytes(), &[(start, \"independent target\".into())])",
+      "owning_function": "fx343_simple_heading_edits_accept_independently_located_physical_targets",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39670,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(&xml, &diagnostics)",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 39760,
+      "callee": "simple_heading_toc_edit",
+      "arguments": 2,
+      "actual_call": "simple_heading_toc_edit(text.as_bytes(), &[(offset, String::new())])",
+      "owning_function": "issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 43658,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "generated_table_owners",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45495,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "bibliography_reference_instructions",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 45852,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "bibliography_citation_encounter_tags",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 46092,
+      "callee": "parse_dynamic_toc_field",
+      "arguments": 2,
+      "actual_call": "parse_dynamic_toc_field(&story.xml, span)",
+      "owning_function": "update_bibliography_caches",
+      "existing_parent_in_signature": false,
+      "prospective_disposition": "explicit None, preserve ordinary caller; no inferred account from XML/model/position"
+    }
+  ],
+  "substantive_edges": [
+    {
+      "owner": "generated_simple_span",
+      "source_line": 45155,
+      "kind": "existing contextual namespace close before fixed wrapper",
+      "Some": "xml_fragment_with_namespaces_in(...,capture)",
+      "None": "old ordinary xml_fragment_with_namespaces adapter",
+      "new_public_API": false
+    },
+    {
+      "owner": "generated_simple_span",
+      "source_line": 45160,
+      "kind": "THIRD fixed namespace wrapper producer",
+      "Some": "actual BytesStart w:p and existing checked preescaped xmlns:w push before emission in same fragment buffer",
+      "None": "exact old format/append bytes, no Body checks",
+      "failure": "Err propagates, false maps existing namespace replay declaration byte overflow",
+      "new_public_API": false
+    },
+    {
+      "owner": "generated_simple_span",
+      "source_line": 45163,
+      "kind": "actual typed paragraph model input that creates simple_field",
+      "Some": "CT_P::from_xml_fragment_with_body_work(&fragment,capture)",
+      "None": "CT_P::from_xml_fragment(&fragment)",
+      "read_multiplicity": "one old read at same point, never removed/cached/replayed"
+    },
+    {
+      "owner": "simple_heading_toc_edit",
+      "source_line": 15686,
+      "kind": "existing contextual paragraph namespace closure",
+      "Some": "xml_fragment_with_namespaces_in same exact slice/bindings/description and capture",
+      "None": "old ordinary adapter"
+    },
+    {
+      "owner": "simple_heading_toc_edit",
+      "source_line": 15691,
+      "kind": "actual standalone typed validation before generated replacement",
+      "Some": "CT_P::from_xml_fragment_with_body_work(&paragraph,capture)",
+      "None": "CT_P::from_xml_fragment(&paragraph)",
+      "read_multiplicity": "one old read, old positive guards remain before it"
+    },
+    {
+      "owner": "parse_dynamic_toc_field",
+      "source_line": 16786,
+      "kind": "later simple_field clone-only branch",
+      "Some": "clone stored Field, no reader/wrapper/new check",
+      "None": "same old clone",
+      "note": "Does not waive scanner earlier construction/read"
+    }
+  ],
+  "new_private_signature_rows": 0,
+  "new_public_API": false,
+  "scanner_guard": "Both actual constructor call sites15357/15438 retain generated !=DynamicOwnerPolicy::Toc and actual modeled/simple owner guards. Positive scanner constructor tests choose GeneratedTables/Bibliography, not an unreachable Toc-mode constructor."
+}
+```

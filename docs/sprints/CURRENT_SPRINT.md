@@ -10802,3 +10802,43 @@ Independent Q1817 direction2 contract pass2 finds CALLERS.json44/242/253/319/330
 ## Q-S961-INT-1824, F-X387 distinguish the intentional oracle change in preservation evidence
 
 Source59 intentionally changes the diagnostics predicate to require the exact existing tag-retention diagnostic under Q1819. Its sealed PRESERVATION record copied a same-predicate label while correctly preserving position, inputs, calls and order. Correct only that misleading documentary label in an immutable errata successor. Preserve source, progress, fixtures, actual diagnostic policy and production bytes, then obtain independent affected review before runtime.
+
+
+## Q-S961-INT-1825, F-X405 specify original glossary-owned XML inputs for building-block replacement
+
+Direction3 source inspection shows current Staging input selection at field.rs1015 does not include the original glossary-local definitions XML slots reached by the selected comment ownership subtree. Select a bounded original-input amendment only for building_block_body_work, preserving global Staging. Enumerate physically held internal glossary-owned comments, notes and modern-comment XML Arc slots actually read by that subtree before acquisition. Preserve actual Arc identity deduplication, old relationship and parse errors at their existing positions, and the same one account. No early semantic preflight, reader, derived-input credit, new API, Source authority or K change is authorized. Exact slot families, memory and selection cost, callable closure and independent clean direction3 review are required before adoption.
+
+
+## Q-S961-INT-1826, F-X405 retain the inherited parent at actual root declaration publishers
+
+Independent Source30 census assessment confirms MainPartBlocks::assemble_in document.rs13240/13284 and set_story_source_xml_with_body_work19494/19495 reach conditional root-declaration insertion without the actual continuing parent. Template or scoped Source absence is not Body absence. Adopt a bounded contextual callable and producer design preserving old planning, namespace, overflow, splice and error order. Test missing versus already-present bindings, actual emitted geometry, failed prefix and no-op behavior. No numerical invoice, renewal or new namespace permission is selected.
+
+
+## Q-S961-INT-1827, F-X405 own header and footer publication before the first producer
+
+Independent Source30 assessment confirms public try_set_header/footer at document.rs47983/48003 clone and serialize through49255/49264/49280 before late preparation. Adopt bounded original-host and supplied-argument input selection, validation prefix, same-parent lifetime and exact whole-part writer handoff. Recensus first, default and even variants. Scalar text or generated model/XML does not silently earn input credit. Preserve relationships, kind, comment removal, layout and atomic commit. Existing whole-HdrFtr implementation debt is retained, not duplicated as a new lower API decision.
+
+
+## Q-S961-INT-1828, F-X405 own image-watermark publication before generated namespace output
+
+Independent Source30 assessment confirms document.rs48365 validates geometry/media before cloning, flush and actual anchor writer48436 plus five-declaration replacement48440, followed only later by preparation48483. Adopt a bounded original-input and producer contract preserving old geometry, opacity, media, identity, relationships, UTF8, replacement and commit behavior. Image bytes, scalar dimensions and derived anchor output do not silently earn XML input credit. Require exact original-owner, missing-owner, late-refusal and unchanged-host controls before implementation.
+
+
+## Q-S961-INT-1829, F-X405 retain real operation ownership through rich and combined mail merge
+
+Independent Source30 assessment confirms flat record owners finish at field.rs5395 before combined identity and assembly5409/5421/5619. Rich5449/5490 and expand_rich_body5726 lack the continuing parent before derived work. Adopt exact per-output and combined lifetime, original rich/callback input selection and finite identity, expansion, import, related-story and assembly caller closure. Preserve record order, callback invocation/error order, independent output semantics and acceptance. Finished accounts cannot be revived, and generated or reopened outputs cannot be reseeded. Keep Q1810 fragment ownership separate. No new API or input domain is approved by this registration alone.
+
+
+## Q-S961-INT-1830, F-X405 close the simple TOC wrapper and typed paragraph readers
+
+Independent Q1821 contract pass1 finds generated_simple_span at field.rs45160/45163 emitting a third fixed Word paragraph wrapper and ordinary-parsing it under the selected scanner, plus simple_heading_toc_edit15691 ordinary-parsing its already contextually closed paragraph. Adopt exact same-parent contextual paragraph-reader and actual checked namespace-producer closure at these existing positions. Preserve early shape guards, bytes, errors, old parse counts, bibliography fallback and the later clone-only simple-field path. Add real Start and Empty scanner, simple-heading, Some/None parity, failed-prefix and unchanged receiver controls. No skipped read, cached-model substitute, new root, Source authority, public API or changed profile is selected. A distinct immutable proposal successor and independent clean review precede implementation.
+
+
+## Q-S961-INT-1831, F-X405 attach the test-only adapter gate to the actual DocPart owner
+
+Actual Source31 lower all-target and all-feature CHECK1 returns E0599 at glossary.rs491 after cfg(test) was attached to CT_DocPartPr::to_xml instead of the intended zero-production-caller CT_DocPart adapter. Preserve the actual failed build and guards. Restore the property method to ordinary availability and select the part adapter by its actual receiver, body and final caller census. Use the already granted justified second check, without retuning profiles or claiming semantic RED. Independent applied review must verify exact owner and production/test availability after repair.
+
+
+## Q-S961-INT-1832, F-X405 remove a pre-seal trailing-space line without falsifying check identity
+
+The Source31 static diff gate finds a trailing-space-only blank line at glossary.rs847 after the successful second typecheck. Preserve the unsealed partial packet and remove only that whitespace. Record distinct actual compiled and final source hashes with verified same-token applicability rather than claiming the final hash was executed. No extra compilation, semantic change or new runtime credit is required for this lexical correction. Independent applied review must confirm the exact edit and applicability.
