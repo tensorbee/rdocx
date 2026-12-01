@@ -9611,3 +9611,11 @@ Q1767 Source45 affected disposition: independent review confirms the original se
 
 
 F-X339 design checkpoint: independent current-provider rebind review is clean, zero defects, smells and nitpicks. Root adopted the exact F35339-callable, F333 typed error/combined notes loader and current F341 finalization contracts into the sole draft while preserving all22 acceptance rows. Provider contracts are approved, but implementation completion and F339 required revised-source/representative qualification remain pending. F339 stays draft, with no claim or runtime credit and HLD10/HLD14 approval-time reconciliation retained.
+
+
+## Q-S961-INT-1770, F-X387 finish the actual Native metadata caller types
+
+Actual Source46 CHECK gets past earlier lower errors and reports Native E0277 at comparison.rs14334, iterating an extra reference to an already borrowed links slice. Native lib-test also reports E0596 at48789, where the new publication fixture invokes mutable to_bytes on immutable a declared48535. Complete the actual slice iterator and mutable save setup without changing old iteration/order, fixture source custody or original assertions. Do not clone/reset work or fabricate Source to satisfy types. Root34197 actually waited outer1 and all children with qualified guards. Preserve the source until its independent review ends, then apply the bounded Native repair. No runtime or semantic RED is claimed.
+
+
+F-X387 Source46 review disposition: genuine independent affected review confirms the selected Q1767 vector/fact units, meaningful original wrong-unit invoice discriminator and Q1769 actual work ownership repairs, with no additional supported accounting or ownership defect. Its sole defect is registered Q1770 actual Native compilation. Source47 bounded Native caller/fixture repair is authorized after the ended review. All directed runtime controls, full working review, HLD, INPUT, Q1709 receipts and LOCAL remain pending.
