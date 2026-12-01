@@ -7905,3 +7905,14 @@ A DIFFERENT applied/material review must inspect the complete proposed test and 
 
 
 Root adoption consumes independent report SHA256 20697ac55a1ac9bb1c1ad898e103c5418ff3998cc02d73c162a7b52067c6095c. All actual prototype/whole-design/public-client/HLD/provider/final gates remain pending.
+
+
+## Actual Q731 fixed literal late readmission qualification, 2026-12-01
+
+Root fully read the exact test material, complete source proof and different clean material review ee02fd477f03bc0cd694280c3a68008c3fd98744cd4cfc48bfa4ec130638ef55. All297 material members and actual282 isolated source members, modes and full hashes authenticate. The6343-byte sole test addition preserves the whole original D by inverse. Actual author-owned CHECK21703 was waited0 with zero diagnostics and no source repair.
+
+Root separately authorized the ordinary finite3 preparation f7a9117bf34502a0edf7e49c9259fb133ee55f9955a7d3c900591e980b6039cd and personally waited owned62706 at exit0. One fresh lower LIB, its sole-positive exact catalogue and document::tests::fx358_q731_shrinking_text_namespace_readmission_keeps_old_error all passed, zero ignored. All three children ended under nine exact source/configuration/tool/artifact guards. The actual52974328-byte artifact c26f3887d4a062ef1b32d9d88cc02963a773a802a91547f2ae866ef0d2dc91e4 was copied durably and both images rehashed. Execution37-member manifest is d116c2affdbeaaaf79981aab671ad5fd34a1c6d4a3eeb9eb17dd9bba934d5e12.
+
+This actually qualifies the unchanged45199-byte literal and its four selected operations on frozen D6ced78db/Tfcfa76eb source. The healthy partner completed real Ruby/map/constructor delivery and custody. The ordinary shrinking Text mode reached the exact old late capture error after successful first admission and actual aggregate completion. Both selected existing allocation-refusal modes consumed their real sites and preserved that old late error with the required fallback vectors. All capture restoration and fixed recipe assertions passed. No fixture, expected stage, allowance or input was retuned.
+
+Only those previously unrun fixed-literal premises are superseded by this actual result. Historical failures remain their original epochs. This is not whole B3 or B1/B2/B4 closure, full design/API approval, current Root legacy Ruby application, provider completion or F345 readiness. Remaining publisher/model/style/Field/public-client/HLD/resource/final obligations must be reconciled concretely in the sole contract. No final hash delta, Word, SemVer, CI or release result is supplied. Status stays draft.

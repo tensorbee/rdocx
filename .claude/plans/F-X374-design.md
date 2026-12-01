@@ -1152,3 +1152,507 @@ Source10 ordinary finite3 builds and discovers the exact test, then BODY exits10
 Independent Source12 body-namespace cause reviewf9ad69eb77cae10220385cb0147508b140818a74df46350a1b8d86149dab6419 confirms raw_with_captured_context at lower text.rs12256 closes retained drawing dependencies against emitted writer state during ordinary readback. Inline and Anchor readers then store those added bytes. Actual Source12 canonical Body grows930 to1090 bytes solely through r/wp declarations on wp:inline, changing the original owner fingerprint. INT adopts a bounded material correction separating actual retained reader ancestors from future output destinations, closing both same-owner preservation and genuine standalone/moved namespace closure. Preserve strict fingerprints, original locators, actual parsed-model proof, authored/unknown XML, lost wrapper bindings, MC, maps, paid work and old errors. No blanket declaration stripping, URI-equality origin proof, new account, ordinal refresh or public expansion is selected. Obtain a concrete two-consumer read/write contract and different independent closure assessment before source repair. Preserve every failed epoch and require the original guard and new roundtrip plus protection partners actually pass.
 
 This selects the bounded direction, not a particular unreviewed operand or storage/API change. Both actual drawing readers and same-owner/standalone/moved writers must compose through genuine retained context and actual producer handback. Existing closure tests at lower text57986/58004 retain exact closed output, real errors and work observations. A concrete source-bound contract must close the full reader-to-stored-value-to-writer lifecycle, model/copy/lifetime/work costs and actual two-consumer APIs before implementation. The exact internal Native installer arm may remain unobserved because both parsers share the proved lower producer. No private observation route is selected.
+
+
+## Adopted Q1858, Q1862 and Q1863 drawing read, publication and analysis contract
+
+INT adopts this complete composed prospective amendment under the standing recommendation-adoption ruling after genuine different-author pass3 reports zero defects, zero smells and zero nitpicks. Root fully read the original proposal, revision2, revision3, complete added coverage and callable inventory, and report39d0ca75bf1db373411f1443d6a6c374c7fea6a2009b331a9decbfd6c33959e6. All original6, revision2 nine and revision3 seven sealed members authenticate. The24 current direct pins and18 new primitive/token extents authenticate. Both failed contract epochs and original source/body failures remain unchanged. The complete228456-byte e3f4103b approved contract remains the prefix.
+
+Select exactly two new doc-hidden PUBLIC raw_namespace_bindings Vec fields, one on CT_Inline and one on CT_Anchor. Their breaking Rust struct-literal/layout/Clone/PartialEq costs are explicit and accepted as the bounded material direction, superseding the earlier no-public-expansion choice for these two fields only. This is no SemVer waiver. External clients, API inventory, installed bindings, migration and final three-host/F321 evidence remain required. No new public type, method, Core API, file, module, trait, feature flag, account or input class is selected.
+
+The complete revision2 proposal below contains the original read/write separation and semantic-analysis amendment. Revision3 supersedes only its invalid context-free validator choice with the actual shared seeded walk. Actual reader ancestors, lost-wrapper and complete-empty-MC restriction, real maps and copied/generated pieces, Native frame/run destination, standalone and moved closure, old errors and paid prefix remain binding. New context supplies zero Body/Word/Field/Source input and no currentness authority. Full model equality remains exact. Intentional semantic comparison behavior must have its own labelled feature commit with the expected delta stated and reviewed. No baseline re-recording is allowed.
+
+Existing product seats are lower drawing.rs and text.rs, Native epub.rs for the fresh literal, and Native comparison.rs for the exact five-site analysis/pairing closure. Existing lower and Native document.rs modules carry the selected tests. The private piece visitor has two actual substantive consumers, owned Vec/map output and synchronous writer output. The private DrawingNamespaceAnalysis result likewise serves the classifier and paired predicate. Actual future F405 source/account composition remains mandatory before integrated qualification and is not claimed available in this F374 worker.
+
+This adoption grants the selected contract, not product application, compiler/runtime, LOCAL/provider completion or final acceptance. Separate bounded source authority follows. F374 remains in progress with its approved plan and all old regression, owner930-byte, prepared-package/currentness, public/client/alias/MC/map/work/HLD/resource/final duties open until actually qualified.
+
+### Complete composed reader, writer and analysis selection
+
+# Q1858 deferred raw drawing context at its actual consumer
+
+This proposal is supporting material for the sole approved F374 plan. It is not a new plan, API adoption, source lease or runtime grant. G/T/D/N refer to the exact current ordinary files pinned in SOURCE-EXTENTS. Historical Source12 cause evidence and failed old strict-owner test remain unchanged.
+
+## Selected representation and why existing storage is insufficient
+
+Keep raw_xml as the actual retained Inline/Anchor bytes after the genuine lost-drawing-wrapper closure. Stop adding an ancestor-provided declaration to those bytes merely because a reader has no emitted writer frame. Preserve every original attribute, local declaration, quote, unknown payload and prior real closure insertion. Store the still-external dependency context separately until a real publication consumer supplies its actual destination.
+
+Recommend adding the SAME explicit field to both existing public structs, no new public type or method:
+
+```rust
+#[doc(hidden)]
+pub raw_namespace_bindings: Vec<(String, String)>,
+```
+
+It is an ordinary context operand for raw_xml, default empty. It contains namespace names/URIs actually needed by the stored raw value and deferred by its reader, not an original-source certificate or omission request. An explicit caller may author this new context, with the same namespace validation/error rules. It cannot cause deletion, supply Source/Field membership or original input, reset an account or certify currentness.
+
+CT_Inline currently has only scalar/image metadata plus raw_xml. Its public raw buffer cannot carry arbitrary inherited bindings after the original part/model parent drops. Encoding them as XML changes the physical owner again. A private process registry would fail Clone/move/public mutation and is not selected. CT_Anchor already has source_namespace_bindings, but that field promises projection-only scope never emitted over raw source and existing states can already have nonempty values. Keep that exact field and contract separate. The proposed new default-empty field on Anchor is needed to select the new writer request without silently reinterpreting all legacy projection-only states.
+
+This is an explicit breaking Rust source/layout change. Update all current literal constructors: G952/G1242 Anchor, G1442/G1460/G1585 Inline, existing Inline literal test G3046 and Native EPUB projection at epub.rs2682. Fresh/legacy constructors and direct low-level parsers without this real deferred handback initialize Vec::new. EPUB's new structured payload also initializes empty. Do not copy a raw context onto its new structured raw_xml=None projection. No new file, trait, generic policy, feature flag, public method or field on CT_Drawing is proposed.
+
+Derived Clone copies the actual owned context with the actual raw value. Derived PartialEq includes it, so a changed context cannot pass an old model equality proof. Layout and external struct literals are materially affected. Document the two fields and clone/move/clear behavior, compile actual external Inline/Anchor literals and account for the field inventory, installed/native bindings and three-host SemVer/F321. No assertion that doc-hidden means nonpublic. Existing zero-context raw states preserve their exact direct-copy writer behavior, including old unvalidated raw passthrough.
+
+## Exact reader handback, both containers
+
+Change the EXISTING substantive text.rs raw_with_captured_context signature by adding one actual retained-parent operand and returning its optional deferred context as an owned Vec. CALLABLES spells the complete signature. Actual G2562 Inline and G2655 Anchor pass the existing decoded ancestors obtained from ancestor_prefixes at G2481. These are genuine reader inputs, not emitted TLS, a later model, a root-name guess or equal XML.
+
+Retain all old prefix checks and real work ordering first: validate/finish the actual fact as today, resolve its actual grant vector, retain the actual namespace_uses and subtract ONLY the actual closed_uses receipt from the preceding lost_bindings producer. Never reconstruct those receipts from output equality. The declaration list and map returned by the real first temporary all-bindings parse remain parse-only. The existing lost-wrapper closure still constructs the stored raw and map before this helper.
+
+The new deferral branch is selected ONLY when the real fact resolves complete empty MC grants, retained_parent is explicitly Some, and EVERY remaining external use is held with its same decoded prefix/URI by that actual retained ancestor. Binding comparison is namespace resolution against supplied real scope, not provenance issuance. The existing RawMcCapture complete flag and refusal must be checked, not discarded. A missing/incomplete fact, nonempty grants or any unproved required binding follows the old substantive closure with no invented complete-empty result. Do not return a new error merely because this optimization is unavailable.
+
+On the selected branch, finish/check the SAME already incurred RawMcWork, then move the SAME stored raw, its actual map and the remaining owned namespace_uses Vec into the result. There is no extra full raw copy, new parser, repaired map, URI clone or new account. The actual Vec was produced and observed by the old namespace-use scan. Keep its order. Move it into the container's new raw_namespace_bindings. Do not retain a reference into the temporary scoped_raw, reader, fact or ancestor Vec. When empty, the new field remains an ordinary empty request, not a coverage certificate.
+
+On the old branch, perform the current genuine namespace/MC closure, map and work settlement, then return an empty new context. Its raw bytes are already the same current closed output. Existing direct helper tests explicitly pass None as retained_parent and retain their old error/output/work expectations. Nonempty MC behavior stays existing behavior in this bounded fix. The proposal does not promise an unchanged Body for every MC transformation or certify all opaque alias scopes.
+
+For Anchor, retain the existing source_namespace_bindings projection meaning and filtered values. In the new empty-grant branch, its existing temporary scoped_raw is the actual all-binding parser closure of the SAME raw owner and already exists before the stored handback. Use that real parse image to preserve the old projection-only prefix-selection semantics for the declarations being deferred, rather than changing the result because stored lacks them. In the old branch keep its current stored-image projection. Do not serialize that temporary image or use equality as source/model authority. Both paths keep actual namespace interpretation and explicit default/opaque-value use.
+
+## Actual writer destination and callable closure
+
+Public CT_Inline::to_xml, CT_Anchor::to_xml and CT_Drawing::to_xml retain their exact public signatures. They explicitly select empty external destination for this new raw-context consumer. They must not inherit an unrelated TLS frame simply because a caller happens to hold one. Existing fresh structured/raw-context-empty output remains unchanged.
+
+Their private to_xml_in writers gain a borrowed explicit destination slice. CT_Drawing::write_xml_role_in gains the same explicit parent destination operand. Its public facade passes empty. Its ONE actual production caller is the Drawing branch of CT_R::write_xml_role at T11724. CT_R already installed its real run start scope at T11611, after part/paragraph/run declarations and Source qualification. For Publication use that actual emitted snapshot. for Source use the actual supplied source child context overlaid by the actual run start. Then overlay any declarations actually emitted by the drawing wrapper before handing the destination to Inline/Anchor. A generated root prefix alone does not imply all r/wp/default bindings. Borrow snapshots synchronously and drop them after the write, no mutable lock held across another ledger or callback.
+
+For raw_namespace_bindings empty, preserve the exact old indent plus raw write_all path, with no new parse, namespace validation or status check introduced by these new fields. This preserves old arbitrary authored raw and existing MC-closed states. For nonempty, invoke one shared substantive text.rs raw drawing publisher used by BOTH container writers. It discovers actual external uses under the stored context using the existing strict external binding scanner, retains raw-local shadowing and authored declarations, and compares those real uses with the actual destination. It adds only missing/conflicting inherited dependencies on that SAME raw root. Existing local declaration wins. There is NO deletion or normalization pass over existing raw bytes.
+
+Same valid parent yields the original raw bytes. Empty standalone destination or moved foreign/default/aliased destination yields the required real declaration insertion at the actual writer, preserving that raw payload and namespace meaning. If required context was explicitly cleared by a caller, empty-request legacy passthrough applies. That explicit edit is not a successful read/copy proof and cannot satisfy F374 source-currentness or F405 input claims.
+
+Share the existing raw-root first-event/checked length/escaping/insertion core at T33593-33730. Do not duplicate its parser or call it and then compare output to attach maps. Factor its actual prefix/header/declaration/delimiter/suffix piece production into ONE private visitor consumed by the existing owned-Vec/map output and the new synchronous writer output. Two real consumer implementations justify that private callback generic. Reuse existing RetainedRootPiece transport/generated/escaped meanings and FieldSourcePiece emission where applicable, not a new public piece type or abstraction. CALLABLES names the substantive visitor and shared writer boundary.
+
+Every transport piece is the actual executed original raw slice. Each newly written declaration is generated output. Preserve the existing opening canonicalization/map rule and actual suffix correspondence. Existing incoming map is consumed only when genuine returned-raw/capture correspondence supplies it. absent maps remain absent. Namespace-context values alone cannot construct a WordSourceMap, returned raw fact or Source. Do not mark a newly produced whole Vec as incoming raw input or lose existing copied Word/Field events by sending all bytes through an unqualified fresh serializer.
+
+An actual emission-bearing writer must reserve once at its existing genuine output ledger and use the existing prepaid synchronous transport for those actual pieces. No dummy namespace push, duplicate output copy reservation, unrelated standalone Source acquisition or fake debit is selected. Ordinary non-emission facade behavior remains its explicit existing independent/debt policy, not proof that derived callers lack a parent.
+
+## Native block, frame and whole-part consumers
+
+The body-byte test is not fixed if an intermediate child writer behaves as standalone before later assembly. Concrete ordinary main serialization is N33723/33740 serialized_main_part -> MainPartBlocks::serialize_in at N12752 -> fresh-child frame.body_item_xml at N12864. That lower method at D17883 uses write_body_item_in, which validates/reconstructs the ACTUAL frame root and ancestor work, then installs self.root_binding_scope at D17960 onward before writing the item. It is a part-owned child consumer, even though the returned Vec contains only the child. Keep this scope alive through CT_R's run scope and the new Drawing handoff. Do not pass standalone empty destination on this route.
+
+The scoped Source-from-read and model-lineage branches immediately before N12864 use their actual existing frame/read APIs and preserve their Source/Word rules. They must reach the SAME lower real root/ancestor/current run destination, with their actual emission/parent context. No cache hit, matching output, stored Some or ordinary source proof creates these bindings. Existing kept-root/frame rejection and fallback remain exact.
+
+Whole to_xml_with_body_spans through N33831/N33893 reaches the substantive part writer/root scope. standalone_body_item_xml at D18031 emits an actual full document/body wrapper and installs that actual frame scope, so it is ALSO part-owned, unlike standalone CT_Drawing/Inline/Anchor. Its r/wp root must reach the same private publisher. Source read/probe/normalize helpers N14042/N14054/N14095/N14157 likewise call actual document.body_item_xml and retain its real frame context. No extra Native parser or writer is introduced to infer parent availability.
+
+MainPartBlocks::assemble_in continues copying the already produced child bytes under its actual validated root and old retained-frame decisions. The new context cannot be consumed once under empty scope and then silently reclassified after assembly. Verify equality of fresh whole, piece-assembled, kept/fallback and reopened writer outputs for the exact same item/frame. Public standalone and moved consumers retain the separate closure requirement.
+
+## Error and work contract
+
+Malformed old attributes/namespaces, captured map mismatch, RawMc refusal and old MC validation retain their reached old errors before a successful deferred handback. fact.finish remains required on the selected no-materialization read path. The legitimate reduction of unused read-time closure allocation can change a resource frontier because that output is no longer produced there. Disclose this algorithm change rather than charging phantom old output or claiming every historical quota outcome is identical. No cap/profile/K or input role changes.
+
+At the new real writer, run the existing scanner and checked output planning before its new allocation/write. Preserve old root/escape/overflow causes. A later actual I/O error can leave the writer's old permitted prefix, no blanket rollback promise. Missing context/correspondence cannot become an omitted declaration or a completed empty record. A namespace insertion failure does not install a Native candidate. prior actual copy/parse/work remains paid. Standalone scope cannot suppress old failures by borrowing an unrelated healthy account.
+
+Read-time context storage moves the actually allocated namespace-use Vec, with real longer lifetime. Derived Clone adds actual Vec/string copies and Drop releases those owned strings. Observe capacity, copied bytes, raw maps and prefix/URI comparisons at actual incidence under existing work mechanisms. Do not add a constant invoice, observation-only traversal or claim allocation-free behavior. Existing retained raw bytes/maps/lost-wrapper work stay charged. No whole raw clone is needed solely to store this context.
+
+The TWO new metadata fields are NOT new Body input. Keep the actual HeldModelAcquisition Inline raw-byte and Anchor existing source-context rules unchanged, and do not add the new fields to input census, Word Original, Field membership or Source permissions. Derived metadata and emitted declaration bytes add zero input capacity. An inherited operation keeps its existing actual owner through any later real declaration producer and success gate, without renewal or finishing a borrowed parent.
+
+The actual F374 worker predates F405 ParseCaptureWork. Its current Word/RAW/emission channels are real and can be specified here. no unavailable F405 signature is claimed callable in this worker. Before integrated source qualification, reconcile the new real namespace-output visitor with F405's actually implemented same-parent checked producer and current private Body context, including optional caught refusals and otherwise-successful status. Do not acquire from the new fields or a generated buffer. This is an actual source-composition prerequisite, not a new public F405 helper approved by prose or an invented formal dependency completion.
+
+## Source scope, lifecycle and evidence
+
+Product scope is existing drawing.rs and text.rs, plus Native epub.rs's explicit fresh Inline initializer. Existing lower document.rs tests/held-input assertions and Native document.rs tests are the test carriers. Any necessary lower contextual private caller changes must be disclosed in the exact implementation packet, with F405 composition readiness independently assessed before integration. No new source file or general registry is selected. Field13's cfg-only cleanup is separate. this proposal changes no Field importer, drawing-ID receipt or suffix policy.
+
+Clone/move of parsed models carries raw and ordinary context together. Direct replacement/clearing of either public field is an explicit model edit, not a provenance operation. Existing Native mutable descent retires its model/currentness proof before Arc::make_mut. Equality includes actual context, never substitutes for parsed-model proof. Empty/raw-none constructors ignore context for output and must not invent a raw payload. Public documentation names that ordinary behavior and the struct-literal migration. Complete API/export/cfg/client/Clone/PartialEq/layout/SemVer obligations are material before adoption.
+
+Keep original Source11 strict fingerprints and locators, full preparation and every original malformed/companion exhaustion/atomicity assertion. Require exact Source12 Body XML before/after and prepared-package equality on the original930-byte expected owner, no new normalization oracle. Native IDs/effective model/readback proof remain mandatory. New standalone/moved tests preserve original authored declarations and unknown payload byte-for-byte while showing only actual required new closure. All tests and representative work acceptance are UNRUN. Actual final full hash49/Word/schema/installed/resource/CI/SemVer gates remain pending and cannot be replaced by this contract review.
+
+## Revision2 Q1862, exact comparison transport classification
+
+This is an unadopted NORMAL design remediation after ended independent contractpass1 afbafb04, not a review or source grant. Original direction1 MF6a6455 and every member remain immutable. BASE-PROPOSAL.txt is its complete byte-exact17831B e4046e46 proposal. The preceding text is its substantive full proposal with only five inherited prose semicolons changed to full stops. The exact original is preserved separately and the punctuation changes select no mechanism. This appendix takes precedence ONLY for the added comparison.rs product/test seat, the new metadata's analysis policy and explicit costs/callers/tests described below. All original reader/writer/MC/maps/context/zero-input/work/refusal/public-surface and final obligations remain. No F405 current callable is inferred. F374 approved228456B e3f4103b and fieldf0e6/Native46de remain the actual source epoch.
+
+The TWO public fields remain exactly the same material breaking Rust source/layout/Clone/PartialEq choice. Full model Debug and derived equality include the complete new vector, including insertion order, duplicates and raw-none metadata. No real model, proof, Source, currentness token or retained raw is normalized by this analysis amendment. No third public field/type/method is added. The signature remains CT_Drawing, not a digest or a new public analysis type.
+
+### Narrow classifier, exact header and failure
+
+Add ONE substantive private function in the existing Native comparison.rs:
+
+```rust
+fn drawing_namespace_analysis_context(
+    raw: Option<&[u8]>,
+    bindings: &[(String, String)],
+    anchored: bool,
+) -> Option<Vec<(String, String)>>
+```
+
+It has three current algorithmic consumers, drawing_signature, textbox_identity_analysis and projected_main_textbox_publications_equal. The latter is a separate actual raw-erasing equality path and must not be overlooked. This is an OPTIONAL conservative analysis classifier. It does not return Result, emit XML, add a namespace, perform a typed model read, invoke a writer, infer an origin, establish model/source correspondence, change input admission or acquire/check/finish an account. None means keep the ORIGINAL new vector exactly, including order. It does not mean empty. It supplies no retry, fallback parser or successful source proof.
+
+The classification is deliberately narrower than XML semantic canonicalization. It may prove only that an actual namespace pair supplies the fixed modeled QName seats enumerated below. It is NOT a general foreign/extension/default/opaque equivalence mechanism. Outside that proved transport subset, conservative signature differences remain significant. Existing physical/source guards are still independently required even when this optional classifier succeeds.
+
+Exact algorithm and order:
+
+1. Empty bindings returns Some(empty Vec) without any new scan. This preserves the entire ordinary legacy empty-request analysis path. Nonempty bindings with missing raw returns None, preserving explicit metadata even though the publisher ignores it without raw. Reject duplicate prefix keys by returning None before sorting, lookup-map creation or removal. Duplicate order is never inferred away. Invalid XML namespace declarations, invalid name/value/entity data, unresolved required name prefix, root kind mismatch, multiple roots, nonwhitespace outer text, declaration/doctype or incomplete depth also returns None. Use the existing strict XML validator and an actual single-root Reader walk with explicit namespace frames. Failures are optional-proof failures, not new public errors and not repaired bytes.
+2. The expected root is the actual resolved WordDrawing namespace and local inline or anchor selected by anchored. Resolve every QName with raw-local declarations first, then its actual enclosing raw-local frames, then the supplied unique binding vector. Implicit xml retains its fixed XML namespace. Unprefixed attributes have no default namespace. A local rebinding is handled at its actual scope and never replaced by a prefix-spelling assumption. Do not install TLS or serialize a synthetic wrapper to manufacture namespace availability.
+3. Only a NONEMPTY prefix whose supplied URI is exactly WordDrawing or exactly officeDocument relationships is a transport candidate. Aliases are allowed only by actual URI resolution and the same exact seats. Default, foreign URI and every other namespace pair always remain significant. Never remove a binding because its prefix happens to be wp, r or a schema-looking string.
+4. For a WordDrawing candidate, every external QName occurrence using that actual binding must occupy one of these actual resolved paths: root inline or anchor, direct root extent or docPr, and on Anchor only direct simplePos, positionH, positionV or wrapNone, with direct align/posOffset under positionH/positionV. The root and all listed children must actually resolve to WordDrawing. For a relationships candidate, every such external occurrence must be an embed or link attribute on the actual DrawingML blip at root/A:graphic/A:graphicData/PIC:pic/PIC:blipFill/A:blip with actual graphicData uri=PIC, or id on root/A:graphic/A:graphicData/C:chart with uri=C. A/PIC/C identify exact namespace URIs, never lexical prefixes. Those paths correspond to actual image_relationship_ids, chart_relationship_id, container geometry/docPr/position readers and the existing structured writers. Any external name occurrence outside this finite table makes that pair significant. Unknown children, ambiguous nested matching names, extra relationship attribute seats and foreign/local shadowing are not normalized by assuming parser intent.
+5. Actual recognized scalar values at these seats are not namespace tokens: root inline distT/B/L/R, root anchor behindDoc/simplePos/relativeHeight/distT/B/L/R/locked/layoutInCell/allowOverlap, extent cx/cy, docPr id/name/descr/title, simplePos x/y, positionH/V relativeFrom, align/posOffset text, and the above relationship ID attributes. Also exempt actual PIC:cNvPr id/name beneath root/A:graphic/A:graphicData/PIC:pic/PIC:nvPicPr, and graphicData uri when it is the actual recognized PIC or C payload discriminator. These are existing structured constant/string seats, not QName-valued operands. The value is still compared by its existing modeled/source guard. This exemption does not validate or rewrite the scalar or ignore changes to image relationship, dimensions, ID, position, name or title. No new proof follows from matching those values. Other attribute values, text, comments and PI remain opaque for this optional classifier.
+6. For opaque data, examine original spelling and actual decoded character-reference spelling. A candidate prefix appearing as a complete NCName token or as the prefix component before a colon is conservatively meaningful, even in comments/PI or an uninterpreted value. Thus scopeOnl&#121;:Token is not missed. NCName-token boundaries use XML NameChar excluding colon, so rId1 is not the token r. Known MC/xsi QName-valued operands use their real existing lexical token interpretation as well. Namespace declaration URI strings themselves are not opaque payload. Unresolved/malformed escaping or inability to classify a token yields None, never removal. This new predicate does not replace the older Anchor source_namespace_bindings substring policy, which remains exact and independently preserves its older conservative cases.
+7. A unique candidate with only the proved canonical modeled QName uses and no meaningful opaque occurrence can be removed from this ANALYSIS copy. A pair completely shadowed/unused by actual raw also has no external effect, but may be removed only if it is one of those same canonical nondefault candidates and has no meaningful opaque occurrence. Every noncandidate/default/opaque/unmodeled pair remains in full, regardless of whether it appears redundant. Sort remaining unique pairs by (prefix,URI), without changing values. The result is the prospective ordinary signature data only. Do not add local declarations or manufacture semantic records into an empty legacy vector.
+
+This finite decision closes the normal fresh/parsed image case because the actual structured writer places A/PIC/C namespaces locally and uses the canonical root WordDrawing/relationship dependencies at precisely those modeled seats. It intentionally does not promise that every arbitrary foreign/default/opaque context represented locally versus externally has an equal standalone semantic signature. Such unknown representations remain conservative differences. Native retained-currentness, publication and source-pair paths must use their actual old proofs, never this optional equality as a permission.
+
+### Actual signature consumers, separate direct equality path
+
+In drawing_signature, after the existing clone and BEFORE each container raw buffer is cleared, call the classifier with that actual container's raw/context and anchored false or true. Some replaces ONLY that new vector in the analysis clone. None leaves that vector exact. Keep the complete existing Anchor source_namespace_bindings declaration-only/substring/default/duplicate/sort logic byte-for-byte as an algorithm, including all its old optional closure/error handling. Keep every old scalar, relationship, docPr-ID and shape field. Keep the old final raw_xml=None on the signature clone. Do not mutate the input drawing, publish that clone or mark its field values as read-derived authority.
+
+In textbox_identity_analysis, invoke the SAME classifier separately on the actual outer Anchor and nested Inline in the already-held private paragraph copy, BEFORE the existing raw clearing. Normalize only their new vectors on Some. Keep its original model-shape admission, ID normalization, inner path, all other paragraph/model fields and None exits exact. Do not call the entire drawing_signature and inadvertently replace its distinct old projection-only-field policy. Its actual real caller still compares these two analysis copies only AFTER the old strict captured-source root/id/range tests. The old complete original/edited model equality elsewhere remains untouched.
+
+In projected_main_textbox_publications_equal, preserve the whole existing actual frame/origin/source/parent/context/slot/range/image-ID/changed-ID/byte-prefix and suffix qualification at comparison.rs17841-17960. Immediately before its old outer Anchor raw erasure at17971, classify ONLY that Anchor new vector on each existing private run copy. Preserve its old docPr normalization and complete run-copy equality. Do not normalize the nested Inline or any other model field on this path, because they are not erased here and must still decide full equality. This is the fifth actual raw-erasing site across the three functions. The classifier does not replace any of those prior qualification gates.
+
+No direct consumer signature changes. GuardHost.drawing remains Option<CT_Drawing>, GuardItem equality still includes every old field, the strict run-content signature still retains IDs, terminal run signatures still apply only their existing docPr normalization, and run_signature_with_options keeps its existing field/comment/whitespace options. Debug of an actual complete drawing/model still exposes actual context. Only Debug of the explicitly obtained analysis clone receives the classified new vector. CENSUS lists all actual drawing_signature expressions, production semantic wrappers, direct textbox equality and existing discriminator tests. Test-only diagnostics do not become proof consumers.
+
+### Existing paired projection, bidirectional exact new-field guard
+
+Keep reconcile_projected_drawing's exact public-to-module-private header, old source_namespace_bindings check/restore, text-body removal from comparison copies, full remaining equality check and old error text/order. Its caller at comparison.rs30980 has ALREADY selected the admitted original typed host and actual projected source pair, constructed the actual context and performed its old raw/source/payload mapping. None of those source guards may be removed or replaced by model or metadata equality.
+
+Before final actual!=expected, reconcile the new analysis fields on BOTH Inline and Anchor present on the two corresponding drawings. This is an explicitly selected new comparison substep, not a new public API or a permission check performed by a stored context field. Add the following substantive private predicate in comparison.rs, called for the two actual container kinds:
+
+```rust
+fn projected_drawing_namespace_context_matches(
+    projected_raw: Option<&[u8]>,
+    projected_bindings: &[(String, String)],
+    authored_bindings: &[(String, String)],
+    context: &[(String, String)],
+    anchored: bool,
+) -> bool
+```
+
+The operands are the ORIGINAL containers' new fields and projected raw, not vectors recovered from a raw-cleared signature or a fresh serialized model. The actual context uses the caller's existing xmlns/xmlns:prefix key representation. This function has two real substantive invocations, Inline and Anchor. No new carrier or authority object is introduced.
+
+If both original new vectors are empty, return true with no new scan, preserving all old projection behavior. Otherwise require unique prefix keys in each vector and unique effective xmlns keys in supplied context. Duplicates or a malformed new operand return false, with no choice of first/last entry. For every prefix shared by the two new vectors, the URI must be byte-equal. A changed meaningful URI cannot be excused by a different envelope context. For each extra projected pair, require exact membership in the authored vector OR exact prefix/URI in the caller's actual supplied context. This is the SAME already-selected envelope exception as the old projection field, applied only inside this admitted paired operation. It is not available to drawing_signature or any standalone model equality.
+
+Require actual complete projected raw with the expected resolved inline/anchor root whenever a nonempty vector needs this proof. Walk its real namespace scopes with projected bindings plus the actual supplied envelope only as the external domain. Resolution order is actual current/enclosing raw-local declarations, then the projected vector, then the actual supplied envelope. The projected vector cannot acquire authority by overriding an authored shared prefix: the preceding shared-prefix equality check is mandatory. Every reached external QName/known QName-valued use of a prefix from the UNION of new vectors must resolve to its authored URI when one exists, otherwise to the exact admitted extra URI. No absent binding, context disagreement or malformed read can turn into an empty result. Actual raw-local declarations shadow that external domain and are not reclassified as new inherited dependencies. They retain the already-required old source-pair/raw and modeled-body guards. This walk is a namespace dependency check, not another typed model parse.
+
+For an authored pair absent from projected metadata, that same actual raw walk must show that every external use of its prefix resolves to the authored URI from the supplied envelope, or that the prefix has no external use because the actual raw supplies its own local declaration/has no such use. A truly absent required external binding fails. This closes the other direction, including a projected parser that has already locally closed the dependency. Do not require an XML insertion, typed parser replay or a new Source to make the vector lengths equal.
+
+Only AFTER this actual check succeeds may the two raw-cleared ANALYSIS clones use the authored CLASSIFIED new vector on both sides for their existing full non-text equality. Existing meaningful outside-source dependencies remain independently owned by the already-admitted original source pair, and actual body differences remain owned by the existing separate body guards. Do not use this step to admit a caller that bypassed those guards. False returns the existing projected drawing has an unproved namespace dependency at {location}, after the existing old projection-field check and before the existing projected drawing changed non-text source failure. A preexisting old failure retains priority. No successful equality alone grants a source relation.
+
+Keep projected.raw_namespace_bindings itself EXACT after success. It belongs to the actual newly parsed raw value and is required by the real writer. Do not overwrite it with the authored vector just because the analysis copies matched. Keep the old live source_namespace_bindings restoration exactly as before. This separation is mandatory in both fresh/parsed and actual edited-textbox envelope tests. Call-site signature and prior source-map/error/install boundaries stay unchanged.
+
+### Concrete caller and error dispositions
+
+Production drawing_signature callers remain GuardProjection host analysis, strict/general run signature, terminal comparison signature and paired projection. All receive the SAME classifier by the unchanged CT_Drawing return. The extra normalized-ID/relationship/text-body operations already performed by those callers retain their positions. The test-only policy diagnostic still prints actual drawing and normalized signature separately.
+
+textbox_identity_analysis remains its distinct actual outer/nested drawing model copy, with the two new classifier calls before old raw erasure. projected_main_textbox_publications_equal retains its distinct fully qualified source-pair path and adds only its two per-side outer Anchor classifications at the one existing loop site. Its protected ID-pair byte comparisons and scoped root equality precede its actual equality result. Existing receipt/currentness/model-equality routes in Native document.rs, lower document.rs, template.rs, Field and the model types are NOT switched to this classifier. General complete model Debug/PartialEq is not a semantic signature API and remains complete.
+
+Optional classifier failure creates no new Result. It leaves the complete original context on the signature copy, so invalid/unknown data can only remain significant. The paired projection predicate can produce its old unproved-dependency error on newly invalid/mismatched metadata, but cannot preempt an earlier old source/namespace/relationship failure or install a candidate. No broad ignore-context bit, residual digest, normalized source image, cache, registry, observer, account or public surface is proposed.
+
+### Explicit work and behavioral cost
+
+Compared with the original function, Inline previously cloned and erased raw without a namespace analysis pass. Each nonempty new context now adds one strict lexical validation and one actual namespace/opaque Reader walk, its actual depth frames, decoded values, unique-prefix set and residual Vec/string clones. Empty new contexts add neither pass. A duplicate/missing-raw failure stops before those passes. Anchor retains its entire existing optional closure Vec, strict validation, Reader/declaration/span/lexical-copy/unescape analysis and unique sort. The new classifier is ADDITIONAL only when its new context is nonempty, not a claim to reuse an unavailable old fact or remove that old work.
+
+The paired predicate adds one actual validation/namespace walk of projected raw for a nonempty new context union, actual context lookup/comparison storage and strings at incidence. It does not scan authored raw, run a typed reader, serialize either model, allocate an output XML Vec or replay the original operation. The two real container calls are separate actual work if both malformed public containers are present. Pure local copies/sorts get no invented Body check or new input credit. Count any existing applicable comparison/Raw/Word copy and capacity observations at their actual sites and measure the new scans/retained metadata in the ordinary workload. No new observation-only loop/framework or constant invoice is permitted.
+
+F405 same-parent composition stays a concrete FUTURE source task. This F374 worker does not already expose F405's current helpers or Body operands. Before integrated source qualification, reconcile any actually-accounted new validation/namespace analysis with the original operation's real private parent, source/error/caught-refusal laws, without buying another account from analysis metadata or raw output. An optional namespace equality is never funding proof. All representative timing/RSS/storage bounds and full microscope remain pending.
+
+Adding new metadata to signatures is an intentional analysis behavior change. Unique insertion order is normalized only in the explicit semantic copy, canonical modeled-only transport can be ignored only after the stated proof, and uncertain/default/foreign/opaque states remain significant. Label that behavior in the feature commit and state exact expected delta. Do not silently fold it into the public-field initialization or call it a file move. Output changes remain the original separately selected read/write-context fix. Never re-record the49 hash baselines. No hash delta or favorable performance result is claimed by this static design.
+
+### Existing-file scope and retained HLD/risk duties
+
+Add existing crates/rdocx/src/comparison.rs as a PRODUCT and existing test-module seat. The other product seats remain lower drawing.rs/text.rs and Native epub.rs's explicit fresh initializer. Existing lower document.rs and Native document.rs tests remain. No new product file/module/trait/generic/public method is selected. The original raw-root callback generic retains its two real consumers and original rationale.
+
+Use the original approved F374 HLD impact list, with current-intent prose for raw-context storage/read/write/analysis separation, complete public equality versus semantic analysis, actual costs and conservative imported-state behavior. Do not add a second HLD specification or mark future F405 composition built. Parser/serializer, published public API, compatibility/ordering, cached projections, multi-parent relocation and shared semantic behavior risk rows apply. Required final checks remain original full hash49, schema/order and unknown XML preservation, installed bindings, deterministic layout/Word, package/public-client/three-host SemVer/F321 and ordinary resource qualification. This amendment adds same-input signature/guard/projected-acceptance tests across local/native/standalone/moved/reopened forms. None of those gates runs or passes by this packet.
+
+COVERAGE-REVISION2.md gives the exact finite discriminator contract. All its cases are UNRUN and require a different independent contract review before canonical adoption or source authority. No required F374 card, strict stale guard,930-byte source owner, existing field receipt/suffix contract, provider, completed-origin, MC, budget, map, work or final gate is relaxed.
+
+
+### Exact context-aware validation supplement
+
+# Q1858 revision3, Q1863 context-aware analysis validation
+
+NORMAL design remediation after independent pass2 c4f6a470 ENDED1D0S0N. This is a bounded prospective supplement, not a review, approval, source grant or runtime claim. Read original direction1 MF6a6455 and complete revision2 MFafedcd4c in full. Both remain immutable. Revision2 preserves the whole original proposal and explicit two-public-field costs. This supplement overrides ONLY revision2's context-free strict-validation prerequisite, its corresponding shared lexical mechanism, callable inventory and validation/token-flow cost. All original reader/writer, metadata, semantic classification, source/currentness/copy/old error, comparison caller, public compatibility, unknown-state, test and future F405 duties remain.
+
+## Actual source and selected invariant
+
+Actual core xml.rs is23221B SHA122601e564ea4787800b6ee3889b55a5b0bc8da45b79012190bcc8c68f59f781 in the ordinary F374 worker. validate_strict_xml_1_0 at55 has no inherited operand, creates empty namespaces at62 and rejects absent named bindings through private resolve/validate_bound_prefix at151/330. It is NOT the selected fragment validator. No seeded overload exists or is proposed. Do not call it before or after the new walk on the raw deferred fragment. The older Anchor projection-only algorithm keeps its existing separate actual closed-image validation exactly.
+
+Actual available public building blocks are oxml_core::xml::validate_xml_qname at339, is_xml_1_0_character at394 and QuickXML0.41.0 Reader/events/attribute methods selected by the actual locked dependency. xml.rs private validate_element, namespace validator, XML Name validator and reference validator are not callable from Native. The following concrete private implementation deliberately uses the two public lexical primitives and the actual public QuickXML methods instead. No Core product/API edit, wrapper XML, writer/serializer, typed read, Source conversion or new account is selected.
+
+## One substantive walk, two actual consumers
+
+Add the following exact private concrete result and function to existing Native comparison.rs. The result is call-local analysis facts, not a retained model, reusable source certificate, namespace publication, provenance or budget. No trait/generic/module/file/public API is added. It has two real consumers today, the new-field classifier and paired projection predicate.
+
+```rust
+struct DrawingNamespaceAnalysis {
+    transport_only: Vec<String>,
+    external_uses: Vec<(String, String)>,
+}
+
+fn drawing_namespace_analysis_walk(
+    raw: &[u8],
+    bindings: &[(String, String)],
+    envelope: &[(String, String)],
+    watched: &[(String, String)],
+    anchored: bool,
+) -> Option<DrawingNamespaceAnalysis>
+```
+
+bindings keys are decoded prefix strings, envelope keys use the EXISTING xmlns or xmlns:prefix representation, watched contributes prefix NAMES ONLY. A watched URI never supplies namespace availability. Validate watched entries under the same prefix/URI/reserved/character/uniqueness law as other new metadata, but ONLY their names enter the watch set. Never insert watched values into the resolver or transport-only candidates. Actual inherited namespace resolution is raw-local frames, then bindings, then envelope. A binding/envelope overlap follows that actual precedence and the paired caller's preceding shared-prefix/URI guard, not a merged first/last arbitrary entry. Neither empty input nor a watched value acquires a namespace or Source.
+
+Callers:
+
+1. drawing_namespace_analysis_context retains its revision2 header and exact empty/duplicate/missing-raw guards. For a reached nonempty valid raw it invokes walk(raw,bindings,&[],&[],anchored) ONCE. None keeps the original new vector exactly. Some permits removing ONLY entries listed in transport_only, retaining every other pair and sorting the unique residual as revision2 selects. It does not rerun any namespace Reader or typed parser.
+2. projected_drawing_namespace_context_matches retains its revision2 header, both-empty shortcut, uniqueness, shared-prefix equality and actual-envelope-extra guards. Its ONE walk is walk(projected_raw,projected_bindings,context,authored_bindings,anchored). None means false. external_uses provides the actual namespace-resolved external QName/QName-value/opaque dependencies needed by the exact forward/reverse revision2 predicate. It never treats transport_only as source authority or uses authored watched values as inherited scope. It adds no second validation or lookup Reader. The actual projected context stays attached to its actual raw after analysis equality, as already selected.
+
+All five raw-erasure sites and the two container predicate invocations remain precisely revision2's census. No existing consumer signature, source proof, allowed inner-body interval, GuardItem field, docPr/relationship/scalar guard or current frame/origin gate is changed. This shared walk is not inserted into a complete model equality or ordinary empty-request route.
+
+## Input and reader setup
+
+First use std::str::from_utf8(raw), and check EVERY literal character using the actual public is_xml_1_0_character. Failure returns None. This is one character pass, not a context-free namespace validation. An initial UTF8 BOM is allowed and handled by the actual Reader. No encoding declaration or alternate encoding is admitted. Later BOM characters are ordinary data subject to depth and outer-text rules.
+
+Validate each metadata prefix as an NCName using validate_xml_qname(prefix.as_bytes()) and require its returned prefix to be None. Empty prefix is allowed only as the default key. Reject xmlns as a supplied prefix. Validate each already-DECODED URI's literal characters with is_xml_1_0_character without unescaping it again, trimming, URI normalization or scalar/copy input credit. Named namespace values must be nonempty. xml may bind ONLY the XML namespace. No other named or default prefix may bind XML or XMLNS namespace, and xmlns cannot be rebound. A default empty namespace is allowed. Validate both independent supplied domains even if one is shadowed by the other. Duplicate keys inside either domain fail, while the documented cross-domain overlap retains its explicit precedence. Invalid envelope key syntax fails. The implicit xml binding is fixed even when not physically supplied. There is no general URI parser or rule that prefixes resembling schema names imply a schema namespace.
+
+Create ONE actual QuickXML Reader::from_reader(raw). Set trim_text(false), check_comments=true, check_end_names=true, allow_unmatched_ends=false, allow_dangling_amp=false, expand_empty_elements=false and trim_markup_names_in_closing_tags=true using actual0.41 Config fields. No DTD/entity resolver is installed. Use read_event_into on the same reader/buffer to EOF. Any reader/decode/attribute/reference/checked-length error returns None. Depth and frame/index arithmetic use checked operations. No incomplete result is returned as a successful empty fact.
+
+Maintain actual namespace scopes with a call-local resolved binding map, previous-value undo entries and heap frame marks, plus a resolved element-path stack. Seed the map ONLY from the validated actual metadata domains. A physical declaration shadows it only for the real element frame. Empty events enter/validate/leave exactly once without poisoning the following sibling's scope. End validates before leave, then restores the prior binding. No namespace map is retained past this function or installed into TLS/models.
+
+## Start, Empty and End validation
+
+For each Start/Empty, validate the element QName and every attribute QName with the actual public validate_xml_qname. Use the actual attributes() iterator with duplicate-key checks enabled. Iterate its actual list in two phases within this event: collect/decode/validate declarations and attribute values, enter all declarations for this element, then resolve element and ordinary attribute expanded names. Declaration order within an opening cannot change namespace meaning. No second XML Reader or full-buffer closure is performed.
+
+Every attribute value must be quoted and syntactically admitted by that iterator. A literal less-than byte fails BEFORE decoding, while an escaped legal less-than character remains permitted. Decode/normalize each value ONCE with actual decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder()). It accepts only actual predefined/numeric references without a custom resolver. Unknown/malformed references fail. Every resulting character must satisfy is_xml_1_0_character. Reuse that actual decoded value for declaration, QName-value and opaque analysis rather than unescaping a URI twice. Owned normalized values/frames are real allocations and copies.
+
+xmlns and xmlns:prefix are declaration attributes, with prefix/name/reserved/empty rules above applied to their DECODED URI. Validate duplicate lexical declaration keys through attributes(), including duplicate xmlns or xmlns:p. Reject any element using the xmlns prefix. Resolve a named element or named nondeclaration attribute through the seeded actual map and reject an absent/empty named binding. Unprefixed element uses the current default, if any. Unprefixed attribute uses NO namespace regardless of default. xml names use only the fixed XML namespace.
+
+For ordinary attributes, build an actual per-element HashSet of (resolved namespace Option<String>, local String), after the declarations have entered. A duplicate expanded tuple fails even when the raw prefixes differ or declaration URI character references differ. Namespace declaration attributes are excluded from that ordinary expanded set because their lexical duplicate/reserved rules already decide them. Preserve no attribute Result past a failed event. The set's real clones/capacity are cost, never input capacity.
+
+Exactly one root must occur. Its actual resolved namespace must be WordDrawing and local inline/anchor as selected by anchored. Track depth even for unknown extension subtrees and reject a second root. Every End QName is validated, must match its actual literal Start QName under check_end_names and must have its actual current binding before the frame is popped. A same-URI differently spelled end prefix is still a literal mismatch and fails. EOF requires one complete root and an empty element/frame stack. No fake canonical prefix or model equality proves any of these properties.
+
+## Text, references, CDATA, comments, PI and prohibited events
+
+Depth-zero character data is permitted ONLY when its actual literal characters are XML S: space, tab, CR or LF. GeneralRef and CDATA outside the root fail even if they would decode to whitespace. Complete valid comments and PI may occur before/after the one root, as XML Misc. Every Decl and DocType event fails, including otherwise valid XML1.0 declarations. No external subset, user entity or document prolog is processed. This is the already-selected raw drawing fragment domain, not a new global document parser.
+
+Inside the root, Text must contain only legal XML characters and no literal CharData sequence ]]>. Use actual event raw bytes for that literal check. Adjacent Text chunks retain the last two literal characters until a non-Text event so a reader split cannot hide a literal forbidden sequence. A GeneralRef breaks literal continuity: ]]&gt; is permitted because it is not the forbidden literal sequence. The reference's decoded character still enters the meaningful opaque token stream. A less-than produced by an entity is data, not parsed again as markup.
+
+For GeneralRef, invoke actual reference.resolve_char_ref(). Error fails. Some(character) must satisfy is_xml_1_0_character. None requires actual reference.decode() and exact membership in amp,lt,gt,apos,quot, with their usual single-character values. Unknown entity, invalid digits/base, out-of-range/surrogate/control character and dangling reference fail. There is no recursive expansion. Feed the decoded character into the CURRENT text token stream without flushing it, so scopeOnl&#121;:Token is recognized as scopeOnly:Token. Numeric references in attribute values follow the actual attribute normalizer above and receive the same legal-character check.
+
+CDATA uses its actual XML1.0 content method for line ends/UTF8, never entity-unescapes its literal body. Its text joins the current inner text token stream across Text/CDATA boundaries, so splitting a watched prefix across those adjacent character-data events cannot manufacture a transport-only result. Reader errors for an unterminated CDATA fail. Original CDATA bytes are not rewritten.
+
+Comments retain check_comments=true, and explicitly require no -- in their actual content and no terminal '-' before the closing delimiter. Reader termination/syntax errors fail. PI target is an XML Name, not a namespace QName. Validate UTF8, nonempty name, first-character NameStart/colon and subsequent NameChar/colon, and reject case-insensitive exact xml. Do NOT use validate_xml_qname(target) directly: valid XML Names may contain leading/repeated colons or a digit after a colon. Derive the exact name-character test from the public primitive: for a noncolon initial character call validate_xml_qname on its single UTF8 character and require no returned prefix. For a noncolon later character call validate_xml_qname on a stack byte buffer holding '_' plus that character, again requiring no returned prefix. The underscore supplies a valid NCName start while the actual character is checked as NameChar. Colons are handled explicitly. This is at most five stack bytes, not a new Core API, per-character heap String or prefix-resolution claim. The same NameChar predicate supplies revision2's NCName-token boundaries. PI content is literal XML character data under its own terminator, not an attribute list or a QName namespace binding. No entity expansion is required within PI or comments.
+
+Flush ordinary text token state before Start/Empty/End/comment/PI. Scan each comment and PI target/content as its own opaque stream without joining through markup. Their literal ampersands/character-reference-looking text are legal, never a lexical-validation failure. For the prior conservative metadata promise, additionally inspect a reference-decoded LOOKALIKE only if the existing quick_xml::escape::unescape succeeds on that opaque content. That optional extra view is not XML reference validation, actual namespace availability or provenance. On its decoding uncertainty keep affected canonical candidates significant rather than returning transport-only. It does not create an invalid-input error for a legal literal ampersand in a comment/PI. The old Anchor substring/closed-image algorithm remains entirely independent and unchanged.
+
+## Actual namespace facts and token flow
+
+Within this same walk use revision2's EXACT finite resolved modeled-seat table and scalar exemptions. No table is broadened. transport_only contains only unique nondefault metadata prefixes whose actual URI is WordDrawing or relationships, whose actual external uses all occupy those modeled seats, and which have no significant opaque occurrence. Foreign/local-shadow/default/unmodeled/unknown use cannot be omitted by prefix spelling. A canonical binding with no external use is removable only under the same already-selected unused/opaque restrictions. An unknown or partially scanned event never yields transport_only.
+
+external_uses records the actual external prefix and decoded URI at each reached QName or recognized MC/xsi QName-valued dependency and each meaningful watched opaque token. Raw-local bindings govern their actual local occurrences, so those occurrences are not external uses. Named dependencies with no actual available URI fail. A watched name only requests observation and cannot fill that missing URI. For opaque tokens, match only whole NCName token or prefix-before-colon as revision2 selects. Consider the union of actual domain prefixes and watched prefix names, so the paired reverse case cannot overlook an authored prefix merely because projected metadata dropped it. URI comes exclusively from the actual resolver at that occurrence. Unknown arbitrary opaque text is not promoted into a namespace requirement merely because it contains a colon, but a watched missing required external dependency cannot be certified as empty.
+
+The lower pub(crate) root_attribute_value_prefixes at text.rs1418 is NOT callable from Native. In this private walk reproduce its exact selected extraction, with no new public companion: for resolved MC Ignorable/MustUnderstand use split_ascii_whitespace tokens as prefixes. For resolved MC ProcessContent/PreserveAttributes/PreserveElements take only tokens containing a colon and use the segment before the first colon. For resolved xsi:type take each whitespace token, using the segment before the first colon or the empty default prefix when it has none. All other attributes have only their ordinary opaque-token treatment. An absent default namespace resolves to the empty namespace, while an absent required named prefix fails. Do not expand this into a new MC validator, rewrite values or treat this dependency census as capture grants.
+
+Facts have deterministic order: external_uses follows actual Start/Empty element-name first, then ordinary attribute source order and their selected value dependencies, then reached opaque content. End QName validation adds no duplicate dependency occurrence. Do not deduplicate away actual occurrences. transport_only is sorted lexically by its unique prefix before return. Neither result is returned before valid complete EOF.
+
+Maintain token state across actual Text and GeneralRef events, across Text/CDATA adjacency, and across decoded attribute-value characters. Do not concatenate across separate attributes/elements or comments/PI boundaries. Actual original token spelling and actual decoded spelling remain conservative views where revision2 selects them. Use the public QName-based NameChar test above for Unicode-safe boundaries, not an ASCII-only prefix search. The existing recognized MC/xsi value token rules still determine their real QName-valued namespace dependencies, including required absent-prefix failure. Return facts only after complete valid EOF. No early transport-only success precedes a later malformed tail.
+
+## Error, work and composition boundary
+
+The walk has no public Result/error mapping. Any lexical, namespace, reader, character, reference, duplicate, root/depth or classification uncertainty that prevents the required complete facts yields None. Its callers retain revision2's exact None dispositions: classifier keeps complete original metadata and paired predicate returns false at the already-selected old unproved-namespace error boundary. Old preceding source/projection/relationship errors remain first. No candidate is installed, no actual raw/context is normalized and no parent is finished by this optional analysis.
+
+This replaces the unavailable context-free strict-validator-plus-second namespace Reader with ONE UTF8/literal-character pass plus ONE context-aware Reader event walk. Per-event decoded values, namespace maps/undo/path stack, expanded-attribute set, token buffer, transport-prefix vector and external-use pairs have actual lengths/capacity/clones. A conservative comment/PI lookalike view can add its actual unescape allocation and token traversal. Observation uses existing actual work mechanisms only at real incidence. No new observer, constant invoice, new source input, generated XML buffer or timing claim is supplied.
+
+The original old Anchor projection analysis retains its preexisting separate closure/validation/scan/lexical-copy cost. New empty/duplicate/missing-raw shortcuts stay exact. No whole drawing raw clone is added solely for this validator, beyond the preexisting analysis model copy. Fact storage is operation-local, released before actual installation/publication. The new private type adds zero public ABI or MODEL/Word/Field/Source input credit. Actual integrated F405 parent/account composition and all representative resource obligations remain future work, with no inference of a current seeded validator or new Core/Body API.
+
+COVERAGE.md adds actual inherited wp/r positives for both consumers and strict malformed/reserved/expanded-duplicate/reference/token boundaries. Every original and revision2 discriminator, old five-site caller census, complete model equality/currentness, labelled analysis behavior change, public two-field cost and all final gates remain. All new cases are UNRUN. Different independent pass3 and Root adoption precede any source authority.
+
+
+### Original discriminator union
+
+# Required existing-module discriminators
+
+All UNRUN obligations. No new binary/file/module or observer.
+
+| Consumer/lifecycle | Exact discriminator |
+|---|---|
+| Original Native strict owner | Source11 original StoryId/direct locator passes after full preparation, then all old physical/fragment/real changed-owner negative tails. Never refresh by ordinal. |
+| Exact Native body | Source12 original picture bytes/name/12pt by9pt, canonical Body930 stays exact through preparation and actual prepared package, with held model/parts unchanged by getters. |
+| Inline and Anchor whole part | Real standard r/wp ancestors, no local declaration originally, actual ordinary parse/write and unchanged geometry/raw payload. Same-parent output keeps raw bytes. |
+| Actual Native pieces | frame.body_item_xml child, full body-spans, MainPartBlocks assembly, kept-frame rejection/fallback and actual package flush agree for one current frame/item. No inline declarations appear merely because the child Vec is published before assembly. |
+| Public standalone | Parsed Inline, Anchor and Drawing to_xml explicitly lack a parent and emit actual required external closure even if unrelated TLS is active. Payload remains exact and names resolve correctly. |
+| Move | Clone/move to same parent, missing parent, foreign r/wp, alternate/default namespace and nested parent. Real destination determines necessary insertion, not old model pointer/ordinal. |
+| Authored identical | Original explicit local canonical r/wp remains byte-exact and is never stripped. Foreign/local rebindings retain their own identity and shadowing. |
+| Lost wrapper | Bindings introduced/rebound only by discarded w:drawing wrapper remain closed before stored handback, regardless of equal ancestor URIs elsewhere. |
+| MC | None/incomplete fact, nonempty actual grants, local shadow, unused/lost/default/opaque QName-valued prefixes, actual old error and already refused capture retain old substantive closure. Existing helper None tests stay exact. |
+| Raw/map | Genuine returned raw map survives actual prefix/declaration/suffix copies, newly written declaration Generated only. No map gives no invented Source eligibility. |
+| Public states | New fields empty retains legacy arbitrary raw passthrough. New explicit nonempty context has documented ordinary validation/closure errors. raw_xml None does not manufacture payload. |
+| Clone/equality/currentness | Actual context cloned/moved with raw, includes PartialEq, no global registry, Native COW retirement remains. Explicit raw/context edits are model edits, no origin by equality. |
+| Work | Original held MODEL/actual root parent, new context adds zero Body input, same inherited account through write/refusal/final gate. Real read storage move, actual clone/string capacity, copied chunks and failed prefix observed. No copied-output allowance or new root. |
+| Errors | Old malformed/namespace/capture/map/refusal first causes, new writer overflow/escaping/I/O prefix, caught refusal prevents successful live Native install. |
+| API | All current public struct literals migrated explicitly empty, an external Rust client for both structs, real binding/layout/Clone/PartialEq inventory and final three-host SemVer/F321 disclosure. |
+
+Before source authority, independent review must close the explicit two-field surface choice, actual shared piece-emission mapping/work, complete private caller union and F405 parent composition. No static clean review qualifies runtime, provider completion, hash deltas or final sprint acceptance.
+
+
+### Additional comparison discriminator union
+
+# Revision2 additional discriminators, all UNRUN
+
+Original direction1 COVERAGE remains mandatory in full. These cases close Q1862 and do not replace original F374 owner, MC, map, work, public surface or final acceptance.
+
+1. Canonical image transport, Inline and Anchor separately. Use the real existing authored picture constructors and actual document writer with the true r/wp root, normal image relationship and geometry. Read through the actual ordinary document/drawing parser, not a forged raw field or counterfeit capture. Compare original locally closed and inherited dependency forms after real read. Verify new-field classifier removes ONLY proved modeled QName dependencies and old physical/raw/context bytes and model remain untouched by analysis. Assert drawing_signature and both run-content/terminal forms agree where the old projection-only context agrees. Verify relationship ID, dimensions, docPr ID/name/title/crop/wrap positions retain old distinctions. Name rId1 and ordinary Picture 1 are known scalar values, not fake QName payloads.
+2. Fresh versus parsed. For Inline, fresh canonical picture and its ordinary canonical parsed model agree in the comparison signature after old expected scalar/name defaults are explicitly held equal. Full model equality remains unequal when raw/context differs. For Anchor, keep the OLD source_namespace_bindings behavior: a fresh empty old projection field is not silently equated with a nonempty old parsed field. Assert the new vector adds no extra modeled-only difference, and prove the actual existing paired projection with its real supplied envelope succeeds and retains its old field normalization. Do not change old source namespace tests to manufacture unconditional fresh/parsed Anchor equality. Include actual chart relationship and actual external-link reader variants, preserving supported/unsupported payload behavior.
+3. Alias names. A QName alias that ACTUALLY resolves to WordDrawing or relationships at an enumerated modeled seat gets the same classifier decision as the canonical spelling. A schema-looking prefix bound to urn:foreign does not. A root/attribute QName local shadow is resolved at that exact frame. A matching local-only unrelated URI elsewhere cannot prove transport. Include canonical WP prefix at an unknown child and R prefix at a foreign or non-blip attribute seat, which stay significant.
+4. Opaque and default identity. Real nonempty context with identical raw and two actual differing meaningful URIs produces different analysis signatures for unknown/foreign QName seats, default namespace, opaque attribute QName, text, comment, PI and character-reference-spelled prefix. Repeat with canonical namespace URI but meaningful opaque token: canonical URI alone must not erase it. An unrelated URI declaration local versus inherited is conservatively allowed to remain a signature difference outside the finite modeled transport domain. Do not claim this optional classifier canonicalizes arbitrary XML. Preserve every existing old Anchor declaration-only/substring/default test byte-for-byte as an oracle.
+5. Unique order versus duplicates. Reverse a genuinely unique new vector: full model Eq changes, semantic classifier output sorts. Introduce two entries of the same prefix with different URI and reverse them: classifier returns None, exact original order survives and analysis remains different. Include repeated identical pair, duplicate context xmlns keys, empty prefix, invalid/reserved prefix, missing raw, malformed XML, multiple roots, unknown entity, incomplete depth and old invalid-raw copies. None is never converted to empty, no public Result is invented, and original complete model remains exact. Empty new vector creates no new pass or validation.
+6. Actual projected envelope. Drive the real existing comparison typed-textbox projection to reconcile_projected_drawing through its current admitted source pair and actual context. Test outer Anchor and nested Inline, real edited inner body and independent non-text source. Exercise an actual extra projected dependency supplied by that envelope, and the opposite representation where actual local closure removes an authored dependency from the new vector. Compare complete projected result and later real serialization/reopen. The live projected vector must remain attached to its actual raw, despite analysis-copy normalization. Wrong shared URI fails even when a different supplied envelope contains it. Missing required external binding, invalid/duplicate metadata or context, wrong root and meaningful non-text edit fail the exact old error/atomicity path. Old source/relationship/namespace failure still precedes any new predicate failure. Bypassing the existing admitted source pair is never a valid positive fixture.
+7. Separate textbox ID analysis. Use the actual existing outer/nested ID-only source-pair control and call its real operation, retaining every old root/id/raw-range precondition. New modeled-only transport metadata no longer spoils its private paragraph equality. Real namespace/default/opaque/duplicate/other-field differences remain conservative negatives. Separately drive projected_main_textbox_publications_equal with its actual origin/frame/source-slot/complete-parent positive and all existing negative cases, preserving complete nested Inline/Field/carrier inequality. Only its already-erased outer Anchor new vector is classified. Keep strict run-content ID inequality and terminal comparison-only ID normalization separately, and preserve entire original/edited live paragraphs/models.
+8. Consumer union. Exercise strict run_content_signature, comparison_run_content_signature, run_signature/default and options, GuardProjection/GuardHost/GuardItem non-text equality, actual projected reconciliation textbox_identity_analysis and projected_main_textbox_publications_equal. Compare same input across applicable native update/acceptance/serialize/reopen. Do not replace all paths with the one classifier unit test. Debug on a complete original model includes actual vectors, while only the explicitly obtained analysis clone is normalized. General model Eq, lower held acquisition/currentness, Native COW/source proofs, Field patchers and template frozen-owner comparisons retain actual vectors.
+9. Cost and failure. Observe empty/new/nonempty/duplicate/missing-raw incidence, actual strict-validation and Reader passes, namespace-frame depth/capacity, decoded spelling/string copies, vector clone/sort and paired walk at their real work sites with existing mechanisms. Compare bounded same-input ordinary workload including many drawings, deep scopes and opaque values. No counters merely read to silence a warning, new observer or source capacity derived from metadata. Keep explicit F405 actual-parent source composition before integrated qualification, all required failure-prefix controls and original final resource riders. No static count is a runtime pass.
+
+Minimal wrong implementations rejected: unconditional new-vector clearing, prefix-spelling allowlist, full model equality used as source permission, skipped opaque/character-reference use, default dropping, duplicate collapse, first-envelope-entry wins, losing the projected context after matching, changing old Anchor projection policy, missing separate textbox raw erasure, copied output as new Body input, hidden extra serializer/read or budget renewal.
+
+
+### Contextual validation discriminator union
+
+# Q1863 contextual validator discriminators
+
+All original direction1 and revision2 acceptance remains. These are additional UNRUN cases in the existing comparison.rs tests module, not a new test file/binary. No source authority or runtime outcome follows from this matrix.
+
+1. Genuine deferred Inline and Anchor. Use the real existing picture fixture/ordinary parser after the prospective read-context repair, with actual retained wp/r parents and no local wp/r declaration on retained raw. Assert nonempty original raw context. Both actual helper consumers must reach valid facts, not None caused by an empty namespace resolver. Standalone classifier drops only canonical modeled-seat metadata, and its inherited versus locally closed/fresh picture signature matches within the exact revision2 domain. Full model Eq and retained raw remain distinct and untouched. Preserve the Anchor old projection-only context rules separately.
+2. Literal unit positive independent of typed-reader admission. For each inline/anchor root, use wp root/extent/docPr, locally declared DrawingML graphic/graphicData, PIC pic/blipFill and DrawingML blip with r:embed. Supply actual decoded wp=WordDrawing and r=relationships only in the caller vector. No physical wp/r declaration exists. Full namespace walk succeeds and proves the actual modeled seats. Repeat a resolved alias for each prefix, local default changes and local sibling shadow restoration. Wrong URI under a schema-looking prefix does not count as modeled transport. These unit positives are not Native/schema acceptance.
+3. Real paired positive. Drive actual reconcile_projected_drawing from its existing admitted source pair and actual envelope. Exercise Inline and Anchor, changed allowed textbox body, extra projected metadata from that actual envelope, and authored dependency absent from new projected metadata because the real raw closed it locally. The paired predicate uses the same walk with the actual bindings/envelope domain and watched NAMES only. Assert full result, original source custody and unchanged live projected raw/context after successful analysis-copy normalization. A watched authored URI with no actual projected binding/envelope/local declaration must not fill a missing namespace.
+4. Duplicate expanded attributes. Actual same-root p:a and q:a with p and q bound to the same URI fail even if prefixes differ, one binding is inherited and the other local, or local URI spelling uses a character reference. Different URIs are not duplicates. Unprefixed a and p:a remain distinct when default namespace equals p URI, since unprefixed attributes have no namespace. Repeated lexical attributes, duplicate xmlns or xmlns:p fail before a complete fact. Namespace declarations are not ordinary expanded attributes.
+5. Reserved and empty bindings. Test xml at exact XML namespace, wrong xml URI, other prefix/default assigned XML or XMLNS URI, forbidden xmlns prefix, named empty binding, valid empty default, malformed/non-NCName prefix and duplicate metadata/envelope keys. Check both physical declarations and supplied decoded domains. A metadata URI containing a literal ampersand stays a decoded value, not a second entity expansion. No prefix-spelling proof, trimming or URI normalization is admitted.
+6. QName/structure. Missing required named prefix, invalid/multiple-colon QName, mismatched literal end prefix despite same URI, unclosed/rootless/multiple-root fragment, element xmlns prefix and foreign root fail optional validation. Single true root with legal surrounding XML S, comments and PI succeeds. Non-S outer text, outer GeneralRef/CDATA, Decl and DocType fail. Initial UTF8 BOM is permitted, while misplaced BOM text outside the root is not XML S. Unknown valid inner elements remain valid XML but cannot earn modeled-seat transport proof.
+7. References and character law. Illegal literal XML character, invalid UTF8, unknown/dangling entity, malformed numeric/hex reference, numeric surrogate/out-of-range/forbidden control fail. Predefined five references and legal numeric references succeed. Escaped less-than in an attribute is legal, literal less-than is not. Reference-resolved namespace URI is used for expanded attributes without double decoding. Literal CharData ]]> fails, but ]]&gt; succeeds and is data, not new markup. Check references in text and attributes independently.
+8. Token continuity. A watched prefix split across Text/GeneralRef, including scopeOnl&#121;:Token, remains meaningful. Same for adjacent Text/CDATA content. A qname-looking opaque value/comment/PI and a bare watched NCName token remain conservative. NCName-token boundaries use actual Unicode NameChar, not byte/ASCII-only matching. rId1 is not token r at a relationship-ID modeled seat. Do not join tokens across separate attributes/elements/comment/PI boundaries.
+9. Comments and PI. Valid comment/PI literal ampersand is legal lexical input. Double hyphen, terminal comment hyphen, unterminated comment/PI fail. PI target xml in any ASCII case fails. XML Names with valid colon placements, including a::b, :p and p:9, pass PI Name validation even though they are not QNames. Invalid first/continuation characters fail. An uncertain optional reference-lookalike view in comment/PI keeps candidates significant without treating literal ampersands as XML entity errors. Existing old Anchor substring cases remain exact.
+10. Empty and invalid-state laws. Empty original new vectors do not run the shared walk. Missing raw or duplicate new vector retains exact classifier None behavior, including order. Paired both-empty retains its prior shortcut. Invalid nonempty context yields false at the already-selected unproved-dependency boundary, with old earlier source/relationship/projection error first and no commit. Changed shared meaningful URI is rejected even if supplied envelope contains the changed URI. No complete model, Source or currentness proof is obtained from these facts.
+11. Old caller union. Preserve all five raw-erasure sites across drawing_signature, textbox_identity_analysis and projected_main_textbox_publications_equal. Retain complete source-frame/origin/parent/id/raw-range/slot/model gates and nested full-model negatives. The shared walk is called by the classifier and paired predicate only. No complete model Eq/debug/frozen-currentness consumer is migrated to it.
+12. Cost/current source. Verify actual UTF8/literal pass and one reached Reader walk, actual namespace frame/undo, expanded set, normalized values/token buffer/result vectors and their failed prefixes. Empty/duplicate/missing shortcuts and old Anchor extra analysis stay separately measured. No synthetic XML, extra typed read/writer, new source/account, numeric allowance, map or observer is introduced. Actual F405 parent/work reconciliation and final resource/full/Word/hash49/SemVer/public-surface gates remain due.
+
+Known wrong implementations rejected: context-free strict validator before the walk, fabricated seeded overload, wrapper serialization, watched URI used as namespace availability, first-declaration-only resolution, empty-frame scope leak, prefix-spelling schema inference, raw-prefix-only duplicate check, accepting illegal charrefs, losing tokens at GeneralRef, using QName grammar for all PI targets, counting a legal comment ampersand as invalid XML, and returning partial facts before EOF.
+
+
+### Exact composed callable and consumer inventory
+
+The copied state label identifies the source proposal epoch. This adoption header controls its current contract approval.
+
+```json
+{
+  "state": "UNREVIEWED revision3 Q1863 supplement composed with immutable direction1/revision2",
+  "new_public_fields": [
+    "CT_Inline::raw_namespace_bindings: Vec<(String,String)>",
+    "CT_Anchor::raw_namespace_bindings: Vec<(String,String)>"
+  ],
+  "new_public_types": [],
+  "new_public_methods": [],
+  "private_signatures": [
+    "raw_with_captured_context(raw: Vec<u8>, bindings: &[(String,String)], fact: Option<&RawMcCapture>, map: Option<Arc<WordSourceMap>>, uses: (Vec<(String,String)>,Vec<(String,String)>), retained_parent: Option<&[(String,String)]>) -> Result<(Vec<u8>,Option<Arc<WordSourceMap>>,Vec<(String,String)>)>",
+    "CT_Inline::to_xml_in<W: Write>(&self, writer: &mut Writer<W>, emission: Option<&FieldXmlEmission>, destination: &[(&str,&str)]) -> Result<()>",
+    "CT_Anchor::to_xml_in<W: Write>(&self, writer: &mut Writer<W>, emission: Option<&FieldXmlEmission>, destination: &[(&str,&str)]) -> Result<()>",
+    "CT_Drawing::write_xml_role_in<W: Write>(&self, writer: &mut Writer<W>, role: XmlWriteRole, source_context: Option<&[(&str,&str)]>, emission: Option<&FieldXmlEmission>, destination: &[(&str,&str)]) -> Result<()>",
+    "write_drawing_raw<W: Write>(writer: &mut Writer<W>, raw: &[u8], bindings: &[(String,String)], destination: &[(&str,&str)], emission: Option<&FieldXmlEmission>) -> Result<()>",
+    "visit_raw_root_binding_pieces(raw: &[u8], bindings: &[(String,String)], source_values: bool, emit: impl FnMut(RetainedRootPiece) -> Result<()>) -> Result<()>",
+    "fn drawing_namespace_analysis_context(raw: Option<&[u8]>, bindings: &[(String,String)], anchored: bool) -> Option<Vec<(String,String)>>",
+    "fn projected_drawing_namespace_context_matches(projected_raw: Option<&[u8]>, projected_bindings: &[(String,String)], authored_bindings: &[(String,String)], context: &[(String,String)], anchored: bool) -> bool",
+    "fn drawing_namespace_analysis_walk(raw: &[u8], bindings: &[(String,String)], envelope: &[(String,String)], watched: &[(String,String)], anchored: bool) -> Option<DrawingNamespaceAnalysis>"
+  ],
+  "reader_callers": [
+    "Drawing Inline existing G2562 Some(actual ancestors)",
+    "Drawing Anchor existing G2655 Some(actual ancestors)",
+    "two existing direct helper tests None preserve old branch"
+  ],
+  "writer_callers": [
+    "public Inline/Anchor to_xml explicit empty destination",
+    "public Drawing to_xml explicit empty destination",
+    "CT_R Drawing content actual emitted run/root/ancestor destination",
+    "Drawing private Inline/Anchor writers actual wrapper-overlay destination"
+  ],
+  "actual_native_consumers": [
+    "MainPartBlocks::serialize_in -> frame.body_item_xml",
+    "source_model_body_item/from_read same frame and genuine Source semantics",
+    "main_part_with_body_spans -> full part/root writer",
+    "standalone_body_item_xml full genuine wrapper",
+    "source child read/probe/normalization document.body_item_xml"
+  ],
+  "generic_justification": "Private piece callback has two actual substantive consumers when implemented: existing owned Vec/map output and the new synchronous writer output. No generic policy or new trait.",
+  "comparison_unchanged_signatures": [
+    "fn drawing_signature(drawing: &rdocx_oxml::drawing::CT_Drawing) -> rdocx_oxml::drawing::CT_Drawing",
+    "fn reconcile_projected_drawing(projected: &mut rdocx_oxml::drawing::CT_Drawing, authored: &rdocx_oxml::drawing::CT_Drawing, context: &[(String,String)], location: &str) -> Result<()>",
+    "fn textbox_identity_analysis(paragraph: &CT_P) -> Option<CT_P>",
+    "fn projected_main_textbox_publications_equal(runs: [&CT_R;2], origins: Option<[(&CT_P,&CT_R);2]>, candidate: Option<[(usize,usize);2]>, sources: [Option<&RunSource>;2], publications: [&str;2], parent: &NamespaceBindings, metadata: &Metadata<'_>) -> bool"
+  ],
+  "new_private_classifier_invocations": [
+    {
+      "enclosing": "drawing_signature",
+      "line": 3478,
+      "container": "Inline before old raw clearing",
+      "anchored": false
+    },
+    {
+      "enclosing": "drawing_signature",
+      "line": 3590,
+      "container": "Anchor before old raw clearing, retain older projection algorithm",
+      "anchored": true
+    },
+    {
+      "enclosing": "textbox_identity_analysis",
+      "line": 17347,
+      "container": "outer Anchor copy",
+      "anchored": true
+    },
+    {
+      "enclosing": "textbox_identity_analysis",
+      "line": 17357,
+      "container": "nested Inline copy",
+      "anchored": false
+    },
+    {
+      "enclosing": "projected_main_textbox_publications_equal",
+      "line": 17971,
+      "container": "outer Anchor in existing two-side loop only",
+      "anchored": true
+    }
+  ],
+  "paired_predicate_invocations": [
+    {
+      "enclosing": "reconcile_projected_drawing",
+      "container": "corresponding Inline pair",
+      "anchored": false
+    },
+    {
+      "enclosing": "reconcile_projected_drawing",
+      "container": "corresponding Anchor pair",
+      "anchored": true
+    }
+  ],
+  "source_scope_addition": "existing crates/rdocx/src/comparison.rs product and existing test module only",
+  "public_types_methods_or_extra_fields_added_by_revision2": false,
+  "new_private_result": {
+    "name": "DrawingNamespaceAnalysis",
+    "fields": [
+      "transport_only: Vec<String>",
+      "external_uses: Vec<(String,String)>"
+    ],
+    "role": "call-local optional analysis facts only, no Source/model/currentness/account/input authority",
+    "two_actual_consumers": [
+      "drawing_namespace_analysis_context",
+      "projected_drawing_namespace_context_matches"
+    ]
+  },
+  "actual_existing_public_primitives": [
+    {
+      "path": "crates/oxml-core/src/xml.rs",
+      "line": 339,
+      "signature": "pub fn validate_xml_qname(name: &[u8]) -> std::result::Result<Option<&[u8]>, XmlLexicalError>"
+    },
+    {
+      "path": "crates/oxml-core/src/xml.rs",
+      "line": 394,
+      "signature": "pub fn is_xml_1_0_character(character: char) -> bool"
+    }
+  ],
+  "walk_calls": [
+    {
+      "caller": "drawing_namespace_analysis_context",
+      "exact": "drawing_namespace_analysis_walk(raw, bindings, &[], &[], anchored)",
+      "failure": "None retains entire original vector and order"
+    },
+    {
+      "caller": "projected_drawing_namespace_context_matches",
+      "exact": "drawing_namespace_analysis_walk(projected_raw, projected_bindings, context, authored_bindings, anchored)",
+      "failure": "None yields false at existing selected unproved dependency boundary"
+    }
+  ],
+  "not_callable_from_Native": [
+    "core private validate_element/validate_namespace_declaration/validate_reference/validate_xml_name",
+    "lower text pub(crate) root_attribute_value_prefixes"
+  ],
+  "selected_contextfree_validator_calls_in_new_walk_or_consumers": 0,
+  "older_anchor_projection_closed_image_validator": "unchanged exact old algorithm, not applied to deferred raw"
+}
+```
