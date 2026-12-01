@@ -1933,3 +1933,52 @@ F357 is implemented and locally integrated as reviewed at41e66da37bcd799a056e4e1
 The post-status pinned policy suite passes256 tests with2 skipped in226.853s. Permanent custody s961-f357-codex-integration-20261128 holds archive e2b9e94ec7ed5a4ab8a11e01ecb2e01be991518d25e1a581fd7a35d27a4ee706,542524751 bytes, with all4685 members reopened and authenticated. The historical worker plan and all failure epochs are retained. Normal clean worktree removal and exclusive tmp target removal complete, accounting for12720435200 du bytes. Physical free space is not measured.
 
 Final gates, exact deterministic hash/render delta inventory, native/installed/schema/resource obligations, controlled CI, SemVer/version/review/close and final ledgers remain pending. The plan remains approved and the feature reviewed, not completed. This checkpoint supplies no implicit formal dependency completion or publication. The overlapping source lease is released for dependency-independent approved work such as F399.
+
+
+## Approved genuine LOCAL provider implementation checkpoint, 2026-12-01
+
+INT explicitly adopts the corrected direction2 LOCAL contract in .claude/scratch/F-X357-LOCAL-provider-direction2-20261201. Its complete operative conjunctions follow below. Independent conditional contracte5da3908, actual current-prefix applicability4f4968e7 and different affected correction9ca9f90a9afb4fc76a2eebbf83f960015c056990fadad0a447dee0a0f6864acb are consumed together. Q1856 corrects one existing styles test with two logical assertion changes across three hunks. Historical direction1 and ended reports remain immutable, with explicit errata.
+
+Actual source a18d939b, consumed handoff ac4e0230 and integrated41e66da37bcd799a056e4e167adc047b21598c3f are authenticated. Completed F342 integration0b24731d is an actual ancestor of claim Base69c4af79. Current355 source and config30 exactly match the actually qualified canonical F381 integration-v2 prefix. The independent applicability assessment joins unchanged Core/styles algorithms, all bounded F357 functional/fault/scoped evidence and separately qualified later reader/Native changes without reattributing old executions. No missing additional LOCAL functional or fault replay remains for this exact prefix.
+
+Root reauthenticated durable542524751-byte archivee2b9e94ec7ed5a4ab8a11e01ecb2e01be991518d25e1a581fd7a35d27a4ee706 against its original4685-member custody proof, exact consumed handoff and historical worker plan. Root authenticated and read the archived ordinary strict Clippy3 RESULT/stderr against original member pins: actual waited exit0 for Core/lower/Native alltargets/allfeatures/locked/offline/jobs2 and warnings denied. Independent lower13 and Native3 semantic fault/restoration reports and full working microscope3 retain their bounded source applicability. This is actual prior scoped proof with the reviewed bridge, not a fresh current universal lint run.
+
+Under WORKFLOW dependency-prefix rules, F357 implementation is now completed locally in existing run state and done delivery cells, with owner cleared. Plan status remains approved and final ledgers remain pending. Future F355 claim must contain this actual integrated provider ancestor and satisfy all its own whole-design/representative and actual F405 provider obligations. The QName export alone does not qualify F355. Fresh256-policy with2 skipped and affected metadata checks run after this status change.
+
+Final integrated verify full, immutable49 deterministic XML/render and exact reviewed namespace delta, Word/schema, installed/native-oracle/resource, F286 NativeAll/PythonAll/RSS/timing, authorized hosted CI, three-host SemVer/F321, sprint review/close and final delivery ledgers stay pending. No oracle-only item was relabelled LOCAL, no baseline changed and no push/tag/publication occurred.
+
+### Complete adopted corrected LOCAL boundary
+
+# F357 ordinary LOCAL provider checkpoint proposal
+
+NORMAL INT process and contract proposal, not review, source authority or completion. Read this first. F357 is locally integrated and reviewed, with its ordinary local implementation gates and full independent microscope complete. F355 formally consumes the sole Core QName export. Recommend the existing WORKFLOW dependency-prefix route, while retaining all final acceptance debt. No private controller, process snapshot, saved executable or runtime route is selected.
+
+## Proposed genuine LOCAL boundary
+
+Require authentication of actual source a18d939b, handoff ac4e0230, integration41e66da37bcd799a056e4e167adc047b21598c3f, completed F342 provider ancestry and actual current canonical ancestry. Consume actual OLD32/fixed34, field301/165 and nested23/129, complete-unit/error/drop and Native36/37/39 evidence only through their independently assessed source applicability. All16 meaningful Native40 faults and exact restoration, clean full working microscope3, actual final strict Clippy3, fmt/prose/adapters and source/HLD integration correspondence must genuinely qualify. An old draft or prototype result does not qualify.
+
+The declared provider use is existing oxml_core::xml::validate_xml_qname with its exact borrowed-prefix/error signature. Its complete current file remains byte-identical to integrated41e66. Source type and actual public call use must be covered by applicable existing real compilation/consumer evidence, not export-name arithmetic. Do not claim F355 implementation or namespace-chain qualification from that provider.
+
+Four of ten originally affected source files have later integrated changes. Current styles production is exact, with only one strengthened ordinary test containing two logical assertion changes from integrated section-reader work. Lower document, paragraph_properties and Native document have other integrated product changes. Require independent affected applicability assessment of these actual changes before adopting earlier F357 functional/fault evidence for the CURRENT dependency prefix. Preserve genuine completed providers and each later story qualification. Run only missing affected focused reconciliation if needed. No full suite, broad replay or oracle is authorized by this proposal.
+
+After independently clean contract/applicability assessment and actual missing LOCAL checks pass, Root may explicitly adopt this LOCAL boundary into the sole approved F357 plan, record completed implementation in existing run state and done cells, clear owner and run required256-policy suite with2 skips. Keep plan approved, all named final riders pending, no AS_BUILT or SPRINT_TRACKER entry. Preserve exact source/provider lineage and distinguish current prefix from producer executions. Reviewed status alone is never sufficient. No state transition is authorized by this draft packet itself.
+
+## Retained final acceptance
+
+Final integrated verify full, immutable49 deterministic XML/render and exact reviewed namespace-deletion delta inventory, Word16.115/schema, installed bindings/resource and native-oracle obligations, F286 NativeAll/PythonAll/RSS/timing, authorized hosted CI, three-host SemVer/F321, sprint review/close and final ledgers remain pending. This proposal changes no product, expected output, baseline, source ownership, public API, allowance or final oracle. No requirement is waived or called LOCAL if it is actually oracle-only. If any selected LOCAL item needs an unavailable oracle, leave the formal dependency uncompleted and identify that exact item.
+
+## Requested independent assessment
+
+Assess whether the proposed boundary is a genuine allowed LOCAL provider checkpoint under WORKFLOW. Verify actual qualification correspondence and identify concrete remaining evidence by path and line. Do not manufacture findings from deliberately retained final debt. The current sole plan still records reviewed rather than completed. A separate source-applicability assessment can follow if this contract is closed. No formal transition, compiler or execution follows from authoring this packet.
+
+
+## Q1856 documentary correction and actual applicability
+
+This distinct successor corrects only the count above. All three styles diff hunks are within generated_style_properties_and_section_children_keep_real_geometry, one test with two logical changes. Original direction1 e561510b and ended LOCAL contract e5da3908 stay immutable. ERRATA.md explicitly corrects the earlier report count. No source, gate, expected output or applicability policy changes. Independent current-prefix applicability report4f4968e7 establishes the substantive bounded correspondence, with only this documentary N1 still pending. Different affected review must close that correction before Root sole-plan LOCAL adoption and any status change.
+
+
+### Actual post-status checkpoint result
+
+The LOCAL implementation transition above is now recorded through the workflow helper as completed, with done delivery cells and no owner. Plan remains approved and every named final rider remains pending. Author-time reviewed/pending labels inside the copied supporting proposal describe its earlier capture and do not supersede this actual checkpoint.
+
+Required pinned policy suite actually passes256 tests with2 skipped in120.576s after the status change. Root owned46107 actually waited exit0, child49167 waited0, exact logs and result are sealed in .claude/scratch/F-X357-LOCAL-policy-20261201. AUTOGEN backlog summary was mechanically regenerated from real status rows. No final AS_BUILT or SPRINT_TRACKER entry is written. Actual F357 source integration41e66 remains the required completed provider ancestor, and F355 still has independent draft/representative/actualF405 readiness barriers.

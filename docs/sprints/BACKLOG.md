@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 432 | 350 | 56 | 22 |
-| **Total** | 763 | 632 | 56 | 71 |
+| X, Cross-cutting | 432 | 351 | 55 | 22 |
+| **Total** | 763 | 633 | 55 | 71 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -936,7 +936,7 @@ HLD14 contract before adopting contributor changes.
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | in-progress |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.1 | M | pending |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | in-progress |
-| F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | in-progress |
+| F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | done |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.1 | L | pending |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | S96.1 | M | in-progress |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | done |
@@ -10034,3 +10034,43 @@ Source36 causal review finds Field::new has Simple form and no ordered_result. I
 ## Q-S961-INT-1850, F-X355 close both publication-session constructor and finish modes
 
 Independent final composed contract pass1 finds begin_body_item_namespace_publication returns the existing ParagraphRootPublication type, exposing both legacy finish and new grouped finish after either constructor. Specify the full two-by-two matrix of target selection, supported success or explicit refusal, Body/work, metadata, old-error and cleanup behavior. Preserve existing singular positive/error and empty-buffer ownership semantics. Grouped empty finish must retain continuing-parent acceptance, and nonempty singular requests cannot silently select the first grouped paragraph or apply one request to every target. No new parser/writer, renewed account or incomplete-as-empty coverage is selected. Reconcile any material compatibility effect, preserve ended packets and obtain clean composed review before adoption. This is a callable mode gap, separate from disclosed B1/B2, representative execution and whole-source funding debt.
+
+
+## Q-S961-INT-1851, F-X374 resolve unused drawing receipt test observations
+
+Actual Source10 ordinary all-target/all-feature CHECK exits0 with a lib-test dead_code warning for FragmentSuffixWork drawing_receipt_handoffs, drawing_receipt_map_string_bytes and drawing_receipt_map_string_capacity_bytes at worker crates/rdocx/src/field.rs6042/6048/6049. Their only current occurrences are declarations and actual producer initializers, with no assertion consumer. Evidence is .claude/scratch/F-X374-Source10-check1-20261201/CHECK.stderr. These are cfg-test observation fields, not production storage. INT adopts a bounded ordinary test-observation reconciliation after the current frozen owner test run. Trace the approved acceptance obligations and actual producer. Add decisive existing-module assertions for required handoff or map storage facts, or remove genuinely unrequired unused fields and their counting-only initializer work. Preserve all required paid-prefix, actual storage and original-owner assertions. No lint suppression, fabricated positive, observer framework, diagnostic route, product policy or oracle change. Preserve Source10 actual CHECK and its warning, obtain different affected review, then run affected ordinary checks. Strict verification remains pending.
+
+
+## Q-S961-INT-1852, F-X405 supply genuinely funded original MODEL parents in Native controls
+
+Source38 independent applied pass1 D1 cites worker document.rs84255/84341. Canonical xmlns:w is discarded by the actual parser and empty or plain typed-text bodies retain no counted namespace or raw slots. The alleged healthy binding and setter parents therefore have N=0. The first positive attribute must refuse and the partial-prefix case cannot install its first binding. INT adopts genuine independently specified original-host fixtures with actual retained namespace or raw slots and an explicit source-derived accounting premise. Preserve zero-input fixtures as refusal partners and every lexical, paid-prefix, old-error and install assertion. No generated XML, arbitrary scalar padding, quota getter/setter or production policy change funds the tests. Preserve Source38 and its ended review, repair only the three affected tests and obtain a different affected pass before compilation.
+
+
+## Q-S961-INT-1853, F-X405 acquire assembly test work before candidate output
+
+Source38 independent applied pass1 D2 cites worker document.rs84311. The assembly test parses its earlier generated expected output and acquires a MODEL parent from that candidate. This renews input capacity from emitted declarations. INT adopts acquiring the parent from a genuine independently specified original host before any serialization, with actual retained input slots accounted independently. Expected output is only an equality oracle. Preserve the zero-input post-frame refusal, exact head/root/tail/block geometry and retained-root decline controls. No output-derived input, new account, changed product policy or assertion relaxation is selected. Keep the complete old source and report, make a test-only successor and obtain clean independent affected review.
+
+
+## Q-S961-INT-1854, F-X355 distinguish namespace target kinds from first-generation issuers
+
+During self-contained contract reconciliation, the author finds final-origin direction2 PROPOSAL.md79 calls p/r/pPr/pBdr/hyperlink the existing NamespaceTarget kinds. The governing ninth API and issuer matrix select exactly p,tbl,tc,sdt,hyperlink,r as returned target tags. Required pPr and pBdr first-generation closure producers are a separate coverage obligation. INT adopts an explicit bounded correction separating issuer families from authentic returned target domains, retaining all selected producers and six target kinds. Preserve sealed direction2 and its ended clean review, exact signatures and counts. No scope expansion, enum invention, removed required issuer or runtime claim. Correct the prospective sole-plan append, carry exact before/after kind rows and obtain different focused contract review before adoption. F355 remains draft and B1/B2/Q865/provider/final gates remain open.
+
+
+## Q-S961-INT-1855, F-X374 distinguish projected story items from direct fragment blocks
+
+Source10 ordinary finite3 builds and discovers the exact test, then BODY exits101 at worker document.rs61732 because story_items has three projected entries, not one. Independent cause review bb379d648ef23b6acc625fa8133d20dda79e7fec5890f51dfb705fdc599d235e traces Paragraph, nested Drawing and terminal sectPr PreservedNode from actual constructors/scanner/layout. They are not three direct fragment blocks. INT adopts replacing only the premature cardinality assertion with the exact source-derived ordered kind vector. Keep original items[0] paragraph locator and original body end. Preserve direct boundary expectations (0,1) and (1,1), because nested Drawing and terminal section properties are excluded from the direct fragment list. All strict owner/preparation/byte/capture/negative/atomicity tails were unvisited and remain required. No fixture, product, locator refresh, output or refusal policy change. Preserve failed Source10 and obtain different applied review of the minimal test-only successor before actual qualification.
+
+
+## Q-S961-INT-1856, F-X357 count one styles test with two assertion changes
+
+Independent F357 current-prefix applicability pass1 reports one documentary nitpick. The LOCAL proposal HANDOVER11 and earlier ended LOCAL contract report31 describe two changed styles tests. All three actual styles diff hunks belong to one existing generated_style_properties_and_section_children_keep_real_geometry test, containing two logical assertion changes. INT adopts correcting only that count in a distinct preserved LOCAL proposal successor and explicit errata for the ended report. Preserve all source, actual qualification and substantive applicability findings. No functional/fault or compiler replay is warranted by this count correction. Obtain different affected zero-finding review before LOCAL adoption or status transition. Original packet and ended reports stay immutable.
+
+
+## F357 genuine LOCAL provider checkpoint, 2026-12-01
+
+F357 completed its explicitly approved genuine LOCAL implementation checkpoint from integration41e66 with applicable scoped functional/fault proof, current-source correspondence and independent clean correction. Existing done cells and completed run state clear the owner. Plan stays approved and all final riders and ledgers remain pending. The required post-status policy passes256 tests with2 skipped in120.576s, actual Root46107wait0. Formal sprint totals are53 completed LOCAL and50 reviewed, with4 running,4 approved,9 draft,3 pending and1 blocked. This unblocks only the F357 formal provider edge. F355 still requires its own representative/whole-design and actual F405 provider readiness. No source, baseline, push/tag or publication change.
+
+
+## Q-S961-INT-1857, F-X405 preserve the exact Empty-body default section premise
+
+Independent Source39 first-frontier escalation7796dc4c6f698b5b66d468c52fd37a2ead2302366bd2a979b2b26fec8c22a949 confirms one shared test defect. All three bodies stop at held.body.sect_pr.is_none() before parent acquisition or publishers. The actual Empty w:body parser calls CT_Body::new, which supplies Some(CT_SectPr::default_letter()). INT adopts exact whole-default comparison in all three tests and a corrected complete original-host representation. Keep literal Empty body and all host bytes. The full default has fixed Letter geometry and no held raw/nested namespace-bearing fields, contributing zero namespace input. The existing genuine key10 plus URI18 remains28 bytes and bound3472, without a getter or tuned allowance. Do not clear section state, change parser event form, replace the predicate with weak is_some or alter production. Preserve all old failed evidence and every healthy/refusal/lexical/offset/install tail. This is a fresh constructor-contract escalation after repeated fixture errors, with complete default-child traversal proof required before separate test-only source remediation and different applied review. No product cause or semantic RED is established.

@@ -24450,3 +24450,19 @@ This is source-backed prospective construction only, never an executed prototype
   "old_pass_attribution": "Original actual Source36 artifacts/EXEC127, exact functions/product closure preserved, no new binary claim or rerun promise"
 }
 ```
+
+
+## Q1852 and Q1853, Native test original-host premises
+
+Root adopts Source38 independent applied pass1 ee84c8536a035eb1205f1fb9761d0adce931915c31de59917a75b4335350fe2c, two test defects and zero new production findings. Empty canonical xmlns:w and plain typed-text MODEL fixtures retain zero counted namespace/raw input after parsing. They cannot fund successful Native bindings or w14 output. Likewise parsing the earlier generated assembly result cannot issue original input capacity.
+
+Repair only the three new Native test bodies. Acquire each positive parent from genuinely original independently specified host data with actual retained namespace/raw slots before any candidate serialization. Derive its admitted-slot premise from the real source representation. Preserve zero-input fixtures as real refusal partners. Expected XML is only an independent lexical/geometry oracle, never ingress. Do not use scalar padding, a limit getter/setter, fabricated debit, generated wrapper/output or changed production to finance a fixture. Preserve actual first-splice paid-prefix/failed-declaration absence, old validation priority, frame-zero-work/post-frame insertion, retained-root decline, healthy install and no-live-install tails.
+
+The complete Source38 source and ended nonzero report stay immutable. Different independent applied assessment and actual ordinary compilation/fresh-artifact/exact-catalogue/body qualification remain required. Lower/Layout Source37 and all earlier controls and production remain byte-exact. This test-premise ruling changes no publisher, API, input law, allowance, final gate or formal story state. All remaining Native TOC/Q1827 and F405 scoped/LOCAL/provider/final duties remain.
+
+
+## Q1857, Native original-host complete default shape
+
+Independent Source39 first-frontier escalation7796dc4c6f698b5b66d468c52fd37a2ead2302366bd2a979b2b26fec8c22a949 confirms one shared test defect. All three bodies stop at held.body.sect_pr.is_none() before parent acquisition or publishers. The actual Empty w:body parser calls CT_Body::new, which supplies Some(CT_SectPr::default_letter()). INT adopts exact whole-default comparison in all three tests and a corrected complete original-host representation. Keep literal Empty body and all host bytes. The full default has fixed Letter geometry and no held raw/nested namespace-bearing fields, contributing zero namespace input. The existing genuine key10 plus URI18 remains28 bytes and bound3472, without a getter or tuned allowance. Do not clear section state, change parser event form, replace the predicate with weak is_some or alter production. Preserve all old failed evidence and every healthy/refusal/lexical/offset/install tail. This is a fresh constructor-contract escalation after repeated fixture errors, with complete default-child traversal proof required before separate test-only source remediation and different applied review. No product cause or semantic RED is established.
+
+Exact default shape: Letter width12240/height15840/Portrait, four margins1440, gutter0 and header/footer720. No section type, columns, page number, footnote/endnote properties, paper source, borders, line numbers, vertical alignment, text direction, grid, title-page or revision change. Header/footer references and raw extra XML/positions are empty. Assert the entire actual section against this existing exact default, not selected scalar presence alone. This typed geometry adds no namespace/raw input under the unchanged collector. All earlier Source39 positive namespace/raw slot assertions and zero-input controls remain necessary.

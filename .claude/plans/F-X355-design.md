@@ -2841,3 +2841,2342 @@ Source28-compatible template1915 preserves scoped versus unscoped formatting. Lo
 The exact missing relation remains a successful first introducing invocation with actual owner/role/declaration range/emitted frame, transported through every real copy/parse to the final serialized current owner under its actual final frame. Original absence, equal bytes or values, generic raw maps, pointer identity, retained markers or equal final bindings cannot independently fill it. The static graph also does not prove that relation impossible.
 
 Retain authored, unknown, Source and genuinely required standalone declarations. No deletion is eligible and no private observation sketch, new read, parser, API, Source, allowance or prototype execution is approved here. Source-backed representative qualification, complete B1/B2 callable/work/error/lifetime closure, provider completion and ancestry, original fixed expectations and49 immutable baselines, all client/HLD/LOCAL/microscope/Word/schema/CI/SemVer/final gates remain due.
+
+
+## INT prospective adoption of composed namespace-origin contracts
+
+This append selects the following concrete component direction after Root full reading and genuine independent zero-defect, zero-smell, zero-nitpick component/composed assessments. It does not approve whole F355, change Status draft, complete B1/B2/Q865, establish API availability, issue a source/compiler/runtime grant or alter a formal dependency. Complete498374-byte c21f4b060b8bde8f0674ac78a8170ddb91c5c2ac77f79eaff184eace21a88a4f remains an exact prefix. All earlier evidence remains at its original epoch.
+
+Component histories and author labels such as unapproved/design-only below retain their original authoring meaning. The prospective mechanism text is now selected by this adoption, while implementation, actual public/source compatibility and whole approval remain unqualified. No historical source or runtime result is relabelled. The bounded source28 census remains static fact and the actual first Q865 producer/selected arm is UNKNOWN.
+
+### Q1854 explicit target-kind correction, pending distinct review
+
+This proposed append contains a newly found documentary correction beyond the old finalD2 clean report. Q-S961-INT-1854 is registered by INT. The exact corrected final paragraph below is the sole change to the sealed finalD2 proposal, with old/new rows and inverse recorded in the supporting packet. Neither that packet nor the historical clean report is rewritten. DIFFERENT focused correction assessment is an additional adoption prerequisite. No actual result from that unperformed assessment is claimed here.
+
+Returned NamespaceTarget kind strings are exactly p, tbl, tc, sdt, hyperlink and r. This is the old selected ninth API/issuer matrix and actual retained Native modeled_owner_name3563-3573. pPr/pBdr remain required actual first-generation closure/copy producer families under A1-A5 and the first-origin direction1. They are not extra returned target-kind tags, paragraph target variants or new ownership domains. Direct/TableCell/ControlParagraph/TableControlParagraph exact operands remain. No method signature, type count, Source rule or producer coverage is changed. Q1850 session modes remain exact.
+
+### Exact precedence and active public shape
+
+The first-copy direction3 complete mechanism is retained, but every Body/lifetime claim in its historical shorter public headers is superseded by the complete active Body-parent direction2 declarations and private forwarding below. In particular, ParagraphNamespaceTransform has real parent/account lifetimes and stores the supplied mandatory parent from from_fragment through replacement/finish. Its earlier no-parent transform spelling is historical. close_namespaces receives mandatory same Body, replacing the old optional spelling and P1952 ordinary None debt on the selected tracked route. All three Native crate-local package/cell companions are pub(crate) and carry the actual parent through genuine reached producers.
+
+The four direct raw-copy methods remain account-free, with no synthetic status checks. Scoped compose/finish use their actual existing operation identity. Data ownership/accessors/freeze/Clone never acquire or supply a Body/Word account. The final counterpart's genuine XML readers/root w14 producer/grouped begin have their exact mandatory separate capture. The final Q1850 private Singular/Grouped mode matrix governs BOTH public finish methods after BOTH constructors, including empty inputs and wrong-mode cleanup. It does not change the old singular positive/error/empty-Vec behavior.
+
+The effective full owner/signature inventory below is authoritative over stale shorter repetitions in retained component text. No new signature is inferred from count arithmetic. Old selected9 declarations remain exact, active first13 declarations come from BodyD2, and final16 declarations come from finalD2. Existing4 types plus first2 plus final3 total9 public types. The namespace target's ordinary private origin kind is distinct from its scoped kind. Part and Item Clone are two material trait entries, not two extra inherent methods.
+
+There are38 selected inherent method declarations and9 selected public types in this F355 change union. The known key hypothesis is the unchanged retained62 owner/method/accessor keys plus13 first-copy keys plus16 final keys plus2 Clone entries, yielding93 unique known keys. This is not all public exports of actual final F405/F355 source. Full owner/signature/cfg/client/Drop/auto-trait/SemVer census must reconcile actual declarations, including separately owned provider changes. No public field or origin setter is added to HyperlinkSpan.
+
+### Complete selected component mechanisms
+
+The complete original first-origin direction1 below establishes actual first-emission issuance, generated-versus-copied delivery, closed scalar chronology, temporary model lifetime and complete/cut/protected rules. Direction3 supersedes its six-method transport inventory with thirteen and closes actual copy/namespace-close callability. Active BodyD2 supersedes shorter parent/lifetime forms. FinalD2 selects the formerly unselected final read/install and ordinary publication direction, without claiming its actual implementation or B1/B2 evidence. No remaining historical unselected-counterpart statement overrides that later prospective selection.
+
+### Original first-origin mechanism, operative except explicit later supersession
+
+# F355 first-origin transport recommendation
+
+NORMAL design-author scratch handover for independent assessment. Not a second plan or approval. The sole plan at capture is 498374 bytes, SHA c21f4b060b8bde8f0674ac78a8170ddb91c5c2ac77f79eaff184eace21a88a4f. Its accepted census is a bounded static fact, not adoption of this proposal. Historical source and all acceptance remain unchanged.
+
+## Concrete result and recommended choice
+
+Recommend a namespace-only owned publication transcript at the ordinary byte boundary, with a closed substantive parse/replace/write handback for the existing unscoped scalar operation. Do not add an origin flag to the public HyperlinkSpan or substitute a ScopedWordSource for unscoped bytes. The transcript must move with the actual bytes and carry only same-operation generated-declaration provenance, never input authority, work allowance or a Source/read certificate.
+
+This choice addresses a specific loss, not a request to add a general XML observer. The old unscoped operation parses at P1956, registers callbacks and reserves actual copies at P1957-1965, replaces at P1973, writes once at P1975 and drops that actual paragraph after moving only Writer<Vec<u8>> at P1976. T31083 puts xmlns into extra_attributes, T22969 installs that vector, and T20823 clones it into a genuine distinct suffix. A later final declaration=false can still retain a declaration generated earlier. No selected ninth-method loan survives this actual temporary paragraph dropping. Adding only a sixth private observation operand would lose precisely the same information again.
+
+The concrete new design choice is two opaque lower types and a closed transform, not another Source factory. Its scope/API cost must be explicitly approved before code. This packet does not claim the existing four-type/nine-method/62-key contract already contains it. Exact whole-feature source readiness remains blocked on the final read/install counterpart described below, which is a different finite seam from the first writer.
+
+## Source facts versus prospective mechanism
+
+T/N/P/D always mean the four full retained, hash-authenticated images in PINS. All line citations below use these explicit epochs. The accepted census proves possible paths, not the actual first Q865 invocation. No call to the original fixture was made.
+
+Current shared producer:
+
+```rust
+fn write_hyperlink_start_in<'a, W: std::io::Write>(
+    writer: &mut quick_xml::Writer<W>,
+    hyperlink: &'a HyperlinkSpan,
+    role: XmlWriteRole,
+    source_context: Option<&[(&'a str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+) -> Result<(RootBindingScope, GeneratedWordName<'a>)>;
+```
+
+It computes word and relationship plans at T31413/31421, pushes generated Word xmlns only at T31423-31424, copies actual extra attributes at T31441-31443, validates actual emitted scope at T31444, and writes at T31445 before success. Its exact private callers are T23910, T31333 and T32809. Publication uses actual emitted parent bindings. Source uses its supplied source frame and local overlays. These meanings remain unchanged.
+
+Prospective private change: the same helper keeps its original return and gains one final `Option<&mut NamespaceDeclarationDelivery<'_>>`, borrowed through the already selected cohesive writer context. All three actual callers receive the same invocation's delivery. Do not add a positional paragraph operand, TLS, replay writer, parser or getter. An output counter alone is not a delivery. The receiver is initialized by the real enclosing publication operation and receives the actual owner/branch association before the existing write.
+
+The receiver records an actual generated Word/relationship namespace push separately from an actual copied extra-attribute push. A generated record includes actual role, concrete original owner and enclosing invocation, once-computed plan, lexical attribute interval, physical start interval and actual emitted parent scope. Attribute lengths/positions come from the existing buffer construction or real output counting writer, not a new scan. The start record is provisional until the existing start write succeeds, and its owning envelope completes only at its actual matching end or Empty write. Full output success is later still. All generated retained p/r/pPr/pBdr closures promised by A1-A5 need equivalent real producer records at their existing substantive writes. Three hyperlink calls are not that complete union.
+
+## Material ordinary byte-boundary proposal
+
+Proposed names below are NOT available callables. Existing public methods retain their exact signatures and ordinary behavior. These types belong in existing lower files, with private fields and no trait, new source file, generic policy or global registry.
+
+```rust
+pub struct WordNamespacePublicationBytes {
+    /* owned existing Vec<u8>, completed same-operation declaration/copy records,
+       complete/unavailable coverage, first needed metadata failure */
+}
+
+pub struct ParagraphNamespaceTransform {
+    /* actual parsed CT_P, moved input publication bytes,
+       parser-issued attribute-to-owner associations and actual edit dispositions */
+}
+
+impl WordNamespacePublicationBytes {
+    pub fn untracked(bytes: Vec<u8>) -> Self;
+    pub fn as_bytes(&self) -> &[u8];
+    pub fn into_bytes(self) -> Vec<u8>;
+}
+
+impl ParagraphNamespaceTransform {
+    pub fn from_fragment(input: WordNamespacePublicationBytes) -> crate::Result<Self>;
+    pub fn replace_prepared_occurrences(
+        &mut self,
+        occurrences: &[(usize, std::ops::Range<usize>, String,
+                        Option<crate::properties::CT_RPr>)],
+    ) -> crate::Result<()>;
+    pub fn finish(self) -> crate::Result<WordNamespacePublicationBytes>;
+}
+```
+
+The public replacement tuple is the exact existing `placeholder::replace_prepared_occurrences` tuple, current Root placeholder.rs691. No callback, CT_P mutable accessor or arbitrary origin setter is exposed. This is a substantive closed transform: it runs the existing parse once, retains its exact installed attributes and their incoming real producer associations, applies the existing replacement kernel once with actual split/retention dispositions, and executes the existing writer once with genuine production output. It cannot just forward and guess origins after the operation.
+
+Native unscoped replacement calls `from_fragment` at the old P1956 position, then executes the original callback registration/reservation and original operand construction in their old order, calls the closed replacement at P1973, then finish at P1975. A parser error still precedes callbacks and reservations. A later callback/reservation error drops the actual transform and its provisional metadata, without a writer call. A replacement error still precedes writing. The actual closed-input bytes, parser and old namespace decisions are unchanged.
+
+`untracked` means every declaration in those input bytes is protected authored/unknown. It creates no generated receipt and is not a certified zero of all namespace metadata. Existing imported/raw/unknown local bindings remain protected. `into_bytes` explicitly discards namespace provenance and cannot later recover it from the same bytes. Any required generated-origin criterion beyond that discard remains unqualified. `as_bytes` is an observation of already-owned bytes, not a Source or original-input acquisition.
+
+All inputs with receipts must come from the real completing writer or an actual copy producer. The owned transcript must never borrow the temporary CT_P, a request vector, a mutable operation, writer, parser scope or failed invocation. Input and output buffers move at their old ownership handoffs, rather than being cloned just to retain a certificate. The transform's parser associates an incoming declaration with the actual raw attribute event and actual newly installed owner, under the same input copy recipe. This is a same-reader producer handback. Matching name/value or range alone is only validation, never issuance.
+
+Adding these six methods and two types is an explicit prospective API increase beyond the selected nine methods/four types. They are doc-hidden only if that is the chosen compatibility policy, and still public Rust for inventory, external client, Drop and three-host SemVer/F321. No new Python/CLI/WASM authoring API is proposed. No API addition is approved by this author. The two actual consumers justifying the substantive core are the existing unscoped scalar transform and the existing scoped formatter's parse/replace/write body, sharing its private implementation while preserving the latter's genuine Source/account/input operands. Public scoped methods must not be rerouted through an untracked carrier or acquire a new root.
+
+## Real copy closure, no origin from generic maps
+
+Native `TemplateReplay::Unscoped` at P1682 must carry the owned transcript internally, not only `Vec<u8>`. Its actual byte ownership and copy operations must become the provenance transport. Existing generated-body/retained flags at P1692 are different facts and stay different. The following real operations are mandatory, not optional preservation by function name:
+
+| Existing operation | Actual source site | Required disposition |
+|---|---|---|
+| Initial raw clone | P1802 and P2305 | Existing authored/unknown bytes start protected, actual copies paid, no generated receipt invented |
+| Nested replacement splice | P1909-1913 | Carry intact receipts outside removed range and actual child receipts through the exact executed splice. Delete only actual removed obligations |
+| Scalar transform | P1951-1976 | Closed real parse/replacement/write above |
+| Table-row slice | P2141 and P2145 | Transport only complete actual copied attribute/owner envelopes. A cut owner remains unavailable, not complete empty |
+| Generated wrapper and package extraction | P2176-2189 | Existing opening/suffix are generated wrapper syntax, not a declaration certificate for copied children. Extraction needs the actual existing package/body copy recipe |
+| Mixed scoped/raw compose | P2203-2207 and P2345-2348 | Preserve old None raw-piece input treatment. Namespace records may be transported as separate metadata only through exact executed copy pieces, never turn None into Some Source |
+| Final unscoped concatenation | P2209 and P2360-2365 | Checked offsets for actual constituent copies and actual final splice, preserving existing cell-required processing |
+| Alias opening restoration | P2245-2253 | Removed generated opening loses its records. Authored original opening is protected. Copied suffix keeps only its actual transported records |
+| Generic finish to bare bytes | P1737-1744 | No silent provenance discard before a required final-owner join |
+
+The existing wrappers/package/cell-required transformations need their actual input-to-output piece handback, including generated syntax. An affine total-length shift, a WordSourceMap generated bit, Source Arc identity or a new scan cannot manufacture it. The CALLERS file retains all 21 exact Unscoped references, including explicitly marked cfg-test occurrences. This is the actual finite template cut to adapt, not a claim that all final Native writers are covered.
+
+For genuine model split T20807-20853, propagate the incoming attribute association to each actually constructed prefix/suffix occurrence using the actual split map. Equal neighbors remain distinct. An explicit replacement/deletion of an attribute retires that association. Unobserved external mutation never upgrades coverage. The new transform exposes no arbitrary mutable paragraph, so this local association can be maintained at the substantive replacement kernel without changing public HyperlinkSpan fields or adding a forged origin flag. General existing public CT_P mutation remains outside this closed transform and retains old behavior, with no new origin proof.
+
+## Final owner consumer and exact remaining prerequisite
+
+At N36098 actual main serialization precedes replay N36108. Replay N5598 accepts final serialized XML, retained owners, actual spans, template context and capture. It checks existing logical snapshots, current source/shell/marker correspondence and ambiguity. It must retain those exact checks and old refusal order. N3491's owner currently has no incoming namespace-origin member.
+
+Recommend completing the selected final modeled-owner emission approach for read-backed paths, while using the same real declaration/copy transcript to identify the exact earlier generated retained attribute. Do not select final surgical removal merely because the historical two-attribute lexical inverse matches. The final target must join the actual retained owner, actual first-generation/copied-attribute lineage and actual current modeled writer through the already selected target/envelope domain. Only then may a final declaration plan omit that copied generated attribute at the actual start, with its required final lexical parent binding present. The real source still retains its authored declaration if origin was not proved. Source-role output remains untouched.
+
+There is one precise further public/representation seam this packet DOES NOT falsely close: the actual package/whole-document parser and installed BodyContent producer consuming the transcript after P2179/P2182, then the serializer's real current item at N13118/N13136/N13151 and final replay N36108. The existing ninth method requires `reader_source: &ScopedWordSource` plus actual frame/item/read loans, and cannot accept an arbitrary unscoped transcript as that Source. A raw byte sidecar does not authorize constructing it. A returned target borrowed from the temporary scalar CT_P would dangle before this consumer.
+
+The required next concrete choice is a same-old-document-read companion that consumes this namespace-only transcript and returns actual installed owner associations, followed by the ordinary/non-read publication counterpart accepting those associations. It must use actual CT_Document/BodyContent installation and actual copy/COW retirement, not expose a public provenance getter or make an XML-equality join. Whether it can be an explicit extension of the already selected ordinary ParagraphRootPublication/ParagraphSourceRoot representation without adding another public method must be checked against their full private construction bodies. The current source and accepted census do not establish that. No exact signature for this final companion is fabricated here.
+
+Thus the six-method/two-type cut above is the recommended smallest concrete first transport choice, NOT a sufficient whole-feature API or source lease. Root can independently assess/adopt or reject it before commissioning that one final read/install counterpart. An implementer must not ship the scalar cut as Q865 closure or replace unknown final joins with successful empty receipts. This is a finite dependency of the proposed mechanism rather than another generic census question.
+
+## Errors, work and failure prefixes
+
+Q573 remains the larger-operation rule: preserve reached old parser, namespace, attribute, resource, callback, Source, reservation, Writer, copy/finish, replay ambiguity and output-classification Results in their old order. New metadata failure stops optional recording, not old parsing/writing or required cleanup. Select a needed first real Allocation/Size cause only after old success/cleanup and before the actual final live install/success boundary. Missing correspondence is unavailable, not Allocation, a recovered credit or healthy zero. No blanket rollback of old I/O or metered effects is promised.
+
+Count actual first-plan/attribute visits, branch-route copies and retained model/source references, every scope string clone, record/vector capacity growth, real parse membership insert/lookup, actual split copy, span translation and final comparison at incurrence. Short-circuit and failed prefixes retain incurred costs. The transcript moves the already produced bytes. Any actual clone of bytes still uses the old genuine copy reservation, not transcript length as input credit. Its own descriptors do not pay for bytes. Metadata cannot seed a Body/Word root, renew allowance, clear sticky state or call finish on a borrowed parent.
+
+The closed scalar transform adds no reader, writer or parser invocation. General final model handback is not yet funded or selected here. The original one-preparation/one-final-materialization limit and all admitted resource cases remain binding. If the actual extra metadata/final pass cannot fit actual operation work, the design must remove real copying or undergo an explicit reviewed resource decision. No counters or fixed invoice can stand in for that evidence.
+
+## Discriminators and retained gates
+
+The original Q865 6219-byte frozen input b01ea858 and original aggregate expected archive13b1e535 stay exact. Actual current first producer/selected scoped or unscoped arm remains UNKNOWN. The historical inverse is data, never a repair rule. All 49 baselines remain immutable.
+
+Before any claimed successful origin-to-final-owner join, controls must distinguish: standalone genuinely generated declaration versus authored identical bytes, Source versus Publication, current declaration=false copying earlier generated versus authored extra_attributes, real split prefix/suffix and equal siblings, alias/default/foreign/shadow frames, root versus nested lexical owner, required standalone closure, unavailable/cut envelope, callback/old Writer/late replay errors and metadata failed-prefix/no-install. Save twice/reopen and the original aggregate use their original expectations. Actual generated and protection counts, namespaces and full part payloads must be observed, not learned as new expected values.
+
+Formal F355 dependencies remain completed F342 and unfinished F357. F362/F353 prospective APIs/shared Q694 capture contracts are not available implementations and do not grant new Source/input or change the formal edges. F355 remains draft. HLD03/04/10/14, complete nine-method/four-type recipe reconciliation plus any explicitly adopted extension, actual external client/Drop/SemVer/F321, representative B1/B2, provider ancestry/LOCAL, microscope/scoped, Word/schema, original aggregate/hash/sample/CI/final sprint gates remain open.
+
+Next allowed work is independent assessment of this bounded material recommendation and exact final read/install counterpart selection. No implementation, prototype replay, diagnostic observer, runtime/target operation or declaration deletion is authorized by this packet.
+
+
+### First-copy transport direction3
+
+# Q1845 first-origin transport, direction 2
+
+This is an immutable successor to direction1, not an edit of it or another canonical design. The ended independent pass1 reports one defect: private opaque bytes had no legal cross-crate copy or namespace-close transport. Root registered Q1845 and authorized this bounded design remediation only. Original six methods/two types and all positive/protection obligations remain, except the explicit additional operations selected below. Everything is prospective and unapproved. No declaration deletion, API availability, representative B1/B2 success or funding is inferred.
+
+Read original direction1 for the first-emission mechanism, old scalar parse/callback/reservation/replacement/write chronology, actual temporary paragraph lifetime, complete/unavailable rules and final read/install frontier. T/N/P/D refer to the same four immutable full source images, retained and authenticated again. Their hashes are in PINS. The original actual first Q865 invocation is still unknown. This successor does not guess an arm or reconstruct origin from the historical inverse.
+
+## Complete proposed first-transport public surface
+
+These are exact material declarations for review, not existing exports. No new source file, module, trait, generic policy, mutable certificate accessor, public attribute setter or new public piece type is required.
+
+```rust
+pub struct WordNamespacePublicationBytes { /* private owned bytes and transcript */ }
+pub struct ParagraphNamespaceTransform { /* private actual model and associations */ }
+
+impl WordNamespacePublicationBytes {
+    pub fn untracked(bytes: Vec<u8>) -> Self;
+    pub fn as_bytes(&self) -> &[u8];
+    pub fn into_bytes(self) -> Vec<u8>;
+
+    pub fn append_pieces(
+        &mut self,
+        pieces: &[(Option<&Self>, std::ops::Range<usize>, &[u8])],
+    ) -> crate::Result<()>;
+    pub fn append(&mut self, other: Self) -> crate::Result<()>;
+    pub fn replace_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        replacement: Self,
+    ) -> crate::Result<()>;
+    pub fn close_namespaces(
+        &self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> crate::Result<Self>;
+    pub fn append_source_range(
+        &mut self,
+        source: &crate::document::ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> crate::Result<()>;
+}
+
+impl ParagraphNamespaceTransform {
+    pub fn from_fragment(input: WordNamespacePublicationBytes) -> crate::Result<Self>;
+    pub fn replace_prepared_occurrences(
+        &mut self,
+        occurrences: &[(usize, std::ops::Range<usize>, String,
+                        Option<crate::properties::CT_RPr>)],
+    ) -> crate::Result<()>;
+    pub fn finish(self) -> crate::Result<WordNamespacePublicationBytes>;
+}
+
+impl ScopedWordOperation<'_> {
+    pub fn compose_sources_with_namespace_publication(
+        &mut self,
+        pieces: &[(
+            Option<&ScopedWordSource>,
+            std::ops::Range<usize>,
+            Option<&WordNamespacePublicationBytes>,
+            &[u8],
+        )],
+    ) -> crate::Result<ScopedWordSource>;
+    pub fn finish_source_with_namespace_publication(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> crate::Result<WordNamespacePublicationBytes>;
+}
+```
+
+This is 13 proposed methods and two opaque types in this first-transport material: the original six plus seven substantive operations. The baseline selected F355 four types/nine methods/62 known keys remains unchanged. If all these additions are adopted, the first-transport subtotal is six types and22 methods. Do not label it the former nine-method contract, or claim the final public-key union before actual declarations and the separately authored final counterpart are reconciled. No method is an alias for another new method. `copy_range`, a static `from_pieces`, an arbitrary output-map setter and a generic copy trait are deliberately not added.
+
+A copied slice uses the actual old destination Vec allocation via `untracked`, followed by one `append_pieces` call. This is the existing copy, not an extra full-input materialization. Native retains its exact old `Vec::new`, `Vec::with_capacity` or `open.into_bytes` allocation before wrapping it. `untracked` moves that allocation without copying. Empty preallocated output is not a proof that all input obligations are zero.
+
+## Legal piece meanings and actual operations
+
+`append_pieces` accepts either `(Some(real_carrier), actual_range, &[])` or `(None, 0..0, actual_raw_slice)`. Both supplying a carrier and nonempty raw bytes, a nonzero range for None, or out-of-bounds/reversed ranges are InvalidValue errors of this new API. Existing Native selectors retain their old range checks and errors before calls. No new malformed operand is manufactured by an adaptation. Validating the same range is not provenance issuance.
+
+Each piece executes the old actual `Vec::extend_from_slice` at that point, with the old output allocation and piece order. Only a Some piece may transport that actual input carrier's genuine declaration records, through the actual copied source interval into the actual output interval. None copies bytes as protected unknown/authored/generated syntax, without generated-publication authority. It cannot import a caller-supplied receipt. Metadata staging and checked growth cannot replace the old byte operation on metadata failure.
+
+`append` consumes an actual carrier and performs the old `Vec::extend(owned_vec)` path once, moving its transcript and routing the consumed bytes. The child byte buffer is released at the old ownership handoff. It is distinct from borrowed-piece copying and must not silently clone that buffer. `replace_range` performs the old `Vec::splice(range, replacement_vec)` once, in the same reverse order as the caller's existing loop. It moves the child transcript, retires only genuinely removed attributes/occurrences and shifts actual retained intervals from the actual splice. It does not rerender or parse either operand.
+
+`append_source_range` is required for P2245-2251 when the alias parent is Scoped but the result is Unscoped. It performs the exact existing readonly copy from the actual ScopedWordSource range, and transports only that Source object's privately retained namespace transcript. There is no finish/repeat/new Source, extra full-prefix carrier or public getter. The copied bytes still become unscoped raw bytes. Old Source-role input does not become eligible Publication simply because its bytes were copied. Range bounds are the same actual already selected relative alias interval, translated against that parent.
+
+The namespace transcript is not an authenticated arbitrary XML mutator. Operations may copy its actual source records, preserve known protected material or lose qualification. They cannot construct a generated record from values, ranges, pointer equality, a source-map generated flag or a supplied edits list. Only the actual completing namespace-producing writer and authentic copy producer can issue or move a record. Existing origin/invocation identity remains attached, with each actual output copy separately represented. Repeating equal input twice yields two actual copied occurrences, not one deduplicated record.
+
+## Complete, cut and unavailable
+
+A whole copied generated attribute plus its actual physical owner/start/end correspondence may remain complete. A fully removed old attribute/owner is retired by that actual removal, not counted as available output. A copy cutting a declaration or losing its genuine owner boundaries carries unavailable debt. Descendant owners wholly inside a copied range can remain independently complete even if an enclosing owner is cut. They do not certify the enclosing owner.
+
+A splice inside an owner's content may preserve the same actual copied opening/attribute and matching close. Their correspondence must be transported from the real captured owner envelope across the executed prefix/child/suffix operations, with checked offsets and original opening/end order. Do not infer a new complete owner from well-formed output, matching QNames or total length. If the producer cannot preserve that actual envelope, it remains unavailable for the later actual reader to disposition under the selected contract. Existing unknown declarations remain protected. None is not Some(empty), and unsupported/cut/metadata-failed coverage cannot become a successful empty vector.
+
+Copying two complete equal owners yields two copy occurrences. A repeated or shuffled opening/closing fragment cannot be joined by equal text or origin ID alone. The old real parser must still accept the actual bytes, and the origin/copy protocol must retain a unique genuine whole-envelope correspondence. Failed or ambiguous correspondence remains unavailable and cannot select a final owner by ordinal. All old parser/ambiguity errors remain mandatory.
+
+## Real namespace-close before parsing
+
+The scalar ingress at P1952-1955 is mandatory. Replace its byte-only handoff with the new `close_namespaces` on the actual input carrier's full range. Keep the Native error conversion at N17949-17953: lower InvalidValue becomes the same Native Other message, other lower errors retain their existing conversion. The old parse at P1956 still occurs only after close success.
+
+The new method shares the substantive `FragmentNamespaceClosure::read` and `write` body at D5454-5571. It reads the selected borrowed range once, with the same actual BTree scope, existing-prefix rules, missing-prefix iteration, pool interning, checked declaration-byte sum, insertion position and error messages. The explicit `capture` is exactly the existing operand: None for P1952/N17938, or the genuine supplied parent where the existing contextual path already uses Some. It never acquires, replaces or finishes a parent.
+
+At D5528 the actual copy of input prefix is a tracked piece. D5529-5545 emits the same generated declaration syntax and escaped namespace bytes, with actual per-binding write extents. D5530 copies the actual suffix. The method transports existing records through those two real copies and the real insertion, including a genuine enclosing opening/envelope when supported by those actual boundaries. No second scan, hash, inferred affine length or generic WordSourceMap is used.
+
+The newly inserted declarations are protected namespace-close/standalone scaffolding. They are not eligible removable Publication records merely because the method generated bytes. Old local declarations and all input lexical bytes retain their old policy. Actual bytes/count/escaping/capture admission and old failure order remain unchanged. If there are no missing bindings, the old method still makes its existing output copy. The new method must preserve and charge that actual copy rather than replacing it with a fictitious zero-work move.
+
+The method borrows a range rather than consuming a pre-sliced carrier so package item closure can use the existing `&xml[item.full]` directly. No intermediate item Vec is introduced. Returned bytes own their actual old closure output. All input/transient read/scope loans end at return.
+
+## Mixed scoped/raw composition and finish
+
+The four-field compose tuple has exactly three legal cases:
+
+| Source | Namespace carrier | Raw bytes/range | Old Source meaning |
+|---|---|---|---|
+| Some actual Source | None | empty raw, its actual Source range | Existing Some Source piece |
+| None | Some actual carrier | empty raw, its actual carrier range | Existing None raw piece |
+| None | None | supplied raw, range0..0 | Existing None raw piece |
+
+Both Some is invalid new API input. This is not a request to attach arbitrary carrier metadata to an equal Source buffer. The operation constructs the exact old source-assembly pieces from the selected real operands, runs its old membership/resource/constructor admission/reservation/materialization once, and routes namespace facts at that actual materialization. The raw carrier variant is supplied to the old algorithm as `(None, 0..0, carrier.as_bytes()[range])`, never Some Source. It grants no Field eligibility, Body input seed, source-origin ledger or copied-byte exemption.
+
+`ScopedWordSource` gains only private optional namespace transcript storage. Its genuine existing constructors, formatters, namespace-close and copy/repeat/compose paths must populate/transport/protect/retire that independent channel at their actual executed pieces. Existing field/Word maps, constructors, operation identity, initial-delivery state, byte count and read facts retain their meaning. A constructor without a genuine namespace transcript is unavailable, not certified zero. No new Source public constructor or allowance is selected.
+
+The new compose method and old compose_sources share the same substantive assembly. The old method retains its public signature and ordinary policy. The new method does not call old compose and then copy/compare the output to attach records. Metadata work executes with the actual piece construction/materialization and preserves incurred failed prefixes. Existing source error, constructor, namespace and copy-reservation errors still win at their old positions.
+
+`finish_source_with_namespace_publication` shares the actual finish core with finish_source. It consumes the actual Source once, runs every old check and accounting/cleanup, and moves the same resulting Vec plus its independent transcript into the return carrier. It does not call finish, clone the bytes, reconstruct from as_bytes or acquire another operation. Existing finish_source still returns Vec and deliberately discards metadata for old callers that require no new qualification. Every selected first-transport bare-finish handoff instead uses the new companion through one private Native TemplateReplay conversion, preserving the exact old finish error before later alias/body work.
+
+## Exact Native first-transport adaptations
+
+The original 53 caller rows and21 Unscoped references remain the finite source basis. Fifteen Unscoped references are production and six are cfg-test. Three private typed hyperlink start calls remain the entire exact-symbol census, not the full promised six-kind producer domain. There is no new caller census wave in this phase.
+
+| Actual existing producer | Exact legal adaptation and old ordering |
+|---|---|
+| P1802/P2305 original raw clone | Perform the same clone at its old point, then untracked(move Vec). No generated record is invented |
+| P1909-1913 reverse child splice | Convert child once through the actual finish-or-owned-carrier branch before each existing splice. replace_range at the old splice point, reverse loop unchanged |
+| P1952-1976 scalar close/parse/callback/reserve/replace/write | close_namespaces full-range, then original from_fragment position. Callback registration and reservations stay between parse and replacement. finish writes once at the old position |
+| P2141 copied row range | Same old fresh Vec copy allocation and one append_pieces Some(rendered, range) |
+| P2145 borrowed row append | append_pieces into the existing output allocation immediately, not after preparing all later children |
+| P2176-2178 synthetic document wrapper | untracked(open.into_bytes()), append actual rendered carrier after old finish, then append_pieces None for old closing literal. Wrapper syntax has no removable origin |
+| P2179/P2182 package extraction | Carrier-aware shared Native package producer described below, using its old selectors/closure once |
+| P2187-2189 packaging output | Move carrier into Unscoped, or append it into the current output exactly where the old fragment Vec was extended |
+| P2196-2207 mixed output assembly | New compose companion with Some Source for the old Source cases, None plus carrier for old raw cases. No real input reclassification |
+| P2209 final unscoped output | Move the actual output carrier rather than dropping metadata |
+| P2245-2253 alias restoration | Original stale-range check, original_end scan, old child finish, rendered_end scan and Vec::with_capacity all retain order. First actual copied prefix is from the parent carrier via append_pieces, or from actual Scoped parent via append_source_range. Then copy the actual rendered suffix via append_pieces. The discarded opening retires its records |
+| P2340-2348 prefix/output/suffix scoped assembly | New compose companion, same ordered ranges. Raw middle stays None Source |
+| P2360-2365 final unscoped splice/cell requirement | Same actual base.raw.clone then untracked. One replace_range, then same required-cell helper before returning the carrier |
+| P1737-1744 conversion | Keep legacy into_bytes only for deliberately unqualified terminal uses. Add one private consuming conversion returning carrier: Unscoped moves it, Scoped calls finish_source_with_namespace_publication once |
+
+The alias prefix must retain its parent's actual provenance when available. Replacing that prefix with untracked bytes would drop a legitimate inherited record. Conversely an original raw parent without authentic transcript stays protected. restored facts.after_opening remains its old separate body-retention fact and does not issue namespace origin.
+
+## Native package, inherited-strip and required-cell bodies
+
+These are private substantive companion signatures in the existing Native document file, not new public lower methods:
+
+```rust
+pub(crate) fn package_template_body_publication(
+    xml: &WordNamespacePublicationBytes,
+    generated_body: Range<usize>, generated_payload: Range<usize>,
+    retained_contribution: bool,
+) -> Result<Option<WordNamespacePublicationBytes>>;
+
+pub(crate) fn package_authoritative_body_publication(
+    xml: &WordNamespacePublicationBytes,
+    include_final_section_properties: bool,
+    destination_scope: &BTreeMap<String, String>,
+) -> Result<WordNamespacePublicationBytes>;
+
+impl Document {
+    pub(crate) fn template_require_cell_publication(
+        &mut self, raw: &mut WordNamespacePublicationBytes,
+        scope: &BTreeMap<String, String>,
+    ) -> Result<()>;
+}
+```
+
+Use one concrete private input view, `Raw(&[u8])` or `Publication { bytes: &WordNamespacePublicationBytes, range: Range<usize> }`, in the same substantive existing selector/copy bodies. It is not a public Source type, ownership certificate or generic framework. Ordinary wrappers supply borrowed Raw without first cloning input. Tracked wrappers supply the real carrier/range. The same existing body reads its actual bytes once and chooses the legal output copy operation at each actual write. There are two real consumer modes today in the proposed change, preserving ordinary legacy output and selected transcript output. Old return Vec wrappers move the shared core's bytes, without another copy.
+
+For N17783, retain template_body_items and its exact old error before output. Nonempty items run the actual package-body loop. Empty eligible/no-retained returns the same None, which retires that actual no-output contribution without manufacturing coverage. Eligible nonempty payload copies the exact payload range through append_pieces. Unknown/filtered/retained empty still returns the same `document fragment main body is empty` error. Do not change eligibility from transcript completeness.
+
+For N17622-17682, preserve scan_story_owners, direct_story_content_items, first-item empty refusal and actual loop order. Allocate the same output Vec at N17639. At N17645 copy the gap immediately using append_pieces, before the next scope/close operation. Compute the same story_namespace_scope_at and required scope at N17646-17650, then call close_namespaces on the actual item range. Append its owned result at N17651-17654, preserving its intermediate actual closed allocation/copy, instead of secretly optimizing away the old copy. Repeat in original item order. The old trailing content-end error precedes its trailing copy. The optional final-section scan, refusal, scope close and generated p/pPr syntax remain at their old points, with the same actual owned/borrowed copies and protected syntax.
+
+For N57643-57669, retain the existing template-fragment program call. The direct paragraph/table/control no-op keeps the carrier exactly. Otherwise close first, then scan the actual closed cell owner, then validate its actual insertion boundary. Insert the same `<w:p/>` via the existing insert_story_fragment algorithm. A missing owner or invalid boundary keeps its old error, not a metadata-unavailable success.
+
+The inherited stripping reached inside insertion is already real old behavior, not a new F355 cleanup authority. N18752-18757 obtains the same writer-root-guaranteed scope and calls the same substantive strip algorithm before its owner scan. N18209-18291 retains its actual Reader/scope/declared stacks, namespace comparisons, root/run policy and old errors. At each actual old output statement N18271, N18272 and N18290, use append_pieces or append against its actual kept intervals. The nested N4896-4978 root-declaration stripper already computes removals from the real parser and lexical cursor. Keep that parser and fallback exact. Each N4973 kept prefix and N4977 suffix copies from the tracked input view. An actually removed attribute is retired by that old removal. A malformed/fallback `raw.to_vec` branch copies the whole real input with its prior unavailable/protection state. No extra scan or arbitrary edit-map setter is required.
+
+Then N18758 performs the same owner scan. Empty owner keeps the existing boundary error, exact `>`/fragment/`</`/actual name/`>` construction and final splice. Protected generated syntax is appended at its old write, while the actual child transcript is moved through the same Vec extend. Nonempty owner uses the same zero-width splice. These operations transport records through the old insertion algorithm without adding another parser or a different namespace policy.
+
+This common-body adaptation is mandatory. A duplicate new package/strip/insert algorithm or calling the old byte helper followed by an output-equality metadata repair is not selected. Raw ordinary wrappers remain substantive legacy consumers of the same body, without borrowed input cloning merely to fit the carrier.
+
+## Metadata chronology, storage and funding honesty
+
+Every piece records actual source interval, actual output interval and actual producer/copy invocation before claiming a successful association. Checks/visits, route copies, frame/prefix/URI string storage, vector growth, surviving/retired intervals and Source namespace-channel storage are counted at actual incurrence, including before a later old failure. Multiple input records require their actual comparisons, not a constant invoice per operation. No new counting traversal or observation-only parser is selected.
+
+New metadata allocation/checked-size refusal records the first genuine typed cause in the existing F355 operation/carry association. Stop optional metadata work after refusal, while performing the old byte/parser/writer/namespace/copy/cleanup algorithm in its original order. The carrier retains Pending/unavailable through intermediate public calls so it cannot mask a later old error. A valid old operation may return a carrier whose new qualification is unavailable. The separately authored final acceptance consumer must carry that state and surface needed first metadata failure under Q573 only after the whole relevant old Result/cleanup and before final installation/success. Unknown association is not Allocation or healthy zero.
+
+Public invalid argument errors described above are new-API operand errors, not permission to change the old accepted inputs. Existing Native bounds/refusals remain before the corresponding new methods. Actual old infallible Vec growth, OOM/panic and I/O effects are not reclassified as recoverable metadata Allocation, and no blanket rollback is promised.
+
+Copied namespace descriptors are not Word/Field source maps, original inputs or namespace allowance. Existing ScopedWordOperation admission, field_work reservation, real Body parent and actual copy/read/format outcomes remain exactly the old owners. The raw close capture operand is borrowed only where already present. New code must never acquire a model/input root from transcript bytes, scope syntax or completed origin records. The actual ordinary/borrowed metadata work owner and whole B2 funding still need final composed implementation qualification, with no quota or budget increase selected here. A successful static transport design is not measured funding.
+
+The methods add metadata storage but no extra whole-byte materialization. They preserve actual old byte copies, including namespace closure and package intermediate copies. If a selected case cannot fit its genuine work with those real copies plus new metadata, reduce actual copying under an explicit reviewed algorithm change or retain the blocker. Do not derive allowance from output length, use a new operation, or repeat an old producer to obtain receipts.
+
+## Coordination, inventory and scope boundary
+
+Final-read/install and ordinary publication are independently authored by f339. Shared carrier names are exactly WordNamespacePublicationBytes and ParagraphNamespaceTransform. Final-only agreed prospective phase is `Bytes::freeze(self) -> WordNamespacePublicationPart` at the actual existing N19503 Arc::new(move Vec), followed by `Part::part() -> &Arc<Vec<u8>>` and `Part::into_part(self) -> Arc<Vec<u8>>`. That final-only type/methods are NOT counted among this material's two/13 and are not authored or approved here. They preserve one old Arc allocation and do not conflict with mutable Bytes operations. f339's actual model capsule/read/install APIs and their counts must be composed separately, without double counting shared names.
+
+Whole feature public inventory remains open until the original nine/four/62 recipe, this proposed13/two and the final counterpart are reconciled by owner/full signature. No public field is added to HyperlinkSpan. General public model mutation is still not a provenance issuer. The exact actual final owner, model copy/currentness and known/unknown handling remain f339's separate material. This successor neither silently closes them nor authors a competing body.
+
+Q1845 is source-contract remediation only. F355 stays draft, formal F342 completion and unfinished F357 dependency are unchanged. F353/Q694 and F362 prospective contracts remain distinct from available current implementations, with no formal dependency addition here. Original A1-A8, B1/B2, Q865 frozen6219-byte input and expected13b1e535, all49 immutable baselines, HLD03/04/10/14, complete caller/API/client/Drop/SemVer/F321, representative runtime/LOCAL, microscope, Word/schema, CI/hash/final sprint gates remain due. No declaration becomes deletable on this packet alone.
+
+## Required discriminators and next step
+
+Independent affected assessment must verify each exact callable against each mandatory output operation and the shared final consumer. Then Root may adopt the composed contract before any source lease. Do not execute a prototype or select a current Q865 producer from static possibility.
+
+Directed source-backed controls must cover: genuine generated declaration copied twice, whole slice versus cut attribute/owner, prefix copy before a real late namespace-close error, zero/one/many nested splice with reverse order, required closure with escaped URI and existing/rebound/default/foreign bindings, no-missing-binding still-real copy, alias opening replaced versus retained suffix, actual package None/empty refusal/final-section behavior, required empty-cell insertion/old stripping, mixed raw-to-Source preserving None permission, finish error versus later owner error, metadata first failure before a later old failure and final no-install. Authored identical declaration and Source-role controls remain protected. No bare-byte rewrap may turn a lost association into complete zero. Original actual Q865 aggregate and unchanged expected digest remain independent final obligations.
+
+No source, canonical plan/progress/HLD/tracker, runtime, target, controller or held-tree action was performed. END for different composed review.
+
+
+### Active Body-parent supplement direction2
+
+# F355 composed Body-parent signature supplement, corrected transport boundary
+
+NORMAL design material, not source or approval. Direction3 remains immutable. Its ended first-cut pass3 is clean, but never assessed whole F355/F405 composition. This supplement is authoritative over direction3 ONLY for Body parent operands/lifetimes and reached private reader/writer forwarding. All provenance, namespace, copy, parser, Source, work, error, coverage and API obligations otherwise remain. The exact complete headers below supersede every shorter repeated first-transport header. No input-root or public method is added by the operand correction.
+
+## Exact local successor and operative boundary
+
+The local direction1 checkpoint was sealed immediately before Root clarified that raw-copy transport must not gain an unused Body operand or synthetic status check. It was never handed back as an adopted contract or assessed clean. Preserve its exact manifest ce8f9397d6194fda60d6939000c3022c5f2d1ed97148a9ee15fa29eded0257f2 as superseded local history. This distinct direction2 corrects precisely that boundary and coordinates the same correction with f339. Direction3 first-copy history remains unchanged.
+
+Mandatory parent belongs at real typed readers, namespace/XML writers and reached validators under an actual continuing operation. It is not provenance metadata. Raw byte copy/splice, ownership moves, Clone and observation must not get unused operands or artificial checks. An internal helper may retain a parent parameter if a real branch invokes such a selected producer, but its pure-copy/no-output branch does not invent another use. Every operand below has that concrete consumer.
+
+## Source-backed reason and actual parent
+
+The canonical F405 law separates Body from Word Source. A current Source/map/emission does not issue an account, and None Word Source does not mean no parent. Canonical F405 plan591/593 requires the same sticky owner at selected output/acceptance, without finishing a borrowed parent. Plan725 retains reached old errors and the actual new refusal frontier rather than promising global precedence over all later unvisited errors. Plan828 requires one existing body_capture_work exporter through actual Native replay/splice/preparation/package commit. Plan832-838 selects contextual same-core reads/writes on the actual bytes/writer, without new Source/map/input authority.
+
+In the retained actual lower D7036-7037, `ScopedWordOperation::body_capture_work(&self) -> ParseCaptureWork<'static>` returns a handle retaining the SAME existing WordOperationIdentity Arc. Its actual Body state is the identity's existing Mutex, D6475-6495. This is not a lifetime borrow of `&mut operation`, independent account acquisition, copied counter tuple or additional account backing allocation. It solves the real scalar interleaving: Native may hold one local handle borrowed by a transform while callbacks and reserve_template_text_copy mutate the operation. The handle and operation share exactly the same state. No unsafe lifetime cast, RefCell/TLS parent or renewal is needed.
+
+At the actual unscoped scalar branch P1951, obtain the existing exporter view once from `evaluation.operation` and retain that local through namespace close, parse, callbacks, replacement and writer. Do not derive it from `bytes`, ReplayFacts, source.is_some, origin transcript, generated wrapper or scalar replacement. This same operation was born under F405's actual original-host/template input law. That provider implementation and genuine LOCAL ancestry remain a delivery prerequisite, not a result of this proposal.
+
+The historical retained P1952 call selected the old ordinary namespace closer without capture, and P1956/P1975 selected ordinary paragraph endpoints. These are exact legacy source facts, not permission for the new tracked route to retain None. New tracked routes require the actual existing parent. A missing parent is a caller integration gap, not a reason to fall back to an ordinary facade or acquire from generated bytes.
+
+## Exact complete first-transport declarations
+
+Both lifetime parameters below describe real borrows, not a generic accounting policy. The account storage may be genuinely borrowed initial XML/owned MODEL state or an existing Scoped identity handle. The two actual transform consumers are Native unscoped scalar replay and the lower scoped formatter's existing substantive parse/replace/write core. No extra parse/write is introduced.
+
+```rust
+pub struct WordNamespacePublicationBytes { /* same private bytes/transcript */ }
+
+pub struct ParagraphNamespaceTransform<'parent, 'account> {
+    /* same actual parsed CT_P, moved input, parser/split associations */
+    capture: &'parent crate::document::ParseCaptureWork<'account>,
+}
+
+impl WordNamespacePublicationBytes {
+    pub fn untracked(bytes: Vec<u8>) -> Self;
+    pub fn as_bytes(&self) -> &[u8];
+    pub fn into_bytes(self) -> Vec<u8>;
+
+    pub fn append_pieces(
+        &mut self,
+        pieces: &[(Option<&Self>, std::ops::Range<usize>, &[u8])],
+    ) -> crate::Result<()>;
+    pub fn append(&mut self, other: Self) -> crate::Result<()>;
+    pub fn replace_range(
+        &mut self, range: std::ops::Range<usize>, replacement: Self,
+    ) -> crate::Result<()>;
+    pub fn close_namespaces(
+        &self, range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> crate::Result<Self>;
+    pub fn append_source_range(
+        &mut self, source: &crate::document::ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> crate::Result<()>;
+}
+
+impl<'parent, 'account> ParagraphNamespaceTransform<'parent, 'account> {
+    pub fn from_fragment(
+        input: WordNamespacePublicationBytes,
+        capture: &'parent crate::document::ParseCaptureWork<'account>,
+    ) -> crate::Result<Self>;
+    pub fn replace_prepared_occurrences(
+        &mut self,
+        occurrences: &[(usize, std::ops::Range<usize>, String,
+                        Option<crate::properties::CT_RPr>)],
+    ) -> crate::Result<()>;
+    pub fn finish(self) -> crate::Result<WordNamespacePublicationBytes>;
+}
+
+impl ScopedWordOperation<'_> {
+    pub fn compose_sources_with_namespace_publication(
+        &mut self,
+        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>,
+                   Option<&WordNamespacePublicationBytes>, &[u8])],
+    ) -> crate::Result<ScopedWordSource>;
+    pub fn finish_source_with_namespace_publication(
+        &mut self, source: ScopedWordSource,
+    ) -> crate::Result<WordNamespacePublicationBytes>;
+}
+```
+
+The constructor stores the reference actually supplied, not another handle acquired from its input. Replace and finish have no parent argument and cannot substitute one. The transform is not Clone. Finish drops its borrow only after the actual old writer and required status acceptance. Returned Bytes contains no borrow of the transform, account, temporary model, scope, request vector or writer. It is still namespace provenance, not an account export. No record value, counter or producer completion can create Body capacity.
+
+Of the five direct Bytes transformation methods, ONLY close_namespaces receives Body. It performs the real existing namespace-close Reader and actual declaration writer, passing the same mandatory parent to closure.write and its existing actual declaration-byte admission. Checked escaping/length, old prefix and preallocation order stay exact, without a second debit from the receipt. The other four methods append_pieces, append, replace_range and append_source_range execute raw byte-copy/splice transport only. Their account-free direction3 signatures remain exact. They receive no unused parent and perform no manufactured Body status check. They preserve actual existing Word/copy/work owners and Q573 metadata chronology. Their copied-byte length or provenance records never become namespace N or input allowance. A real enclosing namespace/typed producer supplies Body at that actual incidence, not to every raw copy.
+
+The two ScopedWordOperation companions intentionally have NO external capture operand. They use the same operation's existing identity/exporter inside the substantive assembly/finish body. An externally supplied different parent must not replace or supplement that existing scoped owner. Raw namespace-carrier pieces remain old None Source inputs under the unchanged four-field tuple policy. The current operation's parent is independent of that Source classification.
+
+`untracked`, `as_bytes`, `into_bytes`, the separately authored Bytes.freeze/Part ownership moves and read-only model access do not read XML or publish namespace output. They remain account-free ownership/storage observations. Actual storage Clone preserves its one real old byte/model clone and coupled provenance storage, with deferred metadata failure and truthful copy/capacity observations. It never acquires an owner or infers input eligibility. Part/Bytes Clone is a trait surface to reconcile separately, not an extra public method declaration or a way to clone the transform's account.
+
+## Native crate-local boundaries and actual callers
+
+The same actual evaluation exporter is threaded through the following new crate-local methods. Names, scope, algorithms, return shapes and existing ordinary Vec wrappers otherwise remain direction3. The methods stay callable from sibling template.rs.
+
+```rust
+pub(crate) fn package_template_body_publication(
+    xml: &WordNamespacePublicationBytes,
+    generated_body: Range<usize>, generated_payload: Range<usize>,
+    retained_contribution: bool, capture: &ParseCaptureWork<'_>,
+) -> Result<Option<WordNamespacePublicationBytes>>;
+
+pub(crate) fn package_authoritative_body_publication(
+    xml: &WordNamespacePublicationBytes,
+    include_final_section_properties: bool,
+    destination_scope: &BTreeMap<String, String>,
+    capture: &ParseCaptureWork<'_>,
+) -> Result<WordNamespacePublicationBytes>;
+
+impl Document {
+    pub(crate) fn template_require_cell_publication(
+        &mut self, raw: &mut WordNamespacePublicationBytes,
+        scope: &BTreeMap<String, String>, capture: &ParseCaptureWork<'_>,
+    ) -> Result<()>;
+}
+```
+
+| Actual retained call boundary | Selected parent and chronology |
+|---|---|
+| P1909 reverse splice | Child Scoped finish uses its actual operation owner. Raw splice stays account-free, original reverse order |
+| P1952 namespace close | Same local evaluation parent, full actual carrier range. Forward mandatory Some to lower core rather than old ordinary None |
+| P1956 paragraph parse | from_fragment(closed, &parent), same reader once through F405 contextual core. Word Source/cursor remains its actual independent None |
+| P1957-1965 callbacks/reservations | Mutable operation remains usable while the local static identity handle is borrowed. No counter tuple/clone of state or finish |
+| P1973 replacement and its nested readers/writers | Stored parent reference through real replacement core, including wrapper reads and preservation validator described below |
+| P1975 actual paragraph write | Same stored parent, actual mapped/nonmapped writer selection, exact old Result, then check_refusal only. Never parent.finish |
+| P2141/P2145 row copy | Account-free raw copy at the same old point. Preserve real copy/work ownership, no synthetic Body check |
+| P2176-2189 wrapper/package extraction | Raw wrapper/append stays account-free. Package companion passes actual evaluation parent only to its real namespace closure/selected validator. Generated wrapper has0 input |
+| P2203/P2207 and P2345/P2348 mixed compose | Companion derives operation's existing same parent, raw carrier remains None Source |
+| P2245-2253 alias copy | Raw carrier/Scoped-parent copies remain account-free after original stale range/opening/child-finish/opening/allocation prefixes. Child Scoped finish retains its own actual operation parent |
+| P2361/P2363 final splice and required-cell helper | Raw splice is account-free. Required-cell helper forwards actual parent to real typed reads/namespace close. Lexical scans/stripping/insertion-only byte copies do not manufacture Body checks. No root from new p scaffold |
+| N17635 package body loop | Supplied parent reaches real namespace closure and any reached typed/namespace writer. Raw append/section scaffolding copy is account-free, no per-item owner |
+| N18209/N4896 inherited strip | Existing lexical scan/deletion and kept-byte copy policy, with no added Body operand/status solely for raw transport. Any genuinely reached namespace writer uses the outer supplied parent, no output-derived invoice |
+| N18744 insertion | Protected syntax/fragment copies and splice are account-free data transport. Body only reaches an actually invoked typed/namespace producer through its existing selected context, not a new artificial check |
+
+One genuine exporter may be retained for the whole existing outer evaluation, as F405 already selects, and reborrowed at these sites. A local exporter view inside a method is legal only when it retains the SAME operation identity, not another acquired root or later model/input. Repeated inexpensive views are real Arc-hold operations to count, not renewal. Prefer the existing whole-operation retained view. No source_presence branch may choose whether to supply Body.
+
+## Replacement's real private reader and writer closure
+
+This is not only a constructor/finish signature edit. H means the retained Source10-after placeholder.rs at885bbd23,310532 bytes, independently equal to the exact Source28 SOURCE355 entry. Current Root placeholder has a different hash and is not silently substituted.
+
+H738's existing replacement kernel receives optional Word work but no Body. Its H753 call to replace_prepared_walk, H937 preservation validation, H995 validation function, H1001 mapped writer and H1003 ordinary paragraph writer must carry the actual parent. H2036 wrapper_text_runs already has the existing run_wrapper_paragraph_in capture slot, but supplies None at H2075. That None is legacy debt on the tracked route, not proof that no parent exists. F405 canonical1088 already requires this wrapper-parent continuation. TextBoxEditor::Template at H3986 has a genuine capture. Its replacement call H4059 must forward it rather than drop it.
+
+Select a private `(Option<&mut WordOperationWork>, Option<&ParseCaptureWork<'_>>)` coordination pair wherever the bounded existing replacement helpers currently take optional Word work. These channels remain independent: the new unscoped transform has None Word/Some stored Body. The scoped formatter has Some real Word/Some operation Body. Legacy independent adapters/tests retain their exact old Word operand with explicit None Body until their existing ordinary contract is independently applicable. No None-to-Word or None-to-Source promotion follows.
+
+The pair is passed through the existing substantive replacement/walk/mutation path, not a new forwarding layer or generic trait. The bounded defining helpers are H738 replace_prepared_occurrences_borrowed_in, H813 replace_prepared_walk, H1017 split_prepared_boundary_in, H1626 replace_matches_in, H1901 text_runs_in, H1953 paragraph_text_runs, H2036 wrapper_text_runs, H2099 control_text_runs, H2144 revision_text_runs, H2169 edit_run, H2338 replace_across_runs, H2408 remove_emptied_runs_in, H2520 write_wrapper_back and H2656/H2697/H2727/H2753 removal helpers. Preserve actual source/Field/revision/accepted-run contexts and old per-raw maps, not just numeric parent status. At actual lower wrapper reads forward Some(parent) in the existing capture slot. At accepted-run/revision refresh/writes use the approved F405 parent-bearing private context. No public fallback/read or candidate acquisition may replace that parent-bearing core.
+
+H995 validate_prepared_paragraph_in receives the same pair. Some Word forwards that exact Word ledger plus Body into T3997 write_prepared_validation_xml and its T4014 write_final_word_block core. None Word/Some Body uses the same paragraph writer core behind the approved CT_P::to_xml_with_body_work, not the ordinary candidate MODEL-root facade. None/None preserves the old test/ordinary adapter behavior and is not claimed as a new F405 qualification. Existing validation UTF8/XML checks follow the same one actual writer output and retain their old error order.
+
+The existing final writer core retains FinalValidationWriterLease, its same Word sink/target and Publication/original/map policy, while its PropertyReplayContext.capture is the actual supplied Body. T4032-4041's historical None values are not retained on new active paths. T4058 final_word_source carries the same parent to its one T4075 final-block call while preserving NormalizedWordOutput, final_writer lease, Field maps and actual returned parts. No switch to a convenient unaccounted Vec serializer or a new normalization allowance is selected.
+
+Exact direct caller dispositions are in CALLER-PARENTS.json. D9168 scoped format receives Some(operation exporter), while H726 ordinary wrapper and the ten retained T/D direct test calls retain explicit None Body and every old assertion/Word operand. H4059 passes Some(context.capture). T3997's preservation writer, T4058's mapped final writer, the four H3447/H3479/H3512/H3555 contextual block writers and H3055/H3109/H3162/H4905 mapped textbox writers all forward the same existing parent when genuinely active. H4898 write_template_text_box_paragraph gains a mandatory private parent from its sole H4470 Template call, and continues its old raw opening restoration and map events under that parent. Ordinary TextBoxEditor callbacks remain their old independent/debt surface, with no fabricated inherited account.
+
+These are required private integration adaptations under the already selected F405 whole-operation law, not a claim that retained Source28 implements them. Its actual reader D9242 already obtains the same operation exporter and supplies it to WordParseContext beside the real cursor, demonstrating the legal same-reader seam. The final F405 provider source and all changed private caller/initializer unions must be verified before F355 source readiness. No new F405 public API or F355 public method is inferred from a still-missing private operand.
+
+## Error, numeric work and lifecycle rules
+
+Body refusal and F355 metadata Pending are separate. Old reached parse/namespace/attribute/Word/Source/callback/resource/I/O/cleanup Results retain order. Body admission is at its actual selected F405 preallocation/output frontier, after its mandatory old prefix, not an upfront invented scan or a global promise to prefer every later old error. Zero additional still checks the same sticky/poison state. Drop locks before allocating, invoking another ledger, recursing or returning a recorded error. No mutex is held through a second mutable operation/clone observation.
+
+The transform and genuinely selected typed/namespace output boundaries check the actual borrowed parent's status at their existing F405 otherwise-successful acceptance, using check_refusal, never acquiring or finishing an owner. Pure raw-copy helpers have no parent or new check. An old escaping error returns before that terminal check. Caught optional Body refusal remains sticky for the real later output and root. Do not infer healthy state from a callback's Ok or a nonempty transcript. Intermediate namespace metadata Pending remains deferred under Q573 so it cannot replace a reached old F405 Body error or later old semantic error. Only after the whole required old Body/Word success and cleanup may the final existing acceptance select a needed new metadata cause, before actual live install.
+
+On parse success followed by callback/reservation failure, dropping the transform releases its borrow and actual temporary model, without finalizing/resetting/refunding the parent. The outer actual operation remains the owner. On finish success the returned owned Bytes contains only namespace data, and the local handle can drop while the same outer identity/account persists. No partial parsed/reopened output seeds another Body or Word input root.
+
+Count actual exporter Arc clones/holds and their lifetimes, stored borrow layout, new context forwarding/storage, actual new namespace producer work, descriptor copies/growth and failed prefixes where incurred. Existing F405 N units remain namespace-output chunks from actual existing producers, not copied-byte length, namespace-record count or generic metadata allocation. F355 metadata/funding is still its own obligation. No numeric limit is copied from ParseCaptureWork or encoded in a provenance transcript. Actual byte/Model Clone is a storage copy to observe, not independent input acquisition. No exact RSS/controlblock/allocator prediction is claimed.
+
+## Separate final author, inventories and gates
+
+f339 owns Part/capsule/read/install/ordinary publication. The coordinated mandatory-parent policy is: new actual typed readers/namespace writers/reached validators borrow the actual parent, scoped operation methods derive their own same identity, and pure raw-copy/storage/ownership/observation operations do not select an account. His Part.copy_range is account-free raw-copy transport. Part/Item Clone keeps real immutable-Arc/model storage semantics and cannot manufacture a parent. A new Bytes Clone is not needed by the agreed correction: the old real Vec storage copy can use its exact old allocation plus account-free append_pieces, retaining namespace data and deferred Pending, without another trait surface. His metadata-only final acceptance follows outer old Body/Word success, not a second Body finalizer. Those exact final signatures/counts remain in his separately sealed material, not duplicated or approved here.
+
+This supplement changes operands and transform lifetime spelling, not the first-cut count:13 proposed methods/two public opaque types. With the unchanged selected nine/four, the subtotal remains22 methods/six types, excluding the final additions/traits and new inherited F405 contextual methods already owned by F405. Private helper/context width changes are not new lower public methods. Full actual public signature/client/Drop/SemVer key inventory still needs composed review, with no numeric count standing in for callable evidence.
+
+F355 remains draft. D3 pass3's first-cut clean result and Q1845/Q1847 correction history remain exact and do not approve this material change. F342/F357 formal delivery, B1/B2, actual F405 implementation and genuine LOCAL ancestry, F362/F353 contract-versus-callable boundaries, original Q865 input/expected archive,49 immutable baselines, HLD03/04/10/14, external clients, meaningful sensitivities, microscope/scoped/Word/schema/CI/final gates remain. No whole prototype or source/runtime permission follows.
+
+Required new discriminators: real unscoped None Word Source with an actual refused/poisoned parent, callbacks/reservation between parse and finish sharing unchanged spent/limit/identity, same parent through wrapper reads and preservation validation, same mapped Word ledger with Some Body versus ordinary None debt, first old parser/Word/namespace error versus later Body frontier, caught optional Body refusal rejected before final install, generated carrier bytes cannot create capacity, parent borrow releases on old error with no finish, and a real initial XML/Owned MODEL counterpart with the same output fixture proving legal borrowing rather than a numeric fabricated account. Preserve every old namespace/copy and owner/provenance discriminator, no fixture/expectation/allowance learning.
+
+Only this new scratch packet is written. No canonical/source/progress/HLD/target/controller/runtime/compiler operation or provider availability claim. End for different full composed review before any adoption/source lease.
+
+
+### Final read/install and Q1850 direction2
+
+# F355 owned final read, install and ordinary publication counterpart
+
+NORMAL Q1850 design-author direction2 successor. This is a material prospective contract for different FULL COMPOSED review, not a second canonical plan, source grant, API availability or B1/B2/Q865 proof. The original first packet and separate first-copy D3 remain immutable. Sole F355 plan498374B c21f4b06 and progress495566B e784eec6 remain unchanged. Four actual source epochs are N32ba38d0, T0d789e63, P22e69954 and D448ba95c. Current first Q865 producer/arm is still UNKNOWN.
+
+## Concrete recommendation and why a simple reader is insufficient
+
+Recommend an owned final-read/install capsule and grouped ORDINARY publication session. Preserve the real optimized source_blocks path and all old reader/probe/cache choices. Do not replace them with a convenient whole-document parse, attach an origin flag to public HyperlinkSpan or retain a borrowed temporary scalar paragraph. Reuse existing ParagraphSourceRoot, ParagraphRootPublication and WordNamespacePublicationTarget through explicit ordinary-only private construction rules. Existing scoped reader/writer APIs and their actual Source/account checks remain exact. The shared session now has the complete private mode and public finish matrix below. No namespace transcript is a Source, original input, work budget, currentness stamp or completed Native operation.
+
+Three extra opaque types are justified by actual distinct ownership cuts: immutable WordNamespacePublicationPart at the existing Arc<Vec> boundary, NamespaceDocumentRead owning the actual old parser result until the exact old pop, and NamespaceReadBodyItem owning the actual popped BodyContent through probes/clones until its actual installed Arc birth. They avoid adding a field to public CT_Document/HyperlinkSpan, borrowed dead targets, duplicate reads and by-value origin guesses. They are explicit new public Rust API cost, not claimed part of the existing nine/four contract. PROPOSED-SIGNATURES names sixteen final-only methods plus two real Clone implementations. First-copy13/two remains separately authored and currently unapproved.
+
+N19495-19528 is not a single parser call. It normalizes roots, creates the actual Arc, tries source_blocks, may reuse/probe/read individual children, and only then falls back to authoritative whole parsing. source_blocks_in34836 clones a proved current frame/model and replaces only actual changed children34909-34920. read_source_child14444 pops a parsed child and unwraps its Arc BEFORE its writer/probe/cached clones. parse_one_child14384 probes the STILL POPULATED parsed document BEFORE its final pop14388. One eager-pop companion would change that second old order. proved_document13382 later obtains borrowed/owned cache children, clones when needed and creates a NEW Arc for each installed body member13392. A Weak or model borrow issued before these moves does not survive as current-owner proof. These facts require the owned capsule rather than a receipt borrowed from P1976 or its first parsed Arc.
+
+## Separate inherited Body, never generated-input funding
+
+All new provenance-aware XML operations take the continuing actual ParseCaptureWork as a MANDATORY separate borrow. Bytes/Part read_document, carrier declare_w14_on_root and grouped ordinary publication begin have that exact operand. The final ordinary session retains that borrow through conservative and final writer. It never acquires, resets, renews, credits or finishes the owner's account. Only the enclosing actual operation performs its existing successful final gate. Source=None in the unscoped template arm is not Body=None.
+
+First-copy D3's transform/close signatures therefore need an explicit composed successor. Coordinate ParagraphNamespaceTransform<'parent,'account> from_fragment(input,capture:&'parent ParseCaptureWork<'account>), hold the same parent through replace/finish, and require actual inherited work in tracked namespace closure and Native package/cell companions. This lifetime is needed by the actual across-method borrow, not a speculative generic policy. f407 owns that separate signature successor. Do not edit or silently reinterpret D3. Existing true independent ordinary bare-byte facades keep their original-input owning policy. Retained nested legacy None adapters are not thereby certified genuine independent roots. Every selected derived template path uses the actual evaluation.operation.body_capture_work alias and Some at private optional seams. Namespace carriers/models never seed a Body/Word account from emitted bytes, paragraph clones or generated wrappers.
+
+New data moves/freeze/copies/model observations have no implicit account or input permission. Clone performs the old actual model copy and metadata transport, not a namespace writer. Every later actual reader/writer/probe gets the separate same parent. Scoped companions use the existing real ScopedWordOperation Body internally and retain old Word/source operands. The new ordinary namespace kind cannot satisfy their Source checks.
+
+## Immutable byte phase at the old allocation
+
+After all actual old root edits, Bytes.freeze consumes the original owned Vec and performs the SAME Arc::new at N19499 exactly once, moving bytes and the completed/pending namespace transcript into immutable Part. part() borrows that exact Arc for existing source_blocks/raw namespace/read operations. It is observation of the same immutable payload, not a Source getter or new input acquisition. No byte clone is needed. Part's private strong owner means an externally cloned Arc cannot mutate these bytes in place: any COW is another allocation without this opaque association.
+
+Part.copy_range is account-free pure data transport and performs the exact old N34911 selected-range to_vec once and transports only actual complete copied envelopes, using the same substantive copy engine as first-copy transport. A cut owner stays unavailable. It is not a map setter or a new scan. This gives each changed BodyBlockScan its actual old owned child buffer plus namespace-only lineage. Keep the original range-selection errors/None policy. Legacy raw buffers are protected/untracked, never promoted from an equal value.
+
+Part.into_part explicitly discards namespace state and moves the existing Arc. It cannot be used before a required namespace read/install/publication handback. Internal selected package installation keeps the actual immutable Part in the existing operation/model receiver and stores an Arc clone of part() in the package when both lifetimes are required. Count this actual added metadata/reference retention and release, no extra XML payload copy. Existing cache record copies use actual immutable Part Clone, never rebuild receipts from raw Arc equality. Part.finish consumes the actual final publication Part and selects any NEEDED first metadata failure only after the enclosing old successful work/cleanup and existing Body/Word gates, before its promised live install/success. It is namespace-metadata acceptance, NOT Body account finish or a global rollback promise. Pending unrelated/unused metadata remains classified as such.
+
+## Root normalization and three actual Native unscoped publication callers
+
+P3155/3253/3318 currently finish to bare bytes and call N57672 template_publish_program after sources.invalidate_model. Change the EXISTING pub(crate) Document::template_publish_program second operand to owned Bytes and add the mandatory actual Body borrow, with its same three actual callers. No second publication method/body is introduced. These are its three actual sibling template callers, so pub(crate) visibility is explicit. This crate-private signature adaptation changes no public Native operation. Existing ordinary free setter facades remain Raw consumers of the common setter, not a second template algorithm. The namespace path does not make replacement a ScopedWordSource or undo invalidation.
+
+Keep N57677 byte-equal early no-op first. On that actual no-op no new parse/install happens, so discard the unused new candidate transcript and preserve current model/group. Equal bytes do NOT transfer a newly generated origin to an older authored owner. Preserve old flush, current part/physical owner reacquisition, original-source comparison, single-range check and actual owner splice57683-57713. Use first-copy legal carrier operations at those same actual copies/splices. Preserve every old error and actual old byte/callback/reservation order. No preliminary whole parse.
+
+The tracked sibling method calls the existing substantive private setter in the SAME document module with the owned Publication input variant. Existing set_story_source_xml/in/with_body_work remain Raw facade consumers of ONE existing substantive setter. Change only that private setter xml operand to the common owned input view Raw(Vec<u8>) versus Publication(Bytes), not a public flag/source type. Its borrowed selector view is coordinated with first-copy Raw versus Publication{bytes,range}. No source file/module, trait or generic wrapper is introduced. Private helpers have module-private visibility unless a real sibling caller is named. Namespace rows/group are installed only by this actual producer/read/copy chain, not by a public setter.
+
+At N19472 shadowed-prefix validation retains priority. N19494 root-bindings normalization and w14 remain at exactly their old order before namespace scopes/Arc/reads. For root bindings, factor the actual existing Native planning/splice core over Raw/Publication and replace ONLY actual insertion output with carrier.replace_range using protected REQUIRED root declaration bytes. Reuse the approved F405 inherited Body publisher and its old error/ordering policy. Do not call old Vec helper then attach a repaired map.
+
+For w14, the final-only carrier declare_w14_on_root(capture) shares the EXACT lower existing planner/actual checked-output core selected by F405 Q1826, once, and performs its actual splice with namespace transport. It preserves old use selector, any-existing-binding/noop, BOM/origin/overflow/lexical bytes and old error prefix. Its inserted root binding is required part closure, NOT an eligible removable hyperlink/paragraph generated declaration. No extra Reader, dummy debit, new Source authority or allowance. A bare Vec escape here would lose the transcript again and is not allowed.
+
+The generic non-main branch keeps exact existing comments/notes/glossary/model/ordinary-part dispatch and old Word/Body/error/install policy. This main-part counterpart does not invent a main modeled owner for header/footer or claim deletion there. Unmodeled/unknown related namespace state remains protected and must be carried by actual first-copy/Scoped private metadata if copied later. No blanket related-part root/rewrite is selected. Related namespace-owner coverage outside the existing F355 domain is NOT claimed by this packet.
+
+## Same parser, controlled pop, actual cache copy and install
+
+Bytes.read_document and Part.read_document call the SAME existing substantive CT_Document parser and its actual F405 contextual reader with the mandatory parent, ONCE at the exact old parse position. They do not call an ordinary fresh-account reader on generated bytes. Existing public from_xml/from_xml_with_paragraph_source_roots and scoped observed reader signatures stay unchanged. Their ordinary/Scoped policies and authentic row meanings are not inferred from namespace data. A private finite parse receiver associates actual incoming transcript intervals with the actual attribute events and actual installed model slots, including extra_attributes. No post-parse name/value matching issues origin.
+
+The result NamespaceDocumentRead OWNS that actual CT_Document plus owned parser associations and pending metadata state. document() is an immutable real-model borrow, not a provenance getter, mutator or Source certificate. A caller may clone plain model values but that does not clone namespace authority. pop_body_item performs the actual old Vec::pop and Arc::unwrap_or_clone when the caller reaches that old step, returning a NamespaceReadBodyItem owning the SAME real value and parser associations. It does not bind a Weak to the temporary parsed Arc. None remains only the actual old empty-pop result, not metadata failure. Missing/failed metadata stays owned pending/unavailable and cannot change old reader/Option/fallback decisions.
+
+Thus read_source_child keeps its old count check and pop-before-writer order14444, while parse_one_child keeps writer-before-pop14384-14388. Both use immutable document()/as_item() in their original old probes with the SAME separate Body. The child/shell/emptied/shell writer/read sequence and lexical-byte roundtrip conditions remain exact. First-copy append operations build wrappers at the same old Vec allocation/extend sites. Child reads borrow Bytes and add NO gratuitous Arc. Whole fallback borrows the already-frozen Part. NamespaceDocumentRead has no Clone or mutable model accessor.
+
+NamespaceReadBodyItem owns actual BodyContent and namespace-only associations. untracked(item) gives every slot protected/unknown origin and no generated receipt. as_item is immutable. Its genuine Clone executes the SAME old BodyContent Clone exactly once and transports associations through THAT actual copy construction, preserving real path/slot/branch identities. The descriptor alone is never proof: only the coupled capsule-owned clone operation can issue a successor. No second model clone, scanner or equality-based repair. Copy metadata failure stops recording and stores first pending cause but does not replace the old clone or alter later ordinary errors. Full actual clone implementations/path preservation must be authenticated and charged before qualification, never assumed from a type name.
+
+ParsedChild.parsed11617 becomes an optional owned capsule, not a bare model with a Boolean. read_child14494 keeps its exact reads_anew, cache-init and scope mismatch choices and its real Cow borrowed/owned behavior, over the capsule. All its old model consumers borrow as_item. Source cache constructors receiving a genuine untracked model wrap it protected. no arbitrary public model can be given generated origin. Actual existing source/cache test callers remain ordinary behavior counterparts.
+
+The private Plain/Tracked document-read view keeps legacy ordinary readers protected without an added public untracked-document factory. At N14479 use capsule Clone for the actual old proved copy. At14482 stage the real old clone and associate its actual installed Arc/rows. At13392 and34920 consume each actually returned/owned capsule into_installed(body_index), which performs that SAME old Arc::new and only THEN issues existing ParagraphSourceRoot rows for its real current owner. The body index is a route, not authority. The Native installer validates actual final vector membership/Arc association and carries actual source-copy envelopes from the immutable Part, never treats a child-wrapper input offset as a final-part output offset. Keep these domains distinct. Every offset translation comes from the actual copy/splice/installation producer. No GenericMap, equal model, matching attribute, pointer or counter can issue the row.
+
+Use the existing selected Native root-slot/group receiver and retirement-before-COW law, in current DocumentModel9430 terms. Whole fallback into_document moves the parsed document and issues rows against the actual still-contained Arcs. The private installer combines those rows with actual current slot/input envelopes and installs them with DocumentModel::unproved only after all old namespace/debug/semantic facts at19557-19586. Source_blocks/proved_document/read_source_child follow the SAME active receiver. Preserve current typed read/source/model/currentness channels, aliases and frame scope checks.
+
+Publicly mutable extra_attributes never establishes origin/currentness by equality or a stored flag. Keep the enclosing actual model and active installation generation. Mutable Native descent retires the group BEFORE DerefMut/Arc::make_mut9494. Moving out, unsupported mutation or a bare clone/exposure loses authority. A real capsule Clone/immutable share has its actual producer handback. An outer Arc Weak detects later detachment/loss, but is ONLY liveness/current membership after origin issuance, not the origin proof itself. A weak row alone, dead temporary, old completion stamp or a model restored to identical values cannot certify a successor. Raw-model rewrap through untracked stays protected. No public mutable capsule accessor or origin setter is added.
+
+## Preserve source_blocks and reuse before whole fallback
+
+N19501 still tries source_blocks before authoritative whole fallback. Keep block_proofs_enabled, exact current record attempt34589-34596, canonical_source attempt34597-34601, kept producer attempt34602-34609 and whitespace/shell bootstrap order34611-34658. Preserve all current Err-to-None catches, actual reader/writer counts, old frame/value gates and metadata cache decisions. Metadata unavailability/failure NEVER triggers an extra whole parse or suppresses an old one. Native private methods keep their existing data answers and add only a candidate-local typed NamespaceReadInstallation receiver for actual copy/install facts, with explicit None at ordinary callers. It is not a general observer or data-decision control.
+
+source_blocks_in retains proved_document34836, old head/suffix/boundary selection34837-34895, actual changed-range Reader and byte copies, all per-child read/probes, vector splice, resource validation34921 and partition gate34925. Add an optional namespace input/owned result companion field to these private data flows only. Existing legacy callers pass namespace=None and stay protected. they do not acquire namespace eligibility from generic source proofs. Preserve ordinary data and Option/Result answers regardless of metadata recording success.
+
+Reused children carry only provenance born from the genuine earlier capsule read and the actual current clone/copy producer. If an old cache hit has only value/roundtrip proof, that remains an old data reuse proof and grants NO namespace origin. Do not change its old data choice or publish a fake complete-empty namespace group. It stays protected/unavailable for any required new optimization. Genuine metadata associated with actual copied bytes can follow the old cache COPY, but cannot certify an unrelated current model without the authentic installed-row/receiver handback. No completion is inferred from recordSome, nonempty head, Arc equality, an equality guard or Source cache presence. Source reuse can be fast without being namespace-capability complete.
+
+The authoritative whole fallback uses Part.read_document at its old parser position, then into_document. No earlier second parse is selected. Debug whole/fresh comparisons still perform exactly their old actual independent contextual read/write checks with the same Body. they are diagnostic comparisons, not namespace authority or extra credits. Old failure priority, current Root refuse/sticky state and source-model metadata remain. This counterpart does NOT claim every reused/raw/current cfg route has a completed namespace receiver today. Required incomplete branches remain explicit B1/B2 debt until authenticated constructor/caller union and representative proof, never silently deleted output.
+
+## Ordinary grouped final publication, existing types reused
+
+The existing ordinary singular session remains selected with exact public signatures and exact legacy behavior. Its private Singular mode is distinguished from the new Grouped mode as specified below. The scoped nine-method/four-type contract, including actual Arc<ScopedWordSource>, read/frame/item/ancestor validation, legal repeat/finish, grouped rows and its separate Word/Source admission stays exact. This counterpart cannot pass an arbitrary namespace Part as reader_source.
+
+Add begin_body_item_namespace_publication on CT_Document using actual immutable frame,item, installed rows, ancestors and mandatory inherited Body. It emits the ENTIRE actual body item once through the existing WordBodyItemRef/common writer, not a series of paragraph-only/table-cell outputs. It returns the SAME existing ParagraphRootPublication plus actual visited paragraph-row/target/output envelopes and actual WordNamespacePublicationTarget/enclosing-kind/output envelopes. Issuance occurs at actual conservative writes, with complete required-row coverage or explicit pending/unavailable state. No public provenance getter, second walk or guessed index getter. The session borrows current model/rows/work only for this synchronous publication lifetime, never P1976.
+
+Reuse WordNamespacePublicationTarget with a separate PRIVATE ordinary namespace-read origin kind. Its model/read lifetimes now borrow the actual current model and installed ordinary rows, not a fabricated ScopedWordSource. The original scoped ninth constructor still creates only its real scoped kind, and its consumer explicitly rejects ordinary-kind targets before treating any request as Source-backed authority. No Source/Original/budget permission is relaxed. This private kind extension is a MATERIAL prospective contract change to the opaque representation, disclosed for review/SemVer. It is not an origin flag alone: genuine ordinary construction requires the closed parser, actual copy/install group, current borrowed owner and completing conservative writer invocation.
+
+The returned targets hold owned same-attempt identity plus real model/read loans. They do not borrow a movable temporary session or a request Vec. Their ranges route the actual output only after issuance, never create it. Existing NamespaceTarget kinds are exactly p, tbl, tc, sdt, hyperlink and r, with the same four existing direct/table/control target domains. Retained pPr/pBdr closure producers remain required first-generation/copy coverage, but are not additional NamespaceTarget kind tags. Raw/unvisited/unsupported routes do not gain guessed success, no new XPath/path grammar or boundary-control domain is added.
+
+Add finish_with_namespace_declarations to ParagraphRootPublication in its SAME impl lifetime. It consumes this actual session, accepts requests tied to the returned actual rows/targets and performs ONE final whole-item write through the same core. Existing conservative_xml remains a no-work observation in both modes. Legacy finish retains its exact Singular behavior and rejects Grouped sessions as specified below. No extra full replay materialization or final generic XML deletion pass. All existing old model/resource/Word/namespace/Writer errors and actual matching scope/end requirements remain. No borrowed parent is finished. Return an owned publication carrier with actual completing declaration/copy records, not a Vec provenance discard.
+
+At actual typed starts, a requested final mode may omit ONLY an extra-attribute occurrence authenticated as an earlier generated Publication declaration by the closed read/copy/install chain, still current at this actual owner, with the actual final emitted parent satisfying the once-computed name plan. Authored/unknown/Source/required standalone closure records remain. The old extra_attributes loop31441 is where a copied declaration would be filtered BEFORE actual push, not an after-the-fact string edit. Existing Word and relationship plans31413/31421 are not rerun to manufacture eligibility. Actual final own-declaration requests are installed on their real pending starts and old emitted_root_binding_scope errors retain order. Equal URI/key/value or declaration=false alone is insufficient. The public model is not mutated to prepare output.
+
+Native integrates these actual ordinary envelopes with its selected larger current receiver and existing replay checks: N13039 selects retained/read-backed/model/ordinary item production, N36099 materializes the main part and N36108 runs the old logical/shell/marker/ambiguity correspondence. Split the old query/preparation from actual final emission only as already selected by F355, preserving one preparation/one final materialization and old error order. Feed final declaration plans into the actual modeled ordinary writer, splice ONLY actual completed whole-item output through genuine copy producers, and retain all old replay validation before classifying/accepting output36120-36162. An old retained-owner match cannot substitute for generated-origin lineage. A final copied block needs its real current complete producer envelope. incomplete namespace reuse stays unavailable. No final surgical deletion based on the historical two-attribute inverse is selected.
+
+## Error, cost, inventory and acceptance limits
+
+Old callback/registration/reservation order P1956-1976 remains first-copy D3 plus Body-signature successor. Metadata errors are deferred under Q573: stop optional recording, keep old reader/Writer/copy/probe/cleanup and later ordinary causes. Read/install metadata returns the selected inner Result or pending state, not a premature new parse error or optimization fallback. Namespace completion failure is selected only if NEEDED after all reached old success and existing Body/Word gates, before actual live acceptance. Unavailable correspondence is not Allocation, a recovered credit or healthy zero. No file/output rollback beyond existing guarantees.
+
+Charge actual record/scope strings, Vec growth, Arc allocation/reference retention, slot visits, lookup/shortcircuit, real clone/split/copy, cache receipts, input-to-output interval translation and final compare at incurrence, including failed prefixes. This design adds descriptor/reference storage, not XML input credit. Body/Word limits are not renewed and metadata allocation is not hidden behind a fixed invoice. Shared Parts and capsules move old buffers/models at old sites. any actual extra payload clone must be explicitly removed or reviewed, never called free. Existing Q573, B2, one-preparation/final-write limit and old source/copy reservations all remain. No budget/profile/K/baseline retune.
+
+API-RECONCILIATION distinguishes old9/four/62, separately unapproved first13/two and this final16/three, plus Part/Item Clone. Declared combined subtotal is38 methods and9 public types. Known-key arithmetic62+13+16+2=93 is a review inventory hypothesis, NOT shipped/export/cfg/client evidence or replacement for owner/full-signature census. Existing public signatures stay unchanged. new doc-hidden types/methods and ordinary-kind/loan/Clone/Drop/auto-trait/lifetime behavior are material HLD03/04/10/14, installed Rust/native binding and three-host SemVer/F321 items. No new Python/CLI/WASM authoring method, file/module/trait/generic policy or dependency is proposed. The first transform's required work lifetime is separately explicit, not silently considered available.
+
+All actual first-origin event coverage, complete full source/public/cfg/clone/initializer/caller union, valid supported input and representative resource bound remain before-approval obligations. Original Q8656219-byte input b01ea858 and expected archive13b1e535 stay exact, as do all49 immutable baselines. The first reached invocation is UNKNOWN. No current sample, RED/GREEN, namespace deletion, prototype, compiler, runtime, LOCAL, provider completion/ancestry, Word/schema/CI/final sprint acceptance is earned. F355 stays draft, B1/B2/Q865 open. Formal F342 completed integration and unfinished F357 remain distinct from prospective F362/F353 APIs. This proposal closes the chosen representation/callable direction for composed review, not proof of unimplemented or unqualified paths.
+
+### Exact shared Body provenance boundary
+
+Actual P2792 validates/acquires the original Template MODEL owner, moves it into with_template_word_inputs_with_body_work2841 and obtains the same-identity alias2852 before candidate clone2853. D7036 body_capture_work clones the existing WordOperationIdentity Arc, no root, input or renewed capacity. Keep a local alias while formatter callbacks and reserves mutably use operation, with no held state guard. D6659 check_refusal is public state-only. inner tracked companions call it after actual old success, never parent.finish. First-copy closed replacement also needs the existing separate optional Word work and SAME Body through its validation and run-wrapper reads, not just final writer. The peer's explicit Body successor covers those actual lower placeholder/scoped/template editor consumers. No counter or namespace token is an account identity.
+
+Old per-read Word parsing/admission remains at its exact existing position with its actual old source/cursor/Word operands. None stays None. New namespace data is never registered as original_part/current_word_source, converted to ScopedWordSource or used to create WordOperationWork. Namespace-only parse/install rows cannot be used to claim original Word input, and the new methods do not introduce a second Word admission or allowance. Ordinary protected models retain old public facade semantics, which do not prove accounted selected derived use. All selected derived parser/writer/probe sites pass the existing original operation Body explicitly.
+
+The existing BodyBlockScan stored Vec copy11876 needs no new Bytes Clone or synthetic Body. Use the original capacity(len) allocation plus the peer account-free actual full-range append copy at that old field-copy point, with statically valid bounds and pending metadata failure. This is the old storage clone plus coupled namespace copy, not an XML producer or another payload copy. Part Clone shares its actual immutable Arc association and Item Clone copies the actual owned model. All actual bytes/metadata/capacity work still counts under B2. No Clone adds Source/input/account capability.
+
+### Failure storage and scope of the recommendation
+
+Pending metadata cause is owned and safely shareable across actual storage/model clones, for example a private Arc of the exact first finite metadata failure. Cloning it must not require cloning a non-Clone I/O/error value or reclassifying Allocation as unavailable. Its own actual allocation/reference/copy work is counted, and a failed recorder never invents a successful zero record. This private representation supplies no public getter or authority. All partial/unvisited source and metadata branches remain visible before-approval debt.
+
+The chosen new public interfaces are not declared minimal by ignoring private work: complete actual Native constructor/caller changes, actual body/control/table Clone handback, input/read/current/output domain binding, source reuse cases, all generated namespace producers and larger group installation must be independently reviewed and source-proved. If that proof fails or measured actual metadata work does not fit the already admitted operation, keep the failed/unavailable path explicit and revise the material contract. Do not force it with an origin flag, bare equality, generic map, extra parse or allowance. This packet is a concrete smallest closed-phase recommendation under those constraints, not permission to ship a partial six-method cut or claim coverage of an unclosed path.
+
+## Q1850 complete shared-session mode and finish matrix
+
+This section supersedes any unqualified claim above that retaining the legacy finish signature alone closes the shared session. No public method, type, lifetime or error variant is added by this correction. Private ParagraphRootPublication contains one owned conservative Vec plus a private Singular or Grouped mode. Singular contains the existing single target, frame/ancestors and retained actual publication work exactly as selected at sole plan2010-2040. Grouped contains its actual whole item/frame/ancestors, installed row and namespace attempt associations, mandatory borrowed continuing Body and the existing same-emission work needed by its conservative/final writes. Never construct either mode by relabeling the other or by selecting its first target. No self-referential field borrows the stored Vec or mode. Existing public lifetime remains unchanged.
+
+The four combinations are exhaustive, including empty requests. The following policy is selected, rather than left to implementation discovery.
+
+1. Singular begin followed by legacy finish is EXACTLY the governing old singular contract at sole plan2021-2040. Empty own_declarations moves the exact first conservative Vec, preserving pointer, length and capacity, with no allocation, target lookup, parser, writer, namespace check, new Body check or metadata conversion. The existing retained work/references drop normally. Nonempty declarations use the SAME single stored target and cumulative retained work, emit the same whole item once, validate declarations only at its real selected header, complete old writer/extraction/scope cleanup, then delivery validation. It does not renew ingress, acquire another Body, or use grouped namespace targets. All existing positive, missing/wrong-kind/nonunique-target, own-header, old writer and cleanup behavior remains unchanged. Singular construction itself already completed its original writer/delivery errors before a session could escape.
+
+2. Singular begin followed by finish_with_namespace_declarations is unsupported for EVERY pair of request slices, including two empty slices and even a single otherwise matching paragraph request. Consume the session and return existing lower OxmlError::InvalidValue with exact message "grouped namespace finish requires grouped publication session". Test the private mode BEFORE reading/validating either request slice or starting any writer, parser, declaration lookup or namespace recording. No grouped coverage, parent, row or Source is synthesized. Drop the stored conservative buffer and retained singular work/references normally. No custom Drop, live mutation, installation or account finalization occurs. The already completed begin prefix remains paid. This new method's unsupported-mode error is not reclassification of any earlier constructor/writer failure, which would already have prevented this session. It does not replace legacy finish behavior.
+
+3. Grouped begin followed by legacy finish is unsupported for EVERY own_declarations slice, including empty. Consume the session and return existing lower OxmlError::InvalidValue with exact message "legacy paragraph finish requires singular publication session". Test the private mode BEFORE examining declarations or doing work. Never choose the first grouped paragraph, broadcast declarations, return the conservative Vec or call the writer. This rejection is not successful publication and thus does not manufacture a continuing-Body acceptance check. It neither clears nor changes a healthy/refused parent, selects pending namespace debt nor finishes the borrowed owner. The exact same mode error wins for healthy and already-refused parents because this is a new structurally unsupported call, not an accepting operation. Drop the buffer, attempt/row metadata and borrowed references normally. Prior actual conservative work remains paid. There is no old grouped legacy-finish success whose error prefix is being changed.
+
+4. Grouped begin followed by finish_with_namespace_declarations is the selected grouped path. All actual paragraph requests route only their authentic row/target from this completing whole-item attempt, and all namespace requests route only their authentic ordinary-kind same-attempt namespace target. Foreign, duplicate, missing, wrong-kind, out-of-range or incomplete required coverage cannot become a successful empty group. An empty request slice means no requested declarations in that channel, not unavailable target coverage or no work. Two empty slices STILL execute exactly the one already-selected final whole-item writer with the same retained actual work and mandatory borrowed continuing Body. They do NOT use the singular conservative-buffer shortcut. No extra read/write beyond the selected conservative plus one final write is added. Existing actual writer, own-header, descendant, Word/work and scope/extraction/cleanup errors retain their reached priority. Only after that old successful writer/extraction/cleanup run check the continuing Body refusal via existing check_refusal, without acquire/reset/finish. An already-refused or newly-refused parent cannot yield a successful carrier. Needed namespace metadata/delivery failure remains the existing Q573 pending channel in that carrier and is selected only at its existing outer needed acceptance boundary after all reached old success and Body/Word gates. No early metadata failure can suppress an old writer or Body failure. Genuine complete zero-target output may succeed with empty request slices, but only actual completed writer/delivery proves that empty coverage. Unavailable or failed metadata never certifies zero. No conservative-buffer identity promise applies to this mode's final output.
+
+conservative_xml is identical in both modes: a borrow of the exact first conservative Vec with no work, validation, status check, allocation or authority conversion. Abandoning either mode merely drops its actual buffer/state/work references. It creates no final output, successful metadata, install or completion, and never calls finish on an inherited owner. Both wrong-mode errors are explicit new behavior of the newly exposed combinations and use existing InvalidValue, not a new public enum. Their constant-to-String creation has its real ordinary allocation cost and old allocation convention. No fake byte or namespace invoice is introduced.
+
+All actual existing ordinary singular clients retain their original constructor and legacy finish, including old empty Vec move tests. The new Native ordinary whole-item production selected in PROPOSAL's publication section uses only grouped begin plus grouped finish. There is no new cross-mode internal caller. All external Rust callers can represent the two rejected combinations, so the runtime guard and exact errors are part of the material public compatibility disclosure even without changing a signature. Scoped nine-method callers retain their authentic Source roles and do not get a new route through either private mode. Two Clone entries, sixteen final methods, three final types and the combined 93-known-key review hypothesis remain unchanged.
+
+
+### Exact retained nine/four recipes and six-kind issuer boundary
+
+These retained recipes preserve their original authoring/source epoch and unrun availability qualifiers. They are selected callable/borrow/ownership recipes, not evidence that their positive paths survive the still-unqualified F405 provider composition. Active mandatory Body duties above govern actual derived new uses, without changing old selected public signatures or manufacturing a new original input. Their actual final source/API/cfg/client qualification remains open.
+
+
+#### Retained public type spelling and imports
+
+# Public names and parameter construction boundary
+
+Use `rdocx_oxml::Result` and the existing public module paths below in the eventual external client. These are compile-only recipes. A witness receives actual typed values as parameters. It does not manufacture private fields, require Default/Clone, forge a ScopedWordSource, execute a factory or claim that arbitrary supplied arguments succeed semantically.
+
+| Short recipe name | Concrete external path | Current retained authority |
+|---|---|---|
+| ScopedWordOperation, ScopedWordSource | rdocx_oxml::document::{ScopedWordOperation, ScopedWordSource} | Canonical and prototype public declarations and unchanged public document module |
+| CT_Document, CT_Body, BodyContent | rdocx_oxml::document::{CT_Document, CT_Body, BodyContent} | Existing public lib document reexports and signature declarations |
+| CT_P, CT_R, CT_Text | rdocx_oxml::text::{CT_P, CT_R, CT_Text} | Existing public lib reexports, canonical public declaration heads and signatures |
+| Field, AcceptedRunPath | rdocx_oxml::text::{Field, AcceptedRunPath} | Canonical public heads at1713 and17369 respectively, public text module |
+| CT_RPr | rdocx_oxml::properties::CT_RPr | Existing public lib reexport and signatures |
+| CT_Comments | rdocx_oxml::comments::CT_Comments | Supplied canonical and prototype214 comments33-35 heads, identical public declaration excerpts |
+| CT_Footnote, CT_Footnotes | rdocx_oxml::footnotes::{CT_Footnote, CT_Footnotes} | Supplied canonical and prototype214 footnotes52-54 and65-67 public heads, identical excerpts |
+| CT_DocPart, CT_GlossaryDocument | rdocx_oxml::glossary::{CT_DocPart, CT_GlossaryDocument} | Canonical public heads126 and118, actual retained_xml owner signatures |
+| CT_Sdt | rdocx_oxml::content_control::CT_Sdt | Canonical public head1305 and actual accessor owners |
+| CT_Revision | rdocx_oxml::revision::CT_Revision | Canonical public head341 and actual retained_xml owner signature |
+| ParagraphSourceRoot, ParagraphRootPublication, ParagraphPublicationTarget | rdocx_oxml::document::{ParagraphSourceRoot, ParagraphRootPublication, ParagraphPublicationTarget} | Prototype214 only, exact selected declarations and actual external positive metadata client |
+| serde_json::Value | serde_json::Value | Existing operation signatures explicitly use this external crate type |
+| Range | std::ops::Range | Standard type in actual signatures |
+| Cell | std::cell::Cell | Standard type in actual signatures |
+
+The future compiler invocation needs the real matching serde_json dependency as an explicit extern because the complete public signatures name Value. Select it from the actual final-source compiler metadata under Root authority. No dependency artifact is selected or queried here. Standard Vec, Option, String, Weak, Iterator and BTreeMap use their standard paths. The eventual client may use imports for these exact names, without introducing a product alias or public API.
+
+The three private paragraph aliases are always expanded in ADDITIONS8-RECIPES.json. ParagraphSourceRoots is the owned row and marker-vector pair. ParagraphRootTargets is the borrowed slice of target/declaration pairs. ParagraphRootEnvelopes is the vector of borrowed request-target/range pairs. No external code names a private alias or invents a new public carrier.
+
+This closes names for current design inputs only. The supplied accessor images are canonical, and the three comment/note heads are only small equal declaration excerpts. They do not establish whole-file prototype identity or final-source availability. A final public-signature census must revalidate every path and return type before the eventual client is selected.
+
+
+#### Retained governing53 complete typed recipes
+
+```json
+{
+  "scope": "Nonexecuted typed-call design, not Rust source or compiled client. All alias names in operation recipes resolved in TYPE-NAMES.md.",
+  "recipes": [
+    {
+      "id": "bridge.operation.new",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "new",
+      "canonical_line": 6081,
+      "parameter_contract": "    pub fn new(original: &'input [u8]) -> Self",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "ScopedWordOperation::new(original)",
+      "result_type": "ScopedWordOperation<'input>",
+      "binding": "let result: ScopedWordOperation<'input> = ScopedWordOperation::new(original); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.with_inputs",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "with_inputs",
+      "canonical_line": 6114,
+      "parameter_contract": "    pub fn with_inputs(\n        originals: Vec<(&'input str, &'input [u8])>,\n        current_paragraphs: Vec<&'input CT_P>,\n    ) -> Result<Self>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "ScopedWordOperation::with_inputs(originals, current_paragraphs)",
+      "result_type": "Result<ScopedWordOperation<'input>>",
+      "binding": "let result: Result<ScopedWordOperation<'input>> = ScopedWordOperation::with_inputs(originals, current_paragraphs); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.with_template_inputs",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "with_template_inputs",
+      "canonical_line": 6139,
+      "parameter_contract": "    pub fn with_template_inputs(\n        original_parts: Vec<(&'input str, &'input [u8])>,\n        current_paragraphs: Vec<&'input CT_P>,\n        data: &'input serde_json::Value,\n    ) -> Result<Self>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "ScopedWordOperation::with_template_inputs(original_parts, current_paragraphs, data)",
+      "result_type": "Result<ScopedWordOperation<'input>>",
+      "binding": "let result: Result<ScopedWordOperation<'input>> = ScopedWordOperation::with_template_inputs(original_parts, current_paragraphs, data); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.with_template_word_inputs",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "with_template_word_inputs",
+      "canonical_line": 6152,
+      "parameter_contract": "    pub fn with_template_word_inputs(\n        original_parts: Vec<(&'input str, &'input [u8])>,\n        current_paragraphs: Vec<&'input CT_P>,\n        current_bodies: Vec<&'input CT_Body>,\n        current_texts: Vec<&'input rdocx_oxml::text::CT_Text>,\n        current_fields: Vec<&'input rdocx_oxml::text::Field>,\n        mut current_word_sources: Vec<&'input [u8]>,\n        data: &'input serde_json::Value,\n    ) -> Result<Self>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "ScopedWordOperation::with_template_word_inputs(original_parts, current_paragraphs, current_bodies, current_texts, current_fields, current_word_sources, data)",
+      "result_type": "Result<ScopedWordOperation<'input>>",
+      "binding": "let result: Result<ScopedWordOperation<'input>> = ScopedWordOperation::with_template_word_inputs(original_parts, current_paragraphs, current_bodies, current_texts, current_fields, current_word_sources, data); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.template_datum_key",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "template_datum_key",
+      "canonical_line": 6301,
+      "parameter_contract": "    pub fn template_datum_key(\n        &mut self,\n        parent: &'input serde_json::Value,\n        key: &str,\n    ) -> Result<Option<&'input serde_json::Value>>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.template_datum_key(parent, key)",
+      "result_type": "Result<Option<&'input serde_json::Value>>",
+      "binding": "let result: Result<Option<&'input serde_json::Value>> = operation.template_datum_key(parent, key); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.template_datum_index",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "template_datum_index",
+      "canonical_line": 6316,
+      "parameter_contract": "    pub fn template_datum_index(\n        &mut self,\n        parent: &'input serde_json::Value,\n        index: usize,\n    ) -> Result<Option<&'input serde_json::Value>>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.template_datum_index(parent, index)",
+      "result_type": "Result<Option<&'input serde_json::Value>>",
+      "binding": "let result: Result<Option<&'input serde_json::Value>> = operation.template_datum_index(parent, index); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.template_scalar_input_bytes",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "template_scalar_input_bytes",
+      "canonical_line": 6345,
+      "parameter_contract": "    pub fn template_scalar_input_bytes(&mut self, value: &'input serde_json::Value) -> Result<usize>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.template_scalar_input_bytes(value)",
+      "result_type": "Result<usize>",
+      "binding": "let result: Result<usize> = operation.template_scalar_input_bytes(value); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.register_template_callback_input",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "register_template_callback_input",
+      "canonical_line": 6366,
+      "parameter_contract": "    pub fn register_template_callback_input(\n        &mut self,\n        value: &str,\n        delivered: &std::cell::Cell<bool>,\n    ) -> Result<()>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.register_template_callback_input(value, delivered)",
+      "result_type": "Result<()>",
+      "binding": "let result: Result<()> = operation.register_template_callback_input(value, delivered); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.reserve_template_text_copy",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "reserve_template_text_copy",
+      "canonical_line": 6392,
+      "parameter_contract": "    pub fn reserve_template_text_copy(&mut self, bytes: usize) -> Result<()>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.reserve_template_text_copy(bytes)",
+      "result_type": "Result<()>",
+      "binding": "let result: Result<()> = operation.reserve_template_text_copy(bytes); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_paragraph",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_paragraph",
+      "canonical_line": 6403,
+      "parameter_contract": "    pub fn source_model_paragraph(\n        &mut self,\n        paragraph: &'input CT_P,\n    ) -> Result<(CT_P, ScopedWordSource)>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_paragraph(paragraph)",
+      "result_type": "Result<(CT_P, ScopedWordSource)>",
+      "binding": "let result: Result<(CT_P, ScopedWordSource)> = operation.source_model_paragraph(paragraph); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_part",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_part",
+      "canonical_line": 6460,
+      "parameter_contract": "    pub fn source_part(\n        &mut self,\n        part: &str,\n        range: std::ops::Range<usize>,\n        scope: &std::collections::BTreeMap<String, String>,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_part(part, range, scope)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_part(part, range, scope); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source",
+      "canonical_line": 6485,
+      "parameter_contract": "    pub fn source(\n        &mut self,\n        range: std::ops::Range<usize>,\n        scope: &std::collections::BTreeMap<String, String>,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source(range, scope)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source(range, scope); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.prepare_template_field",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "prepare_template_field",
+      "canonical_line": 6612,
+      "parameter_contract": "    pub fn prepare_template_field(\n        &mut self,\n        current: &rdocx_oxml::text::Field,\n        frozen: &'input rdocx_oxml::text::Field,\n        normalize: bool,\n    ) -> Result<rdocx_oxml::text::Field>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.prepare_template_field(current, frozen, normalize)",
+      "result_type": "Result<rdocx_oxml::text::Field>",
+      "binding": "let result: Result<rdocx_oxml::text::Field> = operation.prepare_template_field(current, frozen, normalize); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.install_template_prepared_fields",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "install_template_prepared_fields",
+      "canonical_line": 6644,
+      "parameter_contract": "    pub fn install_template_prepared_fields(\n        &mut self,\n        paragraph: &mut CT_P,\n        path: &rdocx_oxml::text::AcceptedRunPath,\n        fields: Vec<(usize, rdocx_oxml::text::Field)>,\n        frozen: Option<&'input CT_P>,\n    ) -> Result<bool>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.install_template_prepared_fields(paragraph, path, fields, frozen)",
+      "result_type": "Result<bool>",
+      "binding": "let result: Result<bool> = operation.install_template_prepared_fields(paragraph, path, fields, frozen); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.prepare_template_field_from_read",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "prepare_template_field_from_read",
+      "canonical_line": 6763,
+      "parameter_contract": "    pub fn prepare_template_field_from_read(\n        &mut self,\n        current: &rdocx_oxml::text::Field,\n        source: &ScopedWordSource,\n        normalize: bool,\n    ) -> Result<rdocx_oxml::text::Field>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.prepare_template_field_from_read(current, source, normalize)",
+      "result_type": "Result<rdocx_oxml::text::Field>",
+      "binding": "let result: Result<rdocx_oxml::text::Field> = operation.prepare_template_field_from_read(current, source, normalize); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_body_item",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_body_item",
+      "canonical_line": 6806,
+      "parameter_contract": "    pub fn source_model_body_item(\n        &mut self,\n        frame: &CT_Document,\n        item: &BodyContent,\n        ancestors: &[&[(String, String)]],\n        text_origins: &[(&rdocx_oxml::text::CT_Text, &'input rdocx_oxml::text::CT_Text)],\n        field_origins: &[(&rdocx_oxml::text::Field, &'input rdocx_oxml::text::Field)],\n        raw_origins: &[(&[u8], &'input [u8])],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_body_item(frame, item, ancestors, text_origins, field_origins, raw_origins)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_body_item(frame, item, ancestors, text_origins, field_origins, raw_origins); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_document",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_document",
+      "canonical_line": 6853,
+      "parameter_contract": "    pub fn source_model_document(\n        &mut self,\n        document: &CT_Document,\n        text_origins: &[(&rdocx_oxml::text::CT_Text, &'input rdocx_oxml::text::CT_Text)],\n        field_origins: &[(&rdocx_oxml::text::Field, &'input rdocx_oxml::text::Field)],\n        raw_origins: &[(&[u8], &'input [u8])],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_document(document, text_origins, field_origins, raw_origins)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_document(document, text_origins, field_origins, raw_origins); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_document_from_read",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_document_from_read",
+      "canonical_line": 6901,
+      "parameter_contract": "    pub fn source_model_document_from_read(\n        &mut self,\n        document: &CT_Document,\n        source: &ScopedWordSource,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_document_from_read(document, source)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_document_from_read(document, source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_body_item_from_read",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_body_item_from_read",
+      "canonical_line": 6965,
+      "parameter_contract": "    pub fn source_model_body_item_from_read(\n        &mut self,\n        frame: &CT_Document,\n        item: &BodyContent,\n        source: &ScopedWordSource,\n        body_index: usize,\n        ancestors: &[&[(String, String)]],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_body_item_from_read(frame, item, source, body_index, ancestors)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_body_item_from_read(frame, item, source, body_index, ancestors); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_notes",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_notes",
+      "canonical_line": 7018,
+      "parameter_contract": "    pub fn source_model_notes(\n        &mut self,\n        notes: &rdocx_oxml::footnotes::CT_Footnotes,\n        endnotes: bool,\n        text_origins: &[(&rdocx_oxml::text::CT_Text, &'input rdocx_oxml::text::CT_Text)],\n        field_origins: &[(&rdocx_oxml::text::Field, &'input rdocx_oxml::text::Field)],\n        raw_origins: &[(&[u8], &'input [u8])],\n        prepare_drawing_namespaces: bool,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_notes(notes, endnotes, text_origins, field_origins, raw_origins, prepare_drawing_namespaces)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_notes(notes, endnotes, text_origins, field_origins, raw_origins, prepare_drawing_namespaces); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_comments",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_comments",
+      "canonical_line": 7078,
+      "parameter_contract": "    pub fn source_model_comments(\n        &mut self,\n        comments: &rdocx_oxml::comments::CT_Comments,\n        text_origins: &[(&rdocx_oxml::text::CT_Text, &'input rdocx_oxml::text::CT_Text)],\n        field_origins: &[(&rdocx_oxml::text::Field, &'input rdocx_oxml::text::Field)],\n        raw_origins: &[(&[u8], &'input [u8])],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_comments(comments, text_origins, field_origins, raw_origins)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_comments(comments, text_origins, field_origins, raw_origins); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_comments",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_comments",
+      "canonical_line": 7120,
+      "parameter_contract": "    pub fn source_comments(\n        &mut self,\n        source: &ScopedWordSource,\n    ) -> Result<rdocx_oxml::comments::CT_Comments>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_comments(source)",
+      "result_type": "Result<rdocx_oxml::comments::CT_Comments>",
+      "binding": "let result: Result<rdocx_oxml::comments::CT_Comments> = operation.source_comments(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_comments_from_read",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_comments_from_read",
+      "canonical_line": 7172,
+      "parameter_contract": "    pub fn source_model_comments_from_read(\n        &mut self,\n        comments: &rdocx_oxml::comments::CT_Comments,\n        source: &ScopedWordSource,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_comments_from_read(comments, source)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_comments_from_read(comments, source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_glossary",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_glossary",
+      "canonical_line": 7246,
+      "parameter_contract": "    pub fn source_model_glossary(\n        &mut self,\n        glossary: &rdocx_oxml::glossary::CT_GlossaryDocument,\n        text_origins: &[(&rdocx_oxml::text::CT_Text, &'input rdocx_oxml::text::CT_Text)],\n        field_origins: &[(&rdocx_oxml::text::Field, &'input rdocx_oxml::text::Field)],\n        raw_origins: &[(&[u8], &'input [u8])],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_glossary(glossary, text_origins, field_origins, raw_origins)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_glossary(glossary, text_origins, field_origins, raw_origins); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_current_word_record",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_current_word_record",
+      "canonical_line": 7309,
+      "parameter_contract": "    pub fn source_current_word_record(\n        &mut self,\n        record: &'input [u8],\n        range: std::ops::Range<usize>,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_current_word_record(record, range)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_current_word_record(record, range); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.compose_sources",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "compose_sources",
+      "canonical_line": 7348,
+      "parameter_contract": "    pub fn compose_sources(\n        &mut self,\n        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.compose_sources(pieces)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.compose_sources(pieces); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.declare_source_w14_on_root",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "declare_source_w14_on_root",
+      "canonical_line": 7374,
+      "parameter_contract": "    pub fn declare_source_w14_on_root(\n        &mut self,\n        source: ScopedWordSource,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.declare_source_w14_on_root(source)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.declare_source_w14_on_root(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.close_source_namespaces",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "close_source_namespaces",
+      "canonical_line": 7524,
+      "parameter_contract": "    pub fn close_source_namespaces(\n        &mut self,\n        source: ScopedWordSource,\n        scope: &std::collections::BTreeMap<String, String>,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.close_source_namespaces(source, scope)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.close_source_namespaces(source, scope); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_document",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_document",
+      "canonical_line": 7641,
+      "parameter_contract": "    pub fn source_document(&mut self, source: &ScopedWordSource) -> Result<CT_Document>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_document(source)",
+      "result_type": "Result<CT_Document>",
+      "binding": "let result: Result<CT_Document> = operation.source_document(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_paragraph",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_paragraph",
+      "canonical_line": 7682,
+      "parameter_contract": "    pub fn source_paragraph(&mut self, source: &ScopedWordSource) -> Result<CT_P>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_paragraph(source)",
+      "result_type": "Result<CT_P>",
+      "binding": "let result: Result<CT_P> = operation.source_paragraph(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_notes",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_notes",
+      "canonical_line": 7728,
+      "parameter_contract": "    pub fn source_notes(\n        &mut self,\n        source: &ScopedWordSource,\n    ) -> Result<rdocx_oxml::footnotes::CT_Footnotes>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_notes(source)",
+      "result_type": "Result<rdocx_oxml::footnotes::CT_Footnotes>",
+      "binding": "let result: Result<rdocx_oxml::footnotes::CT_Footnotes> = operation.source_notes(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_notes_from_read",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_notes_from_read",
+      "canonical_line": 7777,
+      "parameter_contract": "    pub fn source_model_notes_from_read(\n        &mut self,\n        notes: &rdocx_oxml::footnotes::CT_Footnotes,\n        endnotes: bool,\n        source: &ScopedWordSource,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_notes_from_read(notes, endnotes, source)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_notes_from_read(notes, endnotes, source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_model_note_from_read",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_model_note_from_read",
+      "canonical_line": 7847,
+      "parameter_contract": "    pub fn source_model_note_from_read(\n        &mut self,\n        note: &rdocx_oxml::footnotes::CT_Footnote,\n        endnotes: bool,\n        source: &ScopedWordSource,\n        note_index: usize,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_model_note_from_read(note, endnotes, source, note_index)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_model_note_from_read(note, endnotes, source, note_index); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.template_replaceable_texts",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "template_replaceable_texts",
+      "canonical_line": 7923,
+      "parameter_contract": "    pub fn template_replaceable_texts(&mut self, source: &ScopedWordSource) -> Result<Vec<String>>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.template_replaceable_texts(source)",
+      "result_type": "Result<Vec<String>>",
+      "binding": "let result: Result<Vec<String>> = operation.template_replaceable_texts(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.replace_original_template_literals",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "replace_original_template_literals",
+      "canonical_line": 7968,
+      "parameter_contract": "    pub fn replace_original_template_literals(\n        &mut self,\n        source: &ScopedWordSource,\n        excluded: &[std::ops::Range<usize>],\n        replacements: &[(&str, &str, &[&'input serde_json::Value])],\n    ) -> Result<(ScopedWordSource, usize, Vec<String>)>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.replace_original_template_literals(source, excluded, replacements)",
+      "result_type": "Result<(ScopedWordSource, usize, Vec<String>)>",
+      "binding": "let result: Result<(ScopedWordSource, usize, Vec<String>)> = operation.replace_original_template_literals(source, excluded, replacements); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.template_row_replaceable_texts",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "template_row_replaceable_texts",
+      "canonical_line": 8020,
+      "parameter_contract": "    pub fn template_row_replaceable_texts(\n        &mut self,\n        source: &ScopedWordSource,\n    ) -> Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.template_row_replaceable_texts(source)",
+      "result_type": "Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)>",
+      "binding": "let result: Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)> = operation.template_row_replaceable_texts(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.format_paragraph",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "format_paragraph",
+      "canonical_line": 8087,
+      "parameter_contract": "    pub fn format_paragraph(\n        &mut self,\n        source: ScopedWordSource,\n        mut children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,\n        occurrences: &[(\n            usize,\n            std::ops::Range<usize>,\n            &str,\n            Option<&rdocx_oxml::properties::CT_RPr>,\n            Option<&std::cell::Cell<bool>>,\n            &[&'input serde_json::Value],\n        )],\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.format_paragraph(source, children, occurrences)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.format_paragraph(source, children, occurrences); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.source_imported_field_xml",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "source_imported_field_xml",
+      "canonical_line": 8248,
+      "parameter_contract": "    pub fn source_imported_field_xml(\n        &mut self,\n        source: &ScopedWordSource,\n        owner: std::ops::Range<usize>,\n        value: &str,\n        escape: bool,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.source_imported_field_xml(source, owner, value, escape)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.source_imported_field_xml(source, owner, value, escape); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.rewrite_imported_source",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "rewrite_imported_source",
+      "canonical_line": 8296,
+      "parameter_contract": "    pub fn rewrite_imported_source(\n        &mut self,\n        source: ScopedWordSource,\n        mut edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,\n    ) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.rewrite_imported_source(source, edits)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.rewrite_imported_source(source, edits); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.repeat_source",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "repeat_source",
+      "canonical_line": 8410,
+      "parameter_contract": "    pub fn repeat_source(&mut self, source: &ScopedWordSource) -> Result<ScopedWordSource>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.repeat_source(source)",
+      "result_type": "Result<ScopedWordSource>",
+      "binding": "let result: Result<ScopedWordSource> = operation.repeat_source(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.finish_source",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "finish_source",
+      "canonical_line": 8476,
+      "parameter_contract": "    pub fn finish_source(&mut self, source: ScopedWordSource) -> Result<Vec<u8>>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.finish_source(source)",
+      "result_type": "Result<Vec<u8>>",
+      "binding": "let result: Result<Vec<u8>> = operation.finish_source(source); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.paragraph",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "paragraph",
+      "canonical_line": 8646,
+      "parameter_contract": "    pub fn paragraph(\n        &mut self,\n        range: std::ops::Range<usize>,\n        scope: &std::collections::BTreeMap<String, String>,\n    ) -> Result<CT_P>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.paragraph(range, scope)",
+      "result_type": "Result<CT_P>",
+      "binding": "let result: Result<CT_P> = operation.paragraph(range, scope); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.document_block",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "document_block",
+      "canonical_line": 8655,
+      "parameter_contract": "    pub fn document_block(\n        &mut self,\n        range: std::ops::Range<usize>,\n        scope: &std::collections::BTreeMap<String, String>,\n    ) -> Result<CT_Document>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.document_block(range, scope)",
+      "result_type": "Result<CT_Document>",
+      "binding": "let result: Result<CT_Document> = operation.document_block(range, scope); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.replace_block",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "replace_block",
+      "canonical_line": 8688,
+      "parameter_contract": "    pub fn replace_block(\n        &mut self,\n        range: std::ops::Range<usize>,\n        scope: &std::collections::BTreeMap<String, String>,\n        paragraph: Option<usize>,\n        placeholder: &str,\n        replacement: &str,\n    ) -> Result<(Vec<u8>, usize)>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.replace_block(range, scope, paragraph, placeholder, replacement)",
+      "result_type": "Result<(Vec<u8>, usize)>",
+      "binding": "let result: Result<(Vec<u8>, usize)> = operation.replace_block(range, scope, paragraph, placeholder, replacement); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.operation.replace_block_with_literal_input",
+      "owner": "rdocx_oxml::document::ScopedWordOperation",
+      "name": "replace_block_with_literal_input",
+      "canonical_line": 8710,
+      "parameter_contract": "    pub fn replace_block_with_literal_input(\n        &mut self,\n        range: std::ops::Range<usize>,\n        scope: &std::collections::BTreeMap<String, String>,\n        paragraph: Option<usize>,\n        placeholder: &str,\n        replacement: &str,\n        delivered: &std::cell::Cell<bool>,\n    ) -> Result<(Vec<u8>, usize)>",
+      "receiver_rule": "Independent pub witness function with operation: &mut ScopedWordOperation<'input> unless associated constructor. Other operands are exact typed function parameters from parameter_contract, with no private construction.",
+      "call": "operation.replace_block_with_literal_input(range, scope, paragraph, placeholder, replacement, delivered)",
+      "result_type": "Result<(Vec<u8>, usize)>",
+      "binding": "let result: Result<(Vec<u8>, usize)> = operation.replace_block_with_literal_input(range, scope, paragraph, placeholder, replacement, delivered); result",
+      "witness_output_rule": "Return this exact Result/value from the witness, no assertion or runtime execution required.",
+      "owned_argument_rule": "Each by-value parameter is provided independently to this witness and consumed once. No reuse, clone, dummy Source or inferred successful provenance.",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "bridge.source.as_bytes",
+      "owner": "rdocx_oxml::document::ScopedWordSource",
+      "name": "as_bytes",
+      "canonical_line": 5764,
+      "recipe": "pub fn bridge_source_as_bytes<'owner>(source: &'owner ScopedWordSource) -> &'owner [u8] { source.as_bytes() }",
+      "qualification": "DESIGN ONLY, final exact-source metadata compilation pending"
+    },
+    {
+      "id": "accessor.CT_DocPart.retained_xml",
+      "owner": "rdocx_oxml::glossary::CT_DocPart",
+      "name": "retained_xml",
+      "canonical_line": 363,
+      "recipe": "pub fn accessor_ct_doc_part_retained_xml<'owner>(owner: &'owner rdocx_oxml::glossary::CT_DocPart) -> &'owner [u8] { owner.retained_xml() }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    },
+    {
+      "id": "accessor.CT_GlossaryDocument.retained_xml",
+      "owner": "rdocx_oxml::glossary::CT_GlossaryDocument",
+      "name": "retained_xml",
+      "canonical_line": 464,
+      "recipe": "pub fn accessor_ct_glossary_document_retained_xml<'owner>(owner: &'owner rdocx_oxml::glossary::CT_GlossaryDocument) -> &'owner [u8] { owner.retained_xml() }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    },
+    {
+      "id": "accessor.CT_Revision.retained_xml",
+      "owner": "rdocx_oxml::revision::CT_Revision",
+      "name": "retained_xml",
+      "canonical_line": 608,
+      "recipe": "pub fn accessor_ct_revision_retained_xml<'owner>(owner: &'owner rdocx_oxml::revision::CT_Revision) -> &'owner [u8] { owner.retained_xml() }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    },
+    {
+      "id": "accessor.CT_Sdt.retained_run_xml",
+      "owner": "rdocx_oxml::content_control::CT_Sdt",
+      "name": "retained_run_xml",
+      "canonical_line": 1336,
+      "recipe": "pub fn accessor_ct_sdt_retained_run_xml<'owner>(owner: &'owner rdocx_oxml::content_control::CT_Sdt, content_index: usize) -> Option<&'owner [u8]> { owner.retained_run_xml(content_index) }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    },
+    {
+      "id": "accessor.CT_Sdt.retained_resource_run_xml",
+      "owner": "rdocx_oxml::content_control::CT_Sdt",
+      "name": "retained_resource_run_xml",
+      "canonical_line": 1349,
+      "recipe": "pub fn accessor_ct_sdt_retained_resource_run_xml<'owner>(owner: &'owner rdocx_oxml::content_control::CT_Sdt) -> impl Iterator<Item = (usize, &'owner [u8])> + 'owner { owner.retained_resource_run_xml() }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    },
+    {
+      "id": "accessor.CT_Sdt.original_resource_runs",
+      "owner": "rdocx_oxml::content_control::CT_Sdt",
+      "name": "original_resource_runs",
+      "canonical_line": 2698,
+      "recipe": "pub fn accessor_ct_sdt_original_resource_runs<'owner>(owner: &'owner rdocx_oxml::content_control::CT_Sdt) -> impl Iterator<Item = &'owner rdocx_oxml::text::CT_R> + 'owner { owner.original_resource_runs() }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    },
+    {
+      "id": "accessor.Field.stored_ordered_result",
+      "owner": "rdocx_oxml::text::Field",
+      "name": "stored_ordered_result",
+      "canonical_line": 7323,
+      "recipe": "pub fn accessor_field_stored_ordered_result<'owner>(owner: &'owner rdocx_oxml::text::Field) -> Option<&'owner rdocx_oxml::text::CT_P> { owner.stored_ordered_result() }",
+      "qualification": "Canonical signature only. Prototype equality/final metadata compilation pending.",
+      "borrow_check": "Return actual borrowed payload or borrowing iterator with explicit owner lifetime. No owned replacement, collector, allocation, object clone or private constructor."
+    }
+  ]
+}
+
+```
+
+#### Retained selected8 complete typed recipes
+
+```json
+{
+  "scope": "Nonexecuted design only. Three entries add to bridge and five belong to other owners.",
+  "recipes": [
+    {
+      "id": "addition.CT_Document.from_xml_with_paragraph_source_roots",
+      "recipe": "Input xml: &[u8]. Bind let result: Result<(CT_Document, Result<(Vec<ParagraphSourceRoot>, Vec<(usize, Range<usize>)>)>)> = CT_Document::from_xml_with_paragraph_source_roots(xml); return result.",
+      "payload": "Both Result layers explicitly named, no private ParagraphSourceRoots alias.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.ScopedWordOperation.source_document_with_paragraph_source_roots",
+      "recipe": "Input operation: &mut ScopedWordOperation<'input>, source: &ScopedWordSource. Bind let result: Result<(CT_Document, Result<(Vec<ParagraphSourceRoot>, Vec<(usize, Range<usize>)>)>)> = operation.source_document_with_paragraph_source_roots(source); return result.",
+      "payload": "Both Result layers explicitly named.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.ParagraphSourceRoot.locate",
+      "recipe": "pub fn addition_locate<'row, 'model>(row: &'row ParagraphSourceRoot, current: &'model BodyContent) -> Option<(&'row std::sync::Weak<BodyContent>, &'row Range<usize>, ParagraphPublicationTarget<'model>)> { row.locate(current) }",
+      "payload": "Actual row and model borrows have distinct lifetimes, no Weak or target clone.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.CT_Document.begin_paragraph_root_publication",
+      "recipe": "pub fn addition_begin<'model>(frame: &'model CT_Document, target: ParagraphPublicationTarget<'model>, ancestors: &'model [&'model [(String, String)]]) -> Result<ParagraphRootPublication<'model>> { frame.begin_paragraph_root_publication(target, ancestors) }",
+      "payload": "Actual session retains frame, target and ancestor lifetimes.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.ParagraphRootPublication.conservative_xml",
+      "recipe": "pub fn addition_conservative<'call, 'model>(session: &'call ParagraphRootPublication<'model>) -> &'call [u8] { session.conservative_xml() }",
+      "payload": "Actual borrowed bytes remain tied to the session borrow.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.ParagraphRootPublication.finish",
+      "recipe": "pub fn addition_finish<'model>(session: ParagraphRootPublication<'model>, own: &[(String, String)]) -> Result<Vec<u8>> { session.finish(own) }",
+      "payload": "Actual session consumed once, owned bytes returned.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.ScopedWordOperation.source_model_paragraph_from_read_with_root_declarations",
+      "recipe": "Input operation: &mut ScopedWordOperation<'input>, frame: &CT_Document, item: &BodyContent, source: &ScopedWordSource, body_index: usize, ancestors: &[&[(String, String)]], targets: &'request [(ParagraphPublicationTarget<'model>, &'declarations [(String, String)])]. Bind let result: Result<(ScopedWordSource, Vec<(&'request ParagraphPublicationTarget<'model>, Range<usize>)>)> = operation.source_model_paragraph_from_read_with_root_declarations(frame, item, source, body_index, ancestors, targets); return result.",
+      "payload": "Expand both private aliases and preserve borrowed request-target result.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    },
+    {
+      "id": "addition.ScopedWordOperation.source_model_paragraph_with_root_declarations",
+      "recipe": "Input operation: &mut ScopedWordOperation<'input>, frame: &CT_Document, target: ParagraphPublicationTarget<'model>, ancestors: &[&[(String, String)]], own_declarations: &[(String, String)], text_origins: &[(&CT_Text, &'input CT_Text)], field_origins: &[(&Field, &'input Field)], raw_origins: &[(&[u8], &'input [u8])]. Bind let result: Result<ScopedWordSource> = operation.source_model_paragraph_with_root_declarations(frame, target, ancestors, own_declarations, text_origins, field_origins, raw_origins); return result.",
+      "payload": "Target moved once, genuine supplied origin references, no Source construction.",
+      "availability": "Absent canonical HEAD2e9 document. Present prototype214, selected-eight metadata already qualified separately. Final reviewed source comparison+metadata still required."
+    }
+  ]
+}
+
+```
+
+#### Selected ninth full borrowed request/result recipe
+
+```json
+{
+  "key": "rdocx_oxml::document::ScopedWordOperation::source_model_body_item_from_read_with_namespace_declarations",
+  "availability": "UNADOPTED proposed API35, no actual source availability or metadata result",
+  "public_imports": [
+    "rdocx_oxml::document::{BodyContent,CT_Document,ParagraphPublicationTarget,ParagraphSourceRoot,ScopedWordOperation,ScopedWordSource,WordNamespacePublicationTarget}",
+    "rdocx_oxml::Result",
+    "std::sync::Arc",
+    "std::ops::Range"
+  ],
+  "parameters": {
+    "operation": "&mut rdocx_oxml::document::ScopedWordOperation<'input>",
+    "frame": "&'model rdocx_oxml::document::CT_Document",
+    "item": "&'model rdocx_oxml::document::BodyContent",
+    "reader_source": "&'read rdocx_oxml::document::ScopedWordSource",
+    "body_index": "usize",
+    "ancestors": "&'model [&'model [(String,String)]]",
+    "paragraph_requests": "&'paragraph_requests [(rdocx_oxml::document::ParagraphPublicationTarget<'model>, &'declarations [(String,String)])]",
+    "namespace_input": "Option<(&'target std::sync::Arc<rdocx_oxml::document::ScopedWordSource>, &'namespace_requests [(&'target rdocx_oxml::document::WordNamespacePublicationTarget<'model,'read>, &'declarations [(String,String)])])>"
+  },
+  "exact_call": "operation.source_model_body_item_from_read_with_namespace_declarations(frame,item,reader_source,body_index,ancestors,(paragraph_requests,namespace_input))",
+  "full_return_type": "rdocx_oxml::Result<(std::sync::Arc<rdocx_oxml::document::ScopedWordSource>, Vec<(&'paragraph_requests rdocx_oxml::document::ParagraphPublicationTarget<'model>, std::ops::Range<usize>)>, Vec<(rdocx_oxml::document::WordNamespacePublicationTarget<'model,'read>, &'static str, std::ops::Range<usize>)>)>",
+  "result_rule": "External witness returns exactly the annotated Result. No private alias, opaque constructor, Default/Clone, getter or inferred result type. Positive end-to-end use is a separate documented sequence, not a new runtime claim.",
+  "lifetimes": "input belongs to operation. model/frame/item/ancestor loan, read Source loan, paragraph slice loan, namespace slice loan, target borrow and declaration borrow remain independent as in API35. Receiver mutable call borrow is not stored in return."
+}
+
+```
+
+#### Retained full public positive-use sequence
+
+# Public-only positive use sequence
+
+This is a prospective successful-path recipe, not Rust client source, a test, compilation or execution. The additive API remains UNADOPTED pending independent review. Its existence and actual successful results must be qualified later. The sequence names real public factory/emitter calls and keeps their Result boundaries. It does not manufacture a Source, opaque target or read success.
+
+## Genuine opening and observed producer rows
+
+1. Own a well-formed Word main-part input for the operation's original-input lifetime. A concrete namespace-ownership subject is one body table containing a cell paragraph with an ordinary anchored hyperlink/run and a nested cell content control with another paragraph/run. Its ordinary modeled owners exercise tbl, tc, p, hyperlink, r and sdt through actual emitters. This is an authored positive-use subject, not a claim it has run or that spelling alone proves receipt coverage.
+2. Construct `rdocx_oxml::document::ScopedWordOperation::new(original_bytes)`. This is the retained public constructor recipe, not a private work/registry initializer. Call its actual `source(0..original_bytes.len(), &std::collections::BTreeMap::new())` and bind the full `rdocx_oxml::Result<rdocx_oxml::document::ScopedWordSource>`. Continue only after actual success. The empty map is ordinary public source scope, not a fabricated namespace target or new Source identity.
+3. On that SAME operation and Source call `source_document_with_paragraph_source_roots(&reader_source)`. Bind its FULL type `rdocx_oxml::Result<(rdocx_oxml::document::CT_Document, rdocx_oxml::Result<(Vec<rdocx_oxml::document::ParagraphSourceRoot>, Vec<(usize,std::ops::Range<usize>)>)>)>`. Extract the old outer model Result first, then the observed metadata Result. A successful model with failed metadata does not create certified rows.
+4. Keep that actual document and reader Source owned in the outer sequence. Iterate the actual returned `(body_index, rows_range)` batches. Borrow the actual enclosing `document.body.content[body_index]` Arc and its BodyContent, then the exact returned row range. Do not invent groups by sorting input ranges, scanning XML or comparing model values.
+5. For every row invoke the existing public `locate(item)`. Its exact return remains `Option<(&std::sync::Weak<rdocx_oxml::document::BodyContent>, &std::ops::Range<usize>, rdocx_oxml::document::ParagraphPublicationTarget<'model>)>`. Continue this positive path only when the actual route is present. The input range is original read metadata, not a conservative output coordinate. Because this recipe does not mutate/reparse the model, the actual reader-born Arc is still current. If checking birth identity, use the actual returned Weak and a temporary standard Arc::downgrade of that actual Arc, with Weak::ptr_eq, without upgrading or cloning a strong model owner. That comparison validates this already issued relation and does not create it.
+6. Move each returned paragraph target once into the real request vector in producer row order. Its initial declaration slice is genuinely empty. Keep the full actual row batch, including unchanged siblings. The header/ancestor input for this whole body item can be the actual empty outer-item ancestor slice while the CT_Document carries its real root, matching the existing whole-body path. Do not use that empty slice to replace a required nested ancestor frame.
+
+## Conservative call and receipt use
+
+7. Call the proposed ninth method with actual frame, item, reader Source, producer body index, actual ancestors, and `(paragraph_requests.as_slice(), None)`. None means there is no conservative Source/namespace-plan input for this first call. It is not a healthy absence assertion about emitted owners.
+8. Bind the FULL Result from NINTH-METHOD-RECIPE.json. Its three payloads are actual `std::sync::Arc<ScopedWordSource>`, the existing borrowed paragraph-request/range Vec, and `Vec<(WordNamespacePublicationTarget<'model,'read>, &'static str, Range<usize>)>`. The returned Source is not substituted for the original reader Source in the next call.
+9. Use only public Source::as_bytes through the Arc view. Borrow a source view in a short scope, and obtain the actual returned envelope view with that Source slice's ordinary get(range.clone()). Use the EXPLICIT returned owner kind. No opaque target field, uncounted getter or namespace parser is required. Ranges already belong to the real emitted Source. This view checks a returned payload's use and never turns a range or tag into origin.
+10. Relate each actual paragraph envelope to its borrowed request element for the existing original-row recipe. Then DROP the borrowed paragraph envelope Vec before changing or moving its request vector. Namespace tokens are independently returned values, with model/read loans rather than a borrow of that request Vec. The consumer must not rely on an accidental stronger borrow that would make the final request construction impossible.
+11. Keep every owned namespace token in the returned namespace receipt Vec and keep its real conservative Source Arc alive. A public client can select actual non-p receipts by their explicit kind and build `Vec<(&WordNamespacePublicationTarget<'model,'read>, &[(String,String)])>` borrowing those ACTUAL tokens. For this simple positive-use subject, typed p plans stay on the original paragraph channel, and non-p plans can use a valid fresh own declaration such as xmlns:client with a fixed ordinary URI. No scanner, equality search, fabricated opaque target or assumed model ownership is used.
+12. Declaration storage is caller owned and stays live through the final synchronous call. The positive declaration must be valid for the actual owner bindings. This recipe does not claim that every arbitrary namespace pair succeeds. The direct signature witness separately accepts real typed declaration slices without assuming semantic success. A full Native use selects declarations through its actual old owner policy, not this simple public-use choice.
+
+## Final call, views and consumption
+
+13. Once the conservative paragraph envelope borrow ends, set each original paragraph request's declaration slice to its real final caller-owned plan. This mutates only the request tuple's declaration reference. It neither clones nor moves the target a second time, and it changes no model, reader Source or opaque target.
+14. Bind `namespace_input` as the exact Some payload `(&conservative_source_arc, namespace_plans.as_slice())`. The first component is the ACTUAL Arc returned by this group's conservative call, not a repeated Source, equal byte image or independent owner. The second borrows the actual returned tokens and real declaration slices. Keep the active group/attempt association local to this sequence.
+15. Call the SAME ninth method with the SAME frame/item/reader/body-index/ancestor inputs and the complete final request tuple. The mutable operation borrow from the first call has ended, because no returned type stores it. Bind the same FULL Result type again. The paragraph slice borrow and namespace slice borrow are distinct call loans, while target model/read loans still bind the original actual objects.
+16. On success, inspect the actual final Source view, borrowed final paragraph envelopes and returned final namespace kind/envelopes in short scopes. These ranges belong to the FINAL Source. Do not compare them as input-origin proof or reuse conservative output offsets as final coordinates. This is the public result handback, not a completed Native group or live Document install.
+17. Drop final paragraph envelopes before releasing their final request borrow. Drop final namespace receipt values when their model/read loans are no longer needed. Drop the namespace-plan Vec before its borrowed conservative target receipt Vec. Then drop the paragraph request Vec and conservative receipt Vec, and release the conservative Source Arc when no real consumer still needs it. No outstanding byte view is moved or retained past its Source borrow.
+18. The actual final Arc can be borrowed for public `repeat_source(final_source.as_ref())`, with full type `rdocx_oxml::Result<rdocx_oxml::document::ScopedWordSource>`. A successful repeated Source is a real new public operation result, not a fake clone. Consume THAT owned Source once with public `finish_source`, binding `rdocx_oxml::Result<Vec<u8>>`. The Arc itself is not incorrectly passed by value to a method requiring bare ScopedWordSource. No private field extraction, guessed unique-strong-count or try_unwrap success is required.
+19. Release final Arc/source views and all target loans before changing or dropping the actual document/read Source/ancestor/declaration owners. Returning the finished owned byte Vec stores none of those borrows. This sequence supplies no claim about final receiver installation, cache reuse or whole-feature success.
+
+## Prospective static obligations and honest boundary
+
+A later external metadata client must prove this legal sequence typechecks with all exact return annotations, and that the original61 independent recipe signatures remain intact. It must retain actual model/read loans and permit a SECOND mutable operation call. Opaque targets must not escape their frame/item/ancestor/read owners. A model/read/declaration owner cannot be moved or mutated while a later target/plan use keeps its loan live. Borrowed paragraph envelopes cannot survive mutation/move of their request Vec, and source byte views cannot outlive their actual Source borrow. These are prospective static obligations, not executed negative tests or compiler results.
+
+Weak-to-Source liveness and exact current/attempt identity are NOT statically established by Rust lifetimes. The target contains Weak, so a caller could drop its Source owner while a token remains. Supplying the exact actual conservative Source operand, checking the private producer relation at the new API boundary and retaining the upper active-attempt association are genuine semantic requirements. Compilation cannot prove that a different Arc is the right conservative object or that emitted raw/derived receipts are complete. Do not report those as static lifetime checks.
+
+All six owner kinds are externally visible without a new getter. Actual raw/derived occurrence receipt production and complete original/copy/transform lineage remain the API35 implementation obligations. This positive subject does not replace those required domains, and a typed view of emitted ranges is not a scanner-derived ownership waiver. No API gap in public USE is hidden here. Actual source availability, constructor completeness, exact compiler/borrow qualification and independent API adoption remain OPEN.
+
+
+#### Selected actual ninth API and strict emitted-kind strings
+
+# Proposed additive public declaration
+
+This declaration is a design, not available source. Add it to the existing lower public document module. Existing THREE types and EIGHT methods keep their exact signatures and returns. No public getter, constructor, Default or Clone is added to the new opaque target.
+
+```rust
+pub struct WordNamespacePublicationTarget<'model, 'read> {
+    /* private actual current-emitter occurrence and Source association */
+}
+
+impl ScopedWordOperation<'_> {
+    pub fn source_model_body_item_from_read_with_namespace_declarations<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+    ) -> Result<(
+        std::sync::Arc<ScopedWordSource>,
+        Vec<(
+            &'paragraph_requests ParagraphPublicationTarget<'model>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'model, 'read>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )>;
+}
+```
+
+The static owner-kind string is issued by the actual producer and is exactly one of p, tbl, tc, sdt, hyperlink or r. It is an explicit return payload, not an uncounted getter or public kind type. Ranges name the actual returned Source output, including the whole owner. They are not input coordinates or model identity.
+
+The real conservative call supplies all actual certified paragraph requests with empty declaration slices and None for the namespace-plan input. This None is the absence of a real conservative Source/plan payload, not a feature flag or proof of absent output owners. The method still emits the actual whole item and returns actual owner receipts. A final call supplies the complete paragraph plans plus Some of the actual conservative Source owner and its borrowed namespace plans. An empty final namespace slice can still carry the real conservative Source owner.
+
+Model/frame/ancestor loans, original reader Source loan, paragraph request element borrow, namespace slice borrow, target borrow and declaration borrow are distinct. No mutable operation borrow is stored in the return. Source ownership is actual Arc<ScopedWordSource>, not a byte clone or model snapshot. Old methods returning bare ScopedWordSource stay unchanged.
+
+
+#### Selected actual typed/retained/derived issuer and completion boundaries
+
+# F355 complete inner-owner API decision
+
+The current seven-input paragraph payload cannot express all existing replay kinds. Canonical replay selects p, tbl, tc, sdt, hyperlink and r (N:3414-3424). The selected ParagraphPublicationTarget names a paragraph invocation, even when its enclosing owner is a table or control. It cannot place an independent declaration on a cell, control, hyperlink, run or nested table start. Hoisting those bindings to the whole-group root would change shadows and opaque descendants.
+
+Propose the exact additive declaration in API.md: ONE opaque borrowed current-owner target type and ONE substantive grouped read-backed method. Preserve all old8 APIs and returns. The successor is one whole-item emitter with two actual request domains and explicit owner-envelope output, not a trait, generic data framework, public path grammar or forwarding-only wrapper. Its named consumer is the Native whole-group namespace preparation/final delivery flow.
+
+## Public payload and identity
+
+The new result returns the actual newly produced Source in an Arc, existing borrowed paragraph-request envelopes, and owned namespace-target receipts accompanied by actual kind and output range. The six kind strings are part of the return, so external consumers need no private-field access or hidden getter. The opaque target has no public constructor, Default or Clone. A caller can borrow an actual returned target and its declarations for final emission, but cannot manufacture a target from a span or free integer.
+
+The target binds the actual borrowed frame/item/ancestor loans and original reader Source, its concrete current emitter occurrence, and a Weak to the actual conservative Arc<ScopedWordSource> created by that emission. The Arc owns the produced Source itself. It is not a new standalone origin ID and does not retain a strong model snapshot. Wrapping that one actual produced Source copies no bytes.
+
+The earlier possible coverage-handle shortcut is expressly REJECTED. D:1060-1062 allocates a fresh publication coverage Arc even when empty, but D:8800-8816 also shares coverage with read machinery. It is metadata rather than a whole-source identity. The new receipt must not identify output bytes or an active attempt merely by coverage Arc equality or empty metadata. ScopedWordSource's actual fields and existing as_bytes are D:6769-6787.
+
+For final requests, check the supplied conservative Source is the exact live Source named by each target, and check the actual frame, item, original reader Source, ancestor context and occurrence producer. Arc/Weak identity is only one existing-object association in that validation, not group authority. Original same-read birth/current succession remains the upper producer's independent requirement. Preserve existing substantive Source/read-fact/owner/registration/admission validation before success (D:8032-8157).
+
+## Actual constructors and occurrence coverage
+
+A namespace target may be issued ONLY from the actual current emitter or the actual retained-copy transformation after its complete successful whole-item result. The collector stages private actual occurrences while writing, then attaches the new actual Source owner after extraction, lease termination and admission. No target is issued from a later source/model scan, equality match, row count or global nth output owner.
+
+| Actual occurrence | Required producer and identity |
+|---|---|
+| p | Actual CT_P start/Empty and matching completion, with the existing paragraph request linkage kept separate |
+| tbl | Actual CT_Tbl instance and real nested invocation through its caller context |
+| tc | Actual CT_Tc cell instance in its real row/table/control context |
+| sdt | Actual CT_Sdt instance at its own emitted root, including nested and owner-specific control invocation |
+| hyperlink | Actual HyperlinkSpan within its current paragraph plus its actual opened run-boundary segment, including the existing empty-hyperlink route |
+| r | Actual CT_R root emission in its actual paragraph/control/result context |
+| retained occurrence of any six kinds | Actual current retained XML slot/capture and its real copy/namespace transformation, with the original opening event and mapped output envelope |
+| derived occurrence of any six kinds | Actual owning current model member and the real header-producing branch/call path, never a borrowed temporary invented as CT_R or CT_P |
+
+The concrete models include CT_R (T:9857-9870), HyperlinkSpan (T:11588-11612), CT_Tc and CT_Tbl (Table:2394-2407,3511-3523), CT_Sdt (CC:1311-1330) and existing Field storage (T:1713-1725). Their references cannot be replaced by equal cloned values. A hyperlink can be closed and reopened around paragraph boundaries, so one HyperlinkSpan reference alone is not a complete occurrence key (T:22670-22782,22950-23008,30218-30260,31467-31520). Its actual producing boundary segment must be retained, not guessed from an output ordinal.
+
+The private occurrence representation must preserve that concrete current-owner and real parent/producer route. Direct typed-node references are adequate only where the actual emitter owns that node. A temporary synthesized header must instead retain its genuine owning current member and actual branch receipt. No unspecified default route, static kind string, byte equality or bare boundary index is sufficient. The exact union of derived branches is an implementation constructor-census obligation, not established by the type declaration. No placeholder private path type is claimed to exist here.
+
+## Retained XML cannot be omitted
+
+The canonical modeled-owner scanner records qualifying Word-named owners inside body, not only actual CT_R/CT_P objects returned by a typed reader (N:3651-3799). Consequently a typed-reference-only public enum would leave real old replay cases outside its expressiveness.
+
+There are concrete retained producers today. CT_Sdt::write_inline_child can transport a retained inline run directly or use the existing mapped retained-root emitter instead of calling CT_R's root writer (CC:1848-1912). Control raw slots have direct-copy and transformed-copy routes (CC:3040-3095,4098-4131). Run raw transport can complete or rewrite its real retained roots before output (T:11502-11569). Those paths cannot be called ordinary typed-node emissions merely because the resulting XML contains w:r.
+
+For these paths, the NEW operation must receive occurrence receipts from the actual retained producer. Bind the actual borrowed current retained slot first. Carry its real opening event through the actual copy/insertion/rewrite recipe into output. Instrument the namespace event and copy transformation where it actually happens. A direct unchanged write records its genuine current raw image and corresponding emitted interval. If namespace-event classification is additionally needed on that genuine image, it measures XML events within this already established raw owner and does not create input/model origin. Such additional classification is an explicit prospective implementation obligation, not a claim that the old direct write already returned these receipts.
+
+Do not infer a per-opening mapping from total length, equal XML or the presence of an old Word map. Transformed retained output requires the actual producer's opening/envelope mapping. Existing mapping/copy helper bodies were not audited in this phase. Source preparation must inspect and instrument their exact defining paths before claiming complete receipt coverage. Likewise derived/synthetic outputs need the actual owning-member producer handback. These are concrete full-constructor obligations of this proposed API, not permission to return a healthy empty vector or to exclude retained/derived owners from full acceptance.
+
+## Two-pass application and same-buffer selection
+
+The new conservative call emits the actual whole current item. Return complete actual paragraph envelopes and owner receipts from that SAME emission, with all old substantive writer steps intact. The old Native selector then chooses its actual spans and owner declarations in the assembled conservative buffer. Join only through the proven producer/copy/frame map from that emitted Source, with matching actual returned kind and exact whole owner range. The selector still supplies its old matching/ambiguity policy. It does not create current-owner origin.
+
+Ordinary selected typed paragraphs already certified as original F355 rows use the paragraph request channel. Generic namespace receipts do not turn an unclassified or raw p into a certified paragraph row, original birth or group member. A raw p may receive its actual old namespace edit as a retained XML occurrence without granting that separate row authority.
+
+The final call receives ALL certified paragraph siblings, including empty declaration slices, and independently the actual selected inner-owner plans. Apply each plan at its real corresponding start before final QName/declaration selection in that owner emitter. A cell plan belongs to the cell, a run plan to the run, and a control plan to its actual root. Maintain a real scope while emitting descendants and preserve local shadows. Do not merge all plans onto a group root or move child content to accommodate a declaration.
+
+Nested tables, cells and controls recurse through the same actual WordWriteContext. Hyperlink and run producers must receive the same namespace collector rather than losing it at their present field/capture-only private signatures. Keep declaration names and URI values borrowed for the actual synchronous call. Apply existing conflict and escaping rules at the real start record, preserving every raw child and schema child order.
+
+If several independent owners at distinct nested starts use the same prefix differently, they remain separate plans at their actual sites. Do not union scopes or deduplicate by prefix alone. Repeated selection of the SAME physical start must retain the old full replay's conflict/count behavior before final publication. Do not silently merge duplicate selected starts or let a generic request override an independently certified paragraph request. The full old replay remains the already proposed old-result sequencing prerequisite, not merely selector success.
+
+The final returned receipts name the final Source bytes. Conservative ranges expire at the next transformation unless carried by a real producer mapping. Associate completed groups only after actual final Source handling and the actual returned block, with original input/current/group conditions still required. No receipt by itself commits a live Document.
+
+## Actual Source and upper attempt ownership
+
+The new Arc return is required for identity, not just ergonomic wrapping. Each successful new operation wraps its actual completed Source ONCE and returns that Arc. Receipts have Weak references to this same owner. The original bare Source APIs remain unchanged. repeat_source can borrow the underlying Source, and finish_source still consumes a distinct actual repeated Source as before.
+
+Upper cache storage must explicitly accommodate that actual Arc ownership. Proposed private adaptation is TemplateMainSources.items as optional Arc<ScopedWordSource>, wrapping legacy produced Sources once on storage and retaining the new method's actual Arc directly. Existing reads borrow through Arc, and taking a cache entry moves or clones only actual Source ownership. This is a private ownership amendment, not a byte/model clone or a public key. Its complete existing cache caller adaptation remains mandatory before source.
+
+The live upper preparation record must associate each target batch with the actual conservative Source used in that active assembly/replay attempt. On abandonment remove that active association and discard the abandoned plans. Weak liveness alone does not prove an active attempt: another real cache owner may keep the Source alive. A final caller must supply the conservative owner from the actual active preparation record, not any old live Source with equal bytes. A retry starts a new real producer association, and no previous range or selected plan is imported merely because its model is equal. Drop model/read/target loans before replacing the model, input record or current-group links.
+
+Actual new owner allocation and live-owner behavior require later qualification. This task does not analyze resource arithmetic or any stopped limit/funding investigation.
+
+## Private integration and complete impact accounting
+
+Add the new substantive namespace output/plan collector to the existing private WordWriteContext, whose current fields are field, paragraphs and position (T:5391-5397). Existing8 paths use no namespace collector and retain their current behavior. The ninth path supplies a real plan/output receiver. This is no feature flag or permission bit.
+
+Affected producer families are CT_P root and content, CT_Tbl/CT_Row/CT_Tc recursion, CT_Sdt root/content/inline retained and raw paths, CT_R and raw-root transport, hyperlink start/end/empty routes, and actual derived producers that publish any of the six kinds. Existing private signatures that currently pass only FieldXmlEmission/capture must forward the cohesive real namespace context. All old context literals must explicitly retain None. No public caller of the old8 APIs changes just because the new method exists.
+
+The new Native consumer replaces only the future whole-group conservative/final calls in the upper join flow. Existing canonical source-only callers are not silently migrated or said to qualify all owners. That consumer must own actual conservative Source Arcs, complete plans, active-attempt associations and final completion routing. The frozen earlier caller/upper/table packets remain unchanged and their component limits remain.
+
+Public inventory is explicit: THREE types/EIGHT methods becomes FOUR selected types/NINE lower methods. Governing53 plus old selected8 becomes62 known method/accessor keys after adding this one method. The new opaque type is additional public type surface even though it has no callable getter. Separate core capture keys are unchanged and not folded into62. Add one concrete external typed recipe for this exact method, Arc Source return, independent loans and the three return payloads. Keep all prior61 recipes and account for every actual final-source addition rather than assuming the final count is permanently62.
+
+HLD03 must describe current-emitter receipts and old observer layering, HLD04 the mixed-owner pipeline and source/copy lineage, HLD10 the fourth type/ninth method/exact payload and62-key design consumer, and HLD14 the actual F355 domain and implementation prerequisites. Apply current-state HLD wording only with the corresponding implementation under the governing workflow. Three-host SemVer union must inspect this actual public surface at final source. No version classification, tag or release decision is made here.
+
+The expressiveness recommendation is complete: an additive borrowed target plus actual Source owner and two real plan domains can NAME all actual old owner kinds without granting origin from a scanner. Source selection still requires the actual complete constructor/caller union, especially retained and derived event mappings, ordinary/non-read counterparts, larger receiver/refusal/error ownership and canonical/client availability. Declaring this opaque type is not evidence those producers already exist. No source, tests, compiler, runtime or whole F355/B1/B2/formal/final acceptance is claimed.
+
+
+#### Complete six-kind issuer classification
+
+```json
+{
+  "ordinary_owner_kinds": [
+    "p",
+    "tbl",
+    "tc",
+    "sdt",
+    "hyperlink",
+    "r"
+  ],
+  "direct_current_models": {
+    "p": "CT_P",
+    "tbl": "CT_Tbl",
+    "tc": "CT_Tc",
+    "sdt": "CT_Sdt",
+    "hyperlink": "HyperlinkSpan plus actual opening boundary",
+    "r": "CT_R"
+  },
+  "retained": "Actual current XML slot/capture and exact copy/namespace-transform event mapping, never inferred typed ownership",
+  "derived": "Actual current owning member and real producer branch, never exported temporary model references",
+  "old_api_callers": "No changes to existing8 APIs/returns. Existing private context literals None, behavior protected.",
+  "new_public_caller": "One planned Native grouped preparation/final whole-item consumer plus one external typed recipe. No source implementation available.",
+  "private_caller_impact": [
+    "WordWriteContext actual initializer union",
+    "CT_P root/content and hyperlink/run boundaries",
+    "CT_Tbl/Row/Tc recursion",
+    "CT_Sdt root/content/inline retained/raw",
+    "CT_R root/raw helpers",
+    "Existing actual namespace-transform producers",
+    "Derived owner-header producer union"
+  ],
+  "not_closed_by_names": "Complete actual private constructor/caller/source unions must be established during source preparation, no literal census or empty vector substitutes."
+}
+
+```
+
+### Effective public type and full method declarations
+
+All declarations are prospective in rdocx_oxml::document. Existing imported crate Result and model names have their governing meanings. Each owner context below states its actual receiver lifetime context. Private-field comments are explanatory, not publicly constructible fields.
+
+#### ParagraphSourceRoot
+
+```rust
+pub struct ParagraphSourceRoot { /* existing private row/birth/current associations */ }
+```
+
+#### ParagraphPublicationTarget
+
+```rust
+pub enum ParagraphPublicationTarget<'p> {
+    Direct(&'p CT_P),
+    TableCell {
+        table: &'p CT_Tbl,
+        row: usize,
+        cell: usize,
+        content: usize,
+    },
+    ControlParagraph {
+        control: &'p CT_Sdt,
+        paragraph: &'p CT_P,
+    },
+    TableControlParagraph {
+        table: &'p CT_Tbl,
+        control: &'p CT_Sdt,
+        paragraph: &'p CT_P,
+    },
+}
+```
+
+#### ParagraphRootPublication
+
+```rust
+pub struct ParagraphRootPublication<'p> { /* private Singular/Grouped state, exact Q1850 matrix */ }
+```
+
+#### WordNamespacePublicationTarget
+
+```rust
+pub struct WordNamespacePublicationTarget<'model, 'read> { /* private actual scoped or ordinary origin kind, current loans and attempt association */ }
+```
+
+#### WordNamespacePublicationBytes
+
+```rust
+pub struct WordNamespacePublicationBytes { /* private owned bytes/transcript */ }
+```
+
+#### ParagraphNamespaceTransform
+
+```rust
+pub struct ParagraphNamespaceTransform<'parent, 'account> { /* real parsed model and namespace associations */ capture: &'parent crate::document::ParseCaptureWork<'account> }
+```
+
+#### WordNamespacePublicationPart
+
+```rust
+pub struct WordNamespacePublicationPart { /* private actual immutable Arc and namespace transport */ }
+```
+
+#### NamespaceDocumentRead
+
+```rust
+pub struct NamespaceDocumentRead { /* private actual parser result and associations */ }
+```
+
+#### NamespaceReadBodyItem
+
+```rust
+pub struct NamespaceReadBodyItem { /* private actual popped model and associations */ }
+```
+
+#### 1. CT_Document::begin_paragraph_root_publication
+
+Owner context: `impl CT_Document`.
+
+```rust
+pub fn begin_paragraph_root_publication<'p>(
+        &'p self,
+        target: ParagraphPublicationTarget<'p>,
+        ancestors: &'p [&'p [(String, String)]],
+    ) -> Result<ParagraphRootPublication<'p>>;
+```
+
+#### 2. ParagraphRootPublication::conservative_xml
+
+Owner context: `impl<'p> ParagraphRootPublication<'p>`.
+
+```rust
+pub fn conservative_xml(&self) -> &[u8];
+```
+
+#### 3. ParagraphRootPublication::finish
+
+Owner context: `impl<'p> ParagraphRootPublication<'p>`.
+
+```rust
+pub fn finish(self, own_declarations: &[(String, String)]) -> Result<Vec<u8>>;
+```
+
+#### 4. ScopedWordOperation::source_model_paragraph_with_root_declarations
+
+Owner context: `impl<'a> ScopedWordOperation<'a>`.
+
+```rust
+pub fn source_model_paragraph_with_root_declarations(
+        &mut self,
+        frame: &CT_Document,
+        target: ParagraphPublicationTarget<'_>,
+        ancestors: &[&[(String, String)]],
+        own_declarations: &[(String, String)],
+        text_origins: &[(&CT_Text, &'a CT_Text)],
+        field_origins: &[(&Field, &'a Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+    ) -> Result<ScopedWordSource>;
+```
+
+#### 5. ScopedWordOperation::source_model_paragraph_from_read_with_root_declarations
+
+Owner context: `impl ScopedWordOperation<'_>`.
+
+```rust
+pub fn source_model_paragraph_from_read_with_root_declarations<
+    'request, 'model, 'declarations,
+>(
+    &mut self,
+    frame: &CT_Document,
+    item: &BodyContent,
+    source: &ScopedWordSource,
+    body_index: usize,
+    ancestors: &[&[(String, String)]],
+    targets: &'request [(
+        ParagraphPublicationTarget<'model>,
+        &'declarations [(String, String)],
+    )],
+) -> Result<(
+    ScopedWordSource,
+    Vec<(
+        &'request ParagraphPublicationTarget<'model>,
+        std::ops::Range<usize>,
+    )>,
+)>;
+```
+
+#### 6. ParagraphSourceRoot::locate
+
+Owner context: `impl ParagraphSourceRoot`.
+
+```rust
+pub fn locate<'row, 'p>(
+        &'row self,
+        current: &'p BodyContent,
+    ) -> Option<(
+        &'row std::sync::Weak<BodyContent>,
+        &'row std::ops::Range<usize>,
+        ParagraphPublicationTarget<'p>,
+    )>;
+```
+
+#### 7. CT_Document::from_xml_with_paragraph_source_roots
+
+Owner context: `impl CT_Document`.
+
+```rust
+pub fn from_xml_with_paragraph_source_roots(
+        xml: &[u8],
+    ) -> Result<(Self, Result<(Vec<ParagraphSourceRoot>, Vec<(usize, std::ops::Range<usize>)>)>)>;
+```
+
+#### 8. ScopedWordOperation::source_document_with_paragraph_source_roots
+
+Owner context: `impl ScopedWordOperation<'_>`.
+
+```rust
+pub fn source_document_with_paragraph_source_roots(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<(CT_Document, Result<(Vec<ParagraphSourceRoot>, Vec<(usize, std::ops::Range<usize>)>)>)>;
+```
+
+#### 9. ScopedWordOperation::source_model_body_item_from_read_with_namespace_declarations
+
+Owner context: `impl ScopedWordOperation<'_>`.
+
+```rust
+pub fn source_model_body_item_from_read_with_namespace_declarations<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+    ) -> Result<(
+        std::sync::Arc<ScopedWordSource>,
+        Vec<(
+            &'paragraph_requests ParagraphPublicationTarget<'model>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'model, 'read>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )>;
+```
+
+#### 10. WordNamespacePublicationBytes::untracked
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn untracked(bytes: Vec<u8>) -> Self;
+```
+
+#### 11. WordNamespacePublicationBytes::as_bytes
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn as_bytes(&self) -> &[u8];
+```
+
+#### 12. WordNamespacePublicationBytes::into_bytes
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn into_bytes(self) -> Vec<u8>;
+```
+
+#### 13. WordNamespacePublicationBytes::append_pieces
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn append_pieces(
+    &mut self,
+    pieces: &[(Option<&Self>, std::ops::Range<usize>, &[u8])],
+) -> crate::Result<()>;
+```
+
+#### 14. WordNamespacePublicationBytes::append
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn append(&mut self, other: Self) -> crate::Result<()>;
+```
+
+#### 15. WordNamespacePublicationBytes::replace_range
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn replace_range(
+    &mut self, range: std::ops::Range<usize>, replacement: Self,
+) -> crate::Result<()>;
+```
+
+#### 16. WordNamespacePublicationBytes::close_namespaces
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn close_namespaces(
+    &self, range: std::ops::Range<usize>,
+    scope: &std::collections::BTreeMap<String, String>,
+    capture: &crate::document::ParseCaptureWork<'_>,
+) -> crate::Result<Self>;
+```
+
+#### 17. WordNamespacePublicationBytes::append_source_range
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn append_source_range(
+    &mut self, source: &crate::document::ScopedWordSource,
+    range: std::ops::Range<usize>,
+) -> crate::Result<()>;
+```
+
+#### 18. ParagraphNamespaceTransform::from_fragment
+
+Owner context: `impl<'parent, 'account> ParagraphNamespaceTransform<'parent, 'account>`.
+
+```rust
+pub fn from_fragment(
+    input: WordNamespacePublicationBytes,
+    capture: &'parent crate::document::ParseCaptureWork<'account>,
+) -> crate::Result<Self>;
+```
+
+#### 19. ParagraphNamespaceTransform::replace_prepared_occurrences
+
+Owner context: `impl<'parent, 'account> ParagraphNamespaceTransform<'parent, 'account>`.
+
+```rust
+pub fn replace_prepared_occurrences(
+    &mut self,
+    occurrences: &[(usize, std::ops::Range<usize>, String,
+                    Option<crate::properties::CT_RPr>)],
+) -> crate::Result<()>;
+```
+
+#### 20. ParagraphNamespaceTransform::finish
+
+Owner context: `impl<'parent, 'account> ParagraphNamespaceTransform<'parent, 'account>`.
+
+```rust
+pub fn finish(self) -> crate::Result<WordNamespacePublicationBytes>;
+```
+
+#### 21. ScopedWordOperation::compose_sources_with_namespace_publication
+
+Owner context: `impl ScopedWordOperation<'_>`.
+
+```rust
+pub fn compose_sources_with_namespace_publication(
+    &mut self,
+    pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>,
+               Option<&WordNamespacePublicationBytes>, &[u8])],
+) -> crate::Result<ScopedWordSource>;
+```
+
+#### 22. ScopedWordOperation::finish_source_with_namespace_publication
+
+Owner context: `impl ScopedWordOperation<'_>`.
+
+```rust
+pub fn finish_source_with_namespace_publication(
+    &mut self, source: ScopedWordSource,
+) -> crate::Result<WordNamespacePublicationBytes>;
+```
+
+#### 23. WordNamespacePublicationBytes::freeze
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn freeze(self) -> WordNamespacePublicationPart;
+```
+
+#### 24. WordNamespacePublicationPart::part
+
+Owner context: `impl WordNamespacePublicationPart`.
+
+```rust
+pub fn part(&self) -> &std::sync::Arc<Vec<u8>>;
+```
+
+#### 25. WordNamespacePublicationPart::into_part
+
+Owner context: `impl WordNamespacePublicationPart`.
+
+```rust
+pub fn into_part(self) -> std::sync::Arc<Vec<u8>>;
+```
+
+#### 26. WordNamespacePublicationPart::copy_range
+
+Owner context: `impl WordNamespacePublicationPart`.
+
+```rust
+pub fn copy_range(&self, range: std::ops::Range<usize>) -> crate::Result<WordNamespacePublicationBytes>;
+```
+
+#### 27. WordNamespacePublicationPart::finish
+
+Owner context: `impl WordNamespacePublicationPart`.
+
+```rust
+pub fn finish(self) -> crate::Result<std::sync::Arc<Vec<u8>>>;
+```
+
+#### 28. WordNamespacePublicationBytes::read_document
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn read_document(&self, capture: &crate::document::ParseCaptureWork<'_>) -> crate::Result<NamespaceDocumentRead>;
+```
+
+#### 29. WordNamespacePublicationPart::read_document
+
+Owner context: `impl WordNamespacePublicationPart`.
+
+```rust
+pub fn read_document(&self, capture: &crate::document::ParseCaptureWork<'_>) -> crate::Result<NamespaceDocumentRead>;
+```
+
+#### 30. NamespaceDocumentRead::document
+
+Owner context: `impl NamespaceDocumentRead`.
+
+```rust
+pub fn document(&self) -> &crate::document::CT_Document;
+```
+
+#### 31. NamespaceDocumentRead::pop_body_item
+
+Owner context: `impl NamespaceDocumentRead`.
+
+```rust
+pub fn pop_body_item(&mut self) -> Option<NamespaceReadBodyItem>;
+```
+
+#### 32. NamespaceDocumentRead::into_document
+
+Owner context: `impl NamespaceDocumentRead`.
+
+```rust
+pub fn into_document(self) -> (crate::document::CT_Document, crate::Result<(Vec<crate::document::ParagraphSourceRoot>, Vec<(usize, std::ops::Range<usize>)>)>);
+```
+
+#### 33. NamespaceReadBodyItem::untracked
+
+Owner context: `impl NamespaceReadBodyItem`.
+
+```rust
+pub fn untracked(item: crate::document::BodyContent) -> Self;
+```
+
+#### 34. NamespaceReadBodyItem::as_item
+
+Owner context: `impl NamespaceReadBodyItem`.
+
+```rust
+pub fn as_item(&self) -> &crate::document::BodyContent;
+```
+
+#### 35. NamespaceReadBodyItem::into_installed
+
+Owner context: `impl NamespaceReadBodyItem`.
+
+```rust
+pub fn into_installed(self, body_index: usize) -> (std::sync::Arc<crate::document::BodyContent>, crate::Result<(Vec<crate::document::ParagraphSourceRoot>, Vec<(usize, std::ops::Range<usize>)>)>);
+```
+
+#### 36. CT_Document::begin_body_item_namespace_publication
+
+Owner context: `impl CT_Document`.
+
+```rust
+pub fn begin_body_item_namespace_publication<'p>(&'p self, item: &'p crate::document::BodyContent, rows: &'p [crate::document::ParagraphSourceRoot], ancestors: &'p [&'p [(String, String)]], capture: &'p crate::document::ParseCaptureWork<'p>) -> crate::Result<(crate::document::ParagraphRootPublication<'p>, Vec<(&'p crate::document::ParagraphSourceRoot, crate::document::ParagraphPublicationTarget<'p>, std::ops::Range<usize>)>, Vec<(crate::document::WordNamespacePublicationTarget<'p, 'p>, &'static str, std::ops::Range<usize>)>)>;
+```
+
+#### 37. ParagraphRootPublication::finish_with_namespace_declarations
+
+Owner context: `impl<'p> ParagraphRootPublication<'p>`.
+
+```rust
+pub fn finish_with_namespace_declarations(self, paragraph_requests: &[(&'p crate::document::ParagraphSourceRoot, &[(String, String)])], namespace_requests: &[(&crate::document::WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])]) -> crate::Result<WordNamespacePublicationBytes>;
+```
+
+#### 38. WordNamespacePublicationBytes::declare_w14_on_root
+
+Owner context: `impl WordNamespacePublicationBytes`.
+
+```rust
+pub fn declare_w14_on_root(&mut self, capture: &crate::document::ParseCaptureWork<'_>) -> crate::Result<()>;
+```
+
+### Bounded ordinary representative selected for preparation only
+
+The following exact supporting representative contract is selected as the next bounded normal preparation direction, not a successful prototype, source grant or complete preapproval gate. All setup and generation premises must be actually qualified under distinct later source/material/execution grants. Original Q865 first invocation remains UNKNOWN.
+
+# Bounded ordinary F355 B1 and B2 representative
+
+NORMAL prospective test contract. This supporting artifact is consumed only through the sole-plan adoption decision. No product code, test, Rust client, runtime or actual Q865 attribution exists from this packet. All APIs named below are the exact proposed declarations in DECLARATIONS38.json, not claimed available exports. The scope is one generated hyperlink family plus one actual enclosing control/table case. This cannot qualify every F355 producer or replace the original public aggregate.
+
+## Existing carriers and exact input family
+
+Use the existing lower document.rs/text.rs test modules and existing Native document.rs tests. Use the existing crates/rdocx/tests/regression_test.rs entrypoint for the separate public aggregate. No new source/test file, binary, crate, dependency, trait, generic policy or binding operation is selected.
+
+The two proposed, currently absent representative selectors are rdocx document::tests::fx355_namespace_origin_survives_ordinary_transform_read_and_install and rdocx-oxml document::tests::fx355_namespace_publication_modes_preserve_work_and_old_errors. The first holds the B1 G/A and installation partners plus B2 incidence assertions at the real Native acceptance. The second covers lower public mode/borrow/error protection. Existing source preparation must keep those cases in their existing entrypoints. No executable catalogue or body outcome is claimed. The original public Q865 scenario retains its own separate existing aggregate carrier and original assertions.
+
+G is a new ordinary representative, not the Q865 input. Its original fragment literal is:
+
+```xml
+<q:p xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><q:hyperlink q:anchor="HdrMark"><q:r><q:t>{{title}}</q:t></q:r></q:hyperlink></q:p>
+```
+
+Its original host literal is the exact concatenation of this fixed prefix, the exact G fragment above and this fixed suffix, without added whitespace:
+
+```xml
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+```
+
+```xml
+</w:body></w:document>
+```
+
+A has the identical original host/fragment except that its hyperlink opening is exactly:
+
+```xml
+<q:hyperlink xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:anchor="HdrMark">
+```
+
+This creates authored-versus-actually-generated protection partners. It is not a claim that their private representations or final complete outputs are already equal. Each independent input gets its own genuine original-host acquisition. No output, copied transcript, scalar or generated wrapper becomes an input. The only replacement tuple is stretch0, range0..9 for the exact ASCII {{title}}, replacement TITLE, properties None. Do not retune that tuple or a literal after a setup failure without a bounded reviewed correction.
+
+An ordinary source-preparation phase must prove the selected parser/writer accepts these literals and that the genuine standalone G emission actually generates the selected declaration. The q alias is deliberately intended to distinguish an actual standalone lexical frame from the final w document root. That is a prospective source-backed premise, never a reported success. If the actual name plan differs or an earlier old guard refuses, record that first stage. Do not manually insert an origin, alter the writer frame or substitute the Q865 public input to force this positive.
+
+## Same actual Body and closed first transform
+
+Construct the original lower CT_Document from the exact original host. Keep its original physical XML Arc and original fragment slice alive. Acquire the actual original-host account once with the existing F405 for_document input selection before any candidate/model/output copy. No factory, shared raw credit class or allowance is added by this representative. The exact source author must bind the actual original XML operand and held model to that existing signature, and demonstrate no duplicated physical slot funding. This is genuine MODEL ingress, not reconstructed output.
+
+Create Bytes::untracked from the actual old original fragment copy, then ParagraphNamespaceTransform::from_fragment with the genuine parent. Preserve ordinary Word Source=None, existing old parse before callbacks/reservations and None Word/Some Body in the private replacement kernel. Call replace_prepared_occurrences with the one tuple and finish once. Only its real completed writer may issue G's generated receipt. A's authored declaration stays protected. Track only the selected substantive production delivery, not an added observation parser or alternate runtime route.
+
+G must reach complete ordinary output before any negative tail claims a healthy premise. Assert replacement text exactly TITLE once, hyperlink expanded Word name and HdrMark anchor, unchanged surrounding content and old model/namespace/Word errors. Read-only as_bytes observations grant no Source, input or currentness.
+
+## B1 origin, copy, installation and final publication
+
+Route the actual G carrier through: full-range borrowed copy, owned append, one reverse nested splice, namespace-close before a second closed scalar parse when that old branch is selected, and alias-opening restoration. Each operation must be an actual executing old byte copy using the selected first-copy methods. Do not add redundant copies merely to collect receipts. A source-preparation matrix must identify which real repository path supplies each operation. Operations outside this bounded end-to-end path receive separate directed controls using the same genuine carrier, not a claim that the path executed them.
+
+Use the real Native root-normalization/setter common body, freeze at its actual old Arc birth, and preserve source_blocks before whole fallback. Prepare two directed old data choices: a changed child using the actual per-child capsule path, and authoritative whole fallback at its actual old point. Each keeps its exact old pop/probe order and reads. A third ordinary reuse control must keep unavailable origin protected without inventing a completed empty group.
+
+Follow actual capsule Clone and into_installed at the real old model-copy/final Arc construction. Assert current enclosing membership and group born from that actual installation, not only value or Weak equality. New body indices route actual established rows. Replacing public extra_attributes and restoring identical values must retire current authority. No mutable capsule accessor is added.
+
+Use begin_body_item_namespace_publication on that same actual current installed item and authentic rows. Retain the returned real targets, conservative bytes and same-attempt identity. Compute final own-declaration plans through the existing replay correspondence and actual emitted parent. finish_with_namespace_declarations performs its one selected final whole-item write. Native runs all old logical/shell/marker/ambiguity and output-classification checks before acceptance. Do not omit at a copied extra-attribute start unless the completing chain authenticates its earlier generated Publication origin and actual final parent makes it redundant. A, unknown, Source and required standalone partners retain their declarations.
+
+Before fixed comparison, freeze a single independently assessed Before-only conservative reference from the successful genuine G generation event, as already required by sole-plan Q415. Its exact event/attribute extent and parent condition must exist first. No reference has been produced here. The common predecessor/fixed bodies must consume that same immutable reference and original input. No Fixed-presence guard or final output equality may issue the generation proof. Full payload bytes, not only namespace counts, are compared. A test reference is not a product string-deletion algorithm or a baseline rerecording.
+
+A counterpart with newly prepared transport APIs is not silently the historical unmodified predecessor. Its complete source delta and exact no-omission versus selected-omission difference must be independently assessed before RED/GREEN naming. If only a source counterfactual or static first-cause argument exists, label it as such. Compilation failure from absent new exports is not namespace RED. The unchanged original public aggregate separately supplies its genuine current predecessor observation when actually run under its own grant.
+
+Required small B1 partners are: G/A, Source versus Publication, isolated required closure versus final actual parent, cut attribute/envelope versus whole copy, two equal owners with distinct actual copy instances, real split prefix/suffix, mutated/restored current model and one enclosing table/control whole-item case with an unaffected sibling. Use only the already selected direct/table/control domains, without table-boundary-control expansion. Every positive must complete before its negative is credited.
+
+## Session matrix and error protection
+
+Exercise all four Q1850 constructor/finish combinations. Singular plus legacy empty finish returns the same conservative pointer/length/capacity without new work. Grouped plus grouped finish uses its final writer even for two empty slices. Both cross-mode calls consume and return the exact selected InvalidValue messages before requests/work, with the grouped wrong-mode result unchanged for healthy/refused parents. No first-target or broadcast fallback is accepted.
+
+Prepare actual ordinary parser, own-header, Word, callback/reservation, namespace writer and late replay failures at their genuine existing carriers. Keep those old results/cleanup in order, with no successful install. Metadata Pending must not hide a reached old error. Needed metadata failure is selected only after old success and Body/Word acceptance, before live install. Any allocation/size failure case needs a real existing fallible site and independently reviewed preparation. No synthetic error setter or failure API is selected here.
+
+## B2 exact evidence obligations
+
+Use the identical completed G source path and same original account. Prepare an incidence ledger from source before execution with these independent columns: original held slot identity/bytes/dedup, Word/Field model ingress, Source membership/constructor/copy reservations, actual namespace push UTF8 bytes, actual metadata descriptor/string reserve/growth, actual Arc hold/release, actual model Clone, byte-copy/splice ranges, retained lifetimes, old error/cleanup and final installation. No global constant, arbitrary debit or metadata-to-namespace invoice is introduced. Exact fixed numerical totals remain UNPROVED until the actual implementation and existing observations determine them source-first.
+
+The representative must show one conservative and one final whole-item materialization, actual old scalar/read/copy work once, no extra whole read or counting traversal, same cumulative account and same Word/Source owners. An unchanged cloned output, repeated append or returned capsule supplies zero new capacity. Paid discarded and failed prefixes remain spent. A real existing namespace producer can drive late refusal, but its exact input/UTF8 equation must be fixed and reviewed before runtime, never tuned from a measured pass. Already-refused and genuine late-refused parents must prevent accepting output while preserving an earlier old escaping error.
+
+Return source-bound actual counters/guards, artifacts, child exit and complete semantic assertions independently. Old product loops, conditional branches and all reached map/receipt/capture/Field work remain included. B2 requires accounting for the new descriptor/Arc/model storage as well as old byte work. A type check or output digest alone does not prove that funding. An actual unqualified path remains pending rather than selecting another owner or a larger budget.
+
+## Q865 remains a separate original public witness
+
+Original .claude/scratch/F-X355-Q865-producer-attribution-20261201/frozen-input.docx is6219 bytes at b01ea858b911f8dd90813e265cb45f0cefb37f157f6b66b97f5ae3bbaa0aeef5. Its CASES.json preserves original copied-header/reference history, id8/HdrMark, items one/two and title TITLE. Original expected archive remains13b1e535179e6d93fc3f5824e03bb3abe5e6e8a991e8c6d92444bd2091173868. This new G fixture cannot replace it.
+
+Use the normal original public render/save/reopen scenario in the existing regression entrypoint after exact source preparation and independent assessment. Preserve all11 payloads, header/relationship/anchor/expanded-name/context assertions, twice-save and reopen. The first selected scoped/unscoped arm and successful first introducing invocation remain UNKNOWN here. Actual production delivery/copy/read/install/final-owner evidence must establish them. If that evidence is unavailable, register the exact finite gap rather than revive an unselected observation sketch or infer origin from the two71-byte historical inverse.
+
+## Allowed next phases and retained gates
+
+This is a bounded ordinary representative contract proposal. Root may commission exact existing-file source preparation after reviewing/adopting it, within the workflow's preapproval representative boundary. A distinct source review and separate compiler/material/catalogue/body grant precede any execution. Formal F355 start/claim still requires actual completed formal dependencies and whole design approval. Current F357 is not completed. Actual F405 implementation/LOCAL ancestry and F353/F362 contract-versus-callable boundaries remain explicit.
+
+The first source return must include every changed existing-file function/initializer/caller, exact original literals and future selectors, one Before/fixed common-body equation, old assertions preserved, all new private producer/Clone/receiver paths, resource/error incidences and exact evidence reuse. No second full suite, hash-baseline change or private execution route is selected. New source files or public signatures require their normal explicit decision.
+
+B1/B2 representative success is necessary, not whole F355 acceptance. Full source/cfg/public API/client/Drop/auto-trait/SemVer, all promised producer domains and reused/related paths, genuine provider ancestry, original Q865 outcome, HLD, independent microscope/LOCAL, Word/schema/resource/CI and final sprint/release gates remain due. All49 baselines stay unchanged. No result, approval, input credit or declaration-removal eligibility is claimed by this document.
+
+### Adoption evidence and unchanged approval gates
+
+Supporting immutable packets are first-copyD3 MF656238196f0c57d7d957eb48d4dd0cabfdecfaeb8bdc30ad63df5c629eb8a500, activeBodyD2 MF2d63c1a04fc0a27913991f71288c0f8b752b1819c0b0ba8084942d80ba1b8217 and finalD2 MFce1b14c3d59f67cfa6ec3804119cdbfc650d33e256059d42b55e6951fef437a3. Independent ended reports are .claude/reviews/F-X355-first-origin-transport-contract-pass-3.md SHA5ab05a3b387db6d0694a768c40c339307825d7f65249eebb7106ead4e5f5fb5e, .claude/reviews/F-X355-composed-body-parent-contract-pass-1.md SHA231b70a776182850d0265f3061f7d5e4000e28849c267b6167133616d203a0a0 and .claude/reviews/F-X355-final-origin-composed-contract-pass-2.md SHAf8465c8a30820ba0d0b7a3a6fdb825e6a7b7c6abf4484de83bf05875e6d02695.
+
+The source-backed representative B1/B2 result, actual source/cfg/public/client/producer/constructor/Clone/initializer/current-owner union and actual original Q865 chain remain before-approval obligations. No actual first generation, funding or final owner proof has been obtained by this prose adoption. Unknown/reused/unavailable origin stays protected. No generated declaration is eligible from equality, a Weak, historical inverse or this count inventory.
+
+Formal dependencies remain F342 and F357. F342 completed integration is retained, F357's reviewed/local source is not formal completion. Actual F405 Body provider source/LOCAL ancestry and prospective F353/F362 contracts remain distinct from available implementations. Status remains draft. Old preapproval representative requirements are neither waived nor replaced with static review.
+
+Preserve Q573 old-error/cleanup-before-needed-metadata priority, genuine original input/no-renewal, one preparation/one final materialization, all Source/Word/Body domains, actual work/copy/allocation incidence and no extra namespace observer/read. No new module/file/trait/generic policy or source permit is created. The actual public addition/Clone/Drop/lifetime/ordinary-kind changes remain material HLD03/04/10/14 and client/three-host SemVer/F321 duties. Original Q865 frozen6219-byte inputb01ea858 and expectedarchive13b1e535, all49 baselines and full microscope/scoped/LOCAL/provider/Word/schema/resource/CI/hash/sprint/release gates remain unchanged.
+
+
+### Root actual prospective adoption receipt, 2026-12-01
+
+Root fully read the original first-origin and all successor mechanisms, active full signatures, Q1854 correction and the complete bounded ordinary representative. Root authenticated all27 adoption packet members and exact498374-byte base plus253654-byte append equation. Different independent composed assessment46f9f9cf2d3fcb194b90f49120270dfba45e414dfa508411c53bd3094912d00c is0 defects,0 smells and0 nitpicks. Its actual completion satisfies the copied author-time Q1854 distinct-review prerequisite above. All original packets and ended reports stay immutable.
+
+Adopt this prospective composed direction and the bounded representative contract only. Exact752028-byte bdeb41b467115a54dda4c2dfaed01d9e2372086404f1bbad0ab2519edbe66184 concatenation is retained as the prefix before this receipt. F355 remains draft, with no source/compiler/runtime grant or formal claim. B1/B2 representative generation, copy/install/currentness and real funding, actual first Q865 invocation, completed F357 provider and actual F405 LOCAL ancestry, full source/client/API/HLD/Drop/SemVer and all final gates remain due. Static clean contracts do not make a generated declaration removable or prove provider availability.
