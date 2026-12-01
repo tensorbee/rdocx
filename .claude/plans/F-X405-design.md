@@ -11002,3 +11002,1236 @@ Different independent contract review, Root adoption and explicit source grant a
   ]
 }
 ```
+
+
+## Q-S961-INT-1804, Root adopted bounded warning cleanup and file scope
+
+Root adopts the complete corrected warning proposal after independent pass2 `.claude/reviews/F-X405-Q1804-warning-census-contract-pass-2.md`, SHA-256 `7f7e90da129ab57a9eb7f2ba9493c75c66fb0a88e0ec4666456bd339919431f2`, reports0 defects,0 smells and0 nitpicks. Original immutable census manifest `3eb374178500d253d7bf7b00fff4208fe81b5f1344303fabdfb633763fdab269` and documentary successor `80cadb55666cc7629627cd337cf8b30f56e2d5f6f7e2dbb7412ff34eeb1a7fcb` retain the complete191-Rust source authority. The prior824916-byte329 contract remains an exact prefix, including Source29 source epoch. This closes documentary Q1811 only and adds prospective cleanup obligations, not source or strict-gate acceptance.
+
+The existing Drawing, Ruby and Glossary files are added for the exact warning-only edits below. Match actual implementation owner and frozen body, never a global name replacement. CT_RubyPr::from_raw160 and its live production caller464 remain ordinary. Keep HeldModelInput::DocPart and real whole-Glossary traversal. Separate functional Q1810 requires a complete original-input and caller contract before source work, and this cleanup grants no replacement API or input-domain change. Re-census against coherent current Source29 before editing, preserve actual substantive core bodies and all test behavior, and obtain affected review plus scoped strict/configuration evidence.
+
+### Complete adopted corrected proposal
+
+# Q1804 private warning cleanup proposal and separate DocPart frontier
+
+Normal bounded scratch author proposal for different independent review and Root adoption. No source grant, second plan or implementation. Canonical F405 is824916 bytes at3293050c. Its full prior contract, both adopted legacy setter additions, all acceptance criteria, profiles, complete LOCAL/four configurations, strict warning gate, broader producer closure, HLD and final riders remain exact.
+
+## Immutable evidence and cfg scope
+
+CHECK3 manifestbd12d6bc765ede73abcd4c7cc1972bae2cad94046399be023b2bd1e35e35877e is fully authenticated. Actual child5995 was waited, exit0, guarded355 source/30 config/5 HLD, ordinary default all-target check of lower/Layout/Native. Its5920-byte stderr06467a83 contains seven lower lib warning groups and ten Native lib warning groups. Lower lib-test has five groups, Native lib-test ten duplicates. This historical compilation is not strict lint or runtime and does not qualify Source29.
+
+All191 Rust files in the exact Source28 complete355 roster were statically searched. Zero Rust inputs are unresolved. SOURCE-INPUTS.json pins every full image or immutable git blob, hashes/bytes and commit where applicable.161 files match immutable git commit510278318595a5a459180c959e558125b32a06d9 exactly. Thirty changed inputs match authenticated earlier F405 capsules, including Source28 NativeDoc/Field/lowerText, Source26 lowerDoc, Source15 Control, Source17 Drawing/Glossary and Source9 Ruby. Source29 writer and moving Source55/currenttree are not authority. PINS.json authenticates all supplying capsule manifests and actual CHECK3. No product tools or executables were run.
+
+RAW-CALLS records broad exact-token search, including names reused by unrelated types. QUALIFIED-CALLS resolves the warned type/definition and carries every actual call, nearest function and test cfg basis. Retained production cores have a separate complete exact-token census. Do not treat unrelated CT_P, math/revision Field::from_raw or lower revision prepare_semantic names as consumers of the warned Native/CT_R/Ruby facade. The distinct CT_RubyPr::from_raw production helper is excluded from CT_Ruby facade call counts and remains available to its real production caller. All source branches were searched regardless of cfg feature, including existing test modules and integration binaries. This static census and recorded config30 do not replace actually compiling all configured feature sets.
+
+## Thirteen private facades with no actual caller
+
+Propose removal of ONLY the following existing private function definitions after independent review and a source grant. No call-site or substantive core behavior changes. Their exact-token census has one definition and no invocation in any of191 Rust inputs, except CT_R's unused prefix facade delegates to the test-only root facade as described below. No cfg(test) or allow attribute should retain a dead facade merely to silence it.
+
+| Existing file and line | Narrow proposed deletion | Substantive implementation retained |
+|---|---|---|
+| content_control.rs3187 | parse_inline_run | parse_inline_run_with_property and all actual production parsing callers |
+| text.rs11049 | CT_R::from_xml_with_prefixes | CT_R::from_xml_with_prefixes_and_root_in and property observation core. Remove this unused adapter before test-gating its child facade |
+| text.rs31749 | retained_raw_roots | retained_root_plan and emit_retained_roots, actual planning/emission callers unchanged |
+| glossary.rs70 | GlossaryXml::append_slice | append, append_retained and actual glossary edit/splice/map/event logic, Range import still required elsewhere |
+| Native document.rs22639 | prepare_semantic_run_projection | _in core and real supplied capture callers |
+| Native document.rs22671 | prepare_semantic_control_projection | _in core and real supplied capture callers |
+| Native document.rs22693 | prepare_semantic_table_projection | _in core and real supplied capture callers |
+| Native document.rs22705 | prepare_semantic_row_projection | _in core and real supplied capture callers |
+| Native document.rs22717 | prepare_semantic_cell_projection | _in core and real supplied capture callers |
+| Native document.rs59458 | layout_story_body | layout_story_body_in, real caller's current story/context selection |
+| Native field.rs3111 | navigation_exclusions_for_input | navigation_exclusions_for_input_in and actual LayoutInput/context/sequence work |
+| Native field.rs26522 | parsed_physical_field_paragraph | _in core, parse then physical projection order and selected capture |
+| Native field.rs27049 | paragraph_fragment_with_bindings | _in core, exact escaped values, real namespace admission and output |
+
+All paths above are under crates/rdocx-oxml/src unless marked Native, which means crates/rdocx/src. SOURCE-INPUTS and SOURCE-EXCERPTS give exact full paths. No public signatures disappear. pub(crate) remains private outside its crate. Deleting these never-invoked frontends cannot justify editing old tests, changing errors, replacing a real parent, or simplifying core algorithms.
+
+## Three genuinely test-only facades
+
+| Exact warned facade | Actual consumers and cfg | Proposed disposition |
+|---|---|---|
+| Drawing CT_Drawing::from_xml_with_prefixes at drawing.rs2402 | Lower document.rs21771 inside tests module16998, plus drawing.rs2761,2798,2896,3272 inside tests module2697. Five actual calls, including shared test parser. No production call | Add cfg(test) to this existing private facade only. Preserve all five calls and None/None/None delegation to production from_xml_with_prefixes_in |
+| Ruby CT_Ruby::from_raw at ruby.rs419 | Twenty actual lower document test calls at25386,25421,25433,25465,25513,25564,25600,25626,25654,25723,25755,25787,25826,25851,25886,25898,25928,25969,37782,37860 inside test module16998, plus ruby.rs787/822 inside test module781.22 actual calls. ruby.rs160 defines the distinct production CT_RubyPr::from_raw helper, called at464 and preserved | Add cfg(test) only to this existing facade. Preserve all22 calls and None input/text-facts/capture forwarding. Production from_raw_with_texts stays ordinary |
+| CT_R::from_xml_with_prefixes_and_root at text.rs11056 | Four lower document test calls24802,24862,24925,26006 inside module16998. Its only other current caller is the unused CT_R prefix facade at text.rs11053 | First remove the genuinely unused prefix facade. Then cfg(test) this existing root facade only, retaining four ordinary None-context test probes and actual _in core |
+
+These three choices are earned by named actual consumers, not blanket gating. Public CT_Drawing::from_xml and production lower CT_R/CT_Ruby parser cores remain available in every existing configuration. Do not migrate ordinary diagnostic tests to a fake acquired parent or change their None behavior merely to remove a facade. CT_P's similarly named methods stay entirely unchanged. No new parser, feature flag or public API is selected.
+
+## Unused body_work is an already adopted functional seam
+
+Native field.rs2284's unused variable is caused by field.rs2286 selecting the ordinary lower setter. Q1801 already adopted the substantive inherited sibling and actual same-parent caller migration. Q1803 separately adopted the inline-control setter. Source29 is actively implementing those, so this packet neither reads it nor claims warnings are removed there. Do not rename body_work to underscore, suppress it, remove the operand or reintroduce an ordinary root. Its closure belongs to actual Source29/current-source rebind and qualification, not a new cleanup mechanism.
+
+## Scope and preservation contract
+
+Native document.rs/field.rs, lower text.rs/content_control.rs/document.rs are already granted elsewhere, but this packet itself grants no edit. Warning cleanup additionally touches ONLY existing drawing.rs for one test cfg, existing ruby.rs for one test cfg and existing glossary.rs for the one unused append_slice deletion. Request a narrow reviewed scope grant for those three files before editing if not already present. The separate functional DocPart frontier below does not grant more glossary/document/building_block edits.
+
+For actual source preparation, rebind every definition and call to coherent Source29 or later, preserve all old public signatures, test names/order/literals and all existing core bodies byte-exact except separately authorized product changes. Show deleted definitions only, three exact cfg(test) attributes and no source feature/profile/snapshot changes. Preserve Native lower/upper work channels and ordinary error order. No allows, underscore masking, feature gate, generic, trait, source file/module, numerical hook or new API. No generated adapters or controllers are needed.
+
+After separately reviewed source, perform the currently required ordinary lower/Layout/Native all-target and configured checks once under Root's lane, then applicable strict warning/clippy gates and genuine full microscope. No successful result is supplied by this author packet. Broader caller/producer/accounting, actual regressions, INPUT/HLD/final feature debt remains open. Thirteen deletions plus three test cfg choices alone do not close strict warnings while DocPart's needed producer remains unwired.
+
+
+### Complete qualified caller inventory
+
+```json
+{
+  "parse_inline_run": [
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 3187,
+      "text": "fn parse_inline_run(",
+      "nearby": "3181:             StorySdtOwner::Row => Self::Row,\n3182:             StorySdtOwner::Inline => Self::Inline,\n3183:         }\n3184:     }\n3185: }\n3186: \n3187: fn parse_inline_run(\n3188:     xml: &[u8],\n3189:     inherited: &[String],\n3190:     input: Option<&crate::document::WordFieldInput>,\n3191:     text_facts: Option<&mut Vec<crate::text::ParsedWordText>>,",
+      "nearest_function_header": "3187: fn parse_inline_run(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "append_slice": [
+    {
+      "path": "crates/rdocx-oxml/src/glossary.rs",
+      "line": 70,
+      "text": "    fn append_slice(&mut self, other: &Self, range: Range<usize>) -> Result<()> {",
+      "nearby": "64:             self.events.extend(other.events);\n65:         }\n66:         self.bytes.extend(other.bytes);\n67:         Ok(())\n68:     }\n69: \n70:     fn append_slice(&mut self, other: &Self, range: Range<usize>) -> Result<()> {\n71:         let offset = self.bytes.len();\n72:         if let Some(map) = &mut self.source_map {\n73:             map.extend(\n74:                 &other",
+      "nearest_function_header": "70: fn append_slice(&mut self, other: &Self, range: Range<usize>) -> Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "retained_raw_roots": [
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31749,
+      "text": "pub(crate) fn retained_raw_roots<'a>(",
+      "nearby": "31743:         destination.push(*binding);\n31744:     }\n31745:     let plan = retained_root_plan(raw, word_prefixes, &destination, budget)?;\n31746:     Ok(Some(plan))\n31747: }\n31748: \n31749: pub(crate) fn retained_raw_roots<'a>(\n31750:     raw: &'a [u8],\n31751:     prefixes: &[String],\n31752:     destination: &[(&str, &str)],\n31753:     budget: usize,",
+      "nearest_function_header": "31749: pub(crate) fn retained_raw_roots<'a>(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "prepare_semantic_run_projection": [
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1911,
+      "text": "        prepare_semantic_run_projection(run, capture)?;",
+      "nearby": "1905:         }\n1906:     }\n1907:     for (_, _, _, control) in &mut value.content_controls {\n1908:         prepare_semantic_control_projection(control, capture)?;\n1909:     }\n1910:     for run in &mut value.runs {\n1911:         prepare_semantic_run_projection(run, capture)?;\n1912:     }\n1913:     Ok(())\n1914: }\n1915: ",
+      "nearest_function_header": "1901: pub(crate) fn prepare_semantic_paragraph_projection(value: &mut CT_P, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1916,
+      "text": "fn prepare_semantic_run_projection(value: &mut CT_R, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "nearby": "1910:     for run in &mut value.runs {\n1911:         prepare_semantic_run_projection(run, capture)?;\n1912:     }\n1913:     Ok(())\n1914: }\n1915: \n1916: fn prepare_semantic_run_projection(value: &mut CT_R, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1917:     for drawing in value\n1918:         .content\n1919:         .iter_mut()\n1920:         .filter_map(|content| {",
+      "nearest_function_header": "1916: fn prepare_semantic_run_projection(value: &mut CT_R, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1958,
+      "text": "            SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,",
+      "nearby": "1952:     for child in &mut value.content {\n1953:         match child {\n1954:             SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1955:             SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1956:             SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,\n1957:             SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,\n1958:             SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,\n1959:             SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n1960:             SdtContent::RawXml(_) => {}\n1961:         }\n1962:     }",
+      "nearest_function_header": "1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22639,
+      "text": "fn prepare_semantic_run_projection(value: &mut CT_R) -> Result<()> { prepare_semantic_run_projection_in(value, None) }",
+      "nearby": "22633:     for run in &mut value.runs {\n22634:         prepare_semantic_run_projection_in(run, capture)?;\n22635:     }\n22636:     Ok(())\n22637: }\n22638: \n22639: fn prepare_semantic_run_projection(value: &mut CT_R) -> Result<()> { prepare_semantic_run_projection_in(value, None) }\n22640: \n22641: fn prepare_semantic_run_projection_in(value: &mut CT_R, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {\n22642:     for drawing in value\n22643:         .content",
+      "nearest_function_header": "22639: fn prepare_semantic_run_projection(value: &mut CT_R) -> Result<()> { prepare_semantic_run_projection_in(value, None) }",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "prepare_semantic_control_projection": [
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1908,
+      "text": "        prepare_semantic_control_projection(control, capture)?;",
+      "nearby": "1902:     for (_, _, revision) in &mut value.revisions {\n1903:         if let Some(paragraph) = revision.physical_content_paragraph_mut_in(capture)? {\n1904:             prepare_semantic_paragraph_projection(paragraph, capture)?;\n1905:         }\n1906:     }\n1907:     for (_, _, _, control) in &mut value.content_controls {\n1908:         prepare_semantic_control_projection(control, capture)?;\n1909:     }\n1910:     for run in &mut value.runs {\n1911:         prepare_semantic_run_projection(run, capture)?;\n1912:     }",
+      "nearest_function_header": "1901: pub(crate) fn prepare_semantic_paragraph_projection(value: &mut CT_P, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1946,
+      "text": "fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "nearby": "1940:             }\n1941:         }\n1942:     }\n1943:     Ok(())\n1944: }\n1945: \n1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1947:     for (_, revision) in value.physical_revisions_mut() {\n1948:         if let Some(paragraph) = revision.physical_content_paragraph_mut_in(capture)? {\n1949:             prepare_semantic_paragraph_projection(paragraph, capture)?;\n1950:         }",
+      "nearest_function_header": "1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1959,
+      "text": "            SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,",
+      "nearby": "1953:         match child {\n1954:             SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1955:             SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1956:             SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,\n1957:             SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,\n1958:             SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,\n1959:             SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n1960:             SdtContent::RawXml(_) => {}\n1961:         }\n1962:     }\n1963:     Ok(())",
+      "nearest_function_header": "1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1968,
+      "text": "        prepare_semantic_control_projection(control, capture)?;",
+      "nearby": "1962:     }\n1963:     Ok(())\n1964: }\n1965: \n1966: fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1967:     for (_, _, control) in &mut value.content_controls {\n1968:         prepare_semantic_control_projection(control, capture)?;\n1969:     }\n1970:     for row in &mut value.rows {\n1971:         prepare_semantic_row_projection(row, capture)?;\n1972:     }",
+      "nearest_function_header": "1966: fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1978,
+      "text": "        prepare_semantic_control_projection(control, capture)?;",
+      "nearby": "1972:     }\n1973:     Ok(())\n1974: }\n1975: \n1976: fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1977:     for (_, _, control) in &mut value.content_controls {\n1978:         prepare_semantic_control_projection(control, capture)?;\n1979:     }\n1980:     for cell in &mut value.cells {\n1981:         prepare_semantic_cell_projection(cell, capture)?;\n1982:     }",
+      "nearest_function_header": "1976: fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1991,
+      "text": "            CellContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,",
+      "nearby": "1985: \n1986: fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1987:     for content in &mut value.content {\n1988:         match content {\n1989:             CellContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1990:             CellContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1991:             CellContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n1992:         }\n1993:     }\n1994:     Ok(())\n1995: }",
+      "nearest_function_header": "1986: fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 2068,
+      "text": "            BodyContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,",
+      "nearby": "2062:         if !semantic_projection_may_touch(value) {\n2063:             continue;\n2064:         }\n2065:         match std::sync::Arc::make_mut(value) {\n2066:             BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n2067:             BodyContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n2068:             BodyContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n2069:             BodyContent::RawXml(_) => {}\n2070:         }\n2071:     }\n2072:     Ok(())",
+      "nearest_function_header": "2058: fn prepare_semantic_body_projection(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22671,
+      "text": "fn prepare_semantic_control_projection(value: &mut CT_Sdt) -> Result<()> { prepare_semantic_control_projection_in(value, None) }",
+      "nearby": "22665:             }\n22666:         }\n22667:     }\n22668:     Ok(())\n22669: }\n22670: \n22671: fn prepare_semantic_control_projection(value: &mut CT_Sdt) -> Result<()> { prepare_semantic_control_projection_in(value, None) }\n22672: \n22673: fn prepare_semantic_control_projection_in(value: &mut CT_Sdt, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {\n22674:     for (_, revision) in value.physical_revisions_mut() {\n22675:         if let Some(paragraph) = (match capture { Some(work) => revision.physical_content_paragraph_mut_with_body_work(work), None => revision.physical_content_paragraph_mut() })? {",
+      "nearest_function_header": "22671: fn prepare_semantic_control_projection(value: &mut CT_Sdt) -> Result<()> { prepare_semantic_control_projection_in(value, None) }",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "prepare_semantic_table_projection": [
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1955,
+      "text": "            SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,",
+      "nearby": "1949:             prepare_semantic_paragraph_projection(paragraph, capture)?;\n1950:         }\n1951:     }\n1952:     for child in &mut value.content {\n1953:         match child {\n1954:             SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1955:             SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1956:             SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,\n1957:             SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,\n1958:             SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,\n1959:             SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,",
+      "nearest_function_header": "1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1966,
+      "text": "fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "nearby": "1960:             SdtContent::RawXml(_) => {}\n1961:         }\n1962:     }\n1963:     Ok(())\n1964: }\n1965: \n1966: fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1967:     for (_, _, control) in &mut value.content_controls {\n1968:         prepare_semantic_control_projection(control, capture)?;\n1969:     }\n1970:     for row in &mut value.rows {",
+      "nearest_function_header": "1966: fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1990,
+      "text": "            CellContent::Table(t) => prepare_semantic_table_projection(t, capture)?,",
+      "nearby": "1984: }\n1985: \n1986: fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1987:     for content in &mut value.content {\n1988:         match content {\n1989:             CellContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1990:             CellContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1991:             CellContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n1992:         }\n1993:     }\n1994:     Ok(())",
+      "nearest_function_header": "1986: fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 2067,
+      "text": "            BodyContent::Table(t) => prepare_semantic_table_projection(t, capture)?,",
+      "nearby": "2061:     for value in values {\n2062:         if !semantic_projection_may_touch(value) {\n2063:             continue;\n2064:         }\n2065:         match std::sync::Arc::make_mut(value) {\n2066:             BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n2067:             BodyContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n2068:             BodyContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n2069:             BodyContent::RawXml(_) => {}\n2070:         }\n2071:     }",
+      "nearest_function_header": "2058: fn prepare_semantic_body_projection(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22693,
+      "text": "fn prepare_semantic_table_projection(value: &mut CT_Tbl) -> Result<()> { prepare_semantic_table_projection_in(value, None) }",
+      "nearby": "22687:             SdtContent::RawXml(_) => {}\n22688:         }\n22689:     }\n22690:     Ok(())\n22691: }\n22692: \n22693: fn prepare_semantic_table_projection(value: &mut CT_Tbl) -> Result<()> { prepare_semantic_table_projection_in(value, None) }\n22694: \n22695: fn prepare_semantic_table_projection_in(value: &mut CT_Tbl, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {\n22696:     for (_, _, control) in &mut value.content_controls {\n22697:         prepare_semantic_control_projection_in(control, capture)?;",
+      "nearest_function_header": "22693: fn prepare_semantic_table_projection(value: &mut CT_Tbl) -> Result<()> { prepare_semantic_table_projection_in(value, None) }",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "prepare_semantic_row_projection": [
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1956,
+      "text": "            SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,",
+      "nearby": "1950:         }\n1951:     }\n1952:     for child in &mut value.content {\n1953:         match child {\n1954:             SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1955:             SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1956:             SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,\n1957:             SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,\n1958:             SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,\n1959:             SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n1960:             SdtContent::RawXml(_) => {}",
+      "nearest_function_header": "1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1971,
+      "text": "        prepare_semantic_row_projection(row, capture)?;",
+      "nearby": "1965: \n1966: fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1967:     for (_, _, control) in &mut value.content_controls {\n1968:         prepare_semantic_control_projection(control, capture)?;\n1969:     }\n1970:     for row in &mut value.rows {\n1971:         prepare_semantic_row_projection(row, capture)?;\n1972:     }\n1973:     Ok(())\n1974: }\n1975: ",
+      "nearest_function_header": "1966: fn prepare_semantic_table_projection(value: &mut CT_Tbl, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1976,
+      "text": "fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "nearby": "1970:     for row in &mut value.rows {\n1971:         prepare_semantic_row_projection(row, capture)?;\n1972:     }\n1973:     Ok(())\n1974: }\n1975: \n1976: fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1977:     for (_, _, control) in &mut value.content_controls {\n1978:         prepare_semantic_control_projection(control, capture)?;\n1979:     }\n1980:     for cell in &mut value.cells {",
+      "nearest_function_header": "1976: fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22705,
+      "text": "fn prepare_semantic_row_projection(value: &mut CT_Row) -> Result<()> { prepare_semantic_row_projection_in(value, None) }",
+      "nearby": "22699:     for row in &mut value.rows {\n22700:         prepare_semantic_row_projection_in(row, capture)?;\n22701:     }\n22702:     Ok(())\n22703: }\n22704: \n22705: fn prepare_semantic_row_projection(value: &mut CT_Row) -> Result<()> { prepare_semantic_row_projection_in(value, None) }\n22706: \n22707: fn prepare_semantic_row_projection_in(value: &mut CT_Row, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {\n22708:     for (_, _, control) in &mut value.content_controls {\n22709:         prepare_semantic_control_projection_in(control, capture)?;",
+      "nearest_function_header": "22705: fn prepare_semantic_row_projection(value: &mut CT_Row) -> Result<()> { prepare_semantic_row_projection_in(value, None) }",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "prepare_semantic_cell_projection": [
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1957,
+      "text": "            SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,",
+      "nearby": "1951:     }\n1952:     for child in &mut value.content {\n1953:         match child {\n1954:             SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1955:             SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,\n1956:             SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,\n1957:             SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,\n1958:             SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,\n1959:             SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,\n1960:             SdtContent::RawXml(_) => {}\n1961:         }",
+      "nearest_function_header": "1946: fn prepare_semantic_control_projection(value: &mut CT_Sdt, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1981,
+      "text": "        prepare_semantic_cell_projection(cell, capture)?;",
+      "nearby": "1975: \n1976: fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1977:     for (_, _, control) in &mut value.content_controls {\n1978:         prepare_semantic_control_projection(control, capture)?;\n1979:     }\n1980:     for cell in &mut value.cells {\n1981:         prepare_semantic_cell_projection(cell, capture)?;\n1982:     }\n1983:     Ok(())\n1984: }\n1985: ",
+      "nearest_function_header": "1976: fn prepare_semantic_row_projection(value: &mut CT_Row, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1986,
+      "text": "fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "nearby": "1980:     for cell in &mut value.cells {\n1981:         prepare_semantic_cell_projection(cell, capture)?;\n1982:     }\n1983:     Ok(())\n1984: }\n1985: \n1986: fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {\n1987:     for content in &mut value.content {\n1988:         match content {\n1989:             CellContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,\n1990:             CellContent::Table(t) => prepare_semantic_table_projection(t, capture)?,",
+      "nearest_function_header": "1986: fn prepare_semantic_cell_projection(value: &mut CT_Tc, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> crate::Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22717,
+      "text": "fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> Result<()> { prepare_semantic_cell_projection_in(value, None) }",
+      "nearby": "22711:     for cell in &mut value.cells {\n22712:         prepare_semantic_cell_projection_in(cell, capture)?;\n22713:     }\n22714:     Ok(())\n22715: }\n22716: \n22717: fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> Result<()> { prepare_semantic_cell_projection_in(value, None) }\n22718: \n22719: fn prepare_semantic_cell_projection_in(value: &mut CT_Tc, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {\n22720:     for content in &mut value.content {\n22721:         match content {",
+      "nearest_function_header": "22717: fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> Result<()> { prepare_semantic_cell_projection_in(value, None) }",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "layout_story_body": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 59458,
+      "text": "    fn layout_story_body(&self, story: &StoryId) -> Result<rdocx_oxml::document::CT_Body> { self.layout_story_body_in(story, None) }",
+      "nearby": "59452:             .pages\n59453:             .get(page_index)\n59454:             .map(|page| page.as_ref().clone()))\n59455:     }\n59456: \n59457:     /// Build a LayoutInput from the document's current state.\n59458:     fn layout_story_body(&self, story: &StoryId) -> Result<rdocx_oxml::document::CT_Body> { self.layout_story_body_in(story, None) }\n59459: \n59460:     fn layout_story_body_in(&self, story: &StoryId, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<rdocx_oxml::document::CT_Body> {\n59461:         let (sources, content, children) = self.spanned_story_sources_with_body_work(capture)?;\n59462:         let (source, owner, _) = self.story_source_owner_and_layout_in(story, false, sources, &content, &children)?;",
+      "nearest_function_header": "59458: fn layout_story_body(&self, story: &StoryId) -> Result<rdocx_oxml::document::CT_Body> { self.layout_story_body_in(story, None) }",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "navigation_exclusions_for_input": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3111,
+      "text": "    pub(crate) fn navigation_exclusions_for_input(",
+      "nearby": "3105:     // Admission makes an evaluator refusal of a converted simple owner\n3106:     // unreachable from input, so the commit guard needs this refusal seam.\n3107:     static FORCE_TOC_KEEP_STORED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };\n3108: }\n3109: \n3110: impl Document {\n3111:     pub(crate) fn navigation_exclusions_for_input(\n3112:         &self,\n3113:         input: &rdocx_layout::LayoutInput,\n3114:     ) -> Result<Option<Arc<rdocx_layout::WordSequenceSnapshot>>> { self.navigation_exclusions_for_input_in(input, None) }\n3115: ",
+      "nearest_function_header": "3111: pub(crate) fn navigation_exclusions_for_input(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "parsed_physical_field_paragraph": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26522,
+      "text": "fn parsed_physical_field_paragraph(xml: &[u8]) -> Result<CT_P> {",
+      "nearby": "26516:     end: usize,\n26517:     general_context: bool,\n26518:     original: CT_P,\n26519:     paragraph: CT_P,\n26520: }\n26521: \n26522: fn parsed_physical_field_paragraph(xml: &[u8]) -> Result<CT_P> {\n26523:     parsed_physical_field_paragraph_in(xml, None)\n26524: }\n26525: \n26526: fn parsed_physical_field_paragraph_in(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<CT_P> {",
+      "nearest_function_header": "26522: fn parsed_physical_field_paragraph(xml: &[u8]) -> Result<CT_P> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "paragraph_fragment_with_bindings": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 27049,
+      "text": "fn paragraph_fragment_with_bindings(",
+      "nearby": "27043:             );\n27044:         }\n27045:     }\n27046:     Ok(())\n27047: }\n27048: \n27049: fn paragraph_fragment_with_bindings(\n27050:     raw: &[u8],\n27051:     start_len: usize,\n27052:     bindings: &BTreeMap<String, Vec<u8>>,\n27053: ) -> Result<Vec<u8>> {",
+      "nearest_function_header": "27049: fn paragraph_fragment_with_bindings(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "CT_Drawing::from_xml_with_prefixes": [
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 21771,
+      "text": "        let drawing = crate::drawing::CT_Drawing::from_xml_with_prefixes(",
+      "nearby": "21765:         // control. These are unknown wrappers, never recursive typed tables.\n21766:         let mut reader = quick_xml::Reader::from_str(&drawing_source);\n21767:         assert!(matches!(\n21768:             reader.read_event().unwrap(),\n21769:             quick_xml::events::Event::Start(_)\n21770:         ));\n21771:         let drawing = crate::drawing::CT_Drawing::from_xml_with_prefixes(\n21772:             &mut reader,\n21773:             &[\"w\".into()],\n21774:             &[\"w\".into()],\n21775:         )",
+      "nearest_function_header": "21756: fn fx211_anchor_opaque_table_wrappers_do_not_consume_modeled_limit() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2402,
+      "text": "    pub(crate) fn from_xml_with_prefixes(",
+      "nearby": "2396:         let capture = admitted.body_capture().ok_or_else(|| crate::OxmlError::InvalidValue(\"Body raw namespace accounting state unavailable\".into()))?;\n2397:         let drawing = Self::from_xml_with_prefixes_in(reader, &[], &[], None, None, Some(&capture))?;\n2398:         capture.finish()?;\n2399:         Ok(drawing)\n2400:     }\n2401: \n2402:     pub(crate) fn from_xml_with_prefixes(\n2403:         reader: &mut Reader<&[u8]>,\n2404:         prefixes: &[String],\n2405:         ancestor_prefixes: &[String],\n2406:     ) -> Result<Self> {",
+      "nearest_function_header": "2402: pub(crate) fn from_xml_with_prefixes(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2761,
+      "text": "                CT_Drawing::from_xml_with_prefixes(&mut reader, &ancestor, &ancestor).unwrap();",
+      "nearby": "2755:                 r#\"<wp:{owner}><wp:docPr id=\"1\"/><a:graphic><a:graphicData uri=\"urn:producer\"/></a:graphic></wp:{owner}>\"#\n2756:             );\n2757:             let xml = format!(\"<w:drawing>{raw}</w:drawing>\");\n2758:             let mut reader = Reader::from_str(&xml);\n2759:             reader.read_event().unwrap();\n2760:             let drawing =\n2761:                 CT_Drawing::from_xml_with_prefixes(&mut reader, &ancestor, &ancestor).unwrap();\n2762:             let retained = drawing\n2763:                 .inline\n2764:                 .as_ref()\n2765:                 .and_then(|owner| owner.raw_xml.as_ref())",
+      "nearest_function_header": "2746: fn fx211_imported_drawing_retains_only_lost_wrapper_bindings() {",
+      "cfg_basis": "cfg(test) enclosing tests module at2697"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2798,
+      "text": "            let drawing = CT_Drawing::from_xml_with_prefixes(&mut reader, &scope, &parent).unwrap();",
+      "nearby": "2792:             ];\n2793:             let mut reader = Reader::from_str(&xml);\n2794:             let Event::Start(start) = reader.read_event().unwrap() else {\n2795:                 unreachable!()\n2796:             };\n2797:             let scope = crate::numbering::word_prefixes_at(&start, &parent).unwrap();\n2798:             let drawing = CT_Drawing::from_xml_with_prefixes(&mut reader, &scope, &parent).unwrap();\n2799:             let retained = drawing\n2800:                 .inline\n2801:                 .as_ref()\n2802:                 .and_then(|owner| owner.raw_xml.as_ref())",
+      "nearest_function_header": "2746: fn fx211_imported_drawing_retains_only_lost_wrapper_bindings() {",
+      "cfg_basis": "cfg(test) enclosing tests module at2697"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2896,
+      "text": "        CT_Drawing::from_xml_with_prefixes(&mut reader, &prefixes, &[]).unwrap()",
+      "nearby": "2890:                     break crate::numbering::word_prefixes_at(e, &[]).unwrap();\n2891:                 }\n2892:                 _ => {}\n2893:             }\n2894:             buf.clear();\n2895:         };\n2896:         CT_Drawing::from_xml_with_prefixes(&mut reader, &prefixes, &[]).unwrap()\n2897:     }\n2898: \n2899:     fn parse_inline_direct(xml: &str) -> CT_Inline {\n2900:         let mut reader = NsReader::from_str(xml);",
+      "nearest_function_header": "2870: fn parse_drawing(xml: &str) -> CT_Drawing {",
+      "cfg_basis": "cfg(test) enclosing tests module at2697"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 3272,
+      "text": "            let direct = CT_Drawing::from_xml_with_prefixes(&mut reader, &prefixes, &[]).unwrap();",
+      "nearby": "3266:             let mut reader = Reader::from_str(&raw);\n3267:             let mut buffer = Vec::new();\n3268:             let Event::Start(root) = reader.read_event_into(&mut buffer).unwrap() else {\n3269:                 unreachable!()\n3270:             };\n3271:             let prefixes = crate::numbering::word_prefixes_at(&root, &[]).unwrap();\n3272:             let direct = CT_Drawing::from_xml_with_prefixes(&mut reader, &prefixes, &[]).unwrap();\n3273:             let alternate = format!(\n3274:                 r#\"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"wps\">{raw}</mc:Choice><mc:Fallback><w:r xmlns:w=\"{}\"><w:t>UNSELECTED</w:t></w:r></mc:Fallback></mc:AlternateContent>\"#,\n3275:                 crate::namespace::W_NS\n3276:             );",
+      "nearest_function_header": "3249: fn direct_and_selected_drawing_sources_preserve_field_and_literal_whitespace() {",
+      "cfg_basis": "cfg(test) enclosing tests module at2697"
+    }
+  ],
+  "CT_Ruby::from_raw": [
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25386,
+      "text": "            crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25380:         let runs = \"<w:r><x:opaque/></w:r>\".repeat(200);\n25381:         let ruby = format!(\n25382:             \"<w:ruby xmlns:w=\\\"{word}\\\" xmlns:x=\\\"{uri}\\\"><w:rubyPr>BAD</w:rubyPr><w:rt>{runs}</w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby>\"\n25383:         );\n25384:         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25385:         assert!(\n25386:             crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25387:                 .unwrap()\n25388:                 .is_none()\n25389:         );\n25390:         assert_eq!(",
+      "nearest_function_header": "25377: fn original_capture_ruby_early_raw_action_skips_unconstructed_run_records() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25421,
+      "text": "            crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25415:         let tail = \"<w:r><x:opaque/></w:r>\".repeat(200);\n25416:         let ruby = format!(\n25417:             \"<w:ruby xmlns:w=\\\"{word}\\\" xmlns:x=\\\"{uri}\\\"><w:rt><w:r><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase>{tail}</w:rubyBase></w:ruby>\"\n25418:         );\n25419:         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25420:         assert!(\n25421:             crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25422:                 .unwrap()\n25423:                 .is_none()\n25424:         );\n25425:         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);",
+      "nearest_function_header": "25412: fn original_capture_ruby_late_rejection_stops_only_future_constructors() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25433,
+      "text": "        assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());",
+      "nearby": "25427:             \"<w:document xmlns:w=\\\"{word}\\\"><w:body><w:p>{ruby}</w:p></w:body></w:document>\"\n25428:         );\n25429:         super::CT_Document::from_xml(source.as_bytes()).unwrap();\n25430:         let typed = source.replace(\"<w:rubyPr>BAD</w:rubyPr>\", \"<w:rubyPr/>\");\n25431:         assert!(super::admit_word_xml(typed.as_bytes(), &[], None).is_err());\n25432:         let earlier_error = ruby.replace(\"<w:t>prefix</w:t>\", \"<w:commentReference w:id=\\\"bad\\\"/>\");\n25433:         assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());\n25434:         let outer = format!(\n25435:             \"<w:sdt xmlns:w=\\\"{word}\\\"><w:sdtContent><w:p>{earlier_error}</w:p></w:sdtContent></w:sdt>\"\n25436:         );\n25437:         let admitted = super::admit_word_source(",
+      "nearest_function_header": "25412: fn original_capture_ruby_late_rejection_stops_only_future_constructors() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25465,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25459:         ] {\n25460:             let ruby = format!(\n25461:                 r#\"<w:ruby xmlns:w=\"{word}\" xmlns:x=\"{uri}\"><w:rt>{prefix}</w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase>{tail}</w:rubyBase></w:ruby>\"#\n25462:             );\n25463:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25464:             assert!(\n25465:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25466:                     .unwrap()\n25467:                     .is_none()\n25468:             );\n25469:             let reached = crate::text::PARSED_RUN_CONSTRUCTIONS.get();",
+      "nearest_function_header": "25451: fn original_capture_ruby_all_reached_runs_keep_late_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25513,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25507:         ] {\n25508:             let ruby = format!(\n25509:                 r#\"<w:ruby xmlns:w=\"{word}\" xmlns:x=\"{uri}\"><w:rubyPr>{property}BAD</w:rubyPr><w:rubyBase>{tail}</w:rubyBase></w:ruby>\"#\n25510:             );\n25511:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25512:             assert!(\n25513:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25514:                     .unwrap()\n25515:                     .is_none()\n25516:             );\n25517:             assert_eq!(",
+      "nearest_function_header": "25498: fn original_capture_ruby_started_properties_keep_late_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25564,
+      "text": "                    crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25558:                 if aliased {\n25559:                     ruby = ruby.replace(\"w:\", \"q:\").replace(\"xmlns:w=\", \"xmlns:q=\");\n25560:                     ruby = ruby.replacen(\"<q:ruby \", \"<q:ruby xmlns:w=\\\"urn:foreign\\\" \", 1);\n25561:                 }\n25562:                 crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25563:                 assert!(\n25564:                     crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25565:                         .unwrap()\n25566:                         .is_none()\n25567:                 );\n25568:                 assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);",
+      "nearest_function_header": "25546: fn original_capture_ruby_captured_root_prefix_defers_completion_until_success() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25600,
+      "text": "        assert!(crate::ruby::CT_Ruby::from_raw(&ruby, &[]).is_err());",
+      "nearby": "25594:             r#\"<w:ruby xmlns:w=\"{word}\"><w:rubyPr><w:hps w:val=\"10\"></w:hps><w:lid w:val=\"\"#\n25595:         )\n25596:         .into_bytes();\n25597:         ruby.push(0xff);\n25598:         ruby.extend_from_slice(b\"\\\"><w:r><w:commentReference w:id=\\\"bad\\\"/></w:r></w:lid>BAD</w:rubyPr><w:rubyBase><w:r/></w:rubyBase></w:ruby>\");\n25599:         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25600:         assert!(crate::ruby::CT_Ruby::from_raw(&ruby, &[]).is_err());\n25601:         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);\n25602:         let mut source = format!(r#\"<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p>\"#).into_bytes();\n25603:         source.extend_from_slice(&ruby);\n25604:         source.extend_from_slice(b\"</w:p></w:sdtContent></w:sdt>\");",
+      "nearest_function_header": "25591: fn original_capture_ruby_started_property_error_precedes_later_none() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25626,
+      "text": "            assert!(crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[]).is_err());",
+      "nearby": "25620:         let word = crate::namespace::W_NS;\n25621:         let value = \"a\".repeat(64 * 1024);\n25622:         for suffix in [\"<w:opaque></w:wrong>\", \"<w:opaque></w:lid>\"] {\n25623:             let ruby =\n25624:                 format!(r#\"<w:ruby xmlns:w=\"{word}\"><w:rubyPr><w:lid w:val=\"{value}\">{suffix}\"#);\n25625:             crate::ruby::RUBY_PROPERTY_READS.set(0);\n25626:             assert!(crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[]).is_err());\n25627:             assert_eq!(\n25628:                 crate::ruby::RUBY_PROPERTY_READS.get(),\n25629:                 0,\n25630:                 \"actual capture fails before scalar allocation\"",
+      "nearest_function_header": "25619: fn original_capture_ruby_failed_started_capture_never_decodes_large_scalar() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25654,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25648:             let ruby = format!(\n25649:                 r#\"<w:ruby xmlns:w=\"{word}\"><w:rubyPr><w:lid w:val=\"{value}\"><w:opaque xmlns:w=\"urn:foreign\">{closing}\"#\n25650:             );\n25651:             crate::ruby::RUBY_PROPERTY_READS.set(0);\n25652:             crate::ruby::RUBY_PROPERTY_LANGUAGE_BYTES.set(0);\n25653:             assert!(\n25654:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25655:                     .unwrap()\n25656:                     .is_none(),\n25657:                 \"EOF capture is intentionally permissive and missing base is None\"\n25658:             );",
+      "nearest_function_header": "25644: fn original_capture_ruby_eof_capture_keeps_actual_scalar_and_opening_context() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25723,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25717:         ] {\n25718:             let ruby = format!(\n25719:                 r#\"<w:ruby xmlns:w=\"{word}\" xmlns:x=\"{uri}\"><w:rt><w:r><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>{property}BAD</w:rubyPr><w:rubyBase>{tail}</w:rubyBase></w:ruby>\"#\n25720:             );\n25721:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25722:             assert!(\n25723:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25724:                     .unwrap()\n25725:                     .is_none()\n25726:             );\n25727:             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);",
+      "nearest_function_header": "25706: fn original_capture_ruby_empty_raw_properties_defer_only_completion() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25755,
+      "text": "            assert!(crate::ruby::CT_Ruby::from_raw(&earlier_error, &[]).is_err());",
+      "nearby": "25749:                 .into_bytes();\n25750:             let offset = earlier_error\n25751:                 .windows(7)\n25752:                 .position(|bytes| bytes == b\"INVALID\")\n25753:                 .unwrap();\n25754:             earlier_error.splice(offset..offset + 7, [0xff]);\n25755:             assert!(crate::ruby::CT_Ruby::from_raw(&earlier_error, &[]).is_err());\n25756:             let mut outer = format!(r#\"<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p>\"#).into_bytes();\n25757:             outer.extend_from_slice(&earlier_error);\n25758:             outer.extend_from_slice(b\"</w:p></w:sdtContent></w:sdt>\");\n25759:             let admitted = super::admit_word_source(",
+      "nearest_function_header": "25706: fn original_capture_ruby_empty_raw_properties_defer_only_completion() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25787,
+      "text": "            crate::ruby::CT_Ruby::from_raw(&ruby, &[])",
+      "nearby": "25781:         .into_bytes();\n25782:         ruby.push(0xff);\n25783:         ruby.extend_from_slice(\n25784:             b\"\\\"/></w:rubyPr><w:rt><w:r/></w:rt><w:rubyBase><w:r/></w:rubyBase></w:ruby>\",\n25785:         );\n25786:         assert!(\n25787:             crate::ruby::CT_Ruby::from_raw(&ruby, &[])\n25788:                 .unwrap()\n25789:                 .is_none()\n25790:         );\n25791:         let mut outer = format!(r#\"<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p>\"#).into_bytes();",
+      "nearest_function_header": "25776: fn original_capture_ruby_unknown_property_prefix_cannot_promote_later_error() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25826,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25820:         ] {\n25821:             let ruby = format!(\n25822:                 r#\"<w:ruby xmlns:w=\"{word}\" xmlns:x=\"{uri}\"><w:rt><w:r><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>{property}BAD</w:rubyPr><w:rubyBase>{tail}</w:rubyBase></w:ruby>\"#\n25823:             );\n25824:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25825:             assert!(\n25826:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25827:                     .unwrap()\n25828:                     .is_none()\n25829:             );\n25830:             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);",
+      "nearest_function_header": "25808: fn original_capture_ruby_property_prefix_keeps_late_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25851,
+      "text": "            assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());",
+      "nearby": "25845:                 );\n25846:             }\n25847:             let typed = source.replace(\"BAD</w:rubyPr>\", \"</w:rubyPr>\");\n25848:             assert!(super::admit_word_xml(typed.as_bytes(), &[], None).is_err());\n25849:             let earlier_error =\n25850:                 ruby.replace(\"<w:t>prefix</w:t>\", r#\"<w:commentReference w:id=\"bad\"/>\"#);\n25851:             assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());\n25852:             let outer = format!(\n25853:                 r#\"<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p>{earlier_error}</w:p></w:sdtContent></w:sdt>\"#\n25854:             );\n25855:             let admitted = super::admit_word_source(",
+      "nearest_function_header": "25808: fn original_capture_ruby_property_prefix_keeps_late_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25886,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25880:         ] {\n25881:             let ruby = format!(\n25882:                 r#\"<w:ruby xmlns:w=\"{word}\" xmlns:x=\"{uri}\"><w:rt><w:r><w:rPr>{bold}</w:rPr><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase>{tail}</w:rubyBase></w:ruby>\"#\n25883:             );\n25884:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25885:             assert!(\n25886:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25887:                     .unwrap()\n25888:                     .is_none()\n25889:             );\n25890:             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);",
+      "nearest_function_header": "25871: fn original_capture_ruby_proved_bold_prefix_keeps_late_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25898,
+      "text": "            assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());",
+      "nearby": "25892:                 r#\"<w:document xmlns:w=\"{word}\"><w:body><w:p>{ruby}</w:p></w:body></w:document>\"#\n25893:             );\n25894:             outcomes.push(super::CT_Document::from_xml(source.as_bytes()).is_ok());\n25895:             let typed = source.replace(\"<w:rubyPr>BAD</w:rubyPr>\", \"<w:rubyPr/>\");\n25896:             assert!(super::admit_word_xml(typed.as_bytes(), &[], None).is_err());\n25897:             let earlier_error = ruby.replace(\"</w:rPr>\", r#\"<w:sz w:val=\"bad\"/></w:rPr>\"#);\n25898:             assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());\n25899:             let outer = format!(\n25900:                 r#\"<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p>{earlier_error}</w:p></w:sdtContent></w:sdt>\"#\n25901:             );\n25902:             let admitted = super::admit_word_source(",
+      "nearest_function_header": "25871: fn original_capture_ruby_proved_bold_prefix_keeps_late_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25928,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "25922:         for first in [\"<w:rt x:keep=\\\"1\\\">\", \"<w:rt><x:opaque/>\"] {\n25923:             let ruby = format!(\n25924:                 \"<w:ruby xmlns:w=\\\"{word}\\\" xmlns:x=\\\"{uri}\\\">{first}<w:r><w:commentReference w:id=\\\"bad\\\"/></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r/></w:rubyBase></w:ruby>\"\n25925:             );\n25926:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25927:             assert!(\n25928:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n25929:                     .unwrap()\n25930:                     .is_none()\n25931:             );\n25932:             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);",
+      "nearest_function_header": "25919: fn original_capture_ruby_early_none_cannot_promote_unexecuted_run_error() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 25969,
+      "text": "            let ordinary = crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[]).unwrap();",
+      "nearby": "25963:         let runs = \"<w:r><x:opaque/></w:r>\".repeat(200);\n25964:         for (properties, late, raw) in [(\"\", \"\", false), (\"\", \"<w:rubyPr>BAD</w:rubyPr>\", true)] {\n25965:             let ruby = format!(\n25966:                 \"<w:ruby xmlns:w=\\\"{word}\\\" xmlns:x=\\\"{uri}\\\"><w:rubyPr>{properties}</w:rubyPr><w:rt>{runs}</w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase>{late}</w:ruby>\"\n25967:             );\n25968:             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n25969:             let ordinary = crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[]).unwrap();\n25970:             assert_eq!(ordinary.is_none(), raw);\n25971:             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 201);\n25972:             let source = format!(\n25973:                 \"<w:document xmlns:w=\\\"{word}\\\"><w:body><w:p>{ruby}</w:p></w:body></w:document>\"",
+      "nearest_function_header": "25960: fn original_capture_ruby_late_raw_preserves_prior_run_work() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 37782,
+      "text": "                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])",
+      "nearby": "37776:             r#\"<w:b/><w:b xmlns:x=\"urn:kept\" x:flag=\"kept\"/>\"#,\n37777:         ] {\n37778:             let ruby = format!(\n37779:                 r#\"<w:ruby xmlns:w=\"{word}\"><w:rt><w:r><w:rPr>{bold}</w:rPr><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r><w:rPr><w:sz w:val=\"bad\"/></w:rPr></w:r></w:rubyBase></w:ruby>\"#\n37780:             );\n37781:             assert!(\n37782:                 crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])\n37783:                     .unwrap()\n37784:                     .is_none()\n37785:             );\n37786:             let document = format!(",
+      "nearest_function_header": "37772: fn fx395_retained_bold_keeps_actual_late_ruby_none_boundary() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 37860,
+      "text": "            crate::ruby::CT_Ruby::from_raw(shadow.as_bytes(), &[])",
+      "nearby": "37854:             );\n37855:         }\n37856:         let shadow = format!(\n37857:             r#\"<w:ruby xmlns:w=\"{word}\"><w:rt><w:r><w:rPr xmlns:mc=\"{mc}\"><w:b xmlns:mc=\"urn:foreign\" mc:Ignorable=\"&oops;\"/></w:rPr><w:t>D</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r><w:rPr><w:sz w:val=\"bad\"/></w:rPr></w:r></w:rubyBase></w:ruby>\"#\n37858:         );\n37859:         assert!(\n37860:             crate::ruby::CT_Ruby::from_raw(shadow.as_bytes(), &[])\n37861:                 .unwrap()\n37862:                 .is_none()\n37863:         );\n37864:         let document = format!(",
+      "nearest_function_header": "37807: fn fx395_borrowed_property_preflight_keeps_actual_errors_and_local_shadows() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 160,
+      "text": "    fn from_raw(raw: &[u8], word_prefixes: &[String]) -> Result<Option<Self>> {",
+      "nearby": "154: \n155: impl CT_RubyPr {\n156:     /// Parse `w:rubyPr` from its captured source.\n157:     ///\n158:     /// `None` reports non-whitespace character data this model cannot write\n159:     /// back exactly, so the whole annotation stays raw.\n160:     fn from_raw(raw: &[u8], word_prefixes: &[String]) -> Result<Option<Self>> {\n161:         let mut reader = Reader::from_reader(raw);\n162:         reader.config_mut().trim_text(false);\n163:         let mut properties = CT_RubyPr::default();\n164:         let mut word_prefixes = word_prefixes.to_vec();",
+      "nearest_function_header": "160: fn from_raw(raw: &[u8], word_prefixes: &[String]) -> Result<Option<Self>> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 419,
+      "text": "    pub(crate) fn from_raw(",
+      "nearby": "413:     ///\n414:     /// Returns the annotation, with `base_start` and `base_end` left at zero\n415:     /// for the owning paragraph to fill, together with the base runs the\n416:     /// paragraph splices into its own run list. `None` means the source\n417:     /// carries something this model cannot write back exactly, so the caller\n418:     /// keeps the raw subtree instead.\n419:     pub(crate) fn from_raw(\n420:         raw: &[u8],\n421:         word_prefixes: &[String],\n422:     ) -> Result<Option<(Self, Vec<CT_R>)>> {\n423:         Self::from_raw_with_texts(raw, word_prefixes, None, None, None)",
+      "nearest_function_header": "419: pub(crate) fn from_raw(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 787,
+      "text": "        CT_Ruby::from_raw(source.as_bytes(), &[\"w\".to_owned()]).unwrap()",
+      "nearby": "781: mod tests {\n782:     use super::*;\n783:     use crate::namespace::W_NS;\n784: \n785:     fn parse(inner: &str) -> Option<(CT_Ruby, Vec<CT_R>)> {\n786:         let source = format!(r#\"<w:ruby xmlns:w=\"{W_NS}\">{inner}</w:ruby>\"#);\n787:         CT_Ruby::from_raw(source.as_bytes(), &[\"w\".to_owned()]).unwrap()\n788:     }\n789: \n790:     #[test]\n791:     fn a_full_ruby_parses_its_properties_its_phonetic_runs_and_its_base_runs() {",
+      "nearest_function_header": "785: fn parse(inner: &str) -> Option<(CT_Ruby, Vec<CT_R>)> {",
+      "cfg_basis": "cfg(test) enclosing tests module at781"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 822,
+      "text": "        let (ruby, base) = CT_Ruby::from_raw(source.as_bytes(), &[])",
+      "nearby": "816:             concat!(\n817:                 r#\"<q:ruby xmlns:q=\"{ns}\"><q:rt><q:r><q:t>\u3088\u307f</q:t></q:r></q:rt>\"#,\n818:                 r#\"<q:rubyBase><q:r><q:t>\u8aad</q:t></q:r></q:rubyBase></q:ruby>\"#,\n819:             ),\n820:             ns = W_NS\n821:         );\n822:         let (ruby, base) = CT_Ruby::from_raw(source.as_bytes(), &[])\n823:             .unwrap()\n824:             .expect(\"an aliased ruby is modelled\");\n825:         assert_eq!(ruby.ruby_text[0].text(), \"\u3088\u307f\");\n826:         assert_eq!(base[0].text(), \"\u8aad\");",
+      "nearest_function_header": "814: fn a_prefix_aliased_ruby_reads_through_its_own_alias() {",
+      "cfg_basis": "cfg(test) enclosing tests module at781"
+    }
+  ],
+  "CT_R::from_xml_with_prefixes": [
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11049,
+      "text": "    pub(crate) fn from_xml_with_prefixes(",
+      "nearby": "11043:                 Event::Eof => return Err(OxmlError::MissingElement(\"w:r root\".into())),\n11044:                 _ => {}\n11045:             }\n11046:         }\n11047:     }\n11048: \n11049:     pub(crate) fn from_xml_with_prefixes(\n11050:         reader: &mut Reader<&[u8]>,\n11051:         word_prefixes: &[String],\n11052:     ) -> Result<Self> {\n11053:         Self::from_xml_with_prefixes_and_root(reader, word_prefixes, None, None)",
+      "nearest_function_header": "11049: pub(crate) fn from_xml_with_prefixes(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "CT_R::from_xml_with_prefixes_and_root": [
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 24802,
+      "text": "                CT_R::from_xml_with_prefixes_and_root(&mut reader, &scope, Some(&start), None)",
+      "nearby": "24796:             let raw = format!(\"<w:r>{child}</w:r>\");\n24797:             let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());\n24798:             let quick_xml::events::Event::Start(start) = reader.read_event().unwrap() else {\n24799:                 panic!(\"run\")\n24800:             };\n24801:             let run =\n24802:                 CT_R::from_xml_with_prefixes_and_root(&mut reader, &scope, Some(&start), None)\n24803:                     .unwrap();\n24804:             assert!(\n24805:                 !run.content.iter().any(|content| matches!(\n24806:                     content,",
+      "nearest_function_header": "24782: fn original_capture_special_child_option_outcomes_charge_only_actual_raw_records() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 24862,
+      "text": "            let run = crate::text::CT_R::from_xml_with_prefixes_and_root(",
+      "nearby": "24856:         ] {\n24857:             let raw = format!(\"<w:r>{child}</w:r>\");\n24858:             let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());\n24859:             let quick_xml::events::Event::Start(start) = reader.read_event().unwrap() else {\n24860:                 panic!(\"run\")\n24861:             };\n24862:             let run = crate::text::CT_R::from_xml_with_prefixes_and_root(\n24863:                 &mut reader,\n24864:                 &scope,\n24865:                 Some(&start),\n24866:                 None,",
+      "nearest_function_header": "24845: fn original_capture_comment_reference_raw_carriers_match_actual_payload_decisions() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 24925,
+      "text": "            crate::text::CT_R::from_xml_with_prefixes_and_root(",
+      "nearby": "24919:         let comment = r#\"<w:r><w:commentReference w:id=\"q\"/></w:r>\"#;\n24920:         let mut reader = quick_xml::Reader::from_reader(comment.as_bytes());\n24921:         let quick_xml::events::Event::Start(start) = reader.read_event().unwrap() else {\n24922:             panic!(\"run\")\n24923:         };\n24924:         assert!(\n24925:             crate::text::CT_R::from_xml_with_prefixes_and_root(\n24926:                 &mut reader,\n24927:                 &[\"w\".to_owned()],\n24928:                 Some(&start),\n24929:                 None",
+      "nearest_function_header": "24915: fn original_capture_run_actions_keep_strict_comment_and_permissive_note_boundaries() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 26006,
+      "text": "            CT_R::from_xml_with_prefixes_and_root(&mut reader, &scope, Some(&start), None).unwrap();",
+      "nearby": "26000:         let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());\n26001:         let quick_xml::events::Event::Start(start) = reader.read_event().unwrap() else {\n26002:             panic!(\"run\")\n26003:         };\n26004:         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);\n26005:         let run =\n26006:             CT_R::from_xml_with_prefixes_and_root(&mut reader, &scope, Some(&start), None).unwrap();\n26007:         assert_eq!(\n26008:             crate::text::PARSED_RUN_CONSTRUCTIONS.get(),\n26009:             1,\n26010:             \"actual inline reader never constructs Word runs\"",
+      "nearest_function_header": "25985: fn original_capture_inline_drawing_opaque_word_names_are_not_model_owners() {",
+      "cfg_basis": "cfg(test) enclosing tests module at16998"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11053,
+      "text": "        Self::from_xml_with_prefixes_and_root(reader, word_prefixes, None, None)",
+      "nearby": "11047:     }\n11048: \n11049:     pub(crate) fn from_xml_with_prefixes(\n11050:         reader: &mut Reader<&[u8]>,\n11051:         word_prefixes: &[String],\n11052:     ) -> Result<Self> {\n11053:         Self::from_xml_with_prefixes_and_root(reader, word_prefixes, None, None)\n11054:     }\n11055: \n11056:     pub(crate) fn from_xml_with_prefixes_and_root(\n11057:         reader: &mut Reader<&[u8]>,",
+      "nearest_function_header": "11049: pub(crate) fn from_xml_with_prefixes(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11056,
+      "text": "    pub(crate) fn from_xml_with_prefixes_and_root(",
+      "nearby": "11050:         reader: &mut Reader<&[u8]>,\n11051:         word_prefixes: &[String],\n11052:     ) -> Result<Self> {\n11053:         Self::from_xml_with_prefixes_and_root(reader, word_prefixes, None, None)\n11054:     }\n11055: \n11056:     pub(crate) fn from_xml_with_prefixes_and_root(\n11057:         reader: &mut Reader<&[u8]>,\n11058:         word_prefixes: &[String],\n11059:         root: Option<&BytesStart<'_>>,\n11060:         text_facts: Option<&mut Vec<ParsedWordText>>,",
+      "nearest_function_header": "11056: pub(crate) fn from_xml_with_prefixes_and_root(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ],
+  "HeldModelInput/Node::DocPart": [
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 2945,
+      "text": "    DocPart,",
+      "nearby": "2939:     Notes,\n2940:     Comments,\n2941:     ParagraphCollection,\n2942:     PartWrapper,\n2943:     Glossary,\n2944:     DocParts,\n2945:     DocPart,\n2946:     Body,\n2947:     Table,\n2948:     Row,\n2949:     Cell,",
+      "nearest_function_header": "2908: fn finish_original_capture_owner(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 4049,
+      "text": "        K::DocParts if local == b\"docPart\" => K::DocPart,",
+      "nearby": "4043:             _ => named(),\n4044:         };\n4045:     };\n4046:     match parent.kind {\n4047:         K::Document if local == b\"body\" => K::Body,\n4048:         K::Glossary if local == b\"docParts\" => K::DocParts,\n4049:         K::DocParts if local == b\"docPart\" => K::DocPart,\n4050:         K::DocPart if local == b\"docPartBody\" => K::Body,\n4051:         K::Body | K::Cell => match local {\n4052:             b\"tcPr\" if !empty && matches!(parent.kind, K::Cell) => K::CellProperties,\n4053:             b\"p\" | b\"tbl\" => named(),",
+      "nearest_function_header": "3872: fn constructor_child_kind(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 4050,
+      "text": "        K::DocPart if local == b\"docPartBody\" => K::Body,",
+      "nearby": "4044:         };\n4045:     };\n4046:     match parent.kind {\n4047:         K::Document if local == b\"body\" => K::Body,\n4048:         K::Glossary if local == b\"docParts\" => K::DocParts,\n4049:         K::DocParts if local == b\"docPart\" => K::DocPart,\n4050:         K::DocPart if local == b\"docPartBody\" => K::Body,\n4051:         K::Body | K::Cell => match local {\n4052:             b\"tcPr\" if !empty && matches!(parent.kind, K::Cell) => K::CellProperties,\n4053:             b\"p\" | b\"tbl\" => named(),\n4054:             b\"sdt\" if !empty => K::Control(if matches!(parent.kind, K::Cell) {",
+      "nearest_function_header": "3872: fn constructor_child_kind(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 5990,
+      "text": "    DocPart(&'a crate::glossary::CT_DocPart),",
+      "nearby": "5984: const BODY_WORK_UNAVAILABLE: &str = \"Body raw namespace accounting state unavailable\";\n5985: \n5986: pub(crate) enum HeldModelInput<'a> {\n5987:     Word(WordOwner<'a>),\n5988:     Document(&'a CT_Document),\n5989:     Glossary(&'a crate::glossary::CT_GlossaryDocument),\n5990:     DocPart(&'a crate::glossary::CT_DocPart),\n5991:     Comments(&'a crate::comments::CT_Comments),\n5992:     Footnotes(&'a crate::footnotes::CT_Footnotes),\n5993:     HdrFtr(&'a crate::header_footer::CT_HdrFtr),\n5994:     Instruction(&'a [crate::text::FieldArgument], &'a [crate::text::FieldSwitch]),",
+      "nearest_function_header": "5871: pub(crate) fn returned_block_inputs<'b>(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 6009,
+      "text": "    DocPart(&'a crate::glossary::CT_DocPart),",
+      "nearby": "6003:     Math(crate::math::MathHeldNode<'a>),\n6004:     Arguments(&'a [crate::text::FieldArgument]),\n6005:     Switches(&'a [crate::text::FieldSwitch]),\n6006:     SharedRaw(&'a std::sync::Arc<Vec<u8>>),\n6007:     Document(&'a CT_Document),\n6008:     Glossary(&'a crate::glossary::CT_GlossaryDocument),\n6009:     DocPart(&'a crate::glossary::CT_DocPart),\n6010:     Comments(&'a crate::comments::CT_Comments),\n6011:     Comment(&'a crate::comments::CT_Comment),\n6012:     Footnotes(&'a crate::footnotes::CT_Footnotes),\n6013:     Footnote(&'a crate::footnotes::CT_Footnote),",
+      "nearest_function_header": "5871: pub(crate) fn returned_block_inputs<'b>(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 6065,
+      "text": "            Self::DocPart(value) => (14, std::ptr::from_ref(*value) as usize),",
+      "nearby": "6059:             Self::Math(node) => node.key(),\n6060:             Self::Arguments(values) => (53, values.as_ptr() as usize),\n6061:             Self::Switches(values) => (54, values.as_ptr() as usize),\n6062:             Self::SharedRaw(value) => (55, std::sync::Arc::as_ptr(value) as usize),\n6063:             Self::Document(value) => (12, std::ptr::from_ref(*value) as usize),\n6064:             Self::Glossary(value) => (13, std::ptr::from_ref(*value) as usize),\n6065:             Self::DocPart(value) => (14, std::ptr::from_ref(*value) as usize),\n6066:             Self::Comments(value) => (15, std::ptr::from_ref(*value) as usize),\n6067:             Self::Comment(value) => (16, std::ptr::from_ref(*value) as usize),\n6068:             Self::Footnotes(value) => (17, std::ptr::from_ref(*value) as usize),\n6069:             Self::Footnote(value) => (18, std::ptr::from_ref(*value) as usize),",
+      "nearest_function_header": "6055: fn key(&self) -> (u16, usize) {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 6283,
+      "text": "            N::DocPart(part) => part.collect_held_input(self)?,",
+      "nearby": "6277:                 for (index, (_, raw)) in comment.extra_xml.iter().enumerate() { self.raw_slot(owner, 2, index, raw)?; }\n6278:                 for paragraph in &comment.paragraphs { self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?; }\n6279:             }\n6280:             N::Footnotes(notes) => { for note in &notes.footnotes { self.enqueue(N::Footnote(note))?; } }\n6281:             N::Footnote(note) => { for paragraph in &note.paragraphs { self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?; } }\n6282:             N::Glossary(glossary) => glossary.collect_held_input(self)?,\n6283:             N::DocPart(part) => part.collect_held_input(self)?,\n6284:             N::HdrFtr(part) => part.collect_held_input(self)?,\n6285:             N::Field(node) => crate::text::collect_field_held_input(node, self)?,\n6286:             N::Math(node) => crate::math::collect_held_input(node, self)?,\n6287:             N::SharedRaw(raw) => self.raw_slot(owner, 0, 0, raw.as_slice())?,",
+      "nearest_function_header": "6184: fn collect(&mut self, node: HeldModelNode<'a>, owner: (u16, usize)) -> Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 6417,
+      "text": "                I::DocPart(part) => acquisition.enqueue(N::DocPart(part))?,",
+      "nearby": "6411:         let mut acquisition = HeldModelAcquisition { pending: Vec::new(), owners: Default::default(), slots: Default::default(), bytes: 0 };\n6412:         for root in input {\n6413:             match root {\n6414:                 I::Word(word) => acquisition.enqueue(N::Word(*word))?,\n6415:                 I::Document(document) => acquisition.enqueue(N::Document(document))?,\n6416:                 I::Glossary(glossary) => acquisition.enqueue(N::Glossary(glossary))?,\n6417:                 I::DocPart(part) => acquisition.enqueue(N::DocPart(part))?,\n6418:                 I::Comments(comments) => acquisition.enqueue(N::Comments(comments))?,\n6419:                 I::Footnotes(notes) => acquisition.enqueue(N::Footnotes(notes))?,\n6420:                 I::HdrFtr(part) => acquisition.enqueue(N::HdrFtr(part))?,\n6421:                 I::Instruction(arguments, switches) => {",
+      "nearest_function_header": "6407: pub(crate) fn acquire_model_capture(input: &[HeldModelInput<'_>]) -> Result<ParseCaptureWork<'static>> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/glossary.rs",
+      "line": 491,
+      "text": "        for part in &self.doc_parts { acquisition.enqueue(crate::document::HeldModelNode::DocPart(part))?; }",
+      "nearby": "485: }\n486: \n487: impl CT_GlossaryDocument {\n488:     pub(crate) fn collect_held_input<'a>(&'a self, acquisition: &mut crate::document::HeldModelAcquisition<'a>) -> Result<()> {\n489:         let owner = (13, std::ptr::from_ref(self) as usize);\n490:         acquisition.raw_slot(owner, 0, 0, &self.raw_xml)?;\n491:         for part in &self.doc_parts { acquisition.enqueue(crate::document::HeldModelNode::DocPart(part))?; }\n492:         Ok(())\n493:     }\n494: \n495:     /// Borrow the stored incoming glossary record without serialization.",
+      "nearest_function_header": "488: pub(crate) fn collect_held_input<'a>(&'a self, acquisition: &mut crate::document::HeldModelAcquisition<'a>) -> Result<()> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/embedded.rs",
+      "line": 207,
+      "text": "    DocPart,",
+      "nearby": "201:     TextBoxRoot,\n202:     Body,\n203:     Footnote,\n204:     Endnote,\n205:     Comment,\n206:     DocParts,\n207:     DocPart,\n208:     DocPartBody,\n209:     CustomXml,\n210:     StructuredDocumentTag,\n211:     StructuredDocumentTagContent,",
+      "nearest_function_header": null,
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/embedded.rs",
+      "line": 231,
+      "text": "    DocPart,",
+      "nearby": "225: enum ExpectedStoryChild {\n226:     Body,\n227:     Footnote,\n228:     Endnote,\n229:     Comment,\n230:     DocParts,\n231:     DocPart,\n232:     DocPartBody,\n233:     Content(StoryContentKind),\n234:     StructuredDocumentTagContent(StoryContentKind),\n235: }",
+      "nearest_function_header": null,
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/embedded.rs",
+      "line": 2142,
+      "text": "        b\"docPart\" => StoryPathKind::DocPart,",
+      "nearby": "2136:         b\"glossaryDocument\" => StoryPathKind::GlossaryRoot,\n2137:         b\"body\" => StoryPathKind::Body,\n2138:         b\"footnote\" => StoryPathKind::Footnote,\n2139:         b\"endnote\" => StoryPathKind::Endnote,\n2140:         b\"comment\" => StoryPathKind::Comment,\n2141:         b\"docParts\" => StoryPathKind::DocParts,\n2142:         b\"docPart\" => StoryPathKind::DocPart,\n2143:         b\"docPartBody\" => StoryPathKind::DocPartBody,\n2144:         b\"customXml\" => StoryPathKind::CustomXml,\n2145:         b\"sdt\" => StoryPathKind::StructuredDocumentTag,\n2146:         b\"sdtContent\" => StoryPathKind::StructuredDocumentTagContent,",
+      "nearest_function_header": "2123: fn story_path_kind(is_word: bool, local: &[u8], is_text_box_story_root: bool) -> StoryPathKind {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/embedded.rs",
+      "line": 2389,
+      "text": "            Some(ExpectedStoryChild::DocPart)",
+      "nearby": "2383:         | (ExpectedStoryChild::Endnote, StoryPathKind::Endnote)\n2384:         | (ExpectedStoryChild::Comment, StoryPathKind::Comment)\n2385:         | (ExpectedStoryChild::DocPartBody, StoryPathKind::DocPartBody) => {\n2386:             Some(ExpectedStoryChild::Content(StoryContentKind::Block))\n2387:         }\n2388:         (ExpectedStoryChild::DocParts, StoryPathKind::DocParts) => {\n2389:             Some(ExpectedStoryChild::DocPart)\n2390:         }\n2391:         (ExpectedStoryChild::DocPart, StoryPathKind::DocPart) => {\n2392:             Some(ExpectedStoryChild::DocPartBody)\n2393:         }",
+      "nearest_function_header": "2376: fn next_story_expectation(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/embedded.rs",
+      "line": 2391,
+      "text": "        (ExpectedStoryChild::DocPart, StoryPathKind::DocPart) => {",
+      "nearby": "2385:         | (ExpectedStoryChild::DocPartBody, StoryPathKind::DocPartBody) => {\n2386:             Some(ExpectedStoryChild::Content(StoryContentKind::Block))\n2387:         }\n2388:         (ExpectedStoryChild::DocParts, StoryPathKind::DocParts) => {\n2389:             Some(ExpectedStoryChild::DocPart)\n2390:         }\n2391:         (ExpectedStoryChild::DocPart, StoryPathKind::DocPart) => {\n2392:             Some(ExpectedStoryChild::DocPartBody)\n2393:         }\n2394:         (ExpectedStoryChild::Content(content), StoryPathKind::CustomXml) => {\n2395:             Some(ExpectedStoryChild::Content(content))",
+      "nearest_function_header": "2376: fn next_story_expectation(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 18662,
+      "text": "    DocPart,",
+      "nearby": "18656: \n18657: #[derive(Clone, Copy)]\n18658: enum TocPropertyState {\n18659:     Checkbox,\n18660:     ColorChoice,\n18661:     Date,\n18662:     DocPart,\n18663:     Fill,\n18664:     Gradient,\n18665:     Leaf,\n18666:     Light,",
+      "nearest_function_header": "18624: fn fragment(&'a self, paragraph: usize) -> Option<TocHeadingFragment<'a>> {",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 18732,
+      "text": "        (Root, W, b\"docPartObj\" | b\"docPartList\") => Some(DocPart),",
+      "nearby": "18726:             | b\"equation\"\n18727:             | b\"bibliography\",\n18728:         ) => Some(Leaf),\n18729:         (Root, W, b\"placeholder\") => Some(Placeholder),\n18730:         (Root, W, b\"comboBox\" | b\"dropDownList\") => Some(List),\n18731:         (Root, W, b\"date\") => Some(Date),\n18732:         (Root, W, b\"docPartObj\" | b\"docPartList\") => Some(DocPart),\n18733:         (Root, W, b\"rPr\") => Some(RPr),\n18734:         (\n18735:             Root,\n18736:             W14,",
+      "nearest_function_header": "18683: fn toc_property_child_state(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 18752,
+      "text": "        (DocPart, W, b\"docPartGallery\" | b\"docPartCategory\" | b\"docPartUnique\") => Some(Leaf),",
+      "nearby": "18746:         ) => Some(Leaf),\n18747:         (Root, W14, b\"checkbox\") => Some(Checkbox),\n18748:         (Root, W15, b\"repeatingSection\") => Some(Repeated),\n18749:         (Placeholder, W, b\"docPart\") => Some(Leaf),\n18750:         (List, W, b\"listItem\") => Some(Leaf),\n18751:         (Date, W, b\"dateFormat\" | b\"lid\" | b\"storeMappedDataAs\" | b\"calendar\") => Some(Leaf),\n18752:         (DocPart, W, b\"docPartGallery\" | b\"docPartCategory\" | b\"docPartUnique\") => Some(Leaf),\n18753:         (Checkbox, W14, b\"checked\" | b\"checkedState\" | b\"uncheckedState\") => Some(Leaf),\n18754:         (Repeated, W15, b\"sectionTitle\" | b\"doNotAllowInsertDeleteSection\") => Some(Leaf),\n18755:         (\n18756:             RPr,",
+      "nearest_function_header": "18683: fn toc_property_child_state(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 18824,
+      "text": "        (Root, W14, b\"docPartList\" | b\"docPartObj\") => Some(DocPart),",
+      "nearby": "18818:         (Props, W14, b\"bevelT\" | b\"bevelB\") => Some(Leaf),\n18819:         (Props, W14, b\"extrusionClr\" | b\"contourClr\") => Some(ColorChoice),\n18820:         (StyleSets, W14, b\"styleSet\") => Some(Leaf),\n18821:         (Root, W, b\"repeatingSection\") => Some(Repeated),\n18822:         (Root, W14, b\"comboBox\" | b\"dropDownList\") => Some(List),\n18823:         (Root, W14, b\"date\") => Some(Date),\n18824:         (Root, W14, b\"docPartList\" | b\"docPartObj\") => Some(DocPart),\n18825:         (Root, W14, b\"repeatingSection\") => Some(Repeated),\n18826:         (Root, W15, b\"comboBox\" | b\"dropDownList\") => Some(List),\n18827:         (Root, W15, b\"date\") => Some(Date),\n18828:         (Root, W15, b\"docPartList\" | b\"docPartObj\") => Some(DocPart),",
+      "nearest_function_header": "18683: fn toc_property_child_state(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 18828,
+      "text": "        (Root, W15, b\"docPartList\" | b\"docPartObj\") => Some(DocPart),",
+      "nearby": "18822:         (Root, W14, b\"comboBox\" | b\"dropDownList\") => Some(List),\n18823:         (Root, W14, b\"date\") => Some(Date),\n18824:         (Root, W14, b\"docPartList\" | b\"docPartObj\") => Some(DocPart),\n18825:         (Root, W14, b\"repeatingSection\") => Some(Repeated),\n18826:         (Root, W15, b\"comboBox\" | b\"dropDownList\") => Some(List),\n18827:         (Root, W15, b\"date\") => Some(Date),\n18828:         (Root, W15, b\"docPartList\" | b\"docPartObj\") => Some(DocPart),\n18829:         _ => None,\n18830:     }\n18831: }\n18832: // FX359_PROPERTY_GRAMMAR_PROPOSAL_END",
+      "nearest_function_header": "18683: fn toc_property_child_state(",
+      "cfg_basis": "ordinary definition/call, no local cfg(test) exclusion identified in cited extent"
+    }
+  ]
+}
+```
+
+### Complete retained core caller inventory
+
+```json
+{
+  "parse_inline_run_with_property": [
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 1601,
+      "text": "                                        let run = parse_inline_run_with_property(&raw, &self.content_word_prefixes, None, None, None, Some(capture))?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 3193,
+      "text": "    parse_inline_run_with_property(xml, inherited, input, text_facts, None, None)"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 3196,
+      "text": "fn parse_inline_run_with_property("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 3507,
+      "text": "                let run = parse_inline_run_with_property("
+    }
+  ],
+  "retained_root_plan": [
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 1862,
+      "text": "                let plan = crate::text::retained_root_plan("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 3976,
+      "text": "        let plan = crate::text::retained_root_plan(raw, original, &bindings, budget)?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/content_control.rs",
+      "line": 4011,
+      "text": "        let plan = crate::text::retained_root_plan("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1531,
+      "text": "            let plan = crate::text::retained_root_plan("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 1588,
+      "text": "        let plan = crate::text::retained_root_plan("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 282,
+      "text": "                let plan = crate::text::retained_root_plan(raw, &original, &destination, budget)?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 627,
+      "text": "                let plan = crate::text::retained_root_plan(raw, &original, &destination, budget)?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 670,
+      "text": "        let plan = crate::text::retained_root_plan(fragment, original, &destination, budget)?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31745,
+      "text": "    let plan = retained_root_plan(raw, word_prefixes, &destination, budget)?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31755,
+      "text": "    let plan = retained_root_plan(raw, prefixes, destination, budget)?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31771,
+      "text": "pub(crate) fn retained_root_plan<'a>("
+    }
+  ],
+  "emit_retained_roots": [
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 683,
+      "text": "            *fragment = crate::text::emit_retained_roots(fragment, plan)?.into_owned();"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31756,
+      "text": "    emit_retained_roots(raw, plan)"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31906,
+      "text": "pub(crate) fn emit_retained_roots<'a>("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 38131,
+      "text": "        let expected = super::emit_retained_roots(raw, plan()).unwrap();"
+    }
+  ],
+  "from_raw_with_texts": [
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 423,
+      "text": "        Self::from_raw_with_texts(raw, word_prefixes, None, None, None)"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/ruby.rs",
+      "line": 426,
+      "text": "    pub(crate) fn from_raw_with_texts("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 23002,
+      "text": "                            CT_Ruby::from_raw_with_texts("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 23009,
+      "text": "                            CT_Ruby::from_raw_with_texts(&raw, &prefixes, None, None, capture)?"
+    }
+  ],
+  "from_xml_with_prefixes_in": [
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 633,
+      "text": "                    let drawing = CT_Drawing::from_xml_with_prefixes_in("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2397,
+      "text": "        let drawing = Self::from_xml_with_prefixes_in(reader, &[], &[], None, None, Some(&capture))?;"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2407,
+      "text": "        Self::from_xml_with_prefixes_in(reader, prefixes, ancestor_prefixes, None, None, None)"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/drawing.rs",
+      "line": 2410,
+      "text": "    pub(crate) fn from_xml_with_prefixes_in("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11193,
+      "text": "                        let drawing = CT_Drawing::from_xml_with_prefixes_in("
+    }
+  ],
+  "from_xml_with_prefixes_and_root_in": [
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 2328,
+      "text": "                    runs.push(CT_R::from_xml_with_prefixes_and_root_in("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/revision.rs",
+      "line": 2488,
+      "text": "                    runs.push(CT_R::from_xml_with_prefixes_and_root_in("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11010,
+      "text": "        let parsed = Self::from_xml_with_prefixes_and_root_in("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11031,
+      "text": "                    let parsed = Self::from_xml_with_prefixes_and_root_in("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11062,
+      "text": "        Self::from_xml_with_prefixes_and_root_in(reader, word_prefixes, root, text_facts, None, None)"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 11065,
+      "text": "    pub(crate) fn from_xml_with_prefixes_and_root_in("
+    }
+  ],
+  "prepare_semantic_run_projection_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22634,
+      "text": "        prepare_semantic_run_projection_in(run, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22639,
+      "text": "fn prepare_semantic_run_projection(value: &mut CT_R) -> Result<()> { prepare_semantic_run_projection_in(value, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22641,
+      "text": "fn prepare_semantic_run_projection_in(value: &mut CT_R, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22685,
+      "text": "            SdtContent::Run(r) => prepare_semantic_run_projection_in(r, capture)?,"
+    }
+  ],
+  "prepare_semantic_control_projection_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22631,
+      "text": "        prepare_semantic_control_projection_in(control, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22671,
+      "text": "fn prepare_semantic_control_projection(value: &mut CT_Sdt) -> Result<()> { prepare_semantic_control_projection_in(value, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22673,
+      "text": "fn prepare_semantic_control_projection_in(value: &mut CT_Sdt, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22686,
+      "text": "            SdtContent::ContentControl(c) => prepare_semantic_control_projection_in(c, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22697,
+      "text": "        prepare_semantic_control_projection_in(control, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22709,
+      "text": "        prepare_semantic_control_projection_in(control, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22724,
+      "text": "            CellContent::ContentControl(c) => prepare_semantic_control_projection_in(c, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22805,
+      "text": "            BodyContent::ContentControl(c) => prepare_semantic_control_projection_in(c, capture)?,"
+    }
+  ],
+  "prepare_semantic_table_projection_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22682,
+      "text": "            SdtContent::Table(t) => prepare_semantic_table_projection_in(t, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22693,
+      "text": "fn prepare_semantic_table_projection(value: &mut CT_Tbl) -> Result<()> { prepare_semantic_table_projection_in(value, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22695,
+      "text": "fn prepare_semantic_table_projection_in(value: &mut CT_Tbl, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22723,
+      "text": "            CellContent::Table(t) => prepare_semantic_table_projection_in(t, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22804,
+      "text": "            BodyContent::Table(t) => prepare_semantic_table_projection_in(t, capture)?,"
+    }
+  ],
+  "prepare_semantic_row_projection_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22683,
+      "text": "            SdtContent::Row(r) => prepare_semantic_row_projection_in(r, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22700,
+      "text": "        prepare_semantic_row_projection_in(row, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22705,
+      "text": "fn prepare_semantic_row_projection(value: &mut CT_Row) -> Result<()> { prepare_semantic_row_projection_in(value, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22707,
+      "text": "fn prepare_semantic_row_projection_in(value: &mut CT_Row, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {"
+    }
+  ],
+  "prepare_semantic_cell_projection_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22684,
+      "text": "            SdtContent::Cell(c) => prepare_semantic_cell_projection_in(c, capture)?,"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22712,
+      "text": "        prepare_semantic_cell_projection_in(cell, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22717,
+      "text": "fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> Result<()> { prepare_semantic_cell_projection_in(value, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 22719,
+      "text": "fn prepare_semantic_cell_projection_in(value: &mut CT_Tc, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {"
+    }
+  ],
+  "layout_story_body_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 59458,
+      "text": "    fn layout_story_body(&self, story: &StoryId) -> Result<rdocx_oxml::document::CT_Body> { self.layout_story_body_in(story, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 59460,
+      "text": "    fn layout_story_body_in(&self, story: &StoryId, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<rdocx_oxml::document::CT_Body> {"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 59773,
+      "text": "                    && let Ok(mut body) = self.layout_story_body_in(&story, capture)"
+    }
+  ],
+  "navigation_exclusions_for_input_in": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 59987,
+      "text": "        input.sequence_snapshot = match self.navigation_exclusions_for_input_in(&input, capture) {"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3114,
+      "text": "    ) -> Result<Option<Arc<rdocx_layout::WordSequenceSnapshot>>> { self.navigation_exclusions_for_input_in(input, None) }"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3116,
+      "text": "    pub(crate) fn navigation_exclusions_for_input_in("
+    }
+  ],
+  "parsed_physical_field_paragraph_in": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3368,
+      "text": "            let paragraph = parsed_physical_field_paragraph_in(&source.xml, Some(body_work))?;"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 3721,
+      "text": "            let mut paragraph = parsed_physical_field_paragraph_in(&xml, Some(body_work))?;"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4305,
+      "text": "                &parsed_physical_field_paragraph_in(&source.xml, Some(body_work))?,"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 4545,
+      "text": "            let paragraph = parsed_physical_field_paragraph_in(&source.xml, Some(body_work))?;"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26523,
+      "text": "    parsed_physical_field_paragraph_in(xml, None)"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26526,
+      "text": "fn parsed_physical_field_paragraph_in(xml: &[u8], capture: Option<&ParseCaptureWork<'_>>) -> Result<CT_P> {"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26622,
+      "text": "                    let paragraph = parsed_physical_field_paragraph_in(&fragment, capture)?;"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26711,
+      "text": "                    let paragraph = parsed_physical_field_paragraph_in(&fragment, capture)?;"
+    }
+  ],
+  "paragraph_fragment_with_bindings_in": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26618,
+      "text": "                    let fragment = paragraph_fragment_with_bindings_in("
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 26707,
+      "text": "                    let fragment = paragraph_fragment_with_bindings_in("
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 27054,
+      "text": "    paragraph_fragment_with_bindings_in(raw, start_len, bindings, None)"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 27057,
+      "text": "fn paragraph_fragment_with_bindings_in("
+    }
+  ]
+}
+```

@@ -1,0 +1,52 @@
+# F-X405 Q1810 DocPart contract review, pass 1
+
+Verdict: changes required before complete contract adoption. Defects: 1. Smells: 0. Nitpicks: 0. D1/D2 are explicit prospective input-domain choices, but the selected continuation still lacks a complete callable and caller closure.
+
+This independent review assesses another author's direction2 proposal. It does not implement or approve it. Only this report was written. No source, progress, canonical plan, Cargo, runtime, target, probe, controller or remediation action was performed. Moving Source29/56 was not used as authority.
+
+## Authentication and scope
+
+Read HANDOVER first, then the complete proposal, caller census, import work sites and actual pinned source. Authenticated all seven members of `.claude/scratch/F-X405-Q1810-docpart-boundary-direction2-20261201/MANIFEST.json`, SHA-256 `b48220b0b5c5578f3afa6ea9d75c3caf58f61b4708e9db8a0de57d08bd20bca3`. Original direction1 manifest `6d14af705df13281ef540ae5c873436749c193330221655dffeea4e5dbca22ac` and all six members remain exact.
+
+The sole current F405 plan is937603 bytes, SHA-256 `1a042986e7d2eb81c2b13c9607d854ccd5062ee8b5159249627f8cc6272bff0c`, with the exact824916-byte3293050c prefix preserved. Independently authenticated the full191 immutable Rust input set against Source28's roster and all direction2 source excerpt hashes. Actual source references below use original crate paths in those pinned images. This establishes source facts, not current runtime qualification.
+
+## D1: selected import/factory continuation is not callable-complete
+
+The gap is in `.claude/scratch/F-X405-Q1810-docpart-boundary-direction2-20261201/PROPOSAL.md:133`. It requires all later selected preparers, omission and reparse paths to receive the same account, but leaves actual private helpers to gain an optional or mandatory parent as required during implementation. It also leaves absent callable discovery to coherent-source rebind. That is not a selected signature/caller disposition for already visible mandatory edges. The associated IMPORT-WORK-SITES file contains252 rows, all with the same generic law and all restricted to Native field.rs. Its row at `.claude/scratch/F-X405-Q1810-docpart-boundary-direction2-20261201/IMPORT-WORK-SITES.json:58` identifies the first omission call but does not close its Native document callees.
+
+Concrete already selected omission path:
+
+- The import core invokes the template omission helper at `crates/rdocx/src/field.rs:6483` or its ordinary counterpart at `crates/rdocx/src/field.rs:6489`.
+- `omit_glossary_selected_body_comments_in` at `crates/rdocx/src/document.rs:44721` currently accepts only the section flag and optional TemplateMainWriter. It calls `omit_glossary_fragment_note_comments_in` at line44781. That helper at `crates/rdocx/src/document.rs:44877` has no Body parent operand either.
+- The real note loop calls `set_story_source_xml_in` at `crates/rdocx/src/document.rs:44941` in its scoped arm or ordinary set_story_source_xml at line44948. The existing adapter at `crates/rdocx/src/document.rs:19450` supplies None to the substantive `set_story_source_xml_with_body_work` core at line19452. Its actual source-block parse, fresh reference comparison, serializers and install gates therefore need a specified same-parent handoff. The existing core is available, but the proposal does not select the concrete updated method signatures and route to it.
+- Existing ordinary/test callers at `crates/rdocx/src/document.rs:128548`, line128588 and line128709 also need explicit disposition if those omission signatures change. They are outside the provided finite import caller table. The same omission subtree has real ordinary and template callers, so choosing a mandatory versus optional account is not a syntax-only implementation detail.
+
+There is a second concrete leg of this same caller-closure invariant at fragment construction. PROPOSAL.md:127 promises that both template arms retain the existing evaluation parent. Yet the legacy template arm calls `DocumentFragment::from_part_content` at `crates/rdocx/src/document.rs:57408`. That factory's actual preparation at `crates/rdocx/src/document.rs:1529` calls prepare_staged_package(None). The wrapper at `crates/rdocx/src/document.rs:33906` enters prepare_staged_package_in with parent None, whose actual independent acquisition is at line33931. Merely retaining XML handles after its successful package write does not deliver the current evaluation account to that earlier producer.
+
+The scoped from_part_source arm already receives evaluation and performs contextual preparation at `crates/rdocx/src/document.rs:1549`. The legacy factory lacks that operand. Direction2 specifies their roster factory conversion but supplies no exact inherited from_part_content callable/current-caller disposition to preserve the promised existing template operation. This is a concrete missing handoff, not a claim that every independent public fragment factory should borrow an unrelated operation.
+
+Required correction: supply one finite transitive selected graph through these actual factory, omission, source replacement and reader/writer endpoints. Name exact changed private signatures, mandatory/optional policy, all current production/test caller dispositions, actual parent borrow and error/result/finalizer order. Preserve separate TemplateMainWriter/Source operands and ordinary None behavior where genuinely selected. Reuse existing substantive contextual cores without an additional parser, Source grant or account acquisition. Reconcile all already visible cross-file selected descendants before adoption, rather than leaving missing methods or caller seats to implementation discovery. Extend existing source scope only if a concrete needed seam earns and receives a separately reviewed decision.
+
+This is one contract-closure defect. It does not duplicate the explicitly retained rich-mail-merge migration debt or require whole F405 implementation to exist before design approval. The defect is that these paths are part of direction2's own selected same-operation promise, but their callable closure remains undecided. No runtime failure or source remediation is claimed.
+
+## Input-domain choices assessed without another finding
+
+The purpose-bound DocPartReplacement variant and private acquisition constructor have concrete operands: actual held part alternatives and the actual original XML argument once. Class65000 fits the existing u16 owner-class domain and is distinct from current held keys. The selected baseline0/K law and slot identity are explicit. The argument slot supplies no escaped/wrapper/capacity/generated-output credit, grammar or Source permission. The proposal honestly treats the new entry acquisition refusal as a material acceptance boundary rather than promising every later old error wins over a failed new acquisition.
+
+The proposed lower public replacement sibling, private post-part-scope serializer and replacement core have concrete signatures and ownership roles. Raw scope remains before independent acquisition. Some performs no local acquisition or finish. Existing unchanged/raw, property and Body serialization, separate Word leases/maps/events, actual replacement parses, wrapper validation and old reached errors remain ordered. Success gates the actual install. Whole-Glossary's three real part-core callers retain one inherited account and their Word operands, with no per-part renewal. These are coherent prospective local choices, not implemented APIs.
+
+D2 explicitly preserves actual original XML Arc handles after the three already required successful package writes. The content-type XML selection follows the existing Native physical member policy, and existing for_document/SharedRaw machinery counts actual distinct held Arc slots with identity deduplication. Binary media, ZIP size, scalar metadata, repeated parses and output capacity do not fund the operation. Distinct equal storage stays distinct. The private roster factory is substantive retention, not a second writer/read or numerical debit interface.
+
+The retention cost is disclosed: uncompressed XML can outlive the source package alongside compressed ZIP data. Clone shares the immutable Arc roster, while real metadata/header/capacity/handle work and retained payload lifetime still require observation. Constructor metadata failure is selected after successful old package write. Six actual negative literal migrations are named and must preserve their original package data/errors. Nothing permits normalizing an invalid fixture into a healthy parsed model to obtain a roster.
+
+Independent create/update/import roots explicitly select original host plus original fragment before candidate clone and retain the old earlier guards. Derived content cannot grow that account later. The mandatory fragment package reader is selected exactly once at its old point through the existing from_bytes_with_limits_in, with old invalid-fragment error mapping and parsed result consumption. Template roster credit is expressly forbidden and rich mail merge remains separate existing root debt. Those policies are sound directions, subject to the concrete caller closure in D1.
+
+## API, tests and retained obligations
+
+The sole proposed public lower replacement sibling is honestly additive doc-hidden Rust API8 surface. Existing Native/Python signatures and Clone behavior are retained with private storage/memory consequences disclosed. Existing BuildingBlock is identified as an additional source seat. HLD03/04/10/12/14, installed/package/WASM applicability and final three-host SemVer/F321 duties are explicit. No version, tag, publication or source grant follows from this packet.
+
+Prospective tests distinguish independent versus inherited roots, actual XML versus binary/capacity/scalar credit, alias deduplication versus equal separate payloads, unchanged/property/Body branches, old error order, retained-memory lifetime, single actual Reader, no parent renewal and final part/host atomic install. No test is compiled or run here. Answered D1/D2 choices and a work-site scan cannot replace a complete selected API/caller contract, source qualification, full microscope, LOCAL/provider or final acceptance.
+
+Defects: 1, selected transitive callable/caller closure. Smells: 0. Nitpicks: 0.
+
+END. Return to Root for a separate normal design remediation phase. No correction performed in this pass.

@@ -10712,3 +10712,63 @@ The first Q1801 prospective proposal used three shorthand HLD filenames that do 
 ## Q-S961-INT-1806, F-X387 type the observed whitespace byte borrow
 
 Actual Source55 CHECK1 reaches E0282 at comparison.rs18180 in the new metadata-only whitespace predicate. The AsRef target of text.as_ref().iter() is ambiguous. Bind its actual existing event bytes as an explicit borrowed byte slice, then run the remaining authorized scoped check. Preserve the exact iterator, short-circuit order, observations, source, eligibility and error semantics. No extra read, clone, mechanism or runtime qualification is selected.
+
+
+## Q-S961-INT-1807, F-X387 retain packed zero-width facts at the Field end boundary
+
+Independent Source55 applied review identifies root_end at comparison.rs16830 invalidating actual pending zero-text or property presence and clearing its Run state when the Field ends at18913, before the physical packed Run closes. The new genuine packed-zero control at50538 expects that known current Field result boundary to remain available and cannot reach its Some unwrap under this transition. Reconcile the actual cached-window and marker-Run finalization while preserving owner association, physical property presence/residual, dedicated-marker exclusion, old reader/errors and optional-channel law. Finish the independent pass before remediation. This is a static defect, not an executed test failure or semantic RED. No eligibility expansion or fixture weakening is selected.
+
+
+## Q-S961-INT-1808, F-X405 correct unexecuted directed-run host parsing
+
+Root readback of the sealed Source28 directed preparation finds its retained rustc host regex uses S+ rather than the non-whitespace class. It cannot recognize the actual pinned aarch64-apple-darwin host and would stop setup before any selected test. Correct only that matcher in a distinct authenticated preparation successor, preserving the original packet, finite child scope, actual tool/version/environment guards and all selectors. No execution has been granted or attempted, so this is no test failure, product defect or semantic RED.
+
+
+## Q-S961-INT-1809, F-X387 scope attribute availability to actual cached Runs
+
+Independent Source55 applied review identifies attribute handling at comparison.rs18200 examining every Word Run regardless of cached phase, while attribute at16761 permanently invalidates the whole optional channel on an opaque attribute. A separate instruction or begin-only Run can therefore erase known later result-window facts, although the selected eligibility bound concerns the actual cached window. Retain actual pre-cache attribute state for a Run that genuinely overlaps the result window, without poisoning unrelated later Runs. Preserve old parser and namespace errors, unsupported attributes on actual result owners, exact work observations and absence versus unavailable laws. Finish the independent pass before remediation. No runtime failure or semantic RED has been observed.
+
+
+## Q-S961-INT-1810, F-X405 close the actual DocPart operation boundary
+
+The full immutable Source28 caller census identifies private CT_DocPart::to_xml at glossary.rs392 calling to_xml_in(None,None), reached by public replace_body_content_xml409 and Native building_block.rs607. No HeldModelInput::DocPart constructor or owning finish covers that actual standalone/replacement path, including unchanged retained raw, although whole-Glossary traversal genuinely needs the DocPart owner. Keep the finite variant and separately design the real original-input owner and inherited continuation before any edit. Enumerate actual replacement/model/XML inputs, preflights, read/write/error/Word policy and final candidate install, preserving three existing inherited whole-Glossary calls. Any required public callable or file-scope change needs independent contract review, with no derived-output re-input or silent new account. This is a bounded functional gap, separate from Q1804 facade cleanup, with no runtime result.
+
+
+## Q-S961-INT-1811, F-X405 correct Ruby warning-census attribution
+
+Independent Q1804 review identifies proposal lines11 and40 mislabeling frozen ruby.rs160 as a documentation mention. It is the actual private CT_RubyPr::from_raw definition in a different implementation. Keep that genuine production helper distinct from the warned CT_Ruby facade. Correct only the documentary classification and its authenticated successor, preserving the22 real CT_Ruby test callers and all production cores. Finish the independent pass before correction and obtain clean affected review. No source deletion, runtime result or public API change follows.
+
+
+## Q-S961-INT-1812, F-X387 preserve F398 fixture bytes while clearing carried whitespace errors
+
+Full carried git diff checking on Source56 flags trailing spaces inside the unchanged F398 whole_nested_control_preserves_whitespace_slots_and_neighbor_leaf_ranges fixture at comparison.rs56439 to56448. Those spaces are intentional XML input and must not be stripped. Select a separately reviewed representation-only correction of the two format string literals using ordinary escaped strings with identical runtime UTF-8 payloads and identical named captures. Prove both payloads byte-for-byte before any source edit, preserve original snapshots, algorithms and assertions, then verify the carried diff. No baseline, expected result, quota, XML whitespace, extra parsing or allocation may change. The exact Source56 increment remains whitespace-clean and its full carried failure is preserved honestly.
+
+
+## Q-S961-INT-1813, F-X405 align the unexecuted preparation manifest schema
+
+Root pre-execution readback finds Source29 preparation1 MANIFEST.json wraps its16 members under files, while the unchanged generic packet reader expects a flat member dictionary. Root grant was written but no helper or child was launched, and no EXECUTION1 exists. Supersede that unexecuted grant and create a distinct corrected preparation using the required flat manifest schema, preserving original members, commands, guards, source and selectors. Do not change the already qualified generic helper or run product work to repair preparation metadata. This is no product or semantic test failure.
+
+
+## Q-S961-INT-1814, F-X387 classify the raw empty-text display premise
+
+Actual Source56 focused Native execution completes BUILD and both catalogues successfully, then fragment BODY1 fails at comparison.rs50748 expecting display Some for an actual typed Run containing only raw self-closing t. Its existing physical premises establish one Run, no typed content/properties and one retained raw t slot. The independent work BODY2 passes completely. Preserve every source, assertion, raw input and result while a genuine independent causal review determines the selected display/readonly/editing contract. Do not force a modeled Text, completion or display, weaken the later strict inequalities, or call this semantic RED before classification. The later empty-text inequalities and public tails remain unvisited.
+
+
+## Q-S961-INT-1815, F-X405 close the DocPart proposal transitive parent callables
+
+Independent Q1810 successor review identifies missing concrete signature and caller closure behind proposal lines127 and133. The import omission chain reaches omit_glossary_selected_body_comments_in, omit_glossary_fragment_note_comments_in and ordinary set_story_source_xml variants that select None despite the actual existing contextual setter. The legacy template factory also reaches from_part_content then prepare_staged_package(None), renewing a Staging root, while the scoped factory already retains evaluation context. Replace generic per-line parent laws with exact finite proposed signatures, argument mapping, all ordinary/test/inherited callers and old error/install semantics for both legs. Preserve the chosen original-input domain and no-capacity-growth law. Finish review before revision and obtain a clean independent contract pass before adoption. No source edit is authorized.
+
+
+## Q-S961-INT-1816, F-X405 classify original C9 error-wrapper comparison
+
+Actual Source29 finite12 run completes both builds and all five catalogues. Four bodies pass, including both setters, held C9b premise and Native C9b. Original C9 BODY4 fails at document.rs89662 comparing the Native OXML-wrapped error string with the lower OxmlError string. Preserve actual error categories, original344/1084 input, fixed C9b409/1389 and all current assertion tails for independent causal classification. Do not strip or classify errors by message text, retune profiles or claim product semantic RED. A correction must preserve the genuine Native conversion and compare its actual typed cause if the oracle is wrong.
+
+
+## Q-S961-INT-1817, F-X405 close the independent building-block replacement root
+
+The Q1815 caller census identifies a distinct sibling public operation at building_block.rs353. It validates the stale part, clones the original host at363, serializes supplied block.body at370, synthesizes a Word binding at373 to377 and calls glossary_body_as_document380 without one enclosing original-host plus supplied-Body account. Later preparation owns the mutated candidate after these producers. This is outside Q1810 update-from-fragment and extraction ancestry, but requires a separately bounded original-input root before clone and the same parent through wrapper, omission, preparation and final install. Preserve actual supplied Body and host inputs, old errors, independent public signature and no derived-output re-input. Select and independently review the exact callable/input/caller closure before source work, keeping Q1810 scope explicit.
+
+
+## Q-S961-INT-1818, F-X405 retain the building-block parent through comment ownership reparses
+
+Independent Q1817 contract review identifies comment_ownership_at calling comment_owned_graph_at with no capture at comments.rs5492, whose actual CT_Comments reparses at5031 to5045 use None. Selected reconciliation reaches that reader for source and candidate at5979 and5980, and removal calls it again at6024. This is a model reparse with namespace producers, not a Reader-only lexical scan. Select exact contextual ownership helpers, real lower parser entry and every ordinary/test/inherited caller while retaining old loops, errors, ownership, installation and no new Source or account. Finish review before revision and obtain independent clean contract closure before implementation.
