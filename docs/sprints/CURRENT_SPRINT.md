@@ -10495,3 +10495,6 @@ Independent Source44 applied review D2 finds new node Vec growth double billed a
 
 
 Q1763 causal regression disposition: the exact five-parent OLD candidate freshly compiled and its sole exact paragraph body failed at the intended Field dispatch refusal expectation, returning Ok on the first physical-span Source iteration after healthy Some and independent None setup. Root actually waited33544 outer1 and all three children, qualified source/artifact guards and sealed capsuleb2a9fbb9. This is one tested semantic RED. Later roles/shapes are unvisited in OLD, and edited-span operands retain source-census coverage only. Known-only restoration and separately granted full-body GREEN remain required.
+
+
+Q1763 restored GREEN disposition: exact known-only restoration returned the full Source16 fixed source map. Fresh restored build, sole catalogue and whole unchanged paragraph body all passed. Root actually waited92044 outer0 and all children, read actual logs and qualified source/artifact guards. Both Source and Publication roles and physical-span/single/mixed shapes complete in GREEN. Edited-span operands remain source-census coverage only. This closes the selected local regression proof and permits the adopted F-X405 save continuation to proceed, with full implementation, work, HLD, LOCAL, microscope/scoped and provider gates still pending.
