@@ -9939,3 +9939,38 @@ Actual Source31 lower all-target and all-feature CHECK1 returns E0599 at glossar
 ## Q-S961-INT-1832, F-X405 remove a pre-seal trailing-space line without falsifying check identity
 
 The Source31 static diff gate finds a trailing-space-only blank line at glossary.rs847 after the successful second typecheck. Preserve the unsealed partial packet and remove only that whitespace. Record distinct actual compiled and final source hashes with verified same-token applicability rather than claiming the final hash was executed. No extra compilation, semantic change or new runtime credit is required for this lexical correction. Independent applied review must confirm the exact edit and applicability.
+
+
+## Q-S961-INT-1833, F-X387 remove shipping identity storage retained solely for a test
+
+Independent full Source60 working microscope finds FieldReadonlyModelControl.key at comparison.rs11977 initialized at12230 and cloned through451, with no shipping semantic or expected-policy reader. Its genuine test reader at49767 checks distinct control identities, so the defect is redundant production representation rather than never-read-everywhere or warning-only wording. Remove that private storage while preserving meaningful real distinct-owner and association checks. No dummy read, pointer equality in semantic comparison, lint suppression or test-only layout is selected. Keep all actual routes, values, block positions and domain/target maps, and observe the changed real sizeof-derived work under the existing108 units without retuning profiles. Independent affected review and current work qualification are required. Existing Q1709/INPUT remains the same separate full-feature implementation and provider barrier, with no Source waiver.
+
+
+## Q-S961-INT-1834, F-X405 specify funded and unfunded Source declaration controls
+
+Independent Q1826 contract inspection finds the old success fixture at document.rs33597 creates ScopedWordOperation::new with a real zero-limit Body state at7041/7043, then expects a genuine missing w14 declaration insertion to succeed at33601. That cannot remain an unchanged healthy setup after the proposed actual Body push. Select a bounded genuine already-adopted original-root setup for the healthy literal, byte, map and Word invariants, and retain the original unfunded operation as a separate exact Body-refusal control. Specify actual root operands and eligibility, and disclose the existing Source method behavior in API and SemVer review. No capacity from composition/output, constructor renewal, quota retuning, eligibility widening or new Source authority is selected. Finish independent review before immutable proposal remediation and obtain clean review before adoption.
+
+
+## Q-S961-INT-1835, F-X405 reconcile declaration observations with the current materialization counter
+
+Current independently reviewed Source32 lower document.rs1559 already defines SOURCE_MATERIALIZATION_COUNT, incremented at8572 and read by the new wrapper controls beginning17113. Q1826 direction2 PROPOSAL153 prospectively selects a new three-value observation including the same materialization event, without specifying composition with that current counter. Preserve the existing counter, sole increment and all Source32 tests. Select one test-only two-value observation for actual completed preparation and w14 attribute attempts, and combine its snapshot with the existing materialization count for the required logical delta. No duplicate observation, new callable, production state, quota or authority is selected. A distinct current-source contract successor and independent affected review precede Q1826 adoption or implementation. Earlier direction2 production and funded/unfunded behavior choices remain intact.
+
+
+## Q-S961-INT-1836, F-X405 retain the header and footer parent through section pruning
+
+Independent Q1827 contract pass1 confirms install_empty_section_story52052 unconditionally reaches prune_unreachable_authored_section_stories52445, whose main-story inventory52446 and opaque source proof52451 drop the selected parent. These reach real serializers, reads, namespace replay and reference proofs even with no removed references. The conditional lexical omission52516 and ordinary source setter52518 also need exact contextual handoff when reached. Select the existing optional-parent endpoints and all six actual prune callers, preserving old guards, loops, catches, target dispatch and paid work. Ordinary unselected callers remain explicit debt. No skipped pruning, generated-input account, false proof or added parser is selected. Obtain a clean complete contract before implementation.
+
+
+## Q-S961-INT-1837, F-X405 make the selected captured-namespace escaper callable
+
+Q1827 pass1 D2 is registered here. The proposal selects append_escaped_source for header-footer namespace output, but text.rs5601 declares it private and the new sibling writer cannot call it. Select visibility-only pub(crate) reuse with the exact existing signature and body, preserving old callers and adding the actual header-footer producer. Disclose lower text.rs as part of this bounded scope. No duplicate escaper, new public API, extra parser, double escaping or discarded invoice carrier is selected. Preserve the immutable ended report and obtain independent clean successor review.
+
+
+## Q-S961-INT-1838, F-X387 correct the full-review source-map count wording
+
+The ended full F387 working review61cdfa25 at line17 calls all355 authenticated source-map entries Rust sources. The map also includes crate manifests and README entries. Correct that exact documentary classification in an immutable errata without changing authentication, scope, findings, verdict or runtime evidence. The intended statement is all355 source-map entries unchanged. Preserve the original report, source and progress. A different affected review must confirm the narrow wording correction.
+
+
+## Q-S961-INT-1839, F-X405 retain original-host ownership across the Python image-watermark alias
+
+The Q1828 census confirms SectionHandle.set_image_watermark in rdocx-py/document.rs2029/2088 validates the variant and length, then clones document.inner at2054 before calling the Native DrawingML operation2056. A Native root before its own clone does not cover this earlier binding clone under the selected original-host contract. Select a concrete shared prepared-result boundary on the actual original Native host, preserving existing Python validation, Word revision, owner capture and install order. Trace every post-Native producer before choosing the owned account finish point, and transport that same account through any reached contextual read or output instead of reacquiring from prepared output. Explicitly disclose the existing Python file seat and any genuinely necessary doc-hidden Native or lower writer API. No signature or carrier is approved by registration alone, and no Root, Source or binary-image input credit is granted. Keep VML and DrawingML operations distinct. Independent complete design review precedes source work.

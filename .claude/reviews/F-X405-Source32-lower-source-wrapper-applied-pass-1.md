@@ -1,0 +1,51 @@
+# F-X405 Source32 lower Source wrapper applied review, pass 1
+
+Verdict: 0 defects, 0 smells, 0 nitpicks within the applied lower Source-wrapper increment. The three new controls remain UNRUN. This assessment grants no runtime, RED, LOCAL, whole-feature or Native-caller completion credit.
+
+## Authentication and applied boundary
+
+Read HANDOVER first, then the full actual diff, source images, preservation, source identity, provenance, caller census, static Native parity, work/remaining record and CHECK evidence. Authenticated all24 members against manifest SHA-256 `7c1edbdcf3249cf186e79d024ea98e51299ff994cd58c0fd3694459b29fb6ac6`, including HANDOVER SHA-256 `ba8665c9c916ec410362593c6d51a05d6dde2da8ffbffc8775555030e11a5812`. Authenticated the separate additive Root control-premise note SHA-256 `223a7a85fc7e50c0e48503bf990156205844a9b63a9cb8777381ad76f0ad23b7`. It does not rewrite the original packet or claim executed setup success.
+
+The after lower document image is937d3e36, progress imagef2e18607 and current355 roster73cb28bc. The only changed source-roster entry is lower document.rs. In-memory application of the complete actual OWNED.diff to the captured before image reproduces the complete after image exactly. The retained REPLAY image equals the before image. All old test bodies/assertions/literals remain unchanged in this full delta, with three new tests added. SourceAssembly remains unchanged. Existing non-test code changes are confined to exact compose-prefix factoring and the selected new wrapper. The only materialize_source addition is a private cfg(test) observation.
+
+The authoring canonical1320669-byte0b4d820b, Source31 manifest, historical Source31 execution and owner-wait pins match. No moving worker image was used to supply design authority. The applied phase implements the already adopted lower Q1810D4 Source-wrapper contract, not the Native importer/roster/Vec-wrapper or building-block/TOC continuation.
+
+## Actual production closure
+
+At frozen after `crates/rdocx-oxml/src/document.rs:8378`, compose_sources calls the new private prepare_source_composition and then its original materialization with the returned constructors. The complete substantive old prefix is byte-exact inside the new helper at8382: source_assembly, existing Field-resource refusal, admit_word_input, publication coverage and copied-field calculation, then reserve_source_publication_copy. No old error is caught, reordered or replaced. There is one admission and one reservation, with no extra Reader or map preparation. The helper has two real production consumers, compose_sources and wrap_fragment_identity_source.
+
+The new wrapper at frozen after lower document8412 prepares the exact old OPEN/source-full-range/CLOSE tuple at8418 BEFORE touching Body state. This retains membership/range/map/Word and actual copy-reservation failures ahead of namespace production. The current Source is borrowed, not consumed or silently replaced. The actual operation capture at8423 is a cloned reference to the same operation identity and state, with no account acquisition or capacity change.
+
+The actual BytesStart f276:document at8424 receives xmlns:f276 through the existing checked preescaped attribute producer at8425. Its actual produced start and fixed body start are written into one local opening Vec at8430-8433. The resulting real opening replaces only assembly.chunks[0] at8434. A single materialize_source follows at8435. There is no discarded invoice carrier, regenerated unpaid declaration, output Reader, Source-role upgrade or numeric budget API. Checked-length false retains the selected contextual overflow error and Body Err propagates directly. Refusal occurs before opening materialization and returned Source creation, retaining the already paid Word-copy prefix.
+
+The fixed lower OPEN/CLOSE tokens match the actual immutable Native FRAGMENT_COMPANION_OPEN/CLOSE tokens byte-for-byte. That static parity supports the already prepared assembly length, generated-map offsets, constructor input and carried event positions. It is not source permission inferred from output equality. No runtime Native source-file dependency was added to lower tests.
+
+SourceAssembly's borrowed chunks, maps, coverage, Word events and length are preserved. The local opening remains alive until materialization consumes the assembly. The returned assembly/constructor pair borrows no mutable operation state. Existing source_assembly releases its publication guard before returning, and the actual capture owns an identity reference rather than a live RefCell borrow. There is no new lock/borrow held across materialize_source. The unchanged materializer preserves operation identity, generated opening/closing maps, carried source maps and events, constructors, publication coverage and its existing payload/initial_delivery behavior.
+
+At frozen after lower document8571 the new materialization count is cfg(test), private and thread-local. It observes actual materialize_source entry once, with checked overflow. It adds no product state, public observation, Source work credit or execution invoice.
+
+## Control assessment and honest frontiers
+
+The healthy control begins at frozen after lower document17061. It parses the actual original CT_Document at17065 and obtains ParseCaptureWork::for_document on that original model at17066 BEFORE Source work. The owned result is moved through TemplateBodyInput into with_template_word_inputs_with_body_work at17069-17079. That existing constructor requires an owned capture and moves its state into the operation rather than resetting or renewing it. Frozen/current Field membership and preparation remain separate actual Word operands. This test does not fund Body from composed output or ScopedWordOperation::new.
+
+The first actual source_model_body_item has a real prepared Field and explicitly requires nonempty Word events. The control compares legacy and new full bytes, both source maps, event vectors, constructor facts, publication ranges, operation identity, initial_delivery and wrapper/source geometry. Exact namespace_spent deltas distinguish the actual new producer from legacy composition. Materialization observations require one actual publication per call. Dropping the first new result before a second actual wrapper at17174 explicitly proves cumulative attempted work and no refund for discard/no-edit geometry when the test is executed. Native's real caller is still unimplemented, so this is lower behavior coverage, not evidence that Native has migrated.
+
+The old-prefix control starts at frozen after lower document17185 with deliberately unfunded new operations and an explicit zero Body limit. A foreign Source must fail before a namespace push, leaving Body healthy and materialization count zero. Real helper range and malformed Word-admission inputs test the retained private prefix, without claiming those are externally selectable wrapper ranges. A real Field-bearing source with no copy credit must trigger the old copy/resource refusal first. Subsequent ordinary composition and wrapper errors must agree while Body remains unrefused. These are negative ordering witnesses, not healthy zero-allowance successes.
+
+The paid-copy-prefix control starts at frozen after lower document17247 and uses the existing imported_field_parent helper. That helper constructs a new operation at33921, selects actual original source and parses its paragraph at33925. It does NOT establish a positive initial Body allowance. The additive Root note correctly disclaims that inference. Its finite declaration loop uses actual checked attribute attempts and never assigns a quota or refused flag. It can refuse on the first attempt. Consequently this test is not a healthy depletion or positive namespace-prefix witness, and none is claimed here.
+
+Its meaningful separate predicates are actual old successful copy reservation before the wrapper's Body failure, no returned/materialized Source, matching remaining real copy sequences against a legacy-composition reference, retained input bytes and unchanged baseline/limit/spent state, sticky refusal and no later materialization. If an earlier helper/setup assertion fails at execution, those later predicates remain unvisited. The funded healthy test supplies the distinct positive/cumulative namespace observations. No unrun tail is assumed to have passed, and no exception or weakening of these assertions is approved by this review.
+
+Taken together, the new assertions discriminate a dropped actual namespace push, extra or missing materialization, dropped old preflight, refunded copy prefix, changed lexical opening/maps/events and refunded discarded attempts. The paid-copy sequence is an actual consumer comparison rather than a numerical debit setter. The arbitrary upper safety bound in the existing style does not authorize quota tuning or a learned work profile.
+
+## Existing evidence and remaining work
+
+Authenticated all13 members of the actual CHECK1 packet6af88d62. Its owner record reports actual owned session15790 waited0 and lane released. Raw stderr records successful lower all-target/all-feature typecheck with no warning/error headers. This is typechecking only. The new three test bodies have not executed.
+
+Historical Source31's three PASS bodies remain byte-exact. Their relevant old lower algorithms and old composition prefix remain preserved, while the private test counter has no effect on their product results. This permits only the narrowly retained closure assessment, not global requalification or reuse as the new wrapper's runtime evidence.
+
+Actual allocation/capacity/copy work, coherent Native callers and Vec wrappers, D2 original-input roster, broader DocPart/Glossary/TOC/building-block/root migration, HLD/API, configured gates, full working microscope/LOCAL and provider/final sprint duties remain explicitly pending. This partial review does not turn those declared duties into acceptance or duplicate them as newly discovered defects.
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Review END. Only this report was written. No source, progress, canonical plan, Cargo, runtime, target, controller, probe or remediation action was performed. Return to Root for separately scoped finite test execution.

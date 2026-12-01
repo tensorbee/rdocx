@@ -18861,3 +18861,1500 @@ All controls are prospective and unrun. Actual check/type/body/RED/GREEN/microsc
   "scanner_guard": "Both actual constructor call sites15357/15438 retain generated !=DynamicOwnerPolicy::Toc and actual modeled/simple owner guards. Positive scanner constructor tests choose GeneratedTables/Bibliography, not an unreachable Toc-mode constructor."
 }
 ```
+
+
+## Q-S961-INT-1826, Q-S961-INT-1834 and Q-S961-INT-1835 adopted root declaration contract
+
+INT adopts the complete direction3 conditional namespace publisher and current instrumentation contract after substantive independent pass1 and affected clean passes2/3. Root fully read the complete direction2 proposal and complete direction3 delta, plus all review reports. Source33 author and its independent applied review have ended, and no compiler or runtime child holds this canonical plan. The entire prior1320669-byte0b4d820b contract remains verbatim as the prefix. Source33 original authoring/check identity stays attributed to that exact phase, without any current execution or new implementation claim.
+
+This selects ONE additional doc-hidden lower Rust function, declare_w14_on_part_root_with_body_work. The existing public ScopedWordOperation::declare_source_w14_on_root signature stays unchanged, with the explicitly selected accounted-insertion and reached no-op refusal behavior. Unfunded Word-only operations may now return the existing Body error. Preserve old Source, Field, planner and paid preparation priority. Disclose both the additive API and this intentional existing-method behavior in API8, HLD5, installed/package/WASM applicability and the final three-host SemVer/F321 union. Across the Q1810, Q1817 and Q1826 amendments this is five selected additive lower symbols. This is not an exhaustive inventory of other earlier F405 APIs.
+
+The actual Native root-binding core is the already selected TOC core. Whole and Frame remain distinct, actual optional/owned parents are named, ordinary None remains explicit separate debt, and original input, K, profiles, source permissions and baseline49 stay unchanged. The ten healthy literals use the exact original-model/XML ingress, with original zero-Body cases preserved as explicit refusal partners. Existing Source32 materialization state, sole increment and complete tests remain exact. The new pair observes only actual completed preparation and w14 attempts, with logical snapshots combining the existing materialization count. No duplicated observer or production hook is selected.
+
+Direction3 supersedes only the explicitly corrected earlier setup/counter wording. All normative proposal, exact signatures/callers, healthy setup, matrix and current-source test preservation are below. New publisher code, actual controls, work/lifetime accounting, coherent current rebind, independent microscope and LOCAL/provider/final gates remain due. Q1827/header-footer and Q1828/watermark and Q1829/rich merge remain separate unimplemented contracts. No formal feature status changes or completion claim follow.
+
+### Adopted complete Q1826 direction3 proposal
+
+# Q1826 same-parent conditional root declaration publication
+
+Normal bounded prospective design for DIFFERENT independent review and Root adoption. Canonical1320669-byte0b4d820b retains complete1106813-byte906dd and937603-byte1a042 prefixes. Adopted Q1821 TOC direction3 and Q1810D4 contracts remain exact. Actual source authority is immutable Source30's authenticated191 Rust inputs, not Source31 moving code. No implementation, current method availability beyond source facts, runtime or source grant is claimed.
+
+## Selected real publishers, no global None rewrite
+
+Native MainPartBlocks::assemble_in N13240 already has capture. It uses a contextual FRAME writer at13247, then in its template-free assembly N13284 calls ordinary w14 after copying actual children. Template absence is NOT parent absence. Replace only this actual publisher choice: Some(capture) calls the new lower w14 companion, None keeps the old ordinary API. Preserve old caller/template/kept-frame/reuse decisions and actual xml/head/root/tail offsets. A failed push leaves xml unspliced, previously paid frame/child work remains and no record is returned. Old kept-root comparison after insertion can still decline the candidate, without refunding real output work.
+
+Lower CT_Document::write_part has an important mode distinction: D16582-16590 FRAME splits and RETURNS before the w14 publisher. Do not invent an ancestor insertion in this path. It keeps current owned/inherited success gates and has no call to the new w14 helper. Actual WHOLE mode D16591 does publish conditionally after its body/marks, with an existing input capture or the genuine owned_capture returned by write_part_contents. Use capture.or(owned_capture.as_ref()) for that REAL owner, publish through new companion and retain exactly old owned finish or inherited status. No new account. Whole output marks/source behavior, including existing offset rules, are unchanged because inserted bytes remain identical. Native13284 is the relevant first child-demand w14 producer after its Frame path.
+
+Native set_story_source_xml_with_body_work N19452 already has optional capture. Preserve shadowed-root rejection and scoped branch FIRST. ScopedSome keeps actual operation.declare_source_w14_on_root with its existing Source, then repeat/finish. ScopedNone N19494 calls EXACT already adopted declare_writer_root_bindings_in(xml,&WRITER_ROOT_BINDINGS,capture), then N19495 chooses new lower w14 companion onSome or old ordinary onNone. Same parent reaches both real producers. XML/Template selectors, source/Word policy and all later source_blocks/typed read/fresh reference/serializer/install gates remain unchanged. Source setter signature and pub(crate) visibility remain the adopted choice, not a second helper.
+
+Finite existing contextual part writer instances also call this common conditional publisher: lower Comments::to_xml_using C200 and Footnotes::to_xml_root F237. With their actual captureSome use the new companion, withNone preserve old facade. Keep validate_writer/actual writer BEFORE planner, notes root_tag/item_tag and old final status exactly. No fresh root inferred for an ordinary None part. HdrFtr F454 has NO account operand and stays Q1827, not fixed by pretending its ordinary publisher has Some. Comparison, standalone item, generated-table/bibliography, other element replacement and ordinary tests remain their exact named unselected callers/debt in CALLERS. No global all-None replacement.
+
+## Exact Native binding publisher already selected by TOC
+
+Reuse this EXACT adopted core, no parallel new helper:
+
+```rust
+pub(crate) fn declare_writer_root_bindings_in(
+    xml: &mut Vec<u8>,
+    bindings: &[(&str, &str)],
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+```
+
+Keep old declare_writer_root_bindings(xml,bindings) as real ordinary None facade. Actual substantive algorithm lives ONCE in _in. All three already adopted TOC3822/4096/4204 supply Some(body_work).  new N19494 supplies its exact capture. No other caller is silently qualified or changed. Current generated cache/table/bibliography and ordinary test calls keep old facade and original root debt. SIGNATURES/CALLERS enumerate definitions and every actual invocation across191 inputs.
+
+Keep writer_root_guarantee and its old root/attribute/namespace validation, source BOM displacement, Start/Empty/EOF decision, used raw-name selector, missing binding iteration order, root start search and rank w/r/mc/wp/other insertion rules. Preserve existing preescaped/raw namespace value and URI bytes, no second decode/escape or stricter QName/URI parser. Each selected declaration is produced at its old format/splice position through actual BytesStart attribute carrier and existing capture.try_push_preescaped_namespace_attribute. Its REAL serialized attribute region, including the old space/equal/double-quote delimiters, replaces the old format bytes in xml.splice. No dummy push followed by regeneration. root_end grows by actual produced length, preserving all existing declaration order and offsets.
+
+Body Err propagates through existing Native Oxml conversion. Ok(false) retains the already adopted Error::Other("namespace replay declaration byte overflow".into()) mapping. Failed declaration stays absent, earlier actual splices and spent namespace prefix remain. Some no-insertion or Empty/EOF/empty-guarantee success checks actual refusal only AFTER all old reached validation/planning. None adds no Body checks. No callee finish, renewal, counter invoice or semantic namespace inference.
+
+## Exact lower w14 callable and shared substantive materializer
+
+Existing lower text.rs2050 ordinary public API,2054 insertion-returning helper and2067 planner remain exact signatures. Introduce only ONE new additive doc-hidden public method:
+
+```rust
+#[doc(hidden)]
+pub fn declare_w14_on_part_root_with_body_work(
+    xml: &mut Vec<u8>,
+    capture: &crate::document::ParseCaptureWork<'_>,
+) -> Result<()>
+```
+
+Old public and old insertion helper delegate to ONE new private substantive common planner/materializer withNone. New public method delegatesSome and maps its existing insertion receipt to unit:
+
+```rust
+fn declare_w14_on_part_root_with_insertion_in(
+    xml: &mut Vec<u8>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<Option<(usize, usize)>>
+```
+
+Run EXISTING plan_w14_on_part_root ONCE at its OLD position before any new push/check. Keep actual Reader/attribute errors and physical-origin/BOM arithmetic first. Existing Start root with ANY xmlns:w14 already present returnsNone, including a foreign value. Empty/Eof returnsNone. Preserve conservative uses_w14_qualified_name raw selector, including text that happens to match. Do not replace it with a QName model, parser validator or new root declaration decision. Unsupported/invalid namespace/root behavior is its existing policy, not tightened by this account.
+
+If planNone, Some checks existing refusal after planner before otherwise-successful return.  xml remains byte-exact, no namespace debit/materialization. None returns the original result with no new check. If Some(at,old_declaration), None executes the exact old string splice and returns its old at/length. Some produces the actual declaration through this concrete crate-private XML-output helper shared with the Source path:
+
+```rust
+pub(crate) fn write_w14_root_declaration(
+    output: &mut Vec<u8>,
+    capture: &crate::document::ParseCaptureWork<'_>,
+) -> Result<()>
+```
+
+It constructs ONE minimal BytesStart attribute carrier x, calls existing checked preescaped attribute producer with actual key xmlns:w14 and actual fixed W14_NS, then appends its actual serialized attribute region after the synthetic tag name to output. Only those REAL bytes are used in the final splice/Source chunk. This is actual XML declaration production, not a numerical debit interface. No public budget helper. A fixed carrier name is not emitted into the document. Like the existing concrete field27063 pattern, it retains exact old leading space/equal/quotes and preescaped value. Healthy actual bytes must equal the planner declaration, but equality is a test for lexical/geometry compatibility, never source authority or input credit.
+
+Ok(false) returns OxmlError::InvalidValue("w14 root declaration byte overflow".into()), a defined new contextual-producer error. Body Err stays direct. The key/URI have fixed bounded lengths, so this proposal claims no measured integer overflow. The Some splice occurs only AFTER successful actual attribute push. Use actual length for returned insertion and caller geometry. The old planner String allocation stays at its old point, but it is not spliced again after the real push or charged as another declaration. Actual planning/carrier/output allocation and capacity/copy work must be observed, not funded by output length. No extra Reader, root parser, XML regeneration or new Source/input role.
+
+The helper is pub(crate) only because actual Vec materializer is in text.rs and actual Source method is in document.rs. Both genuine consumers use its actual output. It adds no module/type/generic/trait/flag, no arbitrary key/value/budget parameter, no public numeric API. All current old with_insertion callers are enumerated, and no current typed map/metadata receipt consumer is silently changed.
+
+## Existing Source operation publisher, separately audited
+
+Existing public signature stays EXACT:
+
+```rust
+pub fn declare_source_w14_on_root(
+    &mut self,
+    source: ScopedWordSource,
+) -> Result<ScopedWordSource>
+```
+
+Preserve old self.check_source FIRST, old field_work.resource_refused guard SECOND, then existing plan_w14_on_part_root(&source.bytes) ONCE. A missing/foreign Source, old Field resource failure or planner XML/origin/overflow error keeps its old cause/order before any new Body action. If planNone, check THIS operation's actual Body status only before returning the SAME moved source with payload, initial_delivery, maps/events/constructors and identity unchanged. No copy, constructor reset or new source admission on that no-op.
+
+On a real insertion keep the exact old pieces tuple: existing source0..at, planned generated declaration, existing sourceat..len. The old compose_sources performs membership/range/map/length, Word input admission and actual source-publication-copy reservation before its one materialization. Do NOT create/charge the declaration ahead of those old prefix failures, and do not charge after output has already copied. Reuse EXACT privately selected Q1810D4 prepare_source_composition on the old pieces. That substantive shared core performs ALL old compose preflight and reservation once, in old order, and returns SourceAssembly plus actual constructors. It is already selected in the current canonical plan, not available in Source30 or a reason to invent another core. Source31/coherent-source rebind remains necessary before application.
+
+After that old prefix succeeds, obtain this actual operation.body_capture_work (no acquisition/capacity change), create the ACTUAL declaration bytes through write_w14_root_declaration and substitute that actual chunk for the prepared generated declaration. Its exact fixed lexical identity preserves already planned lengths/maps/events/constructors. Call existing materialize_source ONCE, with the old actual admitted constructors. SourceMap generated insertion and carried Field/Word events, payload/currentness/operation identity retain the old composition contract. No additional Reader/admission/source reservation or output parse, no new Source receipt. Word copy work already paid remains paid if Body push later refuses.  no output Source is returned. Body work is paid only for the actual declaration attempt, not inferred from planner length or final status.
+
+Existing actual Source callers retain their signatures/operands: lower model document/from-read, notes/from-read/note-from-read and comments/from-read at D7890/7956/8071/8119/8249/8850/8928, Native template assembly13263 and scoped story install19486, and existing lower Source tests other than the explicitly selected Q1834 healthy setup exception below. Product caller operands stay unchanged. The old zero-Body matrix setup remains separately as an expected insertion-refusal control. They all use THIS same operation's Body, not a separately inferred Native account or newly opened XML root. Source membership/Word proof remains independent of Body capacity. Actual Source identity/role is never inferred from namespace equality. None of these methods renew input or finish a borrowed Root merely to add w14.
+
+## Finite producer/caller and source scope table
+
+CALLERS records every current definition/invocation/test for the six selected method names across authenticated191 Source30 Rust inputs. SIGNATURES distinguishes new public, new private, existing/unchanged and adopted-but-unimplemented private preflight. Precise selected output paths:
+
+| Path | Actual work owner and behavior |
+|---|---|
+| Native13284 template-free assembled bytes | Existing captureSome→new lower companion. None→old facade. Template selector unchanged |
+| Native19494/19495 scoped-none story install | Adopted Native binding _in(capture), then lowerSome/oldNone, same old call/error/splice order |
+| Native13263/19486 scoped Source | Existing operation method, old Source/Word prefix then same operation Body producer |
+| Lower write_part Whole16591 | Actual caller capture or existing independent owned_capture, contextual producer then OLD finish/status |
+| Lower write_part Frame16582-90 | RETURN before conditional publisher. No invented insertion or new declaration check on this branch |
+| Lower Comments200/Footnotes237 | Existing optionalSome→new companion after original writer. None→legacy. No new root |
+| Lower HdrFtr454 | No existing capture, stays separate Q1827 writer/root work |
+| Other standalone/comparison/generated/bibliography/test calls | Old APIs/args/bytes and None policy remain. Separate existing root debts are not declared legitimate or complete |
+
+Concrete existing product files selected: Native document.rs.  lower text.rs/document.rs/comments.rs/footnotes.rs. Existing Native field.rs TOC three calls already selected by the adopted same _in core and are NOT a parallel helper.  their approved implementation and exact actual parent must compose. No new file or broad Root rewrite. The two contextual part-writer leaf migrations and Whole-mode Doc publisher are explicitly disclosed finite instances of the same actual declaration invariant, not a new root family. Header/footer/watermark/rich-mail/HTML/DocPart/building-block/INPUT duties stay separate. No namespace syntax, output, scalar or binary input credit.
+
+## Prospective discriminating test matrix
+
+- Native assembled Frame path with child w14 use: frame writer returns before w14 publisher, Native assembled publisher inserts once.  no-w14 child/no-op preserves whole old bytes/head/root/tail/kept-frame decisions. Source/Template branch remains its actual different producer.
+- Native story install with realSome and scopedNone: needed root bindings and then w14 use cause actual consecutive pushes under one owner. Each real prefix remains paid if later declaration fails, failed attribute absent and no source/model/package install. Existing namespace shadow/planner errors occur first.
+- Native root binding no/multiple missing, already bound, local/foreign aliases, order w/r/mc/wp/other, raw preescaped values and BOM lexical bytes: exact old splice/rank/offset/guarantee/error semantics, actual carrier bytes, no duplicate escape. Some no-insertion sticky refusal AFTER old validation, None unchanged.
+- w14 missing+used versus already bound canonical/foreign, unused, lexical text lookalike, Start/Empty/EOF, BOM/XML declaration/comment/PI prefix and malformed/attribute/origin arithmetic: exact old plan/result and physical insertion. An earlier old planner Err cannot be replaced by frontloaded Body status.
+- Two TRUE insertion outputs under ONE original account, using two genuine reached serializers or original-derived publications. Recalling the helper on already mutated output is only a no-op control, not a fake second insertion. Derive actual fixed attr demand from producer and fixture original inputs, no quota/profile calibration. Refuse later real insertion with first prefix retained, no output-derived acquisition.
+- Whole Doc inheritedSome and genuine standalone owned root keep one account and exact finish placement.  Frame remains no conditional w14 output. Contextual Comments/Footnotes inherit actual parent, ordinary None partners keep old behavior. No final status check substitutes for a missed real charge.
+- Scoped Source positive with actual Field-bearing maps: same bytes/operation/map/event/constructor/publication/initial-delivery semantics as old composition. Known Field copy refusal, foreign source, invalid preparation and planner errors BEFORE namespace output.  actual old copy reservation then Body refusal preserves paid Word prefix and returns no Source. No extra Reader or copy.
+- Noop Source preserves payload and initial_delivery and does not reserve/debit namespace or materialize.  sticky/poison Body checked only after old Source/Field/planner prefix. Existing actual tests33534/33596/33601/33608/33632/33659/33665/33681/33697 and lower text41525/41526/41542/41555 keep literal fixtures and all applicable original assertions. The matrix at33569 has the EXACT Q1834 healthy constructor setup exception plus a separate original-zero-Body refusal partner specified below. No other setup is silently replaced. Add meaningful Some/None producer and failure-prefix partners.
+- Source-restored drop-parent mutants at Native13284, setter19494/19495, lower Whole/part leaf and Source actual push must be killed by named actual producer/old-prefix/pending-output observations, not generic final is_err. Actual allocation/reservation/capacity/attribute bytes and attempted/succeeded/failed declaration work recorded at incidence.
+
+All tests are prospective, uncompiled/unrun. No measured failure count, runtime RED, broad source readiness, LOCAL or provider completion follows. Actual source owner must acknowledge canonical revisions and reconcile the existing approved shared preflight/TOC core at coherent current source, then freeze/review/typecheck/regress under Root lane. No compiler/target/probe/private controller is used by this author packet.
+
+One additive public lower symbol declare_w14_on_part_root_with_body_work must be explicitly selected in API8/docs, installed/WASM/package applicability and final three-host SemVer/F321. Existing public ordinary and Source signatures stay. The existing public Source method has an explicitly changed accounted-insertion behavior and a reached no-op Body status gate, as detailed in the Q1834 section below. Include those behavior changes in API8, HLD and SemVer assessment rather than describing only the additive symbol. Exact HLD5:03-architecture,04-opc-and-packaging,10-bindings-spec,12-testing-strategy,14-development-backlog. Describe actual conditional publication/error/work/ownership, not history or unimplemented acceptance. No version/tag/release publication, K/allowance/profile/baseline change. All49 hashes, original tests/profile constants, full configured/strict/microscope/LOCAL/INPUT/provider/Word/schema/resource/CI/sprint/release obligations remain explicit. Different independent contract review and Root adoption precede any source grant.
+
+
+## Q1834 exact healthy original-root setup and retained unfunded control
+
+This direction2 supersedes direction1 only for the contradictory healthy setup promise, its caller classification, test matrix and existing Source-method behavior disclosure. All direction1 substantive production signatures, ownership, planner/old error prefix, actual attribute publication, preflight/map/copy reservation, Frame/Whole distinction and finite scope stay exact. Direction1 remains immutable historical input. Independent pass1 classified one prospective setup defect, not observed runtime failure. This successor is not implementation or test qualification.
+
+### Actual constructor and input eligibility, before Source work
+
+The frozen Source30-compatible lower document image is exactly1642192 bytes SHA448ba95c8dfe45491947b3824e9213ed9c690cbb59fed2b3e31ba56980875096. Actual public TemplateBodyInput at6498 has data:&serde_json::Value and work:ParseCaptureWork<'static>. Actual ParseCaptureWork::for_document at6508 takes the actual Document, optional Footnotes/Comments/Glossary and a slice of original Arc<Vec<u8>> story records. It selects the held original model and physical SharedRaw slots at6534-6538, not emitted bytes or scalar text. The actual SharedRaw owner key is Arc backing identity6062 and slot collection6287 goes through raw_slot6141. Actual acquisition6407-6471 traverses held owners/slots once and returns an Owned work with baseline0, spent0 and limit B*(W_NS.len()+64), where B is the checked sum of eligible actual slots. The XML slot alone gives B>=original.len(). The actual namespace producer6642-6648 demands9+52+4=65 and pushes only after admission. No new profile, numeric quota or adjustable allowance is selected.
+
+Actual ScopedWordOperation::with_template_word_inputs_with_body_work at7142 has SEVEN operands, reproduced exactly in HEALTHY-SETUP.md. It accepts only an Owned TemplateBodyInput work at7148, moves its mutex into the operation identity through7162 and marks inherited_model=true. It does not acquire a second account, reset spent/refusal or add capacity. The existing alias-only body_capture_work7036 borrows that exact identity. Later Source preparation cannot increase the account because the actual prepare_part body limit update9666 is guarded by !inherited_model. Constructor rejects duplicate original names through7095 before downstream use. Template data Null is held only because this existing constructor requires a real datum. It grants no XML or namespace credit and no new Source role.
+
+For EACH original unchanged five-row/two-prefix matrix iteration33569-33594 select this EXACT test ingress:
+
+1. Keep the complete literal root/body/BOM construction byte-exact. Move the resulting original Vec into ONE Arc<Vec<u8>> called original. Do not make or inspect ordinary expected output before this ingress selection. This allocation is the actual original word/document.xml fixture input, not compose_sources output, an inserted declaration, serialized model output or a reconstructed reference.
+2. Construct the actual original CT_Document model with the existing ordinary CT_Document::from_xml(original.as_slice()) at16260. This fixture-setup read uses the actual original literal, not output. Hold that exact model and original Arc throughout operation/source use. Alias-prefix document admission and raw-attribute tolerance remain the existing parser policy16280-16388 and22763-22792. No parse is added to production declare_source_w14_on_root, no inherited operation reparse and no new eligibility rule are proposed. This setup parse has its own existing ordinary reader lifetime and completion. Do not extract its numeric work or treat its output as a fresh XML input.
+3. Set data=serde_json::Value::Null. Acquire work ONCE by ParseCaptureWork::for_document(&document,None,None,None,&[&original]). This selects both actual original model and original XML slot via the existing published constructor. Real held model slots count according to that constructor, independently of the original physical XML slot. Do not clone the model, flatten it to XML, add padding or synthesize namespace records to raise B. Do not claim B equals only original.len(): additional genuinely held model slots remain in the actual census.
+4. Before Source work, move work into ScopedWordOperation::with_template_word_inputs_with_body_work with original_parts=vec![("word/document.xml",original.as_slice())], current_paragraphs=Vec::new(), current_bodies=vec![&document.body], current_texts=Vec::new(), current_fields=Vec::new(), current_word_sources=vec![original.as_slice()], and TemplateBodyInput{data:&data,work}. Body is the actual parsed original document body. Actual body membership traversal7175-7217 freezes existing Word membership and physical original backing views only, not a new Body credit source. No direct text/field mutation needs separate owner operands here. The whole original source is an actual frozen Word record, although this fixture continues to compose it as generated carrier bytes exactly as before.
+5. Obtain a body alias from operation.body_capture_work only after construction. Snapshot baseline, limit, spent and refusal using the existing local module visibility. Assert baseline0, spent0, !refused, limit>=124*original.len() and >=65 for every row, and unchanged constructor limit through both composition and Source call. The constant124 is the existing W_NS.len()+64, not a selected quota. TEMPLATE/body/root/capture constructors are never called again inside this operation. No manual debit creates headroom. No preceding healthy namespace producer consumes it.
+6. Preserve the original compose_sources(&[(None,0..0,original.as_slice())]) call. It is still a generated Source carrier, not an original Source selector. Do not change it to source/source_part/source_current_word_record or infer authority from the funding XML slot. Capture pointer and original_input_state_for_test exactly at old33599-33600. Only then invoke the unchanged public Source method and all old healthy assertions. Ordinary expected bytes remain an independent old declare_w14_on_part_root call on a CLONE of the original, made after ingress. Expected bytes never feed any constructor, selection or allowance.
+
+HEALTHY-SETUP.md contains the exact existing callable signatures and proposed call expression, with all operands and lifetimes. MATRIX.json enumerates all ten unchanged byte literals, original lengths and conservative existing-limit lower bounds. B may contain additional real model slots, so no exact tuned cap is asserted. This is a fixed real-input healthy test construction, not a general source factory or expanded production root promise. Any fixture setup parser failure remains an actual test failure to be repaired normally, not a skip, fallback, alternate literal or permission to bypass the parser. No runtime success is claimed.
+
+### Complete old healthy oracles retained
+
+For all ten rows keep byte equality to the ordinary facade, insertion iff original insert boolean, actual physical insertion position and original BOM/prefix displacement, exact generated SourceMap slice for the declaration, unchanged actual Word original-input-state snapshot, actual operation identity, constructors/publication/word-events and initial_delivery behavior. Preserve no-insertion pointer identity, and the separate imported-payload/initial-delivery no-op test33622-33641 unchanged. In insertion rows namespace_spent increases by65 exactly. In no-insertion rows it remains0. No-op still checks refusal only after old Source/Field/planner gates. The original map has no original pieces in its generated declaration, and no generated insertion is credited as input. Preserve the old field-copy-refusal, invalid preparation and foreign-identity tests33646-33700 and their competing-error order. Add same-parent/no-extra-constructor observation rather than asserting Source authority from Body membership.
+
+### ORIGINAL zero-Body construction, separate real refusal
+
+Retain original ScopedWordOperation::new(&xml) geometry7040 with the exact original insertion literal and both old prefix variants. Retain compose_sources(&[(None,0..0,&xml)]) and actual old pointer/maps/Word snapshot before the method. Do not replace this operation with the healthy constructor or give it a capacity update. That old constructor has baseline0/limit0/spent0/refusedfalse. Source composition with generated bytes does not change those Body values. It must remain zero before the declaration attempt. Run the public Source method exactly once. It must return the actual Body exceeded Err, not Ok, Field-copy error or an ordinary false/no-op. No output Source is returned. Actual Body state is then refused=true with baseline0, limit0 and spent0 because the failed65 admission does not commit namespace_spent6617-6624. The failed declaration is never pushed or materialized. A repeated status/refusal remains sticky.
+
+Preserve the exact OLD paid Word/preparation prefix before that Body failure: check_source, old Field guard, planner, source_assembly, actual admit_word_input and reserve_source_publication_copy all run in their old sequence before the checked attribute. Preserve Source32's EXISTING private cfg(test) SOURCE_MATERIALIZATION_COUNT:Cell<usize>, its sole actual materialize_source increment, and every old reset/read/test exactly. Add only ONE separate crate-visible cfg(test) W14_DECLARATION_OBSERVATION:Cell<(usize,usize)> for completed composition preflights and real w14 checked-attribute attempts. Exact declaration/incidences/current caller/test preservation are specified in the Q1835 successor section below. No duplicate materialization observer, migration of existing tests, additional materialization increment, new callable or production state. Snapshot the NEW pair and EXISTING materialization count separately immediately before the method. Their combined logical delta is (1,1,0): ONE completed preflight/reservation, ONE real checked w14 declaration attempt and ZERO actual Source materializations. The initial compose already completed and is not counted again. This is a test-only observation of real production calls in the existing file, not a new production callable or budget hook. The current no-Field generated matrix has copied_field_bytes0: original_input_state_for_test and actual Word allowance/emitted remain unchanged at their true zero amounts. Do not pretend it paid a positive Field-byte invoice. Its real scanner/map/reservation prefix was reached, is not replayed or refunded, and remains distinguishable from a frontloaded Body check. Existing positive Field-bearing/known-Field-failure partners continue to verify their genuine nonzero copy frontier independently.
+
+Keep unfunded NO-OP partners as successful byte/pointer/Word-state preservation with Body state still0, plus an already-refused unfunded no-op partner which returns Body refusal only after old validation. They are separate from insertion refusal. No try/catch early successful return, skip, ignored test, temporary Source permission, root renewal or generated-byte credit is permitted. Dropping the Source producer's parent must make the negative insertion incorrectly succeed and must therefore be killed by this exact refusal/output observation.
+
+### Existing public Source behavior and SemVer
+
+The existing public declare_source_w14_on_root signature is unchanged, but its behavior changes materially. A real insertion now consumes the SAME operation's Body namespace work after its existing Source/Word/preparation prefix, and can return the existing Body-work-exceeded/unavailable error where a Word-only/new(&xml) operation previously returned output. A no-op can now surface existing Body refusal after the old Source/Field/planner prefix while retaining healthy payload/pointer behavior. Preserve all earlier competing errors and do not relabel Body refusal as Word, Source-identity or parser error. Old ordinary declare_w14_on_part_root(None) behavior stays unchanged. This existing-method behavior is an explicit API8/HLD/SemVer assessment item in addition to the one hidden additive companion. No automatic compatibility claim follows from an unchanged Rust signature. Installed/WASM/package users receive the same selected behavior. Final three-host SemVer/F321 adjudication remains mandatory and unperformed. No new public symbol, Source eligibility, original-input class or operation root beyond direction1 is added by this test setup repair.
+
+## Q1835 current frozen Source32 observation reconciliation
+
+This direction3 is a distinct immutable successor to reviewed direction2, not a revision of its sealed evidence. Independent affected pass2 SHAe9397126 closed Q1834 prospectively with0 defects/smells/nitpicks against its declared Source30 oracle. Root then found the actual newer Source32 materialization observation. Q1835 reconciles that test-support seam only. All selected direction2 production behavior/signatures/callers/healthy ingress/matrix/API disclosure, one-account/old-prefix/actual-output/no-Source-work-credit rules remain. The original healthy setup and ten lexical matrix rows are byte-exact retained files. No new source/implementation grant or test success for Q1826 follows.
+
+### Immutable current source boundary
+
+Use frozen Source32 lower wrapper packet manifest7c1edbdcf3249cf186e79d024ea98e51299ff994cd58c0fd3694459b29fb6ac6, exact after document1666199 bytes SHA937d3e360261c909d19cb677a36eb5235941d96662e04a07398def9df4e7bb8f and its355 roster73cb28bc. Source30 remains the historical authority for unchanged direction2 findings/constructor setup and retained caller table. This successor adds exact Source32 evidence for the actual private shared preflight and materialization instrumentation, with no substituted moving Source33 image. The canonical1320669-byte0b4d820b is the exact historical approved prefix, not a claim about arbitrary later metadata or source implementation.
+
+Actual prepare_source_composition now exists at Source32 lower document8382-8408. It runs the actual source_assembly, old Field-resource gate, admit_word_input, publication coverage/copy length and reserve_source_publication_copy8402-8406, then returns the assembly and constructors8407. This current source implements the previously selected private shared preflight. Its existing real consumers are compose_sources8378 and wrap_fragment_identity_source8418, with two deliberate direct old-error tests17203/17212. The prospective Q1826 Source insertion remains a separate consumer to be implemented under its reviewed contract. Do not create another preparation core or claim current w14 instrumentation already exists.
+
+Actual materialize_source8566 increments the existing private SOURCE_MATERIALIZATION_COUNT at8572 exactly once before the actual output allocation/copies. Its current production callers8379/8435/9482 remain unchanged. The increment is already cfg(test), uses checked_add and retains its existing overflow message. The current declaration1557-1559 is private within document.rs. No change in type, visibility, initial0, name, thread-local identity, cfg, increment ordering or semantics is selected. It is not a public API, Root account or source permission.
+
+### Exact one new observation and incidence, no duplicate materialization state
+
+Add only this test-support declaration to the EXISTING cfg(test) thread_local block in lower document.rs. It is crate-visible solely because the existing text.rs real w14 producer must increment its second entry:
+
+```rust
+pub(crate) static W14_DECLARATION_OBSERVATION: std::cell::Cell<(usize, usize)> =
+    const { std::cell::Cell::new((0, 0)) };
+```
+
+Entry0 counts a completed actual common composition preflight. Increment it under cfg(test) ONLY immediately AFTER successful reserve_source_publication_copy at frozen Source32 document8406 and BEFORE the existing successful tuple return8407. An earlier source/range/Field-resource/Word-reader/coverage/arithmetic/reservation Err does not increment. Every real successful common preflight counts, including ordinary composition and fragment wrapper. This observer changes no producer/error/algorithm or return, does not perform another preflight and does not measure quota. Checked increment uses the ordinary bounded test counter discipline. No wrapper function, public getter/resetter or production state is introduced.
+
+Entry1 counts the actual w14 checked attribute attempt ONLY in the selected real write_w14_root_declaration output producer, immediately BEFORE its existing try_push_preescaped_namespace_attribute on the actual BytesStart/key/value. Reached admission refusal counts an attempt, earlier planner/preparation errors do not. The f276 wrapper's attribute attempts do NOT increment this w14 entry, and no generic low-level namespace method is instrumented to manufacture w14 counts. On this existing text.rs-to-document.rs test-only access there is no callable wrapper and no new import/file/module/flag. Failed actual push returns unchanged errors, no splice/materialization.
+
+Do not increment SOURCE_MATERIALIZATION_COUNT anywhere new. Do not add a third entry to the new pair. In new Q1826 tests, observe existing SOURCE_MATERIALIZATION_COUNT directly from the existing child test module just as actual Source32 tests do. For each method observation snapshot the new pair and existing count AFTER initial Source composition/setup and BEFORE the public Source call. Read differences after that call. No reset of the existing counter is needed by the new tests. Existing tests retain their actual resets verbatim. Thread-local counters avoid cross-test contamination and pair snapshots avoid treating earlier ordinary/f276 preflights as w14-specific work.
+
+The unfunded insertion control requires new-pair delta(1,1), existing materialization delta0, combined logical(1,1,0). Healthy insertion requires pair(1,1), materialization1. Healthy no-op requires pair(0,0), materialization0 and retains pointer/maps/payload as already specified. Earlier old validation or common-preparation errors require no completed-preflight count and no w14 attempt/materialization attributable to the call. Already-refused Body with otherwise-valid insertion still reaches the successful old preflight before its actual w14 attempt and fails with logical(1,1,0). A no-op on refused Body reaches old planner but no preparation/attempt/materialization and returns Body status after its existing prefix. No assertion converts zero Field-byte copy amounts into positive work. All original Word-state, remaining-copy, physical geometry and no-returned-Source assertions remain necessary. Counts complement those real outcomes rather than replace them.
+
+### Exact existing test preservation and current runtime limits
+
+SOURCE32-COUNTER-CENSUS.json records the declaration, sole increment, every current four reset and eight read occurrence with exact path:line/source text and enclosing test. SOURCE32-COUNTER-EXCERPTS.txt binds the actual declaration, substantive preflight, all materializer callsites and complete three affected test blocks. SOURCE32-TEST-PRESERVATION.json pins exact complete function ranges/hashes for:
+
+- document::tests::fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization, starts17061. Preserve resets17113 and reads17121/17129/17175 with expected counts1/2/3. Preserve all original model-root setup, Field maps/events/constructor/publication, two-attempt/output/drop-prefix and finish assertions.
+- document::tests::fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push, starts17186. Preserve resets17193/17226, reads17199/17233 and all foreign/range/admission/copy/resource error and no-Body-push predicates.
+- document::tests::fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal, starts17248. Preserve reset17285 and reads17295/17336/17338, genuine existing imported-parent negative premise, actual producer-refusal loop, old copy-prefix equivalence through actual remaining repeats, original bytes, sticky state and finalizer predicates.
+
+These current Source32 tests need no migration to new pair, no extra reset/read, changed body, expected count or signature. Preserve all three complete function bytes. New common-preflight test-only counts may change while these tests run, but none of their old assertions reads that new pair and their existing materialization observations remain exact. Preserve private materialization visibility and all actual consumers. Caller source line numbers are frozen references, not requirements that future unrelated line insertions retain absolute numbering.
+
+The actual sealed Source32 finite run is separate, read-only evidence: EXECUTION1 manifest33464e4ba56bcf4dd8e8925447d606a4f48690a333db9842f7b720500399c3f3 binds all three raw body stdout streams and END/ROOT-OWNER-WAIT. Actual owned62515 outer wait0, all7 children END/guards,3 tests PASS/0 failed/0 ignored, lane RELEASED. Exact root-premise note223a7a85 distinguishes the genuine original-model healthy setup, deliberate new-zero old-error case and imported-parent paid-prefix negative. The source HANDOVER's original unrun wording records its historical source-seal time. This later execution qualifies ONLY those three Source32 f276 controls, not proposed Q1826 w14 tests, new counters, Native migration, any other provider/fullLOCAL/final gate or current-source coherence after future edits. No runtime is run or executable read by this author.
+
+Q1835 therefore changes only the prospective test observation composition, plus precise current-source/caller/test evidence. No public signatures, existing Source behavior, source-map/Word/output semantics, namespace demand65, ownership/lifetime/Root/input eligibility, profiles/quotas or source authority change. Different independent affected review and Root adoption precede any source grant. All unimplemented production/healthy setup/Q1826 tests, strict/configured/HLD/API/SemVer/microscope/LOCAL/provider/Word/resource/CI/release duties remain explicit.
+
+
+### Q1826 normative SIGNATURES.json
+
+```json
+[
+  {
+    "status": "EXACT already adopted TOC native core, reused not duplicated",
+    "signature": "pub(crate) fn declare_writer_root_bindings_in(xml: &mut Vec<u8>, bindings: &[(&str, &str)], capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "status": "new sole public additive lower method proposed by Q1826",
+    "signature": "#[doc(hidden)] pub fn declare_w14_on_part_root_with_body_work(xml: &mut Vec<u8>, capture: &crate::document::ParseCaptureWork<'_>) -> Result<()>"
+  },
+  {
+    "status": "new private substantive common planner/materializer",
+    "signature": "fn declare_w14_on_part_root_with_insertion_in(xml: &mut Vec<u8>, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<Option<(usize, usize)>>"
+  },
+  {
+    "status": "new crate-private actual attribute producer shared by Vec and Source, not numeric hook",
+    "signature": "pub(crate) fn write_w14_root_declaration(output: &mut Vec<u8>, capture: &crate::document::ParseCaptureWork<'_>) -> Result<()>"
+  },
+  {
+    "status": "unchanged ordinary public",
+    "signature": "#[doc(hidden)] pub fn declare_w14_on_part_root(xml: &mut Vec<u8>) -> Result<()>"
+  },
+  {
+    "status": "unchanged ordinary private receipt",
+    "signature": "pub(crate) fn declare_w14_on_part_root_with_insertion(xml: &mut Vec<u8>) -> Result<Option<(usize, usize)>>"
+  },
+  {
+    "status": "unchanged planner",
+    "signature": "pub(crate) fn plan_w14_on_part_root(xml: &[u8]) -> Result<Option<(usize, String)>>"
+  },
+  {
+    "status": "unchanged existing public Source method, substantive body reconciliation only",
+    "signature": "pub fn declare_source_w14_on_root(&mut self, source: ScopedWordSource) -> Result<ScopedWordSource>"
+  },
+  {
+    "status": "reuse exact privately selected Q1810D4 composition preflight",
+    "signature": "fn prepare_source_composition<'s>(&mut self, pieces: &[(Option<&'s ScopedWordSource>, std::ops::Range<usize>, &'s [u8])]) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)>"
+  }
+]
+```
+
+
+### Q1826 normative CALLERS.json
+
+```json
+[
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 200,
+    "text": "        declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 195,
+      "header": "fn to_xml_using(&self, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>> {"
+    },
+    "selected_disposition": "Some(existing capture) uses new substantive lower companion, None keeps old ordinary publisher. No acquisition/inference from template absence."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 7890,
+    "text": "        let mut source = self.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 7850,
+      "header": "pub fn source_model_document("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 7956,
+    "text": "        let mut source = self.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 7900,
+      "header": "pub fn source_model_document_from_read("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8071,
+    "text": "        let mut source = self.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 8020,
+      "header": "pub fn source_model_notes("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8119,
+    "text": "        self.declare_source_w14_on_root(source)",
+    "owner": {
+      "line": 8081,
+      "header": "pub fn source_model_comments("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8249,
+    "text": "        self.declare_source_w14_on_root(source)",
+    "owner": {
+      "line": 8178,
+      "header": "pub fn source_model_comments_from_read("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8382,
+    "text": "    pub fn declare_source_w14_on_root(",
+    "owner": {
+      "line": 8382,
+      "header": "pub fn declare_source_w14_on_root("
+    },
+    "selected_disposition": "Definition or planner use. Exact selected/unchanged signature is in SIGNATURES."
+  },
+  {
+    "symbol": "plan_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8392,
+    "text": "        let Some((at, declaration)) = crate::text::plan_w14_on_part_root(&source.bytes)? else {",
+    "owner": {
+      "line": 8382,
+      "header": "pub fn declare_source_w14_on_root("
+    },
+    "selected_disposition": "Existing real planner call preserved once at old position, no extra parse/namespace eligibility changes."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8850,
+    "text": "        let mut source = self.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 8789,
+      "header": "pub fn source_model_notes_from_read("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8928,
+    "text": "        let mut source = self.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 8860,
+      "header": "pub fn source_model_note_from_read("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16591,
+    "text": "            declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 16551,
+      "header": "fn write_part("
+    },
+    "selected_disposition": "Whole-mode only: use actual capture.or(owned_capture.as_ref()), new companion, finish as old. Frame returns earlier and never visits this publisher."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16868,
+    "text": "        declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 16848,
+      "header": "pub fn standalone_body_item_xml(&self, item: &BodyContent) -> Result<Vec<u8>> {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 28087,
+    "text": "        crate::text::declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 28080,
+      "header": "fn assembled_body_frame(document: &CT_Document) -> Result<Vec<u8>> {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "plan_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33534,
+    "text": "            crate::text::plan_w14_on_part_root(source.as_bytes())",
+    "owner": {
+      "line": 33486,
+      "header": "fn scoped_w14_full_document_writer_retains_actual_field_publication() {"
+    },
+    "selected_disposition": "Existing real planner call preserved once at old position, no extra parse/namespace eligibility changes."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33596,
+    "text": "                crate::text::declare_w14_on_part_root(&mut expected).unwrap();",
+    "owner": {
+      "line": 33569,
+      "header": "fn scoped_w14_source_matches_shared_policy_aliases_bom_and_noop_moves() {"
+    },
+    "selected_disposition": "Old ordinary None lexical expected-output oracle and full literal matrix remain unchanged. Expected clone is made after selecting genuine original ingress and never feeds the healthy constructor, Body work or source eligibility."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33601,
+    "text": "                let source = operation.declare_source_w14_on_root(source).unwrap();",
+    "owner": {
+      "line": 33569,
+      "header": "fn scoped_w14_source_matches_shared_policy_aliases_bom_and_noop_moves() {"
+    },
+    "selected_disposition": "Q1834 explicit healthy fixture setup exception: existing seven-operand with_template_word_inputs_with_body_work consumes one Owned for_document account from actual parsed original model plus retained original XML Arc BEFORE unchanged generated Source composition. Preserve all ten literal rows and old success/map/Word/BOM/geometry/noop oracles. ORIGINAL new(&xml) setup retained separately as real Body insertion refusal with old completed preparation/Word-reservation prefix and zero materialization. Public method signature unchanged, accounted-insertion/noop-status behavior explicitly disclosed."
+  },
+  {
+    "symbol": "plan_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33608,
+    "text": "                    let declaration = crate::text::plan_w14_on_part_root(&xml).unwrap().unwrap();",
+    "owner": {
+      "line": 33569,
+      "header": "fn scoped_w14_source_matches_shared_policy_aliases_bom_and_noop_moves() {"
+    },
+    "selected_disposition": "Existing planner oracle and exact declaration SourceMap/physical geometry assertions retained in funded healthy partner. No extra production parse or eligibility change. Zero-Body original setup separately asserts real insertion refusal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33632,
+    "text": "        let source = operation.declare_source_w14_on_root(source).unwrap();",
+    "owner": {
+      "line": 33622,
+      "header": "fn scoped_w14_noop_preserves_actual_imported_payload_and_delivery() {"
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33659,
+    "text": "        assert!(operation.declare_source_w14_on_root(source).is_err());",
+    "owner": {
+      "line": 33646,
+      "header": "fn scoped_w14_refuses_known_field_copy_before_growth_and_stays_sticky() {"
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33665,
+    "text": "        assert!(operation.declare_source_w14_on_root(held).is_err());",
+    "owner": {
+      "line": 33646,
+      "header": "fn scoped_w14_refuses_known_field_copy_before_growth_and_stays_sticky() {"
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33681,
+    "text": "        assert!(operation.declare_source_w14_on_root(source).is_err());",
+    "owner": {
+      "line": 33669,
+      "header": "fn scoped_w14_invalid_preparation_and_foreign_identity_do_not_spend_copy_work() {"
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 33697,
+    "text": "        assert!(foreign.declare_source_w14_on_root(source).is_err());",
+    "owner": {
+      "line": 33669,
+      "header": "fn scoped_w14_invalid_preparation_and_foreign_identity_do_not_spend_copy_work() {"
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 237,
+    "text": "        declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 233,
+      "header": "fn to_xml_root(&self, root_tag: &str, item_tag: &str, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>> {"
+    },
+    "selected_disposition": "Some(existing capture) uses new substantive lower companion, None keeps old ordinary publisher. No acquisition/inference from template absence."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/header_footer.rs",
+    "line": 454,
+    "text": "        declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 385,
+      "header": "fn to_xml_root(&self, root_tag: &str) -> Result<Vec<u8>> {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2050,
+    "text": "pub fn declare_w14_on_part_root(xml: &mut Vec<u8>) -> Result<()> {",
+    "owner": {
+      "line": 2050,
+      "header": "pub fn declare_w14_on_part_root(xml: &mut Vec<u8>) -> Result<()> {"
+    },
+    "selected_disposition": "Definition or planner use. Exact selected/unchanged signature is in SIGNATURES."
+  },
+  {
+    "symbol": "declare_w14_on_part_root_with_insertion",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2051,
+    "text": "    declare_w14_on_part_root_with_insertion(xml).map(|_| ())",
+    "owner": {
+      "line": 2050,
+      "header": "pub fn declare_w14_on_part_root(xml: &mut Vec<u8>) -> Result<()> {"
+    },
+    "selected_disposition": "Old ordinary facade passes None to shared exact planner/materializer. No Body root."
+  },
+  {
+    "symbol": "declare_w14_on_part_root_with_insertion",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2054,
+    "text": "pub(crate) fn declare_w14_on_part_root_with_insertion(",
+    "owner": {
+      "line": 2054,
+      "header": "pub(crate) fn declare_w14_on_part_root_with_insertion("
+    },
+    "selected_disposition": "Definition or planner use. Exact selected/unchanged signature is in SIGNATURES."
+  },
+  {
+    "symbol": "plan_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2057,
+    "text": "    let Some((at, declaration)) = plan_w14_on_part_root(xml)? else {",
+    "owner": {
+      "line": 2054,
+      "header": "pub(crate) fn declare_w14_on_part_root_with_insertion("
+    },
+    "selected_disposition": "Existing real planner call preserved once at old position, no extra parse/namespace eligibility changes."
+  },
+  {
+    "symbol": "plan_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2067,
+    "text": "pub(crate) fn plan_w14_on_part_root(xml: &[u8]) -> Result<Option<(usize, String)>> {",
+    "owner": {
+      "line": 2067,
+      "header": "pub(crate) fn plan_w14_on_part_root(xml: &[u8]) -> Result<Option<(usize, String)>> {"
+    },
+    "selected_disposition": "Definition or planner use. Exact selected/unchanged signature is in SIGNATURES."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 41525,
+    "text": "            declare_w14_on_part_root(&mut unprefixed).unwrap();",
+    "owner": {
+      "line": 41520,
+      "header": "fn a_part_root_w14_declaration_uses_the_live_bom_physical_origin() {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 41526,
+    "text": "            declare_w14_on_part_root(&mut actual).unwrap();",
+    "owner": {
+      "line": 41520,
+      "header": "fn a_part_root_w14_declaration_uses_the_live_bom_physical_origin() {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 41542,
+    "text": "        declare_w14_on_part_root(&mut unbound).unwrap();",
+    "owner": {
+      "line": 41532,
+      "header": "fn a_part_root_declares_w14_only_when_its_content_needs_it() {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 41555,
+    "text": "            declare_w14_on_part_root(&mut xml).unwrap();",
+    "owner": {
+      "line": 41532,
+      "header": "fn a_part_root_declares_w14_only_when_its_content_needs_it() {"
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx/src/comparison.rs",
+    "line": 1464,
+    "text": "        declare_w14_on_part_root(&mut tracked_xml)?;",
+    "owner": {
+      "line": 1149,
+      "header": "pub fn compare_with_options("
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx/src/comparison.rs",
+    "line": 2820,
+    "text": "    declare_w14_on_part_root(&mut tracked)?;",
+    "owner": {
+      "line": 2769,
+      "header": "fn compare_story_part("
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 13263,
+    "text": "            let source = template.operation.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 13240,
+      "header": "fn assemble_in("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 13284,
+    "text": "            rdocx_oxml::text::declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 13240,
+      "header": "fn assemble_in("
+    },
+    "selected_disposition": "Some(existing capture) uses new substantive lower companion, None keeps old ordinary publisher. No acquisition/inference from template absence."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18086,
+    "text": "pub(crate) fn declare_writer_root_bindings(",
+    "owner": {
+      "line": 18086,
+      "header": "pub(crate) fn declare_writer_root_bindings("
+    },
+    "selected_disposition": "Definition or planner use. Exact selected/unchanged signature is in SIGNATURES."
+  },
+  {
+    "symbol": "declare_source_w14_on_root",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19486,
+    "text": "            let source = template.operation.declare_source_w14_on_root(source)?;",
+    "owner": {
+      "line": 19452,
+      "header": "fn set_story_source_xml_with_body_work("
+    },
+    "selected_disposition": "Signature/caller unchanged. Uses this operation actual Body, old Source/preflight order and new actual declaration producer per proposal."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19494,
+    "text": "            declare_writer_root_bindings(&mut xml, &WRITER_ROOT_BINDINGS)?;",
+    "owner": {
+      "line": 19452,
+      "header": "fn set_story_source_xml_with_body_work("
+    },
+    "selected_disposition": "Native19494: use EXACT adopted _in with existing capture."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19495,
+    "text": "            declare_w14_on_part_root(&mut xml)?;",
+    "owner": {
+      "line": 19452,
+      "header": "fn set_story_source_xml_with_body_work("
+    },
+    "selected_disposition": "Some(existing capture) uses new substantive lower companion, None keeps old ordinary publisher. No acquisition/inference from template absence."
+  },
+  {
+    "symbol": "declare_w14_on_part_root",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 41393,
+    "text": "            declare_w14_on_part_root(&mut wrapped)?;",
+    "owner": {
+      "line": 41350,
+      "header": "fn replace_checked_element_content("
+    },
+    "selected_disposition": "Keep old ordinary None API/actual args and test expectations, no global root rewrite or new valid-owner claim. HdrFtr454 belongs to separate Q1827."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 78659,
+    "text": "            declare_writer_root_bindings(&mut xml, &WRITER_ROOT_BINDINGS).unwrap();",
+    "owner": {
+      "line": 78657,
+      "header": "fn root(xml: String) -> String {"
+    },
+    "selected_disposition": "Keep ordinary None facade and exact old args/tests. Other operation root debt remains explicit, no ownership certification."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/field.rs",
+    "line": 3822,
+    "text": "                crate::document::declare_writer_root_bindings(&mut converted, &WRITER_ROOT_WORD)?;",
+    "owner": {
+      "line": 3814,
+      "header": "fn rebuild_toc_reporting_rebuilt_in(&mut self, body_work: &ParseCaptureWork<'_>) -> Result<(TocRebuildReport, bool)> {"
+    },
+    "selected_disposition": "Already adopted TOC3822/4096/4204: exact same _in withSome(body_work)."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/field.rs",
+    "line": 4096,
+    "text": "        crate::document::declare_writer_root_bindings(&mut provisional_xml, &WRITER_ROOT_WORD)?;",
+    "owner": {
+      "line": 3814,
+      "header": "fn rebuild_toc_reporting_rebuilt_in(&mut self, body_work: &ParseCaptureWork<'_>) -> Result<(TocRebuildReport, bool)> {"
+    },
+    "selected_disposition": "Already adopted TOC3822/4096/4204: exact same _in withSome(body_work)."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/field.rs",
+    "line": 4204,
+    "text": "        crate::document::declare_writer_root_bindings(&mut staged_xml, &WRITER_ROOT_WORD)?;",
+    "owner": {
+      "line": 3814,
+      "header": "fn rebuild_toc_reporting_rebuilt_in(&mut self, body_work: &ParseCaptureWork<'_>) -> Result<(TocRebuildReport, bool)> {"
+    },
+    "selected_disposition": "Already adopted TOC3822/4096/4204: exact same _in withSome(body_work)."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/field.rs",
+    "line": 44110,
+    "text": "        crate::document::declare_writer_root_bindings(&mut xml, &WRITER_ROOT_WORD)?;",
+    "owner": {
+      "line": 44036,
+      "header": "fn generated_publish_caches("
+    },
+    "selected_disposition": "Keep ordinary None facade and exact old args/tests. Other operation root debt remains explicit, no ownership certification."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/field.rs",
+    "line": 45480,
+    "text": "        crate::document::declare_writer_root_bindings(&mut xml, &WRITER_ROOT_WORD)?;",
+    "owner": {
+      "line": 45319,
+      "header": "fn generated_normalize_simple_tables("
+    },
+    "selected_disposition": "Keep ordinary None facade and exact old args/tests. Other operation root debt remains explicit, no ownership certification."
+  },
+  {
+    "symbol": "declare_writer_root_bindings",
+    "path": "crates/rdocx/src/field.rs",
+    "line": 46384,
+    "text": "        crate::document::declare_writer_root_bindings(&mut xml, &WRITER_ROOT_WORD)?;",
+    "owner": {
+      "line": 46066,
+      "header": "pub(crate) fn update_bibliography_caches("
+    },
+    "selected_disposition": "Keep ordinary None facade and exact old args/tests. Other operation root debt remains explicit, no ownership certification."
+  }
+]
+```
+
+
+### Q1826 normative HEALTHY-SETUP.md
+
+# Q1834 exact proposed healthy setup
+
+This is prospective fixture code, not an implementation, saved program or executed test. Frozen lower document Source30-compatible image supplies all callables. Existing operation/model/original input kinds only. The entire five-row/two-prefix literal matrix is unchanged. The first actual generated output remains Source composition after all input acquisition. No expected/output bytes flow back into setup.
+
+Actual public callable signatures:
+
+```rust
+pub fn for_document(
+    document: &CT_Document,
+    footnotes: Option<&crate::footnotes::CT_Footnotes>,
+    comments: Option<&crate::comments::CT_Comments>,
+    glossary: Option<&crate::glossary::CT_GlossaryDocument>,
+    story_parts: &[&std::sync::Arc<Vec<u8>>],
+) -> Result<ParseCaptureWork<'static>>
+
+pub struct TemplateBodyInput<'a> {
+    pub data: &'a serde_json::Value,
+    pub work: ParseCaptureWork<'static>,
+}
+
+pub fn with_template_word_inputs_with_body_work(
+    original_parts: Vec<(&'a str, &'a [u8])>,
+    current_paragraphs: Vec<&'a CT_P>,
+    current_bodies: Vec<&'a CT_Body>,
+    current_texts: Vec<&'a crate::text::CT_Text>,
+    current_fields: Vec<&'a crate::text::Field>,
+    current_word_sources: Vec<&'a [u8]>,
+    template: TemplateBodyInput<'a>,
+) -> Result<ScopedWordOperation<'a>>
+```
+
+The returns above name their containing concrete impl type where source uses Self. Source signatures and literal definition excerpts are in CONSTRUCTOR-EXCERPTS.txt. No new callable is selected.
+
+Proposed test construction AFTER the unchanged original Vec named xml has been built, BEFORE expected-output clone or Source composition:
+
+```rust
+let original = std::sync::Arc::new(xml);
+let document = super::CT_Document::from_xml(original.as_slice()).unwrap();
+let data = serde_json::Value::Null;
+let work = super::ParseCaptureWork::for_document(
+    &document, None, None, None, &[&original],
+).unwrap();
+let mut operation = super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+    vec![("word/document.xml", original.as_slice())],
+    Vec::new(),
+    vec![&document.body],
+    Vec::new(),
+    Vec::new(),
+    vec![original.as_slice()],
+    super::TemplateBodyInput { data: &data, work },
+).unwrap();
+let body = operation.body_capture_work();
+let mut expected = original.as_ref().clone();
+crate::text::declare_w14_on_part_root(&mut expected).unwrap();
+let source = operation.compose_sources(&[(None, 0..0, original.as_slice())]).unwrap();
+// Existing pointer/Word snapshot, public call and complete original assertions follow.
+```
+
+Acquire exactly once, consume Owned work exactly once, retain the original Arc, parsed original document and Null datum until after operation and Source use. The temporary slice of Arc references is inspected only during for_document. Its returned Owned account has no borrowing of these inputs and stores only actual numeric accounting state. ScopedWordOperation<'a> separately borrows the actual frozen original XML, document.body and datum across every Source use. The derived body alias owns a cloned operation identity, not a fresh acquisition and not a held mutex guard. No finalizer is called between composition and namespace push. The normal operation owner checks/finishes at its existing boundary. The test calls body.finish only at final explicit success/refusal observation, never to renew capacity.
+
+The existing ordinary model read is fixture setup from the ORIGINAL XML. It is not added to any product operation or inherited producer. It retains the old parser behavior for q prefixes, physical BOM and unknown attributes. No alternate input, suppressed error, input from expected XML, compose output or namespace declaration is allowed if setup fails. All proposed tests remain unrun and need actual coherent-source qualification.
+
+
+### Q1826 normative MATRIX.json
+
+```json
+[
+  {
+    "row": 1,
+    "prefix": "empty",
+    "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 134,
+    "original_sha256": "6c2085c228f958501ef72bbb2f9fa8f89285c58256511adfd62af31b258dbe80",
+    "insert": true,
+    "existing_body_limit_lower_bound": 16616,
+    "healthy_namespace_spent": 65,
+    "old_zero_body_expected": "Body exceeded Err, no Source, no materialization"
+  },
+  {
+    "row": 1,
+    "prefix": "BOM-space-newline",
+    "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 139,
+    "original_sha256": "67cabfb431b887442092423e5a7389dbf1d83f05b0683a8cef05c49ddd3ff351",
+    "insert": true,
+    "existing_body_limit_lower_bound": 17236,
+    "healthy_namespace_spent": 65,
+    "old_zero_body_expected": "Body exceeded Err, no Source, no materialization"
+  },
+  {
+    "row": 2,
+    "prefix": "empty",
+    "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p><q:r><q:t>w14</q:t></q:r></q:p></q:body></q:document>",
+    "original_bytes": 149,
+    "original_sha256": "14f5e69a30676ac00d7ca2e704c332b559a10f1db06c48e55da3ec30b04742d7",
+    "insert": false,
+    "existing_body_limit_lower_bound": 18476,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 2,
+    "prefix": "BOM-space-newline",
+    "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p><q:r><q:t>w14</q:t></q:r></q:p></q:body></q:document>",
+    "original_bytes": 154,
+    "original_sha256": "45b207070d517f697fedcb68f0a750b09e4748a5b17e3cb5b9b9ed1b7a06c6a0",
+    "insert": false,
+    "existing_body_limit_lower_bound": 19096,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 3,
+    "prefix": "empty",
+    "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"urn:foreign\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 158,
+    "original_sha256": "46754eb8027ec127abbfd3eb0a61143e28b264d00ab8d6394f83cc3b7ea0bb44",
+    "insert": false,
+    "existing_body_limit_lower_bound": 19592,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 3,
+    "prefix": "BOM-space-newline",
+    "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"urn:foreign\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 163,
+    "original_sha256": "b4d95026b8bde18cbf8d7f4d259e92703a0edf45cf9455c4360c6647fc2c4c89",
+    "insert": false,
+    "existing_body_limit_lower_bound": 20212,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 4,
+    "prefix": "empty",
+    "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 199,
+    "original_sha256": "1e580c0551693f6f6b6f8c48184adaca13ff5105327a13f841c126b9dbbba803",
+    "insert": false,
+    "existing_body_limit_lower_bound": 24676,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 4,
+    "prefix": "BOM-space-newline",
+    "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><q:body><q:p w14:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 204,
+    "original_sha256": "208e4419a2af9fde75ec8f4dd1e36ff0753f68380fc669d7cc8150956ee90a5f",
+    "insert": false,
+    "existing_body_limit_lower_bound": 25296,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 5,
+    "prefix": "empty",
+    "original_utf8": "<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p xmlns:i=\"http://schemas.microsoft.com/office/word/2010/wordml\" i:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 195,
+    "original_sha256": "588411fe23f7fd09bc0cccfed73ff0ef1b80b9efac273635d49a73a5833daba3",
+    "insert": false,
+    "existing_body_limit_lower_bound": 24180,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  },
+  {
+    "row": 5,
+    "prefix": "BOM-space-newline",
+    "original_utf8": "\ufeff \n<q:document xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><q:body><q:p xmlns:i=\"http://schemas.microsoft.com/office/word/2010/wordml\" i:paraId=\"1\"/></q:body></q:document>",
+    "original_bytes": 200,
+    "original_sha256": "157a55439cee9b34a1efe7e2b128c43e30656d517693464d997ba11773938e66",
+    "insert": false,
+    "existing_body_limit_lower_bound": 24800,
+    "healthy_namespace_spent": 0,
+    "old_zero_body_expected": "healthy unchanged Source, pointer retained, no namespace debit"
+  }
+]
+```
+
+
+### Q1826 normative PRODUCER-AUDIT.json
+
+```json
+[
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 13246,
+    "text": "     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Option<(Vec<u8>, Self)>> {"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 13247,
+    "text": "        let (head, tail) =(match capture { Some(capture) =>  frame.body_frame_xml_with_body_work(capture), None =>  frame.body_frame_xml() })?;"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 13263,
+    "text": "            let source = template.operation.declare_source_w14_on_root(source)?;"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 13284,
+    "text": "            rdocx_oxml::text::declare_w14_on_part_root(&mut xml)?;"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18080,
+    "text": "/// part's bytes contain as a name token and the root does not bind, as `declare_w14_on_part_root`"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18086,
+    "text": "pub(crate) fn declare_writer_root_bindings("
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18100,
+    "text": "            .map_err(|error| Error::Other(format!(\"story root scan failed: {error}\")))?"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18108,
+    "text": "        let name = format!(\"{prefix}:\");"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18145,
+    "text": "        let declaration = format!(r#\" xmlns:{prefix}=\"{namespace}\"\"#);"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18147,
+    "text": "        xml.splice(tag_start + at..tag_start + at, declaration.into_bytes());"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18154,
+    "text": "/// for `xmlns`), the offset of the whitespace before it and the offset just"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19459,
+    "text": "    )>, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()> {"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19472,
+    "text": "                matches!(name.as_str(), \"xmlns\" | \"xmlns:w\" | \"xmlns:r\" | \"xmlns:mc\")"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19481,
+    "text": "            return Err(Error::Other(format!("
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19486,
+    "text": "            let source = template.operation.declare_source_w14_on_root(source)?;"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19494,
+    "text": "            declare_writer_root_bindings(&mut xml, &WRITER_ROOT_BINDINGS)?;"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19495,
+    "text": "            declare_w14_on_part_root(&mut xml)?;"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19501,
+    "text": "            document.source_blocks(&xml, capture)"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2050,
+    "text": "pub fn declare_w14_on_part_root(xml: &mut Vec<u8>) -> Result<()> {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2051,
+    "text": "    declare_w14_on_part_root_with_insertion(xml).map(|_| ())"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2054,
+    "text": "pub(crate) fn declare_w14_on_part_root_with_insertion("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2061,
+    "text": "    xml.splice(at..at, declaration.into_bytes());"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2073,
+    "text": "                    if attribute?.key.as_ref() == b\"xmlns:w14\" {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/text.rs",
+    "line": 2092,
+    "text": "        .then(|| (root_end - 1, format!(r#\" xmlns:w14=\"{W14_NS}\"\"#))))"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8360,
+    "text": "        let assembly = self.source_assembly(pieces)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8366,
+    "text": "        let admitted = admit_word_input(WordXmlInput::pieces(&assembly.chunks), &[], None, None)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8367,
+    "text": "        let mut coverage = assembly.source_map.materialized_publication();"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8372,
+    "text": "        self.field_work.reserve_source_publication_copy("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8377,
+    "text": "        Ok(self.materialize_source(assembly, Some(admitted.constructors)))"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8382,
+    "text": "    pub fn declare_source_w14_on_root("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8402,
+    "text": "    fn source_assembly<'s>("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8402,
+    "text": "    fn source_assembly<'s>("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8419,
+    "text": "                let captured = source"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8424,
+    "text": "                    (&mut coverage.fields, &captured.fields),"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8425,
+    "text": "                    (&mut coverage.ordinary, &captured.ordinary),"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8448,
+    "text": "                drop(captured);"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 8508,
+    "text": "    fn materialize_source("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16555,
+    "text": "        capture: Option<&ParseCaptureWork<'_>>,"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16565,
+    "text": "            let owned_capture = self.write_part_contents("
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16576,
+    "text": "                capture,"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16587,
+    "text": "                if let Some(owned) = owned_capture { owned.finish()?; }"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16588,
+    "text": "                else if let Some(parent) = capture { parent.admit_namespace(0)?; }"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16591,
+    "text": "            declare_w14_on_part_root(&mut xml)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16592,
+    "text": "            if let Some(owned) = owned_capture { owned.finish()?; }"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/document.rs",
+    "line": 16593,
+    "text": "            else if let Some(parent) = capture { parent.admit_namespace(0)?; }"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 191,
+    "text": "    pub fn to_xml_with_body_work(&self, capture: &crate::document::ParseCaptureWork<'_>) -> Result<Vec<u8>> {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 192,
+    "text": "        self.to_xml_using(Some(capture))"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 195,
+    "text": "    fn to_xml_using(&self, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>> {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 198,
+    "text": "        self.write_xml_in(&mut writer, None, capture)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 200,
+    "text": "        declare_w14_on_part_root(&mut xml)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/comments.rs",
+    "line": 201,
+    "text": "        if let Some(capture) = capture { capture.admit_namespace(0)?; }"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 219,
+    "text": "    pub fn to_xml_footnotes_with_body_work(&self, capture: &crate::document::ParseCaptureWork<'_>) -> Result<Vec<u8>> {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 220,
+    "text": "        self.to_xml_root(\"w:footnotes\", \"w:footnote\", Some(capture))"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 229,
+    "text": "    pub fn to_xml_endnotes_with_body_work(&self, capture: &crate::document::ParseCaptureWork<'_>) -> Result<Vec<u8>> {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 230,
+    "text": "        self.to_xml_root(\"w:endnotes\", \"w:endnote\", Some(capture))"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 233,
+    "text": "    fn to_xml_root(&self, root_tag: &str, item_tag: &str, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>> {"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 235,
+    "text": "        self.write_xml_root_in(&mut writer, root_tag, item_tag, None, capture)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 237,
+    "text": "        declare_w14_on_part_root(&mut xml)?;"
+  },
+  {
+    "path": "crates/rdocx-oxml/src/footnotes.rs",
+    "line": 238,
+    "text": "        if let Some(capture) = capture { capture.admit_namespace(0)?; }"
+  }
+]
+```
+
+
+### Q1826 normative SOURCE32-COUNTER-CENSUS.json
+
+```json
+{
+  "logical_path": "crates/rdocx-oxml/src/document.rs",
+  "frozen_source": ".claude/scratch/F-X405-Source32-lower-source-wrapper-20261201/after/crates/rdocx-oxml/src/document.rs",
+  "source_sha256": "937d3e360261c909d19cb677a36eb5235941d96662e04a07398def9df4e7bb8f",
+  "counter_occurrences": [
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 1559,
+      "text": "    static SOURCE_MATERIALIZATION_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };",
+      "kind": "declaration",
+      "owner": "module cfg(test) thread_local block"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 8572,
+      "text": "        SOURCE_MATERIALIZATION_COUNT.with(|count| count.set(count.get().checked_add(1).expect(\"test source materialization count overflow\")));",
+      "kind": "sole actual increment",
+      "owner": "fn materialize_source("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17113,
+      "text": "        super::SOURCE_MATERIALIZATION_COUNT.set(0);",
+      "kind": "reset",
+      "owner": "fn fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17121,
+      "text": "        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 1);",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17129,
+      "text": "            super::SOURCE_MATERIALIZATION_COUNT.get(),",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17175,
+      "text": "        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 3);",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17193,
+      "text": "        super::SOURCE_MATERIALIZATION_COUNT.set(0);",
+      "kind": "reset",
+      "owner": "fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17199,
+      "text": "        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 0);",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17226,
+      "text": "        super::SOURCE_MATERIALIZATION_COUNT.set(0);",
+      "kind": "reset",
+      "owner": "fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17233,
+      "text": "        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 0);",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17285,
+      "text": "        super::SOURCE_MATERIALIZATION_COUNT.set(0);",
+      "kind": "reset",
+      "owner": "fn fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17295,
+      "text": "            super::SOURCE_MATERIALIZATION_COUNT.get(),",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17336,
+      "text": "        let before = super::SOURCE_MATERIALIZATION_COUNT.get();",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17338,
+      "text": "        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), before);",
+      "kind": "read",
+      "owner": "fn fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal() {"
+    }
+  ],
+  "current_shared_core_callers": [
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 8378,
+      "text": "        let (assembly, constructors) = self.prepare_source_composition(pieces)?;",
+      "owner": "pub fn compose_sources("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 8379,
+      "text": "        Ok(self.materialize_source(assembly, Some(constructors)))",
+      "owner": "pub fn compose_sources("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 8418,
+      "text": "        let (mut assembly, constructors) = self.prepare_source_composition(&[",
+      "owner": "pub fn wrap_fragment_identity_source("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 8435,
+      "text": "        Ok(self.materialize_source(assembly, Some(constructors)))",
+      "owner": "pub fn wrap_fragment_identity_source("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 9482,
+      "text": "        Ok(self.materialize_source(assembly, None))",
+      "owner": "pub fn rewrite_imported_source("
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17203,
+      "text": "        let error = match first.prepare_source_composition(&[(Some(&source), 0..usize::MAX, &[])]) {",
+      "owner": "fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 17212,
+      "text": "                .prepare_source_composition(&[(None, 0..0, b\"<broken>\")])",
+      "owner": "fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {"
+    }
+  ],
+  "counts": {
+    "declaration": 1,
+    "sole actual increment": 1,
+    "reset": 4,
+    "read": 8
+  },
+  "private_visibility": "Rust module-private declaration. Only document.rs and its test child module use the actual symbol. No downstream/Native callable is introduced."
+}
+```
+
+
+### Q1826 normative SOURCE32-TEST-PRESERVATION.json
+
+```json
+{
+  "functions": [
+    {
+      "selector": "document::tests::fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization",
+      "start_line": 17060,
+      "end_line": 17184,
+      "bytes": 5148,
+      "sha256": "68750b41dc39d62ba0ce2bd6952120e618eeb5a2ed0b1e90867b2ff998abfd2d",
+      "preservation": "Complete function including existing reset/read/assertions remains byte-exact. New tests do not reset existing materialization counter.",
+      "fn_declaration_line": 17061,
+      "range_includes": "Preceding #[test] through complete function and following blank lines, before next #[test]"
+    },
+    {
+      "selector": "document::tests::fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push",
+      "start_line": 17185,
+      "end_line": 17246,
+      "bytes": 3214,
+      "sha256": "174706193b0a47da1e9861df7352564036884e0bc362ebced1ff0f3dbc413851",
+      "preservation": "Complete function including existing reset/read/assertions remains byte-exact. New tests do not reset existing materialization counter.",
+      "fn_declaration_line": 17186,
+      "range_includes": "Preceding #[test] through complete function and following blank lines, before next #[test]"
+    },
+    {
+      "selector": "document::tests::fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal",
+      "start_line": 17247,
+      "end_line": 17341,
+      "bytes": 3937,
+      "sha256": "e144af8e581198223bf770fa9d9337a2eac8cc531714e3dce25ff8191bedf53b",
+      "preservation": "Complete function including existing reset/read/assertions remains byte-exact. New tests do not reset existing materialization counter.",
+      "fn_declaration_line": 17248,
+      "range_includes": "Preceding #[test] through complete function and following blank lines, before next #[test]"
+    }
+  ],
+  "all_existing_counter_declaration_and_sole_increment_preserved": true,
+  "no_test_migration": true
+}
+```
