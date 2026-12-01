@@ -7849,3 +7849,59 @@ The existing stage order is useful without another XML read: D9821's close-entry
 If the ordinary function returns early, helper returns None, a real source/map/copy/model refusal occurs first, the first final-byte admission fails, close inserts no relevant declaration, metadata alone fails, the candidate unexpectedly succeeds or any premise is unmet, record the actual frontier UNQUALIFIED. Do not alter the literal or expected stage vector to obtain GREEN. The all-frontier obligation remains open until it actually qualifies, and any different direction requires explicit Root review.
 
 This amendment selects only a reviewable candidate and stop rule. It does not prove B3, approve all close errors, close B1/B2/B4, qualify a provider or authorize a source/runtime phase. Rebind the actual integrated/prospective source and all unchanged source/work/error contracts before a separately reviewed test-only preparation and later isolated native grant. No final Word/schema/installed/NativeAll/PythonAll/resource/hash/CI/SemVer gate is required to decide this design candidate, and none is waived.
+
+
+## INT adopted bounded Q731 first-versus-late test preparation contract, 2026-12-01
+
+Root fully read the exact four-member next-source contract and different independent zero-defect, zero-smell, zero-nitpick assessment. All four packet members, eight direct pins, two complete frozen D/T source images and19 source extents authenticate. This closes only the finite paragraph-record/run-root namespace fork for the already fixed literal. Earlier actual failure epochs, Q793/Q795 finite adoptions and the original B1-B4 obligations remain.
+
+Adopt the complete next test-material contract below. It permits a later separately granted TEST-ONLY source-material preparation against the authenticated frozen prospective Ruby source set, never application to current Root's different legacy Ruby model. No source/compiler/runtime or formal claim is granted by this plan update. Exact initial admission, late inserted-input admission, old error and delivered completion remain UNQUALIFIED. No fixture size, alias, Source, hook, expectation, quota or input is retuned. A missing full dependency/source join remains explicit. F358 stays draft and F345 is not unblocked.
+
+### Complete adopted finite next-source contract
+
+# Exact next bounded ordinary test preparation
+
+This is supporting material for the sole F358 draft. It does not approve that draft or authorize product edits, prototype execution or public API availability. D/T are the exact ordinary source images pinned in SOURCE-READSET. No other source epoch is substituted.
+
+## Closed paragraph and run namespace fork
+
+For the fixed paragraph, the root has ONLY xmlns:w and xmlns:x. T803-858 skips declaration attributes in RootAttributePlan::read, and T863-875 returns None when no non-namespace attributes remain. Therefore T25819 does NOT create a retained paragraph root record for this root. The hypothetical merge_root_attributes namespace path is not selected by this exact paragraph. Do not add a fake paragraph record merely to fit an observation.
+
+The candidate contains no Field, begin/separate/end, simple field or bookmark. project_complex_fields initializes retain_namespace_frame=false at T18567 and its selected assignment at T19521 belongs to an actual completed Field/bookmark branch. This candidate does not take it. T25825 therefore does not append a legacy paragraph namespace frame. Run-owned Ruby is not the obsolete paragraph-sibling projection. Existing Q793/Q795 finite exclusions remain separate and unchanged.
+
+Each x:opaque is an Empty unknown raw child. T13433-13475 captures its actual lexical bytes with its genuine returned raw fact. The run computes external_bindings_used_by_raw at T13505-13520 and stores the actual needed x binding in private parser metadata at T13588-13614. Those records are real current storage and must be preserved alongside the200 raw payloads. They are not extra XML Source input or a new namespace root.
+
+At actual emission, D9753 installs the input root's ambient binding and saves its scope. T25966-25990 overlays the actual paragraph scope without inventing an x declaration. T14190-14330 collects the run's genuine lexical namespace metadata and T14285-14311 omits its x declaration when that same prefix/URI is already held by the emitted Publication parent. Pure raw child output keeps the actual x:opaque bytes. This explains a legal omitted local declaration for this literal. It does not supply the saved scope to the first admission: the writer block and its scope guard end before D9808, whose inherited aliases are genuinely empty.
+
+The first admission must still prove its actual unknown/unbound-name/constructor classification and capacity. Close at D9822 uses the saved scope. FragmentNamespaceClosure::read D6168-6235 inserts every saved binding absent from the ACTUAL output root, with checked physical insertion bytes. Nonzero close re-admits the genuine prefix/declarations/suffix at D9038-9043 before output copying and before new Ruby metadata. An actual late capture error is plausible through this different declared x domain, but no static or dynamic success is claimed here. Exact produced bytes decide whether this branch and the required error are reached.
+
+## One test, same literal and four actual operations
+
+Prepare one separately named test in the EXISTING frozen D test module, suggested selector fx358_q731_shrinking_text_namespace_readmission_keeps_old_error. Do not alter the existing early discriminator, old failed test beforeimage, other16 new tests or old controls. No new module/file/binary/helper/public API. The complete test is future source material, not present in this packet.
+
+Use LITERAL-MATERIAL.json's immutable recipe exactly: canonical Word namespace, x URI urn: plus400 u, Text40000 P, one exact existing FX358_B3_RUBY and200 exact raw runs. Assert the constructed input's length45199 and exact recipe/child order before any operation. Preserve its frozen full SHA in the source preparation packet. No dependency or hashing crate is needed in product. A pure authoring-time hash comparison can authenticate the literal without executing the product.
+
+Use the SAME immutable empty-string serde_json::Value for all four operations, with ONLY this main XML input, no additional original inputs or child outputs. Every operation starts fresh from that exact input. Existing source(0..xml.len(), default aliases) is the actual constructor. Never create a second parsed Source to fund the operation. The same operation's existing formatter performs the mutation and old writer. No ordinary standalone writer is substituted for the actual bound producer.
+
+First run no-edit healthy format_paragraph(source, Vec::new(), &[]). It must actually succeed, retain exactly one real Ruby aggregate and existing fx358_b3_assert_rows output/custody semantics, and have actual eight-stage vector [1,1,1,1,1,1,1,0]. Require exact200 raw payloads in order and genuine map/metadata delivery through the actual helper and factory. Existing prepared_returned_inputs validates every paired raw slot and ParserMetadata channel at D6689-6699 and D6760 onward. Do not issue origin from a lexical count, attach an arbitrary map or add an observer to force those checks. Preserve source-map/output lengths, constructor/capture restoration and empty Field publication. Extra map assertions must use existing real returned facts and actual source/copy ranges, with no new public getter or reparsing-generated-output authority.
+
+Then run the ONE direct run0/scalar0..40000 empty edit in three independent modes. Use actual existing tuple (0,0..40000,"",None,None,&[&data]) and Vec::new() Field list. The underlying source supports this same-item length-changing Text route at D6608-6625 and the existing empty Text/Ruby control at D16772-16785. Keep stable real run count, original raw order and actual COW/Ruby associations. Never split or delete the physical first run to avoid its certificate obligations.
+
+Mode0 ordinary must return the EXACT old InvalidValue message original source capture exceeds admitted source work, with [1,1,1,1,1,1,1,1]. The real returned aggregate completes once even though the owned old Result is Err. Mode1 uses ONLY existing PREPARED_MAP_REFUSAL=Allocation and must consume that actual read-map site. Mode2 uses ONLY existing PREPARED_ASSOCIATION_RESERVE_REFUSAL and must consume its real association growth site. For these fault modes the source-defined vector is [1,0,0,1,0,1,1,1]: helper entered, no delivered Ruby validator/factory/completion, one ordinary fallback write, successful first admission before close entry, then exact old Err. The two channels must remain distinct. The association fault is reached in returned_block_inputs before D6738's terminal validator counter. Do not expect completed delivery from an absent aggregate or infer consumption from a flag set.
+
+Use existing PreparedMapRefusalReset for cleanup and require the real caller capture restored after every format result. The underlying new metadata/inherited errors must retain their actual typed distinction in existing producer controls. The new case returns the SAME old admission cause in every mode. It must not compare arbitrary errors or change an expected stage to match execution. The current D9835 Err-before-new-failure policy remains product authority, not a new test hook.
+
+## Fixed stop rule and qualification boundary
+
+The no-edit partner must qualify first. Any setup/source admission/map/copy/model failure, unsupported helper, failed first final-byte admission, missing relevant close insertion, unexpected success, metadata-only cause or unconsumed fault is UNQUALIFIED. Preserve actual raw failure and all unvisited tails. Stop for Root, without changing200/400/40000, URI, Ruby, properties, callbacks, input pool, K, allowance or stage expectations. No sweep or retry with another size is selected.
+
+The static87400/50468/95667/36932 equations remain exactly the original proposal's bounded estimates. They are neither measured runtime balances nor universal allocation/byte bounds. Actual constructor/root demands, final physical declaration, first admission and inserted-input capture classification remain decisive observed premises. No result in this packet closes B3 or the original all-frontier obligation.
+
+## Exact next source boundary
+
+Root should explicitly grant TEST-ONLY MATERIAL PREPARATION on frozen D473e84e5, with all ordinary dependency/source equations rebound to the actual prospective run-owned Ruby source set. Produce complete proposed test/body, whole before/after and inverse, actual source/caller identity and preserved literals. Do not edit Root's legacy Ruby model, claim a worker or apply an old whole-file image. If the complete selected prototype source set cannot be authenticated, return that exact missing join without constructing a fictional current provider.
+
+A DIFFERENT applied/material review must inspect the complete proposed test and its actual protected-source equations before any application. Root's normal isolated compiler/catalogue/body authority is separate. No stopped executor/runtime harness, saved executable fallback, process observation, target, diagnostic path, new failure hook or privileged Source is required or permitted by this contract. Actual future qualifications retain B1/B2/B4, remaining B3, public client/API/migration, five HLD impacts and final sprint gates. F345 still needs actual completed integrated F337/F358 providers.
+
+
+Root adoption consumes independent report SHA256 20697ac55a1ac9bb1c1ad898e103c5418ff3998cc02d73c162a7b52067c6095c. All actual prototype/whole-design/public-client/HLD/provider/final gates remain pending.
