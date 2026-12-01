@@ -1,0 +1,5 @@
+# F387 Source44 CHECK material pass1
+
+Root capture-material assessment, separate from independent applied source review. Zero defects, zero smells and zero nitpicks. Authenticated all15 preparation and26 source packet members, current full7109 hashes and modes, configuration30, HLD5, worker identity, progress and canonical0d70. The reusable helper definition prefix and outer wrapper are byteexact Source43. Read the finite1 main and complete delta. Actual previous CHECK0 receipts and Root waited/released outcome authenticate the same ended owned target. Current complete targeted inherited/effective environment and configuration boundary qualify without executable probes.
+
+The sole child is locked offline jobs2 all-target/all-feature cargo check for rdocx-oxml and rdocx. No tests, source mutation, target cleanup, retry or runtime acceptance is authorized by this assessment. Compiler diagnostics, actual child and outer waits, evidence seal and explicit lane release remain required. Source44 applied review and all full-feature gates remain independent and pending.

@@ -10479,3 +10479,11 @@ Root finite7 material assessment finds a stale current16 receipt name despite ac
 ## Q-S961-INT-1765, F-X405 qualify the nonempty annotation setter control
 
 The actual Source15 current baseline freshly builds and catalogues all three controls. Source/detached/span and paragraph-dispatch bodies pass. The annotation body reaches its first nonempty annotation positive and fails at lower text.rs:42673 with the checked-boundary/reference error. Empty-range UPDATE passed, but depletion, sticky refusal and locked-priority tails are unvisited. Preserve the exact source and logs. Independently compare the proposed markers/plain run with the existing annotation contract and old accepted examples before selecting a minimal supported fixture repair. This is an unqualified positive setup frontier, not semantic RED or an established product regression.
+
+
+## Q-S961-INT-1766, F-X387 complete the same-event emitter tuple transport
+
+Actual Source44 all-target/all-feature lower and Native CHECK failed with Cargo101 and qualified source guards. properties.rs4780 supplies a three-element controls, metadata and capture tuple, but field_residual_emit_node declares a two-element tuple at4809 while destructuring three at4817. Complete the existing capture operand across that substantive signature and all actual callers, preserving old outputs and actual work. Native compilation remains unvisited behind this lower error. Keep Source44 frozen until its independent applied review ends, then remediate this family with all other findings under the sole worker. No runtime or semantic RED credit.
+
+
+Q1762/Q1763/Q1765 local disposition: Source15 corrected Field transport passes the actual scoped CHECK and independent affected review. Source15 source/span and paragraph callback controls pass. Source16 adds only the missing typed CommentReference7 fixture node and its complete annotation control passes after fresh build and sole exact catalogue, with actual Root18162 waited0 and all guards qualified. The separate five-parent OLD/restored-GREEN paragraph discriminator is being prepared. Full F-X405, remaining callers, HLD, LOCAL and provider gates remain pending.

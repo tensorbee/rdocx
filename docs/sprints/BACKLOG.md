@@ -9579,3 +9579,8 @@ The actual Source15 current baseline freshly builds and catalogues all three con
 
 
 Q1757/Q1758/Q1761 selected contract disposition: genuine independent contractpass4 reports zero defects, smells and nitpicks after amendment3 closes bookmark projection and all selected fresh-proof oracle carriers. Root adopted the full original and three-amendment normative contract into the sole F-X405 plan, preserving its prior prefix. Q1759 finite prospective material is specified, but ordinary source-bound branch, held-slot, multiplicity and runtime qualification remains pending. This does not close implementation, LOCAL or provider readiness. Q1765 minimal valid typed comment-reference fixture now passes its actual annotation body. Source15 two unaffected Field controls remain exact and passing.
+
+
+## Q-S961-INT-1766, F-X387 complete the same-event emitter tuple transport
+
+Actual Source44 all-target/all-feature lower and Native CHECK failed with Cargo101 and qualified source guards. properties.rs4780 supplies a three-element controls, metadata and capture tuple, but field_residual_emit_node declares a two-element tuple at4809 while destructuring three at4817. Complete the existing capture operand across that substantive signature and all actual callers, preserving old outputs and actual work. Native compilation remains unvisited behind this lower error. Keep Source44 frozen until its independent applied review ends, then remediate this family with all other findings under the sole worker. No runtime or semantic RED credit.
