@@ -10578,3 +10578,12 @@ Actual Source18 CHECK emits new unused_parens warnings at Native document.rs3061
 ## Q-S961-INT-1779, F-X387 preserve late direct empty-property presence through the whole guard
 
 Independent Source49 applied pass 1 finds the Q1773 repair still loses qualified direct Empty-rPr after the first text slot. Native comparison.rs16156 returns the earlier cached None property, text merging at17647 skips the presence projection, and run close18328 emits no property atom after display. The unchanged lower parser admits suffix and between-text shapes while retaining semantic None. Repair the actual same-run guard property and atom invariant for every proven admitted direct Empty-rPr, including after the final display child. Preserve parser/getter/model, real ordinal/source association, residual Errors, old fallback and transparent homogeneous fragments. Add real suffix and between-text package/load controls in both directions. Source49 CHECK0 is type evidence only. Its lower copied-forest repair has zero review findings. Register this residual separately while preserving Q1773 history.
+
+
+## Q-S961-INT-1780, F-X405 type the actual borrowed-event range discriminator
+
+Actual Source20 Native lib-test CHECK reports E0282 at document.rs127439 on element.as_ref().to_vec() in the new real producer control. Select the actual byte slice explicitly before copying, preserving the borrowed-versus-equal-owned range distinction and all assertions. Production library checking reaches completion, but the test carrier is uncompiled and no body executed. The independent affected review remains static zero-finding evidence.
+
+## Q-S961-INT-1781, F-X405 reconcile the reached Native dead-code warnings
+
+Source20 actual Native CHECK reaches three warning families: MainPartBlocks::serialize at document.rs13030, Document::serialized_main_part and main_part_xml at34338/34929, and NativeBodyInputScope::FieldStories at field.rs1058. Audit the actual selected caller closure and contract before retaining or removing private adapters or unused scope. Preserve required public and ordinary None compatibility, old errors and declared provider consumers. Do not invent a caller, change behavior or add blanket warning suppression. Existing seven lower warnings remain separately disclosed scope debt.
