@@ -12235,3 +12235,3264 @@ After separately reviewed source, perform the currently required ordinary lower/
   ]
 }
 ```
+
+
+## Q-S961-INT-1810, Q-S961-INT-1815 and Q-S961-INT-1822 adopted bounded original-input and wrapper contract
+
+INT adopts the complete direction4 proposal and exact signatures below under the standing user ruling to adopt the INT recommendation. Independent substantive pass3 c23cf1d2 and affected pass4 zero-finding review close the caller classification nit. This is selected intent, with no implementation or runtime claim. Prospective review/adoption wording quoted below is discharged only by this adoption. The corrected full caller dispositions below replace exactly the eight erroneous direction4 labels. All other original-input, lifetime, memory, error-prefix, Source, namespace and test obligations remain.
+
+The material original input selections and TWO additive lower APIs are explicitly selected: CT_DocPart::replace_body_content_xml_with_body_work and ScopedWordOperation::wrap_fragment_identity_source. The second method preserves the real paid compose prefix before actual namespace production. This is not a generic numeric debit or Source constructor. The actual immutable XML Arc roster has material uncompressed retained-memory cost and grants no credit inside an inherited template operation. Public API8, HLD5 and installed, package, WASM and final three-host SemVer/F321 duties include both additions. No new source file, module, crate, trait, generic or feature is selected.
+
+The complete prior937603-byte1a042 plan is preserved verbatim. Q1817/Q1818, TOC/Q1821, unrelated rich and content-fragment roots, whole HdrFtr and other unfinished obligations stay separate and unimplemented. Source31 or any later phase requires a bounded explicit writer grant and current-source repin. Existing formal running status, dependencies, original baselines, fixed profiles, LOCAL/provider/INPUT and final gates are unchanged.
+
+### Adopted complete proposal
+
+# Q1810 direction4 and Q1815 complete selected wrapper producers
+
+Prospective normal design-author successor for different independent contract review and separate Root adoption. This replaces direction1's unresolved D1/D2 with explicit recommended input-domain and preservation choices. Original direction1 remains byte-exact at manifest6d14af70. Its source facts remain, its unresolved selection is superseded only by the choices below if Root adopts them. Current canonical bytes/hash are in PINS.json. Its complete824916-byte3293050c prefix is preserved. Later Q1804 facade scope stays separate. No source grant or implemented API is implied.
+
+## Chosen resolution
+
+D1 adds one PURPOSE-BOUND independent DocPart replacement input: actual held DocPart alternatives plus the actual caller-owned original XML fragment argument. It is not a generic byte-root factory or arbitrary scalar input. D2 retains actual XML member handles from the three existing successful DocumentFragment package factories. A later independent public import uses those actually held original XML slots together with the original host forest to acquire once before host cloning. It does not move the mandatory fragment parse, add a Reader or use derived imported content as an input. Template/scoped continuations retain their existing operation and never acquire credit from this roster.
+
+This is an explicit bounded extension to the earlier original-input selection law. The numeric Body state remains numbers only. K remains W_NS.len()+64, baseline0 for these MODEL-derived operation roots, cumulative spent/refused laws unchanged. Existing true XML/parser admission checks and Source/Word maps/roles remain distinct. No new Source constructor, origin inference, public numeric debit, quota adjustment or post-start renewal is selected.
+
+## D1 exact private input and acquisition
+
+Extend existing lower document.rs HeldModelInput only with this concrete variant.
+
+```rust
+DocPartReplacement {
+    part: &'a crate::glossary::CT_DocPart,
+    original_xml: &'a [u8],
+},
+```
+
+Keep existing DocPart variant and real HeldModelNode traversal. The new dispatcher enqueues that actual part using the existing held-owner walk and counts original_xml.len once as a separate operation-input slot. Use fixed acquisition owner class65000, identity original_xml.as_ptr() as usize, member0/index0 for this purpose-bound original argument. This class is distinct from every existing held node class in the pinned match. The constructor supplies exactly ONE such argument. Only this named private factory may construct the variant. Actual empty input contributes0, so its dangling empty-slice address yields no extra bytes. Use checked length summation and existing fallible reservation/error laws. Do not add namespace-count, UTF8-decoded, escaped, wrapper, capacity, model-output, repeated-parse or duplicate byte credit. Empty original XML contributes0. Existing typed/raw/context storage alternatives retain existing owner/member deduplication.
+
+Add ONLY this private substantive independent constructor in existing lower document.rs.
+
+```rust
+pub(crate) fn acquire_doc_part_replacement_capture(
+    part: &crate::glossary::CT_DocPart,
+    original_xml: &[u8],
+) -> Result<ParseCaptureWork<'static>>
+```
+
+It performs the SAME actual acquisition frontier/dedup/slot scan as acquire_model_capture, through the new exact variant. It is not a numeric size setter or a second ledger. No public for_doc_part factory is needed. Its result contains the ordinary owned numeric mutex and no borrowed input or Source identity. The constructor's actual domain is invoked solely by the old independent public lower replacement, before serialization. It is never invoked by the inherited sibling, Native607, parser child or whole-Glossary loop.
+
+For the direct independent operation, B_original = B_held_DocPart + len(actual_original_xml), with actual storage alias/dedup rules stated above and checked arithmetic. L=K*B_original, baseline0, spent0. This explicitly allows a true original XML operand in THIS one operation, rather than labeling it a scalar replacement or pretending a model accounts for incoming bytes. The original fragment is still parsed/validated at the existing old algorithm positions. Counting its actual bytes grants no grammar, namespace, source-map or output association proof. Malformed original input still follows the old validation Result if acquisition succeeds. This is a material new root choice, so new acquisition failure may refuse before derived work after the required old entry prefix. It must not be described as preserving all later old errors after a genuine new entry refusal.
+
+## Shared DocPart writer and replacement, exact APIs
+
+Preserve all old public signatures. Add exactly ONE public lower sibling.
+
+```rust
+#[doc(hidden)]
+pub fn replace_body_content_xml_with_body_work(
+    &mut self,
+    content: &[u8],
+    parent: &crate::document::ParseCaptureWork<'_>,
+) -> Result<()>
+```
+
+Keep existing private to_xml_in(&self,Option<&mut WordOperationWork>,Option<&ParseCaptureWork>)->Result<GlossaryXml>. Factor its actual post-part-scope substantive algorithm into ONE private method.
+
+```rust
+fn to_xml_in_part_scope(
+    &self,
+    work: Option<&mut crate::text::WordOperationWork>,
+    parent: &crate::document::ParseCaptureWork<'_>,
+) -> Result<GlossaryXml>
+
+fn replace_body_content_xml_in(
+    &mut self,
+    content: &[u8],
+    parent: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+```
+
+The post-scope method contains the existing unchanged/property/body/edit algorithm once. Two actual consumers need it: normal part serialization and replacement that has already opened the same actual scope. This prevents duplicated raw-scope validation or a second emitted binding frame. No new trait/generic/helper file or independent writer algorithm.
+
+Normal part to_xml_in opens its exact old raw_root_binding_scope FIRST. On None it acquires existing HeldModelInput::DocPart(self) once before retained raw copy or changed materialization, then calls post-scope. On Some it uses the supplied parent. Preserve actual Word Option, returned bytes/maps/events and old unchanged lexical bytes. Finish only the actual independent owned result after all reached old errors, before returning success. Inherited output gates its real copy/write but does not finish another owner's account.
+
+Both replacement public entries call replace_body_content_xml_in exactly once. That core opens the actual old part scope once, preserving its namespace error before acquisition. None acquires the D1 original-part-plus-original-XML constructor ONCE. Some borrows its mandatory existing parent and treats content as an already derived continuation with NO new input credit. It serializes through post-scope(None,parent), preserving old ordinary Word policy, then executes old G409-435 replacement once. Both parse_doc_part calls receive Some(parent), while the original Reader trim/prefix/body parsing/admission/error behavior stays. Original/current body/property/raw alternatives remain genuine, no model substitution for incoming XML.
+
+Preserve expanded old wrapper, actual content append, exact retained edit span, namespaceScope start/inherited declarations/end, declaration/doctype validation, final parse, original source_span and inherited_namespaces/dirty restoration. Parent refusal precedes otherwise-successful *self=replacement. Independent root finishes before that install, inherited root only checks its actual status before install. Earlier old Err escapes before finalization, incurred work is not refunded, scopes/Word leases unwind. No borrowed account is stored. Existing private to_xml becomes test-only if its only remaining consumer is G2210 after this factoring. Earn that narrow cfg(test) from the actual final caller census, preserving its old test and standalone behavior, rather than leaving a new private warning or gating a production core.
+
+Whole Glossary G734 ordinary None acquires HeldModelInput::Glossary once after its existing raw-root/resource/container prefix, before output. All three real calls G754/789/792 receive Some of that same capture and unchanged actual Word work. No part acquires under that parent. Preserve empty/retained/changed edits and one final root finish. Inherited whole-Glossary returns through its existing real accepting caller. This applies the already selected held-root law, without extra XML inputs or per-part renewal.
+
+## D2 actual original DocumentFragment storage, not a read replay
+
+Current N1384 DocumentFragment stores only compressed package Vec and a section flag. Its three actual factories already hold the exact OPC package and execute required write_to at N1531,1630,1767 before producing Self. Choose a single private field on that existing struct.
+
+```rust
+body_input_parts: std::sync::Arc<Vec<std::sync::Arc<Vec<u8>>>>,
+```
+
+This is actual original-input preservation, NOT a Body account, Source map, constructor receipt, scope or permission. The field is private to the crate as narrowly needed for the substantive root collector. It contains only the actual package part Arc handles whose existing content-type classification ends in xml, using the same no-namespace-parse physical-member policy as current NativeBodyInputScope::Template. Binary media, compressed ZIP bytes, generated metadata sizes and scalar values do not enter it. Part names/relationship traversal alone earn no bytes. Actual already held XML part storage is selected once, and SharedRaw deduplicates repeated Arc identities across host and fragment selections. Equal bytes in distinct owned slots stay distinct.
+
+Add one PRIVATE substantive factory on DocumentFragment, no public API.
+
+```rust
+fn from_written_package(
+    package: &oxml_opc::OpcPackage,
+    bytes: Vec<u8>,
+    include_final_section_properties: bool,
+) -> Result<Self>
+```
+
+Called immediately after EACH existing successful package.write_to, with that same unmutated package and its just-produced exact ZIP bytes. It selects the actual XML Arc roster and checks/reserves metadata cardinality before pushing. It does not write, read, decompress, parse, normalize or clone XML payloads. No new Reader or second package writer is introduced. One shared Arc wraps the fallibly allocated roster Vec so Clone of DocumentFragment shares this immutable metadata and actual XML handles instead of adding an O(parts) metadata allocation per clone. Its fixed-size Arc header allocation is a concrete original-input carrier allocation, never a ledger backing.  include its actual header/capacity/handle work and lifetime in allocation accounting. The stored input list is immutable after construction. Existing package field remains private and production code must not mutate it independently of this factory.
+
+All three production constructors N1532/1632/1768 use this factory. Old package write/validation errors retain priority because metadata selection follows successful old write. A new retained-input metadata allocation failure prevents returning the fragment AFTER that old writer success, with no Source/success receipt fabricated. This is a selected constructor acceptance change. No fresh input is earned by recompressing/importing it later.
+
+There are SIX direct test literals at N64217/68521/69729/71039/71128/71948. Each already holds an actual OpcPackage named package/input/control_package immediately before the literal. Migrate only construction to from_written_package with that exact package and the SAME old f378_package_bytes output. Preserve all deliberately invalid bookmarks, relationships, ids, ordinary package admission assertions and exact expected errors. Do not parse a supposedly healthy model to make these negative fixtures constructible. The new factory only keeps real bytes/metadata and does not reject unsupported ownership. No test-only fake roster or empty substitute is permitted.
+
+The memory cost is material: XML Arcs already allocated in the source package remain alive alongside compressed ZIP bytes. There is no XML payload duplication, but retained uncompressed memory can substantially exceed the previous compressed-only lifetime. This is the chosen tradeoff for preserving old parse/error/work order without a duplicate or moved reader. Record actual retained unique payload bytes, roster entries/capacity, shared clones, drops and peak/lifetime behavior. Do not call this free, infer a fixed compression ratio or introduce a new numeric quota. Existing package/read limits remain exact. An alternative that moves the required read earlier would change actual reached work and error-selection behavior, so it is rejected for this bounded amendment.
+
+## D2 root and actual original handoff
+
+Add a substantive PRIVATE Native operation root, in the already existing Document/Field owner neighborhood.
+
+```rust
+pub(crate) fn field_body_work_for_fragment(
+    &self,
+    fragment: &crate::document::DocumentFragment,
+) -> Result<rdocx_oxml::document::ParseCaptureWork<'static>>
+```
+
+It collects exactly current Staging host roots/physical slots as F1065 does, appends actual borrowed handles from fragment.body_input_parts and calls EXISTING for_document once. Share the existing actual slot-selection/acquisition logic in a concrete private common function so host selection is not copied. The named two consumers are normal Staging and Staging plus original DocumentFragment. No new public lower factory or generic future input root is needed. The collector's new actual vector cardinality/capacity/reservation/Arc identity traversal is checked and measured, not credited as XML. It must not call field_body_work first and later grow that already-owned state.
+
+For independent create/update/import, B is the existing original host forest/selected stored XML plus each distinct actual held original fragment XML Arc. K/baseline/state laws remain exact. The Fragment's constructor-produced XML is ORIGINAL HELD INPUT to the later independent public API, not output generated within that same import operation. This distinction is explicit at entry. Existing template operations that create and immediately consume a fragment under the same evaluation MUST NOT treat these preservation slots as a new input root. Their existing operation Source and Body account continue unchanged.
+
+B562 update: keep checked entry and metadata-body/section guards B569-577 before root creation. Acquire host+original-fragment parent before B579 candidate clone. Keep parent alive through all actual staged work. B502 create: keep metadata-body/section guards before root, acquire before B520 clone. N43819 public import_fragment: acquire from actual self plus original fragment before its first N43826 clone, preserving existing later destination/section errors at their old positions relative to subsequent work. New genuine entry acquisition refusal is an explicitly selected new boundary. Test N108171 ordinary external-equivalence path acquires from original document+fragment BEFORE its ordinary candidate clone and forwards that same parent, preserving the actual expected numbering comparison. No parent is created from the mutated candidate, imported content or reopened output.
+
+Each root uses existing contextual preparation/flush/reopen bodies with Some(parent), preserving old cloned candidate/live host atomicity. Owned finish occurs only after old final reopened inventory/result errors and before final live commit. No nested preparation, child writer, parser or import returns owns or finishes that parent. Ordinary reader validation and old Source construction still happen.  a Body parent is no source capability.
+
+## Exact private import transport and all callers
+
+N1653 import_content_staged gains final mandatory parent:&ParseCaptureWork, because all four actual callers now own/receive the proper operation account. Its old five operands, policy/numbering/note-copy behavior and real returned Vec stay. N1661 passes Some(parent) to the existing public(crate) import_document_fragment_content. That function and private import_fragment_content_with_state each gain ONE final optional body_parent operand. Existing identity and template operands remain separate and exact. No trait, new module, generic envelope or new public API.
+
+Effective parent is the explicit supplied account for the four ordinary fragment calls, or the actual existing evaluation.operation body parent in template callers N57418 and57449. In BOTH template arms borrow the existing operation identity/body synchronously, using the already selected owned Arc local technique when needed before mutable evaluation borrowing. Do not use fragment.body_input_parts to expand their inherited account. Keep Source/lineage/scoped read in the Some(template) arm and the legacy Bytes/ordinary source behavior in its None(template) arm. A Body parent never upgrades legacy source policy.
+
+F5859 rich mail merge is a DIFFERENT named original input operation. Its old parent/call-root obligations remain the existing approved F405 mail-merge contract. Preserve its current algorithm and do not manufacture a DocumentFragment roster from MailMergeValue::Fragment bytes. The added optional core parameter can remain None on that separately scoped legacy adapter until its existing canonical parent migration is implemented, but no new acquisition is introduced inside the shared core. This is explicitly remaining broader F405 implementation debt, not a claim that all rich import roots are already qualified or a Q1810 input extension for arbitrary data.
+
+Keep required F6419 fragment reader EXACTLY ONCE at its OLD position. Its current private Native from_bytes_with_limits_in already opens the same old OPC reader and uses actual contextual from_opened_package_in. Make that EXISTING private helper pub(crate) only as needed for this concrete Field caller, preserving exact signature and algorithm. Non-template import uses it with PackageReadLimits::UNBOUNDED and the inherited parent, under the same invalid document fragment error mapping. It preserves original ZIP/package/Word parser checks and parsed model consumption. No extra Reader, prepared-model substitute, retained output parse, moved pre-read or replay. Template Source read branch keeps its actual operation/receipts.
+
+The exact selected descendant/caller closure is the normative finite graph appended below. The prior252-row generic work-site law is historical scanning evidence only and is not a selected signature or implementation-discovery allowance. No already visible missing signature or caller may be deferred to source authoring. All existing broad F405 implementation debt remains, without extending this bounded graph to the separately retained rich-mail-merge root.
+
+In particular preserve actual prefix identity creation before fragment read, invalid fragment error mapping, old source/part missing guards, fragment preparation, effective defaults, glossary comment omission, section disposition, model/dependency writes, identity validation, style collisions, numbering and relationship imports. Retained original inputs at F6063 are real handles/maps for their old domain and do not renew the Body account. Derived note/comment/doc reparses, namespace output, retained-copy/map remaps and final typed extraction use same parent. The import core never acquires or finishes, and never turns output into input. Existing old ordinary catches/Result precedence are unchanged after successful entry acquisition.
+
+## Existing files, API and qualification
+
+Concrete existing product scope: lower document.rs/glossary.rs, Native document.rs/field.rs/building_block.rs. BuildingBlock is the additional existing-file seat. Constructor/test literal changes stay in existing Native document.rs tests. No new source file/module/flag/parser/trait/generic. Public Native DocumentFragment signatures and Clone remain, with private preservation/memory behavior disclosed. Exact public lower replacement sibling is additive doc-hidden Rust API8 surface. Every newly selected seam and affected caller for the two review legs is specified below. Unrelated broader F405 source implementation remains its existing debt. Keep current root for_document, scoped constructors, Source flags, Body limits and baseline profiles unchanged except the precise original input selections above.
+
+Update actual HLD5 after implementation:03-architecture.md original owner/input carrier boundaries,04-opc-and-packaging.md exact namespace/wrapper/input/error/copy behavior,10-bindings-spec.md additive hidden Rust API and unchanged Python/Native signatures,12-testing-strategy.md input/copy/refusal/retention cases,14-development-backlog.md real scope and unfinished gates. Include new lower public symbol, private representation/memory implications and configured installed/WASM/package/API applicability in the final three-host SemVer/F321 union. No version/tag/publication selected now.
+
+## Decisive local tests, all prospective
+
+1. D1 independent replacement counts actual held alternatives plus0/one/many original XML bytes once, with same K and baseline0. Wrong variants that count wrapper/escaped/output twice or treat scalar metadata as input fail exact equations. Some inherited input adds NO capacity and preserves parent prefix.
+2. Unchanged raw, changed property, changed Body and assigned genuine Some/None Body records retain actual wrapper authority, exact lexical controls, old malformed scope/parser/type/doctype/overlap errors and no install on refusal. Whole Glossary0/1/many shares parent through all three writer calls.
+3. All three DocumentFragment factories retain the ACTUAL same package's XML handles after old writer success. Binary members and compressed size do not count. Clone shares roster.  drop releases it after last owner. Instrument real retained unique bytes/metadata reserve/capacity and memory lifetime, not a pretend zero-copy claim.
+4. All six old negative test literals keep exact old payloads, invalid graph assumptions and expected ordinary errors. Metadata roster creation never normalizes or validates their semantic ownership. Actual old reader still executes once at old point.
+5. Create/update/import roots acquire from ORIGINAL host and original fragment before candidate clone. Distinguish tiny host/large XML fragment, large binary-only additions, shared Arc duplicates, equal separate payloads and stale/missing ordinal/type/section errors.
+6. Fragment package corrupt/read/Word errors and host preparation/dependency errors retain old ordering. No earlier extra Reader or moved failure. Constructor metadata failure is after original writer success.  entry root acquisition failure is its own new refusal and not an old semantic RED.
+7. Exact mandatory fragment reader call/Result/parsed instance is consumed once. Same parent crosses host and fragment preparation, replacement, note/comment/dependency copies and reopen. Poison/sticky work prevents successful false/no-op/commit.  earlier reached ordinary errors still win at their boundaries.
+8. Template scoped AND legacy Bytes arms keep their actual existing Body parent and Source policy. Producing/consuming an intermediate fragment never grows capacity. Rich-mail-merge root work remains separate existing contract debt, no incidental DocPart Source extension.
+9. Real repeated imports/writes under one parent accumulate spent work and retain failed prefix without refund/reset/reacquisition. Retained output copy, namespace scope and source-map receipts remain separate and genuine.
+10. Public old signatures/tests remain. New lower sibling compiles externally, parent borrows do not escape, private field visibility permits only intended collector/factories. Actual configured all-target, strict warning/clippy, affected old regressions and independent microscope run after reviewed source. No actual RED/GREEN/LOCAL/prototype is claimed here.
+
+This resolves the INPUT SELECTION decisions D1/D2 prospectively with a bounded concrete recommendation. It does not certify that broad Native import parent migration, source observers or full F405 are implemented. Different contract review and Root adoption must precede source grant. Coherent current-source repin and every actual new allocation/copy/work/lifetime observation remain required. Original profiles/baselines, provider/ancestry, INPUT, whole LOCAL, HLD, Word/schema/performance/hosted CI/SemVer/full verification/review/close/release riders remain explicit.
+
+
+## Q1815 normative finite continuation, superseding direction2 generic closure
+
+Independent pass1 found one concrete callable-closure defect. Root registered Q1815. This section fully selects the two cited transitive legs, including actual earlier validator and the genuine BuildingBlock factory caller. Direction1 and2 stay immutable. No implementation-time optional-versus-mandatory choice remains for these nodes. PINS/CALLERS/SOURCE-EXCERPTS bind all facts to exact Source28-compatible inputs.
+
+The notation Work means rdocx_oxml::document::ParseCaptureWork<'_>. Source arguments are always separately named ScopedWordSource or TemplateMainWriter. Mandatory Work below is never acquired or finished by that inherited method. Optional Work is allowed only at the specifically named independent/compatibility boundary. No Source role or allowance follows from either type.
+
+### Leg1 omission, recursive note edits and actual setter
+
+Select these EXACT private signatures in existing Native document.rs. Visibility changes to pub(crate) are only for the named cross-module caller.
+
+```rust
+#[cfg(test)]
+pub(crate) fn omit_glossary_selected_body_comments(
+    &mut self, include_final_section_properties: bool,
+) -> Result<Vec<u8>>
+
+pub(crate) fn omit_glossary_selected_body_comments_in(
+    &mut self,
+    include_final_section_properties: bool,
+    template: Option<&mut TemplateMainWriter<'_, '_>>,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)>
+
+pub(crate) fn omit_glossary_fragment_note_comments_in(
+    &mut self,
+    source_part: &str,
+    selected: &[u8],
+    template: Option<&mut TemplateMainWriter<'_, '_>>,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<()>
+```
+
+Remove the now zero-caller ordinary omit_glossary_fragment_note_comments facade at N44869, after its actual callers N44821/B656 are migrated. It must not reacquire on a selected inherited route. Keep one real note-loop algorithm at N44877.
+
+F6483 uses selected omission with Some(writer),capture. F6489 invokes that SAME core with None,capture and maps only the old Vec result, rather than going through an ordinary root facade. Direction2's effective capture is supplied from the independent original-fragment parent or actual evaluation operation. Inside the actual glossary-destination branch, if that required capture is absent, return Error::Other("glossary fragment omission lost its Body parent".into()) at the old omission call position, after its old prefix. No fresh account or fallback. That internal failure cannot occur on a correctly threaded selected operation. Rich mail merge's main destination is not this glossary branch and its separately existing root migration remains explicit.
+
+The selected omission core preserves main-source lookup, retained Arc, Source association, owner/body bounds, nonempty guard and section selection in their current order. N44778 calls the note core with the SAME capture and template.as_deref_mut(). N44809 section Source branch does the same. N44821 section raw branch now calls the same note core with None,capture. Old note errors, source/ownership checks, note traversal order, pending and seen semantics stay exact. No new parser, read replay, account acquisition or finish.
+
+For raw/non-Source body extraction at N44769, call the exact inherited body fragment helper defined below. Raw section and note closure N44819/N44944 call existing close_content_fragment_namespaces_in(raw,scope,Some(capture)). Source branches retain their existing compose/close/edit/repeat/finish Source methods on the actual operation. Source finish is its existing output/map operation, not permission to finish the borrowed Body parent. Pure marker edit/omit parsers keep signatures and no Body account because they do not emit namespace declarations or create model roots.
+
+All FOUR selected output installations bypass the None-producing source adapters and call the EXISTING substantive setter, with signature unchanged:
+
+```rust
+fn set_story_source_xml_with_body_work(
+    document: &mut Document,
+    part_name: &str,
+    xml: Vec<u8>,
+    scoped: Option<(
+        &mut TemplateMainWriter<'_, '_>,
+        rdocx_oxml::document::ScopedWordSource,
+    )>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+```
+
+N44848 passes Vec::new(),Some((writer,updated)),Some(capture). N44859 passes updated.clone(),None,Some(capture). N44942 passes actual bytes,Some((writer,updated)),Some(capture). N44948 passes actual edited xml,None,Some(capture). The XML/Source tuple retains exact old meaning and Writer lineage. A Body borrow is not a substitute Source. Preserve current setter's main root declaration/namespace guard order, source_blocks capture, actual contextual CT_Document parse and fresh debug reference, both contextual serializers/status checks, plain-local classification and model/package install checks. Comments/notes/glossary contextual readers and existing install gates remain. Setter does not acquire or finish. Its existing signature is the leaf of this selected callable amendment, with its already approved contextual implementation/riders retained.
+
+There are other existing source adapter callers. Retain set_story_source_xml_in's four-operand signature. When scoped is Some, obtain the actual operation.body_capture_work borrow BEFORE moving the Source tuple and pass Some of that work to the same substantive core. No new account, capacity or Source association. Current callers N57187/57631/57810 and test129155 then retain their actual operation Body without changing XML/Source arguments. Ordinary set_story_source_xml at N19439 has scoped None and remains its legacy None adapter, with NO acquisition. It is not called by either selected omission or factory chain after this amendment. Its unrelated operation-root migration remains original F405 debt and is not certified as a genuine independent account here. The direct substantive caller N38719 keeps its EXISTING actual capture operand, unchanged. CALLERS enumerates every adapter/core occurrence so this is not hidden ancestry.
+
+Actual omission tests: N128548 retains the ordinary selected-body facade. That cfg(test) facade genuinely owns self.field_body_work(Staging) before its first omission producer, invokes core(None,&owned), preserves old Vec result and finishes after successful old work before returning. It is a test-only independent operation and not a production nested reacquisition. N128588 and N128709 obtain operation.body_capture_work from the actual operation BEFORE creating/mutably borrowing writer and pass &capture as the new final operand. Keep original ordinary/scoped expected bytes, root source/related companions, opaque-marker errors and package atomicity assertions. No fabricated parent/Source or weakened expectation.
+
+### Exact raw Body fragment endpoint
+
+Select one crate-private inherited helper in existing Native document.rs:
+
+```rust
+pub(crate) fn package_authoritative_body_fragment_with_body_work(
+    xml: &[u8],
+    include_final_section_properties: bool,
+    destination_scope: &BTreeMap<String, String>,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<Vec<u8>>
+```
+
+It uses the existing actual owner scan, body item selection and shared substantive package_body_fragment_items algorithm once. The common private signature adds final capture:Option<&Work>. The new inherited helper supplies Some(capture). Its two existing direct callers N17632 ordinary package_authoritative_body_fragment and N17790 package_template_body_fragment supply None, preserving their current nonempty/generated-zero/source policy and signatures. They do not acquire or pretend to own work. Those unrelated existing caller roots retain their original F405 obligation. Selected raw omission/B639 calls use the new mandatory helper. Selected non-template F6521/F6578 body extraction uses it whenever its actual inherited capture exists, preserving the existing Source/legacy branch on absent capture for separate rich legacy debt. It is not a new public Rust API.
+
+The common algorithm keeps exact range/cursor, XML-S and section behavior. Its two namespace closure calls N17650/N17676 and the DISTINCT actual section paragraph wrapper N17677 are all selected with the common capture. The exact third producer and all companion producers are specified in direction4 below. The old Source-based package_authoritative_body_source path stays distinct and uses actual operation. No plain-byte output is upgraded to Source. Final capture refusal prevents otherwise successful returned bytes. No input credit/namespace frame is invented from the extraction output.
+
+### Leg2 exact factory before its first producer
+
+The first namespace-producing descendant is earlier than package preparation. Current N17528 validate_fragment_block_content builds a Word wrapper and closes each actual item at N17542. Select exact private contextual/common forms:
+
+```rust
+fn validate_fragment_block_content_in(
+    content: &[u8],
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+
+pub(crate) fn validate_fragment_block_content_with_body_work(
+    content: &[u8],
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<()>
+```
+
+Old public(crate) validate_fragment_block_content(content) stays exact as a signature, delegates once with None and acquires nowhere. The contextual entry supplies Some. Keep the one old owner/item/namespace scan and lexical validation algorithm, no second Reader. The common item closure calls existing close_content_fragment_namespaces_in with that actual capture. The wrapper's real xmlns:w declaration must be admitted at its actual producer before insertion. Build that SAME start once with BytesStart plus existing capture.try_push_preescaped_namespace_attribute and the same old Writer bytes on the Some path, emitting the original lexical prefix exactly. None preserves old bytes. Ok(false) maps to Error::Other("fragment validation wrapper declaration byte overflow".into()), Err retains existing Body conversion. This is actual emission, not a numeric debit hook. Keep the old body scaffold, item slices and validation checks/order. validate_fragment_block_item and validate_serialized_block_content_control remain unchanged lexical Reader-only leaves with no new model/account or namespace output.
+
+Select EXACT factory entries:
+
+```rust
+#[cfg(test)]
+pub(crate) fn from_part_content(
+    document: &Document, source_part: &str, selected: Vec<u8>,
+) -> Result<Self>
+
+pub(crate) fn from_part_content_with_body_work(
+    document: &Document,
+    source_part: &str,
+    selected: Vec<u8>,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<Self>
+
+fn from_part_content_in(
+    document: &Document,
+    source_part: &str,
+    selected: Vec<u8>,
+    parent: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<Self>
+```
+
+The common body owns document.field_body_work(Staging) only on None, BEFORE the contextual validator and BEFORE clone. This is a genuine independent test factory from original current Document, not output-derived selected bytes. New acquisition refusal before old validator is an explicit entry acceptance change, necessary because validator itself produces namespace closure. No claim that its later grammar error wins over a failed new acquisition. Some borrows only. Then contextual validator, ONE actual candidate clone, candidate.prepare_staged_package_in(None,None,Some(capture)), actual projection, old package.write_to, SAME from_written_package metadata handback and final success gate. None finishes once after old writer/metadata success, Some never finishes. No source/frame change, extra package writer or reparse.
+
+Current N57408 legacy template arm calls from_part_content_with_body_work with the SAME evaluation.operation body capture obtained before mutable evaluation is passed onward. It reaches the validator and preparation with that parent, never ordinary from_part_content or prepare_staged_package(None). Roster retention still occurs after old write but supplies ZERO new capacity to this inherited operation. Existing scoped from_part_source signature at N1538 stays, including its mandatory evaluation operand. Obtain its actual operation Body before its N1545 validator and call contextual validation. Existing prepare_staged_template_package already borrows that same operation before production, then project_fragment_part_source uses actual operation Source. Same roster handback/final status, no account creation/finish. Its actual production caller N57388 and test T8362 retain exact Source/evaluation/return operands and expected Source identity.
+
+Actual ordinary factory caller N108169 retains from_part_content as a cfg(test) genuine independent factory, preserving old selected bytes and expected output. Its later import still independently acquires from original document+returned fragment before the separate ordinary import candidate as selected direction2. Do not reuse the factory's finished account across two distinct test operations.
+
+Existing project_fragment_part_content gains final mandatory capture:&Work because its ONLY actual callers are the new common content factory at N1529 and independent public from_range at N1764. Preserve relationship id patching, actual main source guard, body scan/splice and errors. Check parent before the existing candidate package install. Neither caller can pass None. Public from_range independently acquires original document.field_body_work(Staging) before its first clone/validation producer, retains all old post-preparation location/section errors on successful acquisition, forwards to preparation and its two existing namespace closures, projection and final metadata handback, then finishes before returning. It is a true public factory root, not the template legacy route. Current project_fragment_part_source signature stays exact because its operation already supplies real Source/Body and its sole caller N1562 uses that actual operation. No detached clone earns input.
+
+### Real BuildingBlock factory caller and wrapper sibling boundary
+
+B639 building_block_fragment is a true public root reachable from the actual ordinary factory consumer B662. Preserve checked_building_block BEFORE root acquisition. Then acquire original self.field_body_work(Staging) before B641 clone, keep same parent through contextual package preparation, existing CT_GlossaryDocument::from_xml_with_body_work, body_range/namespace scope, close_content_fragment_namespaces_in(Some(parent)), glossary comment ownership, contextual wrapper, marker omission, note core(None,parent), inherited Body extraction and from_part_content_with_body_work. Final root finish before returning the constructed fragment, no live source change. XML/Source policy, exact old errors and retained input roster rules remain.
+
+The shared real wrapper has two actual callers, B380 and B654. Keep ordinary glossary_body_as_document(body) signature as a None compatibility facade and select ONE substantive common helper:
+
+```rust
+fn glossary_body_as_document_in(
+    body: &[u8],
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> rdocx_oxml::error::Result<Vec<u8>>
+```
+
+B654 calls common Some(parent). Its current actual scope scan and fresh f277 prefix search precede the same one actual document-start declaration push. On Some, use existing public try_push_preescaped_namespace_attribute on that REAL BytesStart before writing it. Ok(false) becomes OxmlError::InvalidValue("glossary wrapper declaration byte overflow".into()), Err propagates. No duplicate writer/parser, added QName validation or Namespace credit. Existing body attributes are copied exactly, XML Start/Empty/Eof errors and closing prefix stay, no main Body metadata transplant. Parent status gates otherwise successful returned Vec. B380 continues ordinary facade ONLY as an explicitly UNIMPLEMENTED separate sibling boundary, not a legitimate new root.
+
+B353 replace_building_block is not an ancestor/descendant of selected building_block_fragment639, create_from_fragment502 or update_from_fragment562. It merely shares that leaf wrapper. Actual old path: stale-part guard, clone at B363, stale ordinal lookup, compare actual supplied block.body, Body-only to_xml at370, UTF8 conversion, synthesized w declaration by String::replacen373-377, marker omission and wrapper at380, ordinary CT_Document parse, apply metadata, dirty/drawing/comment continuation and late prepare_and_reopen_staged. The Body serializer has its own Body-only acquisition/finish. There is NO original-host plus supplied-block-Body parent before those producers. Late candidate staging root does not retroactively cover them. Therefore None is NOT certified as legitimate Root ownership. Recommend separate bounded registration and design for original self plus supplied block.body before clone, old stale guards/body equality/error order, both actual namespace producers and whole final commit. Existing for_document does not accept that detached supplied Body, so do not invent a callable/factory or silently broaden this Q1815 amendment. No ID is allocated by author. This exact sibling debt is disclosed for Root disposition and cannot be used to claim full F405 completion.
+
+### Error, tests, API and finish closure
+
+All mandatory inherited nodes acquire/finish nowhere. Exact independent owners are only named ordinary test facade, ordinary test content factory, public from_range and public building_block_fragment, plus direction2 create/update/import roots. Existing Source compose/finish/read work stays on actual Scoped operation, and numeric Body borrow never establishes map/currentness/source authority. Parent lifetime is synchronous and no scope/work reference enters output models, preserved input roster or package state. Final install gates remain substantive setter/part/host boundaries. Old reached XML/resource/namespace/Writer errors escape before independent finish. New entry acquisition refusal and actual namespace producer refusal are their explicit new boundaries, not relabeled old error or fake RED.
+
+Prospective controls must cover BOTH source-present and plain-byte omission, body-only and included final section, recursive footnote/endnote dependencies, opaque/comment markers, exact Source handback and actual returned source/package Arc relation. Keep ordinary N128548, scoped128588 and refusal128709 expectations byte-exact. Add genuine one-parent prefix/refusal controls through both note setter arms, main setter source_blocks plus debug reference/serializer branch, no constructor/finish count substitutes. Factory controls must reach contextual validator BEFORE preparation, same parent through both template arms, independent ordinary factories exactly once, no roster credit inside template, body input metadata retention and old negative fixtures. All actual Parent/Source lifetimes/typechecks and old ordinary/test consumers are in CALLERS. No generic252-row law closes an edge.
+
+Existing files only: Native document.rs/field.rs/building_block.rs and prior lower DocPart seats. No new public API beyond direction2's single lower replacement sibling, no file/module/trait/generic/feature/parser. The new helpers and pub(crate) visibility are actual finite selected consumers, not prospective extension. Current HLD5/API8/SemVer, model/input policy and all measurement/local/microscope/final riders remain exact. Different independent contract pass2 and Root adoption precede ANY source grant. No unseen callable may be guessed during implementation of these selected legs.
+
+
+## Q1815 direction4, literal wrapper producers and complete finite disposition
+
+Independent pass2 closed the earlier handoffs but found the section paragraph wrapper and fragment companion namespace producers still uncharged. This section selects those actual producers and every related private caller, preserving all supported D1/D2/D3 choices. Prior packets stay immutable. No new behavioral observation or implementation is claimed. The actual source audit includes literals, format/replacement, constant copies, Source composition, named namespace closure and typed writer endpoints, not a count of matching method names.
+
+### Third section producer, actual order and bytes
+
+After existing final-section lookup/scope/required-binding calculation and SUCCESSFUL section close at N17676, the common package_body_fragment_items emits the new paragraph wrapper at N17677. This is separate from both item and section closures. Keep lookup errors and the paid section-close prefix BEFORE the paragraph namespace push. Absent section on an inclusive call returns the exact old missing-final-section error before any paragraph wrapper emission. Exclusive calls never visit this producer. Failed item/section closure never reaches it.
+
+For Some capture, replace ONLY the actual format/extend producer with one actual BytesStart("w:p"), existing capture.try_push_preescaped_namespace_attribute(&mut start,"xmlns:w",WORD_NAMESPACE), Writer<Vec<u8>> start emission, then the exact literal <w:pPr>, old section bytes and exact </w:pPr></w:p>. This is the actual output start, not a dry run or numeric debit. Its emitted prefix must equal the old format literal byte-for-byte. Preserve quotes, QName, child order and section payload. Ok(false) returns Error::Other("fragment section wrapper declaration byte overflow".into()). Err preserves existing Body error conversion. No closing/status check substitutes for the push. Body refusal occurs before wrapper output insertion, preserving already incurred item/section work. None keeps old bytes/ordinary compatibility and acquires no account.
+
+The named current inherited helper/capture signatures from direction3 remain. This adds no public API, Source role, quota or parser. Body extraction output, wrapper bytes and actual scalar len do not become input. The two raw F6521/F6578 invocations preserve their old inner extraction-before-outer-wrapper order, and the actual include_final_section_properties flag remains at F6578.
+
+### Exact companion BytesStart producer and Result
+
+Keep FRAGMENT_COMPANION_OPEN and CLOSE constants byte-exact at F12701/12702. They remain wire/offset geometry authority: f276:document with exactly xmlns:f276=the canonical Word URI, f276:body, then unchanged payload and exact closing constants. No fallback prefix, root relocation, whitespace, extra escaping or collision interpretation is selected. These wrappers intentionally keep original payload declarations as nested scope. Constants used for .len/range/edit offsets do not themselves emit or spend.
+
+Change the existing PRIVATE wrapping function to this exact signature, and add one real private producer consumed by both Vec wrapping and the Source path:
+
+```rust
+fn wrap_fragment_companion(
+    xml: &[u8],
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<Vec<u8>>
+
+fn write_fragment_companion_open(
+    writer: &mut quick_xml::Writer<Vec<u8>>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>
+```
+
+The open method constructs ONE actual BytesStart("f276:document"). Some uses existing try_push_preescaped_namespace_attribute("xmlns:f276",W_NS) before actual start insertion. Ok(false) returns Error::Other("fragment companion declaration byte overflow".into()), Err keeps Body conversion. None uses the old ordinary attribute semantics and no acquisition. It emits that actual start and the exact f276:body start once, producing exactly FRAGMENT_COMPANION_OPEN. It is a substantive XML producer, not an exposed numerical debit or forwarding-only budget hook. wrap invokes it once, appends the old payload unchanged, appends exact CLOSE, and status-gates otherwise successful returned bytes. A second actual wrap call under the same parent pays again. A copied/overwritten/discarded temporary is not refunded.
+
+All current Vec wrapper calls now consume Result before their old scanner/patcher. Existing Result callers use ?, with old outer expression order. The one Option helper equivalent_fragment_leaf_part uses .ok()? on actual wrapping then its existing .ok()? scanner, retaining old Option fallback policy. Body limit refusal remains sticky and final outer accepting owner prevents false success after this fallback. The fixed constant key/URI cannot produce a genuine length overflow under representable static string lengths, so the new Ok(false) mapping is a defined defensive outcome, not fabricated measured exhaustion. Existing old scanner errors/catches stay. No generic source map, matching final bytes or constant length creates namespace-origin evidence.
+
+### Direct Source wrapper needs an explicit additional API decision
+
+F12725 currently calls operation.compose_sources with generated OPEN, real source slice, generated CLOSE. Existing lower compose at D8356 runs source_assembly membership/range/map checks, old Field resource state, actual Word admission and source-copy reservation BEFORE materialization. A Native opening push before that call would preempt old Source errors or spend in the wrong prefix. A final push after copied output would be too late. No current public preflight callable preserves that required seam. Public check_source or a numeric debit hook is NOT selected.
+
+Select this ONE additional substantive doc-hidden public lower method, subject to explicit independent review and Root adoption. It is not claimed currently available:
+
+```rust
+#[doc(hidden)]
+pub fn wrap_fragment_identity_source(
+    &mut self,
+    source: &ScopedWordSource,
+) -> Result<ScopedWordSource>
+```
+
+This is a material API8 decision in ADDITION to the already selected lower public DocPart replacement sibling. It derives only from an existing same-operation Source, with the SAME fixed f276 wrapper already allowed by existing compose_sources. It grants no new original-input/Source role, capacity or constructor authority and accepts no arbitrary byte/prefix/budget parameter. The one actual Native consumer is remap_fragment_companion's real Source branch. There is no public observation or debit interface.
+
+Factor the exact existing compose prefix into ONE private substantive method with TWO real callers, existing compose_sources and the new wrapper:
+
+```rust
+fn prepare_source_composition<'s>(
+    &mut self,
+    pieces: &[(Option<&'s ScopedWordSource>, std::ops::Range<usize>, &'s [u8])],
+) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)>
+```
+
+It performs the current source_assembly, old field resource check/error, admit_word_input, publication coverage/range copy preparation and actual reserve_source_publication_copy once in the SAME order. Existing compose_sources calls it and its unchanged single materialize_source. No extra Reader, map scan, admission, Writer, reservation, source copy or account. No new public carrier/type or generic policy. SourceAssembly remains private and its existing borrowed lifetime is retained.
+
+The new wrapper prepares the OLD exact constant OPEN/source full range/CLOSE tuple through that shared prefix FIRST. After all those old fallible checks and actual paid Word-copy reservation succeed, it creates the REAL f276 BytesStart and uses existing self.body_capture_work().try_push_preescaped_namespace_attribute on that actual start, then emits the actual fixed opening into one local Vec. The fixed lower private literals are exactly the Native wire constants, tested byte-for-byte and length-for-length without changing or exporting either constant. Replace the prepared assembly's first borrowed chunk with the actual generated opening, preserve SAME already prepared map/events/coverage/length/constructors and call materialize_source ONCE. Static lexical identity of the selected fixed producer ensures the old prepared lengths/constructors still describe these actual bytes. No output reparsing, reseed or byte-equality-as-Source permission. The returned Source has the same operation identity, generated opening/closing maps and carried actual payload maps/Field events as the original composition.
+
+Actual Body failure happens AFTER the old Source/admission/reservation prefix but BEFORE namespace output/materialization. Previously paid Word work remains paid on Body refusal. No successful Source is returned on failed push. The existing owner/operation is borrowed, never renewed. Poison, namespace, map/length, resource and Writer errors retain their direct diagnostics/order. The method has no parent argument because it necessarily uses THIS operation's actual Body. Native remap's Some Source/Some operation branch calls this exact method instead of constructing constant pieces. Its no-edits early return still pays the actual wrapper already produced, matching old attempted work. Unwrap/select/repeat paths use the same exact OPEN/CLOSE geometry and do not pay another namespace creation merely for length arithmetic. Existing retained-source repeat/copy accounting stays its own actual channel, no new input credit.
+
+### Finite transitive signatures and all callers
+
+SIGNATURES.json carries the COMPLETE existing and COMPLETE selected signature for every existing helper changed below. Each receives ONE final optional capture:Option<&Work>, except for_template/keep_first_copy_names, whose sole actual template caller supplies mandatory &Work. Existing operands, generic lifetimes, return types, Source and operation operands remain. This is an exact signature table, not an optional-versus-mandatory implementation choice. No new public Rust symbols except the additional Source-wrapper method above and the previously selected DocPart replacement.
+
+| Helper and actual calls | Selected disposition |
+|---|---|
+| Direct wrap calls in F6390 import at6521,6543,6578,7060,7062,7072,7318,7332,7336,7385,7763,8179,9207 | Pass the same effective import capture and propagate Result before old scanner/patcher. Inner extraction/comment/dependency lookup finishes first, so old earlier Err prevents wrapper charge |
+| final_fragment_owner_edits10319, called8473/8524/8536 | New final optional capture, all three import callers forward their capture, wrap Result before exact original offset/census edits |
+| equivalent_fragment_leaf_part11328, called7085 and11212 | New optional capture, direct import and import_selected_owner_relationships pass same.  .ok()? wrapping/scanner retain Option policy with sticky parent |
+| import_selected_owner_relationships11159 and import_fragment_modern_comments10858 | New final optional capture. All actual11159 callers7937/8137/10992/11064 and sole modern caller9864 pass enclosing import capture. No fallback account or dropped context |
+| allocate_copied_story12024, called7360/8515 and12443 | New final optional capture. Direct import passes same. prepare_fragment_suffix_story gains same optional operand, called9166/9240 with import capture, forwards at12443. Old lookup/id-copy/drawing-receipt errors and exact offsets remain |
+| remap_fragment_companion12717, called7427/7651/8028 | New final optional capture. Source branch uses actual operation new wrapper method after old prefix, no second independent parent. Raw branch wraps with supplied capture and Result, same patch/unwrap/install order |
+| fragment_selected_dependency_owners12854, called7710 | New final optional capture and actual four raw closure calls12872/12912/13023/13089 use existing close_content_fragment_namespaces_in(Some when present). Its own wrapper12932 uses same optional capture. Source/owner lookup/current maps unchanged |
+| fragment_dependency_companions13109 and prune_document_fragment_dependencies11364 | New final optional capture. Calls6541/11378 receive same from import/prune6532. Note lookup remains before wrapper13125. See exact note/comment reader/writer endpoints below |
+| BodyIdentityState::from_documents21527 | Add final optional capture. Selected independent fragment call5893 passes actual body_parent before its identity producer. for_template forwards mandatory parent asSome. Existing rich/content-fragment call sites5409/5449/5493/22501 passNone and remain separately existing root migration debt, no new input permission |
+| BodyIdentityState::for_template21580 | Add mandatory &Work. Sole Native57352 gets actual evaluation.operation body before this call, no acquisition. It passesSome to from_documents and contextual Document writer, then wrappers21591 withSome |
+| BodyIdentityState::keep_first_copy_names21607 | Add mandatory &Work. Sole Native57359 passes that SAME evaluation account. Actual wrap21608 pays before names scan/kept-name mutation |
+| Ordinary rich-only wrapper owners patch_story_bookmark_names11992 and remap_rich_record_companions12188/12222 | Keep their current signatures, call wrap(...,None)? and preserve old results/bytes. They are not reachable from selected fragment importer and remain separate rich-root debt, no certified None ownership |
+
+Inside from_documents, actual document serialization uses existing to_xml_with_body_work when captureSome, old to_xml for named legacyNone. Its raw package-part loop21556 pays each reached wrapper, including later ignored scanner failures, and no namespace/input credit is inferred from an arbitrary part name or binary payload. for_template's own second loop21591 pays again when reached, as it already constructs a separate actual temporary. No deduplication of output work by XML identity, final use or successful parse. The Body account is not a cache of wrapper bytes.
+
+The complete191-source CALLERS census includes all constant uses, current wrapper owners, rich-only uses and geometry rows. There are no direct external/public test callers of private wrap. Existing test callers of the changed template/identity helpers are explicitly retained through their enclosing actual evaluation parent or exact named legacyNone route, not an invented account. All selected import descendants above forward the same capture, with no new root. Rich-only callers are separately disclosed and are not a reason to add arbitrary Fragment input capacity to Q1810.
+
+### Note/comment and raw closure descendants found by the producer audit
+
+The audit also inspected the raw closures reached while collecting wrapped companions, not just the wrapper call itself. Native fragment_note_dependency_in gains final optional capture after its existing scoped operand. Its old ordinary facade calls_in(kind,id,None,None), acquires nothing and retains separate old caller-root obligations. Selected fragment_dependency_companions13120 calls_in(kind,id,None,capture), preserving actual tuple mapping. All other actual callers are in CALLERS with explicit existing scoped or legacy operands unchanged and final captureSome for selected import descendants, None only outside selected Root. The fallback raw close at N44999 invokes existing close_content_fragment_namespaces_in(raw,scope,capture). Source branch keeps actual compose/close/repeat/finish on the supplied operation. Old missing-note/story/scope errors remain BEFORE closure and outer wrapper, no guessed source.
+
+Native comments.rs fragment_comment_dependency_xml gains final optional capture after actual source/source_extended/ids. All six actual import calls F6660/6727/7064/7323/7372/13130 forward their current capture. Other current comments-module consumers remain their exact named ordinary roots with explicit None, without new acquisition. The common helper preserves empty/missing/selected-id/clone/filter/extra_xml clear order, then Some invokes EXISTING selected.to_xml_with_body_work and None its old to_xml. Fixed typed schema part-root formatting retains the pre-existing Word/schema policy.  this amendment does not retune fixed profiles by charging every typed QName or part-root declaration as a new raw Body closure. The contextual child/raw closure writers receive the account, while the newly selected Native temporary wrapper declarations above are separately charged. This is an explicit producer-kind distinction, not a claim that every literal namespace in the workspace is new N work.
+
+Modern-comments helper raw closure F11048 and selected-owner four closures use existing Native close_content_fragment_namespaces_in with their exact current capture. Its existing Some Source operation closure stays unchanged. Native close_content_fragment_namespaces_in must be pub(crate), signature unchanged, only for these concrete Field callers. No new lower API/debit is needed for Vec closure. Every earlier namespace/current-owner/relationship/dependency lookup and old scope-close error remains before its actual wrapper construction. Pure relationship/identity/marker scanners remain lexical leaves, never manufacture input/source receipts.
+
+### Full selected producer audit and geometry contract
+
+PRODUCER-AUDIT.json records every literal xmlns, format, replacement, extend/copy, compose, close and writer token in the selected exact ranges plus related companion bodies. Full classification is:
+
+1. Native validator17528 produces one actual w document start and actual item closures, selected in direction3 BEFORE preparation. No second validation Reader.
+2. Raw Body extraction produces each actual item closure, optional actual section close and THEN a DISTINCT paid w paragraph wrapper. Item/section payload copies retain exact bytes and create no extra binding on their own. Exclusive/absent branches emit no section wrapper.
+3. Glossary wrapper B729 produces actual chosen f277 prefix once after its old scope/name search, selected direction3 and consistent with Q1817. Q1817's bare-body replacen is its separate producer and is not silently folded into Q1810 profile.
+4. All Vec companion openings produce actual f276 namespace once per reached call, including discarded/scanner-ignored temporaries. Actual Source companion composition has its own old checked prefix then actual push/materialization through the explicit new API. No .len subtraction or unchanged closing constant emits a declaration.
+5. Four selected-owner raw closes, modern-comment raw close and note dependency raw close receive exact parent, while actual Source closes keep sameoperation. Returned comments go through existing contextual typed writer, with its existing schema/Word rules and raw-child account.
+6. F6390-9917 format literals not otherwise listed are diagnostics or scalar GUID/name generation, not XML declaration producers. Actual raw payload clones/drain/splice carry unchanged bytes, not newly generated namespace additions or allowance. All found OPEN .to_vec/compose copies are accounted above, never excused as geometry. Replaced/overwritten/failed prefixes stay charged.
+7. Source setter primary/fresh/reference/contextual parser/writer leaves from direction3 keep existing approved actual parent/error behavior. Canonical typed document/root formatting and pre-existing schema namespaces are not reclassified as this new temporary raw-wrapper work. No 49 baseline or any fixed C2/C6/C9/C9b/C10/C10b numeric profile is changed.
+
+Constants and actual opening geometry remain exact. Tests must compare complete opening bytes AND full payload/closing output and assert FRAGMENT_COMPANION_OPEN.len based offsets/ranges/edit rebasing unchanged for Vec and Source. Equality in this test checks wire compatibility, never supplies Source/owner/origin permission in product. Unwrap keeps its existing unchecked slice semantics/old panic domain.  this amendment does not silently validate or normalize it.
+
+### Decisive prospective controls and remaining gates
+
+Add section-present/absent crossed with inclusive/exclusive, zero/one/many direct items and successful/failed item/section closure. Assert exact old missing-section error before paragraph push, actual paid earlier closure prefix after later wrapper refusal, byte-identical paragraph/section geometry and no wrapper debit on unvisited branch. Fixed profiles remain immutable. New discriminators need analytically derived original inputs/work expectations rather than quota calibration or re-recording.
+
+Run two REAL companion wrapper calls on one genuine owner, asserting exact bytes and actual namespace push/work delta for EACH, then refuse the second via actual admitted cumulative work. Preserve first paid prefix and no successful second output, no new ledger. Distinguish wrong implementation that only final-checks, caches/deduplicates the prefix, counts declaration length without actual push, charges a failed earlier lookup, uses output as input or silently omits discarded attempts.
+
+Source controls prove old foreign/source-range/resource/admission/map/copy errors BEFORE new namespace push, successful one old copy reservation then Body refusal with old paid prefix retained, byte/map/event/constructor/operation identity parity with old fixed compose, no extra Reader/Source registration and one actual materialization. No current source/run or behavioral RED claim. Option-equivalence and ignored-scan cases prove sticky parent prevents later root success without weakening their old fallback. Template identity constructors/first-copy names retain their actual account before every wrapper and final publication.
+
+API8 must expressly select or reject the additional wrap_fragment_identity_source API during independent contract review/Root adoption. It is NOT smuggled in as an existing helper. Scope adds only actual already granted lower document.rs implementation site plus existing Native field/document/comments producer methods. No source file/module/trait/type flag, generic future wrapper/debit, account or input role. Public lower addition count is TWO for this Q1810 amendment if Root adopts this exact source-wrapper choice. Existing Q1817 additional symbols are separate prospective scope, not folded into this count. HLD5, API docs, installed/WASM/package and final three-host SemVer/F321 disclosure must include the chosen addition.
+
+Different contractpass3, explicit Root decision and coherent source qualification precede implementation. All earlier original-input/metadata/memory/Reader-once/old-error/atomicity contracts, 49 baselines/fixed profiles, prototype/fullLOCAL/microscope/provider/INPUT/HLD/Word/schema/resource/CI/SemVer/full sprint/release duties remain. This packet changes no source or run state.
+
+
+### Exact selected signatures
+
+```json
+[
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10299,
+    "symbol": "final_fragment_owner_edits",
+    "current_header": "fn final_fragment_owner_edits(\n    original: &[u8],\n    dependencies: &FragmentDependencyMaps,\n    notes: &HashMap<StoryKind, BTreeMap<String, String>>,\n    identities: &BodyIdentityRemap,\n    markers: &BTreeMap<String, BTreeMap<String, String>>,\n) -> Result<Vec<FieldSourceEdit>> {",
+    "selected_header": "fn final_fragment_owner_edits(\n    original: &[u8],\n    dependencies: &FragmentDependencyMaps,\n    notes: &HashMap<StoryKind, BTreeMap<String, String>>,\n    identities: &BodyIdentityRemap,\n    markers: &BTreeMap<String, BTreeMap<String, String>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<FieldSourceEdit>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10858,
+    "symbol": "import_fragment_modern_comments",
+    "current_header": "fn import_fragment_modern_comments(\n    document: &mut Document,\n    fragment: &Document,\n    imported: &crate::comments::FragmentCommentImport,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    original_modern: &BTreeMap<String, Arc<Vec<u8>>>,\n    mut evaluation: Option<&mut crate::template::TemplateEvaluation<'_, '_>>,\n) -> Result<()> {",
+    "selected_header": "fn import_fragment_modern_comments(\n    document: &mut Document,\n    fragment: &Document,\n    imported: &crate::comments::FragmentCommentImport,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    original_modern: &BTreeMap<String, Arc<Vec<u8>>>,\n    mut evaluation: Option<&mut crate::template::TemplateEvaluation<'_, '_>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11159,
+    "symbol": "import_selected_owner_relationships",
+    "current_header": "fn import_selected_owner_relationships(\n    document: &mut Document,\n    source_package: &OpcPackage,\n    original_part: &FragmentOriginalPart,\n    kind: StoryKind,\n    xml: &[u8],\n    destination_part: &str,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    renamed_names: Option<&HashSet<String>>,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    completed: &BTreeMap<String, String>,\n) -> Result<BTreeMap<String, String>> {",
+    "selected_header": "fn import_selected_owner_relationships(\n    document: &mut Document,\n    source_package: &OpcPackage,\n    original_part: &FragmentOriginalPart,\n    kind: StoryKind,\n    xml: &[u8],\n    destination_part: &str,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    renamed_names: Option<&HashSet<String>>,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    completed: &BTreeMap<String, String>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<BTreeMap<String, String>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11305,
+    "symbol": "equivalent_fragment_leaf_part",
+    "current_header": "fn equivalent_fragment_leaf_part(\n    source: &OpcPackage,\n    destination: &Document,\n    source_part: &str,\n    renamed_names: Option<&HashSet<String>>,\n) -> Option<String> {",
+    "selected_header": "fn equivalent_fragment_leaf_part(\n    source: &OpcPackage,\n    destination: &Document,\n    source_part: &str,\n    renamed_names: Option<&HashSet<String>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Option<String> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11364,
+    "symbol": "prune_document_fragment_dependencies",
+    "current_header": "fn prune_document_fragment_dependencies(\n    fragment: &mut Document,\n    selected: &[u8],\n    include_companions: bool,\n) -> Result<()> {",
+    "selected_header": "fn prune_document_fragment_dependencies(\n    fragment: &mut Document,\n    selected: &[u8],\n    include_companions: bool,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12014,
+    "symbol": "allocate_copied_story",
+    "current_header": "fn allocate_copied_story(\n    document: &mut Document,\n    identity_state: &mut BodyIdentityState,\n    part: &str,\n) -> Result<CopiedStoryAllocation> {",
+    "selected_header": "fn allocate_copied_story(\n    document: &mut Document,\n    identity_state: &mut BodyIdentityState,\n    part: &str,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<CopiedStoryAllocation> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12419,
+    "symbol": "prepare_fragment_suffix_story",
+    "current_header": "fn prepare_fragment_suffix_story(\n    document: &mut Document,\n    source: &OpcPackage,\n    owner: &FragmentSelectedOwner,\n    part_map: &BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    identity_state: &mut BodyIdentityState,\n    transport: &mut FragmentStoryTransport,\n    planned_marker_ids: &mut HashSet<i32>,\n) -> Result<()> {",
+    "selected_header": "fn prepare_fragment_suffix_story(\n    document: &mut Document,\n    source: &OpcPackage,\n    owner: &FragmentSelectedOwner,\n    part_map: &BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    identity_state: &mut BodyIdentityState,\n    transport: &mut FragmentStoryTransport,\n    planned_marker_ids: &mut HashSet<i32>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12717,
+    "symbol": "remap_fragment_companion",
+    "current_header": "fn remap_fragment_companion(\n    xml: &mut Vec<u8>,\n    source: &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n    remap: &BodyIdentityRemap,\n) -> Result<()> {",
+    "selected_header": "fn remap_fragment_companion(\n    xml: &mut Vec<u8>,\n    source: &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n    remap: &BodyIdentityRemap,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12854,
+    "symbol": "fragment_selected_dependency_owners",
+    "current_header": "fn fragment_selected_dependency_owners(\n    original: &FragmentOriginalInputs,\n    selected_relationships: &[String],\n    completed_note_models: &mut HashMap<(StoryKind, String), Arc<CT_Footnotes>>,\n    mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n) -> Result<Vec<FragmentSelectedOwner>> {",
+    "selected_header": "fn fragment_selected_dependency_owners(\n    original: &FragmentOriginalInputs,\n    selected_relationships: &[String],\n    completed_note_models: &mut HashMap<(StoryKind, String), Arc<CT_Footnotes>>,\n    mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<FragmentSelectedOwner>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 13109,
+    "symbol": "fragment_dependency_companions",
+    "current_header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Result<Vec<Vec<u8>>> {",
+    "selected_header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<Vec<u8>>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21527,
+    "symbol": "from_documents",
+    "current_header": "    pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {",
+    "selected_header": "    pub(crate) fn from_documents(documents: &[Document],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Self> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21580,
+    "symbol": "for_template",
+    "current_header": "    pub(crate) fn for_template(document: &Document) -> Result<Self> {",
+    "selected_header": "    pub(crate) fn for_template(document: &Document,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<Self> {",
+    "policy": "mandatory existing evaluation parent"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21607,
+    "symbol": "keep_first_copy_names",
+    "current_header": "    pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8]) -> Result<()> {",
+    "selected_header": "    pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8],\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()> {",
+    "policy": "mandatory existing evaluation parent"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 44964,
+    "symbol": "fragment_note_dependency_in",
+    "current_header": "    pub(crate) fn fragment_note_dependency_in(\n        &self,\n        kind: StoryKind,\n        id: i32,\n        scoped: Option<(\n            &mut rdocx_oxml::document::ScopedWordOperation<'_>,\n            &TemplateMainSources,\n        )>,\n    ) -> Result<(\n        String,\n        Vec<u8>,\n        Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    )> {",
+    "selected_header": "    pub(crate) fn fragment_note_dependency_in(\n        &self,\n        kind: StoryKind,\n        id: i32,\n        scoped: Option<(\n            &mut rdocx_oxml::document::ScopedWordOperation<'_>,\n            &TemplateMainSources,\n        )>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<(\n        String,\n        Vec<u8>,\n        Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    )> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 1198,
+    "symbol": "fragment_comment_dependency_xml",
+    "current_header": "    pub(crate) fn fragment_comment_dependency_xml(\n        source: Option<&CT_Comments>,\n        source_extended: Option<&CT_CommentsEx>,\n        ids: &[String],\n    ) -> Result<Option<Vec<u8>>> {",
+    "selected_header": "    pub(crate) fn fragment_comment_dependency_xml(\n        source: Option<&CT_Comments>,\n        source_extended: Option<&CT_CommentsEx>,\n        ids: &[String],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Option<Vec<u8>>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  }
+]
+```
+
+
+### Corrected complete caller dispositions
+
+```json
+[
+  {
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 1198,
+    "text": "    pub(crate) fn fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 1198,
+      "header": "pub(crate) fn fragment_comment_dependency_xml("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/content_control.rs",
+    "line": 4088,
+    "text": "    let updated = crate::field::freshen_content_fragment_identities(document, &wrapped)?;",
+    "owner": {
+      "line": 4081,
+      "header": "fn freshen_control(document: &mut Document, sdt_bytes: &[u8]) -> Result<Vec<u8>> {"
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19303,
+    "text": "fn freshen_content_fragment_identities(",
+    "owner": {
+      "line": 19303,
+      "header": "fn freshen_content_fragment_identities("
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19336,
+    "text": "    let updated = crate::field::freshen_content_fragment_identities(document, &wrapped)?;",
+    "owner": {
+      "line": 19303,
+      "header": "fn freshen_content_fragment_identities("
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 43946,
+    "text": "        fragment.xml = freshen_content_fragment_identities(&mut candidate, &fragment)?;",
+    "owner": {
+      "line": 43919,
+      "header": "pub fn clone_content("
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 44960,
+    "text": "        self.fragment_note_dependency_in(kind, id, None)",
+    "owner": {
+      "line": 44955,
+      "header": "pub(crate) fn fragment_note_dependency("
+    },
+    "selected_disposition": "Existing ordinary note facade now supplies existing scoped None plus new capture None. No acquisition or ownership claim."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 44964,
+    "text": "    pub(crate) fn fragment_note_dependency_in(",
+    "owner": {
+      "line": 44964,
+      "header": "pub(crate) fn fragment_note_dependency_in("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 46095,
+    "text": "        let freshened = freshen_content_fragment_identities(self, &fragment)?;",
+    "owner": {
+      "line": 46071,
+      "header": "fn fresh_table_row_copy(&mut self, row: CT_Row) -> Result<CT_Row> {"
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 57352,
+    "text": "            None => crate::field::BodyIdentityState::for_template(self)?,",
+    "owner": {
+      "line": 57329,
+      "header": "pub(crate) fn template_import_repeated_blocks("
+    },
+    "selected_disposition": "Mandatory &evaluation_body, actual operation.body_capture_work obtained before mutable evaluation access, no acquisition."
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 57359,
+    "text": "            identity_state.keep_first_copy_names(selected)?;",
+    "owner": {
+      "line": 57329,
+      "header": "pub(crate) fn template_import_repeated_blocks("
+    },
+    "selected_disposition": "Mandatory &evaluation_body, actual operation.body_capture_work obtained before mutable evaluation access, no acquisition."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 5409,
+    "text": "        let mut identity_state = BodyIdentityState::from_documents(&candidates)?;",
+    "owner": {
+      "line": 5405,
+      "header": "pub fn mail_merge_sections(&self, records: &[BTreeMap<String, String>]) -> Result<Document> {"
+    },
+    "selected_disposition": "Explicit None for separately named rich/content-fragment existing Root debt. No new acquisition or Q1810 capacity."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 5449,
+    "text": "                BodyIdentityState::from_documents(std::slice::from_ref(&candidate))?;",
+    "owner": {
+      "line": 5431,
+      "header": "pub fn mail_merge_rich("
+    },
+    "selected_disposition": "Explicit None for separately named rich/content-fragment existing Root debt. No new acquisition or Q1810 capacity."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 5493,
+    "text": "            BodyIdentityState::from_documents(std::slice::from_ref(&candidate))?;",
+    "owner": {
+      "line": 5477,
+      "header": "pub fn mail_merge_sections_rich("
+    },
+    "selected_disposition": "Explicit None for separately named rich/content-fragment existing Root debt. No new acquisition or Q1810 capacity."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 5521,
+    "text": "            remap_rich_record_companions(",
+    "owner": {
+      "line": 5477,
+      "header": "pub fn mail_merge_sections_rich("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 5779,
+    "text": "                        remap_rich_record_companions(",
+    "owner": {
+      "line": 5731,
+      "header": "fn expand_rich_body("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 5893,
+    "text": "        None => fresh.insert(BodyIdentityState::from_documents(std::slice::from_ref(",
+    "owner": {
+      "line": 5874,
+      "header": "pub(crate) fn import_document_fragment_content("
+    },
+    "selected_disposition": "Pass actual body_parent Option already supplied by selected independent caller, before identity wrapper production."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6521,
+    "text": "        wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6532,
+    "text": "    prune_document_fragment_dependencies(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6541,
+    "text": "        fragment_dependency_companions(&fragment, &dependency_source)?",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6543,
+    "text": "        for id in body_identity_values(&wrap_fragment_companion(&companion))?.comment_ids {",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6578,
+    "text": "        wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6660,
+    "text": "    if let Some(comment_xml) = Document::fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6727,
+    "text": "        && let Some(xml) = Document::fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 6745,
+    "text": "        let (source_part, note_xml, note_source) = fragment.fragment_note_dependency_in(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7060,
+    "text": "        names.extend(body_identity_values(&wrap_fragment_companion(&fragment_xml))?.bookmark_names);",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7062,
+    "text": "            names.extend(body_identity_values(&wrap_fragment_companion(&note.xml))?.bookmark_names);",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7064,
+    "text": "        if let Some(comments) = Document::fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7072,
+    "text": "            names.extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_names);",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7085,
+    "text": "                let equivalent = equivalent_fragment_leaf_part(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7318,
+    "text": "        let values = body_identity_values(&wrap_fragment_companion(&note.xml))?;",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7323,
+    "text": "    if let Some(comments) = Document::fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7332,
+    "text": "            .extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_ids);",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7336,
+    "text": "        &wrap_fragment_companion(&identity_xml),",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7360,
+    "text": "        let (xml, wrapped, remap, recipe) = allocate_copied_story(document, identity_state, part)?;",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7372,
+    "text": "    let patched_comments = Document::fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7385,
+    "text": "            patch_body_identity_attributes(&wrap_fragment_companion(&xml), &identity_remap, None)?;",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7386,
+    "text": "        let xml = unwrap_fragment_companion(&wrapped);",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7427,
+    "text": "            remap_fragment_companion(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7485,
+    "text": "        let patched = unwrap_fragment_companion(&patch_body_identity_attributes(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7491,
+    "text": "            wrapped.len() - FRAGMENT_COMPANION_OPEN.len() - FRAGMENT_COMPANION_CLOSE.len();",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7496,
+    "text": "                    start: edit.start.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7497,
+    "text": "                    end: edit.end.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7651,
+    "text": "        remap_fragment_companion(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7710,
+    "text": "        fragment_selected_dependency_owners(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7763,
+    "text": "            &wrap_fragment_companion(&owner.xml),",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 7937,
+    "text": "        let local_relationships = import_selected_owner_relationships(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8028,
+    "text": "        remap_fragment_companion(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8137,
+    "text": "            comment_relationship_map = import_selected_owner_relationships(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8178,
+    "text": "            xml = unwrap_fragment_companion(&patch_body_identity_attributes(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8179,
+    "text": "                &wrap_fragment_companion(&xml),",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8473,
+    "text": "        let mut edits = final_fragment_owner_edits(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8515,
+    "text": "                allocate_copied_story(document, identity_state, &fresh)?;",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8524,
+    "text": "            let initial_edits = final_fragment_owner_edits(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 8536,
+    "text": "            edits = final_fragment_owner_edits(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 9166,
+    "text": "            prepare_fragment_suffix_story(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 9207,
+    "text": "                let own = body_identity_values(&wrap_fragment_companion(&owner.storage))?",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 9240,
+    "text": "                        prepare_fragment_suffix_story(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 9864,
+    "text": "        import_fragment_modern_comments(",
+    "owner": {
+      "line": 6390,
+      "header": "fn import_fragment_content_with_state("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10299,
+    "text": "fn final_fragment_owner_edits(",
+    "owner": {
+      "line": 10299,
+      "header": "fn final_fragment_owner_edits("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10319,
+    "text": "    let wrapped = wrap_fragment_companion(original);",
+    "owner": {
+      "line": 10299,
+      "header": "fn final_fragment_owner_edits("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10321,
+    "text": "        if edit.start < FRAGMENT_COMPANION_OPEN.len()",
+    "owner": {
+      "line": 10299,
+      "header": "fn final_fragment_owner_edits("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10322,
+    "text": "            || edit.end > FRAGMENT_COMPANION_OPEN.len() + original.len()",
+    "owner": {
+      "line": 10299,
+      "header": "fn final_fragment_owner_edits("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10328,
+    "text": "        edit.start -= FRAGMENT_COMPANION_OPEN.len();",
+    "owner": {
+      "line": 10299,
+      "header": "fn final_fragment_owner_edits("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10329,
+    "text": "        edit.end -= FRAGMENT_COMPANION_OPEN.len();",
+    "owner": {
+      "line": 10299,
+      "header": "fn final_fragment_owner_edits("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10858,
+    "text": "fn import_fragment_modern_comments(",
+    "owner": {
+      "line": 10858,
+      "header": "fn import_fragment_modern_comments("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10992,
+    "text": "            import_selected_owner_relationships(",
+    "owner": {
+      "line": 10858,
+      "header": "fn import_fragment_modern_comments("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11064,
+    "text": "            let maps = import_selected_owner_relationships(",
+    "owner": {
+      "line": 10858,
+      "header": "fn import_fragment_modern_comments("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11159,
+    "text": "fn import_selected_owner_relationships(",
+    "owner": {
+      "line": 11159,
+      "header": "fn import_selected_owner_relationships("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11212,
+    "text": "                        equivalent_fragment_leaf_part(",
+    "owner": {
+      "line": 11159,
+      "header": "fn import_selected_owner_relationships("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11305,
+    "text": "fn equivalent_fragment_leaf_part(",
+    "owner": {
+      "line": 11305,
+      "header": "fn equivalent_fragment_leaf_part("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11328,
+    "text": "        let values = body_identity_values(&wrap_fragment_companion(source_bytes)).ok()?;",
+    "owner": {
+      "line": 11305,
+      "header": "fn equivalent_fragment_leaf_part("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11364,
+    "text": "fn prune_document_fragment_dependencies(",
+    "owner": {
+      "line": 11364,
+      "header": "fn prune_document_fragment_dependencies("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11378,
+    "text": "        fragment_dependency_companions(fragment, selected)?",
+    "owner": {
+      "line": 11364,
+      "header": "fn prune_document_fragment_dependencies("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11979,
+    "text": "fn patch_story_bookmark_names(",
+    "owner": {
+      "line": 11979,
+      "header": "fn patch_story_bookmark_names("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11991,
+    "text": "    let patched = unwrap_fragment_companion(&patch_body_identity_attributes(",
+    "owner": {
+      "line": 11979,
+      "header": "fn patch_story_bookmark_names("
+    },
+    "selected_disposition": "wrap(xml,None)? and preserve all old rich-only signatures/outputs. No certified ownership or new allowance."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11992,
+    "text": "        &wrap_fragment_companion(xml),",
+    "owner": {
+      "line": 11979,
+      "header": "fn patch_story_bookmark_names("
+    },
+    "selected_disposition": "wrap(xml,None)? and preserve all old rich-only signatures/outputs. No certified ownership or new allowance."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12014,
+    "text": "fn allocate_copied_story(",
+    "owner": {
+      "line": 12014,
+      "header": "fn allocate_copied_story("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12024,
+    "text": "    let initial = wrap_fragment_companion(&xml);",
+    "owner": {
+      "line": 12014,
+      "header": "fn allocate_copied_story("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12035,
+    "text": "                start: start.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+    "owner": {
+      "line": 12014,
+      "header": "fn allocate_copied_story("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12036,
+    "text": "                end: end.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+    "owner": {
+      "line": 12014,
+      "header": "fn allocate_copied_story("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12072,
+    "text": "fn remap_rich_record_companions(",
+    "owner": {
+      "line": 12072,
+      "header": "fn remap_rich_record_companions("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12093,
+    "text": "            patch_story_bookmark_names(document, &part, &names)?;",
+    "owner": {
+      "line": 12072,
+      "header": "fn remap_rich_record_companions("
+    },
+    "selected_disposition": "wrap(xml,None)? and preserve all old rich-only signatures/outputs. No certified ownership or new allowance."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12186,
+    "text": "        let open = FRAGMENT_COMPANION_OPEN.len();",
+    "owner": {
+      "line": 12072,
+      "header": "fn remap_rich_record_companions("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12188,
+    "text": "        for edit in body_identity_edits(&wrap_fragment_companion(&xml), &names, true)?",
+    "owner": {
+      "line": 12072,
+      "header": "fn remap_rich_record_companions("
+    },
+    "selected_disposition": "wrap(xml,None)? and preserve all old rich-only signatures/outputs. No certified ownership or new allowance."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12221,
+    "text": "    let patched = unwrap_fragment_companion(&patch_body_identity_attributes(",
+    "owner": {
+      "line": 12072,
+      "header": "fn remap_rich_record_companions("
+    },
+    "selected_disposition": "wrap(xml,None)? and preserve all old rich-only signatures/outputs. No certified ownership or new allowance."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12222,
+    "text": "        &wrap_fragment_companion(&xml),",
+    "owner": {
+      "line": 12072,
+      "header": "fn remap_rich_record_companions("
+    },
+    "selected_disposition": "wrap(xml,None)? and preserve all old rich-only signatures/outputs. No certified ownership or new allowance."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12419,
+    "text": "fn prepare_fragment_suffix_story(",
+    "owner": {
+      "line": 12419,
+      "header": "fn prepare_fragment_suffix_story("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12443,
+    "text": "        allocate_copied_story(document, identity_state, &fresh)?;",
+    "owner": {
+      "line": 12419,
+      "header": "fn prepare_fragment_suffix_story("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12454,
+    "text": "            .checked_sub(FRAGMENT_COMPANION_OPEN.len())",
+    "owner": {
+      "line": 12419,
+      "header": "fn prepare_fragment_suffix_story("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12458,
+    "text": "            .checked_sub(FRAGMENT_COMPANION_OPEN.len())",
+    "owner": {
+      "line": 12419,
+      "header": "fn prepare_fragment_suffix_story("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12516,
+    "text": "    let mut preview = unwrap_fragment_companion(&wrapped);",
+    "owner": {
+      "line": 12419,
+      "header": "fn prepare_fragment_suffix_story("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12701,
+    "text": "const FRAGMENT_COMPANION_OPEN: &[u8] = b\"<f276:document xmlns:f276=\\\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\\\"><f276:body>\";",
+    "owner": {
+      "line": 12610,
+      "header": "fn word_value_edits("
+    },
+    "selected_disposition": "Actual constant output copy: replace by selected real producer or derived-Source API, as PROPOSAL specifies."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12702,
+    "text": "const FRAGMENT_COMPANION_CLOSE: &[u8] = b\"</f276:body></f276:document>\";",
+    "owner": {
+      "line": 12610,
+      "header": "fn word_value_edits("
+    },
+    "selected_disposition": "Actual constant output copy: replace by selected real producer or derived-Source API, as PROPOSAL specifies."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12706,
+    "text": "fn wrap_fragment_companion(xml: &[u8]) -> Vec<u8> {",
+    "owner": {
+      "line": 12706,
+      "header": "fn wrap_fragment_companion(xml: &[u8]) -> Vec<u8> {"
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12707,
+    "text": "    let mut wrapped = FRAGMENT_COMPANION_OPEN.to_vec();",
+    "owner": {
+      "line": 12706,
+      "header": "fn wrap_fragment_companion(xml: &[u8]) -> Vec<u8> {"
+    },
+    "selected_disposition": "Actual constant output copy: replace by selected real producer or derived-Source API, as PROPOSAL specifies."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12709,
+    "text": "    wrapped.extend_from_slice(FRAGMENT_COMPANION_CLOSE);",
+    "owner": {
+      "line": 12706,
+      "header": "fn wrap_fragment_companion(xml: &[u8]) -> Vec<u8> {"
+    },
+    "selected_disposition": "Actual constant output copy: replace by selected real producer or derived-Source API, as PROPOSAL specifies."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12713,
+    "text": "fn unwrap_fragment_companion(xml: &[u8]) -> Vec<u8> {",
+    "owner": {
+      "line": 12713,
+      "header": "fn unwrap_fragment_companion(xml: &[u8]) -> Vec<u8> {"
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12714,
+    "text": "    xml[FRAGMENT_COMPANION_OPEN.len()..xml.len() - FRAGMENT_COMPANION_CLOSE.len()].to_vec()",
+    "owner": {
+      "line": 12713,
+      "header": "fn unwrap_fragment_companion(xml: &[u8]) -> Vec<u8> {"
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12717,
+    "text": "fn remap_fragment_companion(",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12725,
+    "text": "            (None, 0..0, FRAGMENT_COMPANION_OPEN),",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Actual constant output copy: replace by selected real producer or derived-Source API, as PROPOSAL specifies."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12727,
+    "text": "            (None, 0..0, FRAGMENT_COMPANION_CLOSE),",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Actual constant output copy: replace by selected real producer or derived-Source API, as PROPOSAL specifies."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12743,
+    "text": "            FRAGMENT_COMPANION_OPEN.len()",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12744,
+    "text": "                ..updated.as_bytes().len() - FRAGMENT_COMPANION_CLOSE.len(),",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Geometry only, no production or debit."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12751,
+    "text": "        *xml = unwrap_fragment_companion(&patch_body_identity_attributes(",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12752,
+    "text": "            &wrap_fragment_companion(xml),",
+    "owner": {
+      "line": 12717,
+      "header": "fn remap_fragment_companion("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12854,
+    "text": "fn fragment_selected_dependency_owners(",
+    "owner": {
+      "line": 12854,
+      "header": "fn fragment_selected_dependency_owners("
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12932,
+    "text": "            let values = body_identity_values(&wrap_fragment_companion(&owner.xml))?;",
+    "owner": {
+      "line": 12854,
+      "header": "fn fragment_selected_dependency_owners("
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 13109,
+    "text": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Result<Vec<Vec<u8>>> {",
+    "owner": {
+      "line": 13109,
+      "header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Result<Vec<Vec<u8>>> {"
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 13125,
+    "text": "        let ids = body_identity_values(&wrap_fragment_companion(&xml))?",
+    "owner": {
+      "line": 13109,
+      "header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Result<Vec<Vec<u8>>> {"
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 13130,
+    "text": "        if let Some(comments) = Document::fragment_comment_dependency_xml(",
+    "owner": {
+      "line": 13109,
+      "header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Result<Vec<Vec<u8>>> {"
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21527,
+    "text": "    pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {",
+    "owner": {
+      "line": 21527,
+      "header": "pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {"
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21556,
+    "text": "                if let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes)) {",
+    "owner": {
+      "line": 21527,
+      "header": "pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {"
+    },
+    "selected_disposition": "Forward enclosing exact optional capture unchanged. Selected import has Some actual parent. Result ? except equivalent_fragment_leaf_part .ok()? preserves Option with sticky outer refusal. Unwrap receives no capture."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21580,
+    "text": "    pub(crate) fn for_template(document: &Document) -> Result<Self> {",
+    "owner": {
+      "line": 21580,
+      "header": "pub(crate) fn for_template(document: &Document) -> Result<Self> {"
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21581,
+    "text": "        let mut state = Self::from_documents(std::slice::from_ref(document))?;",
+    "owner": {
+      "line": 21580,
+      "header": "pub(crate) fn for_template(document: &Document) -> Result<Self> {"
+    },
+    "selected_disposition": "Some(capture) to optional helpers, direct mandatory capture remains same existing evaluation account."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21591,
+    "text": "                && let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes))",
+    "owner": {
+      "line": 21580,
+      "header": "pub(crate) fn for_template(document: &Document) -> Result<Self> {"
+    },
+    "selected_disposition": "Some(capture) to optional helpers, direct mandatory capture remains same existing evaluation account."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21607,
+    "text": "    pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8]) -> Result<()> {",
+    "owner": {
+      "line": 21607,
+      "header": "pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8]) -> Result<()> {"
+    },
+    "selected_disposition": "Definition, selected exact signature is in SIGNATURES or PROPOSAL."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21608,
+    "text": "        self.kept_names = body_identity_values(&wrap_fragment_companion(selected))?",
+    "owner": {
+      "line": 21607,
+      "header": "pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8]) -> Result<()> {"
+    },
+    "selected_disposition": "Some(capture) to wrapper, propagate Result before kept-name assignment."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 22474,
+    "text": "pub(crate) fn freshen_content_fragment_identities(",
+    "owner": {
+      "line": 22474,
+      "header": "pub(crate) fn freshen_content_fragment_identities("
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 22501,
+    "text": "    let mut state = BodyIdentityState::from_documents(std::slice::from_ref(document))?;",
+    "owner": {
+      "line": 22474,
+      "header": "pub(crate) fn freshen_content_fragment_identities("
+    },
+    "selected_disposition": "Explicit None for separately named rich/content-fragment existing Root debt. No new acquisition or Q1810 capacity."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 36931,
+    "text": "            freshen_content_fragment_identities(&mut Document::new(), fragment.as_bytes()).unwrap();",
+    "owner": {
+      "line": 36847,
+      "header": "fn relationship_hyperlink_rename_map_keeps_anchor_bytes() {"
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 43302,
+    "text": "                freshen_content_fragment_identities(&mut Document::new(), wrapped.as_bytes(),)",
+    "owner": {
+      "line": 43292,
+      "header": "fn content_fragment_identity_preflight_rejects_ambiguous_bookmark_ownership() {"
+    },
+    "selected_disposition": "Unchanged freshen helper definition or call OUTSIDE Q1810 selection. Retain exact existing signature and current operands. No capture operand is selected or available for this helper. Its Field22501 BodyIdentityState::from_documents compatibility call retains explicit None as separately named content-fragment Root debt, without new ownership or capacity."
+  }
+]
+```
+
+
+### Actual producer audit
+
+```json
+{
+  "scope": {
+    "crates/rdocx/src/field.rs": [
+      [
+        6390,
+        9917
+      ],
+      [
+        10299,
+        10340
+      ],
+      [
+        10858,
+        11363
+      ],
+      [
+        11364,
+        11409
+      ],
+      [
+        12014,
+        12071
+      ],
+      [
+        12419,
+        12609
+      ],
+      [
+        12701,
+        12759
+      ],
+      [
+        12854,
+        13144
+      ],
+      [
+        21527,
+        21619
+      ]
+    ],
+    "crates/rdocx/src/document.rs": [
+      [
+        17528,
+        17567
+      ],
+      [
+        17624,
+        17682
+      ],
+      [
+        44713,
+        44952
+      ],
+      [
+        44955,
+        45006
+      ],
+      [
+        57344,
+        57470
+      ]
+    ],
+    "crates/rdocx/src/building_block.rs": [
+      [
+        729,
+        789
+      ]
+    ],
+    "crates/rdocx/src/comments.rs": [
+      [
+        1198,
+        1216
+      ]
+    ]
+  },
+  "rows": [
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6421,
+      "text": "    .map_err(|error| Error::Other(format!(\"invalid document fragment: {error}\")))?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6459,
+      "text": "        fragment_xml = fragment.document.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6518,
+      "text": "        fragment.document.to_xml()?",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6521,
+      "text": "        wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6543,
+      "text": "        for id in body_identity_values(&wrap_fragment_companion(&companion))?.comment_ids {",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6578,
+      "text": "        wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6600,
+      "text": "            Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6643,
+      "text": "        }).ok_or_else(|| Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6689,
+      "text": "                Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6787,
+      "text": "                    Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6801,
+      "text": "            CT_Footnotes::from_xml(document.package.get_part(&destination_note_part).ok_or_else(|| Error::Other(format!(\"document fragment destination note part {destination_note_part} is missing\")))?)?",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6807,
+      "text": "                Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6836,
+      "text": "                Error::Other(format!(\"document fragment {kind:?} ID range is exhausted\"))",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6879,
+      "text": "                    Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6938,
+      "text": "            &comments.to_xml()?,",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6957,
+      "text": "                Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6994,
+      "text": "                    .map(|index| format!(\"{{F2760000-0000-4000-8000-{index:012X}}}\"))",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7008,
+      "text": "                return Err(Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7060,
+      "text": "        names.extend(body_identity_values(&wrap_fragment_companion(&fragment_xml))?.bookmark_names);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7062,
+      "text": "            names.extend(body_identity_values(&wrap_fragment_companion(&note.xml))?.bookmark_names);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7072,
+      "text": "            names.extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_names);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7147,
+      "text": "                Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7212,
+      "text": "        let item_relationships = fragment.package.get_part_rels(&source_item_part).ok_or_else(|| Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7215,
+      "text": "        let props_relationship = item_relationships.items.iter().find(|relationship| relationship.rel_type.ends_with(\"/customXmlProps\") && crate::document::relationship_is_internal(relationship)).ok_or_else(|| Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7221,
+      "text": "            Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7262,
+      "text": "            let comments_xml = comments.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7277,
+      "text": "                Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7318,
+      "text": "        let values = body_identity_values(&wrap_fragment_companion(&note.xml))?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7321,
+      "text": "        identity_xml.extend_from_slice(&note.xml);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7332,
+      "text": "            .extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_ids);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7336,
+      "text": "        &wrap_fragment_companion(&identity_xml),",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7345,
+      "text": "                .map_err(|_| Error::Other(format!(\"invalid reserved bookmark id {new}\")))?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7385,
+      "text": "            patch_body_identity_attributes(&wrap_fragment_companion(&xml), &identity_remap, None)?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7386,
+      "text": "        let xml = unwrap_fragment_companion(&wrapped);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7448,
+      "text": "            (fragment.document.to_xml()?, None)",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7485,
+      "text": "        let patched = unwrap_fragment_companion(&patch_body_identity_attributes(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7491,
+      "text": "            wrapped.len() - FRAGMENT_COMPANION_OPEN.len() - FRAGMENT_COMPANION_CLOSE.len();",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7496,
+      "text": "                    start: edit.start.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7497,
+      "text": "                    end: edit.end.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7610,
+      "text": "            let mut xml = selected.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7763,
+      "text": "            &wrap_fragment_companion(&owner.xml),",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7830,
+      "text": "                    Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7872,
+      "text": "                Error::Other(format!(\"document fragment {kind:?} ID range is exhausted\"))",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7882,
+      "text": "                Error::Other(format!(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7887,
+      "text": "            let selected = evaluation.operation.compose_sources(&[(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7895,
+      "text": "                    .close_source_namespaces(selected, &owner.scope)?,",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7904,
+      "text": "                crate::document::close_content_fragment_namespaces(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8124,
+      "text": "            let mut xml = selected.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8178,
+      "text": "            xml = unwrap_fragment_companion(&patch_body_identity_attributes(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8179,
+      "text": "                &wrap_fragment_companion(&xml),",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8264,
+      "text": "                let closed = crate::document::close_content_fragment_namespaces(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8272,
+      "text": "                        Error::Other(format!(\"invalid current note reference owner: {error}\"))",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8606,
+      "text": "            let produced = evaluation.operation.compose_sources(&pieces)?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8828,
+      "text": "            suffix_selected.extend_from_slice(&owner.xml);",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8934,
+      "text": "                let mut xml = numbering.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 9207,
+      "text": "                let own = body_identity_values(&wrap_fragment_companion(&owner.storage))?",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 9343,
+      "text": "                    let closed = crate::document::close_content_fragment_namespaces(",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 9351,
+      "text": "                            Error::Other(format!(\"invalid current note reference owner: {error}\"))",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 9534,
+      "text": "                let current_xml = current_model.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 9556,
+      "text": "                    fallback = model.to_xml()?;",
+      "range": [
+        6390,
+        9917
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10319,
+      "text": "    let wrapped = wrap_fragment_companion(original);",
+      "range": [
+        10299,
+        10340
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10321,
+      "text": "        if edit.start < FRAGMENT_COMPANION_OPEN.len()",
+      "range": [
+        10299,
+        10340
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10322,
+      "text": "            || edit.end > FRAGMENT_COMPANION_OPEN.len() + original.len()",
+      "range": [
+        10299,
+        10340
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10328,
+      "text": "        edit.start -= FRAGMENT_COMPANION_OPEN.len();",
+      "range": [
+        10299,
+        10340
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10329,
+      "text": "        edit.end -= FRAGMENT_COMPANION_OPEN.len();",
+      "range": [
+        10299,
+        10340
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10987,
+      "text": "                    return Err(Error::Other(format!(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11032,
+      "text": "                let selected = evaluation.operation.compose_sources(&[(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11040,
+      "text": "                        .close_source_namespaces(selected, &scope)?,",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11048,
+      "text": "                crate::document::close_content_fragment_namespaces(&original[span.clone()], &scope)?",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11059,
+      "text": "                    return Err(Error::Other(format!(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11183,
+      "text": "                Error::Other(format!(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11263,
+      "text": "            Error::Other(format!(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11274,
+      "text": "                    Error::Other(format!(\"fragment target {target} was not reserved\"))",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11283,
+      "text": "                    return Err(Error::Other(format!(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11296,
+      "text": "                return Err(Error::Other(format!(",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11328,
+      "text": "        let values = body_identity_values(&wrap_fragment_companion(source_bytes)).ok()?;",
+      "range": [
+        10858,
+        11363
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12022,
+      "text": "        .ok_or_else(|| Error::Other(format!(\"document fragment story part {part} is missing\")))?",
+      "range": [
+        12014,
+        12071
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12024,
+      "text": "    let initial = wrap_fragment_companion(&xml);",
+      "range": [
+        12014,
+        12071
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12035,
+      "text": "                start: start.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+      "range": [
+        12014,
+        12071
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12036,
+      "text": "                end: end.checked_sub(FRAGMENT_COMPANION_OPEN.len())?,",
+      "range": [
+        12014,
+        12071
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12057,
+      "text": "            .map_err(|_| Error::Other(format!(\"invalid reserved bookmark id {id}\")))?;",
+      "range": [
+        12014,
+        12071
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12454,
+      "text": "            .checked_sub(FRAGMENT_COMPANION_OPEN.len())",
+      "range": [
+        12419,
+        12609
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12458,
+      "text": "            .checked_sub(FRAGMENT_COMPANION_OPEN.len())",
+      "range": [
+        12419,
+        12609
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12516,
+      "text": "    let mut preview = unwrap_fragment_companion(&wrapped);",
+      "range": [
+        12419,
+        12609
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12701,
+      "text": "const FRAGMENT_COMPANION_OPEN: &[u8] = b\"<f276:document xmlns:f276=\\\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\\\"><f276:body>\";",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12702,
+      "text": "const FRAGMENT_COMPANION_CLOSE: &[u8] = b\"</f276:body></f276:document>\";",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12706,
+      "text": "fn wrap_fragment_companion(xml: &[u8]) -> Vec<u8> {",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12707,
+      "text": "    let mut wrapped = FRAGMENT_COMPANION_OPEN.to_vec();",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12708,
+      "text": "    wrapped.extend_from_slice(xml);",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12709,
+      "text": "    wrapped.extend_from_slice(FRAGMENT_COMPANION_CLOSE);",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12713,
+      "text": "fn unwrap_fragment_companion(xml: &[u8]) -> Vec<u8> {",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12714,
+      "text": "    xml[FRAGMENT_COMPANION_OPEN.len()..xml.len() - FRAGMENT_COMPANION_CLOSE.len()].to_vec()",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12724,
+      "text": "        let wrapped = operation.compose_sources(&[",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12725,
+      "text": "            (None, 0..0, FRAGMENT_COMPANION_OPEN),",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12727,
+      "text": "            (None, 0..0, FRAGMENT_COMPANION_CLOSE),",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12741,
+      "text": "        let selected = operation.compose_sources(&[(",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12743,
+      "text": "            FRAGMENT_COMPANION_OPEN.len()",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12744,
+      "text": "                ..updated.as_bytes().len() - FRAGMENT_COMPANION_CLOSE.len(),",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12751,
+      "text": "        *xml = unwrap_fragment_companion(&patch_body_identity_attributes(",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12752,
+      "text": "            &wrap_fragment_companion(xml),",
+      "range": [
+        12701,
+        12759
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12872,
+      "text": "        let xml = crate::document::close_content_fragment_namespaces(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12897,
+      "text": "            Error::Other(format!(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12912,
+      "text": "            let xml = crate::document::close_content_fragment_namespaces(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12932,
+      "text": "            let values = body_identity_values(&wrap_fragment_companion(&owner.xml))?;",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12960,
+      "text": "                return Err(Error::Other(format!(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12966,
+      "text": "                Error::Other(format!(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12977,
+      "text": "                        Error::Other(format!(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13002,
+      "text": "                return Err(Error::Other(format!(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13023,
+      "text": "            let xml = crate::document::close_content_fragment_namespaces(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13066,
+      "text": "                Error::Other(format!(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13089,
+      "text": "                let xml = crate::document::close_content_fragment_namespaces(",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13125,
+      "text": "        let ids = body_identity_values(&wrap_fragment_companion(&xml))?",
+      "range": [
+        12854,
+        13144
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21539,
+      "text": "            let xml = document.document.to_xml()?;",
+      "range": [
+        21527,
+        21619
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21556,
+      "text": "                if let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes)) {",
+      "range": [
+        21527,
+        21619
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21588,
+      "text": "        count(body_identity_values(&document.document.to_xml()?)?);",
+      "range": [
+        21527,
+        21619
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21591,
+      "text": "                && let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes))",
+      "range": [
+        21527,
+        21619
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21608,
+      "text": "        self.kept_names = body_identity_values(&wrap_fragment_companion(selected))?",
+      "range": [
+        21527,
+        21619
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17529,
+      "text": "    let mut xml = format!(",
+      "range": [
+        17528,
+        17567
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17530,
+      "text": "        r#\"<w:document xmlns:w=\"{}\"><w:body>\"#,",
+      "range": [
+        17528,
+        17567
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17534,
+      "text": "    xml.extend_from_slice(content);",
+      "range": [
+        17528,
+        17567
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17535,
+      "text": "    xml.extend_from_slice(b\"</w:body></w:document>\");",
+      "range": [
+        17528,
+        17567
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17542,
+      "text": "        let item_xml = close_content_fragment_namespaces(&xml[item.full], &scope)?;",
+      "range": [
+        17528,
+        17567
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17553,
+      "text": "        .map_err(|error| Error::Other(format!(\"invalid document fragment item: {error}\")))?",
+      "range": [
+        17528,
+        17567
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17645,
+      "text": "        output.extend_from_slice(&xml[cursor..item.full.start]);",
+      "range": [
+        17624,
+        17682
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17651,
+      "text": "        output.extend(close_content_fragment_namespaces(",
+      "range": [
+        17624,
+        17682
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17657,
+      "text": "    output.extend_from_slice(&xml[cursor..story_owner_content_end(xml, owner)?]);",
+      "range": [
+        17624,
+        17682
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17677,
+      "text": "        let section = close_content_fragment_namespaces(&xml[section.full], &required)?;",
+      "range": [
+        17624,
+        17682
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17678,
+      "text": "        output.extend_from_slice(format!(r#\"<w:p xmlns:w=\"{WORD_NAMESPACE}\"><w:pPr>\"#).as_bytes());",
+      "range": [
+        17624,
+        17682
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 17680,
+      "text": "        output.extend_from_slice(b\"</w:pPr></w:p>\");",
+      "range": [
+        17624,
+        17682
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44803,
+      "text": "                        let section = writer.operation.compose_sources(&[(",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44808,
+      "text": "                        let section = writer.operation.close_source_namespaces(section, &scope)?;",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44820,
+      "text": "                            close_content_fragment_namespaces(&xml[item.full.clone()], &scope)?;",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44847,
+      "text": "            let updated = writer.operation.compose_sources(&pieces)?;",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44902,
+      "text": "                return Err(Error::Other(format!(",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44907,
+      "text": "                Error::Other(format!(",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44922,
+      "text": "                let note = writer.operation.compose_sources(&[(",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44927,
+      "text": "                let note = writer.operation.close_source_namespaces(note, &scope)?;",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44931,
+      "text": "                let updated = writer.operation.compose_sources(&[",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44945,
+      "text": "                let note = close_content_fragment_namespaces(&xml[owner.full.clone()], &scope)?;",
+      "range": [
+        44713,
+        44952
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44978,
+      "text": "            Error::Other(format!(",
+      "range": [
+        44955,
+        45006
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44989,
+      "text": "            let selected = operation.compose_sources(&[(Some(parent), owner.full.clone(), &[])])?;",
+      "range": [
+        44955,
+        45006
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 44990,
+      "text": "            let selected = Arc::new(operation.close_source_namespaces(selected, &scope)?);",
+      "range": [
+        44955,
+        45006
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 45002,
+      "text": "                close_content_fragment_namespaces(&xml[owner.full], &scope)?,",
+      "range": [
+        44955,
+        45006
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 57376,
+      "text": "                    let joined = evaluation.operation.compose_sources(&[",
+      "range": [
+        57344,
+        57470
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 57383,
+      "text": "                        .close_source_namespaces(joined, &source.scope)?",
+      "range": [
+        57344,
+        57470
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 57403,
+      "text": "                    close_content_fragment_namespaces(&raw, &source.scope)?",
+      "range": [
+        57344,
+        57470
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 735,
+      "text": "        .map(|index| format!(\"f277{index}\"))",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 740,
+      "text": "    let document_name = format!(\"{prefix}:document\");",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 741,
+      "text": "    let body_name = format!(\"{prefix}:body\");",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 742,
+      "text": "    let declaration = format!(\"xmlns:{prefix}\");",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 746,
+      "text": "            .with_attributes([(declaration.as_str(), rdocx_oxml::namespace::W_NS)]),",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 754,
+      "text": "                    start.push_attribute(attribute);",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/building_block.rs",
+      "line": 763,
+      "text": "                writer.get_mut().extend_from_slice(&body[begin..end]);",
+      "range": [
+        729,
+        789
+      ]
+    },
+    {
+      "path": "crates/rdocx/src/comments.rs",
+      "line": 1215,
+      "text": "        Ok(Some(selected.to_xml()?))",
+      "range": [
+        1198,
+        1216
+      ]
+    }
+  ],
+  "classification": "PROPOSAL finite producer table governs classification. Diagnostic format strings and raw unchanged payload copies are not automatically namespace insertions. Every actual generated wrapper prefix and named closure in these ranges is explicitly selected."
+}
+```

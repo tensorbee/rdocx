@@ -10772,3 +10772,33 @@ The Q1815 caller census identifies a distinct sibling public operation at buildi
 ## Q-S961-INT-1818, F-X405 retain the building-block parent through comment ownership reparses
 
 Independent Q1817 contract review identifies comment_ownership_at calling comment_owned_graph_at with no capture at comments.rs5492, whose actual CT_Comments reparses at5031 to5045 use None. Selected reconciliation reaches that reader for source and candidate at5979 and5980, and removal calls it again at6024. This is a model reparse with namespace producers, not a Reader-only lexical scan. Select exact contextual ownership helpers, real lower parser entry and every ordinary/test/inherited caller while retaining old loops, errors, ownership, installation and no new Source or account. Finish review before revision and obtain independent clean contract closure before implementation.
+
+
+## Q-S961-INT-1819, F-X387 qualify unexpected public metadata comparison diagnostics
+
+Actual Source57 focused fragment run completes BUILD and catalogue, then fails at comparison.rs50944 because public compare_with_options returns nonempty diagnostics for the metadata-only partner. Earlier raw Empty-t premises and strict inequalities are reached, while save and accept/reject/reopen tails remain unvisited. Preserve the positive assertion, exact inputs and all source. Capture the actual diagnostic payload with a bounded test-only failure message before independent causal classification and any product repair. No arbitrary empty-result acceptance, weakened supported-positive contract, physical Source permission, profile change or automatic semantic RED is selected.
+
+
+## Q-S961-INT-1820, F-X387 correct the diagnostic Debug declaration citation
+
+Independent Source58 review confirms the single diagnostic assertion change is correct, but its handover and preservation record cite the wrong Debug declaration line658. The actual immutable ComparisonDiagnostic derive and type are comparison.rs1983 and1984. Correct only that documentary anchor in an authenticated successor, preserving the sealed source packet, predicate, inputs and all production code. Obtain a clean affected review before binding focused diagnostic execution. No diagnostic outcome or product cause is yet established.
+
+
+## Q-S961-INT-1821, F-X405 retain the TOC parent through typed wrappers and field parsing
+
+The immutable Source30 producer census identifies dynamic_content_control_is_typed14952 and parse_dynamic_toc_field16785 generating namespace-bearing wrappers then using ordinary lower parsers beneath rebuild_toc_reporting_rebuilt_in3814, which already has the real parent. Select exact inherited private caller and producer closure, including actual namespace pushes, existing contextual lower readers, simple-field clone branch and old errors. Do not acquire from wrapper bytes, treat lookup None as missing work, silently drop the parent or replace semantic validation with a lexical scanner. Preserve actual ordinary/test roots and current TOC results, with complete source/caller/test evidence before code and independent review.
+
+
+## Q-S961-INT-1822, F-X405 correct unrelated freshen caller classifications
+
+Independent Q1810 direction4 contract pass3 records zero defects, zero smells and one documentary nit. CALLER-DISPOSITIONS.json20/30/1180 assigns nonexistent inherited capture operands or selected signatures to unchanged freshen_content_fragment_identities definitions and callers outside the selected operation. Adopt the bounded recommendation: classify these exact rows as unchanged outside Q1810, preserve the actual from_documents None continuation and separately named content-fragment root debt. No new capture, API or scope is authorized. Preserve the original packet and obtain a clean independent affected review of a documentary successor.
+
+
+## Q-S961-INT-1823, F-X405 align building-block reconciliation caller classifications
+
+Independent Q1817 direction2 contract pass2 finds CALLERS.json44/242/253/319/330 labeling removal and reconciliation calls or definitions unchanged direct-graph consumers. The selected signatures already add the parent operand. Correct those exact rows to the real ordinary None or inherited capture disposition in a distinct immutable successor. Preserve algorithms and unrelated caller signatures. The substantive earlier glossary-owner typed-read escape remains the same Q1818 family and must also close before independent clean contract adoption.
+
+
+## Q-S961-INT-1824, F-X387 distinguish the intentional oracle change in preservation evidence
+
+Source59 intentionally changes the diagnostics predicate to require the exact existing tag-retention diagnostic under Q1819. Its sealed PRESERVATION record copied a same-predicate label while correctly preserving position, inputs, calls and order. Correct only that misleading documentary label in an immutable errata successor. Preserve source, progress, fixtures, actual diagnostic policy and production bytes, then obtain independent affected review before runtime.
