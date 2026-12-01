@@ -22683,3 +22683,1287 @@ The selected lower hidden public method, provisional Native tuple API if later s
   "preservation": "All existing fixture literals/old calls/assertions and render cfg retained. No runtime qualification claimed."
 }
 ```
+
+
+## Adopted Q1829 rich and sectioned mail-merge contract
+
+INT adopts this complete bounded contract after the genuine independent pass1 reports zero defects, smells and nitpicks. Root read the complete proposal, exact selected signatures, handover and report, and authenticated all8 packet members. Independent review authenticated all191 source inputs,259 census rows and105 caller dispositions. The complete1603419-byte d1519d1c contract remains verbatim as the prefix. Source34 actual runtime remains separately attributed to that exact epoch and its recorded1 pass and3 fixture-parse failures. This amendment supplies no implementation, new execution or fixture waiver.
+
+Select one original-host account per independently returned rich record and one original-host account across each combined flat or rich sectioned result. The genuine flat non-body prelude writer is included before its first producer. Preserve the empty-record old error and old flat independent behavior through one substantive private mail_merge_in. Carry the actual parent through recursive identity, companion, fragment import, empty-note publication and final assembly/reopen, without acquiring from generated records, scalar callbacks, ZIP data or imported output. Existing Source and Template policy remains distinct. No new public API, Python-wide bridge, input class, quota, profile or baseline is selected.
+
+All complete signatures and actual caller dispositions below are normative. The sensitivity list uses full stops in place of its seven prose semicolons for the repository voice rule only. Immutable proposal artifacts are unchanged, and no requirement changes. Existing public behavior and new cumulative refusal scope retain HLD5, API8 and final three-host SemVer obligations. Concrete provider dependencies, actual implementation and tests, coherent-source rebind, microscope, scoped/LOCAL/INPUT and final binding/Word/schema/hash/resource/CI/sprint/release gates remain due. No feature status or completion ledger changes follow.
+
+### Complete adopted Q1829 proposal
+
+# Q1829 finite rich and sectioned mail-merge ownership
+
+DESIGN ONLY for different independent review and separate Root adoption. This proposal closes the named Source30 census operation family, not every Native mutation. Immutable Source30/191, the sole current F405 canonical contract and explicitly pinned Source31/32/33 lower primitives are the authority. No moving worker is read. Current code and previously selected but unimplemented signatures remain distinguished.
+
+## Original inputs and independent accepting roots
+
+Select mail_merge_rich, mail_merge_sections_rich and the still-unowned section-combining continuation of mail_merge_sections. Preserve existing public signatures, callbacks, return types and all old input/region/identity limits. The public ordinary flat mail_merge remains its existing per-record account behavior, factored once for the actual sectioned consumer rather than replayed or duplicated.
+
+mail_merge_rich materializes INDEPENDENT returned documents. Each actual record uses one original-host Staging account, acquired from original self after its existing one_based_record_number succeeds and BEFORE that record's first clone, identity-state writer or expansion. This matches the existing independent flat-record ownership convention. It does not pool or renew one output's budget inside a record. Each completed output finishes its actual account after the old successful preparation/reopen and before outputs.push. An old later-record error still returns the same Err without inventing a partial successful Vec, and earlier callback side effects remain observable as before. No whole-batch rollback is promised.
+
+mail_merge_sections_rich produces ONE combined document. After its original empty-record error, acquire original self.field_body_work(Staging) once before the first clone. Every record, nested region, imported fragment, identity rewrite, companion and section assembly shares that account. No record or child owns/finishes another root. Finish only after complete combined preparation/reopen and its actual successful Result, before returning the final document.
+
+mail_merge_sections similarly needs ONE original-host Staging account through its initial varying-non-body check, all record production, cross-record identity remap and final assembly/reopen. The old check is not lexical-only: non_body_story_parts reaches merge_referenced_header_footer_parts, whose old main-document writer already emits before self.mail_merge. For NONEMPTY records acquire the original root immediately before that check, BEFORE that first actual writer and any clone. This is the explicit new entry frontier and can refuse before an unvisited old varying-field/parser/Word error, as the selected MODEL policy permits. Do not insert a duplicate typed resource validation before it or claim those later errors precede this new acquisition.
+
+For EMPTY records preserve the actual old sequence with no new account: reject_varying_non_body_merge_fields still takes its old empty early Ok, then the substantive flat merge executes its existing empty-record Err. No old writer is reached there. The new optional capture carried through this empty guard is None because no output or owner exists, not as a blanket legacy exception.
+
+All three roots use actual ORIGINAL host model plus existing Staging selected stored XML slots. Scalar record text, region names, callback text/properties, images, binary fragment ZIP bytes, generated Runs/Body/paragraphs, parsed imported models and completed output candidates contribute NO additional input capacity. K, baseline0, slot/owner/Arc dedup and original held-source selection remain unchanged. Do NOT invent a DocumentFragment XML roster from MailMergeValue::Fragment. Q1810 explicitly leaves that different input family separate. Existing original fragment parse stays at its old position, under this inherited host account, with no second parse or post-read account renewal.
+
+This is an exact bounded operation choice: one account per independently returned rich record, one account for a sectioned combined result. It does not turn a completed record's emitted XML into a new independent root for assembly. Callback-captured data cannot enlarge the root. Resource behavior for large repeated output follows that chosen finite scope without altering any numerical quota or threshold.
+
+## One substantive flat merge core
+
+Add ONE private substantive mail_merge_in with the exact original records operand and final optional parent, as in SIGNATURES. Public mail_merge delegates None. Selected mail_merge_sections passes its actual original-host Some. The old entire records loop and its empty error move once into this core, without a forwarding-only alternate algorithm.
+
+Per record, retain the actual checked record number, cloned evaluation context and existing validate_model_resource_limits_in invocation at their old positions. With None, that existing validator returns the same independent FieldStories account as before. With Some, it executes all old resource/preflight checks using that exact parent and returns no new owner. Do not change the parent's scope/limit to FieldStories or acquire from a candidate. Clone, update_fields_with_policy and prepare_and_reopen_staged_in remain once in the same order. On the same old record success frontier, finish a real local independent owner or check_refusal on the inherited parent, then push the actual prepared output. An inherited sectioned call never finishes the supplied root. Earlier old Err returns directly before that success check. Keep output push after all old record Results and required status. No new public API or finished-account tuple is needed.
+
+The exact three private varying-field chain signatures gain final optional capture. Every actual call in that chain forwards it. The main serialization in merge_referenced_header_footer_parts uses CT_Document::to_xml_with_body_work when Some, ordinary to_xml only on the empty/ordinary compatibility None path. Preserve all current relationship/source selection, root reader order, note/endnote raw part selection, lexical MERGEFIELD scan and varying-record comparison. A direct empty guard does not begin scanning a package or acquire a root. Actual nonempty old Word/parser errors keep their order after successful new acquisition.
+
+## Rich recursive transport and scalar leaf boundary
+
+SIGNATURES.json gives COMPLETE current and selected private headers. Add a final mandatory borrowed capture to the existing rich expansion/identity/companion methods, keeping all original operands and returns. Existing wide helpers already have their actual too_many_arguments allowance. Retain that existing allowance only, with no new lint suppression, trait, generic parameter, file or speculative context layer. Do not replace the old callback API with a work-bearing public context.
+
+The selected finite recursive graph is:
+
+- Root rich record or rich-sections passes the same parent to expand_rich_body and BodyIdentityState::from_documents(Some). The initial candidate is still the actual old clone, identity scan is still before taking template content, and actual root_attributes/sect_pr are retained.
+- expand_rich_body passes capture to recursive expand_rich_body, rich_shared_companions, remap_rich_body_content, remap_rich_record_companions, whole-paragraph import_rich_fragment and replace_rich_body_item. Preserve marker depth32, crossed/unmatched/end errors, exact scope/path pushes and pops, checked record/sequence numbers and actual output order. No branch loops twice for accounting.
+- replace_rich_body_item dispatches the same borrowed parent to paragraph, table and control branches. RawXml remains its existing unchanged case.
+- replace_rich_paragraph retains actual run processing, then passes the same parent to nested control replacement. Its actual MailMergeData::default for that old nested call remains default. Do not substitute outer data and change region meaning.
+- replace_rich_table, expand_rich_rows and replace_rich_row/cell/control retain every current recursion and source_offset operand. Existing region markers, preserved row boundary exclusions, extra_xml/control clone positions and final table rows remain exact. Each recursive region borrows the same parent. remap_rich_rows passes it to the real temporary-table identity remap, with old lost-table Result preserved.
+- replace_rich_run remains its EXACT CURRENT signature and algorithm. Its actual body performs scalar MERGEFIELD instruction/format resolution, callback, invalid-character/dimension checks, embedded image staging and typed RunContent construction. It does not read/serialize a Word root or emit a namespace declaration. Its calls to Field::effective_instruction and scalar CT_Text/CT_Inline construction do not create a new input account. It therefore needs no unused capture argument. New raw properties returned by a callback remain generated state and are charged only at their actual later selected writer. No blanket before-callback sticky check is added to this nonselected scalar work.
+
+Old escaping callback Err propagates unchanged before any success finalizer. No attempt is made to undo arbitrary callback side effects, change callback frequency, synthesize Ok after refusal or count arbitrary captured data as original XML. A directly reached new namespace refusal still follows its actual Result path, with old later caught/mandatory error rules retained.
+
+## Actual identity and companion writers
+
+remap_rich_body_content keeps its clone/take/sect_pr=None/identity remap/rebuild algorithm, now passing capture into remap_body_identities. The latter has exactly two current callers, flat section remapping and this rich helper, both selected and mandatory-parent. Its actual document.document serialization becomes to_xml_with_body_work(capture). The same uniquify-drawing/identity-map allocation/patch Result remains, then CT_Document::from_xml_with_body_work on the actual updated bytes. Hold the parsed result and check the same parent after old parsing and before assigning the candidate DocumentModel. No new getter, earlier parse, Source inference or original owner substitution occurs. Both successful paths keep original/current Body metadata as the actual source does, not a None default.
+
+Do NOT add a parent to purely lexical remap_fragment_xml_identities, patch_body_identity_attributes or body_identity_edits merely because their names contain XML. Their actual algorithms scan existing bytes, allocate identity values/edits and splice old attribute/instruction bytes. Their receipt Option is an EDIT RECEIPT, not the Body account, and its old None remains None. uniquify_drawing_ids_in_xml stays its actual edit scan and splice, no namespace creation. The Field::new inside lexical reference_instruction_target is the old scalar parse/new-field value construction, not a writer or captured-source Body reader. Preserve its actual call and all old error/fallback semantics. Existing scan/copy work remains real.
+
+rich_shared_companions keeps the actual occurrence clone, assigned content and sect_pr=None, and serializes through to_xml_with_body_work(capture) before its actual note/comment lexical reference scans. header_footer_part_names and referenced_header_footer_parts retain their real modeled section traversal, actual relationship kind/internal filters, selected original source Vec copies and old ordering. They do not generate namespace output or invoke a typed XML reader, so no meaningless new capture operand is added there. No relationship name becomes an input-credit policy.
+
+patch_story_bookmark_names keeps its empty-name no-op, original part lookup and exact patch/unwrap geometry. Its actual wrap_fragment_companion call uses the already adopted optional-capture signature with Some(capture), propagating Result at that actual old wrapper position. Use its REAL generated opening once, not a dummy invoice. Receipt None in patch_body_identity_attributes stays unchanged. After old lexical patch success, check refusal before its otherwise-successful package.set_part. No source or receipt authority is invented from bytes.
+
+remap_rich_record_companions retains its old empty-bookmark map no-op and names clone. It forwards capture to patch_story_bookmark_names for real nonshared header/footer targets, and serializes its actual occurrence under the same parent. Preserve pending_notes/pending_comments loops, shared exclusions, visited sets, note part/entry maps, current reply graph and all old missing-source errors. For all.to_xml and selected.to_xml use their actual CT_Comments::to_xml_with_body_work(capture). For the final patched comments use CT_Comments::from_xml_with_body_work. Preserve actual selected entries, extra_xml.clear, per-comment replacement/dirty semantics and old Result order, with status checked before otherwise-successful candidate model or package installation.
+
+Every actual wrapper before note identity edits or selected-comment patching receives Some(capture), with the same old OPEN/CLOSE and offset subtraction. unwrap, lexical body_identity_edits, rich_companion_entries and fragment_note_references remain their actual algorithms and old source ranges. rich_companion_entries only visits original events/attributes and records spans and reference IDs, no typed Body reader or namespace output. Do not call it twice, infer Source from its spans or charge a numeric proxy for wrapper bytes. Actual duplicated wrapper attempts remain separately paid, including ones later discarded or with no edits.
+
+## Existing imported-fragment continuation
+
+import_rich_fragment gains the mandatory parent and passes Some(capture) as the FINAL body_parent of the already adopted import_fragment_content_with_state. Keep every existing other operand EXACT: bytes, include_final_section_properties=false, allow_external_relationships=false, rename_all.with_style_reuse(true), actual cloned destination doc part, existing identity state, source_owned_numbering=false, actual temporary note-copy Vec and template=None. That None remains Template/Source policy, not account absence. The returned actual typed field remains the same return projection.
+
+Reuse the complete adopted Q1810 finite importer/common graph and its exact public(crate)/private signatures, rather than fork a rich importer. It keeps the real ZIP/OPC read and invalid-document-fragment mapping once at the old position via from_bytes_with_limits_in with UNBOUNDED and Some parent. Existing contextual preparation, effective-default qualification, current model writer, dependency pruning, selected-owner/related note/comment reads, actual wrappers, reference maps, style/numbering/relationship imports, Source-versus-ordinary branch and final actual typed extraction all receive the same effective parent as selected in that contract. No original XML roster is created from rich data, no output or parsed model renews the account, and no raw rich branch acquires a ScopedWordSource.
+
+The already selected BodyIdentityState::from_documents optional operand now changes the three rich/flat-section calls from separately pending None to actual Some at their old locations. Its own per-document writers and every reached raw-package wrapper, including caught scanners, use that same parent under the adopted algorithm. for_template and keep_first_copy_names remain unchanged from their separate selected contract. The unrelated content-fragment freshen call22501 remains explicit None and separate debt. Do not add a fake freshen parent merely to satisfy a name census.
+
+Source31 lower DocPart replacement/whole Glossary and Source32 fixed Source wrapper are real sealed implementations with their own evidence. Where the real current preparation contains a glossary, its contextual whole-Glossary writer must use that same inherited account and no per-part acquisition. A rich ordinary fragment does NOT call the Source32 Source wrapper solely to acquire Source or to avoid ordinary wrapper work. Some real Scoped importer caller retains its own existing operation and that wrapper's old paid-prefix ordering. Source33 original-document-plus-supplied-Body factory is building-block-specific and is NOT called or funded by rich data. Its factored ordinary for_document machinery remains the existing original-host factory consumer, without a supplied Body on this route. No API availability is inferred from an approved but unimplemented Native importer seam.
+
+## Concrete empty-note materialization seam
+
+The rich note/reference closure really calls ensure_fragment_note_part_staged, which may create CT_Footnotes and serialize a new empty note part. Select one final optional capture on the EXISTING substantive Native document ensure_fragment_note_part_staged_in, as in SIGNATURES. Keep kind validation, original note-part lookup, preferred name/relationship/content type, bundle reservation, footnotes_part_name assignment and already-present no-output branch in their old order. No entry root is acquired here.
+
+The ordinary facade keeps its current signature and delegates its old template=None plus new capture=None. Its unrelated direct REF prepare_ref_note_copy23960 remains that ordinary facade with its own separately pending original-operation transport, not called legitimate inherited ownership. The selected rich12106 call invokes the common core(kind,None,Some(capture)). The Q1810 import's actual two raw note calls6770/7818 likewise use its real effective body parent through this same common core. Its two existing Template calls6768/7816 keep Some(actual TemplateMainWriter) and supply no competing separate capture: their actual Scoped operation owns the Body state and already materializes notes through source_model_notes. This is not a None-account path.
+
+In the template-free missing-part branch, Some selects existing to_xml_footnotes_with_body_work or to_xml_endnotes_with_body_work on the actual generated notes. None keeps the ordinary lower writer and its explicit caller root debt. The generated notes supply NO input capacity. Preserve exact bytes, Word policy, root/captured namespace policy, existing Source branch repeat/finish/put_related_source sequence and current no-output branch. Check the real supplied capture after old successful lower write before that specific package.set_part, without finishing it or moving a new error ahead of old invalid-kind/lookup/write errors. No new public symbol, duplicate note writer, numerical invoice or speculative input root is introduced. All actual call sites are recorded in the caller matrix, including the ordinary facade and separately scoped REF path.
+
+## Section assembly and final acceptance
+
+assemble_mail_merge_sections gains mandatory capture. Its exactly TWO actual callers are flat mail_merge_sections and mail_merge_sections_rich, both actual original-host roots. Retain current clear/content append/final-section transfer, generated NextPage section paragraphs, final invalidation and nonempty cardinality assumptions. Current root_attributes and actual section records remain the real ones, as selected by the original clone/record construction. No metadata defaulting, source graft or section grammar change is allowed.
+
+Replace only its late prepare_and_reopen_staged with existing prepare_and_reopen_staged_in(capture). The outer true sectioned root stores the real Result. Old Err wins unchanged. Old Ok finishes its ORIGINAL owned state before returning the real combined Document. No combined-output acquisition, per-section renewal, callback replay, direct acceptance after sticky failure or finished-account tuple occurs.
+
+All mutations remain candidate-local under the existing &self public roots. Do not promise rollback of callback side effects or all earlier unpublished candidate changes. At selected otherwise-successful model/package/output installation, preserve the real pending account guard and original source/Word errors. External returned outputs and final document cannot escape a failed success finalizer. Any actual new direct Body error follows its producer Result path without text classification or an old resource sink rewrite.
+
+## Complete callers, work and disclosure
+
+CALLERS.json is an authenticated191-input cold census, with exact source/line/owner for every named method. SIGNATURES lists each changed existing private helper's full operands/return. CALLER-DISPOSITIONS separates selected actual Some, inherited recursion, direct standalone old tests, existing Template operation and unrelated None debt. Every old caller of a changed signature gets a concrete operand, not a generic forward instruction without an actual account. No other public Native operation or Python-wide binding creator is selected. Q1839's no-new-Python-scope disposition is retained, with final binding preservation unchanged.
+
+No new trait, file, module, generic, feature or public API is selected by this proposal. Existing source files are Native field.rs and Native document.rs for the note common core/callers. Already adopted importer/Body/namespace methods are prerequisites and must be independently qualified as actually implemented before an implementation claims them. Q1826 contextual root declaration helpers compose only at their real existing reached main-part output positions through preparation/reopen/import, with old plans/errors and exact generated bytes preserved. No arbitrary typed QName or foreign attribute receives a new namespace interpretation.
+
+Original-input traversal/cardinality/reservation/dedup, actual helper clones, namespace escaping and output, fields/regions/rows, note/comment maps, graph reads, identity scans, wrapper copies, callback execution and failed prefixes retain their actual existing work observations. New Option/borrow transport creates no new forest scan, copy pass or account allocation. Actual roots still incur genuine acquisition and complete before any clone. Count real attempts/growth/retained lifetimes at existing producers, including discarded/caught work. No measured successful total becomes an allowance or fixture oracle. No cancellation for equal XML, repeated names, already-produced output or final no-edit result.
+
+HLD03/04/10/12/14 must describe actual root/input/continuation/lifetime/error behavior, callback/Word/Source separation, original Body record and final qualification state when implemented. Public Python/CLI/WASM/Native signatures remain, so no new Rust public symbol is added here. Existing separately adopted public companions retain API8/package/WASM/SemVer inventory. New cumulative refusal behavior over sectioned output and independent record scope is material behavior to disclose and test in the final SemVer union, without changing K/profiles or version/tag/publication authority.
+
+## Discriminating controls, not inferred passes
+
+R1 independently returned rich records0/1/many, nested regions0/1/many and callback absent/present. Empty input preserves its old exact error before acquisition. One_based number error and old region/callback errors retain their order. Each output owns original host once before clone, no child root/finish, final returned records have actual expected text, properties, image/fragment relationships and distinct identities. Equal scalar values do not create input capacity. Later callback error preserves actual earlier side effects and returns Err rather than a partial successful Vec.
+
+R2 flat and rich sectioned output use one original-host account through original prelude/records/identity/companion/assembly/reopen. Multi-record mutation that would pass with per-record renewal must fail with genuine bounded namespace output under the unchanged original host. Literal next-page sections, actual main Body metadata, last sectPr and original non-body invariant remain exact. Validate original stored package/model before root and before first clone, not a recomputed candidate allowance.
+
+R3 varying-non-body prelude has an actual old writer even before flat record creation. Use real aliased header/footer/note fields and a modeled main paragraph whose raw context requires output, so passing None to the prelude or skipping it is deciding. Preserve exact existing varying-value error and no output for empty records, wrong-type/internal relationship filters, escaped instructions and malformed story old errors. New entry acquisition may refuse before unvisited old prelude errors only as explicitly selected above.
+
+R4 rich table/control/row/cell/body regions with preserved boundary raw XML,0/1/many children, exact depth32/crossed/missing marker, sequence overflow and duplicate identity cases. Root/region scope and current source ranges remain. Row and Body temporary remaps retain actual complete Body records and old Word/parser/identity limits. No one-level-only recursion or per-row renewal can pass.
+
+R5 real imported fragment at whole paragraph versus the same data in unsupported inline position. Preserve invalid ZIP/OPC and old allow_external=false/source/style/numbering/default semantics, original missing/duplicate/ambiguous dependencies, exact old import read count, and original/current relationship aliases. The real mandatory old parse occurs once under host Some with zero fragment data/parsed-output credit. Existing Source/maps/receipts and Atomicity controls remain, no None-to-Scoped promotion. A shared/equal/different original input contrast must use actual account observations, not infer permission from equal bytes.
+
+R6 actual nonshared notes/comments/headers/footers with bookmark/REF rename. Compare original literal entries, real reply/note closure, shared exclusions and old target contexts. Each actual wrapper is charged before lexical scan/patch, including no-edit/discarded and repeated attempts. Both raw namespace and existing-comment writer/typed reader endpoints must be observed. A None-template missing note part must use the SAME root through actual lower empty-note write and package install, not its own lower root. Already-present note path preserves no-output behavior. Body refusal after genuine output work prevents otherwise-successful install/return without hiding a preceding old lookup/type/write error.
+
+R7 source-derived acquisition/work equations use existing exact held/capture observations independently, with no global factor. Original host with identical output but distinct raw/context storage must demonstrate only actual input selection. Callback-generated namespace metadata, binary images and supplied fragment ZIP capacity never enlarge Body allowance. New direct profile limits, allocator-exact claims, baseline rerecording and learned thresholds are forbidden. Actual attempted/caught/dropped work stays accounted on failure.
+
+R8 sensitivities drop a selected parent at prelude, identity writer, recursive region, raw wrapper, comment reader, note writer or final assembly. Re-enter an independent output root. Finish early. Credit scalar/generated/fragment output. Skip/replay callback or import read. Lose Body attributes. Bypass old conflict errors. Return outputs before root finish. Distinguish real semantic/accounting kills from compiler/setup failure. Public/source-held custody and both healthy and failure tails require actual execution. No static source or type CHECK is RED/GREEN, LOCAL/provider completion or release evidence.
+
+All controls remain prospective existing-carrier work, no new test file. Full working independent microscope, scoped/LOCAL/provider/INPUT and final Word/schema/installed/hash/resource/CI/SemVer/release gates remain. No product code or runtime was changed by this design packet.
+
+
+### Q1829 exact private signatures
+
+```json
+[
+  {
+    "name": "assemble_mail_merge_sections",
+    "current": "fn assemble_mail_merge_sections(mut combined: Document, bodies: Vec<CT_Body>) -> Result<Document>",
+    "selected": "fn assemble_mail_merge_sections(mut combined: Document, bodies: Vec<CT_Body>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<Document>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "expand_rich_body",
+    "current": "fn expand_rich_body(\n    document: &mut Document,\n    items: &[Arc<BodyContent>],\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &mut Vec<String>,\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<Vec<BodyContent>>",
+    "selected": "fn expand_rich_body(\n    document: &mut Document,\n    items: &[Arc<BodyContent>],\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &mut Vec<String>,\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<Vec<BodyContent>>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "import_rich_fragment",
+    "current": "fn import_rich_fragment(\n    document: &mut Document,\n    bytes: &[u8],\n    identity_state: &mut BodyIdentityState,\n) -> Result<Vec<BodyContent>>",
+    "selected": "fn import_rich_fragment(\n    document: &mut Document,\n    bytes: &[u8],\n    identity_state: &mut BodyIdentityState,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<Vec<BodyContent>>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "remap_rich_body_content",
+    "current": "fn remap_rich_body_content(\n    document: &mut Document,\n    content: &mut Vec<BodyContent>,\n    identity_state: &mut BodyIdentityState,\n) -> Result<BodyIdentityRemap>",
+    "selected": "fn remap_rich_body_content(\n    document: &mut Document,\n    content: &mut Vec<BodyContent>,\n    identity_state: &mut BodyIdentityState,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<BodyIdentityRemap>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "rich_shared_companions",
+    "current": "fn rich_shared_companions(\n    document: &Document,\n    content: &[Arc<BodyContent>],\n) -> Result<(Vec<(StoryKind, i32)>, Vec<String>, Vec<String>)>",
+    "selected": "fn rich_shared_companions(\n    document: &Document,\n    content: &[Arc<BodyContent>],\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<(Vec<(StoryKind, i32)>, Vec<String>, Vec<String>)>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "patch_story_bookmark_names",
+    "current": "fn patch_story_bookmark_names(\n    document: &mut Document,\n    part: &str,\n    names: &BodyIdentityRemap,\n) -> Result<()>",
+    "selected": "fn patch_story_bookmark_names(\n    document: &mut Document,\n    part: &str,\n    names: &BodyIdentityRemap,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "remap_rich_record_companions",
+    "current": "fn remap_rich_record_companions(\n    document: &mut Document,\n    content: &[BodyContent],\n    remap: &BodyIdentityRemap,\n    shared_notes: &[(StoryKind, i32)],\n    shared_comments: &[String],\n    shared_stories: &[String],\n) -> Result<()>",
+    "selected": "fn remap_rich_record_companions(\n    document: &mut Document,\n    content: &[BodyContent],\n    remap: &BodyIdentityRemap,\n    shared_notes: &[(StoryKind, i32)],\n    shared_comments: &[String],\n    shared_stories: &[String],\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "remap_rich_rows",
+    "current": "fn remap_rich_rows(\n    document: &mut Document,\n    rows: &mut [RichExpandedRow],\n    identity_state: &mut BodyIdentityState,\n) -> Result<()>",
+    "selected": "fn remap_rich_rows(\n    document: &mut Document,\n    rows: &mut [RichExpandedRow],\n    identity_state: &mut BodyIdentityState,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "replace_rich_body_item",
+    "current": "fn replace_rich_body_item(\n    document: &mut Document,\n    item: &mut BodyContent,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<()>",
+    "selected": "fn replace_rich_body_item(\n    document: &mut Document,\n    item: &mut BodyContent,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "replace_rich_paragraph",
+    "current": "fn replace_rich_paragraph(\n    document: &mut Document,\n    paragraph: &mut CT_P,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<()>",
+    "selected": "fn replace_rich_paragraph(\n    document: &mut Document,\n    paragraph: &mut CT_P,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "replace_rich_table",
+    "current": "fn replace_rich_table(\n    document: &mut Document,\n    table: &mut CT_Tbl,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<()>",
+    "selected": "fn replace_rich_table(\n    document: &mut Document,\n    table: &mut CT_Tbl,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "expand_rich_rows",
+    "current": "fn expand_rich_rows(\n    document: &mut Document,\n    template_rows: &[CT_Row],\n    source_offset: usize,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<Vec<RichExpandedRow>>",
+    "selected": "fn expand_rich_rows(\n    document: &mut Document,\n    template_rows: &[CT_Row],\n    source_offset: usize,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<Vec<RichExpandedRow>>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "replace_rich_row",
+    "current": "fn replace_rich_row(\n    document: &mut Document,\n    row: &mut CT_Row,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<()>",
+    "selected": "fn replace_rich_row(\n    document: &mut Document,\n    row: &mut CT_Row,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "replace_rich_cell",
+    "current": "fn replace_rich_cell(\n    document: &mut Document,\n    cell: &mut CT_Tc,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<()>",
+    "selected": "fn replace_rich_cell(\n    document: &mut Document,\n    cell: &mut CT_Tc,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "replace_rich_control",
+    "current": "fn replace_rich_control(\n    document: &mut Document,\n    control: &mut CT_Sdt,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n) -> Result<()>",
+    "selected": "fn replace_rich_control(\n    document: &mut Document,\n    control: &mut CT_Sdt,\n    data: &MailMergeData,\n    scopes: &[&MailMergeRecord],\n    source_name: &str,\n    region_path: &[String],\n    record_number: u32,\n    output_sequence_number: &mut u32,\n    identity_state: &mut BodyIdentityState,\n    formatter: &mut RichFormatter<'_>,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "remap_body_identities",
+    "current": "fn remap_body_identities(\n    document: &mut Document,\n    identifiers: &mut DocumentIdentifiers,\n    state: &mut BodyIdentityState,\n) -> Result<BodyIdentityRemap>",
+    "selected": "fn remap_body_identities(\n    document: &mut Document,\n    identifiers: &mut DocumentIdentifiers,\n    state: &mut BodyIdentityState,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<BodyIdentityRemap>",
+    "kind": "final mandatory borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "reject_varying_non_body_merge_fields",
+    "current": "fn reject_varying_non_body_merge_fields(\n    document: &Document,\n    records: &[BTreeMap<String, String>],\n) -> Result<()>",
+    "selected": "fn reject_varying_non_body_merge_fields(\n    document: &Document,\n    records: &[BTreeMap<String, String>],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()>",
+    "kind": "final optional borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "non_body_story_parts",
+    "current": "fn non_body_story_parts(document: &Document) -> Result<Vec<(String, Vec<u8>)>>",
+    "selected": "fn non_body_story_parts(document: &Document,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<(String, Vec<u8>)>>",
+    "kind": "final optional borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "merge_referenced_header_footer_parts",
+    "current": "fn merge_referenced_header_footer_parts(document: &Document) -> Result<Vec<(String, Vec<u8>)>>",
+    "selected": "fn merge_referenced_header_footer_parts(document: &Document,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<(String, Vec<u8>)>>",
+    "kind": "final optional borrowed parent, no acquire/finish"
+  },
+  {
+    "name": "mail_merge_in",
+    "current_public": "pub fn mail_merge(&self, records: &[BTreeMap<String, String>]) -> Result<Vec<Document>>",
+    "selected": "fn mail_merge_in(&self, records: &[BTreeMap<String, String>], parent: Option<&ParseCaptureWork<'_>>) -> Result<Vec<Document>>",
+    "consumers": [
+      "public mail_merge(None)",
+      "public mail_merge_sections(Some original-host)"
+    ],
+    "kind": "one substantive old algorithm, independent per-record only on None"
+  },
+  {
+    "name": "ensure_fragment_note_part_staged_in",
+    "selected": "pub(crate) fn ensure_fragment_note_part_staged_in(&mut self, kind: StoryKind, template: Option<&mut TemplateMainWriter<'_, '_>>, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<String>",
+    "kind": "existing Native document core, final optional capture for None-template lower note writer; Source branch retains actual operation parent"
+  },
+  {
+    "name": "import_fragment_content_with_state",
+    "current": "fn import_fragment_content_with_state(\n    document: &mut Document,\n    bytes: &[u8],\n    include_final_section_properties: bool,\n    allow_external_relationships: bool,\n    policy: FragmentConflictPolicy,\n    destination_part: &str,\n    identity_state: &mut BodyIdentityState,\n    source_owned_numbering: bool,\n    note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,\n    mut template: Option<(\n        &mut crate::template::TemplateEvaluation<'_, '_>,\n        crate::document::TemplateFragmentSources,\n    )>,\n) -> Result<ImportedFragmentContent>",
+    "selected": "fn import_fragment_content_with_state(\n    document: &mut Document,\n    bytes: &[u8],\n    include_final_section_properties: bool,\n    allow_external_relationships: bool,\n    policy: FragmentConflictPolicy,\n    destination_part: &str,\n    identity_state: &mut BodyIdentityState,\n    source_owned_numbering: bool,\n    note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,\n    mut template: Option<(\n        &mut crate::template::TemplateEvaluation<'_, '_>,\n        crate::document::TemplateFragmentSources,\n    )>,\n    body_parent: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<ImportedFragmentContent>",
+    "kind": "EXACT already-adopted Q1810 final optional Body operand reused, not a new rich API decision"
+  },
+  {
+    "name": "import_document_fragment_content",
+    "current": "pub(crate) fn import_document_fragment_content(\n    document: &mut Document,\n    bytes: &[u8],\n    include_final_section_properties: bool,\n    policy: FragmentConflictPolicy,\n    destination_part: &str,\n    source_owned_numbering: bool,\n    note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,\n    identity_state: Option<&mut BodyIdentityState>,\n    template: Option<(\n        &mut crate::template::TemplateEvaluation<'_, '_>,\n        crate::document::TemplateFragmentSources,\n    )>,\n) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)>",
+    "selected": "pub(crate) fn import_document_fragment_content(\n    document: &mut Document,\n    bytes: &[u8],\n    include_final_section_properties: bool,\n    policy: FragmentConflictPolicy,\n    destination_part: &str,\n    source_owned_numbering: bool,\n    note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,\n    identity_state: Option<&mut BodyIdentityState>,\n    template: Option<(\n        &mut crate::template::TemplateEvaluation<'_, '_>,\n        crate::document::TemplateFragmentSources,\n    )>,\n    body_parent: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)>",
+    "kind": "EXACT already-adopted Q1810 final optional Body operand reused, not a new rich API decision"
+  },
+  {
+    "name": "BodyIdentityState::from_documents",
+    "selected": "pub(crate) fn from_documents(documents: &[Document], capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Self>",
+    "kind": "already-adopted Q1810, three former rich/sectioned None now selected Some; content-fragment freshen22501 unchanged None debt"
+  }
+]
+```
+
+
+### Q1829 actual caller dispositions
+
+```json
+{
+  "rows": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 45098,
+      "symbol": "ensure_fragment_note_part_staged",
+      "owner": "ensure_fragment_note_part_staged",
+      "text": "    pub(crate) fn ensure_fragment_note_part_staged(&mut self, kind: StoryKind) -> Result<String> {",
+      "disposition": "ordinary facade preserves signature; common receives None,None"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 45099,
+      "symbol": "ensure_fragment_note_part_staged_in",
+      "owner": "ensure_fragment_note_part_staged",
+      "text": "        self.ensure_fragment_note_part_staged_in(kind, None)",
+      "disposition": "ordinary facade None template/None capture, explicit independent caller debts retained"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 45102,
+      "symbol": "ensure_fragment_note_part_staged_in",
+      "owner": "ensure_fragment_note_part_staged_in",
+      "text": "    pub(crate) fn ensure_fragment_note_part_staged_in(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5401,
+      "symbol": "reject_varying_non_body_merge_fields",
+      "owner": "mail_merge_sections",
+      "text": "        reject_varying_non_body_merge_fields(self, records)?;",
+      "disposition": "nonempty flat sections Some original-host Staging, empty records None/no acquisition then original empty merge Err"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5404,
+      "symbol": "from_documents",
+      "owner": "mail_merge_sections",
+      "text": "        let mut identity_state = BodyIdentityState::from_documents(&candidates)?;",
+      "disposition": "Q1829 selected sectioned/rich identity scan gets Some actual original-host parent at old position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5411,
+      "symbol": "remap_body_identities",
+      "owner": "mail_merge_sections",
+      "text": "            remap_body_identities(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5421,
+      "symbol": "assemble_mail_merge_sections",
+      "owner": "mail_merge_sections",
+      "text": "        assemble_mail_merge_sections(candidates.remove(0), bodies)",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5444,
+      "symbol": "from_documents",
+      "owner": "mail_merge_rich",
+      "text": "                BodyIdentityState::from_documents(std::slice::from_ref(&candidate))?;",
+      "disposition": "Q1829 selected sectioned/rich identity scan gets Some actual original-host parent at old position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5449,
+      "symbol": "expand_rich_body",
+      "owner": "mail_merge_rich",
+      "text": "            candidate.document.body.content = expand_rich_body(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5488,
+      "symbol": "from_documents",
+      "owner": "mail_merge_sections_rich",
+      "text": "            BodyIdentityState::from_documents(std::slice::from_ref(&candidate))?;",
+      "disposition": "Q1829 selected sectioned/rich identity scan gets Some actual original-host parent at old position"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5496,
+      "symbol": "expand_rich_body",
+      "owner": "mail_merge_sections_rich",
+      "text": "            records.push(expand_rich_body(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5510,
+      "symbol": "rich_shared_companions",
+      "owner": "mail_merge_sections_rich",
+      "text": "            rich_shared_companions(&candidate, &template)?",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5515,
+      "symbol": "remap_rich_body_content",
+      "owner": "mail_merge_sections_rich",
+      "text": "            let remap = remap_rich_body_content(&mut candidate, record, &mut identity_state)?;",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5516,
+      "symbol": "remap_rich_record_companions",
+      "owner": "mail_merge_sections_rich",
+      "text": "            remap_rich_record_companions(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5535,
+      "symbol": "assemble_mail_merge_sections",
+      "owner": "mail_merge_sections_rich",
+      "text": "        assemble_mail_merge_sections(candidate, bodies)",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5591,
+      "symbol": "assemble_mail_merge_sections",
+      "owner": "assemble_mail_merge_sections",
+      "text": "fn assemble_mail_merge_sections(mut combined: Document, bodies: Vec<CT_Body>) -> Result<Document> {",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5726,
+      "symbol": "expand_rich_body",
+      "owner": "expand_rich_body",
+      "text": "fn expand_rich_body(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5754,
+      "symbol": "rich_shared_companions",
+      "owner": "expand_rich_body",
+      "text": "                        rich_shared_companions(document, &items[index + 1..end])?;",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5759,
+      "symbol": "expand_rich_body",
+      "owner": "expand_rich_body",
+      "text": "                        let mut child_content = expand_rich_body(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5772,
+      "symbol": "remap_rich_body_content",
+      "owner": "expand_rich_body",
+      "text": "                            remap_rich_body_content(document, &mut child_content, identity_state)?;",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5774,
+      "symbol": "remap_rich_record_companions",
+      "owner": "expand_rich_body",
+      "text": "                        remap_rich_record_companions(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5798,
+      "symbol": "import_rich_fragment",
+      "owner": "expand_rich_body",
+      "text": "            output.extend(import_rich_fragment(document, fragment, identity_state)?);",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5804,
+      "symbol": "replace_rich_body_item",
+      "owner": "expand_rich_body",
+      "text": "        replace_rich_body_item(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5849,
+      "symbol": "import_rich_fragment",
+      "owner": "import_rich_fragment",
+      "text": "fn import_rich_fragment(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5854,
+      "symbol": "import_fragment_content_with_state",
+      "owner": "import_rich_fragment",
+      "text": "    import_fragment_content_with_state(",
+      "disposition": "Rich import_rich_fragment Some actual mandatory parent. Other exact import/template callers retain adopted Q1810 effective parent rules; template=None is NOT bodyNone. Ordinary unselected debt is not certified."
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5888,
+      "symbol": "from_documents",
+      "owner": "import_document_fragment_content",
+      "text": "        None => fresh.insert(BodyIdentityState::from_documents(std::slice::from_ref(",
+      "disposition": "retain exact adopted Q1810 template/import parent disposition; token census alone does not select unrelated from_documents type"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 5892,
+      "symbol": "import_fragment_content_with_state",
+      "owner": "import_document_fragment_content",
+      "text": "    import_fragment_content_with_state(",
+      "disposition": "Rich import_rich_fragment Some actual mandatory parent. Other exact import/template callers retain adopted Q1810 effective parent rules; template=None is NOT bodyNone. Ordinary unselected debt is not certified."
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6385,
+      "symbol": "import_fragment_content_with_state",
+      "owner": "import_fragment_content_with_state",
+      "text": "fn import_fragment_content_with_state(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6516,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "        wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6538,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "        for id in body_identity_values(&wrap_fragment_companion(&companion))?.comment_ids {",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6573,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "        wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6768,
+      "symbol": "ensure_fragment_note_part_staged_in",
+      "owner": "import_fragment_content_with_state",
+      "text": "            document.ensure_fragment_note_part_staged_in(kind, Some(&mut writer))?",
+      "disposition": "existing Some(actual Template writer), new capture=None because real operation owns parent; no competing account"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 6770,
+      "symbol": "ensure_fragment_note_part_staged",
+      "owner": "import_fragment_content_with_state",
+      "text": "            document.ensure_fragment_note_part_staged(kind)?",
+      "disposition": "rich12106 and adoptedQ1810 rawimport6770/7818 switch to common(kind,None,Some actualparent); unrelated REF23960 remains ordinary facade and separate account debt"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7055,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "        names.extend(body_identity_values(&wrap_fragment_companion(&fragment_xml))?.bookmark_names);",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7057,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "            names.extend(body_identity_values(&wrap_fragment_companion(&note.xml))?.bookmark_names);",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7067,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "            names.extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_names);",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7313,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "        let values = body_identity_values(&wrap_fragment_companion(&note.xml))?;",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7327,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "            .extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_ids);",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7331,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "        &wrap_fragment_companion(&identity_xml),",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7380,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "            patch_body_identity_attributes(&wrap_fragment_companion(&xml), &identity_remap, None)?;",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7758,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "            &wrap_fragment_companion(&owner.xml),",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7816,
+      "symbol": "ensure_fragment_note_part_staged_in",
+      "owner": "import_fragment_content_with_state",
+      "text": "            document.ensure_fragment_note_part_staged_in(kind, Some(&mut writer))?",
+      "disposition": "existing Some(actual Template writer), new capture=None because real operation owns parent; no competing account"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 7818,
+      "symbol": "ensure_fragment_note_part_staged",
+      "owner": "import_fragment_content_with_state",
+      "text": "            document.ensure_fragment_note_part_staged(kind)?",
+      "disposition": "rich12106 and adoptedQ1810 rawimport6770/7818 switch to common(kind,None,Some actualparent); unrelated REF23960 remains ordinary facade and separate account debt"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 8174,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "                &wrap_fragment_companion(&xml),",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 9202,
+      "symbol": "wrap_fragment_companion",
+      "owner": "import_fragment_content_with_state",
+      "text": "                let own = body_identity_values(&wrap_fragment_companion(&owner.storage))?",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 10314,
+      "symbol": "wrap_fragment_companion",
+      "owner": "final_fragment_owner_edits",
+      "text": "    let wrapped = wrap_fragment_companion(original);",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11323,
+      "symbol": "wrap_fragment_companion",
+      "owner": "equivalent_fragment_leaf_part",
+      "text": "        let values = body_identity_values(&wrap_fragment_companion(source_bytes)).ok()?;",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11920,
+      "symbol": "remap_rich_body_content",
+      "owner": "remap_rich_body_content",
+      "text": "fn remap_rich_body_content(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11928,
+      "symbol": "remap_body_identities",
+      "owner": "remap_rich_body_content",
+      "text": "    let remap = remap_body_identities(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11948,
+      "symbol": "rich_shared_companions",
+      "owner": "rich_shared_companions",
+      "text": "fn rich_shared_companions(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11974,
+      "symbol": "patch_story_bookmark_names",
+      "owner": "patch_story_bookmark_names",
+      "text": "fn patch_story_bookmark_names(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 11987,
+      "symbol": "wrap_fragment_companion",
+      "owner": "patch_story_bookmark_names",
+      "text": "        &wrap_fragment_companion(xml),",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12019,
+      "symbol": "wrap_fragment_companion",
+      "owner": "allocate_copied_story",
+      "text": "    let initial = wrap_fragment_companion(&xml);",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12067,
+      "symbol": "remap_rich_record_companions",
+      "owner": "remap_rich_record_companions",
+      "text": "fn remap_rich_record_companions(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12088,
+      "symbol": "patch_story_bookmark_names",
+      "owner": "remap_rich_record_companions",
+      "text": "            patch_story_bookmark_names(document, &part, &names)?;",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12106,
+      "symbol": "ensure_fragment_note_part_staged",
+      "owner": "remap_rich_record_companions",
+      "text": "                    let part = document.ensure_fragment_note_part_staged(note.0)?;",
+      "disposition": "rich12106 and adoptedQ1810 rawimport6770/7818 switch to common(kind,None,Some actualparent); unrelated REF23960 remains ordinary facade and separate account debt"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12183,
+      "symbol": "wrap_fragment_companion",
+      "owner": "remap_rich_record_companions",
+      "text": "        for edit in body_identity_edits(&wrap_fragment_companion(&xml), &names, true)?",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12217,
+      "symbol": "wrap_fragment_companion",
+      "owner": "remap_rich_record_companions",
+      "text": "        &wrap_fragment_companion(&xml),",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12319,
+      "symbol": "remap_rich_rows",
+      "owner": "remap_rich_rows",
+      "text": "fn remap_rich_rows(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12330,
+      "symbol": "remap_rich_body_content",
+      "owner": "remap_rich_rows",
+      "text": "    remap_rich_body_content(document, &mut content, identity_state)?;",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12701,
+      "symbol": "wrap_fragment_companion",
+      "owner": "wrap_fragment_companion",
+      "text": "fn wrap_fragment_companion(xml: &[u8]) -> Vec<u8> {",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12747,
+      "symbol": "wrap_fragment_companion",
+      "owner": "remap_fragment_companion",
+      "text": "            &wrap_fragment_companion(xml),",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 12927,
+      "symbol": "wrap_fragment_companion",
+      "owner": "fragment_selected_dependency_owners",
+      "text": "            let values = body_identity_values(&wrap_fragment_companion(&owner.xml))?;",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13120,
+      "symbol": "wrap_fragment_companion",
+      "owner": "fragment_dependency_companions",
+      "text": "        let ids = body_identity_values(&wrap_fragment_companion(&xml))?",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13895,
+      "symbol": "replace_rich_body_item",
+      "owner": "replace_rich_body_item",
+      "text": "fn replace_rich_body_item(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13908,
+      "symbol": "replace_rich_paragraph",
+      "owner": "replace_rich_body_item",
+      "text": "        BodyContent::Paragraph(paragraph) => replace_rich_paragraph(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13919,
+      "symbol": "replace_rich_table",
+      "owner": "replace_rich_body_item",
+      "text": "        BodyContent::Table(table) => replace_rich_table(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13931,
+      "symbol": "replace_rich_control",
+      "owner": "replace_rich_body_item",
+      "text": "        BodyContent::ContentControl(control) => replace_rich_control(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13948,
+      "symbol": "replace_rich_paragraph",
+      "owner": "replace_rich_paragraph",
+      "text": "fn replace_rich_paragraph(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13960,
+      "symbol": "replace_rich_run",
+      "owner": "replace_rich_paragraph",
+      "text": "        replace_rich_run(",
+      "disposition": "UNCHANGED scalar/callback/model-construction leaf, no Body producer or captured reader; no unused parent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13972,
+      "symbol": "replace_rich_control",
+      "owner": "replace_rich_paragraph",
+      "text": "        replace_rich_control(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 13989,
+      "symbol": "replace_rich_run",
+      "owner": "replace_rich_run",
+      "text": "fn replace_rich_run(",
+      "disposition": "UNCHANGED scalar/callback/model-construction leaf, no Body producer or captured reader; no unused parent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14080,
+      "symbol": "replace_rich_table",
+      "owner": "replace_rich_table",
+      "text": "fn replace_rich_table(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14104,
+      "symbol": "expand_rich_rows",
+      "owner": "replace_rich_table",
+      "text": "    let expanded = expand_rich_rows(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14151,
+      "symbol": "expand_rich_rows",
+      "owner": "expand_rich_rows",
+      "text": "fn expand_rich_rows(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14180,
+      "symbol": "expand_rich_rows",
+      "owner": "expand_rich_rows",
+      "text": "                let mut child_rows = expand_rich_rows(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14193,
+      "symbol": "remap_rich_rows",
+      "owner": "expand_rich_rows",
+      "text": "                remap_rich_rows(document, &mut child_rows, identity_state)?;",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14205,
+      "symbol": "replace_rich_row",
+      "owner": "expand_rich_rows",
+      "text": "        replace_rich_row(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14271,
+      "symbol": "replace_rich_row",
+      "owner": "replace_rich_row",
+      "text": "fn replace_rich_row(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14284,
+      "symbol": "replace_rich_cell",
+      "owner": "replace_rich_row",
+      "text": "        replace_rich_cell(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14298,
+      "symbol": "replace_rich_control",
+      "owner": "replace_rich_row",
+      "text": "        replace_rich_control(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14315,
+      "symbol": "replace_rich_cell",
+      "owner": "replace_rich_cell",
+      "text": "fn replace_rich_cell(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14329,
+      "symbol": "replace_rich_paragraph",
+      "owner": "replace_rich_cell",
+      "text": "            CellContent::Paragraph(paragraph) => replace_rich_paragraph(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14340,
+      "symbol": "replace_rich_table",
+      "owner": "replace_rich_cell",
+      "text": "            CellContent::Table(table) => replace_rich_table(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14352,
+      "symbol": "replace_rich_control",
+      "owner": "replace_rich_cell",
+      "text": "            CellContent::ContentControl(control) => replace_rich_control(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14370,
+      "symbol": "replace_rich_control",
+      "owner": "replace_rich_control",
+      "text": "fn replace_rich_control(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14384,
+      "symbol": "replace_rich_paragraph",
+      "owner": "replace_rich_control",
+      "text": "            SdtContent::Paragraph(paragraph) => replace_rich_paragraph(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14395,
+      "symbol": "replace_rich_table",
+      "owner": "replace_rich_control",
+      "text": "            SdtContent::Table(table) => replace_rich_table(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14407,
+      "symbol": "replace_rich_row",
+      "owner": "replace_rich_control",
+      "text": "            SdtContent::Row(row) => replace_rich_row(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14419,
+      "symbol": "replace_rich_cell",
+      "owner": "replace_rich_control",
+      "text": "            SdtContent::Cell(cell) => replace_rich_cell(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14431,
+      "symbol": "replace_rich_run",
+      "owner": "replace_rich_control",
+      "text": "            SdtContent::Run(run) => replace_rich_run(",
+      "disposition": "UNCHANGED scalar/callback/model-construction leaf, no Body producer or captured reader; no unused parent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 14441,
+      "symbol": "replace_rich_control",
+      "owner": "replace_rich_control",
+      "text": "            SdtContent::ContentControl(nested) => replace_rich_control(",
+      "disposition": "actual selected caller passes same mandatory capture inherited from original rich/sectioned root; no acquisition/finish in this helper"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21253,
+      "symbol": "non_body_story_parts",
+      "owner": "non_body_story_parts",
+      "text": "fn non_body_story_parts(document: &Document) -> Result<Vec<(String, Vec<u8>)>> {",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21254,
+      "symbol": "merge_referenced_header_footer_parts",
+      "owner": "non_body_story_parts",
+      "text": "    let mut parts = merge_referenced_header_footer_parts(document)?",
+      "disposition": "forward exact optional capture from selected varying-field chain; empty outer records returns before reached writer"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21271,
+      "symbol": "merge_referenced_header_footer_parts",
+      "owner": "merge_referenced_header_footer_parts",
+      "text": "fn merge_referenced_header_footer_parts(document: &Document) -> Result<Vec<(String, Vec<u8>)>> {",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21341,
+      "symbol": "reject_varying_non_body_merge_fields",
+      "owner": "reject_varying_non_body_merge_fields",
+      "text": "fn reject_varying_non_body_merge_fields(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21349,
+      "symbol": "non_body_story_parts",
+      "owner": "reject_varying_non_body_merge_fields",
+      "text": "    for (_, xml) in non_body_story_parts(document)? {",
+      "disposition": "forward exact optional capture from selected varying-field chain; empty outer records returns before reached writer"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21522,
+      "symbol": "from_documents",
+      "owner": "from_documents",
+      "text": "    pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {",
+      "disposition": "retain exact adopted Q1810 template/import parent disposition; token census alone does not select unrelated from_documents type"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21551,
+      "symbol": "wrap_fragment_companion",
+      "owner": "from_documents",
+      "text": "                if let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes)) {",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21576,
+      "symbol": "from_documents",
+      "owner": "for_template",
+      "text": "        let mut state = Self::from_documents(std::slice::from_ref(document))?;",
+      "disposition": "retain exact adopted Q1810 template/import parent disposition; token census alone does not select unrelated from_documents type"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21586,
+      "symbol": "wrap_fragment_companion",
+      "owner": "for_template",
+      "text": "                && let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes))",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21603,
+      "symbol": "wrap_fragment_companion",
+      "owner": "keep_first_copy_names",
+      "text": "        self.kept_names = body_identity_values(&wrap_fragment_companion(selected))?",
+      "disposition": "Rich patch_story/remap_companions calls Some and Result under actual host; other real Q1810 import/template callers retain exact adopted signature and account, ordinary unrelated/test None debt explicit in prior contract"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 21676,
+      "symbol": "remap_body_identities",
+      "owner": "remap_body_identities",
+      "text": "fn remap_body_identities(",
+      "disposition": "Exact SIGNATURES definition, preserve substantive body and original operands/order; no new root except explicit mail_merge_in actualNone record owner"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 22496,
+      "symbol": "from_documents",
+      "owner": "freshen_content_fragment_identities",
+      "text": "    let mut state = BodyIdentityState::from_documents(std::slice::from_ref(document))?;",
+      "disposition": "unchanged content-fragment freshen signature and None compatibility per Q1822; separate root debt, no fake parent"
+    },
+    {
+      "path": "crates/rdocx/src/field.rs",
+      "line": 23960,
+      "symbol": "ensure_fragment_note_part_staged",
+      "owner": "prepare_ref_note_copy",
+      "text": "    let part = document.ensure_fragment_note_part_staged(kind)?;",
+      "disposition": "rich12106 and adoptedQ1810 rawimport6770/7818 switch to common(kind,None,Some actualparent); unrelated REF23960 remains ordinary facade and separate account debt"
+    }
+  ],
+  "public_mail_merge_callers": "existing external Native/Python/tests keep unchanged public facade and old None per-independent-record behavior; selected sectioned caller uses substantive mail_merge_in Some",
+  "actual_rich_function_names": [
+    "ensure_fragment_note_part_staged_in",
+    "remap_rich_record_companions",
+    "import_fragment_content_with_state",
+    "replace_rich_row",
+    "rich_shared_companions",
+    "replace_rich_body_item",
+    "patch_story_bookmark_names",
+    "assemble_mail_merge_sections",
+    "import_rich_fragment",
+    "remap_rich_rows",
+    "remap_body_identities",
+    "BodyIdentityState::from_documents",
+    "mail_merge_in",
+    "expand_rich_body",
+    "remap_rich_body_content",
+    "merge_referenced_header_footer_parts",
+    "replace_rich_table",
+    "expand_rich_rows",
+    "non_body_story_parts",
+    "replace_rich_cell",
+    "import_document_fragment_content",
+    "reject_varying_non_body_merge_fields",
+    "replace_rich_control",
+    "replace_rich_paragraph"
+  ],
+  "no_Python_wide_creator": true
+}
+```
+
+
+### Q1829 shared adopted importer signatures
+
+```json
+[
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10299,
+    "symbol": "final_fragment_owner_edits",
+    "current_header": "fn final_fragment_owner_edits(\n    original: &[u8],\n    dependencies: &FragmentDependencyMaps,\n    notes: &HashMap<StoryKind, BTreeMap<String, String>>,\n    identities: &BodyIdentityRemap,\n    markers: &BTreeMap<String, BTreeMap<String, String>>,\n) -> Result<Vec<FieldSourceEdit>> {",
+    "selected_header": "fn final_fragment_owner_edits(\n    original: &[u8],\n    dependencies: &FragmentDependencyMaps,\n    notes: &HashMap<StoryKind, BTreeMap<String, String>>,\n    identities: &BodyIdentityRemap,\n    markers: &BTreeMap<String, BTreeMap<String, String>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<FieldSourceEdit>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 10858,
+    "symbol": "import_fragment_modern_comments",
+    "current_header": "fn import_fragment_modern_comments(\n    document: &mut Document,\n    fragment: &Document,\n    imported: &crate::comments::FragmentCommentImport,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    original_modern: &BTreeMap<String, Arc<Vec<u8>>>,\n    mut evaluation: Option<&mut crate::template::TemplateEvaluation<'_, '_>>,\n) -> Result<()> {",
+    "selected_header": "fn import_fragment_modern_comments(\n    document: &mut Document,\n    fragment: &Document,\n    imported: &crate::comments::FragmentCommentImport,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    original_modern: &BTreeMap<String, Arc<Vec<u8>>>,\n    mut evaluation: Option<&mut crate::template::TemplateEvaluation<'_, '_>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11159,
+    "symbol": "import_selected_owner_relationships",
+    "current_header": "fn import_selected_owner_relationships(\n    document: &mut Document,\n    source_package: &OpcPackage,\n    original_part: &FragmentOriginalPart,\n    kind: StoryKind,\n    xml: &[u8],\n    destination_part: &str,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    renamed_names: Option<&HashSet<String>>,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    completed: &BTreeMap<String, String>,\n) -> Result<BTreeMap<String, String>> {",
+    "selected_header": "fn import_selected_owner_relationships(\n    document: &mut Document,\n    source_package: &OpcPackage,\n    original_part: &FragmentOriginalPart,\n    kind: StoryKind,\n    xml: &[u8],\n    destination_part: &str,\n    policy: crate::FragmentConflictPolicy,\n    allow_external_relationships: bool,\n    renamed_names: Option<&HashSet<String>>,\n    part_map: &mut BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    completed: &BTreeMap<String, String>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<BTreeMap<String, String>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11305,
+    "symbol": "equivalent_fragment_leaf_part",
+    "current_header": "fn equivalent_fragment_leaf_part(\n    source: &OpcPackage,\n    destination: &Document,\n    source_part: &str,\n    renamed_names: Option<&HashSet<String>>,\n) -> Option<String> {",
+    "selected_header": "fn equivalent_fragment_leaf_part(\n    source: &OpcPackage,\n    destination: &Document,\n    source_part: &str,\n    renamed_names: Option<&HashSet<String>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Option<String> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 11364,
+    "symbol": "prune_document_fragment_dependencies",
+    "current_header": "fn prune_document_fragment_dependencies(\n    fragment: &mut Document,\n    selected: &[u8],\n    include_companions: bool,\n) -> Result<()> {",
+    "selected_header": "fn prune_document_fragment_dependencies(\n    fragment: &mut Document,\n    selected: &[u8],\n    include_companions: bool,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12014,
+    "symbol": "allocate_copied_story",
+    "current_header": "fn allocate_copied_story(\n    document: &mut Document,\n    identity_state: &mut BodyIdentityState,\n    part: &str,\n) -> Result<CopiedStoryAllocation> {",
+    "selected_header": "fn allocate_copied_story(\n    document: &mut Document,\n    identity_state: &mut BodyIdentityState,\n    part: &str,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<CopiedStoryAllocation> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12419,
+    "symbol": "prepare_fragment_suffix_story",
+    "current_header": "fn prepare_fragment_suffix_story(\n    document: &mut Document,\n    source: &OpcPackage,\n    owner: &FragmentSelectedOwner,\n    part_map: &BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    identity_state: &mut BodyIdentityState,\n    transport: &mut FragmentStoryTransport,\n    planned_marker_ids: &mut HashSet<i32>,\n) -> Result<()> {",
+    "selected_header": "fn prepare_fragment_suffix_story(\n    document: &mut Document,\n    source: &OpcPackage,\n    owner: &FragmentSelectedOwner,\n    part_map: &BTreeMap<String, String>,\n    copied: &mut HashSet<String>,\n    identity_state: &mut BodyIdentityState,\n    transport: &mut FragmentStoryTransport,\n    planned_marker_ids: &mut HashSet<i32>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12717,
+    "symbol": "remap_fragment_companion",
+    "current_header": "fn remap_fragment_companion(\n    xml: &mut Vec<u8>,\n    source: &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n    remap: &BodyIdentityRemap,\n) -> Result<()> {",
+    "selected_header": "fn remap_fragment_companion(\n    xml: &mut Vec<u8>,\n    source: &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n    remap: &BodyIdentityRemap,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<()> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 12854,
+    "symbol": "fragment_selected_dependency_owners",
+    "current_header": "fn fragment_selected_dependency_owners(\n    original: &FragmentOriginalInputs,\n    selected_relationships: &[String],\n    completed_note_models: &mut HashMap<(StoryKind, String), Arc<CT_Footnotes>>,\n    mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n) -> Result<Vec<FragmentSelectedOwner>> {",
+    "selected_header": "fn fragment_selected_dependency_owners(\n    original: &FragmentOriginalInputs,\n    selected_relationships: &[String],\n    completed_note_models: &mut HashMap<(StoryKind, String), Arc<CT_Footnotes>>,\n    mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<FragmentSelectedOwner>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 13109,
+    "symbol": "fragment_dependency_companions",
+    "current_header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Result<Vec<Vec<u8>>> {",
+    "selected_header": "fn fragment_dependency_companions(fragment: &Document, selected: &[u8],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Vec<Vec<u8>>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21527,
+    "symbol": "from_documents",
+    "current_header": "    pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {",
+    "selected_header": "    pub(crate) fn from_documents(documents: &[Document],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Self> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21580,
+    "symbol": "for_template",
+    "current_header": "    pub(crate) fn for_template(document: &Document) -> Result<Self> {",
+    "selected_header": "    pub(crate) fn for_template(document: &Document,\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<Self> {",
+    "policy": "mandatory existing evaluation parent"
+  },
+  {
+    "path": "crates/rdocx/src/field.rs",
+    "line": 21607,
+    "symbol": "keep_first_copy_names",
+    "current_header": "    pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8]) -> Result<()> {",
+    "selected_header": "    pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8],\n    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,\n) -> Result<()> {",
+    "policy": "mandatory existing evaluation parent"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 44964,
+    "symbol": "fragment_note_dependency_in",
+    "current_header": "    pub(crate) fn fragment_note_dependency_in(\n        &self,\n        kind: StoryKind,\n        id: i32,\n        scoped: Option<(\n            &mut rdocx_oxml::document::ScopedWordOperation<'_>,\n            &TemplateMainSources,\n        )>,\n    ) -> Result<(\n        String,\n        Vec<u8>,\n        Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    )> {",
+    "selected_header": "    pub(crate) fn fragment_note_dependency_in(\n        &self,\n        kind: StoryKind,\n        id: i32,\n        scoped: Option<(\n            &mut rdocx_oxml::document::ScopedWordOperation<'_>,\n            &TemplateMainSources,\n        )>,\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<(\n        String,\n        Vec<u8>,\n        Option<Arc<rdocx_oxml::document::ScopedWordSource>>,\n    )> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  },
+  {
+    "path": "crates/rdocx/src/comments.rs",
+    "line": 1198,
+    "symbol": "fragment_comment_dependency_xml",
+    "current_header": "    pub(crate) fn fragment_comment_dependency_xml(\n        source: Option<&CT_Comments>,\n        source_extended: Option<&CT_CommentsEx>,\n        ids: &[String],\n    ) -> Result<Option<Vec<u8>>> {",
+    "selected_header": "    pub(crate) fn fragment_comment_dependency_xml(\n        source: Option<&CT_Comments>,\n        source_extended: Option<&CT_CommentsEx>,\n        ids: &[String],\n    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,\n) -> Result<Option<Vec<u8>>> {",
+    "policy": "optional existing parent, Some on selected import descendants, None only named legacy outside selection"
+  }
+]
+```

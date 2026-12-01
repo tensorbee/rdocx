@@ -9999,3 +9999,8 @@ Q1828 pass1 N1 finds PROPOSAL.md47 and repeated caller prose286,297,308,462,528 
 ## Q-S961-INT-1843, F-X405 normalize an adopted contract sentence for the prose gate
 
 The actual prose gate finds one prose semicolon in the adopted Q1827 sensitivity sentence in F-X405-design.md20494. Replace that punctuation with a full stop and capitalize the next word, preserving the requirement and all scope, signatures, source and test obligations. The immutable reviewed proposal remains unchanged. This is the canonical adoption formatting only, with no semantic or runtime change. Rerun the actual prose gate before checkpoint.
+
+
+## Q-S961-INT-1844, F-X405 qualify declaration fixtures without parsing intentionally unbound input
+
+The actual Source34 finite run ends with one complete pass and three fixture-parse failures. The changed ten-row matrix and new Vec control stop at document.rs34756 and17229 while parsing original lexical inputs whose w14 prefix is intentionally unbound. The new Whole/parts control stops at17302 for the same setup cause. No new declaration producer or later tail runs in those failures, so they are not product RED. Preserve all old matrix bytes and oracles, production parser policy and original-input eligibility. Specify a genuine held original-XML account and constructor operands without a fabricated host, added namespace in old input, output credit, padding or quota change. New positive model fixtures must use valid local namespace context and account for their actual captured output. Obtain independent causal assessment and a clean bounded setup contract before source remediation. Preserve the sealed failed run and actual unfunded/refused-control pass.
