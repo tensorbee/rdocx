@@ -10487,3 +10487,11 @@ Actual Source44 all-target/all-feature lower and Native CHECK failed with Cargo1
 
 
 Q1762/Q1763/Q1765 local disposition: Source15 corrected Field transport passes the actual scoped CHECK and independent affected review. Source15 source/span and paragraph callback controls pass. Source16 adds only the missing typed CommentReference7 fixture node and its complete annotation control passes after fresh build and sole exact catalogue, with actual Root18162 waited0 and all guards qualified. The separate five-parent OLD/restored-GREEN paragraph discriminator is being prepared. Full F-X405, remaining callers, HLD, LOCAL and provider gates remain pending.
+
+
+## Q-S961-INT-1767, F-X387 account actual metadata work once at incurrence
+
+Independent Source44 applied review D2 finds new node Vec growth double billed at properties.rs2616 and2821, with initial sentinel/frame capacity at2407 lost on early return. Actual variable coverage, parent and association searches at1953/2488/2504/2728 lack visit accounting. Native bind_field_clone readonly-view/domain/control lookup and insert/remove paths at comparison.rs24189/24193/24200 omit binding visits and actual map growth. Complete these reached observations in the existing work schema, including successful and failing prefixes and absent/present alias cases. Invoice each allocation/growth once at incurrence, never again at success. Preserve product Results, old work units and allowances. Extend existing directed work carriers with discriminating initial/growth/prefix/alias assertions, then independent affected review and current CHECK. This is normal remediation after the ended read-only review, not a new accounting API or runtime result.
+
+
+Q1763 causal regression disposition: the exact five-parent OLD candidate freshly compiled and its sole exact paragraph body failed at the intended Field dispatch refusal expectation, returning Ok on the first physical-span Source iteration after healthy Some and independent None setup. Root actually waited33544 outer1 and all three children, qualified source/artifact guards and sealed capsuleb2a9fbb9. This is one tested semantic RED. Later roles/shapes are unvisited in OLD, and edited-span operands retain source-census coverage only. Known-only restoration and separately granted full-body GREEN remain required.
