@@ -9431,3 +9431,32 @@ Actual checkpoint6 finite qualification reaches compiler E0308 at text.rs:7340. 
 ## Q-S961-INT-1740, F-X387 separate new metadata observation work from existing units
 
 The prospective metadata node storage would enlarge existing residual pieces and model coverage. Current comparison.rs:12815 and :19587 measure their actual type sizes, so such storage would silently change the original observer byte units. Adopt a separate source sidecar on FieldControlResidualObservation, preserving existing Piece, ModeledValue and permission coverage layouts, with explicitly separate new metadata observation counters. Pin every public member/type and actual work unit before independent changed-contract review. Preserve the original94 values and baseline vectors, and assert complete additional work separately including failed prefixes. Disclose additive public observation shape changes for SemVer. This is a prospective design ruling, not source approval or a current runtime claim.
+
+Q1740 clarification: the earlier phrase preserving original94 values must not freeze incidental scalar totals after a declared real layout change. Preserve their measured meanings and existing assertions, and report actual size-derived growth truthfully at the new source epoch. Enumerate affected layout units explicitly, with complete added-work accounting and no double counting. Do not introduce wrappers or obscure ownership merely to keep old totals identical. Existing independent G/P acquisitions retain their unchanged sum equations and observe the actual new source. This clarification supersedes an interpretation requiring identical scalar values across intentional storage additions.
+
+
+## Q-S961-INT-1741, F-X405 resolve prior execution members from their actual base
+
+Root material assessment of foundation preparation2 finds that BINDINGS.json:13 uses the preparation root for prior execution members, while the immutable execution30 manifest names files relative to EXECUTION1. All30 lookups therefore miss before runtime. Root originally sealed that relative representation. Preserve it and the unexecuted preparation, then bind the actual EXECUTION1 member directory in a successor. Keep the manifest path/hash, helper and commands unchanged. Authenticate every bound member from its real base before a separate execution grant. This setup failure supplies no compiler or semantic result.
+
+
+## Q-S961-INT-1742, F-X405 qualify the Body round trip at its actual section contract
+
+Actual foundation BODY2 fails at document.rs:16974 because parsed section orientation is None while the fresh model has Some(Portrait). Preserve the complete assertion and later unvisited tail. Independently check the old section serialization/parsing contract before deciding whether this is a new product defect or an invalid new round-trip oracle. Retain root metadata and ownership checks, with a source-backed correction and different affected review before rerun. No baseline runtime result is invented.
+
+
+## Q-S961-INT-1743, F-X405 qualify raw publication under its actual namespace inputs
+
+Actual foundation BODY3 fails at text.rs:33730 with retained raw XML namespace meaning would change. Preserve the exact literal, parent/input context and first reached Result. Independently trace genuine source and emitted namespace contexts before selecting a product or test correction. Do not remove the namespace guard, grant another account or weaken real map assertions to obtain a pass. Preserve later unvisited assertions, then separately review the source-backed correction before rerun.
+
+Q1742 and Q1743 independent causal disposition: the actual source-backed review is .claude/reviews/F-X405-foundation-failures-causal-pass-1.md. Q1742 is an incorrect new full-Body oracle for inherited implicit portrait serialization. Preserve actual root records and full geometry while asserting that canonicalization explicitly, without changing section code. Q1743 is a product defect in the new Some-parent closure branch. Plan against the genuinely emitted destination declarations used by the retained final meaning check, preserving original input, maps, numeric parent and the entire legacy None path. Four other foundation bodies passed in this exact epoch. The two failed tails remain unvisited until a separately reviewed successor runs.
+
+
+## Q-S961-INT-1744, F-X405 correct causal review prose punctuation
+
+The staged prose gate finds one prose semicolon at .claude/reviews/F-X405-foundation-failures-causal-pass-1.md:27. Preserve the exact returned original in the local amendment evidence, replace that punctuation with a sentence boundary, and rerun the staged gate. No source finding, causal classification, citation or runtime result changes. The original and corrected review hashes are retained separately.
+
+
+## Q-S961-INT-1745, F-X387 retain the real source ancestry for metadata routes
+
+Independent Q1724 changed-contract pass1 identifies a missing source operand. The exact sidecar carries only metadata-root-relative nodes, while the promised normalized control position needs actual ancestor kinds and order outside those roots. Numeric old paths alone cannot distinguish transparent Run fragmentation from real containers. Adopt a concrete source route or sufficient ancestry witness retained in the existing lower node walk, with exact public handback, Native normalization and actual storage/path costs. Keep the source channel independent of typed routes and physical qualification. Add transparent-Run versus real-container and complete-source/unavailable-typed controls. Preserve the nonzero review and obtain different affected assessment before canonical adoption or source changes.
