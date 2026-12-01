@@ -339,3 +339,92 @@ No further normal caller fact removes that blocker. It must remain for Root/prov
 Root authorized this finite normal design amendment under existing Q-F336-2. Current source read identities are template.rs c7f44c27849190f0c1eb5774b01c2fc246eed43030f09e8fbfb8ec370f532509 and lower document.rs3863ab1f80ca34ac3a19b16a9f03ccac8cb0c6c3bfd6b80b2f95ea8e1e955235. Governing provider read identities remain F333f4a22bb9, F353f26e5cc3 and F3623d95beec as fully pinned above. F35353-65 supplies the selected exact-owner actual-copy transaction contract, while F36229-31 keeps emitted selection/normalization charged. These are current read identities and design choices, not current provider availability, an actual first F4c refusal or a new runtime result.
 
 The ordinary consumer contract, all A1-A9, prior findings and historical evidence remain. Status stays DRAFT. Exact provider eligibility/callable reconciliation, approved provider contracts, genuine ancestry, actual uncopied header/footer qualification, typed producer coverage, mutants, scoped and independent reviews and every final rider remain due. No stopped resource/funding/witness experiment is resumed. Only this sole plan and existing progress changed. A different actual agent reviews this amendment next.
+
+
+## Adopted current-provider documentary rebind, 2026-12-01
+
+Root adopts the complete bounded appendix below after the genuine independent provider-rebind contract pass 1 reports zero defects, zero smells and zero nitpicks. Earlier text remains historical at its stated epochs. This adoption corrects provider contract references only. F336 remains draft. All A1-A9 and before-approval source/representative requirements remain intact. The concrete uncopied header/footer composition gap, actual provider completion and final gates remain open. No implementation or runtime qualification follows.
+
+# Proposed F336 current-provider documentary rebind
+
+Normal design-author proposal for different independent assessment and separate Root adoption. This is an appendix candidate for the existing sole F336 plan, not a second plan. It changes no canonical file. All A1-A9, answered Q-F336-1 through Q-F336-4, ordinary consumer/callback/physical owner contracts, original F4c receipts, pooled-mask history and prior review findings retain their original bytes and scope. The implementation checklist remains unticked.
+
+## Narrow precedence and readiness correction
+
+If independently accepted and adopted, this appendix controls only stale provider approval-state, public-surface and typed-transport descriptions in the sole plan. Earlier F333/F353/F362 draft descriptions and the repeat-only or uncovered-namespace outcome statements remain historical at their recorded epochs. They are not the current provider contract. No old acceptance row, conditional stop or actual evidence obligation is superseded.
+
+F333, F353 and F362 now have approved designs, as recorded at each sole plan line3 and its line9 approval record. Their full current file identities are in PINS.json. F405 is approved and currently in-progress. The exact formal CURRENT/BACKLOG rows remain F336 pending, F333 pending, F353 pending, F362 pending, F393 in-progress and F405 in-progress. F329/F331/F360/F363/F372 are done. Approval is not provider implementation or completion. The actual delivery rows, not historical source-read tables embedded in a plan, govern these states.
+
+F336 still depends directly on F333. Before claim, actual completed and integrated F333 is required. F333 requires completed F329 and F353. F353 requires completed F331/F360/F362. F362 requires completed F331/F363/F393/F405. F405 retains its own F329/F331/F372 prerequisites. Genuine LOCAL provider qualification and integrated source ancestry at the consumer Base remain required by WORKFLOW. No inverse provider dependency, completion cycle or status change is selected.
+
+The provider approval gap has therefore closed as a documentary fact. The exact same-part qualified materialization mechanism and actual source/representative qualification have not closed. F336 remains draft. Its existing before-approval source/representative and post-provider F4c requirements at sole plan112 and142-151 are not waived by this rebind. No routine scalar/callback closure or private Q564 result supplies those requirements.
+
+## Operative provider index
+
+| Provider and current governing clauses | Actual selected contract and F336 consequence |
+| --- | --- |
+| F353 sole plan9,960-978,2313-2546 and7700 onward | Approved public39 additive callable surface, changed existing capture generic,19 existing source files and309-node private enclosing propagation. Earlier five/seven-only inventories are historical. Exact OriginalFieldKey, immutable original image, current producer relation, measured final Summary, map demand and G3/G4 once-materialized transaction remain separate obligations. Approval supplies no available method or header/footer eligibility |
+| F333 sole plan557-724 | Approved Native adoption of the full typed provider surface through substantive helper cores and ordinary adapters, exact NativeProducerFailure, actual immediate policy owners, triple-channel note loader and complete old finalizer priority. F336 consumes this policy and must not add a parallel error classifier |
+| F362 sole plan1953-2115 | Approved actual Arc/range inventory carrier, checked relative-to-parent absolute selection, one-read/one-move current installation, synchronous no-slot-install preservation and narrow main-only discovery terminal. Selected output normalization, namespace closure, assembly and repeat remain paid. Its four operation methods and two opaque types create neither related Field eligibility nor emitted-copy entitlement |
+| F405 sole plan1434-1448 and9592 onward, as consumed at F3622073 onward | Approved current Body root record, exact prepared-plan/context and same owned ParseCaptureWork channel, with the separately adopted actual namespace attribute-push API. None, Some(empty), absent parent and absent record remain distinct. Body work and Field normalized work are distinct channels. No F336 account factory, source role, broader Body wrapper or extra capacity is selected |
+
+This index is a bounded consumer reconciliation. The complete provider algorithms, exact signatures, accepted kinds, scope and test denominators remain in those sole plans. It does not reproduce or replace them.
+
+## Exact callable and ownership handoffs
+
+The following are selected prospective cross-crate contracts, not declarations available merely because they appear in a plan. In the existing lower ScopedWordOperation, F353 selects:
+
+```rust
+pub fn compose_sources_with_retained_note_fields(
+    &mut self,
+    pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
+    producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+) -> Result<Result<ScopedWordSource>>;
+pub fn close_source_namespaces_with_work_outcome(
+    &mut self,
+    source: ScopedWordSource,
+    scope: &std::collections::BTreeMap<String, String>,
+) -> Result<Result<ScopedWordSource>>;
+pub fn repeat_source_with_work_outcome(
+    &mut self, source: &ScopedWordSource,
+) -> Result<Result<ScopedWordSource>>;
+pub fn rewrite_reference_source(
+    &mut self, source: ScopedWordSource,
+    renames: &std::collections::BTreeMap<String, String>,
+    other_edits: &[(std::ops::Range<usize>, Vec<u8>)],
+) -> Result<Result<ScopedWordSource>>;
+```
+
+F353960-978,1078-1094,1130-1159 and2426-2445 govern their full boundaries. Ordinary composition uses producer=None, not a new typed-compose sibling. It supplies no additional retained-note association. The Some payload is the exact successful producing Source paired at scoped refresh plus actual current installed note Fields, validated through physical slots, operation, successful handback, current Weak/facts and forwarded-coordinate records at F353550-578. An arbitrary related-story Field slice is not that payload. All returned Sources are actual completed owned outputs. Synchronous input borrows do not become a persistent borrowed output graph.
+
+Current canonical template.rs1978/1984 performs gap and selected-item composition,1993 namespace closure,2002 aggregate composition and2030 repeat, before actual import2040. The first selected item has no gap. Current lower document.rs7497 performs source assembly, existing refusal decision, admission, coverage/demand preparation, the real publication-copy reservation and one materialization in that order. These are current static caller facts. They are not an actual first F4c refusal observation.
+
+Under the approved F333 rule, these actual template paths call the selected substantive typed cores and propagate classification without flattening. Existing ordinary adapters retain their old signatures, successful values, payloads and substantive algorithm. No selected operation is retried to recover a Source after failure. F362 scoped_piece supplies only a genuine parent Source and checked absolute range. Its select still runs actual charged composition. Replacing inventory ownership does not remove the preceding emitted-buffer producers.
+
+## Concrete remaining same-part gap
+
+No approved declaration in this index supplies a separately specified header/footer same-part producer payload to the first selected-range composition. The only selected added producer-bearing composition callable is compose_sources_with_retained_note_fields, whose Some is the validated installed-note relation above. close_source_namespaces_with_work_outcome and repeat_source_with_work_outcome accept only their actual Source, not an extra checked related-owner/materialization association. enter_template_story is a nonallocating necessary active-part filter, not an earning event or a substitute for that association.
+
+The missing concrete contract is how the actual uncopied header/footer parent Source, absolute selected range and current physical Field occurrence obtain the existing provider's validated eligible relation and exact emitted-buffer correspondence at the earliest actual charged materialization, then preserve it through closure, aggregate and repeat. A part name, loop ordinal, equal bytes, accepted Field reference, successful inventory read or fresh-part event does not carry that payload. There is no selected same-part callable with such a separately admitted payload that this author can bind to F4c. No name or signature is invented here.
+
+This is not proof that all eventual existing-provider composition must fail. It is the absence of a selected and qualified concrete composition for this mandatory consumer. Actual complete provider source may demonstrate that its already selected relation/map path suffices. That would need the precise source/caller and representative proof required by the sole plan. If it does not, Root must route the concrete mismatch to a separately reviewed provider-contract amendment before implementation. Passing header/footer Fields as retained notes, adding a grant argument, using producer=None as eligibility proof or relabeling the mandatory positive Unknown is not a resolution.
+
+Q-F336-1 and Q-F336-2 remain unresolved to this exact extent. A6/A7 preserve own-Field confinement, original/current/generated distinctions, identical A/B owners, real earliest copies, zero earning for preparation/replay/noncopy, paid later work and transaction failure effects. No allowance, factory, Source authority, provider API or experimental continuation is selected.
+
+## Error channels and finalization
+
+F333583 selects exactly private NativeProducerFailure::Ordinary(crate::Error) and NormalizedWork(rdocx_oxml::OxmlError). Only consumption of a real approved producer's inner failure creates NormalizedWork. For the selected nested work results, outer Err preserves ordinary membership, map/range/admission, registry, independent budget and selected metadata errors. Inner Err is only the actually producer-classified normalized-work refusal. Genuine success contains the actual completed output. Native callbacks and their identical public error payloads remain Ordinary. No public error variant, later sticky query, callback text, marker or arbitrary render-entry catch substitutes for that producer tag.
+
+At the genuine checked related-owner boundary, consume that actual tag and map only NormalizedWork to the existing F336 part-qualified invalid-template reason using the actual Header/Footer kind and current physical part. The resulting selected Native error can propagate as Ordinary to the main policy owner. Main/unrelated paths retain F333's unsuffixed reason. Ordinary errors return unchanged. Keep original foreign/range/metadata priority, callback effects, no import/replay after refusal and atomic live-document publication. Earlier compose/closure failures retain their actual producer origin rather than being reclassified as repeat failures.
+
+The F333 loader at659-679 consumes the distinct selected source_notes_with_producer_metadata_and_work_outcome(&mut self, source: &ScopedWordSource) -> Result<Result<(CT_Footnotes, Result<()>)>>. Outer ordinary error keeps the original zero-text reservation and Default only after that real reservation succeeds. Middle normalized-work failure propagates without Default. Actual old successful notes accompany separate metadata completion. Staged Allocation/Size belongs to its actual owner on both outcomes, not an invented normalized-work tag. This note-specific payload supplies no header/footer eligibility. The same actual model/Source/package association, Weak validation, current COW generation and invalidation lifetime remain mandatory.
+
+F333681-699 retains the old full prepare_template_publication sequence, including staged reopen and F407 comment proof, before selecting new Native pending metadata after old success. The prepared candidate remains private until that decision and exactly one commit. Existing no-change returns keep their original absence of finalization and check pending at that actual completion. Reached old errors and callback side effects retain their existing priority and effects. F336 neither acquires nor renews a Body account. Supplied parent work follows F405's ownership, clear/error/finalizer and None laws through actual selected readers/writers. A typed Field outcome does not erase sticky Body refusal or provide a new owner.
+
+## Preserved acceptance, HLD and remaining evidence
+
+All A1-A9 remain byte-exact in the sole plan. This packet carries their individual original line hashes in PINS.json and verifies the sole plan/progress and ended reviews unchanged. Exact uncopied F4c header/footer with historical2/20 and0/1/3 items, all existing routes, scalar-free loop, six physical related kinds, callbacks/counts/cache/instructions/references, nested owners, own-Field controls, atomicity, retry and save/reopen remain required. Existing source/representative proof required before F336 approval is still unperformed. No historical Q564 or bounded provider run is upgraded to this consumer's acceptance.
+
+The existing HLD impact list remains docs/hld/04-opc-and-packaging.md and docs/hld/10-bindings-spec.md, with the sole plan's conditional provider reconciliation. No current HLD file is changed. F353 owns its provider API/accounting HLD03/04/10/14 scope. F362/F405 own their separate context/read/storage scope. No duplicate policy or new F336 file is selected. The HLD14 F336 entry at9623-9633 remains the original S/regression/F333 story and its full contract.
+
+Actual current source acknowledgment, approved concrete same-part closure, actual provider completion/LOCAL ancestry, first post-provider F4c caller/charge observation, representative RED/control classification, genuine implementation and scoped tests, meaningful mutants, different microscope to0D/0S/0N, required HLD work, prepare/integration and every final Native/Python/Word/schema/hash49/resource/CI/SemVer/F321/sprint rider remain due. This appendix cannot authorize any of those actions or close a status. Different independent review precedes separate Root disposition. END proposed appendix.
