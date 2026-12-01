@@ -1,0 +1,7 @@
+# F-X405 Source14 CHECK material pass1
+
+Integrator capture-material assessment. Defects0, smells0, nitpicks0. Authenticated helper12, current Source14 checkpoint42, actual Source13 failed CHECK16, all current355 bytes/modes, configuration30, HLD5, both plans, Base/branch/progress and every current request operand. Fourteen generic helper functions have identical ASTs to the qualified Source13 capture. No stale GREEN or obsolete current-source operands are carried forward.
+
+Read the complete request and main. Exactly one pinned default CHECK selects rdocx and rdocx-oxml all-targets, including both new lower cfgtest bodies. The same isolated target is reused after actual prior Cargo101, owned outer1 and lane release. Prior success is not required for ended ownership. No probes, build/test bodies, source edits, cleanup, retry or altered diagnostic environment. All source/configuration/tool conditions are checked before and after. See .claude/scratch/F-X405-Source14-CHECK-native-preparation1-20261201/RUN.py:160.
+
+Independent incremental review may overlap this pure compiler iteration. Q1757 is explicitly unchanged and known pending, alongside other declared full-contract debt. Actual child and owned outer waits and log readback precede sealing and lane release. Compiler failure cannot qualify semantic RED. No LOCAL, full lower Field or provider completion is authorized by this assessment. Review ended here.

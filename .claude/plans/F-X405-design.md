@@ -8428,3 +8428,1162 @@ Replace the existing private CT_RubyPr::to_xml role/source_context/emission tupl
 CT_RubyPr and Ruby raw loops use the approved contextual retained-raw path with the same actual capture, original declarations and real emitted destination. Preserve original local shadows, actual retained-vector canonical namespace contract and exact nondeclaration payload. Any available raw map is the actual current map, never inferred from text, source role or output identity. Annotation Runs receive the approved existing-template-capture plus Body-parent grouping: their preexisting old template-capture operand remains None, while the actual surrounding Body parent is forwarded. Do not create an independent model account per annotation Run or clear a supplied parent. Base Runs remain written by the existing paragraph between start and end.
 
 Preserve schema child order, generated Word names, the Source versus Publication policies, actual emitted scope lifetime, closing-prefix policy, old Result order, annotation/base ownership and both actual Vec and tracked output consumers. Ordinary legacy contexts with no parent retain their existing semantics. No Source role switch, parser, checked getter, map permission, allowance, callback or new public Ruby behavior is selected. The full caller review and lower/upper typechecks must cover this chain, with actual same-parent namespace/raw-map/sticky controls in the original LOCAL. Existing public Ruby fields/base_range and all other API8 contracts remain unchanged.
+
+
+## Q1757, Q1758, Q1759 and Q1761 selected save continuation adoption
+
+Root INT adopts the composite selected contract after genuine independent contract pass4 returned zero defects, smells and nitpicks. The complete preceding582935-byte plan89645 remains unchanged. Original proposal and amendments remain immutable. Later amendments refine earlier terminal classifications and candidate multiplicities. The current source-derived candidates are1084 main reads for C2 and414 frame writes for C6, both unqualified until actual branch and multiplicity assertions pass. No arbitrary failure, setup failure or previous Source13 transport qualifies semantic RED. Future OLD/GREEN retains one completed transport and fixed fixture, varying only comparison policy.
+
+The scope explicitly includes existing Native building_block.rs and the lower namespace, Inline, Anchor, marked-span and bookmark companions below, alongside already approved files. No new implementation source file, module, crate, trait or flag is authorized. Existing properties.rs and comparison.rs remain reserved for F387. Existing HLD03/04/10/12/14 impact, complete LOCAL, A1-A12/T1-T12, all21 selectors/four configurations, lifecycle and final gates remain binding. These are additive selected continuation obligations, not provider completion or permission to omit nonselected full-feature work.
+
+Independent review: .claude/reviews/F-X405-Q1757-debug-reference-contract-pass-4.md. The selected worker must acknowledge this canonical revision before affected Rust edits. Runtime requires a separate bounded compiler-lane grant.
+
+### Adopted normative material: HANDOVER.md
+
+# F405 Q1757 bounded refusal-witness ruling
+
+Prospective ruling only. Source13 review has2D0S0N and actual ordinary CHECK101 has three test-call errors, not semantic RED. Q1756 alone is now corrected at the three independent direct-core tests by adding explicit None. Q1757 shipping logic remains unchanged. No runtime occurred in this phase.
+
+## Exact API and ownership
+
+Add one additive, doc-hidden numeric-work method in existing lower document.rs:
+
+```rust
+impl ParseCaptureWork<'_> {
+    pub fn check_refusal(&self) -> Result<()>;
+}
+```
+
+Move the existing finish mutex-read/refused/poison interpretation into this substantive method. Existing finish delegates to that unchanged interpretation as its old success boundary. The new method borrows the actual owner, takes the same mutex, reads refusal or poison, and releases it. It neither finishes an operation nor clears, spends, reserves, clones, moves or renews state. Clear returns Ok. Sticky returns the existing Body exceeded cause. Poison returns the existing unavailable cause without accessing poisoned counters. No error-message classification, new state, Source permission, capacity getter, public counter or new type is selected. Native debug comparison and existing finish are the two actual consumers. Disclose this additive work-status API in HLD10 alongside the existing F405 work API.
+
+Actual status attempts and their reached sticky/poison branches are observed in existing lower test observation material. Any constructed error string has its real length/capacity accounted as such, not zero. No BTreeMap allocator capacity fiction or quota change. None callers make no new status read.
+
+## Exact comparison policy
+
+The existing contextual reopen33987 runs first. Immediately snapshot check_refusal when capture is Some. Always run the existing ZIP reference33991 afterward using that SAME parent and old diagnostic-counter suppression. Snapshot again. Store these status Results without propagating either over a primary Err. Never use finish as a status witness.
+
+When both snapshots are clear, preserve all old semantic assertions: model, identifiers, package identity and saved-output comparison at10589-10605. None retains the original unconditional comparison. A real old Ok/Err, unequal old errors or unequal models under clear status must still panic through the existing oracle. Refusal is not permission to call different models equal.
+
+When either snapshot is refused/unavailable, the sequential Results are resource-incomparable. Do not execute an Ok/Err equivalence panic or compare unequal error strings as if they proved semantic disagreement. The reference still ran and every reached debit remains charged. If the primary Result is Err, return that exact primary Err, whether old or Body, with no success finalizer. If primary is Ok, return the actual same-parent check_refusal error before accepting its candidate. This covers a reference-only refusal, a caught primary refusal and poison. No synthesized Ok, blind None, error-text lookup or inference from XML is allowed.
+
+The old helper's saved-output subcomparison is a real further producer, not a free oracle. When both reads return Ok, retain its two old clone/save calls in their existing order even if a previous status became nonclear. Use the approved parent-taking Native save/preparation/reopen cores on that same parent. Snapshot around those producers too. Compare saved Results only while those stage snapshots are clear. Otherwise apply the same primary-read-Err priority or ordinary refusal-before-primary-Ok acceptance. Keep earlier model/identifier assertions before the saved calls when comparable. Do not skip a late producer merely because status was nonclear.
+
+This requires the already approved private to_bytes_in(parent) and staged-output continuation closure, preserving their existing typed validation, comment-read catch, preparation, ZIP-write, error and install order. It adds no public Native method. Actual no-parent entry acquires at its old validator seam and retains that owner through ZIP success and install. Inherited debug save acquires/finalizes nowhere. Remaining unrelated Field/layout/flush callers are still full F405 debt, not claimed fixed by this ruling.
+
+## Directed case index and source arithmetic
+
+C1: Lower status purity in existing document tests. Reuse the real admitted SDT namespace producer from17065-17092. Exercise a clear status repeatedly, then exhaust through actual parser/namespace output, not a numeric debit setter. Assert unchanged spending across status reads, actual sticky error afterward and an independent fresh owner still healthy. Existing private test access may inspect the real state. Poison partner uses the existing lower mutex-poison pattern. No public test hook.
+
+C2: Native reference-only refusal in existing document tests. Use a valid saved SDT-bearing document whose unchanged parsed main is genuinely kept on the in-memory route32740. Independently sum that finite fixture's actual held raw/context slots and OPC Arc slots as B, before derived serialization. The approved model limit is L=B*(W_NS.len()+64), not output length. Reuse actual same-input contextual SDT reads with declaration demand D=98 from Source12. Execute floor(L/D) successful producer reads, checking each typed result. This leaves less than D without prior refusal. Primary kept read is Ok. The ZIP reference must reach its additional real SDT demand and refuse ordinarily without panic. If setup cannot prove those exact branches and arithmetic statically, retain the case unqualified and correct the fixture material before runtime, never adjust a quota.
+
+C3: Healthy shared-parent counterpart leaves enough source-derived room for both reads and saves, checks the existing semantic comparison and final acceptance.
+
+C4: Both current duplicate-bookmark paths98273/98292 and numbering-restoration path98908 retain their original independent None, inputs and assertions. Add a primary old-error plus later reference refusal partner and require exact primary error retention.
+
+C5: A direct debug-helper mismatch between genuinely different Document models with clear actual parent must still panic at the original model assertion. This is an oracle discriminator, not a claim that such disagreement is produced normally.
+
+C6: Saved-output phase refusal uses the same finite fixture and independently derived residual room so reads pass before an actual contextual save crosses the limit. Both save calls still execute their reached prefixes. No arbitrary refusal hook, allowance override or generated-input reseed.
+
+All cases are prospective. Original thirty rows, Source12 three GREEN controls, Source13 old test assertions and prior failed capsules remain immutable. No Q1757 code or execution is authorized by this packet.
+
+### Adopted normative material: Q1758-Q1759-AMENDMENT1.md
+
+# Q1758 and Q1759 concrete debug save continuation
+
+NORMAL prospective prose amendment only. Preserve the original three-member d3c95bb5 packet and independent pass1 unchanged. The old broad F405 owner mandate does not already specify a callable named to_bytes_in. The exact private mechanism below is newly proposed under Q1758. This material grants no source or execution permission and does not claim Q1759 fully closed.
+
+## Exact ownership and callable boundary
+
+API-CALLERS-AMENDMENT1.json is the concrete signature and actual occurrence index for this amendment. Native Result means the existing crate Result and Capture means the existing lower ParseCaptureWork. All new methods live in existing files. No new type, crate, module, trait, feature or public Native save API is selected.
+
+Public to_bytes retains its signature and selects to_bytes_in(None). The substantive new private to_bytes_in(&mut self,parent:Option<&Capture>) -> Result<Vec<u8>> first executes validate_model_resource_limits_in(parent,Staging) at the original typed-validation seam. A returned owned state exists only for None. It selects the borrowed parent or that owned state once, then retains it through staging, conditional normalized reopen, ZIP write, namespace success check and normalized model install. Every old escaping Err returns directly. On successful ZIP output, owned.finish precedes installation. A borrowed caller checks check_refusal before accepting or installing but never finishes or acquires. A failed success check drops candidate/output and preserves live self.
+
+staged_current_output_in(&self,receipts,capture:&Capture) -> Result<(Self,bool)> contains the old clone, prepare and retained-package bookkeeping. It does not run a second validator. to_bytes_in has already performed the actual old validator once. The existing staged_current_output adapter performs its existing independent validator, selects its returned owned work, invokes this substantive borrowed core, checks owned success and returns its stage. Its other legacy consumers remain explicitly None contexts in the occurrence index, with outer public-save/F405 lifetime debt preserved. This bounded adoption does not proclaim those independent facade lifetimes fully migrated or provider-complete.
+
+prepare_staged_output_in(&mut self,receipts,capture:&Capture) -> Result<bool> contains the old comment-part parse and .ok() comparison before prepare_staged_package_in(None,receipts,Some(capture)). Use CT_Comments::from_xml_with_body_work for that same reached byte input, retaining .ok(), comment-dirty update order and old error behavior. A swallowed Body refusal remains sticky for the real enclosing success boundary. All actual capture-taking staging branches call the substantive core. Existing prepare_staged_output remains the independent entry, acquiring at its old validation/operation seam and checking its owned stage only. It is not used by the inherited debug save.
+
+If normalized is false, to_bytes_in skips reopen exactly as before, then writes ZIP, checks the same owner and returns without replacing live self. If true, it calls reopen_prepared_staged_with_limits_in(UNBOUNDED,Some(capture)), then ZIP write, success check and the old assignment. No result is installed before those operations succeed. The lower readers, partial-note catch, package limits, old identifier checks and actual install/carry calls keep their original ordering. No derived ZIP/XML buffer creates a new account.
+
+## Reached writer and parser propagation
+
+The signature extensions and current caller lines are pinned in API-CALLERS-AMENDMENT1.json. Contextual staging forwards Some through the actual flush-numbering/main-flush/canonicalization/serialization chain. Ordinary adapters and unrelated existing calls explicitly retain None pending their own full F405 migration. Within this selected chain, a substantive helper cannot delegate back through a None facade.
+
+Specifically retain the parent through canonicalize_drawing_ids and its cold canonicalize_all_drawing_ids, opaque_relationship_ids_from_serialized_story, opened_main_still_serializes, serialized_main_part_matches, canonical_source_in, main_part_xml_in, serialized_main_part_in/with_scans, MainPartBlocks::serialize_in/assemble_in and writer_bytes_match. Preserve old .ok()/fallback/refusal order. Real old parser calls in these paths use their already approved contextual CT_Document endpoint on the same bytes. Actual opening writer-proof production at Source13 document.rs32998 also calls serialize_in with its existing capture operand. A kept main model does not make that production disappear.
+
+Add two explicit doc-hidden lower methods in existing document.rs: CT_Document::body_frame_xml_with_body_work(&self,&Capture) -> Result<(Vec<u8>,Vec<u8>) and body_item_xml_with_body_work(&self,&BodyContent,&Capture) -> Result<Vec<u8>>. These are concrete newly proposed additive signatures, not claims that the original public table named them. The frame shares actual write_part(Frame,None,Some(parent)). The item shares existing write_body_item_in, adding its optional parent operand, carrying it into the real BodyPublicationContext and reached PropertyReplayContext/child writers. Its synthetic Body start is scope preparation, not emitted output and not a namespace invoice. Existing ordinary frame/item/ancestor signatures remain. The full-document fallback calls existing to_xml_with_body_work. Cache success may reuse a moved record, but every writer actually called during cache testing is charged. No additional writer is invoked to measure work or fill a receipt.
+
+The saved-output closure must preserve the actual code path through every reached helper above. A source rebind that reveals an additional reached noncontextual writer/parser is a concrete remaining migration item, not permission to leave None in the inherited chain. No current test grants completion of unseen paths. The complete source occurrence index is rechecked at implementation Base before edits.
+
+## Status and comparison return policy
+
+check_refusal retains the original proposed status semantics. Add private status_attempts, status_clear, status_refused, status_unavailable, status_error_bytes and status_error_capacity_bytes to existing HeldModelObservation and its explicit const initializer at lower1564. Its derive Default, existing resets and C1 reads cover all new fields. Keep old observe indexes0 to10 unchanged. Observe status at actual incurrence, release the state guard before observation callbacks, and count the real constructed InvalidValue String length/capacity only when allocated. Poison does not inspect inner counters. No public numerical capacity getter, allowance mutation or new quota is added.
+
+Existing assert_same_reopen becomes a substantive Result<()> helper taking the two borrowed read Results, optional parent and the two already captured status Results. The outer reopen runs primary, snapshots status, always runs reference on the same account, snapshots again and calls the helper before returning the original primary Result. A helper resource Err is permitted only when primary was Ok. A primary Err is returned by its owning caller unchanged, never replaced by a status Err.
+
+None preserves the old unconditional oracle and makes no status calls. With clear initial statuses, retain model, identifiers and package assertions in their original order. When both reads are Ok, evaluate both actual saved clones/calls in the original order even if status is already nonclear. Each call is to_bytes_in(Some(parent)), with fresh status snapshots immediately before and after each real save. Keep old diagnostic-counter suppression, which does not pause Body work. Compare saved Result strings/bytes only when all relevant snapshots are clear. Otherwise retain the earliest actual nonclear status Result for primary-Ok refusal, without declaring models/results equal. Primary old Err takes precedence. No error-string classification decides resource status. Captured status errors are owned Results, not reconstructed causes or cloned capacity.
+
+## Finite design-validation material and limits
+
+FINITE-CASES-AMENDMENT1.json seals exact literals, slot arithmetic, expected branches, named first assertions and the ordinary qualification protocol. C2 has344-byte Body-local q/x SDT input. Its finite predicted slots are120+90+147+147+11+344=859 and L106516. The actual direct Source12 positive remains a distinct cursorNone observation. The full contextual Document cursorSome path must prove its own typed SDT and declaration demand.
+
+The old 1086-read/88-room calculation is only a candidate Source13 reader-only profile. It does not qualify a complete writer transport. The opening factory at32998 calls MainPartBlocks::serialize even after kept selection, and assemble_in13199 emits a frame. writer_bytes_match12949 emits another frame before its eligibility test. With the new parent transport, those are real namespace work. The candidate complete-transport C2 therefore uses1085 lower contextual full-main reads, leaving186 before a predicted primary frame98 and reference insertion98. Do not mix the profiles and call that unchanged-fixture RED/GREEN.
+
+C6 is a distinct finite empty-Body literal211 bytes, the same actual q/x Body record120, B331 and L41044. Its proposed416 actual contextual frame writes spend40768, leaving276. If primary/reference each execute exactly one opening frame98, both reads succeed with80 left. The old saved clone30471 is actually cold: it clears parsed, block records and scans. Its canonicalize_all_drawing_ids31697 reaches canonical_source and the first real empty-content assemble frame. The actual root writer text.rs1937 reserves q71 first and x27 second. Thus the candidate first save reaches q success then x refusal, not a single guessed98-byte reader reservation. Later save still executes its real prefix on the sticky account.
+
+These exact profiles still require ordinary source-bound design-validation. Setup must use actual ZIP opening, preserve no mutations after it, establish read_from_bytes, initialized matching main model, absent carried frame/block state and exact literal/held slots. Calling the actual prepared-reopen core directly on that already valid unchanged opened package avoids an unnecessary second preparation stage. Both healthy reads/saves and old-error/None controls remain. Complete opening/install multiplicity, full parent propagation and the first positive save prefix must be confirmed before the fixture earns semantic credit.
+
+Root may separately authorize authoring these finite ordinary tests in the existing Native document carrier, compiling and running them at a pinned source before the full policy is adopted. No such permission is implied here. Any setup or producer discrepancy remains an explicit unqualified frontier. Only an intended late unconditional-oracle panic, on a frozen complete-transport baseline with unchanged fixture, qualifies semantic RED. Arbitrary101, early Body refusal or a passing constructor is not RED. Never adjust the allowance, use a debit setter, learn an output constant, skip a reference/save, acquire from generated output or change a fixture to match observation.
+
+Q1758 now has concrete proposed callable/owner/caller/work boundaries for different-agent assessment. Q1759 has finite ordinary experiments and more precise unresolved branch obligations, not claimed closed runtime material. The original status policy, old test assertions, original failed captures, no-Source distinction and all full F405/LOCAL/HLD/scoped/final gates remain unchanged. End of normal prose phase.
+
+### Adopted normative material: Q1758-Q1761-AMENDMENT2.md
+
+# Q1758 and Q1761 complete selected-save continuation amendment2
+
+NORMAL prose remediation following independent pass2. Q1758 has survived two contract closures, so Root INT is the escalation recipient and this design author owns the transitive reconciliation. Preserve the original packet, amendment1 and both reviews unchanged. No production code, test body, helper, progress, sole plan or runtime change accompanies this material. Q1759 missing-literal closure remains prospective, with ordinary qualification still mandatory.
+
+## One complete selected continuation
+
+TRANSITIVE-AMENDMENT2.json is the finite carrier, endpoint, edge, exit and newly required caller index. It supersedes amendment1's discovery caveat for this selected save continuation. It retains the earlier exact to_bytes_in, staged_current_output_in and prepare_staged_output_in interfaces and ownership rules. Every named existing carrier appends the same optional borrowed Capture parameter without altering its other arguments or return. Selected calls pass Some throughout. Ordinary public compatibility calls explicitly select None only at their genuine independent entry, never inside the selected chain.
+
+The root remains to_bytes_in: old typed validation first, one independent acquisition only for None, borrowed staging then normalized optional reopen then ZIP write, actual success check and old conditional live install. Owned work finishes once after successful output and before install. Borrowed work neither acquires nor finishes. All old escaping errors preserve priority. Template/source role and numeric context are separate operands. In particular, template=None plus parent=Some is the normal contextual debug-save case.
+
+The previously omitted selector is fully included: canonicalize_drawing_ids -> unchanged_main_part -> opened_main_still_serializes plus the actual lazy unchanged_main_part_checks -> opaque_relationship_ids_from_serialized_story and canonical_source_in -> serialized main proof. Both selector and cache-miss closure carry the parent. Cache hits do no fictitious work. No captured parent is stored in Parsed, MainPartBlocks, BodyBlockScan or a OnceLock result. The parent is borrowed only during actual old initialization.
+
+Both primary canonicalization routes retain context. The kept route canonicalizes related stories and image parts. The full route also reaches main_story_relationship_ids, canonical_source, nested-story relationship remap and retained/readback block paths. Each indirect writer or typed parser is connected through the exact named carriers and cache helpers in the index, including source_blocks, producer_source_blocks, source_blocks_in, proved_document, proved_document_matches, edited tail parsing, qualify_document_children, read_child/read_source_child and the scoped normalization helpers. Existing .ok(), Boolean/Option fallback and qualification order remain unchanged. A caught Body failure stays sticky through the real outer success check, never becoming successful empty proof.
+
+Opening and install are part of this same closure. Parsed::main_document's actually executed lazy fallback receives the optional parent. The in-memory and ZIP factories retain it for main/note/comment reads, actual opening serialization proof and carried-scan/block installation. MainPartBlocks::assemble_in emits a frame and then calls prove_empty_body_frame. That latter helper parses the shell and serializes it again. Both are real old operations with the same parent. writer_bytes_match also emits its frame before checking eligibility. None of those writer executions is replaced by a free cache fact or hidden behind the ordinary facade.
+
+## Conditional related-story paths
+
+prepare_staged_package_in passes its Some capture directly into flush_dirty_related_story_models_in, refresh_related_story_caches_in and flush_to_package_in even with template=None. Their ordinary facade calls are not used on this route. Dirty notes preserve their existing existing-part parse, additive clone/write, append, install and dirty-reset order. Dirty comments preserve their existing clone/namespace-close/write/install/relationship order. Refresh preserves actual part selection, template source fallback, old reader errors and dirty reset after success. Optional header/footer loads in ensure_referenced_hyperlink_style and its endnote read receive the same parent while preserving their old root filter and .ok()/Ok-pattern catches.
+
+The opening glossary selector is explicitly included. Existing crates/rdocx/src/building_block.rs is added to the F405 implementation file scope for the optional-parent extension of load_glossary. All old relationship uniqueness, target, missing-part and content-type checks run before its same actual CT_GlossaryDocument contextual read. No new file/module or new selector algorithm is added. Nonselected callers pass None.
+
+Already approved lower comments, notes, glossary and paragraph writer companions must actually be implemented before these calls are qualified. They are not all callable in the pinned images. This amendment states their exact signatures in the index rather than assuming they exist. The required additional lower companions are explicit new additive surface: contextual marked Body spans, direct Inline/Anchor writes and content-fragment namespace closure. The earlier proposed frame/item/status APIs retain their exact signatures. The Anchor/Inline companions share the existing substantive drawing writer cores with an optional parent, preserving raw passthrough and reached nested Body paths. The namespace companion shares FragmentNamespaceClosure's existing read/write, preserving old read errors before charging its actual inserted declarations.
+
+Real typed story drawing closure still runs the original authored-only Inline/Anchor writer then actual namespace closure, with no second serializer or getter. The one-note fragment keeps its original clone, notes writer, owner scan and closure. Note append/removal and raw metadata scanners remain terminals where they only select/copy existing bytes or remove declarations. Native namespace replay carries the parent to the actual missing-attribute output producer, after its old selection/error work. It charges precisely the declarations it adds, with no output-length guess, refund or new allowance. Existing scoped output reservation remains a distinct unit, not a duplicate Body namespace invoice.
+
+The terminal list distinguishes pure OPC/identifier/raw scanners and non-Body scalar/property part serializers from the typed Word owner and namespace-output endpoints. It specifically does not hide load_header_footer, glossary, note/comment or cache typed parses as metadata work. Every known reached helper between the selected roots and these endpoints is named in the graph. A source rebind checks this fixed edge inventory, not a license to defer another visible None seam.
+
+## Q1761 secondary canonicalization oracle
+
+SECONDARY-ORACLE-AMENDMENT2.json defines the exact helper signature, stage order and cases. canonicalize_drawing_ids retains the primary result, reads actual status, always executes its existing full canonicalization reference on the same parent, reads status again and calls refusal-aware assert_same_canonicalization before returning the owned primary result. The proof-off guard and old diagnostic suppression retain their old extents. Suppression never pauses Body namespace accounting or the six status observations.
+
+With None, all old assertions and ordinary writers remain, with no new status read. With Some and clear stage statuses, preserve the old Result variant/error-string check and model equality first. A genuine clear-state mismatch still panics at the old stage. When the old model check short-circuits on a clear mismatch, no later writer is invented. When resource state is incomparable, do not treat it as equality or panic about non-equivalent remaining allowance. Both actual lower document serialization attempts still execute in their original document-then-full order, each with before/after status snapshots and the same parent.
+
+Only with clear relevant snapshots compare the same old .ok() serialization results, then package and identifiers in their old order. Do not turn the old .ok() comparison into a new serialization-error-string policy. If primary canonicalization was Err, a later status failure never replaces it. The helper returns success to let its caller return that exact primary Err. If primary was Ok, any actual nonclear snapshot supplies the ordinary refusal/unavailable error before acceptance. It uses the real captured status result, not error-message matching, a refreshed account, synthetic success or suppressed charge. This is the same selected principle as the outer reopen oracle, applied to a distinct actual producer chain.
+
+## Work, ordinary cases and boundaries
+
+The original six private status units and their complete initializer/default/reset/read duties remain. Every added secondary status call uses the same actual mechanism, including real refusal String bytes/capacity. Cache misses, failed prefixes, repeat serializers and namespace additions keep their actual old work and same-parent namespace charges. No parser/writer is replayed to recover counters and no output is used to acquire input capacity.
+
+C1-C6 original literals, B sums and profiles remain immutable prospective material. PROFILE-AMENDMENT2.json adds distinct source-derived multiplicity refinements. The additional prove_empty_body_frame parser and full writer explain why one frame per open was insufficient as a complete assertion. C2's1084 and C6's414 candidates retain the same344/211-byte literals and B859/B331. They are new unrun profiles, not corrections to a recorded runtime result. The exact total prefix, cache path and secondary-oracle visits still require the finite ordinary first assertions before semantic credit. A failed setup or early producer is unqualified, never semantic RED.
+
+The secondary healthy/refusal/clear-mismatch cases and conditional related-story coverage use existing Native document carriers named in the index, preserving their existing inputs and assertions. They add no test binary, quota setter, private controller, probe environment or new Source authority. A real primary/reference-path discriminator must reach the actual kept caller, its full reference and both existing serialization attempts. A direct helper control alone does not prove caller propagation. The healthy partner must retain the genuine semantic oracle. Future OLD/GREEN varies only comparison policy over one frozen completed transport and the same fixed fixture/profile.
+
+This normal escalation selects a complete prospective mechanism and finite validation material for a different genuine contract assessment. It grants neither Rust changes nor Native execution. Root adoption and explicit worker acknowledgment still precede implementation. Complete implementation, ordinary qualified regressions, HLD5 intent, full working/scoped, genuine LOCAL and final sprint gates remain due. End of amendment2 author phase.
+
+### Adopted normative material: Q1758-Q1761-AMENDMENT3.md
+
+# Q1758 and Q1761 amendment3
+
+NORMAL prose remediation and scope escalation to Root INT and the continuing design owner. Preserve the original packet, amendment1, amendment2, all profiles and three contract reviews. This supplement supersedes amendment2's terminal treatment of the bookmark predicate/remap projection and extends its reference comparability family. Q1758 and Q1761 retain their IDs. Q1759's exact literal material remains prospectively resolved, with ordinary qualification pending. No source, progress, plan, helper or runtime change is authorized or claimed here.
+
+## Finite selected closure
+
+API-EDGES-AMENDMENT3 gives exact new signatures, fourteen edge refinements and every actual caller of the new bookmark and kept-proof carriers in the pinned images. All75 amendment2 edges and its exact existing reader/writer endpoints remain required. This supplement includes actual cross-crate work hidden behind the bookmark model methods and MainPartBlocks::current_source_model_matches. There is no selected omitted-callee discovery exception.
+
+The selected operation is the ordinary to_bytes, staged-current-output, preparation, reopen/install and saved comparison continuation. Template=None and numeric parent=Some are independent operands. Its actual opening, cache, identifier, note/comment/glossary/header, debug and saved-comparison producers keep the same original account. Existing scoped-template and independent saves_as entry points are not called by this ordinary save path. Their real typed operations are not labeled metadata terminals or qualified by this packet. Their existing full F405 and scoped obligations remain.
+
+The original lower text pin has actual writer/reparse lines22162/22171. Review prose uses nearby older offsets22160/22169. All operative indexes here use the actual authenticated Source10 image, not an unverified moving lower file.
+
+## Bookmark projection transport
+
+At Native document.rs30560/30561, selected Some calls the two new hidden public CT_P bool companions specified in API-EDGES. None calls existing ordinary methods. Native marked selection remains exactly left-to-right, including the conditional actual paragraph writer at30558. No predicate is replayed to discover a branch or collect accounting evidence. Lazy mutation still detaches only after the actual borrowed predicate returns true, and the remap result remains discarded as before.
+
+The existing authored predicate, remap, refresh and projection become substantive private `_in` bodies with the optional actual parent. Their old facades select None. The predicate keeps raw marker and recursive Control short circuits before its real projection. The remap performs its existing raw marker edits and Control recursion before refresh. Neither a bool nor an Option is promoted to a new Result error route.
+
+Control2421-2443 is a source-specific terminal: recursive raw marker byte edits and scalar marker-change predicates only. Keep its signatures and recursion unchanged. This is not a statement about other Control publishers. The paragraph refresh following that recursion is a real contextual producer and is included.
+
+Projection retains its actual prefix-vector construction and one actual paragraph serialization. Some selects the already required contextual CT_P writer. The old serialization is_err catch still returns None. After the existing reader finds and consumes Start p, Some constructs WordParseContext with cursor=None and the actual capture, then calls the existing from_xml_with_revision_facts with the same prefix vector, root=None and all old fact/output operands None. That continues into from_xml_with_read_output. None calls the old from_xml_with_prefixes. Preserve its .ok().map(parsed.bookmark_markers), EOF/error catches and marker install behavior. Generated XML is never enrolled as fresh input, and optional cursor absence does not remove the Body parent.
+
+A swallowed real Body refusal remains sticky. Do not add an earlier escaping error or force false where an old short circuit already returned true. The approved enclosing success boundary rejects an otherwise successful operation before external publication/install. An escaping old primary error retains priority.
+
+The exact lower caller index separately identifies the eight unrelated legacy edit-to-refresh calls. They keep their current adapters in this selected-save increment. None of these edit entry points is reached by the selected bookmark canonicalization route. Their already required full F405 contextual migration is retained, including any available parent once that separate route is implemented. This supplement grants no general None exemption.
+
+## All selected reference assertion families
+
+ORACLE-EXITS-AMENDMENT3 names every additional reached fresh typed proof: opaque selector30803/30824, flush kept35783, retained-parse35793 and proved35808, and the actual public span writer34405. MainPartBlocks::current_source_model_matches12769 is also an explicit carrier into proved_document_matches12773. Its actual selected caller31739 supplies the same capture after the existing cached-context guard and before the unchanged validate_resource_limits predicate.
+
+The exact kept helper adds capture and primary_clear and still returns unit. Its caller supplies actual status before/after primary selection. The helper always attempts the old fresh read when source is Some, now using the contextual CT_Document reader for Some capture. It snapshots actual status around that attempt and peeks only main_document.get(). It never warms or initializes that shared memo. With None, all old assertions run. With clear Some statuses, cached-versus-fresh equality and then fresh_matches run unchanged. A stored failed parse and a genuine changed model still fail their original clear semantic assertions.
+
+For Some with a nonclear actual resource status, the real fresh read and cache peek still execute. No .ok() None is interpreted as semantic inequality or equal proof. Only the affected semantic assertions are withheld, and the helper returns unit. Inline proved and retained-source proof sites follow the same rule, retain their actual fresh read and .ok(), and continue their original primary bool. No new earlier Err is propagated from these formerly swallowed or void sites. No new error-string matching decides resource comparability.
+
+The existing source span/block assertions at34394 compare primary bytes/ranges and stay unconditional. The public reference span writer still runs once at34405 in its old place. Its old if-let-Ok remains. Clear Some and None preserve child count and nonforeign-word child-byte assertions. A nonclear actual writer status withholds only those reference comparisons, while the original primary tuple follows its old path and the approved outer boundary retains refusal authority.
+
+The metadata-only oracle inventory is explicit, not a class based on method names: modeled_owner_spans and its raw NsReader producer, relationship attribute scans, nested namespace owner/marker scans and unchanged OPC Arc identity checks. They construct no typed Word model and insert no namespace declaration. Keep their real scans, old assertions and catches unchanged. Suppressing existing diagnostic counts never suppresses Body work.
+
+The existing assert_same_reopen and assert_same_canonicalization contracts remain unchanged, including both saved attempts, full canonicalization reference, actual two XML writer attempts and old short circuits. A genuine escaping primary old Err stays primary. Otherwise the actual Some or owned outer success gate refuses before returned/live installed success. No failed reference is skipped, reset, reseeded or treated as proof.
+
+## Work, cases and impact
+
+Each actual status read uses the approved check_refusal operation and its six existing observation units. Additional calls count actual attempts, branch and returned error String bytes/capacity. There is no guessed constant per oracle, second telemetry schema, new allowance or input credit. Real parser/writer/namespace work, including successful failed-prefix debits, remains observable independently of old diagnostic suppression.
+
+CASES-AMENDMENT3 adds concrete C9-C12 experiments in existing Native document test carriers. They use the fixed C2/C6 and original bookmark inputs, actual selected opaque/flush callers, real source-qualified blocks, clear/None partners and original cache-panic checks. A direct helper-only result cannot close the selected-caller discriminator. No generated or forged proof record may replace actual source qualification. The existing1084 profile, B859, L106516 and284 remaining before selected prefix remain finite candidates. They do not predict all newly included reference multiplicities. A different first refusal, unavailable proof or fallback branch is setup/prefix classification, never claimed RED or a license to tune the budget.
+
+All C1-C8 literals/profiles and both original and refined C2/C6 candidates remain byteexact and unqualified until ordinary execution on one frozen completed transport. Future OLD/GREEN uses the same transport and fixture, changing only comparison policy. No Native permission follows from this prose phase.
+
+No new implementation source file/module is added beyond amendment2's existing building_block.rs disclosure. The new two public lower companions are in already selected text.rs and have actual Native callers30560/30561. Existing content_control.rs raw recursion remains unchanged. The existing HLD03/04/10/12/14 impact must record these APIs, legacy None dispositions, swallowed bool/Option behavior and shared numerical ownership before verification. Full feature, LOCAL, affected working/scoped and final-provider gates remain pending. This packet does not approve itself.
+
+### Adopted callable and evidence contract: API-CALLERS-AMENDMENT1.json
+
+```json
+{
+  "mode": "NORMAL prospective amendment, no source or execution permission",
+  "ownership": "Owned only at actual outer independent validator seam. All selected nested Some calls borrow the same account. No derived-input acquisition.",
+  "private_native": {
+    "to_bytes_in": "(&mut self, parent: Option<&ParseCaptureWork<'_>>) -> Result<Vec<u8>>",
+    "staged_current_output_in": "(&self, read_receipts: Option<&mut SavePartReadReceipts>, capture: &ParseCaptureWork<'_>) -> Result<(Self,bool)>",
+    "prepare_staged_output_in": "(&mut self, read_receipts: Option<&mut SavePartReadReceipts>, capture: &ParseCaptureWork<'_>) -> Result<bool>",
+    "assert_same_reopen": "(reopened: &Result<Document>, through_zip: &Result<Document>, capture: Option<&ParseCaptureWork<'_>>, statuses: [Result<()>;2]) -> Result<()>",
+    "prepare_staged_package_in": "existing signature retained, Some(capture) from both contextual staging callers",
+    "reopen_prepared_staged_with_limits_in": "existing signature retained, same Some parent through normalized save reopen",
+    "reopen_staged_in": "existing signature retained, same parent through both read routes and actual opening writer-proof production"
+  },
+  "existing_native_signature_extensions": {
+    "flush_to_package_in": "append capture: Option<&ParseCaptureWork<'_>> after current read_receipts",
+    "flush_numbering_emission": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "flush_document_to_package_in": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "canonicalize_drawing_ids": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "canonicalize_all_drawing_ids": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "opaque_relationship_ids_from_serialized_story": "append capture: Option<&ParseCaptureWork<'_>> after current modeled_relationships",
+    "opened_main_still_serializes": "append capture: Option<&ParseCaptureWork<'_>>",
+    "serialized_main_part_matches": "append capture: Option<&ParseCaptureWork<'_>> after current expected",
+    "serialized_main_part_in": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "serialized_main_part_with_scans": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "canonical_source_in": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "main_part_xml_in": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "MainPartBlocks::serialize_in": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "MainPartBlocks::assemble_in": "append capture: Option<&ParseCaptureWork<'_>> after current template",
+    "MainPartBlocks::writer_bytes_match": "append capture: Option<&ParseCaptureWork<'_>> after current expected"
+  },
+  "public_lower_additions": {
+    "ParseCaptureWork::check_refusal": "(&self) -> rdocx_oxml::Result<()>",
+    "CT_Document::body_frame_xml_with_body_work": "(&self, capture: &ParseCaptureWork<'_>) -> Result<(Vec<u8>,Vec<u8>)>",
+    "CT_Document::body_item_xml_with_body_work": "(&self, item: &BodyContent, capture: &ParseCaptureWork<'_>) -> Result<Vec<u8>>"
+  },
+  "existing_lower_core_extension": "write_body_item_in appends capture: Option<&ParseCaptureWork>. Same real body binding/context and actual child writer. Its scope-only Body start is not an emitted namespace invoice.",
+  "existing_lower_public_retained": "body_frame_xml/body_item_xml/body_item_xml_with_ancestor_declarations retain ordinary signatures. Existing CT_Document::to_xml_with_body_work is used for full fallback.",
+  "status_private_observation_fields": [
+    "status_attempts",
+    "status_clear",
+    "status_refused",
+    "status_unavailable",
+    "status_error_bytes",
+    "status_error_capacity_bytes"
+  ],
+  "status_census": "Add fields to HeldModelObservation and explicit BODY_HELD_OBSERVATION const initializer1564, derive Default/Copy remains. Actual check_refusal branches update after releasing state lock, lower C1 reset/read assertions use same existing Cell. Existing acquisition observe(0..10) meanings unchanged.",
+  "ordinary_disposition": "Every nonselected actual caller supplies None or retains its existing independent facade. This is a documented current-scope boundary, not completed F405 entrypoint qualification."
+}
+```
+
+### Adopted callable and evidence contract: FINITE-CASES-AMENDMENT1.json
+
+```json
+{
+  "mode": "Finite ordinary design-validation experiments only, UNRUN. Complete transport and source-bound branch qualification remain prerequisites, not learned constants.",
+  "package_setup": "OpcPackage::with_main_part(\"word/document.xml\", WORD_DOCUMENT), set exact main bytes, no related-story/glossary parts. Write/open actual ZIP bytes during setup with ordinary existing APIs. No typed/package edit or extra preparation after opening. This already valid package is the prepared input to the actual reopen core.",
+  "setup_assertions": [
+    "read_package().is_some()",
+    "parsed.read_from_bytes true",
+    "parsed.main_document initialized and equals current model",
+    "main_body_scans.frame is None",
+    "main_part_blocks is None",
+    "main package bytes exactly the literal",
+    "no notes/comments/glossary/story slots",
+    "same parent from field_body_work(Staging), acquired before any test-generated output"
+  ],
+  "C2": {
+    "literal": "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:fx405:opaque\"><q:tbl><q:tr><q:tc><q:sdt><q:sdtContent><q:p><q:r><q:t>paid</q:t></q:r></q:p></q:sdtContent><x:opaque/></q:sdt></q:tc></q:tr></q:tbl></w:body></w:document>",
+    "main_bytes": 344,
+    "held_slots": [
+      {
+        "slot": "Body.root_attributes",
+        "bytes": 120
+      },
+      {
+        "slot": "SDT.extra_attributes namespace names and values",
+        "bytes": 90
+      },
+      {
+        "slot": "SDT.word_prefixes full encoded w/q/x and bare Word aliases",
+        "bytes": 147
+      },
+      {
+        "slot": "SDT.content_word_prefixes same concrete input bag",
+        "bytes": 147
+      },
+      {
+        "slot": "SDT RootSlot::Raw x:opaque",
+        "bytes": 11
+      },
+      {
+        "slot": "actual main OPC Arc, unique selected Staging slot",
+        "bytes": 344
+      }
+    ],
+    "B": 859,
+    "L": 106516,
+    "multiplier": 124,
+    "reader_declaration_parts": [
+      71,
+      27
+    ],
+    "reader_D": 98,
+    "first_typed_assertion": "Full CT_Document contextual parse must retain table/row/cell and one valid paragraph-owned SDT. The existing direct cursorNone control is not this assertion.",
+    "Source13_unconditional_profile": {
+      "repeat_full_main_reads": 1086,
+      "residual": 88,
+      "qualification": "Current Source13 reader-only transport. Its opening proof still uses independent ordinary writers. Candidate old panic if kept primary reaches Ok and reference reaches actual main98 refusal. Not evidence for the completed transport."
+    },
+    "complete_transport_profile": {
+      "repeat_full_main_reads": 1085,
+      "residual": 186,
+      "expected_primary_frame": 98,
+      "expected_after_primary": 88,
+      "expected_reference_first_positive": "main SDT insertion98 refuses before its writer proof",
+      "qualification": "Only if each repeated contextual main parse is reader-only98 and the completed primary opening proof executes exactly one frame98 with no other shared output. Full contextual parse factory itself is lower only and has no Native opening proof. These premises require ordinary test qualification."
+    },
+    "same_fixture_RED_rule": "Freeze one completed transport and fixed literals/counts, vary only unconditional comparison versus proposed status policy. Do not mix Source13 1086 with completed-transport1085 and call it same-fixture RED/GREEN.",
+    "remaining_unknowns": [
+      "full CT_Document cursorSome observation agrees with predicted98 and typed owner",
+      "model-held slots exactly listed with no hidden raw/context slot",
+      "all reached primary read/proof/install branches pay exactly the stated prefix under the complete new transport",
+      "same parent transport in any secondary debug writer oracle"
+    ]
+  },
+  "C6": {
+    "literal": "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:x=\"urn:fx405:opaque\"></w:body></w:document>",
+    "main_bytes": 211,
+    "held_slots": [
+      {
+        "slot": "Body.root_attributes same120-byte q/x record",
+        "bytes": 120
+      },
+      {
+        "slot": "actual unique main OPC Arc",
+        "bytes": 211
+      }
+    ],
+    "B": 331,
+    "L": 41044,
+    "multiplier": 124,
+    "pre_spend": "416 actual body_frame_xml_with_body_work calls on this same held document, each successful q71 thenx27, checking returned frame and tail. No direct debit or numeric allowance mutation.",
+    "pre_spend_bytes": 40768,
+    "residual_before_reads": 276,
+    "expected_reads": "Primary kept model and reference fresh empty Body parse have zero reader insertion. Each actual Native opening proof executes one frame98, leaving80 after both successful reads.",
+    "saved_first_positive": "Saved clone is cold because clone_for_debug_reference30471 clears parsed/main_part_blocks/main_body_scans. canonicalize_drawing_ids -> canonicalize_all_drawing_ids31697 canonical_source -> serialized_main_part -> MainPartBlocks::serialize_in(empty content) -> assemble_in13199 -> actual frame writer. q declaration71 succeeds, leaving9, thenx declaration27 refuses. This is two actual writer reservations, not a presumed reader98 reservation.",
+    "expected_saved_order": "First saved clone/save and second saved clone/save both execute in old order on the same parent. The first ordinary Body error is not compared as an old semantic mismatch. Later sticky prefix is retained. Primary read Ok cannot be accepted.",
+    "remaining_unknowns": [
+      "no other positive namespace producer before cold save first frame under the fully rebound context",
+      "opening proof and post-open install exact frame multiplicity",
+      "all relevant debug comparison writer attempts classified without resource panic",
+      "no changed slot/grammar/default section state introduced by setup"
+    ]
+  },
+  "C3_healthy": "Same sealed literals, fresh genuinely acquired full owner and zero pre-spend. Both reads and both saves must complete with old model/identifier/package/byte oracle active. Original kept and cold paths must actually be reached.",
+  "C4_priority": "Keep three independent None tests and original errors. Add primary old Err plus later actual refusal, retaining exact primary error without status finalization override.",
+  "C5_oracle": "Two genuinely different successful documents plus clear real parent must still fail old model equality. Not a normal-produced mismatch claim.",
+  "qualification_protocol": [
+    "Author inside existing Native document test module only, no new binary/file or probe ENV.",
+    "First assert all source-derived setup/typed/cached preconditions. An earlier failure is SETUP/UNQUALIFIED, not semantic RED.",
+    "Pin one complete-transport source variant with old unconditional comparison and run ordinary exact test under Root separate compiler grant. Only intended late old panic qualifies RED.",
+    "Apply only adopted status/refusal remedy to that same source/fixture, then require ordinary actual refusal without panic and healthy counterpart.",
+    "Never change literal/count/budget to match observed failure. A contradicted premise returns to source reconciliation and a distinct reviewed fixture epoch."
+  ]
+}
+```
+
+### Adopted callable and evidence contract: TRANSITIVE-AMENDMENT2.json
+
+```json
+{
+  "mode": "NORMAL prospective AMENDMENT2, no source/runtime approval",
+  "precedence": "Supersedes amendment1 discovery caveat for this selected continuation. This is the finite complete transitive carrier/endpoint contract, including conditional cache and related-story branches. No unknown selected None seam is approved.",
+  "parent_type": "Option<&rdocx_oxml::document::ParseCaptureWork<'_>>",
+  "signature_rule": "Every named existing carrier below appends this final parameter, retaining every original argument, generic/lifetime parameter and return type. Existing *_in receivers remain substantive. Public ordinary signatures retain facades, selecting None. Every edge below in the selected continuation passes its actual Some parent. An omitted existing public facade cannot be used as an internal transport path.",
+  "Document_and_free_carriers": {
+    "main_selection_and_canonicalization": [
+      "unchanged_main_part",
+      "unchanged_main_part_checks",
+      "opened_main_still_serializes",
+      "serialized_main_part_matches",
+      "canonicalize_typed_identifiers",
+      "canonicalize_bookmark_ids",
+      "canonicalize_toc_bookmark_ids",
+      "canonicalize_drawing_ids",
+      "canonicalize_beside_unchanged_main_part",
+      "canonicalize_all_drawing_ids",
+      "opaque_relationship_ids_from_serialized_story",
+      "main_story_relationship_ids",
+      "canonicalize_image_parts",
+      "remap_authored_nested_story_relationships",
+      "canonical_retained_main_part"
+    ],
+    "current_writer_and_reopen_install": [
+      "serialized_main_part_in",
+      "serialized_main_part_with_scans",
+      "canonical_source_in",
+      "canonical_source_from",
+      "main_part_xml_in",
+      "main_part_parses_to_model",
+      "install_carried_body_scans",
+      "install_carried_blocks",
+      "main_part_with_body_spans"
+    ],
+    "cache_parse_and_writer_helpers": [
+      "source_blocks",
+      "producer_source_blocks",
+      "source_blocks_in",
+      "package_main_part_blocks",
+      "scoped_normalization_context",
+      "scoped_children_correspond",
+      "read_scoped_normalization_child",
+      "normalize_scoped_parsed_child",
+      "normalized_scoped_child",
+      "prove_empty_body_frame",
+      "parse_one_child"
+    ],
+    "part_preparation": [
+      "ensure_referenced_hyperlink_style",
+      "load_header_footer",
+      "flush_dirty_related_story_models_in",
+      "refresh_related_story_caches_in",
+      "flush_to_package_in",
+      "flush_numbering_emission",
+      "flush_document_to_package_in",
+      "serialized_note_fragment",
+      "serialized_footnote_fragment",
+      "close_typed_story_drawing_namespaces",
+      "close_content_fragment_namespaces",
+      "replay_nested_namespace_declarations_in"
+    ]
+  },
+  "MainPartBlocks_carriers": [
+    "edited",
+    "qualify_document_children",
+    "proved_document",
+    "proved_document_matches",
+    "canonical_retained",
+    "writer_bytes_match",
+    "serialize_in",
+    "assemble_in"
+  ],
+  "BodyBlockScan_carriers": [
+    "read_source_child",
+    "read_child"
+  ],
+  "Parsed_main_document": "append optional parent and use contextual from_xml only in actually executed existing lazy initialization. All selected method-reference adapters become closures retaining the same parent.",
+  "building_block_load_glossary": "Existing pub(crate) fn load_glossary(package:&OpcPackage,document_part:&str,parent:Option<&ParseCaptureWork>) -> Result<Option<(String,CT_GlossaryDocument)>>. Adds existing Native building_block.rs explicitly to F405 implementation scope, no new file or module. Ordinary nonselected calls pass None.",
+  "lower_already_approved_but_not_all_implemented": {
+    "CT_Comments::to_xml_with_body_work": "(&self, work:&ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_GlossaryDocument::to_xml_with_body_work": "(&self, work:&ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_Footnotes::to_xml_footnotes_with_body_work": "(&self, work:&ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_Footnotes::to_xml_endnotes_with_body_work": "(&self, work:&ParseCaptureWork) -> Result<Vec<u8>>",
+    "CT_P::to_xml_with_body_work": "<W:Write>(&self, writer:&mut Writer<W>, work:&ParseCaptureWork) -> Result<()>",
+    "reader_endpoints": "Existing approved CT_Document,CT_P,CT_Footnotes,CT_Comments,CT_HdrFtr,CT_GlossaryDocument contextual reader signatures unchanged. Source9 read companions exist, most part writer companions remain prospective in these pinned images."
+  },
+  "additional_explicit_public_lower_companions": {
+    "CT_Document::to_xml_with_body_spans_with_body_work": "(&self, work:&ParseCaptureWork) -> Result<(Vec<u8>,Range<usize>,Vec<Range<usize>>)>; same actual write_part marks and post-write shifts",
+    "CT_Inline::to_xml_with_body_work": "<W:Write>(&self, writer:&mut Writer<W>, work:&ParseCaptureWork) -> Result<()>; same existing to_xml_in with added optional parent",
+    "CT_Anchor::to_xml_with_body_work": "<W:Write>(&self, writer:&mut Writer<W>, work:&ParseCaptureWork) -> Result<()>; same existing to_xml_in with added optional parent and reached nested Body writers",
+    "close_content_fragment_namespaces_with_body_work": "(xml:&[u8],scope:&BTreeMap<String,String>,work:&ParseCaptureWork) -> Result<Vec<u8>>; share actual FragmentNamespaceClosure read/write, charge actual new namespace output after old read results before allocation"
+  },
+  "amendment1_public_lower_retained": "check_refusal, body_frame_xml_with_body_work, body_item_xml_with_body_work remain exactly amendment1 signatures. None of these new companions is claimed already named or implemented by the old general mandate.",
+  "replay_namespace_output": "Append parent to existing replay_nested_namespace_declarations_in. Charge actual missing namespace declaration bytes in its existing missing-attribute producer before output, after old selection/errors. Namespace replay copies/removals do not acquire, reset or invoice a guessed output length. Template output quota and Body namespace bill retain their distinct existing units.",
+  "scoped_template_boundary": "Existing actual Scoped operation producers and Source13 Field normalization/preflight are already selected explicit Some boundaries. Template=None never implies numeric parent=None. No Source permission or template output allowance is granted by numeric transport.",
+  "terminal_no_Body_context": [
+    "OPC metadata lookup, relationship allocation and raw ZIP write",
+    "raw namespace/identifier/relationship scan helpers that do not construct a typed Word owner or insert namespace output",
+    "numbering/styles/settings/web-settings/theme/font/core/custom-properties scalar/property serializers and parsers, preserving the approved non-Body styles adapter None dispositions",
+    "related_story_parts/active_header_footer_parts/header_footer_rel_ids/header_footer_part_name: source-verified metadata selectors, no typed load",
+    "append_generated_note_fragments_to_root/generated_note_namespace_edits: existing selected-copy/removal and closing-tag operations, no added namespace declarations",
+    "cached_document_read_context/reconcile_readback and raw identifier/namespace proof helpers: reuse/read facts only, no new typed reader/writer invocation"
+  ],
+  "terminal_rules": "Terminal selection is source-specific, never based on a name alone. Existing calls that actually construct typed Word models or emit missing declarations are listed above, not hidden in terminal classes. No output XML or lazily captured model is used to acquire B.",
+  "lazy_cache_rule": "Borrow parent only while the existing get_or_init or actual cache-miss operation executes. Store only old result/facts, never a borrowed parent or work owner in a retained cache. A hit performs no invented parser or invoice. A swallowed Body failure is sticky and cannot become accepted success at an enclosing boundary.",
+  "edges": [
+    [
+      "to_bytes_in",
+      "validate_model_resource_limits_in",
+      "old first validator, None acquires once, Some borrows"
+    ],
+    [
+      "to_bytes_in",
+      "staged_current_output_in",
+      "same selected capture, no second validator"
+    ],
+    [
+      "staged_current_output_in",
+      "prepare_staged_output_in",
+      "same capture before comment catch"
+    ],
+    [
+      "prepare_staged_output_in",
+      "CT_Comments::from_xml_with_body_work",
+      "same old optional part and .ok() catch"
+    ],
+    [
+      "prepare_staged_output_in",
+      "prepare_staged_package_in",
+      "templateNone plus Somecapture is contextual"
+    ],
+    [
+      "prepare_staged_package_in",
+      "prepare_current_field_models",
+      "existing Source13 Some preflight/normalization boundary"
+    ],
+    [
+      "prepare_staged_package_in",
+      "ensure_referenced_hyperlink_style",
+      "append parent, preserve early Hyperlink style hit"
+    ],
+    [
+      "ensure_referenced_hyperlink_style",
+      "load_header_footer",
+      "actual old root filter then contextual CTHdrFtr .ok()"
+    ],
+    [
+      "ensure_referenced_hyperlink_style",
+      "CT_Footnotes::from_xml_with_body_work",
+      "same optional endnote source, retain old Ok-pattern catch"
+    ],
+    [
+      "prepare_staged_package_in",
+      "canonicalize_typed_identifiers",
+      "same parent"
+    ],
+    [
+      "canonicalize_typed_identifiers",
+      "canonicalize_bookmark_ids",
+      "same parent"
+    ],
+    [
+      "canonicalize_bookmark_ids",
+      "canonicalize_toc_bookmark_ids",
+      "same parent after old authored-ID work"
+    ],
+    [
+      "canonicalize_bookmark_ids / canonicalize_toc_bookmark_ids",
+      "CT_Document writer and reader / CT_P writer",
+      "same old remap/refresh branches, contextual lower endpoints, old catches preserved"
+    ],
+    [
+      "prepare_staged_package_in",
+      "flush_dirty_related_story_models_in",
+      "call directly with (templateNone,Someparent), not ordinary facade"
+    ],
+    [
+      "prepare_staged_package_in",
+      "canonicalize_drawing_ids",
+      "same parent"
+    ],
+    [
+      "canonicalize_drawing_ids",
+      "unchanged_main_part",
+      "same parent through selector itself"
+    ],
+    [
+      "unchanged_main_part",
+      "opened_main_still_serializes",
+      "same parent before any cached checks"
+    ],
+    [
+      "unchanged_main_part",
+      "unchanged_main_part_checks",
+      "same borrowed operand captured only during existing lazy initialization"
+    ],
+    [
+      "unchanged_main_part",
+      "serialized_main_part_matches",
+      "same parent after cached checks"
+    ],
+    [
+      "unchanged_main_part_checks",
+      "opaque_relationship_ids_from_serialized_story / canonical_source_in",
+      "both actual old calls, neither through None facade"
+    ],
+    [
+      "opened_main_still_serializes",
+      "Parsed::main_document / serialized_main_part_matches",
+      "lazy typed read if actually reached receives same parent"
+    ],
+    [
+      "canonicalize_drawing_ids",
+      "canonicalize_beside_unchanged_main_part / canonicalize_all_drawing_ids",
+      "primary kept or cold old choice, same parent"
+    ],
+    [
+      "canonicalize_drawing_ids",
+      "canonicalize_all_drawing_ids full reference",
+      "always same parent even with templateNone, old proof-off/suppression extents"
+    ],
+    [
+      "canonicalize_drawing_ids",
+      "assert_same_canonicalization",
+      "refusal-aware helper with actual two status snapshots"
+    ],
+    [
+      "canonicalize_beside_unchanged_main_part",
+      "canonicalize_related_story_relationships / canonicalize_image_parts",
+      "raw related relationship rewrite is no typed parser, image helper carries parent to conditional canonical_source"
+    ],
+    [
+      "canonicalize_all_drawing_ids",
+      "opaque_relationship_ids_from_serialized_story / main_story_relationship_ids",
+      "same parent through both selection helpers"
+    ],
+    [
+      "canonicalize_all_drawing_ids",
+      "canonical_source_in / canonicalize_image_parts",
+      "same parent for direct and delegated writer calls"
+    ],
+    [
+      "canonicalize_all_drawing_ids",
+      "remap_authored_nested_story_relationships / canonical_retained_main_part",
+      "same parent through real parse/remap fallback"
+    ],
+    [
+      "canonicalize_all_drawing_ids",
+      "package_main_part_blocks / source_blocks_in / MainPartBlocks::canonical_retained",
+      "all cache fallback readers inherit"
+    ],
+    [
+      "opaque_relationship_ids_from_serialized_story",
+      "opened_main_still_serializes / Parsed::main_document / CT_Document reader / canonical_source_in / CT_Document writer",
+      "every actual old fallback and debug read, .ok() shape unchanged"
+    ],
+    [
+      "main_story_relationship_ids / canonicalize_image_parts / remap_authored_nested_story_relationships",
+      "canonical_source_in",
+      "direct parent, preserve old .ok()/fallback and image eligibility"
+    ],
+    [
+      "remap_authored_nested_story_relationships / canonical_retained_main_part",
+      "CT_Document::from_xml_with_body_work",
+      "same produced XML, no generated-input acquisition"
+    ],
+    [
+      "prepare_staged_package_in",
+      "refresh_related_story_caches_in",
+      "direct (templateNone,Someparent), not ordinary facade"
+    ],
+    [
+      "prepare_staged_package_in",
+      "flush_to_package_in",
+      "same parent into numbering and dirty/glossary branches"
+    ],
+    [
+      "flush_to_package_in",
+      "flush_numbering_emission / flush_dirty_related_story_models_in",
+      "same parent, original call and restore order"
+    ],
+    [
+      "flush_numbering_emission",
+      "flush_document_to_package_in",
+      "same parent while preserving numbering restore on Err"
+    ],
+    [
+      "flush_document_to_package_in",
+      "opened_main_still_serializes / Parsed::main_document / CT_Document reader / main_part_xml_in",
+      "every actual fast/cold/error path keeps parent"
+    ],
+    [
+      "flush_document_to_package_in",
+      "replay_nested_namespace_declarations_in",
+      "same parent at actual declaration insertion, not generic byte copies"
+    ],
+    [
+      "main_part_xml_in",
+      "canonical_source_in",
+      "same parent"
+    ],
+    [
+      "canonical_source_in / canonical_source_from",
+      "serialized_main_part_in / MainPartBlocks::serialize_in",
+      "same parent through source-record copy and temporary alternate frame"
+    ],
+    [
+      "serialized_main_part_matches / serialized_main_part_in",
+      "MainPartBlocks::writer_bytes_match / serialized_main_part_with_scans",
+      "same parent even before cache eligibility"
+    ],
+    [
+      "serialized_main_part_with_scans",
+      "MainPartBlocks::writer_bytes_match / MainPartBlocks::serialize_in",
+      "same parent on cache test, assembly and fallback"
+    ],
+    [
+      "MainPartBlocks::serialize_in",
+      "CT_Document::body_item_xml_with_body_work / MainPartBlocks::assemble_in / recursive serialize_in / CT_Document::to_xml_with_body_work",
+      "all real writers, old recursive fallback order"
+    ],
+    [
+      "MainPartBlocks::assemble_in",
+      "CT_Document::body_frame_xml_with_body_work / prove_empty_body_frame",
+      "frame emission then actual empty-frame certificate, separate reached work"
+    ],
+    [
+      "MainPartBlocks::writer_bytes_match",
+      "CT_Document::body_frame_xml_with_body_work",
+      "old frame writer executes before eligibility test"
+    ],
+    [
+      "prove_empty_body_frame",
+      "CT_Document::from_xml_with_body_work / CT_Document::to_xml_with_body_work",
+      "preserve parser then writer .ok() and exact comparison"
+    ],
+    [
+      "package_main_part_blocks",
+      "source_blocks",
+      "same parent"
+    ],
+    [
+      "source_blocks",
+      "canonical_source_in / source_blocks_in / producer_source_blocks / CT_Document read+write",
+      "all existing branches, no new probe"
+    ],
+    [
+      "producer_source_blocks",
+      "MainPartBlocks::proved_document_matches / BodyBlockScan::read_source_child / scoped_normalization_context / MainPartBlocks::writer_bytes_match / scoped_children_correspond",
+      "same parent through normalization and child certificates"
+    ],
+    [
+      "source_blocks_in",
+      "MainPartBlocks::proved_document / BodyBlockScan::read_source_child",
+      "same parent through replaced child reads"
+    ],
+    [
+      "MainPartBlocks::edited / MainPartBlocks::qualify_document_children / MainPartBlocks::canonical_retained",
+      "CT_Document reader / BodyBlockScan::read_source_child / MainPartBlocks::proved_document",
+      "same parent through actual tail parse, qualification and retained remap"
+    ],
+    [
+      "MainPartBlocks::proved_document / MainPartBlocks::proved_document_matches",
+      "BodyBlockScan::read_child",
+      "actual cache miss/cross-context reader inherits"
+    ],
+    [
+      "BodyBlockScan::read_child",
+      "parse_one_child",
+      "same parent in direct and lazy/cross-scope fallback"
+    ],
+    [
+      "BodyBlockScan::read_source_child / parse_one_child",
+      "CT_Document read / item write / shell read+write",
+      "all actual original readers/writers, keep old fallible sequence"
+    ],
+    [
+      "scoped_children_correspond",
+      "scoped_normalization_context / normalized_scoped_child / normalize_scoped_parsed_child",
+      "same parent through existing normalization alternatives"
+    ],
+    [
+      "scoped_normalization_context / normalized_scoped_child / normalize_scoped_parsed_child / read_scoped_normalization_child",
+      "contextual CT_Document frame/item/full writer and CT_Document reader",
+      "all actual old calls in helper body inherit"
+    ],
+    [
+      "reopen_staged_in",
+      "from_package_reusing / from_bytes_with_limits_in",
+      "same parent in primary and actual ZIP reference"
+    ],
+    [
+      "from_package_reusing",
+      "Parsed::main_document / MainPartBlocks::proved_document / MainPartBlocks::serialize_in",
+      "all actual main selection and later opening proof"
+    ],
+    [
+      "from_package_reusing",
+      "CT_Document / CT_Footnotes / CT_Comments contextual readers",
+      "old reader/catch order unchanged"
+    ],
+    [
+      "from_package_reusing",
+      "building_block::load_glossary",
+      "optional parent forwarded into exact existing validated part selector"
+    ],
+    [
+      "building_block::load_glossary",
+      "CT_GlossaryDocument::from_xml_with_body_work",
+      "same actual resolved XML after all old relationship/content checks"
+    ],
+    [
+      "reopen_staged_in",
+      "install_carried_body_scans / install_carried_blocks",
+      "same parent for all actually called proof/readback writers"
+    ],
+    [
+      "install_carried_body_scans",
+      "main_part_with_body_spans",
+      "same parent only after actual existing carried.frame test"
+    ],
+    [
+      "install_carried_blocks",
+      "opened_main_still_serializes / CT_Document writer / MainPartBlocks::proved_document",
+      "same parent in existing success and fallback branches"
+    ],
+    [
+      "main_part_with_body_spans",
+      "serialized_main_part_in / CT_Document::to_xml_with_body_spans_with_body_work",
+      "same parent including existing debug public-writer counterpart"
+    ],
+    [
+      "flush_dirty_related_story_models_in",
+      "CT_Footnotes contextual reader / serialized_footnote_fragment / close_typed_story_drawing_namespaces / CT_Footnotes contextual writer",
+      "old existing/additive/new-part branches and order unchanged"
+    ],
+    [
+      "flush_dirty_related_story_models_in",
+      "CT_Comments::to_xml_with_body_work / close_typed_story_drawing_namespaces",
+      "same actual clone and stored bytes, no new serializer"
+    ],
+    [
+      "flush_to_package_in",
+      "CT_GlossaryDocument::to_xml_with_body_work",
+      "same dirty-only writer"
+    ],
+    [
+      "refresh_related_story_caches_in",
+      "CT_Footnotes::from_xml_with_body_work / CT_Comments::from_xml_with_body_work",
+      "same actual parts and template fallback, dirty reset after old success"
+    ],
+    [
+      "serialized_footnote_fragment",
+      "serialized_note_fragment",
+      "same parent"
+    ],
+    [
+      "serialized_note_fragment",
+      "CT_Footnotes footnote/endnote contextual writer / close_content_fragment_namespaces",
+      "same one-note clone, owner scan and closure order"
+    ],
+    [
+      "close_typed_story_drawing_namespaces",
+      "CT_Inline / CT_Anchor contextual writer / close_content_fragment_namespaces",
+      "same old authored-only branch and replacement order"
+    ],
+    [
+      "close_content_fragment_namespaces",
+      "lower close_content_fragment_namespaces_with_body_work",
+      "same existing read/write producer, no duplicate closure"
+    ],
+    [
+      "assert_same_reopen",
+      "to_bytes_in(Someparent) twice",
+      "both real saved clones/calls retain order, clear semantic assertions retained"
+    ],
+    [
+      "assert_same_canonicalization",
+      "CT_Document::to_xml_with_body_work twice",
+      "both real lower writers, same parent, clear old .ok() comparison retained"
+    ]
+  ],
+  "old_occurrence_index": "AMENDMENT1 API-CALLERS covers earlier fifteen endpoints and old1127 rows, unchanged. This supplementary index covers newly selected helpers only.",
+  "ordinary_and_owned_exits": "Selected Some edges neither acquire nor finish. The independent outer to_bytes facade acquires after old typed checks and finishes once after successful ZIP, before live installation. Existing other independent entry facades retain their explicit None at the old public boundary, with full F405 nonselected caller debt unchanged. An inherited chain may not bounce through them.",
+  "error_exits": "All old ?/.ok()/unwrap_or_default/fallback order retained. No later status replaces an escaping primary old Err. A success after a swallowed resource failure cannot escape actual same-parent success check. No reset/refund/new generated root.",
+  "work": "All existing old work callbacks remain, each reached reader/writer/namespace addition actual. Root overrides suppress only their existing diagnostic families. The six private status fields from amendment1 count actual calls/branches/error String storage with complete initializer/default/reset/read coverage; secondary oracle adds calls to that same mechanism, no second telemetry schema."
+}
+```
+
+### Adopted callable and evidence contract: SECONDARY-ORACLE-AMENDMENT2.json
+
+```json
+{
+  "scope": "Q1761 secondary canonicalization oracle, same refusal-comparability rule, no source edit",
+  "caller": "canonicalize_drawing_ids31066 passes same optional numeric parent into selector, kept primary31080 and whole reference31084. Template None for reference remains None while parent remains Some. Keep CanonicalBlockProofOff and without_staging_work exactly around the old full reference.",
+  "helper_signature": "fn assert_same_canonicalization(document:&Document,result:&Result<()>,full:&Document,full_result:&Result<()>,parent:Option<&ParseCaptureWork>,statuses:[Result<()>;2]) -> Result<()>",
+  "stage_order": [
+    "Execute primary canonicalization, retain its Result, snapshot actual status",
+    "Always execute full canonicalization reference, retain its Result, snapshot actual status",
+    "If None, execute exactly old Result/model/.ok() XML/package/identifier assertions with ordinary writers, and no status reads",
+    "If Some and both stage statuses clear, preserve old Result variant/error-string check before model comparison. A genuine disagreement still panics",
+    "If comparable, retain old model equality first. A known model mismatch still panics before both XML writers, matching old short-circuit behavior",
+    "If both models are available and prior state is resource-incomparable, do not declare them equal; continue the two real serialization attempts below without an equivalence panic",
+    "Snapshot, run document.document.to_xml_with_body_work(parent), snapshot, then snapshot/run full.document.to_xml_with_body_work(parent)/snapshot, retaining the exact existing writer order",
+    "Only while all relevant stage statuses are clear compare the same old .ok() XML results, then package and identifier equality in the old order",
+    "If a status is nonclear and primary result is Err, helper returns Ok so caller returns that exact owned primary Err",
+    "If a status is nonclear and primary result is Ok, helper returns the earliest actual nonclear status error before accepting the primary mutation",
+    "No finish, reset, refund, independent acquisition or new output-derived account. Do not skip either full reference or reached XML writer because status became nonclear"
+  ],
+  "old_error_note": "The two original XML .ok() catches remain .ok() for semantic comparison. Only actual status, not XML error text, decides comparability. No new comparison of serialization error strings is introduced.",
+  "carriers": [
+    "unchanged_main_staging_preserves_save_bytes_and_error_order119833",
+    "unchanged_main_staging_reuse_counts_actual_work117200",
+    "in_memory_reopen_keeps_related_part_errors_and_drops_stale_main_checks116715",
+    "saves_as_checks_changed_related_parts_with_unchanged_main120021"
+  ],
+  "case_C7": "In existing unchanged-main carrier, use exact C6 empty Body literal and fresh actual held owner. Obtain real nonclear state through the actual contextual frame producer, no debit setter. Invoke secondary helper with actual canonicalization Results and same model views, assert both contextual serialization attempts and ordinary primary-Ok refusal without panic. Distinct caller integration partner must actually reach kept canonicalize_drawing_ids plus whole reference before credit.",
+  "case_C8": "Healthy C6 parent with zero pre-spend preserves old model/XML/package/identifier oracle. The direct genuine different-model discriminator still panics with clear status before XML as old code. None retains original oracle and no new status calls.",
+  "related_case": "Retain existing related-part fixtures and their original first errors, add Some-parent through real dirty-note/comment refresh and glossary/header optional reads at their actual endpoints. These cases exercise conditional generic-save edges omitted by main-only C2/C6. No threshold or literal is learned from failure.",
+  "execution": "Prospective and unrun. Ordinary bounded authoring/execution needs separate Root grant."
+}
+```
+
+### Adopted callable and evidence contract: PROFILE-AMENDMENT2.json
+
+```json
+{
+  "prior_profiles": "All C1-C6 literals, profiles and old files remain immutable, prospective and unqualified until ordinary execution. These are distinct source-derived amendment2 refinements, never old runtime evidence.",
+  "new_known_producer": "MainPartBlocks::assemble_in13270 calls prove_empty_body_frame14312. That helper performs a real CT_Document read followed by real to_xml14321. Both retain the parent, separate from initial frame emission13199. A kept main selection does not erase these calls.",
+  "C2_refinement": {
+    "same_literal_bytes": 344,
+    "same_B": 859,
+    "same_L": 106516,
+    "candidate_lower_reader_repeats": 1084,
+    "remaining_before_native": 284,
+    "known_two_frame_outputs": 196,
+    "remaining_after_known_primary_outputs": 88,
+    "next_ZIP_reader_SDT_demand": 98,
+    "qualification": "Additional selected child/cache/debug producers must be included by exact source-bound ordinary assertions. This refinement is not a claim that two frame outputs exhaust the complete primary prefix. No runtime or semantic RED claimed."
+  },
+  "C6_refinement": {
+    "same_literal_bytes": 211,
+    "same_B": 331,
+    "same_L": 41044,
+    "candidate_actual_frame_repeats": 414,
+    "repeated_output_bytes": 40572,
+    "remaining_before_native": 472,
+    "candidate_primary_opening_outputs": 196,
+    "candidate_ZIP_opening_outputs": 196,
+    "remaining_after_two_reads": 80,
+    "first_cold_save_path": "canonicalize_all_drawing_ids31376 -> main_story_relationship_ids32043 -> canonical_source_in -> serialized_main_part -> empty MainPartBlocks::serialize_in -> assemble_in frame. This precedes the later direct canonical_source31697. Old .ok() selector catch remains sticky before a later escaping failure.",
+    "ordered_first_reservations": [
+      71,
+      27
+    ],
+    "after_successful_q": 9,
+    "qualification": "Ordinary test must establish no extra positive output before/after these stages. Exact branch/carry/secondary-oracle visits are asserted, not presumed. Same completed transport and same selected refinement fixture for future OLD/GREEN, vary only comparison policy."
+  },
+  "unchanged_qualification_protocol": "Existing finite-case first assertions and setup failure classification remain. Literal/B/debit/multiplicity contradictions return to source reconciliation in a new immutable epoch. No quota setter, learned amount, hidden parser, private controller, probe environment or source reseed."
+}
+```
+
+### Adopted callable and evidence contract: API-EDGES-AMENDMENT3.json
+
+```json
+{
+  "mode": "Prospective normal prose amendment3, no source or execution approval",
+  "scope": "The existing ordinary to_bytes/staged-current-output/preparation/reopen/install/save-comparison continuation and its reached cache/identifier/related-story branches. Adds the following exact transitive edges to amendment2, not a replacement save mechanism.",
+  "public_additions": {
+    "CT_P::authored_bookmark_remap_changes_with_body_work": "(&self,remap:&HashMap<i32,i32>,capture:&ParseCaptureWork) -> bool",
+    "CT_P::remap_authored_bookmark_ids_with_body_work": "(&mut self,remap:&HashMap<i32,i32>,capture:&ParseCaptureWork) -> bool"
+  },
+  "private_lower_substantive": {
+    "authored_bookmark_remap_changes_in": "(&self,remap:&HashMap<i32,i32>,capture:Option<&ParseCaptureWork>) -> bool",
+    "remap_authored_bookmark_ids_in": "(&mut self,remap:&HashMap<i32,i32>,capture:Option<&ParseCaptureWork>) -> bool",
+    "refresh_bookmark_projection_in": "(&mut self,capture:Option<&ParseCaptureWork>) -> bool",
+    "bookmark_projection_in": "(&self,capture:Option<&ParseCaptureWork>) -> Option<Vec<BookmarkMarker>>"
+  },
+  "old_lower_facades": "Existing bool methods and refresh_bookmark_projection/bookmark_projection remain ordinary None adapters sharing these substantive bodies. No extra execution of a predicate or projection. The two public contextual additions select Some, do not acquire or finalize, and retain old bool/Option catches.",
+  "native_carrier_delta": {
+    "MainPartBlocks::current_source_model_matches": "(&self,xml:&[u8],current:&CT_Document,capture:Option<&ParseCaptureWork>) -> bool; cached context check then proved_document_matches with same capture then old validate_resource_limits().is_ok() exactly",
+    "assert_kept_main_document_without_initializing": "(kept:Option<&Parsed>,source:Option<&[u8]>,current:&CT_Document,capture:Option<&ParseCaptureWork>,primary_clear:bool) -> (); fresh contextual read is always attempted for existing Some(source), cache access remains .get() only, no early Result propagation"
+  },
+  "edges": [
+    [
+      "Native canonicalize_bookmark_ids30560",
+      "CT_P::authored_bookmark_remap_changes_with_body_work",
+      "Some only, same borrowed paragraph, old marked short circuit"
+    ],
+    [
+      "Native canonicalize_bookmark_ids30561",
+      "CT_P::remap_authored_bookmark_ids_with_body_work",
+      "Some only after predicate true, same lazy mutable-detach seam, returned bool still discarded"
+    ],
+    [
+      "authored_bookmark_remap_changes_in",
+      "bookmark_marker_remap_changes / Control::authored_bookmark_remap_changes / bookmark_projection_in",
+      "left-to-right old any/|| short circuit, no speculative projection"
+    ],
+    [
+      "remap_authored_bookmark_ids_in",
+      "remap_authored_bookmark_marker / Control::remap_authored_bookmark_ids / refresh_bookmark_projection_in",
+      "same raw edits and recursion before actual projection"
+    ],
+    [
+      "refresh_bookmark_projection_in",
+      "bookmark_projection_in",
+      "Some installs only parsed marker vector, None remains false"
+    ],
+    [
+      "bookmark_projection_in22162",
+      "CT_P::to_xml_with_body_work",
+      "same Vec writer once for Some, old to_xml for None; is_err returns old None"
+    ],
+    [
+      "bookmark_projection_in22171",
+      "CT_P::from_xml_with_revision_facts -> from_xml_with_read_output",
+      "same consumed Start p, retained prefix vector and root=None; Some builds WordParseContext {cursor:None,capture}, all source/output fact arguments remain None; retain .ok().map(bookmark_markers). None calls old from_xml_with_prefixes"
+    ],
+    [
+      "canonicalize_all_drawing_ids31739",
+      "MainPartBlocks::current_source_model_matches",
+      "same optional capture through actual selected record predicate"
+    ],
+    [
+      "MainPartBlocks::current_source_model_matches12773",
+      "MainPartBlocks::proved_document_matches",
+      "same capture, not terminal metadata"
+    ],
+    [
+      "opaque_relationship_ids_from_serialized_story30803",
+      "CT_Document::from_xml_with_body_work",
+      "actual debug fresh read, same source, retain .ok()"
+    ],
+    [
+      "opaque_relationship_ids_from_serialized_story30824",
+      "assert_kept_main_document_without_initializing",
+      "same parent and real primary status, within old suppression extent"
+    ],
+    [
+      "flush_document_to_package_in35783",
+      "assert_kept_main_document_without_initializing",
+      "same parent and real primary status, within old suppression extent"
+    ],
+    [
+      "flush_document_to_package_in35793 / 35808",
+      "CT_Document::from_xml_with_body_work",
+      "same actual fresh reads, old .ok() and assertions subject to oracle policy"
+    ],
+    [
+      "main_part_with_body_spans34405",
+      "CT_Document::to_xml_with_body_spans_with_body_work",
+      "same contextual actual debug writer and if-let-Ok condition, exact byte/span assertions when comparable"
+    ]
+  ],
+  "Control_terminal_proof": "Pinned Control2421-2443 recurses only over RawXml marker byte edits and nested Control, with scalar bookmark predicates. No typed parser, writer or namespace declaration producer occurs there. Keep both Control signatures/recursion unchanged. Their raw remap effects still precede the paragraph contextual refresh.",
+  "selected_native_none": "When capture=None preserve ordinary public lower facades and exact old assertions. Template=None never selects numeric None if capture=Some.",
+  "other_caller_disposition": "Native30560/30561 and31739 are selected Some. Native106391 and current_source_model_matches86059/86060 are ordinary test calls and retain explicit None or ordinary public facades. Existing direct helper tests89232/89240/89253/89257 pass None,true and retain all existing cache/panic checks. Lower refresh callers20487/20738/20799/21515/21536/21559/21593/21617 retain their existing None adapter in this bounded selected-save amendment. No selected canonicalization edge reaches those edit entry points. Their independently approved full F405 contextual edit migration remains a separate required implementation item, not an authorization to drop a future available parent. All Control calls remain unchanged pure raw recursion.",
+  "source_epoch": "Exact pinned Source13 Native and Source10 lower text, Source9 Control. Some review prose line offsets differ by2 from the pinned text file; this index uses actual pinned lines22162/22171. No moving Source14/15 file is used."
+}
+```
+
+### Adopted callable and evidence contract: ORACLE-EXITS-AMENDMENT3.json
+
+```json
+{
+  "status_expression": "Inline only: capture.is_none_or(|capture| capture.check_refusal().is_ok()). No new forwarding helper, public status hook, allocator assumption or error-string comparison. None performs no status call.",
+  "same_parent": "All fresh reads/writers use the caller actual Some parent. check_refusal borrows it without finish/reset/reseed/refund. Existing without_staging_work/without_reopen_work/CanonicalBlockProofOff extents stay, suppressing only their old diagnostic work and never Body work.",
+  "primary_entry": "At actual opaque selector30776, flush_document_to_package_in35772 and main_part_with_body_spans34383 entry, retain actual clear status before primary selection. After the selected primary proof/cached predicate and before each actual reference, retain its actual clear status. Do not call a typed predicate again for status or branch identification.",
+  "inline_proved_sites": [
+    {
+      "line": 30803,
+      "assert_line": 30804,
+      "primary": "proved_document_matches result at30799",
+      "old_continuation": "return same proved bool into old selector, no new helper Result"
+    },
+    {
+      "line": 35793,
+      "assert_line": 35794,
+      "primary": "existing retained parsed model at35790",
+      "old_continuation": "return old parsed==current bool at35800"
+    },
+    {
+      "line": 35808,
+      "assert_line": 35809,
+      "primary": "proved bool at35804",
+      "old_continuation": "same proved bool at35815"
+    }
+  ],
+  "proved_policy": "Retain actual fresh parse and .ok() once at each site. Snapshot actual status immediately after it. With None execute exact old assertions. With Some compare the old model/bool operands only if entry, primary-before-reference and reference-after statuses are all clear. Otherwise no semantic equality is inferred, no assertion panic is raised for incomparable resource states, and the same old selected primary value continues. Never convert a formerly swallowed reference error into an earlier escaping error.",
+  "kept_helper": {
+    "signature": "(kept:Option<&Parsed>,source:Option<&[u8]>,current:&CT_Document,capture:Option<&ParseCaptureWork>,primary_clear:bool) -> (); fresh contextual read is always attempted for existing Some(source), cache access remains .get() only, no early Result propagation",
+    "order": [
+      "Caller snapshots actual primary status and invokes helper in same old diagnostic suppression extent",
+      "Helper snapshots status before source.and_then actual contextual fresh parse, retains .ok(), then snapshots status after it",
+      "Compute old fresh_matches without new reader or cache initialization",
+      "Read kept.main_document.get() exactly once as old; never call main_document()/get_or_init",
+      "With None or all Some statuses clear, retain exact cached-versus-fresh equality then fresh_matches assertion in original order",
+      "If resource-incomparable, still perform actual fresh read and cache peek but do not treat .ok() None as semantic mismatch or proof. Return unit and leave refusal sticky for approved outer boundary"
+    ]
+  },
+  "span_oracle": {
+    "source": 34405,
+    "policy": "Keep each primary span/block assertion at34394 unconditional because it compares already-produced primary ranges and bytes. Then always attempt the actual contextual public span writer in its old location. Retain if-let-Ok. If Ok and None or all actual primary/reference statuses clear, run public child count and per-child nonforeign-word comparisons unchanged. If Err, retain old catch. If nonclear, do not compare affected reference facts, leave sticky refusal. Return same old primary tuple and let actual outer boundary enforce refusal."
+  },
+  "error_boundary": "All new proof comparisons and helper return unit, preserving old bool/Option decisions and subsequent old fallible operations. The approved canonicalization/reopen helpers retain their existing refusal-aware Result contracts from amendment1/2. No new error escapes from an old .ok()/void proof site. A genuine primary old Err that later escapes is returned unchanged. If the complete selected operation otherwise succeeds, its approved Some/owned success gate refuses before return/install/publication. A nested old Result success is never advertised as resource-qualified proof.",
+  "work_units": "Reuse the six actual check_refusal observation fields exactly. Each newly specified actual status call counts one attempt and its actual clear/refused/unavailable branch plus actual returned error String bytes/capacity. No constant per proof, new quota or invented multiplicity. Actual reached fresh typed reads/writers retain their existing parse/write/namespace work and failed-prefix debit.",
+  "prior_oracles": "assert_same_reopen and assert_same_canonicalization retain their full amendment1/2 signatures, actual producer order, Some status/error priority and None behavior unchanged. This extends that policy family to the remaining fresh proof sites without reducing either prior oracle.",
+  "unchanged_metadata_oracles": [
+    {
+      "sites": [
+        13891,
+        13980
+      ],
+      "producer": "modeled_owner_spans -> modeled_owner_piece_spans: NsReader event/namespace/span scan, no typed Word model construction or namespace insertion"
+    },
+    {
+      "sites": [
+        14032
+      ],
+      "producer": "xml_relationship_ids_in_order_with_bindings -> xml_relationship_ids_in_collection_range: actual NsReader attribute scan, no typed owner or namespace output"
+    },
+    {
+      "sites": [
+        30846,
+        30879,
+        35868,
+        35899
+      ],
+      "producer": "nested_modeled_namespace_owners -> modeled_owner_spans -> namespace_owners_from_spans/namespace_owner_markers: actual raw namespace/identifier scans, no CT_Document/CT_P reader/writer"
+    },
+    {
+      "sites": [
+        32309
+      ],
+      "producer": "unchanged-package Arc storage identity assertion, no reader/writer"
+    }
+  ],
+  "excluded_nonselected_assertion_entries": "saves_as33415 and TemplateMainWriter::prove_scoped_main_source11900 are independent entry/explicit scoped-template paths, not invoked by ordinary to_bytes templateNone or the selected full-reference templateNone continuation. Do not label their actual typed operations terminal or claim them qualified here. Their existing approved scoped/full F405 gates remain. Ordinary selected lower cache/namespace assertion sites above are included, not excluded by suppression."
+}
+```
+
+### Adopted callable and evidence contract: CASES-AMENDMENT3.json
+
+```json
+{
+  "execution": "All cases prospective UNRUN, no source edit/Native grant. Preserve C1-C8 and all prior profiles byteexact. Use the completed same contextual transport and same fixed fixture for future OLD/GREEN, varying only comparison policy.",
+  "C9_kept_actual_selector": {
+    "carrier": "Existing Native document test debug_reference_main_parse_peek_does_not_warm_or_hide_failure, add ordinary test case in same carrier module, retain all old assertions",
+    "literal": "Exact C2 344-byte literal from FINITE-CASES-AMENDMENT1.json, no edits or extra parts",
+    "setup": "Use exact old package ZIP/open sequence. Verify actual retained parsed slot/model/part pointers and initial cache state before selected capture acquisition. Do not call the primary selector twice as a branch probe. Invoke actual opaque_relationship_ids_from_serialized_story(&[]) with the new Some operand, not only the direct debug helper.",
+    "fixed_candidate": "Distinct existing amendment2 profile1084 genuine same-held-main reads, B859/L106516, demand98 each, leaves284 before selected producer prefix. Actual read loops use the original held main bytes and same parent, no quota assignment. The complete selected prefix can include more than the two known frame outputs. Exact first nonclear site and intended reference reach remain ordinary qualification operands, not facts.",
+    "branch_acceptance": "Actual model_kept Some path must be established from actual retained input/initialized model and reached opened_main_still_serializes result. Require real reference parse at10634 through actual caller30824, real sticky resource refusal there, no panic and no warming of a previously cold shared main_document slot. No direct helper-only success closes this selector case.",
+    "positive_and_mismatch": "Same exact fixture zero pre-spend with Some preserves old healthy proof. The old stored-None and genuine changed-model panic tests remain for None. Add clear Some partners for those exact existing mismatches; both retain genuine assertion failure, not a resource error."
+  },
+  "C10_proved_actual_selector": {
+    "literal": "Same unchanged C2 fixed main",
+    "setup": "Before the selected experiment, build an actual source-block proof via the existing source_blocks/source_blocks_in and qualification producers against the exact held main/source/current model. Keep original byte/ownership conditions. A matching-by-value forged record is forbidden. Use the existing real clone_for_debug_reference cache-clearing operation, then carry only the actually produced and source-qualified record. The capture is acquired from the original held staging forest before this debug clone, exactly as the real reference receives the original operation parent. Cache clearing never reseeds that parent or adds generated output to B.",
+    "fixed_candidate": "Same B859/L106516 and1084 actual lower held-main reads leave284 before actual selected proved prefix. No guessed additional credit for record/model or output. If real proof qualification cannot produce Some(true) for this exact literal, classify setup unavailable and retain Q1759 qualification pending. Do not mutate the literal or install a fabricated success flag.",
+    "branch_acceptance": "source_kept/model_kept absent on the actual debug clone and actual source-qualified main_part_blocks present. Must reach proved_document_matches at30799 returning Some(proved) and fresh typed read30803 refusing on same parent. Require no semantic panic; unchanged proved branch value continues and actual enclosing Result success gate ultimately refuses. A fallback parse30816 or earlier refusal is setup/prefix classification, not this discriminator.",
+    "healthy": "Zero pre-spend Some and original None partners preserve actual clear fresh-versus-proved assertion and real reader work."
+  },
+  "C11_flush_family": {
+    "carrier": "Existing unchanged_main_staging_preserves_save_bytes_and_error_order and debug_reference_save_and_reopen_leave_original_memos_untouched carriers",
+    "inputs": "Reuse exact C2 and C6 literals/profiles without retuning. Exercise actual kept35783, retained-parse35793 and proved35808 selected branches using genuine existing memo/cache preparations. Preserve original cache/identity/old-error fixtures.",
+    "acceptance": "The reached actual reference must execute with Some; a late sticky refusal returns ordinary outer refusal rather than assertion panic, old primary escaping Err remains exact, original live document/cache/install remains unchanged on failed outer save. Healthy Some and None preserve original semantic assertions. Extra setup producer multiplicity and exact late-refusal branch reach are explicitly unqualified until ordinary execution."
+  },
+  "C12_bookmark_projection": {
+    "carrier": "Existing F298 authored bookmark remap test family around Native106370, retain original eager-versus-lazy/raw-marker checks",
+    "inputs": "Existing exact authored/remap fixture and mapping HashMap::from([(early,late),(late,early)]), including out-of-writer-position raw bookmark marker. Add actual nested Control marker partner using existing Control inputs. Preserve all old literal/id/position operands.",
+    "acceptance": "Healthy Some must traverse actual marked short circuit, borrowed predicate if reached, lazy detach only when old predicate true, raw recursive marker changes, contextual paragraph writer and actual consumed-start typed reparse. Both swallowed projection-writer error and reparse error retain old bool/Option behavior while actual parent stays sticky until outer success gate. Assert no extra projection when raw predicate short circuits. Ordinary None produces old output and bools. No runtime count asserted yet, no constructor or test success substituted for real projection branches."
+  },
+  "remaining": "Only actual ordinary branch/producer multiplicity/held-slot/runtime qualification is pending. This packet does not claim RED, passing tests, complete LOCAL, complete F405 or source implementation. Earliest prefix/setup failures stay classified rather than waived."
+}
+```
+
+### Immutable selected source indexes
+
+The full1127-row occurrence index and later caller supplements remain mandatory rebind evidence in .claude/scratch/F-X405-Q1757-debug-reference-direction1-20261201. Packet manifest identities are originald3c95bb55d1b4d38ff5999ce883f02433a55152932c15d5f80771a0d48486898, amendment1 2d01c49f9b442021990457eb8f31fd8d4c1089e567f355b0c41ab66a7d7e4d69, amendment2 11adcf62500266a718505de24de4a4c77cf0318a6e49c499c4e5a58d7ff41ff3 and amendment3 e47de9ae617edef97e0ff3b7fd7f4b310398555cfcfe00ad30fb0b2344def9cf. All members authenticated at adoption. None of the prior runtime failures or profiles is overwritten.

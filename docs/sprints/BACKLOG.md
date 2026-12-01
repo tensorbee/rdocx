@@ -9558,3 +9558,24 @@ The genuine affected contract pass reports zero findings and Root has adopted th
 ## Q-S961-INT-1761, F-X405 retain resource-aware canonicalization debug checks
 
 Independent Q1757 contract pass2 D2 finds a second sequential debug oracle in the selected save continuation. canonicalize_drawing_ids executes its primary at document.rs:31080, whole reference at:31084 and unconditional assertion at:31085. assert_same_canonicalization at:10673 also performs two ordinary model serializations at:10689. Specify same-parent transport, precise status and old-error comparison policy, and actual ordered serializer prefixes for this oracle too. Preserve clear-status semantic assertions and old None behavior. No skipped reference, hidden work, independent reseed or reset is approved. This is a separate prospective publisher of the Q1757 resource-frontier mistake, with no runtime witness claimed.
+
+
+## Q-S961-INT-1762, F-X405 finish the paired Field transport compiler and owner closure
+
+Independent Source14 incremental pass1 D1 and actual one-CHECK expose incomplete operand, caller, Result inference and owner lifetime migration in the new paired Field transport. Actual Cargo101 reports13 lib errors and20 lib-test errors with repeated diagnostics, including undefined replay/template capture, a Control tuple caller, four closure error types, borrowed Vec/slice shape and test helper/run-segment arguments. The review additionally identifies moving the owned guard before the last borrowed capture use. Keep the real owner until final acceptance, retain old errors before finalization and preserve all test inputs/assertions. Freeze the bounded repair and obtain affected assessment plus a fresh ordinary CHECK. No semantic RED is claimed.
+
+## Q-S961-INT-1763, F-X405 forward the actual paragraph Body parent through Field dispatch
+
+Independent Source14 incremental pass1 D2 finds five changed paragraph Field dispatches at lower text.rs:23943, :23963, :23971, :24012 and:24050 passing None despite actual replay.capture. This can omit parent debit/sticky checks or acquire a fresh child allowance. Forward the real parent through physical raw, Published/Source, synthetic and mixed Field branches while keeping Word work separate. Add directed paragraph controls that reach the actual dispatch. An already refused parent at entry alone cannot discriminate this bug because the existing paragraph zero-byte check catches it first. Preserve genuine independent None and source/namespace/error rules. No arbitrary quota setter or unsupported setup failure may qualify a regression.
+
+
+## Q-S961-INT-1764, F-X405 use truthful current capture receipt labels
+
+Root finite7 material assessment finds a stale current16 receipt name despite actual Source15 packet35 and prior CHECK packet17. The actual operands and counts are correct. Preserve the original preparations and correct only the receipt label and explanatory handover. Preparation3 now explicitly names source35, prior CHECK17 and actual exit0. Root material pass2 reports zero findings. No source, test, command or runtime semantics changed.
+
+## Q-S961-INT-1765, F-X405 qualify the nonempty annotation setter control
+
+The actual Source15 current baseline freshly builds and catalogues all three controls. Source/detached/span and paragraph-dispatch bodies pass. The annotation body reaches its first nonempty annotation positive and fails at lower text.rs:42673 with the checked-boundary/reference error. Empty-range UPDATE passed, but depletion, sticky refusal and locked-priority tails are unvisited. Preserve the exact source and logs. Independently compare the proposed markers/plain run with the existing annotation contract and old accepted examples before selecting a minimal supported fixture repair. This is an unqualified positive setup frontier, not semantic RED or an established product regression.
+
+
+Q1757/Q1758/Q1761 selected contract disposition: genuine independent contractpass4 reports zero defects, smells and nitpicks after amendment3 closes bookmark projection and all selected fresh-proof oracle carriers. Root adopted the full original and three-amendment normative contract into the sole F-X405 plan, preserving its prior prefix. Q1759 finite prospective material is specified, but ordinary source-bound branch, held-slot, multiplicity and runtime qualification remains pending. This does not close implementation, LOCAL or provider readiness. Q1765 minimal valid typed comment-reference fixture now passes its actual annotation body. Source15 two unaffected Field controls remain exact and passing.
