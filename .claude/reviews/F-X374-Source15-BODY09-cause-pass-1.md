@@ -1,0 +1,23 @@
+# F374 Source15 BODY09 ordinary cause pass 1
+
+Independent bounded causal review, with no source repair or new execution. Read Source14, Source15 and finite30 handovers first. Examined the actual BODY09 streams and guarded child END, the entire new test, its fixture and the real Anchor textbox parser/model. Source14 manifest is d6f1ee8b5c0534e8fa3563bc40ff825c3caac81d58fc625bb932ae596e658b02. The complete frozen comparison afterimage authenticates as b9dc46acee853f5d6fb304ddd1af0db4db709eaad0ac4fbc36f5a6159404787a and drawing afterimage as 60ebf3219a173d035d217350fc6550ec9c4f27058d800f2c7fdae9cefa4979c1. Source15 changes only the separate lower test call operand, so these are the applicable unchanged images.
+
+Result: 1 test defect, 0 established product defects, 0 smells, 0 nitpicks.
+
+## D1. The new parsed-textbox assertion indexes the legacy authored projection
+
+The actual failure is `.claude/scratch/F-X374-Source15-focused-preparation1-20261201/EXECUTION1/BODY-09.stderr:814`: comparison.rs32469 indexes element zero of an empty vector. The source statement is `.claude/scratch/F-X374-Source14-Q1858-namespace-context-20261201/after/crates/rdocx/src/comparison.rs:32469`, which reads `anchor.shape.text[0]`. Its independent expected-model counterpart at line 32470 makes the same incorrect projection assumption.
+
+The fixture at the same comparison afterimage's line 46971 constructs genuine wp:anchor/wps:wsp/wps:txbx/w:txbxContent XML, containing the supplied actual paragraph, then uses Document::from_package at line 46989. It is a parsed shape, not a legacy authored CT_Shape populated through its paragraph-only text vector.
+
+The model explicitly separates these representations at `.claude/scratch/F-X374-Source14-Q1858-namespace-context-20261201/after/crates/rdocx-oxml/src/drawing.rs:498`: text_body is the authoritative parsed block body, and text is the legacy authored projection when that body is absent. The actual Anchor parser's TextBox branch calls text_box_body and installs only shape.text_body at the same file's line 1210. The text_box_body implementation at line 1960 captures the actual selected XML/scope and returns a CT_Body through the actual body reader at line 2004. It does not populate shape.text. Thus an empty text vector is the intended representation for this parsed fixture, not proof that comparison or acceptance lost its paragraph.
+
+Existing comparison consumers independently confirm this contract. The typed textbox selector requires text_body and an empty text vector at the frozen comparison.rs line 17312. An existing model assertion reads the real text_body paragraph at line 61278. Changing product parsing to duplicate those paragraphs into text would conflict with the existing representation rather than repair this test.
+
+Minimal recommendation: change only the two new actual/expected extraction statements to require each real shape.text_body, assert its exact one-block structure, match that block as BodyContent::Paragraph and compare its actual text against After. and the independently reopened expected paragraph. Require the legacy text vector to remain empty if documenting this representation is useful. Keep the genuine fixture, raw XML checks, strict source/currentness rules, held-model/package equality and final drawing-signature custody assertion intact. Do not use a fallback to an arbitrary available projection, skip the typed check or change the expected text. An independent applied review and separately authorized exact BODY remain necessary after remediation.
+
+## Actual frontier and limits
+
+Before the panic, the test successfully completed compare_with_options, verified the edited input model and package remained equal to their held snapshots, saved and reopened the comparison result, called accept_all, reopened the independent expected package and verified published XML contains After. and no Before. These are actual reached statements at the frozen comparison.rs lines 32455 through 32464. The two host/drawing shape matches and actual Anchor/shape unwraps also completed before the failed vector index.
+
+The expected typed-text extraction, typed text equality and later drawing_signature nonmutation assertions at lines 32470 through 32477 remain unvisited. The passing raw XML checks do not substitute for those typed/custody assertions. This audit establishes the test projection mistake, not a complete favorable comparison runtime or absence of every product defect. Root's other thirteen passing finite30 partners remain separate actual results and are neither rerun nor weakened here. Original strict-owner, exact930, Field controls, old oracles, future F405 composition and all formal/final obligations remain unchanged. End of review.

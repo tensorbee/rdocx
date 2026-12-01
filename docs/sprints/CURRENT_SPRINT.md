@@ -11007,3 +11007,52 @@ Independent Q1858 contract pass1 afbafb0405e401d1bf216e077ec16676a1be021c7059400
 ## Q-S961-INT-1863, F-X374 validate analysis raw under its actual inherited namespace context
 
 Independent Q1858 contract pass2 c4f6a4707d469c6333020542b00b8c7f7b0cbd637fb8d97728949fa65e1024ad identifies a concrete unresolved Q1862 prerequisite. The selected core strict validator at xml.rs55 starts with empty namespace state, so deferred wp/r raw fails before its supplied context reaches the classifier. INT adopts a source-bound context-aware lexical and namespace validation walk shared by the actual classifier and paired predicate, using existing public QName and XML-character primitives in the existing comparison file where sufficient. Preserve reserved bindings, expanded-attribute uniqueness, local shadows, entities, root/depth and opaque/default semantics. No invented seeded overload, synthetic wrapper, generated XML input, typed reader, new Core public API or weakened model/source guard is selected. Reassess the shared validation boundary and obtain a concrete amendment and different independent review before any source authority. All prior packets and failed contract epochs remain intact.
+
+
+## Q-S961-INT-1864, F-X374 share exact raw root planning before publication reservation
+
+The Source14 owner identifies a concrete private producer join in the adopted piece visitor. The selected callback exposes pieces but no exact canonical output length, while both real consumers must reserve that complete length before allocation or emission. Counting by rerunning the visitor would add a second Reader, and retaining pieces needs the actual header lifetime. INT adopts a concrete private borrowed raw-root plan carrying the actual first event/span and checked output length, shared by the existing owned Vec/map and new synchronous writer through one substantive piece visitor. Preserve the old EOF and lexical/error/map/output rules, one actual root parse, prepaid output ownership and genuine slices. No output XML clone, synthetic debit, new public API/account/input or fabricated header borrow is selected. Obtain exact private signatures and different bounded review before affected publisher factoring, while independent reader and field work continues. Root owns canonical adoption and shared records.
+
+
+## Q-S961-INT-1865, F-X405 resolve the comment graph refusal test first frontier
+
+Actual Source42 finite7 Root-owned19988 was waited at exit1, with all seven children ended under seventeen exact guards. Fresh Native LIB and all three exact catalogues passed. Defined-removal and old lexical-error controls passed completely. The direct paid-prefix graph control stopped at comments.rs9919 because the graph returned Ok and err().unwrap() received None, before its expected error and later sticky/custody assertions. Preserve the unchanged source, immutable execution69 manifest7ecaa29d31d6b42a22250f613f6bc8427c6f4e54a3eb52d11f0838637285a7ab, both complete partners and all unvisited tails. INT selects different actual-source causal assessment before bounded remediation. Do not infer a product defect or semantic RED, tune the allowance/count, invent a debit, weaken a guard or rerun blindly. Identify the actual graph producer and fixture dependency before selecting a correction.
+
+
+## Q-S961-INT-1866, F-X405 preserve the actual lower and Native error boundaries
+
+Different error-boundary escalation06dc609d48b5a546eaef2af557c2a0105bb6ffa7ad6f3418f913313411fb7fe5 confirms one Source43 test defect. Root43978 was waited1 after fresh LIB and sole catalogue passed. Live graph ownership and the real22-byte refusal were reached, then comments.rs9930 compared a direct lower OxmlError with Native wrapper Display. INT adopts matching the public lower InvalidValue variant and exact Body namespace payload for that producer only, preserving the following graph full Native prefix and all later status/finalizer/custody assertions. Keep both failed epochs, original host/count/allowance/literal, all production and passed partners unchanged. No product cause, generic-error weakening, calibration, new interface or policy change. Different affected review and actual corrected test qualification remain required.
+
+
+## Q-S961-INT-1867, F-X358 retain current occurrence in shared Ruby Field context joins
+
+Different whole-amendment review60eb29320c3c0c092eac870e3c22c1967c7fdc9e2a3b8aeb4e6f2e3c6d7ae662 identifies D1. Cloned Ruby occurrences may share the same nested Field address under different containing run properties. Same-allocation membership therefore cannot uniquely select a destination context, and rejecting duplicate pointers refuses valid sharing. INT adopts explicit descriptive current-occurrence coordinates from the same selected lower traversal, retained through actual Native pruning and alias occurrences. Keep the real held Field borrow as membership, preserve sharing and no-detach partners, and never promote coordinates or pointer equality to Source/currentness authority. Reconcile exact public return shapes and require a different full-contract pass before adoption or source permission.
+
+
+## Q-S961-INT-1868, F-X358 correct proposed table function parameter syntax
+
+The same different review60eb2932 records N1 at the proposed table context helper declaration. Function parameters cannot carry pub(crate) qualifiers. INT adopts removing those two parameter qualifiers while retaining the selected public doc-hidden function and its exact substantive table traversal. This is a documentary syntax correction in the unadopted proposal, no additional API or runtime claim.
+
+
+## Q-S961-INT-1869, F-X374 retain standalone test destination after private writer signature change
+
+Actual Source14 ordinary combined CHECK author-owned53337 was waited101 with E0061 at lower text.rs38042. One existing direct drawing writer test omitted the newly selected fifth destination operand. INT adopts the feedback-only explicit empty destination slice for that existing standalone/empty-metadata control, preserving every oracle and all production. Preserve Source14 failed compiler evidence and a Source15 one-call inverse before the second already authorized check. Different affected review must bind both epochs. No namespace policy, public API, input, allowance, runtime or semantic RED is inferred from a compile failure.
+
+
+## Q-S961-INT-1870, F-X374 preserve the actual Source15 text size
+
+Different affected review8c4777653a43586dd117ded2076103dfbac1c73a37f106771002f1a166b73b05 identifies an informal Source15 handover size typo. INT adopts the actual manifest and preservation identity, 2424998 bytes at a0fc6bb1bc4a21b7e82c6cff3bdca4e0e2bdccbf84c6fdeb478dd864d925a7ff. Historical sealed handovers saying2424999 remain untouched. This separate erratum changes no source, hash, production contract, compiler result or runtime outcome.
+
+
+## Q-S961-INT-1871, F-X358 bind actual evaluator sources to shared occurrences
+
+Different whole-amendment pass2 bdd91a32e31d8299f05b0ea6bd693b13a90774389c443794c78bea10112e0ed1 identifies the remaining upstream evaluator seam after the corrected context rows. INT adopts explicit register/evaluate/nested callable and map dispositions, actual canonical physical FieldSource correspondence distinct from lower occurrence and dense public indices, ready semantics, nested value/error ordering and real missing-association behavior. Preserve Source guards and non-Ruby SEQ/numbering/visibility, never derive physical authority from pointer or descriptive keys. Extend the shared-occurrence discriminator with distinct actual physical associations and meaningful SEQ/numbering, inherited lock and pruning controls. Require different whole-contract review before adoption or implementation.
+
+## Q-S961-INT-1872, F-X374 correct two adopted contract punctuation violations
+
+Actual scripts/prose_check.py reports two prose semicolons at current F374 plan lines1738 and1740 in the Q1864 appendix. INT adopts punctuation-only sentence corrections, preserving all semantic text and the sealed historical proposal. Apply after the current frozen focused runtime epoch, then reconcile worker acknowledgment and exact current plan pins. No runtime evidence is rebound to a different plan hash and no product rerun is earned solely by these two punctuation corrections.
+
+
+## Q-S961-INT-1873, F-X374 assert the authoritative parsed textbox body
+
+Actual Root2601 waited1 after two fresh builds, all14 catalogues and13 complete passing bodies. Different cause284e5148906b3138473d871655275c525a8ae64cdff820449ff3929e409fa145 identifies one new-test projection defect at comparison.rs32469 and32470. Parsed shape.text_body is authoritative and legacy shape.text is intentionally empty. INT adopts changing only those new actual/expected extractions to require exactly one actual typed paragraph in text_body, preserve empty legacy projection, and retain exact After. and independent expected equality plus every fixture, XML, model/package and signature custody check. No parser duplication, fallback, product change, oracle weakening or replay of13 unchanged passed partners. Different affected review and actual corrected BODY remain required.

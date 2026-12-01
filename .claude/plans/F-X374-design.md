@@ -1656,3 +1656,93 @@ The copied state label identifies the source proposal epoch. This adoption heade
   "older_anchor_projection_closed_image_validator": "unchanged exact old algorithm, not applied to deferred raw"
 }
 ```
+
+
+## Adopted Q1864 shared exact raw-root output plan
+
+INT adopts the complete private topology below after different bounded contract passb8787a635d788e974d5df54319f87edf43dbf9dd200b745c94b37fc042c12c7a reports zero defects, zero smells and zero nitpicks. Root read the complete proposal, actual producer/lifetime source evidence and report. All four members and ten direct pins authenticate. The complete318622-byte d7d4c844 contract remains the prefix. Only the earlier raw-argument visitor signature is superseded, with no public surface, namespace, account, input, map or error-policy change.
+
+Read the existing root once into the actual borrowed event/span/binding descriptor and exact checked output length. Both substantive consumers reserve complete actual output once before allocation/emission and use the same piece algorithm. The slice event owns its real Cow and may move into the plan, with no escaped event-local borrow. EOF is its exact old separate branch: reserve raw length, perform the existing actual fact clone, then copy raw and retain the incoming map. Opening success still completes actual output and map before MC replace_opening. The no-required-binding lexical bypass remains exact. No second Reader, full intermediate XML output, synthetic debit, new account or metadata-funded input is selected.
+
+The existing Source14 writer may implement this reviewed private topology after acknowledging this canonical revision. All unchanged full Q1858/Q1862/Q1863/F374 obligations and actual future F405 composition remain. This is no compiler/runtime, LOCAL/provider or final acceptance claim.
+
+### Complete bounded private plan selection
+
+# Q1864 one actual raw-root plan and two consumers
+
+NORMAL bounded private-contract supplement for Root/different assessment. The full adopted Q1858/Q1862/Q1863 contract remains. No public field/API, account, namespace rule, Source policy, fixture or expected behavior changes here. Root registers Q1864 centrally. This author changes no canonical tracker/plan/status and does not implement the affected publisher until different assessment and Root adoption. Independent Source14 fields/read handback remain separately authorized.
+
+## Actual private join
+
+The original raw-argument visit_raw_root_binding_pieces signature returns Result<()> while the actual existing owned-Vec publisher must reserve its complete exact canonicalized output BEFORE Vec growth and the new synchronous writer must reserve that same output once before emission. Calling the raw visitor once to count and again to write would run another Root Reader. Collecting arbitrary callback borrows from an event-local header is not a valid lifetime mechanism. Neither is selected.
+
+Actual old text.rs33593-33722 creates one Reader<&[u8]>, keeps trim_text(false), stops at its first Start/Empty or EOF, computes the exact checked size including canonical opening/delimiters, then reserves once, allocates/writes output, builds the real map and transforms the actual MC opening receipt. These operations and old priority are authoritative. Existing RetainedRootPiece at32746 already represents Transport/Generated/Escaped. Actual FieldXmlEmission::write_xml_pieces at6603 and prepaid_xml_transport at6856 supply existing complete-reservation/synchronous-chunk semantics, not a new account.
+
+## Selected prospective private signatures
+
+Replace only the earlier raw-argument visitor topology with this concrete private plan in EXISTING lower text.rs:
+
+```rust
+struct RawRootBindingPlan<'raw, 'bindings> {
+    raw: &'raw [u8],
+    bindings: &'bindings [(String, String)],
+    source_values: bool,
+    opening: Option<(usize, usize, BytesStart<'raw>, bool)>,
+    output_len: usize,
+}
+
+impl<'raw, 'bindings> RawRootBindingPlan<'raw, 'bindings> {
+    fn read(
+        raw: &'raw [u8],
+        bindings: &'bindings [(String, String)],
+        source_values: bool,
+    ) -> Result<Self>;
+}
+
+fn visit_raw_root_binding_pieces(
+    plan: &RawRootBindingPlan<'_, '_>,
+    emit: impl FnMut(RetainedRootPiece<'_>) -> Result<()>,
+) -> Result<()>;
+```
+
+opening is actual old start/end positions, the ACTUAL returned Start payload and the actual Empty flag. Some is exactly the old first Start/Empty branch. None is exactly old EOF without such an event. No fabricated sentinel/header, second parse, serialized XML image, returned source fact or heap framework is created. output_len is exact executed emission planning data, never a budget or input allowance. Lifetimes express two real external borrows, not a generic policy. Two substantive actual consumers justify this private construct: the existing owned Vec/map/MC-output producer and the new synchronous drawing writer. The piece callback likewise has those two actual consumers.
+
+### Actual header lifetime
+
+Pinned QuickXML0.41 slice_reader.rs24 implements Reader<&'a [u8]>, and its public read_event at75 returns Result<Event<'a>> through read_event_impl(()). BytesStart<'a> at events/mod.rs93 owns its actual Cow<'a,[u8]> plus name length and decoder. Its reader constructor wrap at105 installs Cow::Borrowed from that real slice. Move the ACTUAL returned BytesStart into opening. Do not borrow element.as_ref() into a plan after dropping element, invent an independent header lifetime, convert it to a new owned XML Vec or assume a buffered read_event_into temporary can escape. The Reader can drop after that event because the event's documented lifetime is the original raw slice, not the Reader borrow. If its actual Cow is owned, moving the event still correctly owns that actual payload, without a new clone. The implementation need not extract Cow or assert that all events are borrowed.
+
+Bindings stay borrowed only through the immediate synchronous producer. Caller borrows plan during piece iteration, so Generated/Escaped pieces of metadata or event payload cannot escape. Existing output and map borrow scopes end before plan/context is dropped. Nothing is stored in a model, registry, TLS or Source from this private plan.
+
+## One parser and one piece algorithm
+
+RawRootBindingPlan::read moves the existing Reader loop and checked arithmetic into ONE substantive body, preserving read_event/first-event/EOF and all old namespace QName/output/escape overflow errors exactly. No additional full validator or scan is introduced. It computes the same start+payload+delimiter+suffix length and the same per-binding key/value lengths under the existing source_values lexical-versus-semantic escape policy. It performs no output reservation, allocation, callback or emission itself. Existing Reader/event allocation behavior remains actual library behavior, not claimed allocation-free.
+
+The visitor contains the ONE substantive piece ordering over that completed plan. At Some: actual copied prefix, existing canonical '<'/header payload, actual selected namespace declaration syntax and escaped values, actual old Start/Empty delimiter, then original suffix. At None: one Transport(plan.raw). No parser, copying XML Vec, map factory, reservation or completion occurs inside the visitor. The two consumers use the same pieces, not duplicated header recipes.
+
+Preserve exact old source-map role selection. When the actual old lexical-opening test succeeds, opening/raw payload and old delimiter/suffix retain their exact copied ranges, while inserted declarations are Generated. When old opening canonicalization changes lexical layout, the same old canonicalized opening remains Generated and the actual untouched suffix retains its genuine source range. Equality here is the existing actual opening/copy-range test on the SAME consumed raw, not a new external origin proof. The visitor can label copied versus generated opening pieces accordingly. No map is created from bindings or an output-equality comparison.
+
+## Existing owned Vec/map/MC consumer
+
+Keep raw_with_root_bindings_and_map_in's public-to-module-private signature unchanged. Its order is:
+
+1. Read one plan. A real Reader/arithmetic/escape error returns before output reservation, as today.
+2. Reserve plan.output_len ONCE through its actual emission when present, before Vec capacity/growth. No constant invoice or fictional historical allocation is charged.
+3. Allocate the existing one final Vec with that exact planned length, then consume the visitor pieces with the old semantic escaping. This remains the actual output buffer, not an extra intermediate image.
+4. Only after real output succeeds, preserve the actual existing incoming-map construction and error order. It uses actual stored opening spans and the exact old lexical/canonical condition. Source prefix/header/delimiter/suffix mapping and Generated insertion remain identical. None input map remains None. Do not attach a new whole Vec as an incoming raw source or use metadata as an origin.
+5. At Some, call the actual fact.replace_opening with old start/end and checked new opening end/output length after successful emission/map completion. At None, keep the exact old fact.clone fallback and unchanged source map. Do not manufacture complete-empty MC, normalize retained raw or alter old fact/refusal state.
+
+This preserves old EOF/rootless behavior, old source_values handling, old output/map/MC success/failure ordering and every direct caller. In particular the outer raw_with_external_bindings_and_context_map existing no-required-binding branch still copies raw exactly without new Root planning. Do not canonicalize a lexical no-op merely because this new plan exists.
+
+## New synchronous drawing consumer
+
+The earlier selected write_drawing_raw first performs the existing actual strict external-use discovery over the original stored raw/context, preserving local declarations/shadowing. It derives only the required missing/conflicting destination bindings. Empty raw_namespace_bindings remains the exact old indent+write_all path, with no new scan, validation or reservation introduced by the field. With nonempty context but NO required insertion, preserve the exact original raw bytes without constructing a Root plan or canonicalizing its opening. Its genuine emission-bearing write reserves the actual raw length once using existing prepaid transport. Ordinary no-emission write retains its existing independent domain.
+
+For actual insertion, read ONE RawRootBindingPlan and reserve its exact output_len once through the actual current emission before writing. Consume that SAME plan's pieces directly to the actual writer. Each real synchronous chunk uses the existing prepaid transport, with no second reservation for already-paid chunks. Transport chunks are the actual original raw slices. Namespace syntax and escaped values are generated output. Keep the selected existing real Word/Field transport/map mechanisms where an actual incoming fact exists, never construct a fact from metadata. No intermediate produced XML Vec, no typed reparse, no source acquisition, account reset/finish or extra input occurs.
+
+A real I/O error retains the old permitted emitted prefix and original error. No blanket rollback or retry is promised. A lexical/planning/size/reservation refusal prevents the new output before allocation/emission at its actual old boundary. Model installation remains controlled by the existing higher Native transaction. Caught refusal cannot become successful account/live installation during actual later F405 composition.
+
+## Scope, work and coverage
+
+The plan adds call-local descriptor/event storage, no copied raw or binding strings solely for planning. Its fields, lifetime, actual Cow ownership and two consumer incidence are explicit costs. Exact output allocation/reservation stays where it actually occurs. Existing map/MC allocation/copy work stays charged. No observation-only traversal, new counter/framework, new account or K/allowance is selected. Root's later actual F405 inherited Body composition is still future source work, no private helper is inferred here.
+
+Different bounded assessment must verify actual slice-event lifetime and no escaped temporary, old no-root and no-required-binding lexical no-op behavior, exact first-root canonicalization, Source map/MC transform order, complete reservation before allocation and actual per-chunk prepaid use. Later existing-module controls must preserve old map/EOF/escaping/error oracles and exercise same-parent no-op, real standalone/moved insertion, authored declarations, actual copied/generated chunks and a real later sink error. All original Q1858/Q1862/Q1863/full F374 acceptance remains. This supplement supplies no new runtime, semantic RED/GREEN or closed source defect.
