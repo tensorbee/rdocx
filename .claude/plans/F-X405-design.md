@@ -10239,3 +10239,243 @@ Preserve ordinary standalone public layout roots and all approved inherited hook
 
 This extends the operative implementation FILE list and private caller closure only. Public API8 signatures, seven-operand for_layout and the existing HLD03/04/10/12/14 work list remain exact. input.rs remains read-only. The source owner must acknowledge adopted revision and include both files in source/mode/caller/work/preservation evidence. Different independent review and Root adoption precede file edits. No compiler or source action is granted here.
 
+
+
+## Q-S961-INT-1799, Root adopted complete callable extension
+
+Root adopts the complete bounded proposal and census following independent contract review `.claude/reviews/F-X405-Q1799-field-source-replacements-contract-pass-1.md` with 0 defects, 0 smells and 0 nitpicks. Review SHA-256 `f8999a4be58d631816abbee0752236bdcab44a2dcd0f312fdbaed23125a72a77`. Packet manifest `e37ce6a8c1dd8cdfa91f948a3dd79fdf227330ce3d977fe95bb00d9974b42002`. The complete previous761960-byte plan remains an exact prefix. This adds the selected existing lower text.rs endpoint and actual Native caller obligations, not implementation, runtime, provider or completion evidence. The implementing owner must acknowledge this exact revision before affected edits.
+
+### Complete adopted Q1799 proposal
+
+# F405 Q1799 inherited paragraph Field source replacement closure
+
+Normal design-author proposal for different independent review and separate Root adoption. This packet writes only its new scratch folder. It is not implementation, a second tracked plan or independent review. No canonical/source/progress/status/HLD, Cargo, runtime, target, controller or grant is changed.
+
+## Current governing source and gap
+
+Current Root F405 is761960 bytes, SHA-256475d422d217335c90f6064b6dfa1314e2c1478bcd0b5829c159f22292b37fd93. The preceding756703-byte bd9e319e image and Root's appended Q1798 layout scope selection remain exact. Source27's earlier bd9 acknowledgment is a historical source epoch, not authority to ignore later adopted changes. Q1799 supplies one new proposed public lower companion and its actual caller closure, without changing the approved Body/Field work law, API8 baseline, Q1792 or Q1798 scope.
+
+Read both Source26/Source27 HANDOVER files. Both frozen packet manifests authenticated completely. They are partial implementation checkpoints, not currently callable-complete or semantically qualified. Moving author trees are NOT treated as immutable source. PINS.json binds Source26 Native documentd7d2/fieldd17c, Source27 Native document/field13997 and unchanged Source18 lower text246cae7a. C is its exact Source15 control source. COMP is frozen F387Source53 comparison for ordinary call inventory only, not imported into F405 or recertified. No moving Source28 or F387 source is used.
+
+The exact lower API at T:24246 field_source_replacements_at(&self,run_idx,output) creates WordOperationWork::model_fields, then selects body None in its crate-private _in core. Native staged_paragraph_field_source_replacements already receives the real mandatory parent at F27:27312 but calls that old public API at27338. Its existing parent is therefore lost at this boundary. The private _in method is inaccessible across crates. Neither an ordinary None call nor making the private core public supplies the selected minimal contract.
+
+## One exact additive public endpoint
+
+In existing rdocx_oxml::text::CT_P select:
+
+```rust
+#[doc(hidden)]
+pub fn field_source_replacements_at_with_body_work(
+    &self,
+    run_idx: usize,
+    output: &mut Vec<(Vec<u8>, Vec<u8>)>,
+    capture: &crate::document::ParseCaptureWork<'_>,
+) -> Result<usize>;
+```
+
+Result is the existing OxmlError result. The output is the SAME caller-owned append vector. Return is the existing physical run-coverage count. No public generic, callback, new type/module/file/trait, Source parameter, work setter, operation registry or numerical argument is added. Parent is mandatory, not Option. No new borrow survives in output or return.
+
+The new endpoint performs exactly the same old WordOperationWork::model_fields(self.writer_field_roots()) construction FIRST, retaining its actual errors and work. It then calls the SAME field_source_replacements_at_in(run_idx, output, (&mut work, Some(capture))) exactly once. There is no second field walk, writer, parser, output vector, Source replacement or retry to manufacture the outcome. This is a substantive public append operation using one real private implementation, not a numeric debit hook. The legacy public method remains byte/signature-compatible and retains (&mut work,None). Private _in remains crate-private with its actual existing state operands. No duplicated algorithm or new forwarding facade is selected.
+
+No capture check, independent acquisition or parent finish is inserted before model_fields. The old initial Field model guard may fail even for a requested run with no selected Field, because it retains the old writer_field_roots domain. That earlier Result must still win over a sticky Body parent. Do not optimize it away, create a reusable Field budget or merge Word work into Body state.
+
+## Exact core and mutation law
+
+T:24255 already obtains a local owned Body account ONLY when state.body_work is None. The new Some entry does not take that branch. It reaches the same actual admit_namespace(0) before field_span_at or content dispatch. Old None still acquires the actual paragraph input through the existing owning helper and finishes its successful local result. New Some neither acquires nor finishes. Descendants receive the SAME supplied parent, with no per-Field/span/run renewal.
+
+For an actual shared physical field span, preserve field_span_at, unchanged raw-copy versus detached_field_span_in choice, exact actual source bytes and complete physical coverage. An untouched span retains its real raw.to_vec path. A changed span retains one actual detached writer and every current source/context/Field guard. The existing admit_namespace(0) remains immediately before output.push. Return exactly end-run_idx, including physical shared runs, so Native next_run skips exactly the existing complete group. No new source selection, span split, coverage approximation, map, reparse or borrowed result is introduced.
+
+Otherwise preserve iteration through the requested actual run's content in order. Each real Field calls source_replacement_in with the existing Word work and SAME Some parent once. A non-Parsed Field's actual None still maps to OxmlError::MissingElement("the source of a parsed field") at the paragraph boundary, not an empty source or skipped Field. A valid absent/out-of-range run or non-Field run retains the old success count1 and no new pair, after old Word construction and the actual Body entry gate. A sticky parent must refuse before that otherwise-successful no-output return. Do not relabel real no-field/no-source cases as each other.
+
+Existing output entries are retained. Successful pairs append in the original order. The operation is NOT transactional over the entire output vector: if one earlier Field appends and a later Field fails, the earlier pair and reached work remain. Do not clear, roll back, stage an alternate vector or replace partial success with an invented all-or-nothing contract. For a shared span the push occurs only after its complete replacement succeeds. Refusal before that push adds no pair, while successful earlier output remains. Failed namespace reservation retains the successful spent prefix and does not debit its failed invoice. No refund or regenerated input is introduced.
+
+Actual source_replacement_in at T:8920 keeps Parsed-versus-New disposition and its old writer/context roles. detached_field_span_in at T:24303 keeps original source scope, actual source owner selection and Field normalization. Scope guards and owned temporaries retain original drop/unwind order. The new companion mutates only caller output through the already existing append operation and numerical parent through its actual selected producers. It does not mutate the paragraph, Field identity or Source roles. Self/output borrows are synchronous, and output owns all Vec bytes.
+
+On a reached old Err, return that exact Err and preserve reached partial effects. No new success finish replaces it. A swallowed Body error remains sticky in the real enclosing owner and blocks otherwise-successful outer acceptance. Native/Field/callback errors sharing a message remain their actual classes. There is no later status/message inference, byte fallback or Some-to-None retry. On success the caller retains its continuing root through actual existing publish/install/finalizer, and this private append utility is not a new root or final acceptance frontier.
+
+## Complete bounded caller inventory
+
+CALLERS.json records exact method matches and Native parent routes in frozen images. Ordinary integrated source search confirms the same actual owner families at a separate read-time epoch. Current Base/cfg/caller identity still requires acknowledgment and re-census before source freeze. A changed caller is a normal finding, not an implicit new API or discarded parent.
+
+| Frozen actual consumer | Selected disposition |
+| --- | --- |
+| F27:27338 staged_paragraph_field_source_replacements, declaration27312 | The ONE Native inherited public call migrates to the new companion with boundary, same &mut replacements and its existing body_work |
+| F27:1716 shape_textbox_paragraph_groups and27122 patch_legacy_story_field_sources | Keep actual inherited parent through the same Native helper, no new account/extra source walk |
+| F27:27298 and27299 paragraph_field_source_replacements | Keep original-before-staged order, same actual parent and exact cardinality/source pairing/error behavior. Do not infer identity from equal copied bytes |
+| F27:27329 recursive admitted revision and27359/27370 control revision/paragraph routes | Keep actual accepted-owner order and same parent through recursive helper calls. No public facade is inserted into recursion |
+| T:24252 legacy public adapter | Remains None and preserves exact old model_fields construction/signature |
+| T:27251 existing private paragraph cache edit producer | Retains its real passed Word work and optional/same Body parent through _in. It does not call the new public entry and construct a second Word work |
+| C:1531 existing inline legacy form span producer | Retains direct private core call with existing Word work and Some(capture), exact span/cardinality/error checks. No new public call or parent reset |
+| T:42569 fx405_source_detached_and_span_share_real_parent_refusal | Keep current direct private producer test and sentinel/no-append assertions. Add public-companion exercise rather than replacing private-core coverage |
+| COMP:23375 paragraph model/copy association,34334 whole_run_groups,43715 detach_field_spans,45661 modeled_paragraph_run_spans and53809 existing qualify test helper | All FIVE ordinary comparison uses retain old field_source_replacements_at and its None semantics. Q1799 does not import a template/FieldStories account into comparison or change F387 publication policy |
+
+The adjacent control.inline_field_source_replacements at C:1908 is a borrowed getter over actual pending edits, not a new parser/writer or missing inherited Field producer. Its borrowed values and Native copies retain their existing work accounting. Actual selected run Fields in append_control_field_source_replacements already call Field::source_replacement_with_body_work. Q1799 does not broaden that getter or infer Source authority from pending edit bytes.
+
+No second Native implementation of the source replacement walk is selected. The helper still retains accepted controls/revisions, run boundaries, next_run, public source coverage and original output order. Existing FieldStories root creation, old validation frontier, staged candidate installation and actual layout/navigation descendants remain governed by the approved contract. No signature change to public Native/Python methods or new root is introduced. After adoption the active source owner acknowledges this plan against its latest actual code, including Q1798 and any later Root changes.
+
+## Discriminating tests in existing carriers
+
+All old tests and literal/profile values remain. Use existing lower text::tests and Native field/document test modules. No new test binary/file/module, private controller, registry injection or quota hook.
+
+| Control | Genuine operands and required assertion |
+| --- | --- |
+| Healthy public Some versus old None | Actual parsed simple and complex Fields, unchanged and modified cache, same source/context/input. Retain independent actual return coverage and appended ordered pairs, exact source/replacement bytes and preexisting sentinel vector. Finish real supplied parent clear. No is_ok-only value check |
+| Shared physical span | Real existing begin/result/end group sharing a run with text and its actual span owner. Full old physical coverage, one actual group pair, exact untouched raw or modified detached output and next_run/canonical-source correspondence. Same-parent positive is not another created span |
+| No Field/run versus no Source | Real empty/non-Field/out-of-range paragraph calls retain count1/no append on clear parent. Real valid Field::new has no Parsed source and retains MissingElement, not empty success. Repeat those actual cases with genuinely refused parent and preserve entry-gate ordering rather than fake flags |
+| Existing real refusal | Reuse T:42551 actual parsed q:PAGE source/no-span setup and fx405_exhaust_field_parent_by_real_source_closure. The actual first closure must succeed with positive demand, finite existing bound reaches real refusal, new public entry then refuses with sentinel unchanged. Keep the old private test and its fresh independent healthy counterpart. No generated input or manual namespace-spent/limit assignment |
+| Partial append and later old error | One genuine current Run containing a clone of an actually parsed no-span Field followed by a legitimate Field::new, not forged private Field/Source internals. Verify source getter prerequisites. The non-span loop appends the parsed pair, then the new Field's actual missing-source error leaves that first pair plus sentinel. A same-input old None counterpart fixes its exact coverage/error/output ordering. If actual model or grammar rejects setup earlier, preserve that first frontier and use an existing genuine multi-Field carrier rather than weaken expected partial effects |
+| Earlier model_fields error priority | Use an existing representable old Field model/admission-error fixture through the actual ordinary constructors. Under clear and genuinely sticky parent, the new entry must retain the SAME earlier model_fields cause, before _in's Body gate. No fabricated OOM/huge-slice/error callback is evidence. If unavailable, that branch stays explicitly unqualified rather than a guessed RED |
+| Error after paid prefix | Actual namespace-producing parsed source with old writer/retained context, successful earlier pair/copy and a later real refusal. Observe existing successful spent prefix, no failed debit, retained output and sticky owner. Do not give each Field or span another account |
+| Native current-source lifecycle | Genuine staged main/related/control/revision/textbox parent routes and original-before-staged helper. Verify no local acquisition, same parent through real Source pairs, exact old source errors/cardinality, actual install/reopen/held-state results and old errors on late failure. A private core call alone cannot qualify this public caller gap |
+| Lifetimes/old optional paths | Account stores only numbers. Temporary source/replacement Vecs and completed pair output borrow no parent. Preserve scope restoration and all earlier/later old side effects. A real old catch can swallow its actual error, but same-parent sticky refusal prevents final success without renewal |
+
+The additive API itself does not require inventing an old semantic failure. Real characterization plus a sensitivity that replaces the Native new call with the old None route can discriminate parent loss using the actually refused parent, after genuine setup. Source/static checks and compiler failures are not semantic RED or mutant kills. Profile constants may not be tuned to obtain the desired result. No runtime occurred in this proposal.
+
+## HLD, API8 and compatibility
+
+Add exactly one row for CT_P::field_source_replacements_at_with_body_work to the operative API8/current public lower writer/append inventory, with the full signature above. The old public signature and ordinary comparison callers stay exact. doc(hidden) is still public additive Rust surface. No struct field, Source type, public input, Native/Python/WASM/CLI entrypoint or generic changes. Include this symbol and old compatibility in API docs, installed/package/WASM and final three-host SemVer/F321 union, without choosing a version, tag or publication now.
+
+Use the existing F405 HLD03/04/10/12/14 list. Document lower ownership and one existing substantive append core in03, real source/context/group/partial-append and no new Source authority in04, exact public companion/ordinary signature in10, genuine Some/None/old-error/prefix/span/caller controls in12, and actual inherited consumer closure in14. No new HLD file or competing budget policy. Pending HLD preparation must treat this new approved-but-not-yet-implemented endpoint as ineligible for current-availability prose until coherent actual source and callers qualify.
+
+## Remaining gates and end
+
+This packet supplies no source/runtime lease. Independent different-agent contract review precedes Root adoption. Actual author then acknowledges current canonical revisions, implements only selected source/callers, seals coherent source/cfg/work/old-test preservation and runs separately granted appropriate checks. A new incompatible current caller or unrepresentable mandatory positive reopens normal source/design work.
+
+All full FieldStories/notes/paginator/layout root and descendant migration, Q1792 controls,75+14/C12, C9b fixed profile qualification, remaining C11 related/live-install/near-limit, work/storage/error/lifetime proofs, HLD/API/SemVer,21-selector/four-configuration LOCAL, full working microscope, provider integration/ancestry and final Native/Python/Word/schema/hash49/resource/CI/F321/sprint union remain due. Frozen Source26/27 partial checks and actual failure history keep their own epochs. No provider/completion/status evidence is added. END normal author.
+
+
+### Complete adopted Q1799 caller census
+
+```json
+{
+  "method_matches": [
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 24246,
+      "kind": "declaration",
+      "text": "pub fn field_source_replacements_at("
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 24252,
+      "kind": "call",
+      "text": "self.field_source_replacements_at_in(run_idx, output,(&mut work, None))"
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 24255,
+      "kind": "declaration",
+      "text": "pub(crate) fn field_source_replacements_at_in("
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 27251,
+      "kind": "call",
+      "text": "paragraph.field_source_replacements_at_in(boundary, &mut replacements,(&mut *work, body_work))?;"
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint18-20261201/after/crates/rdocx-oxml/src/text.rs",
+      "line": 42569,
+      "kind": "call",
+      "text": "assert!(paragraph.field_source_replacements_at_in(0, &mut output, (&mut word, Some(&parent))).is_err());"
+    },
+    {
+      "path": ".claude/scratch/F-X405-implementation-checkpoint15-20261201/after/crates/rdocx-oxml/src/content_control.rs",
+      "line": 1531,
+      "kind": "call",
+      "text": "let associated = paragraph.field_source_replacements_at_in("
+    },
+    {
+      "path": ".claude/scratch/F-X405-Source27-FieldStories-layout-partial-20261201/after/crates/rdocx/src/field.rs",
+      "line": 27338,
+      "kind": "call",
+      "text": "boundary + paragraph.field_source_replacements_at(boundary, &mut replacements)?;"
+    },
+    {
+      "path": ".claude/scratch/F-X387-Q1793-source53-20261201/AFTER-comparison.rs",
+      "line": 23375,
+      "kind": "call",
+      "text": "if paragraph.field_source_replacements_at(shared_index, &mut owners)? != coverage"
+    },
+    {
+      "path": ".claude/scratch/F-X387-Q1793-source53-20261201/AFTER-comparison.rs",
+      "line": 34334,
+      "kind": "call",
+      "text": "|| paragraph.field_source_replacements_at(logical, &mut replacements)? != coverage"
+    },
+    {
+      "path": ".claude/scratch/F-X387-Q1793-source53-20261201/AFTER-comparison.rs",
+      "line": 43715,
+      "kind": "call",
+      "text": "if paragraph.field_source_replacements_at(index, &mut owners)? != coverage"
+    },
+    {
+      "path": ".claude/scratch/F-X387-Q1793-source53-20261201/AFTER-comparison.rs",
+      "line": 45661,
+      "kind": "call",
+      "text": "paragraph.field_source_replacements_at(modeled_index, &mut sources)?;"
+    },
+    {
+      "path": ".claude/scratch/F-X387-Q1793-source53-20261201/AFTER-comparison.rs",
+      "line": 53809,
+      "kind": "call",
+      "text": ".field_source_replacements_at(0, &mut replacements)"
+    }
+  ],
+  "Native_parent_routes_Source27": [
+    {
+      "line": 1716,
+      "text": "groups.push(staged_paragraph_field_source_replacements(paragraph, body_work)?);"
+    },
+    {
+      "line": 27122,
+      "text": "staged_paragraph_field_source_replacements(&paragraph.paragraph, body_work)?"
+    },
+    {
+      "line": 27298,
+      "text": "let original = staged_paragraph_field_source_replacements(original, body_work)?;"
+    },
+    {
+      "line": 27299,
+      "text": "let staged = staged_paragraph_field_source_replacements(staged, body_work)?;"
+    },
+    {
+      "line": 27312,
+      "text": "fn staged_paragraph_field_source_replacements(paragraph: &CT_P, body_work: &ParseCaptureWork<'_>) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {"
+    },
+    {
+      "line": 27329,
+      "text": "replacements.extend(staged_paragraph_field_source_replacements(content, body_work)?);"
+    },
+    {
+      "line": 27359,
+      "text": "output.extend(staged_paragraph_field_source_replacements(paragraph, body_work)?);"
+    },
+    {
+      "line": 27370,
+      "text": "output.extend(staged_paragraph_field_source_replacements(paragraph, body_work)?);"
+    }
+  ],
+  "ordinary_comparison_public_calls": 5,
+  "Native_inherited_public_call_to_migrate": 1,
+  "private_existing_consumers_unchanged": "ordinary adapter, paragraph cache writer, inline control span writer, owning test",
+  "current_Base_rebind_required": true,
+  "ordinary_Root_crates_search": "same method owner families at read-time, not moving worker authority"
+}
+```
+
+
+## Q-S961-INT-1800, Root adopted same-parent restart identity repair
+
+Root adopts the concrete recommendation in the ended independent Source27 incremental review `.claude/reviews/F-X405-Source27-incremental-pass-1.md`, SHA-256 `f799797879acd82def7bae94df39690266b77cb93cb130294f6f26ddd07d9d96`. One defect, zero smells and zero nitpicks. This is remediation of the existing selected same-parent contract, not a new public API or account domain. That report uses the Source27 bd9 prefix as its contract epoch. Q1798 was separately adopted into475d before this appendix and remains authoritative. Its report wording awaiting adoption is historical, not an outstanding approval.
+
+Carry the actual borrowed work through matches_memoized, memo identity, take_identity, compute and restart_body_identity into the existing inherited document serializer. Preserve paragraph/table admission, fingerprint and real owner-row short circuits, all memo states and byte identities, original Option catch and error priority. Keep the local None from an actual serializer error while sticky refusal remains visible to the actual enclosing finalizer. Store no account in Engine or persistent cache. Never acquire from the copied wrapper.
+
+Close all four actual production families in frozen Source27 engine.rs5875/5896/5919/6931. Close test facade matches3748/use26077, for_content3802 before its first serializer, direct helper26519/26538, memo comparisons26151/26158/26343/26349/26354/26357/26370/26377 and note-owner26541. Standalone tests acquire from actual original content before the first producer and finish only otherwise-successful acceptance. Negative and retained-owner shortcuts still skip their old writer. Current source re-census remains required.
+
+Add genuine directed control forcing actual memo identity serialization under the same original-input parent, separate from unchanged-owner shortcut. Preserve healthy byte equality, memo reuse and computation/storage controls. Prove cumulative namespace work and genuine refusal at that serializer and enclosing gate, without fake counters, tuned profiles, Source inference or a None retry. Frozen Source27 failed checks and review do not qualify this repair. A complete changed-source packet, genuine affected review, affected compilation/runtime, full working microscope, work/caller/HLD/LOCAL/provider/final gates remain due.
+
+
+### Q1799 review documentary successor
+
+The independent reviewer normalized one prose semicolon in its citation-alias paragraph after the staged prose gate. The report now hashes to `7f5b34b70213872e6f07155d3a0d727ea9e128bf7a70e9e37ecc4bcaf63e7fb8`. Verdict, mechanism, citations and adopted obligations are unchanged. The preceding adoption retains its original review identity as history. This paragraph supplies no implementation or execution claim.

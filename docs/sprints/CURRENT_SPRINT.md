@@ -10677,3 +10677,8 @@ Source27 ordinary scoped CHECK1 exposes current NoteRegistry::build in existing 
 ## Q-S961-INT-1799, F-X405 retain inherited work in staged paragraph source replacements
 
 Source27 staged_paragraph_field_source_replacements has the actual parent but calls the ordinary public CT_P::field_source_replacements_at. Its existing private contextual core is inaccessible across the crate boundary. Prepare and independently review the smallest substantive public contextual companion before lower text.rs edits. Preserve ordinary signature, model_fields work creation and old error order, actual selection and output appends, and the same inherited parent. No extra root, allowance, Source authority or numeric hook is authorized. Runtime and complete caller closure remain pending.
+
+
+## Q-S961-INT-1800, F-X405 retain layout work in restart identity serialization
+
+Source27 independent incremental review identifies actual RestartBodyIdentityMemo::compute calling restart_body_identity without the live context at frozen engine.rs3915. That producer copies the current Paragraph/Table into a derived document and invokes ordinary to_xml at3976. Thread the actual existing parent through memo compute/identity/take and the substantive identity serializer, retaining the original Option error catch and cache behavior. Do not reacquire from the derived wrapper, mint Source, change the identity bytes or erase an escaping old error. Finish the independent review before remediation and qualify the affected actual production and test callers.
