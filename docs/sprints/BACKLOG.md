@@ -9545,9 +9545,16 @@ Independent Q1757 contract pass1 D1 finds the proposed to_bytes_in parent route 
 
 Independent Q1757 contract pass1 D2 finds C2 and C6 lack a finite literal, complete held-slot and Arc budget derivation, actual kept-model eligibility and distinct read/save declaration-debit proof. The Source12 direct cursor-None demand98 does not prove the full cursor-bearing Native route. Pin the actual Body-local namespace declarations, full selected input census and reached producer phases. Derive both exhausting and healthy partners from source, retaining exact old-error and semantic-disagreement controls. Preserve the original material and all unqualified setup boundaries. No quota adjustment, debit setter, learned constant, extra parser/getter or generated-input reseed is approved.
 
+Independent contract pass2 closes the prior absent-finite-material finding. The sealed344-byte and211-byte inputs and stated859/331 slot sums and124 multiplier are arithmetically consistent. Reader-only and complete-transport profiles are separated. Actual branch, producer and multiplicity qualification remains an ordinary execution gate. No current Native success or semantic RED is inferred. Q1758 still needs complete reached helper transport, and the separate secondary oracle is registered as Q1761.
+
 
 ## Q-S961-INT-1760, F-X387 return chosen-input ancestry separately from selected-view metadata
 
 Source44 implementation closes a concrete handback gap: the opaque lower tree retains original chosen-input ancestry and actual copy edges, but its approved emit pair exposes only the selected-view forest. Native needs both original SOURCE identity and selected-view control spans. Preserve all existing observation coordinate meanings. Select a separate additive chosen-source result carrying original nodes, per-node completion, current-control to original-node routes and actual finite copy edges. Do not mix coordinate systems or substitute typed routes, equal values, a data pointer or physical permission. The immutable seam proposal and source snapshots require genuine changed-contract assessment and Root adoption before that return/API refinement is coded. Other approved Q1749 implementation continues.
 
 The genuine affected contract pass reports zero findings and Root has adopted this separate result in the sole plan. The source owner must acknowledge the new plan before applying the triple and all consumers. Source44 implementation, runtime and complete feature qualification remain pending.
+
+
+## Q-S961-INT-1761, F-X405 retain resource-aware canonicalization debug checks
+
+Independent Q1757 contract pass2 D2 finds a second sequential debug oracle in the selected save continuation. canonicalize_drawing_ids executes its primary at document.rs:31080, whole reference at:31084 and unconditional assertion at:31085. assert_same_canonicalization at:10673 also performs two ordinary model serializations at:10689. Specify same-parent transport, precise status and old-error comparison policy, and actual ordered serializer prefixes for this oracle too. Preserve clear-status semantic assertions and old None behavior. No skipped reference, hidden work, independent reseed or reset is approved. This is a separate prospective publisher of the Q1757 resource-frontier mistake, with no runtime witness claimed.
