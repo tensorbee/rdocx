@@ -9657,3 +9657,21 @@ Independent Source17 review D2 finds lower document.rs16781 sends genuine work=N
 Bounded source analysis of frozen Source17 finds its authored C10 healthy setup cannot obtain the asserted source-qualified record. The fixed344-byte source lacks the canonical writer XML-declaration head and retains body-local q/x declarations. The existing-record route is excluded by the fixture, canonical and whitespace routes fail their actual head comparison, and the kept producer rejects nonempty body declarations. Its expect at Native document.rs89570 precedes capture acquisition and ProvedSome. Preserve the fixed C2 input, all original profiles and current unavailable setup history. Obtain a different bounded assessment before selecting any source-proved distinct fixture or producer amendment. No profile change, forged record, early return as successful coverage, Native failure or semantic RED is supplied by this static finding.
 
 F-X387 actual Source48 causal disposition: independent lower and Native reports establish Q1772 authentic copied-forest eligibility and Q1773 proven physical empty-property qualification defects. Each actual failed assertion qualifies only its narrow current-contract RED after valid setup. Keep lower parser/getter behavior, global legacy fallback, independent metadata channels and all old literals/assertions. Source49 normal repairs are authorized, with no full LOCAL or provider credit.
+
+
+Q1774 Source18 actual type frontier: earlier lower missing operands are repaired and compilation reaches Native. Eleven staging calls pass a bare actual capture where optional Some is required, relationship replay at document.rs30989 supplies its XML/bool tuple to a Vec receiver, and the new bookmark test at89635 omits Box around its Paragraph payload. Preserve the actual parent, discarded replay flag policy and real Box ownership. Complete these caller/type sites together without changing fixtures or old errors. Actual Root96291 waited outer1 and all child guards qualify. No runtime or provider credit.
+
+
+## Q-S961-INT-1777, F-X405 close the cross-crate namespace producer callable
+
+Actual Source18 Native CHECK E0624 at document.rs6079/6116 calls lower ParseCaptureWork::admit_namespace, which is crate-private at lower document.rs6611. The selected same-parent namespace replay bill is real, but that direct cross-crate callable is unavailable. Select and independently review an exact actual namespace attribute-output boundary that preserves existing escaping, selection, error order, output and real byte charging, without publishing a raw numeric debit/capacity hook or adding a parser/replay. A public producer-specific helper is prospective until Root adoption, with exact callers, ownership, work, HLD/API and SemVer impact. Unaffected caller repairs may proceed.
+
+
+## Q-S961-INT-1778, F-X405 remove the introduced Native unused-parentheses warnings
+
+Actual Source18 CHECK emits new unused_parens warnings at Native document.rs30616 and34493 around match expressions. Remove those redundant parentheses while preserving operand order and outputs, with the Native caller repair. Existing lower dead-code warnings remain separate full-scope debt. No runtime or semantic result follows from this style repair.
+
+
+## Q-S961-INT-1779, F-X387 preserve late direct empty-property presence through the whole guard
+
+Independent Source49 applied pass 1 finds the Q1773 repair still loses qualified direct Empty-rPr after the first text slot. Native comparison.rs16156 returns the earlier cached None property, text merging at17647 skips the presence projection, and run close18328 emits no property atom after display. The unchanged lower parser admits suffix and between-text shapes while retaining semantic None. Repair the actual same-run guard property and atom invariant for every proven admitted direct Empty-rPr, including after the final display child. Preserve parser/getter/model, real ordinal/source association, residual Errors, old fallback and transparent homogeneous fragments. Add real suffix and between-text package/load controls in both directions. Source49 CHECK0 is type evidence only. Its lower copied-forest repair has zero review findings. Register this residual separately while preserving Q1773 history.

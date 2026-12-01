@@ -9587,3 +9587,56 @@ No new implementation source file/module is added beyond amendment2's existing b
 ### Immutable selected source indexes
 
 The full1127-row occurrence index and later caller supplements remain mandatory rebind evidence in .claude/scratch/F-X405-Q1757-debug-reference-direction1-20261201. Packet manifest identities are originald3c95bb55d1b4d38ff5999ce883f02433a55152932c15d5f80771a0d48486898, amendment1 2d01c49f9b442021990457eb8f31fd8d4c1089e567f355b0c41ab66a7d7e4d69, amendment2 11adcf62500266a718505de24de4a4c77cf0318a6e49c499c4e5a58d7ff41ff3 and amendment3 e47de9ae617edef97e0ff3b7fd7f4b310398555cfcfe00ad30fb0b2344def9cf. All members authenticated at adoption. None of the prior runtime failures or profiles is overwritten.
+
+
+## Q1777 adopted namespace attribute producer amendment, 2026-12-01
+
+Root adopts the complete bounded proposal below after the genuinely independent contract pass 1 reports zero defects, zero smells and zero nitpicks. The prior approved contract remains intact. This selects an additive actual output operation and its explicit tests, API and HLD obligations. It supplies no compilation, runtime, provider completion or final acceptance. Existing C10 and C11 qualification debt remains. The implementing owner must acknowledge this exact new canonical revision before applying the API.
+
+# F405 Q1777 actual namespace attribute producer boundary
+
+Prospective proposal only. The author owns F405 implementation, not an independent approval. Current adopted eeb contract does not yet authorize this additive public endpoint. Source18 failed CHECK is compiler evidence, not semantic RED. Source19 safe Native repairs leave both private debit calls unchanged and still uncompiled. No lower visibility, public API or Q1777 caller has been applied.
+
+## Actual gap and selected operation
+
+Frozen Source18 Native document.rs:6075-6081 and6112-6118 escape each selected missing declaration using the existing escape_word_attribute, compute name length plus escaped value length plus4, call lower pub(crate) admit_namespace, then push that actual attribute. Source18 lower document.rs:6611 keeps that numerical debit crate-private. The Native calls cannot compile across the crate boundary. Making the debit public would expose a charge-only API rather than the actual producer and is rejected.
+
+Select one additive #[doc(hidden)] public method in the existing impl ParseCaptureWork of lower document.rs:
+
+```rust
+pub fn try_push_preescaped_namespace_attribute(
+    &self,
+    element: &mut quick_xml::events::BytesStart<'_>,
+    declaration_name: &str,
+    escaped_value: &str,
+) -> crate::Result<bool>
+```
+
+The concrete Result is the existing lower OxmlError result. Ok(true) means exactly one actual push completed. Ok(false) means only checked length arithmetic overflow, no debit and no mutation. Err is the actual existing Body refusal/unavailable error before any push. This explicit overflow discriminator preserves Native's existing Error::Other string without introducing an error type, a callback/generic or error-text classification. The boolean is not a quota/refusal predicate or permission. No numeric amount is supplied or exposed.
+
+The method computes declaration_name.len().checked_add(escaped_value.len()).and_then(add4). On overflow return Ok(false). Otherwise invoke the existing private admit_namespace with that derived amount, release its state lock as the old call does, and execute the actual element.push_attribute((declaration_name.as_bytes(), escaped_value.as_bytes())), returning Ok(true). No second writer, Reader, namespace scan, parse, replay, getter, owned copy of either argument or escaping operation is added. This is the substantive actual output operation shared by the two existing Native producers, not a forwarding-only debit wrapper. Lower byte emission remains quick_xml's same push.
+
+## Name validation, escaping and old Results
+
+The endpoint takes the same prevalidated declaration name and preescaped value as the existing producer. It does not add stricter QName/URI/duplicate validation. Native apply_namespace_declarations at3365-3386 already visits actual attributes, propagates their old parse/UTF8/decode errors and selects names equal to xmlns or beginning xmlns:. Existing owner matching at5598 onward and conflict selection at6040 onward execute first. Keep that exact accepted domain, including old alias/default-prefix handling. This public output helper has the same syntactic input responsibility as BytesStart::push_attribute. Its arguments confer no Source authority or metadata qualification.
+
+Native retains its actual escape_word_attribute at lib.rs:186-191: pinned quick_xml escape then tab/LF/CR decimal references. It calls this once before the new method, in the same loop position as now. Do not escape in lower or validate by reparsing. After Ok(false), Native returns exactly Error::Other("namespace replay declaration byte overflow".into()). After Err, the existing Error::from(OxmlError) propagation preserves Body refusal/unavailable. There is no mapping by matching an error string. Earlier namespace conflict, source-range failure, escaping/allocation behavior and old I/O errors keep their order. A refused attribute never reaches push or any following writer call. Successful pushes precede the same compose_sources/active_event/write_event or direct writer.write_event. No finish/check_refusal is substituted for admission.
+
+## Both producers and complete callers
+
+Both replacements are confined to replay_nested_namespace_declarations_in. For Some(parent), call the new actual push and map false to the existing Native overflow error. For None, retain the old direct push with no checked-length/account/helper call and no new allocation/work.
+
+1. Source/recipe branch at6065 onward retains BytesStart::new("x"), real input_range lookup, attributes.as_ref()[1..], compose_sources with the current source and generated declaration bytes, actual active_event, write_event and retained event lifetime. The helper appends to this very attributes buffer.
+2. Direct branch at6111 onward appends to the existing actual borrowed event element after selection and escaping, before the unchanged Start/Empty writer. No shell or Source recipe is invented.
+
+There are three production callers of the shared replay: ordinary with_spans facade5485 passes None. Selected opaque_relationship_ids_from_serialized_story30988 passes actual optional parent and deliberately discards the retained-owner boolean for its existing Vec consumer. Selected flush_document_to_package_in36046 preserves both bytes and has_retained_owner for its old policy. Four direct tests at127343/127395/127481/133882 pass None. The ordinary replay facade calls the with_spans facade. All call operands/Results remain unchanged except the two actual attribute pushes. No other publisher, caller or API requires migration. CURRENT-SITES.json pins full signatures/arguments and both producer excerpts to the actual frozen Source18 epoch.
+
+## Ownership, work, compatibility and directed controls
+
+The method borrows the same parent and output for one push. It neither clones, retains, finishes nor creates a parent and stores no lifetime in the output. One checked amount and one private debit remain per actual appended attribute. Count precisely name bytes + escaped value bytes +4 for space, equals and two quotes. Actual output allocation/copy remains BytesStart's existing buffer growth. Do not claim capacity is an exact allocator bill. Allocation failure and prior debit retain their old behavior. If an actual later attribute fails, prior successfully appended/debited prefix remains charged. No refund, new ceiling, allowance or Source credit. Existing source/recipe observation work continues to observe the same actual copies. No new observer/global registry or invented zero work.
+
+Required lower tests in the existing document module use a real input/model parent and actual BytesStart: healthy exact appended declaration/output/delta, default and aliased names, preescaped quote/ampersand/tab/LF/CR byte agreement with the existing direct producer, real repeated appends to actual finite refusal, unchanged output on sticky/refused attempt, genuine independent healthy parent and prior successful prefix preserved before a later refusal. No numeric/debit setter or charge-only test. Checked overflow is statically exhaustive on the actual three checked additions, not fabricated impossible slices or an unsafe allocation claim.
+
+Required Native controls use real current nested owners and the same original XML: Some recipe and Some direct branches both append at least one genuinely missing declaration, exact selected output/custody and retained-owner behavior agree with None. Real same-parent refusal blocks the actual push before later I/O. Old conflicting declaration and invalid serialized source-range errors win at their old stage. Failed pending attribute does not erase a prior charged prefix. Existing no-target/alias/default/foreign/opaque/entity and actual copy-ledger controls remain. No fixture substitution, new ENV/filter or expected-output learning. All are unrun source obligations until actual ordinary qualification. Existing Source18 foreign-word control remains unqualified until its body actually passes.
+
+This is a visible additive Rust parser-metadata/work API despite doc(hidden). Existing admit_namespace stays pub(crate), every old public signature stays exact, no new type/module/file/trait/generic/flag. Disclose in F405 HLD5:03 owner/cross-crate producer boundary,04 output/namespace/old errors and work,10 additive hidden Rust API compatibility,12 real producer/failed-prefix tests,14 true F405 scope and remaining gates. No Python signature, release version or completed-provider claim follows. Root adopts the bounded amendment only after different changed-contract assessment. Source19 must then implement the actual push and all required controls, freeze/review/typecheck separately. No current compilation, Native or LOCAL success is claimed.
