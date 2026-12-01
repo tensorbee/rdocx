@@ -4707,3 +4707,40 @@ A future extension could only retain and hand over genuine field/scope facts fro
 ## Requested next disposition
 
 Root should adopt this explicit Q1717 changed discriminator contract after different review0, then grant only the bounded existing-test revision. Preserve Source33's failed-premise source as immutable history and its Native prep unexecuted. New current capture/refusal/root-proof and cached-positive premises must fail honestly if unavailable. No expectation is weakened on an actually supported Source surface. All original fixtures, four geometries, work/role/physical/foreign/missing-proof oracles and pending cleanup/HLD/strict/full/scoped/LOCAL/lifecycle/final requirements remain. This is not product GREEN or proof of unperformed runtime. END readonly proposal.
+
+
+## Adopted Q1725 Q1726 Q1730 test correction
+
+Root adopts the independently reviewed candidate2 disposition on 2026-12-01. Exact scratch material is MF700bdba3, candidate43d8dc8d and prospective appendixf0c3e46b. Different affected contract/candidate pass2 has zero defects, zero smells and zero nitpicks. Candidate1 and its D1 review remain immutable. Preserve the entire earlier d3f53446 prefix and all unrelated contracts, product findings, LOCAL and final obligations.
+
+This bounded correction supersedes the unsupported PAGE/DATE error premise and the earlier Q1335 removal-based source-error fixture with the source-derived sixth ordinary paragraph Run and its separately isolated well-formed control-owner competitor below. Preserve the historical failed oracle and unvisited competitor in their actual beforeimages and execution packets. No old production helper, accepted grammar, instruction rule or Source permission is changed.
+
+Q1725 stays byte exact candidate1: PAGE/DATE helper-only Ok characterization,
+source-derived ordinary sixth-Run5of6 error, isolated well-formed control-owner
+competitor, combined priority, and unchanged later property/namespace/held tests.
+No helper rejection, arbitrary Err or runtime outcome is invented.
+
+Q1726 implements plan715-728 and1069 explicitly in the same existing work body.
+A substantive local closure calls actual SourceSnapshots::body in two concrete
+modes. G uses the actual source Document/body/bindings, true graph capture and
+real part Arc/hash/length. P uses properties_only, no graph capture, empty story
+and no part metadata. This work-test wrapper's actual coordinates and parser body
+are None. Its G baseline preserves those None operands and does not install a
+body-base coordinate merely because a body range is available. That is the exact
+selected-call interpretation of plan715's actual-origin requirement, not a new
+MODEL root, Source or waived provenance.
+
+Flat and nested inputs perform distinct reset/G/save, reset/P/save and
+reset/final-guard/save periods. Complete94-field G/P work vectors are retained and
+reported numerically. Baseline source facts and absence of display qualification
+are independently asserted. The complete15-field acquisition vector has explicit
+labels and compares actual guard to independent G+P fieldwise. Flat G/P literal
+facts and the nested real graph remain distinct. No global multiplier, guard-total
+calibration, hidden old read, counter redefinition, quota or budget change.
+
+Other native qualification/byte/property/segment/wrapping/scope assertions remain.
+All original clone/restore and failed-prefix rollback code is exact. Source38's
+new retained-child-candidate diagnostic is preserved by rebasing on Source38,
+not the older Source37 beforeimage. Product prefix and other286 functions remain.
+
+The correction remains uncompiled and unrun. The worker must acknowledge this exact current revision before application, preserve its Base and carried changes, and receive a separate bounded source grant. Applied-source assessment and a separate serialized native grant remain mandatory. Actual baseline source facts, isolated old errors, combined priority and all assertions must qualify. Preserve unexpected actual frontiers without learning a new expectation from output. No semantic or provider completion follows from adoption.

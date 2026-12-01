@@ -9386,3 +9386,18 @@ Independent review of the proposed Q1725/Q1726 test correction finds that source
 ## Q-S961-INT-1731, F-X405 reconcile all current legacy context initializers
 
 The current caller census has eighteen PropertyReplayContext initializers. The approved twelve-site list omits five existing styles callers and one border caller. Extend the lower migration scope to those two existing files only for six capture: None legacy initializers, preserving all existing operands and behavior. Keep public storage collection in the original central fold and every active recursive capture on its same genuine parent. The sole plan records this bounded actual caller delta, with different changed-contract assessment and explicit implementation grant before those edits. No new account, Source, allowance, public surface or runtime credit follows.
+
+
+## Q-S961-INT-1732, F-X387 observe modeled metadata at missing held edges
+
+The Q1724 carrier investigation proves that existing graph_control_links does not descend certain current Table, Row, Cell and Paragraph content edges. Calling previously unreached full graph branches would add old checked reads, relationships and possible errors. For the prospective design, adopt finite metadata-only descent at those missing edges during the existing control-links phase, with actual held visits and storage counted. Preserve all old graph and Field getter calls, Results and ordering. Do not add a second whole-owner pass, parser or new checked getter. Full concrete edge/caller and availability closure, different contract assessment and an explicit implementation grant remain required before source work. This design ruling does not approve the unfinished carrier or grant Source authority.
+
+
+## Q-S961-INT-1733, F-X405 carry the account through the existing Body wrapper
+
+The current private Body wrapper receives the real emitted parent and optional old writer work but lacks the separate Body capture input. Add one final optional capture operand to that existing substantive wrapper and the existing document contents writer, then forward the already selected genuine MODEL or scoped parent at their actual callers. Body has two current calls, while document contents has three. The removed glossary detour is historical. Preserve grouped descendant contexts, old-prefix/error order and independent versus inherited ownership. Different changed-contract assessment and explicit implementation grant precede this bounded private migration. No new wrapper, public API, Source, account permission or allowance is created.
+
+
+## Q-S961-INT-1734, F-X387 end the diagnostic index borrow before capacity observation
+
+Independent material review of the temporary taken-gate proposal finds that its later owner_index.is_some use extends the mutable HashMap entry borrow across the existing owner_indexes.capacity observation. Cache the copied test-only availability boolean immediately after the selected lookup and before that capacity closure. Print the copied value later, preserving every original lookup, predicate, proof, insertion and counter once and in order. Preserve the failed proposal and obtain different affected assessment before application. This is a diagnostic setup defect, not a product cause or semantic test result.
