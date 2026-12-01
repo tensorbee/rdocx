@@ -9779,3 +9779,33 @@ Source27 staged_paragraph_field_source_replacements has the actual parent but ca
 ## Q-S961-INT-1800, F-X405 retain layout work in restart identity serialization
 
 Source27 independent incremental review identifies actual RestartBodyIdentityMemo::compute calling restart_body_identity without the live context at frozen engine.rs3915. That producer copies the current Paragraph/Table into a derived document and invokes ordinary to_xml at3976. Thread the actual existing parent through memo compute/identity/take and the substantive identity serializer, retaining the original Option error catch and cache behavior. Do not reacquire from the derived wrapper, mint Source, change the identity bytes or erase an escaping old error. Finish the independent review before remediation and qualify the affected actual production and test callers.
+
+
+## Q-S961-INT-1801, F-X405 retain inherited work in legacy-form source-order mutation
+
+The actual set_nth_legacy_form_in_field helper has the current Body parent but calls the ordinary public Field::set_nth_legacy_form_value_in_source_order. That lower adapter passes None into its private mutation core and reacquires from the Field. Select and independently review a minimal substantive inherited public companion before editing the lower API. Preserve validate_legacy_form_owner first, actual nested source order, mutable remaining counter and reached partial mutation/errors, separate optional Word work and the same supplied Body parent. No private numeric hook, extra acquisition, warning suppression or Source authority is selected.
+
+
+## Q-S961-INT-1802, F-X336 correct first-materialization census citations
+
+Independent review found two documentary anchors in the bounded uncopied-header/footer census need correction. The frozen related_story_source_parts declaration is Native36847 with relationship walk36852 onward, not36842. The actual checked render constructor and part operands are archived template2838 to2850, not the comments collection at2834. Correct only the evidence citations in a separately authenticated successor and obtain a clean affected review. Preserve the factual unresolved eligible Field/current-image edge and every A1-A9/provider/prototype/representative requirement. No source or runtime change is authorized.
+
+
+## Q-S961-INT-1803, F-X405 retain inherited work in inline-control legacy mutation
+
+The actual inherited set_nth_legacy_form_in_control helper at frozen Source27 field.rs2366 calls the ordinary CT_Sdt::set_inline_legacy_form_value. Frozen Source15 content_control.rs1444 performs its own Control acquisition, so the distinct Field companion cannot close this edge. Independently design and review a minimal substantive inherited control mutation entry. Preserve actual preflight and Word model-work order, candidate clone and staged core, projection and physical coverage, false and true results, old error priority, and atomic candidate installation after the same parent succeeds. No Source authority, extra account, exposed private numeric core or duplicated mutation algorithm is selected.
+
+
+## Q-S961-INT-1804, F-X405 reconcile residual private-adapter warnings
+
+Actual Source28 CHECK2 reports unused ordinary private projection/parser/layout adapters in lower and Native crates after inherited callers migrate. Reconcile each actual warning against the complete current caller and configuration census. Keep an adapter only for an actual admitted remaining consumer or genuinely used test facade, then make that use explicit. Remove obsolete private adapters when their real callers are closed, with preservation evidence. Do not suppress warnings or rename an unused work parameter to hide a missing parent. The distinct Field and inline-control account losses remain Q1801 and Q1803. No blanket deletion of incomplete provider variants or public API is authorized, and strict warning-free qualification remains due.
+
+
+## Q-S961-INT-1805, F-X405 correct prospective legacy-setter HLD paths
+
+The first Q1801 prospective proposal used three shorthand HLD filenames that do not match the canonical impact list. Its corrected successor must name 04-opc-and-packaging.md, 10-bindings-spec.md and 12-testing-strategy.md alongside03 and14. Preserve the original sealed proposal and manifest as historical evidence and authenticate the documentary successor before independent review. The selected API and behavior are unchanged. No new HLD file, source, runtime or scope is authorized.
+
+
+## Q-S961-INT-1806, F-X387 type the observed whitespace byte borrow
+
+Actual Source55 CHECK1 reaches E0282 at comparison.rs18180 in the new metadata-only whitespace predicate. The AsRef target of text.as_ref().iter() is ambiguous. Bind its actual existing event bytes as an explicit borrowed byte slice, then run the remaining authorized scoped check. Preserve the exact iterator, short-circuit order, observations, source, eligibility and error semantics. No extra read, clone, mechanism or runtime qualification is selected.

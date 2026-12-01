@@ -10479,3 +10479,526 @@ Add genuine directed control forcing actual memo identity serialization under th
 ### Q1799 review documentary successor
 
 The independent reviewer normalized one prose semicolon in its citation-alias paragraph after the staged prose gate. The report now hashes to `7f5b34b70213872e6f07155d3a0d727ea9e128bf7a70e9e37ecc4bcaf63e7fb8`. Verdict, mechanism, citations and adopted obligations are unchanged. The preceding adoption retains its original review identity as history. This paragraph supplies no implementation or execution claim.
+
+
+## Q-S961-INT-1801 and Q-S961-INT-1803, Root adopted complete legacy setter contracts
+
+Root adopts both complete bounded prospective contracts and caller censuses following genuine independent review `.claude/reviews/F-X405-legacy-setters-contract-pass-1.md`, SHA-256 `b882a920f60b26cb5922c25a1e3a83fcff6c2bcc2e5f0bd141c5fcbdadb19f25`, with 0 defects, 0 smells and 0 nitpicks for each and overall. The complete787459-byte21b2 contract remains an exact prefix. Corrected Q1801 direction2 preserves original direction1 as disclosed in its supersession record, closing documentary Q1805. This adds prospective callable/source/test/HLD/API obligations only, with no implementation, runtime, provider or completion credit. The implementing owner acknowledges this exact revision before affected source work. Source28 remains its frozen earlier source epoch.
+
+### Complete adopted F-X405-Q1801-legacy-form-order-direction2-20261201
+
+Packet manifest SHA-256 `2ea69c2d50e9ad4423f4eb84eb89b2bb960747956c9fb7f6e371d20a3ea0af82`.
+
+# Q1801 prospective inherited source-order legacy Field setter
+
+This is a bounded proposal for different independent contract review and Root adoption. It is not implementation authority, a second canonical plan, an approval, or execution evidence. Current F405 is the exact 787459-byte 21b2fa3e image in PINS.json. Preserve its entire prefix, A1-A12, T1-T12, all21 selectors/four configurations, whole LOCAL, fixed profiles, unfinished provider completion, INPUT, HLD and final riders. Source27 is a partial source epoch. Its already known unfinished ordinary-test caller migration does not establish compilation.
+
+## Evidence and exact gap
+
+Aliases T, C, F and N resolve to immutable full paths and hashes in PINS.json. SOURCE-EXCERPTS.txt carries numbered original lines. Frozen T8479-8485 ordinary public setter selects None Word and None Body parent. Frozen F2281-2287 already receives body_work but F2286 calls that ordinary public setter. This reacquires a local Field parent under a real inherited Native operation. It is the sole actual Native direct call to this public symbol in the frozen census. C3260-3267 and the three T8527/8541/8555 recursive calls already carry both channels and must remain private-core calls.
+
+## Exact selected additional public callable
+
+Add exactly this substantive doc-hidden public entry inside the existing Field implementation in existing crates/rdocx-oxml/src/text.rs.
+
+```rust
+#[doc(hidden)]
+pub fn set_nth_legacy_form_value_in_source_order_with_body_work(
+    &mut self,
+    remaining: &mut usize,
+    value: &LegacyFormFieldValue,
+    parent: &crate::document::ParseCaptureWork<'_>,
+) -> Result<bool> {
+    self.set_nth_legacy_form_value_with_work(remaining, value, None, Some(parent))
+}
+```
+
+This is the public boundary of the existing substantive source-order mutation, not a new numerical budget hook or generic forwarding abstraction. The operation performs real ordinal selection, mutation and publication through the one existing private recursive core. No new module, trait, generic, owner, Source role, quota or error variant is selected. Do not expose WordOperationWork or the private core. Do not duplicate its validation or recursive algorithm in the entry point. No Body admit, acquire, finish, reset, replay, receipt fabrication or extra validation occurs before the private call.
+
+Keep the old T8479 signature and None,None delegation byte-exact. Its ordinary caller continues acquiring its own Field parent at T8495 after malformed validation. Do not change the old leaf set_legacy_form_value signature or ordinary semantics.
+
+Change only F2286 to invoke the new sibling with remaining, &value and the already supplied body_work. Preserve map_err(Into::into), value ownership, call order, true/false control flow and same parent all the way from main/related Body traversal. No fresh root, parent clone, speculative fallback, second attempt or local finish belongs in Native. This amendment grants no new files beyond the existing text.rs and field.rs scope.
+
+## Required semantics and precedence
+
+T8494 validates malformed legacy owner before examining or acquiring any Body account. With a sticky inherited parent and malformed owner, the old malformed-owner error still wins. There is no new early parent status check. On parent Some the private core must not acquire or finish locally, including false returns. On parent None the existing owned account and finalization stay exact. The mandatory parent argument selects the inherited path but does not imply a new Source role, enrollment or eligibility assertion. Parent None at the outer approved context remains a real inherited model-work context, not permission to substitute this ordinary public method or acquire again.
+
+T8499-8505 selects an owner legacy form first. Zero remaining calls the existing selected-leaf setter with the same parent. Otherwise remaining is decremented immediately. Subsequent malformed nested errors, raw-instruction suppression, no match or a late sticky refusal do not roll that decrement back. This amendment does not promise whole-operation counter or Field atomicity.
+
+T8507-8559 preserves raw-versus-structured precedence exactly. A changed raw instruction with otherwise unchanged structure returns false after the possible current-owner decrement. Original nested_order applies only while structure is unchanged, followed by unvisited arguments and switches. Duplicate visits stay suppressed. Changed structure uses the actual current argument/switch order. No cached-result traversal, reparse, normalization, cached count shortcut or replacement order is added.
+
+All nested calls retain work.as_deref_mut() and Some(capture). An inherited Word policy is not discarded or recreated. The public sibling intentionally selects None Word just like the existing public call. The selected leaf T9016-9063 first validates malformed owner, requires w:ffData, derives canonical display and only then obtains Word model work if absent. Preserve that order, wrong-value-kind errors, candidate clone point and two actual publication comparisons. A byte-identical no-op still performs the old parent gate. On mutation, parent refusal precedes the actual leaf install. This narrow existing leaf candidate behavior does not make earlier counter changes atomic.
+
+T8562 result? preserves reached ordinary errors and actual performed work. Only an owned local account finishes. The final capture.admit_namespace(0) remains on successful true AND false paths, including raw-only short-circuit and no-match. It is not a namespace debit or an early gate. A sticky parent can turn an otherwise false result into error after counter effects. No new finalizer may mask an earlier malformed/type/publication error. Work already incurred is never refunded on error.
+
+Borrow the caller's parent only for this call and its nested invocations. No parent, Word work, borrowed projection or scope escapes into Field storage or output. Returned bool carries no borrowed lifetime. Existing leaf cloning and original-instruction clone occur exactly where the private algorithm already places them. Do not add clone, replay or reset to make borrowing compile.
+
+## Complete bounded caller disposition
+
+CALLERS.json records every frozen occurrence of the affected setter and Native traversal family, including test-only occurrences.
+
+| Caller | Required disposition |
+|---|---|
+| T8479-8485 ordinary public | Exact old signature and None,None core delegation |
+| New public sibling | Same core once, None Word and Some existing mandatory parent |
+| T8527, T8541, T8555 recursive calls | Preserve optional Word and same Some(capture), source order and early return |
+| C3267 inline-control helper | Retain existing private core with Some(work),Some(capture). Do not route through the new public sibling and lose Word policy |
+| F2286 actual Native inherited caller | New public sibling, same body_work and unchanged error conversion |
+| F2271 immediate paragraph caller | Same parent and ordinal already threaded, no new account |
+| F929,949,1642,2088,2160,2194,2224-2402 upstream bodies, tables, row/cell staging, controls and textboxes | Preserve actual selected model, related-story provenance, traversal order, candidate install and existing parent. New sibling does not qualify any upstream incomplete migration |
+| F39184/39186/39188/39201/39367 existing ordinary test traversal hooks | Preserve test meaning. Their earlier partial-source missing parent operands remain original F405 caller migration debt, not permission for new production roots or a claim that this amendment compiled |
+
+The separate F2366 ordinary inline-control setter loss is registered Q1803. It remains explicit and is not fixed by inventing a second API in Q1801. Read-only legacy_form_count_in_field and its old source-order mirror stay unchanged. Leaf set_legacy_form_value remains separate and ordinary. No other public setter call was found in the frozen selected files. Before source adoption the owner must rerun the same exact-symbol census against the coherent current source and reconcile additional real consumers normally.
+
+## Discriminating source and eventual local tests
+
+All tests below are prospective, uncompiled and unrun. Add modules to existing test entry points only. Existing public ordinary cases remain and their expectations may not be weakened.
+
+| Case | Observable requirement and wrong repair rejected |
+|---|---|
+| Malformed selected owner plus sticky parent | Exact malformed-owner error before Body refusal, unchanged remaining. Reject early admit in new entry |
+| Malformed nested owner after skipped valid owner | Exact nested malformed error and already-decremented remaining. Reject whole-call rollback or clone-and-install wrapper |
+| Zero owners, no match and out-of-range ordinal | Real false, correct final remaining, successful late parent check. Under sticky parent actual Err with same preceding effects. Reject early false return |
+| One selected text/check/dropdown form | Same actual Field bytes and selected canonical display/value as old ordinary setter under genuine healthy Some and genuine None owner contexts. No synthetic capture |
+| Many nested owners with source order unlike storage | Correct current owner, argument, switch and nested selection, each once. Reject structural-order simplification or double visits |
+| Raw-only override with unchanged structure | Current owner decrement retained, descendants suppressed, actual false and late sticky refusal as applicable |
+| Changed structured instruction | Current structure fallback order applies, old stale nested_order does not select an obsolete owner |
+| Wrong value kind plus sticky parent | Reached old type/display error wins at the selected leaf, preserving remaining and preexisting mutation state. Reject frontloaded Body check |
+| Actual publication failure after earlier work | Exact old error and incurred prefix retained, no finish overwrite, replay or reset |
+| Byte-identical leaf no-op and actual changed leaf | Actual serialization comparison stays, sticky parent refuses before install, candidate unchanged on refusal. Successful leaf change observable in serialized bytes, not just bool |
+| Real one parent across repeated calls | Caller owns one account across first successful edit and later refusal, existing successful prefix remains debited. Compare old fresh-root path only as a discriminating wrong implementation, never as qualification |
+| Existing Some Word private callers | C helper and nested recursion preserve the same actual WordOperationWork, ordinary policy refusal and old errors. New public sibling does not replace those calls |
+| Native main plus related-story nested Field | Same inherited helper and actual selected story ownership, no extra root, stale identity and old candidate install behavior unchanged |
+| Lifetime and compatibility | Public old call still typechecks. New borrowed parent is not retained. Current configured lower/Native/API/installed/WASM applicability and all affected ordinary tests actually compile before runtime evidence |
+
+Do not count existing pre-amendment failures as newly run RED for this API. Genuine local regression provenance and affected checks follow source implementation and current-source authentication. This packet is static contract evidence only.
+
+## HLD, public API and remaining work
+
+Add one exact row for Field::set_nth_legacy_form_value_in_source_order_with_body_work to operative API8/public Rust inventory after adoption. doc(hidden) is additive public surface. Old public APIs and binding entry points stay exact. Include API documentation, packaging/installed/WASM applicability and final three-host SemVer/F321 union. No version bump, release, tag or publication is selected here.
+
+The existing five-file HLD impact remains docs/hld/03-architecture.md, 04-opc-and-packaging.md, 10-bindings-spec.md, 12-testing-strategy.md and 14-development-backlog.md. Explain the actual shared inherited mutation boundary and error/lifetime behavior only when coherently implemented, with separate Source and Publication roles and ordinary None ownership preserved. No aspiration becomes built-state evidence now.
+
+Different independent review and Root adoption must precede a source grant and author acknowledgment. Actual provider completion/ancestry, source rebind, full FieldStories/layout migration, Q1803, INPUT, local check and regression debt, complete microscope, all current HLD updates, whole LOCAL and final Word/performance/hosted CI/SemVer/release riders remain explicit. This proposal supplies none of those outcomes.
+
+
+### Complete caller census
+
+```json
+{
+  "T": [
+    {
+      "line": 8479,
+      "text": "    pub fn set_nth_legacy_form_value_in_source_order("
+    },
+    {
+      "line": 8484,
+      "text": "        self.set_nth_legacy_form_value_with_work(remaining, value, None, None)"
+    },
+    {
+      "line": 8487,
+      "text": "    pub(crate) fn set_nth_legacy_form_value_with_work("
+    },
+    {
+      "line": 8527,
+      "text": "                && field.set_nth_legacy_form_value_with_work("
+    },
+    {
+      "line": 8541,
+      "text": "                && field.set_nth_legacy_form_value_with_work("
+    },
+    {
+      "line": 8555,
+      "text": "                && field.set_nth_legacy_form_value_with_work("
+    }
+  ],
+  "C": [
+    {
+      "line": 1485,
+      "text": "                    && set_nth_inline_legacy_form(field, &mut remaining, &value, work, capture)?"
+    },
+    {
+      "line": 3260,
+      "text": "fn set_nth_inline_legacy_form("
+    },
+    {
+      "line": 3267,
+      "text": "    field.set_nth_legacy_form_value_with_work(remaining, value, Some(work), Some(capture))"
+    }
+  ],
+  "F": [
+    {
+      "line": 929,
+      "text": "            if !set_nth_legacy_form_in_body("
+    },
+    {
+      "line": 949,
+      "text": "                if set_nth_legacy_form_in_paragraph("
+    },
+    {
+      "line": 1642,
+      "text": "        if set_nth_legacy_form_in_paragraph(nested, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2088,
+      "text": "                set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2160,
+      "text": "                        set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2194,
+      "text": "                set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2224,
+      "text": "pub(crate) fn set_nth_legacy_form_in_body("
+    },
+    {
+      "line": 2237,
+      "text": "                set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2240,
+      "text": "                set_nth_legacy_form_in_table(table, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2243,
+      "text": "                set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2254,
+      "text": "fn set_nth_legacy_form_in_paragraph("
+    },
+    {
+      "line": 2264,
+      "text": "            if set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2271,
+      "text": "                    && set_nth_legacy_form_in_field(field, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2281,
+      "text": "fn set_nth_legacy_form_in_field("
+    },
+    {
+      "line": 2286,
+      "text": "        .set_nth_legacy_form_value_in_source_order(remaining, &value)"
+    },
+    {
+      "line": 2290,
+      "text": "fn set_nth_legacy_form_in_table("
+    },
+    {
+      "line": 2300,
+      "text": "            if set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2323,
+      "text": "            if set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2331,
+      "text": "                        set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2334,
+      "text": "                        set_nth_legacy_form_in_table(table, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2337,
+      "text": "                        set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2349,
+      "text": "fn set_nth_legacy_form_in_control("
+    },
+    {
+      "line": 2375,
+      "text": "                set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2378,
+      "text": "                set_nth_legacy_form_in_table(table, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2383,
+      "text": "                let changed = set_nth_legacy_form_in_table(&mut table, remaining, value.clone(), body_work)?;"
+    },
+    {
+      "line": 2394,
+      "text": "                let changed = set_nth_legacy_form_in_table(&mut table, remaining, value.clone(), body_work)?;"
+    },
+    {
+      "line": 2402,
+      "text": "                set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 39184,
+      "text": "                set_nth_legacy_form_in_paragraph(paragraph, remaining, value)"
+    },
+    {
+      "line": 39186,
+      "text": "            (0, BodyContent::Table(table)) => set_nth_legacy_form_in_table(table, remaining, value),"
+    },
+    {
+      "line": 39188,
+      "text": "                set_nth_legacy_form_in_control(control, remaining, value)"
+    },
+    {
+      "line": 39201,
+      "text": "                    set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone())?"
+    },
+    {
+      "line": 39367,
+      "text": "                    0 => set_nth_legacy_form_in_body(&mut skipped, &mut with, value.clone()),"
+    }
+  ]
+}
+```
+
+### Complete documentary supersession
+
+```json
+{
+  "finding": "Q1805",
+  "original_packet": ".claude/scratch/F-X405-Q1801-legacy-form-order-direction1-20261201",
+  "original_manifest_sha256": "96f1d0adbb58863c1cae3ef14a3cd93eb1899ae64eb64e9ad52d82977fcccfb6",
+  "original_proposal_sha256": "c39305b4b11cbca19569780b6f9aff268bee12c5024043ce5d12be118a45fe5f",
+  "earlier_corrected_manifest_sha256": "80f561c65421ff0caa748fcc98fa088546da902e6082d7bed49840ecc5877bc1",
+  "corrected_proposal_sha256": "a1959bfeaf6ab751b0451b0867aa62bb824269720e0b19daa0ca76ec2bf31c73",
+  "change": "Only three HLD filenames corrected in proposal. Successor handover/custody disclosure added."
+}
+```
+
+### Complete adopted F-X405-Q1803-inline-legacy-parent-direction1-20261201
+
+Packet manifest SHA-256 `595e3cd17a3fcc5468ed1af4f5b1d023e809678987593a82463fc7d61b3945ca`.
+
+# Q1803 prospective inherited inline legacy-form mutation
+
+Normal bounded author proposal for different independent review and separate Root adoption. PINS.json records the precise canonical F405 bytes/hash at sealing and immutable Source15 control, Source18 text/Body work and Source27 Native source epochs. Preserve the entire current canonical contract, original A1-A12/T1-T12, all21 selectors/four configurations, numeric profiles, complete LOCAL and final riders. Nothing in this packet is implemented, compiled, run, approved or a new source authority. Moving Source28/55 files are not evidence.
+
+## Actual gap and existing implementation
+
+Aliases C, T, D, F and N resolve to full immutable paths in PINS.json. Frozen F2349 receives real body_work. F2366 selects control.set_inline_legacy_form_value(inline_index,value), an ordinary public API that acquires a separate model Control root at C1451. Native has selected the ordinal using real control boundaries and inline_positions before this call. This gap is distinct from Q1801's lower Field source-order sibling.
+
+C1444-1462 ordinary setter does preflight_inline_fact_copy FIRST, then WordOperationWork::model_fields(writer_field_roots()), then acquire_model_capture with the actual Control owner. Only then it clones self once at the outer mutation level and invokes the private staged algorithm. A false result still finishes the owned account. A true result finishes before installing candidate. Any staged Err escapes before finish and installation. Existing staged projection can itself create its own prepared clone. Do not mistake the single outer candidate requirement for permission to remove the existing staged projection clone.
+
+C1464-1660 is the single substantive mutation algorithm. It derives an actual inline paragraph projection with the supplied Word and Body work, selects in actual source order through C3267 private Field setter with Some(work),Some(capture), normalizes fields only after a real match, groups real shared physical spans, verifies coverage and actual source slice, parses replacement children, and installs staged content/spans/source records/revision rebases/pending edits into the candidate. This algorithm and its old errors are not duplicated or rewritten here.
+
+## Exact additional public signature and shared core
+
+Add this one doc-hidden public method to existing CT_Sdt in existing content_control.rs.
+
+```rust
+#[doc(hidden)]
+pub fn set_inline_legacy_form_value_with_body_work(
+    &mut self,
+    ordinal: usize,
+    value: LegacyFormFieldValue,
+    parent: &crate::document::ParseCaptureWork<'_>,
+) -> Result<bool> {
+    self.set_inline_legacy_form_value_with_body_parent(ordinal, value, Some(parent))
+}
+```
+
+Preserve the old public signature exactly. Its body calls the same new private owning/borrowing core with None. The public symbols are entry points of the real candidate mutation. The private core owns the actual shared preflight/work/acquisition/staging/install sequence, so no new construct merely relocates a numerical debit, and no duplicate mutation algorithm is added. Do not make the existing staged method public or expose WordOperationWork or a private debit hook.
+
+```rust
+fn set_inline_legacy_form_value_with_body_parent(
+    &mut self,
+    ordinal: usize,
+    value: LegacyFormFieldValue,
+    parent: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<bool> {
+    self.preflight_inline_fact_copy()?;
+    let mut work = crate::text::WordOperationWork::model_fields(self.writer_field_roots())?;
+    let owned = if parent.is_none() {
+        Some(crate::document::acquire_model_capture(&[
+            crate::document::HeldModelInput::Word(crate::document::WordOwner::Control(self)),
+        ])?)
+    } else {
+        None
+    };
+    let capture = parent.or(owned.as_ref()).expect("actual inline legacy Control parent");
+    let mut candidate = self.clone();
+    let changed = candidate.set_inline_legacy_form_value_staged(
+        ordinal, value, &mut work, capture,
+    )?;
+    if let Some(owned) = &owned {
+        owned.finish()?;
+    } else {
+        capture.check_refusal()?;
+    }
+    if !changed {
+        return Ok(false);
+    }
+    *self = candidate;
+    Ok(true)
+}
+```
+
+The exact final inherited check is existing public ParseCaptureWork::check_refusal, not a new API, debit, finish, reset or claim that this child owns the account. D6628-6656 shows finish delegates to that status check. The None branch therefore keeps the old owned finish and error semantics. The Some branch only checks the same parent's actual refusal after staged success, before otherwise successful false return or install. Do not add an early check before preflight, Word model construction or staging. Existing substantive inner gates remain exact and can fail at their old reached points.
+
+The parameter is a mandatory existing account. A genuine approved parent whose optional original input is None remains an inherited model account. It does not authorize calling the old public None-root entry. No source identity, Source role, eligibility, raw-map permission, output receipt or additional allowance can be inferred from the parent reference.
+
+## Caller migration and unchanged callers
+
+Change F2366 only to set_inline_legacy_form_value_with_body_work(inline_index,value,body_work), with the same map_err(Into::into), selected inline ordinal, moved value, content position and return. Do not re-run inline_positions enumeration, decrement remaining again, retry the ordinary API, acquire a new owner or finish Native's parent here. Preserve all upstream same-parent model/related story traversal and row/cell candidate install behavior.
+
+| Frozen caller or implementation | Disposition |
+|---|---|
+| C1444 old public declaration | Exact signature, delegate once to shared private core with None |
+| New public sibling | Delegate once with Some actual mandatory parent |
+| C1455 sole old staged call | Move the same single call into shared core, same reached order and one outer candidate |
+| C1464 staged definition | Exact signature/body/old result policy, no new root or algorithm |
+| C1485 and C3267 selected Field calls | Keep Some Word work and Some same capture. Q1801 is not a substitute for this private channel |
+| C1702 inline_runs_as_paragraph_in | Existing supplied channels, projection/source/coverage rules and internal prepared clone unchanged |
+| C1692 ordinary inline projection API | Separate ordinary owning operation, not migrated as collateral |
+| C1662 preflight and C2874 roots | Exact actual traversal, held model validation, original resource runs/revisions and Word root order |
+| F2366 Native inherited setter | Migrate to sibling once with same parent |
+| F2264,2300,2323,2337,2349,2402 upstream control traversal | Same source order, counter and parent. Partial migration tests remain original F405 debt |
+| T53206 ordinary no-op test and T53213 ordinary changed-value test | Preserve old ordinary public calls and full actual serialization/reopen expectations, no parent fabricated for legacy tests |
+
+CALLERS.json is the complete exact-symbol census in the selected immutable inputs. The read-only inline_legacy_form_fields_with_content_indices used by Native to establish positions remains separate and unchanged by this setter closure. Its consumer obligations stay in the existing F405 contract. Coherent current-source exact-symbol census is mandatory before grant/adoption into source. A separate additional inherited caller cannot silently choose a fresh local root.
+
+## Error order, mutation and lifetime laws
+
+Preflight C1662 validates actual held model and inline copy resources, including original resource runs, nested controls and revision runs. Preserve its errors before model_fields and before acquisition/status. Then model_fields uses actual writer_field_roots in existing order. If old preflight or Word work fails while inherited parent is sticky, that actual earlier error wins. Do not duplicate preflight in the public sibling. Staged projection's existing second preflight at C1716 stays because it is an existing different reached boundary, not a new duplicate introduced here.
+
+For None, actual Control acquisition stays after both preflight and Word model work. If it fails, no outer clone has happened. For Some, skip only that local acquisition and local finish. Word policy remains a separately created real local WordOperationWork exactly as the old public operation creates it. Body sharing does not merge policy units, bypass Word limits or introduce a public Word work operand.
+
+Candidate staging may perform real work and locally mutate candidate before a later Err. The old self remains unchanged because only complete true plus successful final gate installs candidate. False also discards candidate and leaves self unchanged. This does not roll back shared Body work, Word work or earlier effects in the caller's remaining counter. Native decrements earlier owners before selecting this control. Preserve those effects. No full outer document transaction is invented.
+
+Ordinal out-of-range, zero inline owners, no projection and no matching legacy form remain false when genuinely healthy, not fabricated errors or early returns. Existing staged no-content gate C1713 and all ordinary error paths remain reached as before. An inherited sticky account cannot turn an otherwise successful false or install into success. Actual earlier staged malformed/type/coverage/source/publication errors keep precedence and do not get overwritten by a catch/finalizer. No error-string classifier, suppression, callback relabel or new error type.
+
+All span cardinality checks, physical-source equality C1550 onward, independently owned control/field/revision rejection, XML child parsing, sources, revision offsets, pending edits and reverse splice order stay exact. No new flattening, arbitrary XML wrapper, detached model clone, source regeneration, optimistic Source flag or fake successful capture is selected. Equal field bytes remain distinct actual owners.
+
+The parent is borrowed only during the operation and existing staged descendants. Nothing stores the parent, Word work, borrowed projection or scope in CT_Sdt, Native handles, candidate or output. Both entries return owned bool. No new lifetime parameter/generic or output carrier is required. Retain all old internal clones and errors at their exact points rather than adding clone/reset/replay to appease borrow checking.
+
+## Prospective discriminating test obligations
+
+No test here is run or claimed RED/GREEN. Use actual existing test modules and genuine accounts, never fabricated source records, typed slots or quota retuning.
+
+| Fixture/condition | Required observation and discriminator |
+|---|---|
+| Zero runs / no projected Field | Healthy Some and genuine model None contexts return false with unchanged Control. Sticky parent returns refusal before false. Reject early false bypass |
+| One selected legacy field | True and exact same output bytes/value as ordinary None API on an equivalent actual owner, with shared parent continuity |
+| Many identical legacy fields plus prefix/suffix/ordinary Field | Only requested physical occurrence changes, source ownership stays distinct, reopen proves unchanged adjacent fields. Preserve T53175-53242 controls |
+| Out-of-range ordinal | False and unchanged Control, correct upstream counter, with final sticky refusal as applicable |
+| Raw-only and structured nested instructions | Preserve actual staged/private source-order policy, no cached count shortcuts or extra selection |
+| Preflight model/copy failure plus sticky Body | Old preflight error wins, no outer install or new earlier gate |
+| Word model_fields failure plus sticky Body | Old Word policy error wins after preflight. No borrowed-account shortcut omits Word work |
+| Malformed selected owner and incompatible value kind | Same reached staged ordinary error and no Control install, parent prefix not refunded |
+| Shared span and canonical typed owner | Both actual branches retain exact extent/cardinality/source association, no duplicated replacement or lost neighbor |
+| Coverage/source mismatch and owned field/control/revision crossing | Actual old errors remain, candidate discarded and original content/source records/revisions/pending edits unchanged |
+| Failure late in replacement parsing/splicing preparation | Actual incurred Body work survives and self remains unchanged. Reject install-before-final-status or catch-and-false |
+| Successful no-op true and real changed true | Same old bool behavior determined by existing staged algorithm, actual bytes checked. A byte-identical selected value is not silently changed to false |
+| Parent becomes refused during real staged work | No candidate commit or successful false. Preserve prior completed caller prefix and actual shared spent work |
+| Two inherited calls under one genuine parent | First actual work remains charged before second refusal. No local reacquisition, finish, reset or replay |
+| Ordinary API compatibility | Original signatures/calls and T53206/53213 serialization and reopen expectations survive. Old owned acquisition and finish occur only on ordinary path |
+| Native main/related inline control | Actual F2366 helper receives same parent, ordinal and value. Root/selection lifetime and source-policy distinctions remain existing contract |
+| Borrow/typecheck and configured consumers | Lower and Native all-target applicability, ordinary tests, installed/API/WASM/package surfaces actually typecheck at coherent current source before claiming runtime |
+
+Test malformed/model/Word failure precedence only with concrete existing failure fixtures and actual execution, not a new test-only fake failure channel. Existing static errors are not new runtime proof. Parent refusal must come from genuine existing accounting state and actual work, without extra allowance or arbitrary quota calibration.
+
+## HLD, public inventory and completion debt
+
+Add exactly one public additive doc-hidden Rust API8 row for CT_Sdt::set_inline_legacy_form_value_with_body_work with the signature above. Include API docs, ordinary compatibility and installed/package/WASM applicability in the eventual final three-host SemVer/F321 union. Existing public source signatures, Body field break, Native/Python/CLI entry points, fixed profiles and Q1792/Q1798/Q1799/Q1801 contracts stay exact. No version/tag/publication action occurs here.
+
+Keep the actual five-file impact list: docs/hld/03-architecture.md, docs/hld/04-opc-and-packaging.md, docs/hld/10-bindings-spec.md, docs/hld/12-testing-strategy.md and docs/hld/14-development-backlog.md. Describe the actual shared candidate mutation/account ownership only after coherent implementation. Do not write future completion into HLD now.
+
+Different independent contract review, Root adoption and explicit source grant are prerequisites. Actual current-source acknowledgment/census, original ordinary-test migrations, provider completion and ancestry, INPUT, all local qualification, full microscope, full FieldStories/layout closure, HLD, Word/performance/hosted CI and SemVer/release gates remain separate pending obligations. This packet resolves none by prose.
+
+
+### Complete caller census
+
+```json
+{
+  "C": [
+    {
+      "line": 1444,
+      "text": "    pub fn set_inline_legacy_form_value("
+    },
+    {
+      "line": 1455,
+      "text": "        if !candidate.set_inline_legacy_form_value_staged(ordinal, value, &mut work, &capture)? {"
+    },
+    {
+      "line": 1464,
+      "text": "    fn set_inline_legacy_form_value_staged("
+    },
+    {
+      "line": 1485,
+      "text": "                    && set_nth_inline_legacy_form(field, &mut remaining, &value, work, capture)?"
+    },
+    {
+      "line": 1662,
+      "text": "    fn preflight_inline_fact_copy(&self) -> Result<()> {"
+    },
+    {
+      "line": 1702,
+      "text": "    fn inline_runs_as_paragraph_in("
+    },
+    {
+      "line": 2874,
+      "text": "    pub(crate) fn writer_field_roots(&self) -> Vec<&Field> {"
+    },
+    {
+      "line": 3260,
+      "text": "fn set_nth_inline_legacy_form("
+    }
+  ],
+  "T": [
+    {
+      "line": 53206,
+      "text": "            .set_inline_legacy_form_value(1, LegacyFormFieldValue::Text(\"same\".into()))"
+    },
+    {
+      "line": 53213,
+      "text": "                .set_inline_legacy_form_value("
+    }
+  ],
+  "F": [
+    {
+      "line": 2243,
+      "text": "                set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2264,
+      "text": "            if set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2300,
+      "text": "            if set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2323,
+      "text": "            if set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)? {"
+    },
+    {
+      "line": 2337,
+      "text": "                        set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 2349,
+      "text": "fn set_nth_legacy_form_in_control("
+    },
+    {
+      "line": 2366,
+      "text": "                    .set_inline_legacy_form_value(inline_index, value)"
+    },
+    {
+      "line": 2402,
+      "text": "                set_nth_legacy_form_in_control(control, remaining, value.clone(), body_work)?"
+    },
+    {
+      "line": 39188,
+      "text": "                set_nth_legacy_form_in_control(control, remaining, value)"
+    }
+  ]
+}
+```
