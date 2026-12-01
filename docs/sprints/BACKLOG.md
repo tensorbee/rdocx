@@ -10163,3 +10163,28 @@ Actual Source17 pinned rustfmt check over16 changed Rust paths completes1, with 
 ### Q-S961-INT-1871 design disposition
 
 INT adopts independently clean whole-contract pass3 0a3249983ae0e3499a4998af8bc05947da1c30d7b9d2360206183a5c822cee97 and complete revision3 bd3f5204. The F358 design is approved with actual occurrence-qualified physical producer/evaluator joins, coherent current read generations and explicit ordinary model-clone cost domain. Earlier Q1867/Q1868 are also closed as design mechanisms. All implementation, A1-A18/M1-M14, actual clients/HLD, source/resource qualification and LOCAL/provider/final gates remain. Approval is not implementation or acceptance. Full old canonical remains a beforeimage and historical runtime receipts retain their old plan identities.
+
+
+## Q-S961-INT-1875, F-X387 retain the existing part hash at its actual guard frontier
+
+Source63 author identifies an actual enrollment timing gap in the adopted contract: from_package_reusing has no existing main-part hash, while guard_source_body_at computes the existing qualified part hash later. INT adopts a private lazy hash slot on the actual same-read Native enrollment, retaining the genuine part Arc and real input map at the loader. Fill the slot only from that existing guard computation after exact retained/current part Arc identity and existing source qualification, never by another scan or hash equality as permission. Disagreement or unavailable binding leaves metadata invalid/unavailable without changing the old reader/guard Result. Preserve wrapper callers whose existing hash is already available and actual source, allocation and error order. Require exact source-bound callable/storage/cost/discriminator proposal and different independent contract review before affected enrollment implementation. Lower receipt/accounting work continues independently. No new public API, input, allowance, parser, source grant or repeated hash is selected.
+
+
+## Q-S961-INT-1876, F-X358 qualify required status policy under its normal test permissions
+
+Actual Root95996 waited1 after the required approval-transition suite attempted256 tests with2 skipped and7 environmental errors. Six errors are sandbox denial of the suite's own-child process checks and one is the existing immutable registry reference lookup failing DNS. No new product assertion defect or passed policy gate is established. INT adopts preserving the complete failed epoch and rerunning the unchanged required suite with its normal test permissions, without changing tests, expected count, skips or source. No controller, manual process investigation, new restricted task, registry mutation or broader work is selected. Approval is not a qualifying policy result, and claim waits for the actual required successful gate.
+
+
+## Q-S961-INT-1877, F-X405 preserve the retired header run in the new literal oracle
+
+Different full Source45 review a9cd8328190cb00bb78f78af6a85e684dc6f84c92d5aa65e2e6e6065e23db1ed reports one test defect and no additional production defect. The new expected literal at document.rs110936, consumed by110948, removes an entire comment-reference run. The unchanged marker-only omission deliberately retains its empty w:r wrapper before literal generic publication. INT adopts correcting only that new independent expected literal to retain the exact wrapper. Preserve all production, original fixture, non-marker/opaque bytes, imported-part retention, custody and refusal assertions. No BODY failure or product repair is claimed. Require an exact Source46 one-anchor inverse, different affected review and actual compilation/qualification.
+
+
+## Q-S961-INT-1878, F-X387 retain the actual local child-copy descriptor
+
+Source63 author identifies the private Native child_source join: source_child_observed receives part_source=None and its fourth physical-pieces return is dropped. Its namespace-closed parent is not an original part identity map. INT adopts retaining a descriptive insertion/growth/copy result from that same existing successful source_fragment event alongside the existing output. Only after the old capture_field_occurrence and physical/source qualification succeeds may that actual local copy descriptor compose with the qualified occurrence projection/raw pieces and exact enrollment part Arc. Do not fabricate a parent map, acquire source authority by bytes/equality, add another parser/getter/serializer or change old result order. Root verified this is a private Native helper. Require exact private return/caller, cost/lifetime and source-bound discriminator proposal plus different contract review before this affected join. Continue independent lower work.
+
+
+### Q-S961-INT-1876 actual policy result
+
+The unchanged required suite rerun actually completed under Root-owned28873 wait0 in72.452s:256 tests,2 skipped, no errors. Five-member receipt manifest78f55c298217b57229b90adcbcda7f1ca8fc6a2e147e704d1fb4224ee1be4e23 retains the exact request, streams and owner wait. The earlier failed sandbox epoch remains immutable. This supplies the F358 design-approval policy gate only and is not product/provider acceptance.

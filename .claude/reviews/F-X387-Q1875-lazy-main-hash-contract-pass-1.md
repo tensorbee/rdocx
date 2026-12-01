@@ -1,0 +1,17 @@
+# F387 Q1875 lazy main-read hash contract pass 1
+
+Independent bounded prospective review. Read HANDOVER first, complete PROPOSAL/PINS/SOURCE-EXTENTS and the actual pinned Native code against operative F387 bf428. All4 members authenticate under manifest c1b06e616d9396f7c78910504dad44a5a7dd0687703439fda6e66673980f0680. Both full Native pins and the canonical plan authenticate. All7 quoted extents match the complete pinned source exactly. No source, plan, runtime, compiler, target or controller was changed or invoked.
+
+Result: 0 defects, 0 smells, 0 nitpicks.
+
+The timing premise is correct. The actual loader at `.claude/scratch/F-X387-Source62-input-observer-20261201/before/crates/rdocx/src/document.rs:32062` selects its main bytes, namespace/classification and hinted/kept/scoped/ordinary read without computing the claimed existing main hash. The later qualified guard has the actual existing part hash at the frozen comparison.rs line 20034. FieldPartProjection::hash_part returns exactly a 32-byte array at line 12619 and records its existing byte-scan work there.
+
+The exact private constructor and association operation in `.claude/scratch/F-X387-Q1875-lazy-main-hash-direction1-20261201/PROPOSAL.md:24` close that missing timing operand. The empty OnceLock is initialized only by an already reached qualified hash on the exact retained physical Arc, not by another scan or byte equality. Sticky invalidation, Acquire/Release checks and a losing-set race's comparison against the actual stored value prevent replacement with a conflicting caller value. The hash itself never certifies source custody. Existing capture/display/physical/currentness/arena/role/copy checks remain required before the retained-input join.
+
+The shared-part lookup replaces the existing single lookup rather than adding another read. Both actual package and lookup variants have the existing get_part_shared sibling. The ordinary branch uses the same substantive observed endpoint with old Result priority and failed-read work preservation. Hinted reads have no invented whole-read enrollment, scoped reads retain their original context and pending observed-provider join, and kept reuse requires the actual prior enrollment plus the retained part Arc rather than the loader's existing permissive byte equality alone.
+
+DocumentModel's selected optional handle, opening-pair transport, Clone accounting and model-only Debug/PartialEq are consistent with immutable original-read custody. DerefMut still retires its opening token independently. into_inner drops the enrollment, and an independently reconstructed model cannot regain it by equality. These remain prospective source changes, not claims that current Source62 already supplies Native enrollment.
+
+Actual shared-object size, placement capacity and Arc holds remain meaningful Native metadata cost. The lower43-member monotone delta merge stays separate from existing hash-byte billing, with no new input credit, numeric account or reset. The required BOM, same-Arc/conflicting-hash, equal-byte foreign Arc, kept/hinted/scoped and old-error controls meaningfully discriminate the timing/identity choice without granting forged Source proofs.
+
+This is contract readiness for Root adoption before affected main-enrollment implementation. Source63 lower work, completed receipt/enrollment instrumentation, real F405 union and all feature/provider/final qualification remain separate obligations. No implementation or favorable runtime is inferred. Only this report was written. End of review.

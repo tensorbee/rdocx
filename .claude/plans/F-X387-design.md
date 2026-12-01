@@ -9761,3 +9761,71 @@ old successful/failed-prefix equations remain independently present.
   "implementation_done": false
 }
 ```
+
+
+## Adopted Q1875 actual main-read hash timing
+
+INT adopts the complete exact private clarification after different contract pass1 f68448abb3ede5ab156480595f3d8bf7d58fd3ceb393622ee2ae464d6a0bd153 reports zero defects, smells and nitpicks. Root read the complete proposal, quoted source extents, actual loader and later guard code plus the full report, and authenticated all4 members under c1b06e616d9396f7c78910504dad44a5a7dd0687703439fda6e66673980f0680. The different report authenticates the two complete Native source pins and all7 actual extents. The entire1049970B bf428 canonical remains the verbatim prefix and its beforeimage remains in custody. No historical source or runtime receipt is rebound.
+
+This supersedes only the assumption that the ordinary package loader already computed its main-part hash. Retain the exact actual same-read part Arc/map there, with an initially empty private OnceLock and sticky invalid state. Supply its hash only from the already reached qualified guard computation after exact Arc association and original source/physical qualification. A hash is not permission. No extra scan, package getter, source read, parser, new public API/account/input or changed old Result is selected. Existing hashed wrapper paths, kept/hinted/scoped behavior, real metadata/storage and43-unit delta work follow the complete proposal below. The active Source63 owner acknowledges this revision before affected main enrollment. Q1878's independent child-copy transport remains separately unadopted until its concrete proposal and review. All other contract, actual provider composition, acceptance and final gates remain.
+
+### Complete adopted private timing contract
+
+# Q1875 exact lazy main-read hash join
+
+Normal bounded prospective clarification after Root adopted the direction. Different contract assessment and Root adoption precede this affected Native main-enrollment source. This does not alter the complete retained-input mechanism, lower observer/pairing/receipt work, public endpoint signatures, old reader Results, Source laws or the known future F405 union.
+
+## Actual missing timing operand
+
+Current Native document.rs32062-32130 borrows its main part and selects hinted, kept, scoped or ordinary reading. The ordinary call32128 is not preceded by a main hash. opening_pair32434 receives the selected model alone. The later ordinary guard comparison.rs20038 already hashes the actually captured part through FieldPartProjection::hash_part. Computing another hash at the loader would violate the adopted no-extra-hash law. The linked source extents and complete Native source pins preserve this factual epoch. Existing parser/guard hashes remain where they actually execute and keep their error and work order.
+
+## Concrete private representation and signatures
+
+The already-selected NativeFieldInputEnrollment in comparison.rs owns the actual lower FieldInputReadObservation, the exact actual Arc<Vec<u8>> part, its real input-to-part copy vector and last-work Mutex. Select these two additional PRIVATE fields for the missing hash timing only:
+
+```rust
+hash: std::sync::OnceLock<[u8; 32]>,
+hash_invalid: std::sync::atomic::AtomicBool,
+```
+
+A main loader enrollment starts with an empty hash slot and hash_invalid=false. Existing wrapper enrollments already have their real previously computed hash and initialize that same slot with it. No public type, method, field, enum or exception is added. The actual shared struct's sizeof includes both fields. No hash work is claimed at slot initialization, and no original-input capacity is derived from either field.
+
+The precise substantive private operations are:
+
+```rust
+pub(crate) fn from_original_part_read(
+    read: rdocx_oxml::text::FieldInputReadObservation,
+    part: std::sync::Arc<Vec<u8>>,
+) -> Option<std::sync::Arc<NativeFieldInputEnrollment>>;
+
+fn associate_existing_part_hash(
+    &self, part: &std::sync::Arc<Vec<u8>>, existing_hash: [u8; 32],
+) -> bool;
+```
+
+The first operation validates the completed actual read's metadata and builds the actual direct-input placement, including its proven BOM displacement. It performs no XML parse, source/getter read or hash scan. The second verifies Arc::ptr_eq against the retained part before any slot action. It then sets an empty slot from the SUPPLIED existing hash, or requires exact equality with its already stored value. A different Arc or conflicting hash sets hash_invalid=true with Release ordering and returns false. Qualification first checks that flag with Acquire ordering. A failed slot race must compare the actual retained value, never adopt the losing caller's value. No lock is held across a lower callback, source parser, existing hash computation or numeric delta merge.
+
+Only actual internal source-qualified callers can supply the hash. This operation does not compute it and does not establish source relation by hash equality. Before an affected control-Field receipt join, the old capture_field_occurrence and original source/display/physical correspondence must already have succeeded. The actual existing occurrence hash and physical part Arc are then the operands for association. All existing original parser arena, role, slot, scope, source map, complete-copy, currentness and physical guard checks still execute independently. Unknown/missing/conflicting metadata yields None at the existing missing-proof path, with no new public error or fallback read.
+
+## Exact loader and model custody
+
+Replace the one actual package lookup for doc_xml with its existing get_part_shared sibling, through the same optional package lookup route. Borrow that SAME returned Arc's bytes for all old namespace, classification and selected reader work. Do not call a second package getter, read the package twice or rehash the main part. In the actual ordinary-reader branch only, replace the old one CT_Document::from_xml call by the already-selected observed sibling, observe its out receiver on Err, and retain successful enrollment from the same Arc/read pair. The old reader Result remains first.
+
+DocumentModel gains its already-selected optional Arc<NativeFieldInputEnrollment>. unproved/default remain None, into_inner drops that handle, Clone shares and counts the actual Arc, and DerefMut keeps immutable original-input custody while retiring the opening token as before. Complete model Debug/PartialEq stay model-only. opening_pair receives the optional handle at its one production and two existing test calls. The two tests pass None. This does not refresh raw views after mutable access or create currentness from the handle.
+
+The kept branch may carry only the prior actual DocumentModel enrollment and exact retained part Arc. Old byte equality or model equality is insufficient. A different part Arc yields no enrollment even if the old kept-model policy legitimately reuses its model. The hinted MainPartBlocks branch constructs a model from independent child reads and currently has no whole same-read enrollment. Preserve that old branch and return no enrollment there, unless an existing genuine whole model/read pair is explicitly present. Do not add a new MainPartBlocks certificate or reparse to fill it. The scoped source reader retains its old supplied context and old Result and contributes no new enrollment until its actual observed-provider join exists. None cannot erase its Body parent or trigger an independent root.
+
+## Old error and work prefixes
+
+The original package validation, part lookup, namespace/classification, kept/hinted selection and selected reader remain in their order. A failed reader's complete available lower work prefix is merged before propagating the same Err. Main enrollment storage and real part/observer Arc holds occur only at their actual successful construction sites. Work snapshots merge checked43-member deltas into the existing typed input_read aggregate, never a second full cumulative bill per Field. A hash-slot failure does not reset lower state, recycle a baseline, grant output input or mask an old capture error.
+
+Count actual enrollment Arc clones and the actual shared object/placement vector capacity under the existing meaningful Native metadata units. Include the larger concrete object in sizeof-derived observations. The slot adds no separate byte-scan counter, because it performs no scan. Lower root/source-work, original independent G/P equations, actual same-parent F405 composition and all final resource duties remain. The unchanged early source/read errors may preclude a hash association entirely, leaving the slot empty and later work unvisited.
+
+## Required existing-carrier discriminators
+
+1. A real ordinary package load creates actual original-read enrollment and keeps the hash slot empty. Instrumented existing hash bytes remain the ordinary old count. The first existing qualified guard supplies its actual hash without another scan and only then permits the ordinary complete retained-input join.
+2. Reuse the same actual part Arc/model/read pair. The existing equal hash is accepted without hashing or new enrollment. A separately allocated equal-byte part refuses that association. A conflicting supplied hash on the same Arc invalidates metadata and cannot be overwritten by a later matching value. These are explicit private metadata-unit controls, not forged positive Source proofs.
+3. Fresh real BOM input maps the actual same reader's0/3 displacement. No guessed displacement or equal text repairs it. Foreign read and stale raw Weak remain independent negatives.
+4. Retain actual kept, hinted and scoped selection outcomes and first errors. Hinted or missing prior enrollment stays None with no extra reader. A genuine kept same-part pair retains its old actual read only. Scoped None observation never erases an existing numeric parent.
+5. Reach an old reader Err and an old source-qualification Err. Assert exact causes and unchanged product state, actual lower/Native work prefixes, no slot binding after the preempting error and no later receipt credit. These cases must execute on the reviewed integrated source, not be inferred from static call counts.
+6. Actual copy/constructor/group/child/currentness guards and all44 cells/Q195 baselines remain exact. The slot is not a physical proof, and no favorable runtime, provider completion or full working gate is supplied by this proposal.
