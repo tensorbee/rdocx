@@ -9764,3 +9764,13 @@ Source26 incremental review finds mandatory Evaluator constructors still referen
 ## Q-S961-INT-1797, F-X405 retain the parent in implemented story readers and debug references
 
 Source26 independent incremental review finds both actual legacy_story_paragraphs_in paragraph branches call the ordinary parsed_physical_field_paragraph wrapper after contextual namespace production. The contextual story setter's debug agreement reference also calls the ordinary CT_Document reader and both ordinary serializers inside the inherited operation. These installed paths reacquire from derived inputs or lose the current parent. Use the actual inherited parser/evaluator seams while preserving original reader/error/status/policy order and ordinary independent adapters. No new Root, allowance, Source or global assertion suppression follows.
+
+
+## Q-S961-INT-1798, F-X405 close actual layout note and paginator callers
+
+Source27 ordinary scoped CHECK1 exposes current NoteRegistry::build in existing notes.rs119 and its Paragraph/Table calls225/245 as required same-context product consumers, plus three direct note tests. Existing paginator.rs11697/12085 are two direct tests of the changed private paragraph hooks. Explicitly reconcile those two existing files into the implementation scope before edits. Preserve mandatory existing LayoutReadContext, actual original-input owners for tests, old numbering/restoration/errors and public API8. No new file, public signature, persistent account, Source or paginator production change is selected.
+
+
+## Q-S961-INT-1799, F-X405 retain inherited work in staged paragraph source replacements
+
+Source27 staged_paragraph_field_source_replacements has the actual parent but calls the ordinary public CT_P::field_source_replacements_at. Its existing private contextual core is inaccessible across the crate boundary. Prepare and independently review the smallest substantive public contextual companion before lower text.rs edits. Preserve ordinary signature, model_fields work creation and old error order, actual selection and output appends, and the same inherited parent. No extra root, allowance, Source authority or numeric hook is authorized. Runtime and complete caller closure remain pending.

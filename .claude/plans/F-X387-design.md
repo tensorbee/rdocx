@@ -9086,3 +9086,678 @@ Every original chosen header/name/route/copy vector cloned at emission is observ
 All callers of this NEW emit are the same Source44 Native selected operation and retained-control emission plus directed lower tests. The existing protected-source facade, old ResidualObservation constructors, public Field API and physical permission are unchanged. Scope remains properties.rs and comparison.rs. Required positive coverage is a nested real container retained in chosen ancestry while a selected result/child view has a shorter relative route, plus packed Run copy and namespace insertion. Foreign data, equal neighbors and duplicated/conflicting copy edges stay strict. No current runtime qualifies these premises.
 
 Root adoption and a genuine affected contract assessment are required before this additive result type/return change is coded. Only this dual-identity seam is pending. Other approved scanner, structured-state, work and policy/rollback implementation continues under the current lease.
+
+
+## Q-S961-INT-1795, Root adopted contract extension
+
+Root adopts the complete bounded proposal below under the standing S96.1 ruling after genuine independent contract review `.claude/reviews/F-X387-Q1795-readonly-boundary-contract-pass-1.md`. The review reports 0 defects, 0 smells and 0 nitpicks. Report SHA-256 `fec3be3971aa2b31bcf27b90bb5bdfc34c04259b0f15a16496499095137395da`. Packet manifest SHA-256 `843803ccaf1ccb2bb28a02a067418f12822cb4b0fc9481f017fe4f3b1a9b88b5`. The complete prior 1014789-byte contract remains an exact prefix. This changes prospective implementation obligations only. Actual source, runtime, working microscope, provider, HLD and final acceptance remain due. The implementing owner must acknowledge this exact adopted revision before affected edits.
+
+### Adopted complete MECHANISM-PROPOSAL.md
+
+# Q1795 read-only zero-width boundary proposal
+
+Status: prospective mechanism for independent changed-contract review. No product
+implementation or approval is claimed. Source54 remains frozen. Root0d70 and
+its complete existing contract remain authoritative until Root adopts a reviewed
+appendix. This document is scratch material, not a second canonical plan.
+
+## Actual deficit and preserved laws
+
+Ended causal report db768e9a qualifies the typed empty-owner endpoint repair.
+Ended Q1795 causal report qualifies the first original strict guard inequality:
+actual raw display None/incomplete versus actual typed display Some/complete
+compares equal through the required legacy fallback. Both semantic vectors are
+one empty/None row. Existing control-only readonly_source values have zero
+controls and cannot distinguish these boundary values. Source54 actual execution
+23-manifest134924cc ended BUILD0/CAT0/fragment101/workPASS, outerwait1/released.
+This is the narrow current assertion RED, not public lifecycle or OLD baseline.
+
+Preserve these laws independently:
+
+- Raw self-closing Run gets no model Run, Text, editing slot, completed editing
+  capture, physical lease or invented Some display.
+- Source54 genuine bound typed empty owner keeps its Properties/empty_atom and
+  semantic completion. The scalar-empty producer stays separate.
+- GuardField's current display Some/Some comparison and otherwise legacy-segment
+  fallback at comparison.rs16590 remain byte exact as an expression.
+- Existing readonly_source and readonly_model channels and their None laws stay
+  unchanged. Control metadata is not overloaded with model-dependent facts.
+- Both original strict inequalities, all raw/typed premises and all later
+  control/lifecycle assertions remain. No unknown channel becomes blanket
+  inequality or a fake known-empty value.
+
+## Selected bounded mechanism and exact private shape
+
+Only existing comparison.rs changes. No public signature/type, lower source,
+new source file/module/trait/flag, parser, writer, Source root or input lease.
+Use two small concrete private value constructs with substantive consumers:
+
+`FieldReadonlyBoundaryKind { EmptyRun, EmptyText }`
+
+`FieldReadonlyBoundaryFact { kind: FieldReadonlyBoundaryKind,
+properties_present: bool, residual: Vec<String> }`
+
+The kind separates a whole empty Run owner from an actual known zero-width text
+element. It is an observation label, never CT_Text or a scalar slot. The bool is
+actual qualified physical rPr presence, independent of semantic CT_RPr default.
+Residual is the existing actual protected property residual, not reconstructed
+XML or a typed value pretending to be source-only control metadata. Nonempty
+modeled formatting remains covered by the existing actual display channel.
+These facts add its missing physical presence distinction without replacing it.
+
+Add to existing GuardField:
+
+`readonly_boundaries: Option<Vec<FieldReadonlyBoundaryFact>>`
+
+`readonly_boundary_atoms: Vec<Option<usize>>`
+
+The latter is an atom-index-to-fact-index correspondence for genuinely bound
+Properties atoms only. It is nonvalue association, not a lease or equality fact.
+No entry is created for a raw observation with no actual display atom. A raw
+known fact can therefore never enter the old empty_index/slot_index by itself.
+This dense vector gives O(1) policy correspondence without a per-atom linear
+fact search or new hash registry. Its actual capacity is charged.
+
+Facts are ordered within this GuardField's independently qualified root/result
+window. Cross-input value equality never includes addresses, story names, role
+numbers, source hashes, absolute offsets or constructors. The existing ordered
+GuardItem.fields/result_fields nesting supplies the logical owner position.
+Local pointer keys continue only the existing same-call owner association.
+There is no cross-document identity claim from pointer or hash equality.
+
+## Complete-known eligibility, independently of editing availability
+
+This is a bounded value channel for a whole zero-width plain-Run cached window.
+It does not claim a complete general source forest. Before publishing Some:
+
+1. All existing qualify_display occurrence/association role, story, owner path,
+   actual Field slot, bounds, scope and ambiguity checks at17312-17356 pass.
+   Owner is the actual Field key for this invocation, not another equal Field.
+2. There is exactly one unchanged semantic row, empty String with None properties,
+   whose segment owner equals that actual root Field key. No scalar prefix was
+   consumed. No other semantic row is silently skipped. Current cached display
+   must also be empty. The existing getter is not called again.
+3. The actual existing reader completely observes one balanced root Field and
+   its actual cached window. root_seen/root_done, empty fields stack and complete
+   actual occurrence interval remain required. No second root or unclosed Run,
+   text element or source interval is accepted. Old reader/namespace/residual
+   Results run in their original order and still win.
+4. The independently captured source-consistency stamp below agrees for this
+   actual record. Matching a stamp alone grants nothing and cannot satisfy1-3.
+5. The cached window consists only of recognized ordinary Runs, their qualified
+   direct rPr and actual known zero-width Word t elements, plus the old allowed
+   interelement formatting whitespace. No control/hyperlink/table/textbox or
+   nested Field in this window is silently flattened. Such a parent gets None
+   in this bounded new channel. A genuinely independently qualified child gets
+   its own channel in its own GuardField, as before. Existing other channels
+   keep all their facts and all their consumers.
+6. Unknown raw children, foreign same-local-name elements, comments/PI, drawings,
+   opaque Run attributes, unsupported duplicate rPr, ambiguity, nonempty text,
+   unconsumed text content, unexplained raw model slots or unsupported scopes
+   make this optional channel None. They do not become Some(empty), do not
+   change old parser handling and do not erase existing readonly facts.
+
+A complete balanced zero-width window with no Run/text boundary has Some(empty).
+A missing/stale/foreign/ambiguous/unsupported window has None. These distinct
+states are preserved in storage and tests. Unknown does not itself make two
+Guards unequal. A known mismatch between two Some values remains strict even
+when display is None on one side.
+
+This eligibility is evaluated from already retained operands and the one old
+reader. It does not acquire FieldSource, invoke a getter, parse or serialize.
+The one-row condition is intentional and closed: a multi-row zero-valued case
+not proved by this mechanism remains unavailable here, retaining all existing
+segment/display/readonly comparisons. It is not counted as an accepted new
+positive. Independently qualified nested GuardFields retain their own facts.
+
+## Source consistency and same-operation custody
+
+Existing FieldSourceOccurrence at20821 has one actual initializer in
+capture_field_occurrence at21770. It stores the actual source String together
+with the role/story/path/slot and view bounds captured in that old operation.
+Its ambiguity check at21715 rejects contradictory prior correspondence.
+
+Add one private `[u8;32]` member `boundary_source_stamp` to that existing record.
+At its one genuine creation, after old bounds/association checks and before its
+actual insert, compute the existing FieldPartProjection::hash_part over the
+already owned actual_source bytes. No new Reader, Source read, Field getter or
+source clone. This stamp is only an immutable consistency witness for this same
+private record. It is never a Source permission, input identity or equality key.
+For an otherwise eligible zero-row invocation, compare a current hash of that
+same occurrence.source with its captured stamp. A manually stale occurrence
+cannot refresh its own stamp to gain availability. Actual old alias/bind
+handoffs preserve the captured stamp with the occurrence. No normalization or
+source substitution is newly authorized.
+
+All occurrence transport sites must be migrated: prepared-child bind at22884,
+clone binding insert at24655 and restore at24770, GuardFieldObservation occurrence
+clones and existing conversion-witness clones. Current production does not
+rewrite occurrence.source after creation. The similarly named selected.source
+at24912 is a different readonly-control root selection, not this String.
+The existing negative test assigning occurrence.source at49808 intentionally
+leaves the captured stamp unchanged. New negative tests also alter source
+without refreshing it. No private caller is allowed to invent a stamp for a
+substituted view. If future actual producer rewrites a view, that would need its
+own selected same-operation handoff, outside this proposal.
+
+Replace FieldSourceOccurrence's derived Clone with an exact manual Clone only
+to observe the additional fixed32-byte copied member at actual copies. Keep all
+old fields/clone semantics and their existing observations unchanged. This is
+an existing trait implementation, not a new abstraction. Record the one creator
+and every actual clone/bind/restore caller in the implementation packet.
+
+Absence of physical-part/parser evidence is not silently upgraded. This new
+readonly channel relies on the existing actual capture association and observed
+source interval, not a new edit proof. Old editing/constructor/part/currentness
+requirements remain independently mandatory for every mutation or publication
+claim. Hash consistency does not replace any of them.
+
+## Same reader, local producer and semantic association
+
+Extend the actual existing qualify_display event walk. Reuse its NsReader,
+current_paths, fields, physical_run, run_open, run_properties, property_residual,
+run_atom_start/property cursor, actual typed/raw model coverage and existing
+empty-owner/empty-text results. Do not call story_wrapper or read_to_end again.
+
+A concrete call-local vector holds pending facts for the current zero window.
+One actual Run entry records its pending-vector start, zero-text count and
+recognized-source status. A simple boolean state records optional-channel
+availability. At each actual event it observes only already delivered data.
+Do not reuse capture.pending as this state: raw known observations may be
+read-only complete while editing capture correctly stays pending.
+
+For an actual qualified self-closing r in cached phase, require no unsupported
+attributes and an actual root-owned zero semantic row. The existing binder may
+fail because there is no typed row. That failure remains unchanged. The new
+readonly producer records EmptyRun/absent properties for this actual known
+source event, without advancing the old semantic cursor. No model row or
+editing association is made.
+
+For a paired r, finalize only at its actual closing event. Presence comes from
+actual qualified direct rPr events, after the old protected_source_residual
+Result. rPr absence is known only after this complete Run window closes. rPr
+presence includes Empty-rPr even when the old semantic parser ignores it.
+Retain the old actual residual. Unknown/foreign/duplicate property structure
+invalidates this bounded channel, without bypassing the old residual Result.
+A later Empty-rPr applies to the actual whole current Run, including previously
+observed zero-text boundaries. Finalize once at Run close using the Run's actual
+pending-fact slice, never earlier Run prefixes or all historical Field cursors.
+
+If the Run has no known zero-text node and is otherwise genuinely empty, emit
+one EmptyRun fact. For a typed paired empty Run require the actual successful
+old empty-owner binding and source/model correspondence. A model/source failure
+is unavailable, not a manufactured raw success. For actual no-typed-owner
+self-closing source use only the separate raw branch above. Model coverage
+cleared for a paired Run cannot qualify by borrowing the raw branch.
+
+An actual direct qualified t with no scalar content emits EmptyText. Paired
+zero-width t and self-closing t are recognized from the already visited events,
+not a second lexical read. The real typed zero-width slot remains the old scalar
+producer and keeps its real ordinal/provenance. A self-closing t deliberately
+retained as raw by the parser can contribute only the read-only known-empty
+boundary: validate its actual current Run and retained raw ordinal/boundary
+against existing coverage without incrementing editable raw/typed cursors or
+inventing a CT_Text. Keep editable capture pending. Any unaccounted raw slot,
+unknown raw payload or wrong boundary invalidates the new channel.
+
+A Run with multiple known zero-text nodes retains their actual order/count.
+A genuinely empty Run is not a zero-text node, and a nonempty transparent text
+fragment does not acquire a boundary. Ordinary nonzero-semantic fields are
+ineligible for this channel and retain exactly their existing normalization.
+No arbitrary source string is admitted because it happens to contain no text.
+
+The independent zero-row association is all-or-nothing: actual current root,
+exact one unchanged zero-width semantic row, whole known balanced result window,
+no scalar progress and no unexplained source/model content. Publish facts only
+after that proof, outside the existing segment==len display gate. Do not advance
+segment, set display, change capture.pending or force complete. Thus raw display
+remains None/incomplete while its known readonly value can be Some. Typed
+Source54 display/capture completion remains its old producer and old final gate.
+
+## Equality and availability
+
+Add one conjunct to GuardField::eq after its existing display/legacy expression:
+Some/Some readonly_boundaries compare ordered facts. Any None side contributes
+true. Existing readonly_source and readonly_model conjuncts are untouched.
+Fact comparison checks kind, physical presence and exact normalized protected
+residual, with the existing observed string-vector comparison helper. No pointer,
+constructor, stamp, source byte range, absolute path or optional atom map enters
+value comparison. Reverse comparison has the same rule.
+
+Known absent empty Run versus known present-empty Run differs even when raw
+editing display is None. Raw self-closing absent Run and paired typed absent
+empty Run have the same EmptyRun value when both independently qualify. Empty
+Run and actual empty Text remain different kinds. A complete empty vector is
+not absence. Unknown on one side cannot defeat any other known channel's
+mismatch, but cannot create a blanket inequality by itself. This proposal does
+not modify field_guard_display_eq or global legacy fallback semantics.
+
+## Publication and expected-policy composition
+
+GuardProjection at19128 constructs the same GuardField::of and invokes its one
+qualifier. normalized_package, related/story guards and resolved_package reach
+that same path. Accepted/rejected/reopened source is reobserved using each
+actual normal invocation, not copied from an expected input or a cached hash.
+The new readonly value never enables a writer or indexes a raw edit target.
+
+Old actual empty_index, slot_index, direct association, role/story/part/span,
+coverage, old Error order and complete editing source proofs in
+reconcile_field_expected_policy10135-10554 remain mandatory. Raw known facts
+have no editing atom correspondence and cannot satisfy them.
+
+For a genuinely bound typed zero-width Properties atom, record its fact index
+in readonly_boundary_atoms at the actual atom/fact producer. Grow that dense
+vector along with actual atom indices, with None holes for unrelated atoms.
+The raw None display has an empty association vector. No physical part/span
+is inferred from a value fact. This private association is only read after old
+property/empty-text claim admission has independently succeeded.
+
+Extend the existing FieldExpectedDisplayStage with the staged optional boundary
+value and staged dense atom correspondence. Do not introduce a new policy or
+publisher read. While the existing admitted property_policies/atom_policies
+produce a replacement Properties atom, its O(1) actual fact correspondence must
+agree with the old atom kind/presence/residual before the stage changes. Derive
+the staged expected presence/residual from that very already validated staged
+guard atom. This is an expected-policy value, explicitly not a newly observed
+source fact or a physical receipt. It gives the new channel exactly the same
+selected retention intent as the existing expected display. The actual candidate
+still has to independently reobserve source and satisfy all old display guards.
+No presence is guessed from a source hash or semantic default alone for an
+actual source observation.
+
+Missing/duplicate/wrong correspondence for a known staged fact is a correlation
+failure through the existing named error, never a reason to erase Some, accept
+unknown, or fall back to a by-value search. If the channel is None, leave it None.
+Never manufacture Some from a policy claim. If an existing control replacement
+runs, this bounded same-Field channel is unavailable because its source window
+contained a control. Independently qualified nested fields still have their own
+existing keyed stages and must pass their own physical claims.
+
+Build staged display, facts and atom correspondence together. When old text
+joining changes display indices, build the new dense map at that exact join,
+without a later search/reparse. Empty Properties atoms are not text-merged.
+Install all three together only after every original plan/coverage/readonly
+check succeeds. Existing mark/rollback remains unchanged because no new
+persistent Metadata policy ledger is introduced. No partially installed new
+fact survives an error. On no-policy or unrelated policy paths, leave the actual
+readonly observation unchanged, not replaced by an expected source value.
+
+This closes both no-op/global guard comparison and selected typed empty-owner
+policy retention. It does not create an unproved raw publication success or
+promise public lifecycle outcomes before actual tests.
+
+## Constructors, clones, storage and complete caller closure
+
+Current actual shape census: one GuardField declaration16529, one Self creator
+GuardField::of16724, one manual Clone16554, one PartialEq16590. The only product
+GuardField::of call is GuardProjection19128. All other current calls are existing
+unit controls. Initialize the new Option to None and dense map empty. The sole
+qualifier is the only successful observation publisher. A fresh invocation
+clears its own optional new state before attempting qualification, so a failed
+reuse cannot retain an earlier known fact. Existing old fields are not reset.
+
+Manual GuardField Clone retains None versus Some(empty), copies actual fact and
+map storage and observes each newly incurred Vec/String copy. GuardItem's
+existing derived clone reaches that one implementation. No Arc, global cache or
+new hash table is needed for facts. The source stamp is a separate fixed member
+of the existing occurrence, with the one actual creator and exact transport
+census above. It is never copied into value facts.
+
+One FieldExpectedDisplayStage type10012 and one construction10544 gain their
+paired optional value/map. Existing install10565-10626 moves that owned stage
+into the exact target GuardField after all validation. field_policy_guard_refs
+continues borrowing existing fields/observations. It does not acquire facts from
+another target or grant association using equal values. No conversion/control
+readonly source/model carrier gains model facts or permission.
+
+## Actual work within the existing108 fields
+
+Keep all108 fields and their meanings. No new quota or success-only invoice.
+Use the existing observations at actual operations, not a measurement traversal:
+
+- Existing hash_part observes actual bytes in part_hash_bytes. Source stamps
+  add one actual hash per occurrence capture, plus one verification hash only
+  for an otherwise eligible zero-row qualifier. No extra Reader/getter. Charge
+  the new fixed32-byte occurrence member/copies in the existing occurrence
+  extension/context payload units at creation and real clone, including later
+  failed prefixes. Existing part/projection hashing is not relabeled.
+- Local state/header payload, pending fact Vec and dense-map Vec actual capacity
+  growth go to metadata_context_storage_bytes. Account each new owned header
+  once, payload at actual allocation/growth and retained/dropped handoffs. Do
+  not charge the same final whole Vec again after incremental growth.
+- Actual readonly fact/residual cloning uses the existing readonly copy/capacity
+  units. Record actual String length/capacity and Vec capacity. No extra scan
+  only to measure. Root/domain fields are not copied into facts. No new Arc
+  copy exists. Failed-prefix clones and rejected staged facts still count.
+- Existing reader dispatch counts are unchanged. New recognized-event, current
+  row/owner, stamp comparison, attribute validation, model/raw correspondence,
+  dense map get/set and conditional presence checks are recorded as reached
+  pending/binding/policy visits in their existing actual context units. Inspect
+  each already delivered attribute once. Do not replay predicates or skip
+  short-circuit operands for counting.
+- Value comparison uses the existing observed string/vector helpers plus real
+  kind/presence/length checks. No hidden per-fact linear lookup in publication.
+  Same-Run finalization is once over its actual pending slice. No all-history
+  current_run or atom/fact prefix scan is reintroduced.
+- Overflow only invalidates the appropriate measurement validity flag. No old
+  Result, callback, source allowance or first competing error is changed.
+  No clone/getter/parser/producer runs while a work RefCell is borrowed.
+
+Preserve both independent actual G and P baseline captures, all15 acquisition
+labels and their actual operands, and all13 readonly acquisition labels. Do not
+remove an old read or introduce a multiplier. Additional capture stamp hashing
+is independently source-derived: sum actual captured occurrence source lengths
+for G and for P, plus actual eligible Q verification lengths, in addition to
+old unchanged hashes. The new fixed record payload similarly follows actual
+capture/clone count and sizeof member, not an observed failed aggregate.
+
+Guard-only new fact work is a separate post-acquisition term, not part of either
+G or P control-source acquisition. Existing nonzero-text G/P fixtures remain
+ineligible for boundary facts. Add genuine zero-width flat/nested and failed
+prefix cases: derive their post term from literal known producer events,
+actual fact/residual lengths and capacities and real clone/map operations.
+Preserve all existing complete vectors and compare the same labeled components.
+Where a label also receives the genuine post term, the equation is G+P+that
+explicit producer term, never G+P+an unexplained measured difference. Check
+zero/no-fact, one/many, absent/present alias, successful growth, later unknown
+payload after a real prefix, rejected stamp and clone/stage failure. Runtime
+must verify these authored equations without learning a new threshold from a
+failed total. No allocator-node, exact RSS or full resource proof is claimed.
+
+## Required directed evidence and gates
+
+Keep every original current assertion. Both raw/typed strict inequalities must
+execute in both directions after raw None and typed complete premises. Retain
+Source54 multiple-empty, actual scalar-empty, wrong-owner/stale model and actual
+shared-Run/range tests. In the existing carriers, add:
+
+- Raw self-closing absent Run and paired typed absent empty Run known equality,
+  versus actual present-empty inequality in both directions. No new editing
+  completeness is asserted for raw. Qualified alias rPr retains equal value.
+- Some(empty) genuine no-boundary window versus Some(nonempty) empty-owner
+  boundary. None from actual unknown payload is explicit and cannot be treated
+  as a known empty vector or automatic inequality.
+- Known raw Empty-t versus paired actual zero-width text: source event value
+  is normalized only after their independent current-row/run/raw correspondence
+  premises. Actual editing states/slots remain different and unchanged. Empty
+  Run versus EmptyText stays distinct. Nonempty transparent fragments stay on
+  their original path without new boundaries.
+- Foreign same-local-name, unknown attributes/raw payload, stale source stamp,
+  wrong role/story/path/slot, second root and ambiguous occurrence decline only
+  the optional channel while retaining every original old Error and guard fact.
+- A stale source String with equal byte length still fails its captured stamp.
+  Equal source hashes on foreign actual owners do not create association.
+- Real bound empty-property retention stages one corresponding fact/map with
+  its old display, and candidate accept/reject/reopen reobserves its actual
+  source. Raw no-slot inputs cannot become policy targets from a fact. Conflicting
+  or missing stage correspondence refuses atomically, leaving all old guards
+  and policy marks unchanged. Existing public metadata lifecycle tail stays.
+
+Run no new suite here. After genuine independent mechanism review and Root
+canonical adoption, actual implementation requires a frozen packet with exact
+initializer/caller/clone/cost/diff/inverse and all carried source/config/HLD
+preservation. Then genuine applied review, current build and affected Native
+fragment/work carriers, meaningful narrow RED/GREEN and sensitivity as earned,
+HLD5 current-intent updates and normal working microscope/LOCAL/provider/final
+union remain required. Existing49 hashes are immutable. INPUT enrollment and
+Q1709 physical receipt debt are not solved by this readonly value mechanism.
+
+## Normative observation units and lifetime table
+
+This table resolves the generic context wording above. Use these exact existing
+units for the new operations. Do not select a different unit to make a test pass.
+
+| Actual new operation | Existing unit | Incurrence and lifetime |
+|---|---|---|
+| Same-record stamp computation/verification | part_hash_bytes through hash_part | actual bytes supplied to each real hash, before later failure |
+| New occurrence stamp fixed member/clone | part_occurrence_extension_bytes |32 bytes at each real stored/copied occurrence, not at borrow |
+| Local state, Option/Vec headers and dense-map payload | metadata_context_storage_bytes | actual sizeof header once and real capacity growth, including discarded prefix |
+| Fact object payload and fact/residual Vec capacity | metadata_readonly_capacity_bytes | actual allocation/growth or actual newly owned clone, without final duplicate invoice |
+| Newly owned residual String bytes | metadata_readonly_copy_bytes and metadata_readonly_capacity_bytes | actual cloned length and actual capacity after clone, not a second traversal |
+| Delivered attribute acceptance/resolution | metadata_readonly_attribute_visits | each actually inspected attribute, short-circuit preserved |
+| New source-event boundary-state transition | metadata_pending_checks | one actual reached transition, not another reader dispatch |
+| Actual owner/row/stamp/cache/coverage/raw check | metadata_pending_checks | each reached operand/entry check, no replay |
+| Dense correspondence lookup/set/staging check | metadata_pending_checks | each actual get/set/check, fixed integer indices, no new hash table |
+| Fact kind/presence/vector/string equality | metadata_readonly_policy_visits via existing comparison helpers | actual visited facts/values, preserving short-circuit |
+| New Arc copies/source route model acquisition | none | no such operation introduced, so no invented counter increment |
+
+Owned fact payload is distinct from the enclosing GuardField's fixed Option/map
+headers. Each belongs to exactly one row of this table. Moving a Vec is a header
+move, not a clone of its payload. An owned new clone has its actual capacity and
+bytes charged once. A borrow has no owned-copy charge. Facts and dense map drop
+with GuardField or the failed call-local/stage owner. The actual observation
+point is before any later fallible check, not after successful publication.
+
+The added hash and fixed-member work is outside the G/P acquisition labels but
+is still part of the complete108-vector and its separately stated equations.
+The readonly copy/capacity/attribute/equality terms are genuinely post-G/P and
+must be added only for zero-row cases that actually reach them. Their expected
+counts come from the explicit fixture's producer operations and actual capacities,
+not a learned subtraction of guard totals. Old13/15 acquisition assertions and
+old successful/failed-prefix equations remain independently present.
+
+
+### Adopted complete CALLER-CENSUS.json
+
+```json
+{
+  "current_source": {
+    "bytes": 3923744,
+    "sha256": "b4d2fbb1a72530912ff6717752fc9e011feefcda9125ebac386c8637090c9dc9"
+  },
+  "patterns": {
+    "GuardField_declaration": [
+      {
+        "line": 16529,
+        "text": "struct GuardField {"
+      }
+    ],
+    "GuardField_Clone": [
+      {
+        "line": 16554,
+        "text": "impl Clone for GuardField {"
+      }
+    ],
+    "GuardField_PartialEq": [
+      {
+        "line": 16590,
+        "text": "impl PartialEq for GuardField {"
+      }
+    ],
+    "GuardField_of": [
+      {
+        "line": 19128,
+        "text": "let mut identity = GuardField::of(field);"
+      },
+      {
+        "line": 46480,
+        "text": "let mut guard = GuardField::of(root);"
+      },
+      {
+        "line": 46666,
+        "text": "let mut guard = GuardField::of(root);"
+      },
+      {
+        "line": 46724,
+        "text": "let mut guard = GuardField::of(root);"
+      },
+      {
+        "line": 46800,
+        "text": "let mut guard = GuardField::of(root);"
+      },
+      {
+        "line": 46848,
+        "text": "let mut guard = GuardField::of(root);"
+      },
+      {
+        "line": 46923,
+        "text": "let mut guard = GuardField::of(root);"
+      },
+      {
+        "line": 47165,
+        "text": "let mut guard = GuardField::of(field);"
+      },
+      {
+        "line": 47177,
+        "text": "let mut unmatched = GuardField::of(foreign_field);"
+      },
+      {
+        "line": 47191,
+        "text": "let mut mismatched = GuardField::of(field);"
+      },
+      {
+        "line": 47203,
+        "text": "let mut missing = GuardField::of(field);"
+      },
+      {
+        "line": 49663,
+        "text": "let mut bound_empty = GuardField::of(empty_field);"
+      },
+      {
+        "line": 49669,
+        "text": "let mut wrong_owner = GuardField::of(empty_field);"
+      },
+      {
+        "line": 49681,
+        "text": "let mut stale_empty = GuardField::of(empty_field);"
+      },
+      {
+        "line": 49809,
+        "text": "let mut stale_guard = GuardField::of(actual_field);"
+      },
+      {
+        "line": 49833,
+        "text": "let mut foreign_guard = GuardField::of(other_field);"
+      },
+      {
+        "line": 50122,
+        "text": "let mut guard = GuardField::of(field);"
+      },
+      {
+        "line": 50696,
+        "text": "let mut actual_guard = GuardField::of(field);"
+      },
+      {
+        "line": 50748,
+        "text": "let mut qualified = GuardField::of(field);"
+      },
+      {
+        "line": 50752,
+        "text": "let mut carrier = GuardField::of(carrier_field);"
+      },
+      {
+        "line": 50777,
+        "text": "let mut refused = GuardField::of(field);"
+      }
+    ],
+    "occurrence_decl": [
+      {
+        "line": 20821,
+        "text": "struct FieldSourceOccurrence {"
+      }
+    ],
+    "occurrence_initializers": [
+      {
+        "line": 21770,
+        "text": "FieldSourceOccurrence {"
+      }
+    ],
+    "expected_stage": [
+      {
+        "line": 10012,
+        "text": "struct FieldExpectedDisplayStage {"
+      },
+      {
+        "line": 10153,
+        "text": "( || -> Option<(Vec<FieldExpectedDisplayStage>, Vec<FieldExpectedMetadataStage>)> {"
+      },
+      {
+        "line": 10544,
+        "text": "let displays = displays.into_iter().map(|(key, display)| FieldExpectedDisplayStage { key, display }).collect();"
+      }
+    ],
+    "source_assignments": [
+      {
+        "line": 851,
+        "text": "stages[stage_at].source = Some(Arc::new(FieldReadonlySourceMetadata { frame, controls }));"
+      },
+      {
+        "line": 10971,
+        "text": "&& actual.source == source.source"
+      },
+      {
+        "line": 14509,
+        "text": "node.source = original;"
+      },
+      {
+        "line": 17216,
+        "text": "record.controls[*index].residual.source == partition.residual.source"
+      },
+      {
+        "line": 21786,
+        "text": "source: actual_source,"
+      },
+      {
+        "line": 24912,
+        "text": "selected.source = self"
+      },
+      {
+        "line": 26946,
+        "text": "\"source_equal\":leaf.source==first.source,\"context_equal\":leaf.context==first.context }),"
+      },
+      {
+        "line": 31820,
+        "text": "leaf.source = ledger.source.clone();"
+      },
+      {
+        "line": 49808,
+        "text": ".source = changed;"
+      },
+      {
+        "line": 50667,
+        "text": "occurrence.source = occurrence"
+      }
+    ],
+    "occurrence_transports": [
+      {
+        "line": 21768,
+        "text": "self.field_occurrences.insert("
+      },
+      {
+        "line": 22884,
+        "text": "output.field_occurrences.insert(to, occurrence);"
+      },
+      {
+        "line": 24655,
+        "text": "occurrence: data.field_occurrences.insert(new_key, actual),"
+      },
+      {
+        "line": 24770,
+        "text": "frame.field_occurrences.insert(binding.key, value);"
+      },
+      {
+        "line": 24773,
+        "text": "frame.field_occurrences.remove(&binding.key);"
+      },
+      {
+        "line": 46040,
+        "text": "let mut missing = occurrence.clone();"
+      },
+      {
+        "line": 46043,
+        "text": "missing = occurrence.clone();"
+      },
+      {
+        "line": 50769,
+        "text": "snapshots.field_occurrences.remove(&key).unwrap();"
+      }
+    ]
+  },
+  "proposed_product_files": [
+    "crates/rdocx/src/comparison.rs"
+  ],
+  "public_API_change": false,
+  "source_permission": false,
+  "implementation_done": false
+}
+```

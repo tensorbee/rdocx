@@ -10207,3 +10207,35 @@ This inventory identifies its actual frozen source epoch. Current authoring must
   "current_Base_rebind_required": true
 }
 ```
+
+
+## Q-S961-INT-1798, Root adopted contract extension
+
+Root adopts the complete bounded proposal below under the standing S96.1 ruling after genuine independent contract review `.claude/reviews/F-X405-Q1798-layout-consumers-contract-pass-1.md`. The review reports 0 defects, 0 smells and 0 nitpicks. Report SHA-256 `dea39c1d604053541a922f32a82bbac23493de51745916cb3439afb716e191ca`. Packet manifest SHA-256 `1e8ef4929f114ff70b5067c47551a78c5d146c41f1d70170d2d0aae23b14fe8a`. The complete prior 756703-byte contract remains an exact prefix. This changes prospective implementation obligations only. Actual source, runtime, working microscope, provider, HLD and final acceptance remain due. The implementing owner must acknowledge this exact adopted revision before affected edits.
+
+### Adopted complete PROPOSAL.md
+
+# Q1798 existing layout consumer scope extension
+
+Root normal design proposal for different independent review before adoption. Current F405 contract is756703B/bd9e319e. This closes actual existing private consumers revealed by Source27 CHECK1. It selects no public API, new file/module/type/trait/generic, input field, account factory or numeric rule. Source27 is moving author work, not a completed provider.
+
+## Exact existing files and operations
+
+Add crates/rdocx-layout/src/notes.rs to product context forwarding. Its existing pub(crate) NoteRegistry::build at119 currently takes LayoutInput as its first operand. Replace ONLY that private input operand with the already approved mandatory LayoutReadContext, keeping actual input and SAME work. Other operands, Result, algorithm, stream/width/numbering selection and existing note_body_context restoration remain. Engine's existing substantive note build call receives its actual original or prepared-view context, with the SAME parent. No independently acquired note root.
+
+The actual note Paragraph call225 and Table call245 must pass that context to the already changed private inherited layout producers. Derived note views reborrow against the same parent. Existing SourceRegistry/story/path/id and font/media/numbering operands remain separate and unchanged. Every actual selected note reader/writer, note/reference projection and table descendant uses that continuing work. Do not call ordinary public layout facades to make types match, infer work from Source ids or renew from derived note models.
+
+The registry remains owned data with no stored operation/work/lifetime. No new LayoutInput or Engine account field, NoteRegistry field or public method is added. Parent final result/cache/media acceptance remains with the existing approved true layout root. Preserve old reached errors, partial effects and restoration before otherwise-successful root refusal.
+
+The three existing notes tests calling build at612/628/649 get genuine original-input for_layout7 owners at their independent test boundary and a mandatory concrete context. Complete the actual owner before successful test acceptance. Old failure assertions remain their exact old cause, not replaced by a success finalizer. No fake scope, Source, capacity or discarded Error.
+
+Add crates/rdocx-layout/src/paginator.rs for TEST-ONLY caller migration. The two current private paragraph-hook uses at11697 and12085 must get genuine original LayoutInput/actual detached Paragraph owners using approved for_layout7 and pass the concrete context. Preserve all literals, source-id operands, deterministic FontManager, original model, layout results and every geometry/pagination assertion. Reuse actual held references without clone/wrapper for acquisition. No paginator production change or page policy is selected.
+
+## Evidence and acceptance
+
+CHECK1 actually reached10lib/45libtest diagnostics, including these existing consumers, on the pinned toolchain with offline locked jobs2. Author reports actualwait101 with qualified source guards and manifestd1794601a098fce95d1ce24a85b18629d93c67ef211685a1ea2af6348cab7bee. This proposal uses exact frozen before images of notes and paginator, not an implementation claim for moving engine code. Existing actual NoteRegistry caller and two private layout operations require the selected same-context contract regardless of later line movement. Re-census actual names/cfg/callers before source freeze.
+
+Preserve ordinary standalone public layout roots and all approved inherited hooks. No Some-to-None, input-derived work inference, synthetic document, new allowance, global error classifier or extra reader. Verify ordinary/inherited healthy equality and old error/restore behavior through existing genuine note/paginator controls and scope-appropriate checks. A successful compile is type evidence only. Complete note/source/cache/root and all F40521-selector/four-configuration/working/scoped/final duties remain.
+
+This extends the operative implementation FILE list and private caller closure only. Public API8 signatures, seven-operand for_layout and the existing HLD03/04/10/12/14 work list remain exact. input.rs remains read-only. The source owner must acknowledge adopted revision and include both files in source/mode/caller/work/preservation evidence. Different independent review and Root adoption precede file edits. No compiler or source action is granted here.
+
