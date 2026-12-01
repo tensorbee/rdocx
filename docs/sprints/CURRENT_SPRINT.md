@@ -10877,3 +10877,28 @@ The ended full F387 working review61cdfa25 at line17 calls all355 authenticated 
 ## Q-S961-INT-1839, F-X405 retain original-host ownership across the Python image-watermark alias
 
 The Q1828 census confirms SectionHandle.set_image_watermark in rdocx-py/document.rs2029/2088 validates the variant and length, then clones document.inner at2054 before calling the Native DrawingML operation2056. A Native root before its own clone does not cover this earlier binding clone under the selected original-host contract. Select a concrete shared prepared-result boundary on the actual original Native host, preserving existing Python validation, Word revision, owner capture and install order. Trace every post-Native producer before choosing the owned account finish point, and transport that same account through any reached contextual read or output instead of reacquiring from prepared output. Explicitly disclose the existing Python file seat and any genuinely necessary doc-hidden Native or lower writer API. No signature or carrier is approved by registration alone, and no Root, Source or binary-image input credit is granted. Keep VML and DrawingML operations distinct. Independent complete design review precedes source work.
+
+
+## Q-S961-INT-1840, F-X405 correct the direct section-pruning caller label
+
+Independent Q1827 composed contract pass2 finds one nitpick at direction2 PROPOSAL.md163. Frozen Native document.rs51901 is the direct replace_section_story caller, while unlink_section_story delegates to it at51880. The affected-caller record already correctly identifies replace_section_story and its None operand. Correct only the proposal table label and retain unlink as the ordinary delegating facade. No source, selected parent, producer, signature, runtime or ownership change is selected. Preserve ended packets and obtain independent clean affected review before contract adoption.
+
+
+### Q1839 INT scope disposition
+
+The immutable source investigation586ab3e6 confirms the adopted F405 root closure selects Native and lower operations. Its binding row and plan254 retain final binding preservation, without selecting a new Python-wide root or contextual snapshot API. INT declines the provisional tuple and bridge expansion. Native Q1828 must acquire on its actual Native original host before its own clone and finish at that Native acceptance frontier. The substantive Python revision and projection tail is outside that finish coverage and is not declared free or qualified. Preserve all existing Python validation, error, owner, commit and installed save/reopen compatibility gates. Any actual compatibility failure remains a finding to fix. Q1839 registration grants no new API or source seat.
+
+
+## Q-S961-INT-1841, F-X405 reconcile watermark caller dispositions with the selected Native scope
+
+Independent Q1828 contract pass1 finds CALLER-DISPOSITIONS.json11,473,1012,1023,1034 still selecting a prepared-result and live-work bridge that the final proposal, signatures and scope disposition explicitly decline. Reconcile all five repeated contracts with the unchanged Native public operation, original Native receiver acquisition, private mandatory-parent body and owned finish before Native commit. Preserve the substantive Python-tail evidence and final binding-preservation duties outside that Native account. Keep the tuple alternative explicitly unselected. No product change or new bridge is authorized. Preserve the ended packet and obtain independent clean affected review before adoption.
+
+
+## Q-S961-INT-1842, F-X405 identify the text-box append consumer correctly
+
+Q1828 pass1 N1 finds PROPOSAL.md47 and repeated caller prose286,297,308,462,528 labeling Native40340 as a picture consumer. The actual caller is add_text_box_to_story, while40105 is the picture consumer. Correct those exact documentary labels while preserving both None operands and separate original-root debt. No producer, signature, selection or test change is authorized. Include this correction in the immutable successor and independent affected review.
+
+
+## Q-S961-INT-1843, F-X405 normalize an adopted contract sentence for the prose gate
+
+The actual prose gate finds one prose semicolon in the adopted Q1827 sensitivity sentence in F-X405-design.md20494. Replace that punctuation with a full stop and capitalize the next word, preserving the requirement and all scope, signatures, source and test obligations. The immutable reviewed proposal remains unchanged. This is the canonical adoption formatting only, with no semantic or runtime change. Rerun the actual prose gate before checkpoint.

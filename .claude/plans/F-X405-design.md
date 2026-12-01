@@ -20358,3 +20358,2328 @@ The existing ordinary model read is fixture setup from the ORIGINAL XML. It is n
   "no_test_migration": true
 }
 ```
+
+
+## Adopted Q1827 direction2 with shared section core and Q1840 label correction
+
+INT adopts this complete composed contract after independent pass2 and affected pass3. The final pass62adad6d reports zero defects, smells and nitpicks. Root read the complete proposal, shared supplement, exact signatures and caller dispositions, authenticated all ended packet members, and accepts the sole direct-caller label correction. The complete1418210-byte ed99018b contract remains verbatim as the prefix. Source34 authoring and successful typecheck retain their actual ed99 identity. Its source author has ended and released the compiler lane. This later contract supplies no new Source34 execution claim.
+
+Select the four actual Native text setters, genuine section creation, two already promised lower whole-header/footer contextual writers, exact captured declaration output and the continuing prune/comment/reopen paths. Ordinary unrelated None operations remain explicit implementation debt. The shared create_section_story_in body has real independent None and watermark inherited Some consumers. The inherited case never reacquires or finishes. Native acceptance checks or finishes only after the complete old successful result and before the old commit. No new public Native factory, Python bridge, Source authority, input class, quota, profile or baseline is selected.
+
+The frozen direct pruning call at51901 is replace_section_story. Unlink remains its delegating facade at51880. The following corrected table and unchanged affected-caller record agree. The shared supplement supersedes only the independent-owner assumption at the shared create entry. All other complete proposal, signature, caller, test, error, work, HLD and API obligations remain. New implementation, actual tests and coherent-source composition, microscope, scoped/LOCAL/provider and final integrated gates are still due. No feature status or completion ledger changes follow.
+
+### Complete adopted Q1827 proposal
+
+# Q1827 original header/footer operation and whole-writer contract
+
+DESIGN ONLY for different independent contract assessment and separate Root adoption. No API below is claimed implemented merely because selected in the plan. Current canonical1418210-byte ed99018b, preserving the complete1320669-byte0b4 prefix, is the phase basis. Authenticated Source30/191 plus Source32 lower document remain the immutable code oracle. The source census and exact copied inputs are immutable. This is one bounded appendix proposal, not a second canonical plan.
+
+## Selection and scope
+
+Select the four actual public text roots: try_set_header, try_set_footer, try_set_first_page_header and try_set_first_page_footer. Their existing void facades keep their exact signatures, panic expectations and delegation. There is no even-page text setter in this source. Select the existing create_section_story(section_index,kind,hdr_type) operation for Header/Footer crossed with Default/First/Even, because it is the actual scalar-kind route that generates an empty variant. Its already-explicit/enabled no-op retains its early return without a new account. No hypothetical method is introduced to fill this matrix.
+
+For every selected mutation acquire exactly once from ORIGINAL self through existing field_body_work(NativeBodyInputScope::Staging), before its first clone, generated model, namespace publisher or settings candidate. Text, section index, kind and variant are scalar operands and contribute NO XML capacity. A generated CT_HdrFtr, generated paragraph, emitted XML, reopened package and candidate clone never become another input root. Existing Staging selects original host held model and actual stored main/glossary/related XML slots under its existing rules, with K=W_NS.len()+64, baseline0 and finite dedup unchanged. It neither reads an extra package member nor parses a new model to determine allowance.
+
+Whole CT_HdrFtr standalone writers already belong to the approved F405 surface. Implement their promised independent root and two contextual writer companions. Existing HeldModelInput::HdrFtr and its private collect_held_input already exist. Reuse acquire_model_capture directly inside the lower crate. No for_hdr_ftr public factory, new enum variant, source file, trait, wrapper account or allowance method is needed.
+
+Product scope if adopted is existing Native document.rs and lower header_footer.rs, plus visibility-only reuse of the existing lower text.rs escaper. Its body and old callers stay exact. Existing Native field.rs Staging root is consumed unchanged. The selected comment continuation composes the exact separately adopted Q1817 common bodies in existing comments.rs. Q1826's separately assessed lower text.rs declaration companion is a prospective prerequisite, not current callable implementation. No Q1828 watermark or Q1829 rich-mail root is selected. Existing image, text-replacement and section removal operations are explicitly classified below, not silently declared fully owned.
+
+## Exact lower signatures and substantive core
+
+Keep the existing public to_xml_header and to_xml_footer signatures and return types. Implement exactly the already promised companions:
+
+```rust
+#[doc(hidden)]
+pub fn to_xml_header_with_body_work(
+    &self, capture: &crate::document::ParseCaptureWork<'_>,
+) -> Result<Vec<u8>>;
+#[doc(hidden)]
+pub fn to_xml_footer_with_body_work(
+    &self, capture: &crate::document::ParseCaptureWork<'_>,
+) -> Result<Vec<u8>>;
+
+fn to_xml_root(
+    &self, root_tag: &str,
+    parent: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<Vec<u8>>;
+```
+
+The existing private to_xml_root is the ONE substantive writer. Ordinary header/footer pass None and their fixed existing tags. The two companions pass Some unchanged and those same tags. Both actual header and footer callers consume this body, not a speculative abstraction. The new operands do not allow arbitrary tags through a public interface.
+
+Preserve the entire old leading loop of admit_word_model(Paragraph) before acquisition and before any writer output. Thus old malformed/depth/resource Word causes precede the new independent root. Immediately after that loop, None acquires acquire_model_capture(&[HeldModelInput::HdrFtr(self)]). Some borrows its actual parent without acquisition, resetting or finalizing it. Keep the owned local until after final w14 production and all old writer Results. The actual selected capture is parent.or(owned.as_ref()). Old Writer allocation/declaration/root start/namespace order/unknown child ordering/paragraph/end/w14 algorithm stays once in this core. There is no second serialized copy or preflight writer pass.
+
+After all old successful output Results, owned.finish or inherited.check_refusal runs before returning the Vec. Earlier old Err returns directly, without refund or finish overriding it. At actual reached new Body producer refusal, the new error can precede an as-yet-unvisited derived namespace or paragraph error. This explicit producer frontier is not described as preserving all future errors after refusal. Successful entry acquisition does not erase the old relative order of other Results. Account borrows and namespace binding guards remain lexical and drop normally on all exits.
+
+## Exact held forest and lifetime
+
+Source30 header_footer.rs219 collect_held_input already sees private extra_namespaces, namespace-bearing root_attributes, word_prefixes and ordered extra_xml. Its paragraphs enqueue genuine Word paragraph owners through the actual existing acquisition dispatcher. Keep that implementation and its owner class19, member distinctions, checked arithmetic, reservation failure, entry/slot dedup and existing storage alternatives. Non-namespace scalar attributes, projected watermark scalars, paragraph counts, capacity, Vec spare bytes, escaped output and fixed schema bindings are not new XML inputs. No relationship traversal extends a standalone part's forest.
+
+The root borrows self only for acquisition and stores numeric state, not self or XML, in the owned mutex. The paragraph/root fields remain borrowed for the actual writer. No account or mutable start is retained in CT_HdrFtr. Root acquisition pending/owner/slot vectors and retained handles continue their real existing observations and lifetime. New optional borrow/local owned account is not a second ledger or a cache. Dropped error prefixes retain actual spent state until the owner drops.
+
+## Actual namespace producers, not every typed QName
+
+Keep fixed schema-owned w, r and conditional wp pushes exactly as the existing canonical whole-header/footer policy. They are not reclassified as captured Body namespace work merely because their names begin xmlns. Keep the old has_wp predicate over extra_namespaces and its declaration order. The captured declaration that suppresses fixed wp is produced and charged once at its actual captured replay site.
+
+At the existing ordered extra_namespaces.chain(root_attributes) replay, classify each actual key with the same lexical xmlns or xmlns: predicate. Non-namespace captured attributes still call the existing push_attribute_value, preserving attribute escaping and old value meaning. For each genuine captured namespace declaration, perform the same one append_escaped_source operation into the existing temporary escaped Vec with initial capacity value.len, then borrow its UTF8 text. That escape routine copies valid input UTF8 and inserts only ASCII escapes, so conversion is an infallible invariant assertion, not another reader or new validation Result. Call capture.try_push_preescaped_namespace_attribute on the ACTUAL pending root BytesStart, actual key and that escaped value. This call replaces the old captured declaration push and supplies its actual output. Never debit a dummy and regenerate bytes. Ok(false) maps to OxmlError::InvalidValue("header/footer Body declaration byte overflow".into()) after the old escaping point. Err preserves the actual Body error. No failed pending start reaches writer output.
+
+This keeps exact quotes, escaping, duplication and ordering, including old later emitted_root_binding_scope errors. The old emitted_root_binding_scope still uses ROOT_R_BINDING|ROOT_WP_BINDING and the same owning scope lifetime. No alias or root-attribute interpretation is broadened. Local namespace shadows and unknown/raw children remain source-owned.
+
+Each paragraph uses existing CT_P::to_xml_with_body_work(&mut writer,capture) instead of ordinary to_xml, at the same position after preceding raw children. That method preserves its actual WordOperationWork preparation and substantive publication core with Some parent. Do not reclassify fixed typed Word element names, create a fake Body record, infer a Source role, or serialize the paragraph twice. Raw extra_xml bytes and extra_xml_positions remain literal and ordered, with the same fallback for absent positions.
+
+After old root End, compose the exact Q1826 prospective declare_w14_on_part_root_with_body_work(&mut xml,capture). Its same old planner condition and actual insertion producer are the authority. Already-present/no-required-binding paths create no new namespace charge. Missing declaration produces its real selected bytes under the same account, without a numeric invoice or additional Reader. This appendix does not implement or silently amend Q1826.
+
+## Exact Native helper signatures and callers
+
+Modify the existing substantive helpers only:
+
+```rust
+fn serialize_hdr_ftr(
+    hdr_ftr: &CT_HdrFtr, is_header: bool,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<Vec<u8>>;
+
+fn set_header_footer_part(
+    &mut self, text: &str, is_header: bool, hdr_type: HdrFtrType,
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<()>;
+
+fn install_empty_section_story(
+    &mut self, section_index: usize, kind: HeaderFooterKind,
+    hdr_type: HdrFtrType,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<StoryId>;
+```
+
+serialize_hdr_ftr keeps its actual header/footer branch and Oxml-to-Native error conversion. Some selects the promised contextual lower method. None retains its ordinary standalone lower method. Do not add a forwarding-only second Native serializer. The four text setter calls pass their original root to set_header_footer_part, which creates the SAME generated model and forwards Some into serialize_hdr_ftr. No parent acquisition happens in either helper.
+
+The exact four serialize_hdr_ftr callers from the immutable census are text setter materialization49277, image-background materialization49399, empty-section installation52043 and save_header_footer60115. Selected text passes Some. Empty-section passes its optional parameter. Image-background and save helpers explicitly pass None in this bounded phase, preserving their existing independent-operation debt. They are NOT certified proper inherited ownership and must migrate with their own actual operation roots before whole F405 acceptance. No capacity from a generated image paragraph is asserted as original-host capacity. This partial disposition must remain named during implementation and cannot support feature completion.
+
+The exact two install_empty_section_story callers are create_section_story51809 and remove_section_story51921. Selected create passes Some of its original-host root. Remove passes None and retains its own unselected operation debt, including its earlier flush and required fallback install. No new independent root is added inside this helper. Changes to these call sites are operand compatibility only, not approval of their absent surrounding roots.
+
+Direct old CT_HdrFtr writers include Native create_watermark_header_relationship48794 and layout engine layout_header_footer_variant16811/16812, besides lower/test consumers. Watermark is Q1828 and stays separate. Layout has an already promised outer whole-layout account and must eventually use the contextual writer under that actual parent, not a new part root. This appendix does not claim its migration or classify that nested None as legitimate. Ordinary external lower standalone calls and direct existing tests use the real supplied held part root under their own public invocation. The complete191-source CALLER-CENSUS distinguishes actual definitions/calls and tests and preserves exact source lines. It is lexical closure evidence, not a claim every general document operation is selected here.
+
+## Four text-root order and atomic acceptance
+
+These four try_set operations have no old mandatory validation before their first clone. New original-host acquisition is the first fallible frontier. It may refuse before an old later text/namespace/comment error, under the already selected MODEL root policy. Preserve invalid characters and all old later checks, without adding a premature scalar validator to change that ordering.
+
+After acquisition, execute each old sequence once: clone_for_staging, invalidate_layout, actual title-page flag only in first-page variants, set_header_footer_part with the old is_header/type, comment-removal reconciliation, then validation clone and actual prepare/reopen. Use the separately adopted exact reconcile_comment_removal_in(self,Some(&capture)) chain, not ordinary None. That real chain keeps both original/candidate discoveries, source clone, flushes, definition/ownership reads and removals in their old order under this account. No comment inventory shortcut, graph reuse or suppressed old comment error is permitted.
+
+Replace only the later independent prepare/reopen wrapper with the existing prepare_and_reopen_staged_in(&capture). Preserve the validation clone AND its returned reopened value's old discarded disposition: the existing setter commits candidate, not that reopened clone. Do not silently change which actual model is committed. Only after that entire old Result succeeds does capture.finish run, before commit_staged_mutation(candidate). Old errors leave self unchanged and do not finish/refund ahead of them. Both source and candidate package/model/input handles remain genuinely owned through validation. The void facades delegate once with their same expect strings and introduce no second root.
+
+## Section variants, old prefix and finish
+
+create_section_story first calls its existing section_story(section_index,kind,hdr_type) exactly once. Preserve its out-of-range error, effective relationship/kind checks and all ordering. If an explicit story is already enabled, return its actual StoryId unchanged with no new account, clone or output. For either remaining mutating branch acquire original-host Staging ONCE before the existing settings_mutation_candidate or clone_for_staging. The root is selected on the original self, never on its resulting candidate.
+
+The existing settings candidate's internal clone, identifier observation, settings part allocation, relationship errors and invalidation retain their exact algorithm and order. It does not itself emit a Body namespace or acquire an account, so no new helper is needed. Preserve First title_pg and Even settings changes at their old positions. All six kind/type combinations use their actual branch, not guessed wrapper variants.
+
+In the existing-explicit-but-disabled branch use candidate.prepare_and_reopen_staged_in(&capture), then the SAME actual reopened section_story lookup and original missing-publication error. Finish only after that successful lookup and before the existing reopened commit. In the missing/inherited branch retain candidate.flush_to_package at its old position but invoke the existing contextual flush_to_package_in(None,None,Some(&capture)) algorithm. Pass Some into install_empty_section_story. Keep its exact serialize, install part, document relationship, direct reference, pruning and story-id selection order. Reconcile comments through the same adopted contextual chain, then prepare/reopen under this root, perform the SAME final section_story lookup and debug part-name correspondence, finish, and commit the same reopened value. No result lookup, relationship error or comment proof is moved after commit or skipped.
+
+link_section_story, unlink_section_story, remove_section_story and scalar settings-only set_even_and_odd_headers are not selected roots here. Existing calls affected by shared optional operand compatibility are enumerated. Their separate original-root obligations remain explicit, without claiming all section operations are corrected by create_section_story.
+
+## Work, memory, Source and compatibility
+
+New work is the actual existing original-host acquisition at selected entries and whole-HdrFtr held acquisition at independent lower entries, followed by actual declaration pushes, child output and final status. Input Vec/slot reservations, frontier visits, Arc holds, owner and context scans retain their existing actual observations. The escaped namespace Vec is the old one, not a new copy or a credited input. Root BytesStart growth, captured output bytes, writer Vec, actual w14 insertion and failed pending starts count at their real producers under the existing Body contract. No final-output length multiplication, allocation-capacity credit, Reader replay or success-only invoice is selected.
+
+The whole account stays alive through returned Vec acceptance or outer reopened/commit frontier. Some never acquires, owns or finalizes another account. No input or Source registry changes, borrowing extension, global cache, arbitrary byte factory or new quota is allowed. Existing generated-output memory remains existing output, with no retained original XML roster added here. Public Native/Python/CLI/WASM authoring signatures remain unchanged. The two promised doc-hidden lower writer companions are real Rust API8 inventory, while no new public root factory is added. Q1826's separate additive w14 symbol stays its own disclosed API decision. HLD03/04/10/12/14 and installed/package/WASM/three-host SemVer/F321 must account for actual implementation and pending scope, without version/tag/publication authority.
+
+## Discriminating local and final matrix
+
+1. Lower header and footer with0,1,many paragraphs, actual raw child before/between/after, namespace aliases, escaped declaration values, captured mc:Ignorable and non-namespace root attributes. Exact ordinary/contextual bytes, root bindings, unknown children and reparse results agree. Preserve absent-position fallback, Word checks and actual metadata records. Fixed w/r/wp are not newly billed, captured namespace replay is. Use a lower module real parsed part for private attributes, not a fabricated public field bypass.
+2. Standalone None acquires whole held part once for both roots. Contextual Some produces the same output with zero added acquisition, even with no cursor/map. Two repeated inherited serializations and genuine real namespace pushes exhaust a finite original account without a fresh part root. On refusal no successful Vec/installed state escapes. Observe actual failed prefix, no synthetic debit.
+3.0/1/many captured namespaces and separate0/1/many paragraphs discriminate whole ownership from per-paragraph renewal. Actual held raw/context input, not generated output length, determines allowance. Spare Vec capacity, scalar text length and fixed wrappers provide no extra bytes. Alias/dedup and failed reservation/overflow use the existing real acquisition controls, with exact old causes before the new root.
+4. Each default/first header/footer setter on absent and existing parts, empty/nonempty scalar text, exact package/model source before clone, relationships/content types/reference kinds, layout invalidation and comment-removal safety. Source-host acquisition observation precedes first clone/publisher. Scalar-only text never adds input. First title-page flag and correct part kind survive save/reopen. Existing invalid character and unsafe comment-removal cases keep exact old causes after successful acquisition and leave live state unchanged.
+5. create_section_story covers Header/Footer x Default/First/Even, absent/inherited/explicit-enabled/explicit-disabled, valid and invalid section indices, wrong-kind/missing/external reference, actual settings creation/existing settings, relationship failure, comment refusal and staged reopen failure. Enabled early no-op does not acquire. Every mutating case owns the original host once. Both final lookup errors and finish refusal occur before install/commit. Counts and actual StoryId/part/reference graph must be asserted separately from Ok.
+6. Actual old word-model/depth error precedes independent lower acquisition. After clear entry, old emitted-root namespace conflict, raw/body writer failure, comment ownership conflict and reopen error preserve their actual Results and atomicity. A genuine exhausted parent keeps earlier incurred work, no install/refund/reset. A fresh unrelated independent operation remains healthy.
+7. Root with w14 absent versus already present and actual required para identity composes the separately reviewed Q1826 producer. Missing declaration is one actual insertion under the same parent, present/no-op adds no declaration demand. Exact bytes and resulting source maps/offsets retain the old producer contract, with no second parse or replay. Q1826 source implementation must be qualified before this case is called callable.
+8. Sensitivities: remove outer root, let child reacquire, pass None to contextual writer/comment chain/reopen, omit captured declaration charge, bill fixed schema QName or scalar/generated input, finish before old error, commit before finish, drop raw root attrs or change first/even reference selection. Each must have a named semantic or accounting failure. Compilation/setup failure is not a kill. Existing full F405 profiles/limits and hash baselines remain unchanged.
+
+These are prospective controls in existing carriers, not actual passes, RED, available provider or source implementation. Independent contract0, Root adoption, bounded implementation, actual type/body qualification and full working/scoped/LOCAL/provider/final gates remain required. The source31/32 lower CHECKs and Source30 census prove only their own recorded scope.
+
+
+## Direction2 normative affected closure, Q1836 and Q1837
+
+This section supersedes only direction1's omitted pruning continuation and inaccessible escaper. All original input selections, old writer/Word policy, scalar-host roots, two promised writer APIs, physical/Source restrictions and final commit choices above remain normative. Direction1's source image, manifest and ended review remain immutable history. The new exact signatures below join that preserved contract. Q1826 direction3 is now canonically adopted but its w14 implementation is still unavailable. Its exact APIs are prospective requirements, not a fabricated existing source seam.
+
+### Q1837 actual sibling escaper callability
+
+Change ONLY visibility of existing lower text.rs5601 to:
+
+```rust
+pub(crate) fn append_escaped_source(output: &mut Vec<u8>, value: &str)
+```
+
+Keep its complete current body and every old caller byte exact. No new escaper, helper body, copy policy, public symbol or parser is added. The actual new consumer is the captured namespace branch in header_footer.rs's substantive to_xml_root. That branch calls crate::text::append_escaped_source once into the same one temporary Vec at the old captured-namespace escape point, then uses its bytes in ONE real checked root attribute push. Non-namespace captured attributes keep old push_attribute_value. No old push followed by another charged push, discarded start, reparse or dummy invoice is allowed. The output's valid UTF8 invariant follows the exact unchanged byte-copy/ASCII-escape implementation. New visibility grants no authoring, Source or input capability.
+
+The frozen old call census is text.rs5291,5664,6672,31995,32194,32617,32773 and the actual test49325. Retain all eight source extents, declaration5601 and their original operands/order. Their distinct existing XML source/attribute selectors are unchanged. The header/footer invocation is the additional real sibling producer, not justification for global escape changes. This explicitly adds existing lower text.rs to the bounded file list, solely for visibility here and separately selected Q1826 implementation elsewhere. API8/HLD reports identify two promised public writer companions, no public escaper API. An existing private function becoming crate-visible is not a new public method.
+
+### Q1836 one substantive optional-capture pruning core
+
+Change the EXISTING private method signature in place, with its actual entire loop/proof/removal algorithm once:
+
+```rust
+fn prune_unreachable_authored_section_stories(
+    &mut self,
+    removed: &[HdrFtrRef],
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<()>;
+```
+
+No forwarding facade, second pruning implementation or independent account is introduced. Existing selected install_empty_section_story forwards its actual optional capture at frozen52052, so selected create_section_story reaches Some EVEN WHEN removed is empty. Do not add an empty-removed early return: both inventory/proof calls already execute in that case and their actual writer/reader effects remain required. Selected create's one original-host parent lives through this pruning call, later comment reconciliation, actual reopen/result selection, finish and live commit.
+
+The full actual six call sites have these exact dispositions, with no unclassified migration:
+
+| Frozen source site | Actual caller | Operand |
+|---|---|---|
+| Native document51839 | link_section_story | None, existing separate original-root debt |
+| Native document51862 | inherit_section_story | None, existing separate original-root debt |
+| Native document51901 | replace_section_story | None, existing separate original-root debt |
+| Native document52052 | install_empty_section_story | its actual capture unchanged, selected create Some, unselected remove None |
+| Native document52193 | remove_section | None, existing separate original-root debt |
+| Native document110699 | old direct pruning test | None, same setup and old expected behavior |
+
+Preserve all original operands and old call order. These compatibility None operands do not certify an internally derived operation as a genuine root or justify independent child renewal. Link/inherit/unlink/remove roots remain separate F405 implementation debt. Remove_section_story51921 still passes None into the optional empty-install helper under the unchanged direction1 classification. A later migration under its approved root must pass that real parent, not acquire from the candidate or output.
+
+At the two unconditional entries inside the core, replace ONLY their capture operands:
+
+```rust
+let modeled_ids = self.main_story_relationship_ids(capture);
+let opaque_ids =
+    self.opaque_relationship_ids_from_serialized_story(&modeled_ids, capture)?;
+```
+
+The actual existing signatures remain unchanged:
+
+```rust
+fn main_story_relationship_ids(
+    &self,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Vec<String>;
+fn opaque_relationship_ids_from_serialized_story(
+    &self,
+    modeled_relationships: &[String],
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<Vec<String>>;
+```
+
+This forwards the existing account through substantive proof and fallback, not a Reader-only exception. Preserve main_story's actual modeled/nested collections, caught canonical Result, ordered-block proof and fallback ordering. Its canonical_source_in(None,capture) already reaches serialized_main_part_in, MainPartBlocks::serialize_in/assemble_in and actual body_item_xml_with_body_work or ordinary counterpart. Preserve its real frame writer and later Q1826 root binding producers. No cached substitute, skipped output, added full read or replacement relationship proof is selected.
+
+opaque_relationship_ids_from_serialized_story keeps every current operand and Result/catch/short-circuit path. opened_main_still_serializes(capture) reaches the actual retained Parsed::main_document(capture) and serialization proof, with actual entry/status gating. The retained-source fast path still requires its current source/model correspondence. Both current and fresh reference typed reads retain their actual capture and real old invocation counts. No claim is made that reference reads are mere lexical work or free when their errors are caught.
+
+Its current/canonical/masked model writers, authoritative full CT_Document writer fallback, drawn-id normalization, MainPartBlocks masks and nested namespace replay already accept capture. Keep the actual same Some through canonical_source_in, canonical_source_from, serialized_main_part_in, document.to_xml_with_body_work and replay_nested_namespace_declarations_in at their existing positions. Preserve all actual earlier Word Results, ordinary fallback selection, byte/map/context geometry, old missing source and exhausted mask-range errors. Do not introduce a no-work preflight, borrow a false proof, reuse current output for masked/reference output or reserialize solely to measure work. Existing Q1826 root declaration branches use that same parent prospectively where the adopted contract requires them. The complete existing algorithms in the frozen Native document image are the source authority, not inferred from method names.
+
+### Conditional retired-target publication and terminal status
+
+Keep the retired-target resolution and relationship-kind checks, every owner/relationship nested loop, aliased target identity comparison and active-use test in their exact order. Preserve missing incoming-owner errors and lexical xml_relationship_ids_in_order. Omit_comment_markers on actual existing target bytes remains exactly the old lexical omission helper, not a new typed Body parser and not a source of capacity. Preserve its source slice, output and comparison to original bytes. Only on the SAME old !used/part-present/omitted-diff condition replace the old ordinary setter with:
+
+```rust
+set_story_source_xml_with_body_work(
+    self, &target, omitted, None, capture,
+)?;
+```
+
+The existing scoped argument is None because there is no actual ScopedWordSource here. This does not select a Source role, invent a source recipe or turn Body accounting into Source permission. The exact existing contextual setter signature and substantive dispatch remain the separately selected callable, with its same XML, part, scoped and capture operands.
+
+A usual header/footer target reaches the existing generic package branch, whose Some check_refusal occurs before actual package.set_part. There is NO guaranteed CT_HdrFtr parse on that path. If a physical target alias actually equals main, comments, notes or glossary, preserve the actual existing dispatch rather than forcing generic header/footer handling. Main retains root-scope safety, canonical declaration planning, actual source-block/typed read and fresh reference proofs under the inherited parent, including separately adopted Q1826 contextual declaration output. Comments, notes and glossary retain their genuine contextual typed readers, currentness/reconciliation, source/copy limits and terminal status checks. Do not bypass aliases, add a speculative HdrFtr read or let part-kind naming replace actual dispatch.
+
+Continue the original removable-ID/candidate collection, authored-only retirement, actual relationship removal, still-referenced test, owned nested-relationship cleanup, part/content-type removal and retained identifier rules. Do not move a new status check ahead of these old Results or skip their old failure behavior. At the existing final successful return, Some(capture).check_refusal runs after the entire old algorithm and before Ok. None adds no check. This terminal check preserves sticky refusal from caught proof branches without changing their earlier catch/fallback/old-Err precedence. It never resets/refunds and does not finalize the caller's owner.
+
+The core may have changed only the unpublished candidate before an old or terminal error, as its old destructive algorithm permits. Do not promise that every temporary candidate remains byte-identical after a later failure. The selected PUBLIC create/set transaction retains original live self and commits only after all old prune/reconcile/reopen/result checks and owned finish. Thus no live install escapes a refused parent. At the conditional generic source setter, its own actual terminal guard also precedes that specific package mutation. These are distinct guarantees, not an invented all-or-nothing internal pruning rewrite.
+
+### Work and lifetime closure
+
+Forwarding Option<&ParseCaptureWork> is an actual borrowed handle, no new owned account or XML clone. Existing modeled-ID vectors, active sets, opaque proof maps, retired target/candidate collections, masked/current output copies, escaped namespace temporaries and relationship/string clones remain real work at their actual producers and existing observations. Failed prefixes remain observed, including the unconditional empty-removed proof work and all old caught references. New terminal status observes the real account once on each reached successful prune return, including empty removed and conditional target no-op. It supplies no namespace charge, input, new quota, semantic equality or output credit.
+
+The lower escaper visibility change creates no new function invocation in old consumers or storage. The new header/footer producer uses precisely the one old captured-namespace escaping allocation and actual output as already selected. No replay, counting traversal, independent root or new observation schema follows. Root is held through every borrow/read/write and the actual public acceptance frontier. No input/model/source borrowed reference is retained in account state.
+
+### Additional genuine discriminators
+
+P1 no-removed selected creation: use an actual original host with a source-backed main paragraph and qualified retained main proof, then create a genuinely missing section story. Confirm removed is empty from actual reference state, but real canonical/proof output or typed reference path executes under the same original parent. A real inherited namespace demand/refusal at that producer must not be hidden by a caught main_story Result. The opaque proof path and final prune status may retain old work, but the public call must fail before live commit. Healthy ordinary/contextual output and section StoryId/part/reference state remain exact. This rejects both an empty-removed shortcut and dropped parent despite eventual later validation.
+
+P2 retired target is a concrete private-helper control, not a claimed public create branch. Selected create's absent/inherited direct-slot path ordinarily has no removed direct reference, while the already-explicit branch enables rather than replaces its part. Preserve that actual geometry. In the existing Native test module, admit a literal original package with one valid direct default-header reference to an imported header containing qualified comment markers and no other incoming uses. Clone the original host only AFTER acquiring its genuine Staging parent. Invoke the real install_empty_section_story(0,Header,Default,Some(&parent)) on that candidate. Its actual set_direct_section_story_reference returns the displaced real reference, the new empty part has a distinct target and no modeled/opaque use survives for the old target. Pruning must reach !used/omitted-diff on the imported old part, preserve all non-marker literal bytes and pass Some to the generic contextual setter before package installation. Imported parts remain preserved under the old authored-only removal rule. Exercise healthy output and a genuinely exhausted same parent, checking actual old/new references, part bytes, identifiers, no new acquisition and failed-prefix work. Independently retain P1 public create atomicity on failure. No fabricated removed list, injected target or claims that this helper is a public selected replacement are allowed.
+
+P3 alias dispatch uses a real admitted part alias to an existing dispatch owner only if current package admission permits it. Otherwise preserve the actual old admission refusal and test direct existing contextual setter dispatch with its genuine current model/source operands. Main/comments/notes/glossary typed and generic branches remain distinct. No invalid package is silently admitted to reach a positive. Conditional old omission errors, wrong relationship kind, missing owner and existing ambiguous source failures remain exact old Results, with no live commit and actual prefix work.
+
+P4 differentiate missing namespace declaration from already-present/no-op under the captured root and actual w14 plan. Compare original emitted attribute bytes/order plus actual namespace demand. Reintroducing the old uncharged push, a double push, a dummy invoice or a duplicate escaping algorithm must fail exact bytes/accounting. The visibility-only escaper body and all eight old call extents remain exact. No blanket typed-QName charge is accepted.
+
+These extend the original matrix, not replace its0/1/many whole-part, first/default/even, raw-root/alias/context/Word/error/commit controls. All are prospective, with no current API availability, runtime pass or semantic RED. Different independent affected review, canonical adoption and normal implementation/qualification remain required.
+
+
+### Adopted shared section creation core
+
+# Shared Q1827 and Q1828 section-story creation core
+
+Normative prospective supplement to immutable Q1827 direction2. Q1827 and Q1828 authors agree this ONE exact shared core. It supersedes only direction2's assumption that every call of the public create operation independently owns a root. Public genuine independent behavior is preserved. Watermark's own original-host operation remains Q1828, not new Q1827 scope or current code.
+
+```rust
+fn create_section_story_in(
+    &mut self,
+    section_index: usize,
+    kind: HeaderFooterKind,
+    hdr_type: HdrFtrType,
+    parent: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> Result<StoryId>;
+```
+
+Existing public create_section_story keeps its exact three operands/return and delegates None to this ONE substantive old body. The actual existing watermark missing-header continuation calls this same core with the SAME actual section index/kind/type and Some of its continuing original-host parent. It calls on its unpublished candidate as before. No new public Native API, wrapper type, generic or root factory is selected. Two actual consumers justify the core: ordinary section creation and watermark's already-existing creation branch.
+
+Keep the old section_story lookup exactly once before new root selection. Its invalid-index, relationship, kind and enabled checks retain order. If the actual explicit story is already enabled, no clone, output or root acquisition occurs. None returns the actual old StoryId directly. Some checks its continuing parent status only after those old successful checks and before returning that same StoryId. It does not finish, reset or renew the parent's state.
+
+In EITHER mutating branch use a local owned value only when parent is None. That acquisition is self.field_body_work(Staging) on the actual ORIGINAL self BEFORE the first settings_mutation_candidate or clone_for_staging. Some borrows the supplied original-host parent unchanged, with no second acquisition from self, the candidate, generated empty HdrFtr or emitted XML. The rest of direction2's exact helper, flush, pruning, comment and reopen continuation receives that selected same parent.
+
+Keep both old branch algorithms, operands, settings/title-page behavior, part/reference relationship installation, comment-removal checks, actual final reopen and section_story lookup, old missing-publication errors and debug identity check exactly once. After the complete old successful result and before its existing candidate/reopened commit, None's actually owned local finishes. Some only checks refusal, never finalizing the outer watermark owner. Earlier old Err returns without a later finish/status replacing it. Existing internal candidate commit is preserved, and the watermark caller still owns its outer candidate until its own actual accepting frontier. No root acquisition or commit is moved into a forwarding wrapper.
+
+Option and borrowed local account cost add no XML input or numerical allowance. Existing acquisition, actual clone/output/reference work, failure-prefix observations and state lifetime stay those of the chosen operation. The shared core stores no account in self. Some parent lifetime covers synchronous calls only. No reader, parser, namespace output, getter or Source constructor is added by this transport. The inherited call cannot supply credit from generated empty content.
+
+All six Header/Footer x Default/First/Even public cases remain. Add an actual missing-header watermark continuation control with the outer original-host account already active. It must reach the real same create core and all its selected descendants with zero additional root acquisition and no nested finish. Contrast actual enabled no-op, missing/inherited creation, First/Even settings behavior, genuine namespace exhaustion, old lookup/reopen errors and final outer no-install. Direct public independent None still acquires once only on mutation and finishes before commit. Source setup and actual original-host/no-generated-input premises are mandatory, with no fabricated watermark metadata or unsupported placement positive.
+
+Direction2's original D1 roots, captured namespace/Word policy, lower whole-HdrFtr machinery, Q1836 pruning, Q1837 escaper and all tests/error/Source/work/HLD/API duties remain. No implementation or availability is asserted. Genuine independent composed contract assessment and Root adoption are required before code.
+
+
+### Q1827 exact signatures
+
+```json
+[
+  {
+    "state": "already promised, not currently implemented in Source30",
+    "signature": "#[doc(hidden)] pub fn CT_HdrFtr::to_xml_header_with_body_work(&self, capture: &crate::document::ParseCaptureWork<'_>) -> Result<Vec<u8>>"
+  },
+  {
+    "state": "already promised, not currently implemented in Source30",
+    "signature": "#[doc(hidden)] pub fn CT_HdrFtr::to_xml_footer_with_body_work(&self, capture: &crate::document::ParseCaptureWork<'_>) -> Result<Vec<u8>>"
+  },
+  {
+    "state": "existing substantive private core gains optional parent",
+    "signature": "fn CT_HdrFtr::to_xml_root(&self, root_tag: &str, parent: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>>"
+  },
+  {
+    "state": "reuse existing crate-private factory, no new factory",
+    "signature": "pub(crate) fn acquire_model_capture(input: &[HeldModelInput<'_>]) -> Result<ParseCaptureWork<'static>>"
+  },
+  {
+    "state": "private Native selector gains optional continuing account",
+    "signature": "fn Document::serialize_hdr_ftr(hdr_ftr: &CT_HdrFtr, is_header: bool, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>>"
+  },
+  {
+    "state": "existing substantive helper gains mandatory selected parent, four callers",
+    "signature": "fn Document::set_header_footer_part(&mut self, text: &str, is_header: bool, hdr_type: HdrFtrType, capture: &rdocx_oxml::document::ParseCaptureWork<'_>) -> Result<()>"
+  },
+  {
+    "state": "existing substantive helper gains optional parent, create Some/remove None debt",
+    "signature": "fn Document::install_empty_section_story(&mut self, section_index: usize, kind: HeaderFooterKind, hdr_type: HdrFtrType, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<StoryId>"
+  },
+  {
+    "state": "reuse existing Native original-host root, unchanged",
+    "signature": "pub(crate) fn Document::field_body_work(&self, scope: NativeBodyInputScope) -> Result<ParseCaptureWork<'static>>"
+  },
+  {
+    "state": "reuse existing contextual acceptance, unchanged",
+    "signature": "pub(crate) fn Document::prepare_and_reopen_staged_in(self, capture: &rdocx_oxml::document::ParseCaptureWork<'_>) -> Result<Self>"
+  },
+  {
+    "state": "reuse exact separately adopted Q1817 D3 comment continuation, no duplicate API",
+    "signature": "pub(crate) fn Document::reconcile_comment_removal_in(&mut self, before: &Document, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "state": "reuse separately adopted contextual visibility, no second flush",
+    "signature": "pub(crate) fn Document::flush_to_package_in(&mut self, template: Option<&mut TemplateMainWriter<'_, '_>>, read_receipts: Option<&mut SavePartReadReceipts>, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "state": "prospective Q1826 companion, not current implementation",
+    "signature": "#[doc(hidden)] pub fn declare_w14_on_part_root_with_body_work(xml: &mut Vec<u8>, capture: &crate::document::ParseCaptureWork<'_>) -> Result<()>"
+  },
+  {
+    "state": "Q1836 existing substantive private algorithm gains optional parent, all six callers",
+    "signature": "fn Document::prune_unreachable_authored_section_stories(&mut self, removed: &[HdrFtrRef], capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "state": "Q1837 visibility only, full body and old callers unchanged",
+    "signature": "pub(crate) fn append_escaped_source(output: &mut Vec<u8>, value: &str)"
+  },
+  {
+    "state": "existing Native inventory signature unchanged",
+    "signature": "fn Document::main_story_relationship_ids(&self, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Vec<String>"
+  },
+  {
+    "state": "existing substantive proof signature unchanged",
+    "signature": "fn Document::opaque_relationship_ids_from_serialized_story(&self, modeled_relationships: &[String], capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Vec<String>>"
+  },
+  {
+    "state": "existing contextual setter, same scoped=None and continuing capture, no new Source",
+    "signature": "fn set_story_source_xml_with_body_work(document: &mut Document, part_name: &str, xml: Vec<u8>, scoped: Option<(&mut TemplateMainWriter<'_, '_>, rdocx_oxml::document::ScopedWordSource)>, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  }
+]
+```
+
+
+### Q1827 original caller dispositions
+
+```json
+{
+  "selection": "Source30 exact helper/ordinary writer closure. General field_body_work and reconcile calls remain full census only, no blanket migration",
+  "rows": [
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 16811,
+      "symbol": "to_xml_header",
+      "function": "layout_header_footer_variant",
+      "source": "HeaderFooterStoryKind::Header => part.to_xml_header(),",
+      "disposition": "Existing whole-layout parent migration remains separately promised F405 debt. Not selected or silently legitimate None here."
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 16812,
+      "symbol": "to_xml_footer",
+      "function": "layout_header_footer_variant",
+      "source": "HeaderFooterStoryKind::Footer => part.to_xml_footer(),",
+      "disposition": "Existing whole-layout parent migration remains separately promised F405 debt. Not selected or silently legitimate None here."
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 37792,
+      "symbol": "to_xml_footer",
+      "function": "issue288_same_owner_frame_edits_match_held_cold_and_reparsed_story",
+      "source": "part.to_xml_footer().unwrap()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-layout/src/engine.rs",
+      "line": 37794,
+      "symbol": "to_xml_header",
+      "function": "issue288_same_owner_frame_edits_match_held_cold_and_reparsed_story",
+      "source": "part.to_xml_header().unwrap()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/comments.rs",
+      "line": 726,
+      "symbol": "to_xml_header",
+      "function": "shared_publishers",
+      "source": ".to_xml_header()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/comments.rs",
+      "line": 732,
+      "symbol": "to_xml_footer",
+      "function": "shared_publishers",
+      "source": ".to_xml_footer()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/document.rs",
+      "line": 26763,
+      "symbol": "to_xml_header",
+      "function": "fx211_resource_admission_refuses_before_related_story_construction",
+      "source": ".to_xml_header()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 376,
+      "symbol": "to_xml_header",
+      "function": "to_xml_header",
+      "source": "pub fn to_xml_header(&self) -> Result<Vec<u8>> {",
+      "disposition": "Public ordinary standalone root: actual supplied HdrFtr forest once; same core with None. New companion same tag Some."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 381,
+      "symbol": "to_xml_footer",
+      "function": "to_xml_footer",
+      "source": "pub fn to_xml_footer(&self) -> Result<Vec<u8>> {",
+      "disposition": "Public ordinary standalone root: actual supplied HdrFtr forest once; same core with None. New companion same tag Some."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1402,
+      "symbol": "to_xml_header",
+      "function": "fx201_selected_drawingml_suppresses_only_its_inactive_vml_watermark",
+      "source": "let saved = String::from_utf8(parsed.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1417,
+      "symbol": "to_xml_header",
+      "function": "fx201_selected_drawingml_suppresses_only_its_inactive_vml_watermark",
+      "source": "let saved = String::from_utf8(parsed.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1430,
+      "symbol": "to_xml_header",
+      "function": "a_paragraph_identity_stays_bound_when_only_the_paragraph_declares_w14",
+      "source": "let output = String::from_utf8(header.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1445,
+      "symbol": "to_xml_header",
+      "function": "a_rewritten_header_is_compact_and_declares_w_once",
+      "source": "let output = String::from_utf8(header.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1465,
+      "symbol": "to_xml_header",
+      "function": "round_trip_header",
+      "source": "let xml = hdr.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1478,
+      "symbol": "to_xml_footer",
+      "function": "round_trip_footer",
+      "source": "let xml = ftr.to_xml_footer().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1486,
+      "symbol": "to_xml_header",
+      "function": "empty_header",
+      "source": "let xml = hdr.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1503,
+      "symbol": "to_xml_header",
+      "function": "raw_children_keep_their_place_between_paragraphs",
+      "source": "let written = String::from_utf8(parsed.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1589,
+      "symbol": "to_xml_header",
+      "function": "word_vml_watermarks_parse_and_preserve_source_bytes",
+      "source": "let serialized = parsed.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1828,
+      "symbol": "to_xml_footer",
+      "function": "root_attributes_survive_a_rewrite_after_the_namespace_declarations",
+      "source": "let written = String::from_utf8(parsed.to_xml_footer().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1837,
+      "symbol": "to_xml_footer",
+      "function": "root_attributes_survive_a_rewrite_after_the_namespace_declarations",
+      "source": "assert_eq!(reparsed.to_xml_footer().unwrap(), written.as_bytes());",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1855,
+      "symbol": "to_xml_header",
+      "function": "root_namespace_values_are_unescaped_once_through_a_rewrite",
+      "source": "let written = String::from_utf8(parsed.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1866,
+      "symbol": "to_xml_header",
+      "function": "root_namespace_values_are_unescaped_once_through_a_rewrite",
+      "source": "assert_eq!(reparsed.to_xml_header().unwrap(), written.as_bytes());",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/header_footer.rs",
+      "line": 1876,
+      "symbol": "to_xml_header",
+      "function": "non_watermark_w_pict_remains_opaque",
+      "source": "let serialized = parsed.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/placeholder.rs",
+      "line": 6815,
+      "symbol": "to_xml_header",
+      "function": "replace_in_header_footer_reaches_its_tables_and_controls",
+      "source": "let written = String::from_utf8(hf.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/placeholder.rs",
+      "line": 6842,
+      "symbol": "to_xml_header",
+      "function": "replace_in_header_footer_keeps_the_namespaces_its_tables_declare",
+      "source": "let written = String::from_utf8(hf.to_xml_header().unwrap()).unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 39813,
+      "symbol": "to_xml_header",
+      "function": "fx211_local_drawing_scope_survives_foreign_header_reopen_and_split",
+      "source": "let mut bytes = header.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 39868,
+      "symbol": "to_xml_header",
+      "function": "fx211_local_drawing_scope_survives_foreign_header_reopen_and_split",
+      "source": "let next = reopened.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 39883,
+      "symbol": "to_xml_header",
+      "function": "fx211_local_drawing_scope_survives_foreign_header_reopen_and_split",
+      "source": "let split = reopened.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 41737,
+      "symbol": "to_xml_header",
+      "function": "header_footer_and_note_roots_own_their_canonical_bindings",
+      "source": "part.to_xml_header().unwrap()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 41739,
+      "symbol": "to_xml_footer",
+      "function": "header_footer_and_note_roots_own_their_canonical_bindings",
+      "source": "part.to_xml_footer().unwrap()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 55037,
+      "symbol": "to_xml_header",
+      "function": "fx342_m1_source_paragraph_frames_keep_complete_property_children",
+      "source": "let output = header.to_xml_header().unwrap();",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 55181,
+      "symbol": "to_xml_header",
+      "function": "observed",
+      "source": ".to_xml_header()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 47986,
+      "symbol": "set_header_footer_part",
+      "function": "try_set_header",
+      "source": "candidate.set_header_footer_part(text, true, HdrFtrType::Default)?;",
+      "disposition": "Definition gets mandatory parent. Exactly four try_set text callers pass Some original-host capture as mandatory borrow, no new root in helper."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 48003,
+      "symbol": "set_header_footer_part",
+      "function": "try_set_footer",
+      "source": "candidate.set_header_footer_part(text, false, HdrFtrType::Default)?;",
+      "disposition": "Definition gets mandatory parent. Exactly four try_set text callers pass Some original-host capture as mandatory borrow, no new root in helper."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 48021,
+      "symbol": "set_header_footer_part",
+      "function": "try_set_first_page_header",
+      "source": "candidate.set_header_footer_part(text, true, HdrFtrType::First)?;",
+      "disposition": "Definition gets mandatory parent. Exactly four try_set text callers pass Some original-host capture as mandatory borrow, no new root in helper."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 48039,
+      "symbol": "set_header_footer_part",
+      "function": "try_set_first_page_footer",
+      "source": "candidate.set_header_footer_part(text, false, HdrFtrType::First)?;",
+      "disposition": "Definition gets mandatory parent. Exactly four try_set text callers pass Some original-host capture as mandatory borrow, no new root in helper."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 48794,
+      "symbol": "to_xml_header",
+      "function": "create_watermark_header_relationship",
+      "source": "let empty_header = CT_HdrFtr::new().to_xml_header()?;",
+      "disposition": "Q1828 watermark separate source root; preserve old call, no claim original-host coverage."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 49255,
+      "symbol": "serialize_hdr_ftr",
+      "function": "serialize_hdr_ftr",
+      "source": "fn serialize_hdr_ftr(hdr_ftr: &CT_HdrFtr, is_header: bool) -> Result<Vec<u8>> {",
+      "disposition": "Definition gains optional parent. Text materialization passes Some. Empty-section passes its optional parent. Image-background and save pass None compatibility with explicit unrelated original-operation debt, not inherited legitimacy."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 49257,
+      "symbol": "to_xml_header",
+      "function": "serialize_hdr_ftr",
+      "source": "hdr_ftr.to_xml_header()",
+      "disposition": "Some chooses contextual lower header/footer writer, None preserves ordinary lower route with explicit caller root debt."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 49259,
+      "symbol": "to_xml_footer",
+      "function": "serialize_hdr_ftr",
+      "source": "hdr_ftr.to_xml_footer()",
+      "disposition": "Some chooses contextual lower header/footer writer, None preserves ordinary lower route with explicit caller root debt."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 49264,
+      "symbol": "set_header_footer_part",
+      "function": "set_header_footer_part",
+      "source": "fn set_header_footer_part(",
+      "disposition": "Definition gets mandatory parent. Exactly four try_set text callers pass Some original-host capture as mandatory borrow, no new root in helper."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 49277,
+      "symbol": "serialize_hdr_ftr",
+      "function": "set_header_footer_part",
+      "source": "let xml = Self::serialize_hdr_ftr(&hdr_ftr, is_header)?;",
+      "disposition": "Definition gains optional parent. Text materialization passes Some. Empty-section passes its optional parent. Image-background and save pass None compatibility with explicit unrelated original-operation debt, not inherited legitimacy."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 49399,
+      "symbol": "serialize_hdr_ftr",
+      "function": "set_header_footer_image_bg_part",
+      "source": "let xml = Self::serialize_hdr_ftr(&hdr_ftr, is_header)?;",
+      "disposition": "Definition gains optional parent. Text materialization passes Some. Empty-section passes its optional parent. Image-background and save pass None compatibility with explicit unrelated original-operation debt, not inherited legitimacy."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 51809,
+      "symbol": "install_empty_section_story",
+      "function": "create_section_story",
+      "source": "let story = candidate.install_empty_section_story(section_index, kind, hdr_type)?;",
+      "disposition": "Definition gains optional parent. create_section_story Some original-host; remove_section_story None with explicit unselected debt."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 51921,
+      "symbol": "install_empty_section_story",
+      "function": "remove_section_story",
+      "source": "candidate.install_empty_section_story(section_index, kind, hdr_type)?;",
+      "disposition": "Definition gains optional parent. create_section_story Some original-host; remove_section_story None with explicit unselected debt."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 52037,
+      "symbol": "install_empty_section_story",
+      "function": "install_empty_section_story",
+      "source": "fn install_empty_section_story(",
+      "disposition": "Definition gains optional parent. create_section_story Some original-host; remove_section_story None with explicit unselected debt."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 52043,
+      "symbol": "serialize_hdr_ftr",
+      "function": "install_empty_section_story",
+      "source": "let xml = Self::serialize_hdr_ftr(&CT_HdrFtr::new(), kind.is_header())?;",
+      "disposition": "Definition gains optional parent. Text materialization passes Some. Empty-section passes its optional parent. Image-background and save pass None compatibility with explicit unrelated original-operation debt, not inherited legitimacy."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 60115,
+      "symbol": "serialize_hdr_ftr",
+      "function": "save_header_footer",
+      "source": "let xml = Self::serialize_hdr_ftr(hf, is_header)?;",
+      "disposition": "Definition gains optional parent. Text materialization passes Some. Empty-section passes its optional parent. Image-background and save pass None compatibility with explicit unrelated original-operation debt, not inherited legitimacy."
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 110648,
+      "symbol": "to_xml_header",
+      "function": "section_removal_keeps_the_first_usable_duplicate_as_effective",
+      "source": "later_header.to_xml_header().unwrap(),",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    },
+    {
+      "path": "crates/rdocx/tests/integration_test.rs",
+      "line": 24700,
+      "symbol": "to_xml_header",
+      "function": "decimal_integer_measurements_round_to_the_nearest_integer",
+      "source": ".to_xml_header()",
+      "disposition": "Preserve exact existing direct call/test. Ordinary standalone public invocation owns actual part; no general enclosing operation is certified. All inherited production roots must compose their actual accounts before full feature qualification."
+    }
+  ]
+}
+```
+
+
+### Q1827 affected caller closure
+
+```json
+{
+  "rows": [
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 51839,
+      "function": "link_section_story",
+      "source": "        candidate.prune_unreachable_authored_section_stories(&removed)?;",
+      "disposition": "None compatibility, old test or separately unselected original-root debt"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 51862,
+      "function": "inherit_section_story",
+      "source": "        candidate.prune_unreachable_authored_section_stories(&removed)?;",
+      "disposition": "None compatibility, old test or separately unselected original-root debt"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 51901,
+      "function": "replace_section_story",
+      "source": "        candidate.prune_unreachable_authored_section_stories(&removed)?;",
+      "disposition": "None compatibility, old test or separately unselected original-root debt"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 52052,
+      "function": "install_empty_section_story",
+      "source": "        self.prune_unreachable_authored_section_stories(&removed)?;",
+      "disposition": "actual capture unchanged, create Some/remove None"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 52193,
+      "function": "remove_section",
+      "source": "        candidate.prune_unreachable_authored_section_stories(&removed_references)?;",
+      "disposition": "None compatibility, old test or separately unselected original-root debt"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 52445,
+      "function": "prune_unreachable_authored_section_stories",
+      "source": "    fn prune_unreachable_authored_section_stories(&mut self, removed: &[HdrFtrRef]) -> Result<()> {",
+      "disposition": "definition gains capture Option"
+    },
+    {
+      "path": "crates/rdocx/src/document.rs",
+      "line": 110699,
+      "function": "section_story_pruning_failure_is_atomic",
+      "source": "                .prune_unreachable_authored_section_stories(&removed)",
+      "disposition": "None compatibility, old test or separately unselected original-root debt"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 5291,
+      "function": "produce_imported_xml",
+      "source": "            append_escaped_source(&mut bytes, value);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 5601,
+      "function": "append_escaped_source",
+      "source": "fn append_escaped_source(output: &mut Vec<u8>, value: &str) {",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 5664,
+      "function": "push_attribute_value",
+      "source": "        append_escaped_source(&mut escaped, value);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 6672,
+      "function": "write_text",
+      "source": "        append_escaped_source(&mut output, value);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 31995,
+      "function": "emit_retained_roots_mapped_in",
+      "source": "                append_escaped_source(&mut output, value);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 32194,
+      "function": "materialize_empty_property_retention",
+      "source": "        append_escaped_source(&mut output, namespace);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 32617,
+      "function": "raw_with_root_bindings_and_map_in",
+      "source": "                append_escaped_source(&mut output, namespace);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 32773,
+      "function": "raw_with_root_word_binding_in",
+      "source": "        append_escaped_source(&mut output, namespace);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    },
+    {
+      "path": "crates/rdocx-oxml/src/text.rs",
+      "line": 49325,
+      "function": "attribute_values_write_whitespace_as_decimal_references",
+      "source": "        super::append_escaped_source(&mut text, control);",
+      "disposition": "unchanged old escaper body/call, visibility-only declaration; no new escaping or push"
+    }
+  ],
+  "D1_full_caller_dispositions_retained": {
+    "bytes": 24291,
+    "sha256": "e9946cc5bfa8999a7659eb0e80f181758049bedc4c621a016c22d630d4032b33"
+  },
+  "new_header_footer_escaper_consumer": "captured namespace branch in substantive to_xml_root, actual pending BytesStart checked push only once",
+  "transitive_algorithms": "all existing capture operands retained through inventory/proof/canonical/typedread/namespace-replay and actual target dispatch, as normative PROPOSAL"
+}
+```
+
+
+## Adopted Q1828 direction2 Native DrawingML image watermark contract
+
+INT adopts the complete Native-only direction2 after independent pass1 and affected clean pass2. Root read the full proposal, exact successor changes, signatures, producer and five-declaration tables, test matrix and both reports, and authenticated all17 original and17 successor members. Q1841 repeated selections and Q1842 consumer labels are closed. The complete1418210-byteed99 authoring epoch of Source34 remains verbatim as the prefix. The later adopted Q1827 text has only the Q1843 punctuation normalization recorded in the sprint findings. Source34 author has ended with a released compiler lane. No new current implementation or execution follows from this amendment.
+
+Select exactly the existing Native public DrawingML image setter with its unchanged signature, original Native receiver acquisition after old geometry/media gates and before its own clone, one private mandatory-parent substantive algorithm, and owned finish after Native preparation/reopen before Native commit. Select ONE material additive doc-hidden lower CT_Drawing::to_xml_with_body_work concrete Vec companion. Its actual existing writer core remains shared. The five real declaration pushes feed their actual serialized replacement carrier. The finite inventory, fragment, insertion, shared section creation and acceptance continuation retain the same parent without acquiring from generated output.
+
+Q1839 grants no Python product seat, tuple or new Native prepared-result public API. Historical provisional bridge data is unselected and declined. The actual Python revision/projection tail is outside the finished Native account, with all existing binding behavior and final preservation tests still due. No statement here claims that tail free or qualified. VML, ordinary picture, text-box, text-watermark and unrelated None operations remain their explicit separate duties.
+
+The new lower symbol and changed Native accounted-refusal behavior are real API8/HLD/SemVer items. Preserve exact old render regression and all original input, Source, K, profile and49-baseline restrictions. Complete current implementation, actual discriminating tests, work/lifetime proof, coherent-source composition, independent working microscope, LOCAL/provider/INPUT and final binding/Word/schema/resource/CI/three-host/release gates remain due. No formal status or completion ledger changes follow.
+
+### Complete adopted Q1828 direction2 proposal
+
+# Q1828 original-host DrawingML image watermark contract
+
+Normal bounded prospective design. Exact Source30/191 ordinary Rust inputs are authenticated. Current approved F4051418210-byteed99018b retains the complete1320669-byte0b4 prefix and adopted Q1826D3. Q1827D2 and its coordinated shared-create supplement remain prospective prerequisites, not available source APIs. No source, runtime, implementation approval or completion is claimed.
+
+Native portion is a finite proposed selection. The actual Python alias exposes Q1839, whose POST-Native revision graph is recorded explicitly. Any NEW combined binding-lifetime expansion and live-work prepared API require an explicit scope decision and complete independently reviewed binding successor. No such new Python Root is selected by the canonical Native-only table or by general binding-preservation tests. This does not block independent assessment of the Native subset and does not certify the old binding tail as accounted. This packet does not invent that missing closure or claim Native finish covers the Python tail. All material new symbols below are proposed decisions, never claimed current availability. The earlier Native tuple alternative is explicitly unselected and declined for Native-only scope, per the separate Q1839 scope finding. No Python bridge/API/file grant is present.
+
+## Original inputs and exact entry frontier
+
+The actual Native operation48364 has section_index, hdr_type, binary image bytes, filename and ImageWatermarkOptions. Keep existing public signature and its semantics. The unrelated Native set_image_watermark48566 is VML and stays outside this DrawingML selection. Complete191 census found only one actual Python alias and the three calls in the existing render regression, not another Rust public DrawingML alias.
+
+Keep old geometry48373-48383 first: positive dimensions, finite rotation/opacity, opacity inclusive0..1 and original error string. Keep old oxml_media::probe48384-48386 second and its unsupported-image error. These real old causes occur before ANY new account acquisition or candidate clone. Do not move a new capture gate ahead of them. The existing later media format/extension/name/relationship allocator policy remains at its original later point, not another frontloaded validation.
+
+After these two old gates, acquire ONCE from ORIGINAL method receiver with its existing field_body_work(NativeBodyInputScope::Staging), before clone48387. Actual factory is field.rs1065. It selects actual original model, notes/comments/glossary and original physical XML slots from field_story_source_slots plus existing main/glossary slots, using ParseCaptureWork::for_document. Preserve selection order, semantic errors, physical dedup and actual fallible temporary storage. No new global Staging selection, source flag or eligible class. Binary image data, filename, dimensions/rotation/opacity, allocated IDs, generated anchor, temporary HdrFtr, drawing String and candidate/reopened bytes contribute ZERO new capacity. Never reacquire after clone, flush, composition, serialization or preparation. Any acquisition error is explicit new entry refusal after the old two gates, before section lookup and mutation, not a relabeled old media/geometry cause.
+
+The selected Native existing public setter keeps these exact old entry gates and acquisition. It invokes ONE substantive private post-preflight algorithm with its mandatory borrowed parent, receives the prepared Document and finishes its actual owner AFTER the old complete preparation/reopen succeeds and BEFORE commit_staged_mutation. The separately proposed public prepared-result/live-work tuple bridge is STRICTLY PROVISIONAL for Q1839, not selected or required by this Native subset. No new carrier struct/generic/trait/callback or stored account is selected. Earlier Err returns unchanged and cannot be replaced by finish. Model/package/identifier/layout/revision state remains live-self unchanged on failure. This preserves old atomic commit behavior.
+
+The earlier unselected prepared-result Native API alternative would have had two intended consumers, the Native setter and Python alias, but Root declines that Python-wide lifetime expansion under the Q1839 scope finding. The selected Native private mandatory-parent body contains the old clone-to-prepared-result algorithm once. A future Q1839 bridge would have to reuse this same algorithm rather than duplicate it. It has no acquisition, reset, new input or finish. Valid direct tests may borrow an actual original-host account into that same body. Old invalid geometry/media tests use the real public preflight, never skip it via that private body. No forward-only numeric hook or duplicate watermark implementation is selected.
+
+## One parent through existing and missing header ownership
+
+Clone original self at old48387 ONLY after selected original-host acquisition. Preserve section_story48389 and all actual index/reference/inheritance/relationship/root errors and exact effective-header selection. Its source owner scan is lexical: scan_story_owners fourth operand is typed_dispatch:Option<&Cell<bool>>, NOT a Body parent. Preserve that operand and policy. Do not invent a contextual read from an optional Cell or charge the lookup as a typed parser.
+
+An actual existing effective header, including inherited ownership, keeps old story choice. A missing story calls EXACT coordinated Q1827/Q1828 create_section_story_in(section_index,Header,hdr_type,Some(capture)) on the unpublished candidate. Do not call the public genuine-root facade, clone another original input root or generate a new account from that candidate. The shared supplement MF16431373 gives the ONE selected substantive core. Its public create_section_story facade delegates None and preserves Q1827 independent ownership. Its Some branch retains the actual watermark parent through both mutating branches, contextual flush, empty install, section pruning, comment continuation, reopen and final lookup. Some never acquires or finishes. Old nested candidate commit remains inside the outer unpublished watermark candidate. Enabled no-op Some checks refusal only after old lookup/enabled success. All First/Even flags, kind/type/root errors and final missing-publication errors remain at old positions. Q1827D2/Q1836/Q1837 and shared supplement need genuine composed review/adoption before this prerequisite is available.
+
+Replace reached initial flush48396 with existing selected flush_to_package_in(None,None,Some(capture)). Same parent reaches actual model/source qualification, contextual readers/writers, shared whole-HdrFtr writer and Q1826 root publishers. No new template/scoped Source/read-receipt selector is enabled. Do not infer no parent because template=None. Existing Source proof/Parsed/main-block reuse, ordinary errors, fallback channels and actual final capture checks retain approved contracts. Pending whole-HdrFtr implementation is not assumed complete.
+
+Get actual header bytes after flush48397-48401 exactly once and retain their actual original local copy. drawingml_watermark_span48402 remains its existing lexical qualified-owner scan. It preserves raw QName/namespace/marker multiplicity, id/description/error order, exact UTF8, checksum comparison and externally changed/opaque refusal932-1060. structural_fingerprint23156 is an actual byte FNV loop, not a typed reader or namespace producer. No extra Body read, parse, validation or Source receipt is introduced into either helper.
+
+Existing owned watermark reuses id48404 and retires ONLY the already qualified owner before new media allocation48409-48422. Preserve exact span, old bytes, remove/copy order and prune_replaced_watermark_media. Missing owner reserves actual drawing id at48405. Preserve identifier overflow behavior, package relationship identity, image part format/name/content-type decisions and the checked relationship allocator48424-48428. Actual media and relationship helpers36419/47584 use binary bytes for media only, never XML accounting. prune_replaced_watermark_media48517 uses actual lexical relationship inventories, preserves external/invalid/unreferenced distinctions and all actual identity/retirement behavior. It is not a typed CT_Comments/Body reader and gains no fake capture argument. Comments are reached only through the actual missing-header Q1827 creation/old staging paths, not an invented extra reconcile call for owned replacement.
+
+## Exact actual DrawingML writer and five declarations
+
+Construct actual CT_Anchor::background and its id/name/description/alignment values48429-48434 exactly as before. Select ONE new lower doc-hidden concrete Vec companion CT_Drawing::to_xml_with_body_work(&self,capture)->Result<Vec<u8>>. It creates the same actual Writer<Vec<u8>>, invokes existing private substantive write_xml_role_in(writer,Publication,None,None,Some(capture)) once, checks capture only after old writer success, then returns that actual Vec. The current core drawing.rs2610 already has role/source_context/emission/capture, and preserves admit_word_model(Drawing) before root output, actual FieldXmlStart, anchor/inline dispatch and old end tag. The companion adds no generic. Actual anchor model validation, raw-or-generated dispatch, drawing_payload error and check-before-output are existing1268-1326 behavior. It borrows, does not acquire or finish, and grants no Source. Ordinary public to_xml and existing core signature/body remain unchanged. A Vec sink is the actual sole product sink here, so no speculative generic public writer is introduced.
+
+Native keeps its actual CT_Drawing::anchor(anchor), old first UTF8 conversion48437-48439 and its Error::Other conversion. Fresh anchor has raw_xmlNone, one picture payload, no source context/emission, and fixed typed schema output. Existing typed schema declarations from a:graphic/pic and internal known fixed QName policy remain unchanged. This amendment does not globally bill all typed namespace constants or QName writes. The separate manual root-declaration replacement is a REAL contextual publisher and is selected explicitly below.
+
+Old48440 is ONE first-literal replacen containing FIVE ordered declarations, not five separate replacen calls. Preserve exact match '<w:drawing>', first occurrence only, order w/wp/a/pic/r, static URI spellings and old no-match behavior. Do NOT replace it with declare_writer_root_bindings_in: that helper has main-part guarantee/rank semantics and would alter this drawing policy. No new helper/factoring is needed. Keep the finite actual producer inline in this substantive Native operation.
+
+At that old position, find the same first exact literal. If absent, preserve old unchanged String and continue the old blip/xfrm shape guard, not skip the operation or return success early. No declaration is produced/debited on a missing match. Outer final inherited/owned acceptance still checks refusal after all reached old causes. If present, construct actual BytesStart('w:drawing') and use the SAME mandatory parent to call existing try_push_preescaped_namespace_attribute for the five EXACT original key/value pairs in FIVE-DECLARATIONS.json. Their actual output demands are71,82,64,69,78, cumulative71/153/217/286/364. These derive from actual UTF8 lengths+four lexical delimiters, not a quota/profile, output-derived input or learned allowance. Each actual push happens before the next. Failed push is absent, earlier successful pushes stay paid. Ok(false) gives Error::Other('watermark drawing declaration byte overflow'), actual Body Err stays direct. No integer overflow is claimed for fixed ASCII operands.
+
+Use the actual pending BytesStart in a real Writer Start event and splice its ACTUAL serialized opening at that first literal range only after all five pushes succeed. The pending attribute bytes are final output, not a dummy invoice followed by the old literal. Preserve actual old String replacement/copy geometry, no double escaping, parser or regenerated duplicate. New opening is statically ASCII from the actual old fixed tag/key/URI literals. Any conversion uses that same actual byte vector without a new input role or normalized namespace model. Old UTF8 conversion of the actual body remains before this producer. Do not add a speculative namespace parser or silently change unsupported writer shapes.
+
+After the same replacement preserve blip format48441, rounded/clamped-by-old-validation opacity scaling48442, both old blip and a:xfrm guards48443-48447, first blip replacement48448, rotation.rem_euclid rounding and first transform replacement48455-48456, byte fingerprint48457 and first name/description replacement48458-48464. No old absent-literal replacement becomes an asserted exception or different search. Namespace work remains paid if a later old writer-shape/checksum/relationship/reopen failure happens. Scalar changes give no capacity. Preserve all raw text outside the exact qualified old owner/new paragraph and all schema/order/identifier/checksum semantics.
+
+## Finite append and contextual publication subtree
+
+Owned owner path48465 splices the actual new drawing into the old exact span and sets its candidate package part as before. No new parse, scope close, extra namespace push or Source authority is inferred from those bytes. Missing owner48472 constructs the exact CT_P/CT_R: empty typed run content, generated drawing in extra_xml at position0 and alt_drawings empty. Preserve that shape. The existing append_authored_paragraph_to_story48480 receives Some(capture). Existing picture caller40105, text-box caller40340 and text-watermark48355 keep explicit None and their separate debt. No generic promotion of those operations.
+
+The existing private common append40350 gains optional parent. At its old owner check call the substantive story_source_owner_and_layout(story,false,capture), discarding only its unchanged third layout result. That existing substantive core36961 gains optional parent and forwards it into EXISTING spanned_story_sources_with_body_work, which owns the actual main-part serialization/proof path. Existing story_source_and_owner facade36957 and three direct ordinary callers38414/38640/58546 pass explicit None. Existing _in source/owner/layout selection and lexical scan errors stay unchanged. Do NOT change scan_story_owners or direct_story_content_items typed_dispatch operands to Body values. Existing spanned main producer qualifies contextual MainPartBlocks/CTDoc readers/writers and caught proof fallback with actual supplied capture. Related source bytes stay their actual raw package views, not another root.
+
+Preserve append's actual Body special branch, ordinary model mutation and all owner errors. The selected operation targets a physical header, but no unsupported assumption rewrites the common Body branch. In the actual related-story branch40364 pass same optional parent to existing close_typed_story_drawing_namespaces. Current image paragraph has no typed RunContent::Drawing and no alt_drawings, so this visitor does not magically reopen the extra_xml drawing. Do not claim a typed-writer call that is not reached. Preserve its real typed anchor/inline behavior for other callers.
+
+Replace ONLY selected common append's public ordinary ContentFragment::paragraph call with the SAME substantive private ContentFragment::from_body_content(BodyContent::Paragraph(Box::new(paragraph)),capture). That existing private factory1796 gains optional capture. Existing public paragraph/table/content_control signatures and calls1778/1783/1788 pass None, not new public fragment APIs. Same kind selection, content-control validation condition and metadata initialization stay. Existing serialize_content_fragment1803 gains optional capture and receives it. Other ordinary product/test callsites37513/37669/43778/75749 pass None as listed, no enlarged Root promise.
+
+The serializer18315 still creates the same temporary CT_Document and single supplied content/body/no-section at its old position. This generated temporary model is NEVER input acquisition. Some uses its existing to_xml_with_body_work with inherited parent, None retains old to_xml. Preserve actual writer/model validation, all old lexical scan_story_owners/direct_story_content_items arity and errors, single-item check, namespace scope and old real close_content_fragment_namespaces output. Some passes the parent to existing close_content_fragment_namespaces_in, None remains old facade. This is an actual namespace output, not a no-op final check substituted for output accounting. No extra parser or output reseed.
+
+Existing append_fragment_to_story39527 gains optional capture. Common append forwards it at40365, ordinary direct hyperlink40400 passesNone. Its old story source/owner lookup uses same substantive inventory coreSome. Preserve actual source.into_owned, destination end boundary, metadata assignments and validation order. content_fragment_for_insertion39540 gains optional capture: its existing relationship validation19246 stays FIRST, before copy or reached namespace closure. Other direct calls40003/41324/41417/43702/43938 passNone. If old scope-match branch, copy exactly as before. Otherwise use existing contextual close helper onSome. The actual selected append assigns same part/story/owner metadata before this, so preserve the reached same-story predicate, do not force a closure that was not reached.
+
+insert_story_fragment18744 remains its lexical binding-scope/guarantee/declaration-stripping/empty-owner-boundary and splice algorithm. It does not publish new namespace declarations. strip_inherited_fragment_declarations18209 only removes matching old declaration spans with actual lexical scopes and copies retained spans, so it gains no invented Body parser or numeric invoice. Preserve all errors and raw surviving bytes. After insertion use EXISTING set_story_source_xml_with_body_work(self,part,updated,None,capture), replacing only the ordinary facade on this selected helper. Keep actual main/comments/notes/glossary/ordinary-related dispatch, namespace validation, original typed-reader/Source separation and final capture-before-package install. A real header target normally takes generic package branch19658, not an invented typed HdrFtr read. Aliased/invalid targets retain actual dispatch/errors. No new Source/scoped selector is enabled.
+
+Invalidate layout48482 at old point. Run existing prepare_and_reopen_staged_in(capture) at48483, preserving actual prepare_current_field_models/flush, contextual imported source/readers, strict error/fallback/reference behavior, package/reopen limits and actual source-model acceptance. Do not run ordinary prepare_and_reopen_staged, which would reacquire from candidate. Successful mandatory-parent private body returns only after check_refusal, never finish. Native independent caller owns the final finish before commit. Earlier package/reopen/model errors keep priority. No host, media, identifiers, layout or Root state is installed on error. Real output work and all reached paid prefixes stay spent.
+
+## Q1839 scope boundary and binding preservation
+
+The separately sealed Q1839 scope finding MF586ab3e6/SCOPE-FINDINGb5428fad establishes the bounded canonical scope: Native original-host roots are selected, while final binding preservation does not select a new account creator/lifetime across Python revision bookkeeping. Root declines a new Python-wide account or prepared-result/live-work bridge in this Native-only contract. No Python product file or surface is selected. The earlier tuple alternative remains documentary unselected data only, not a signature, API or source grant.
+
+Actual Python SectionHandle caller still performs its old validate/variant/length/borrow/clone, Native public call, Conservative revision/physical owner capture/commit/install/path update. Its post-Native WordPieces/fallback/WordIndexProjections tail contains real read/namespace work, explicitly recorded in Q1839-ALIAS-FRONTIER and exact excerpts. Native finish MUST NOT be described as covering or qualifying that tail. Conversely, the caller's clone before Native does not itself invalidate acquisition from the actual Native receiver at its own checked API ingress. No broader lifetime may be inferred solely from the binding preservation requirement. Any future shared binding account would require a NEW explicit scope decision, complete finite callable/reader/publisher/error closure and independent review. That expansion is declined here, not secretly implemented with guessed snapshot APIs.
+
+Native actual public setter retains old operands and owns its original-host account before its OWN first clone, as specified above, then finishes after actual Native preparation and before Native commit. The private mandatory-parent post-preflight algorithm has no acquisition/finish. Existing Python user signature/behavior, Word policy/handles/old errors and final binding-preservation union remain mandatory and unqualified until the normal full gates. This is a scope boundary, not a claim that substantive binding work is free, complete or inside a finished Native account.
+
+## Source, work, tests and documentation
+
+No output Source constructor, original input role, new root factory, budget hook, account storage, numeric allowance setter, module/file/trait/generic/feature flag or baseline/profile update. Selected Native product files are existing Native document.rs and lower drawing.rs. Existing Python document.rs is ONLY a provisional Q1839 scope decision, not selected product-writing authority here. Native field.rs source-acquisition factory is read-only. Lower header_footer.rs/text.rs and shared Native create/pruning seams belong to the Q1827/Q1826 prospective prerequisites, not duplicate writers. All exact caller rows and dispositions are finite artifacts. Ordinary unselected None operations remain named debt, not certified legitimate originals.
+
+TEST-MATRIX.json specifies actual existing-owner, absent-header, type/alias/raw context, real five-output, missing-literal, earlier-error, repeated shared-root work, paid-prefix/refusal and atomic acceptance controls. Preserve the existing render regression fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal with all literals, opacity0/.5/1, relationship counts, saved round-trip, deterministic layout/render and opaque-source assertions. Do not replace it with a weaker new oracle or assume source qualification from a checksum equality. Add new tests to existing modules/integration entrypoint only. All proposed controls are uncompiled/unrun. A genuine original-root healthy control must first reach the actual full result before a negative tail claims its setup is eligible. Binary image bytes never fund a positive.
+
+Actual Namespace/Body work, raw/model source-held memory, temporary acquisition/vector/copy capacity, namespace pending carriers and old/fresh qualification work must be measured at real incidence and preserve actual source-independent channels. Existing Source32 materialization counter remains untouched under adopted Q1835 if selected paths happen to reach it. No duplicate observer or constructor renewal. Pure lexical scans do not gain invented namespace invoices. Full original provider/F4c/INPUT/microscope/LOCAL/config/Word/RSS/timing/hostedCI/finalSemVer/sprint/release duties remain due.
+
+The selected lower hidden public method, provisional Native tuple API if later selected, and existing public setter's new accounted-failure behavior are separate API8 and SemVer items, including Native/Python/installed/WASM/package applicability. The live-work tuple protocol is especially material and remains blocked by Q1839 closure, not treated as harmless because hidden. Existing native setter/Python user signatures and ordinary lower to_xml remain. HLD impact uses existing03-architecture,04-opc-and-packaging,10-bindings-spec,12-testing-strategy,14-development-backlog only when coherently implemented. No HLD/history/changelog/status edit occurs here. Different independent review, explicit Root API/scope adoption and coherent-source rebind precede grant. This is not full F405 completion.
+
+
+### Exact Q1828 signatures
+
+```json
+[
+  {
+    "state": "unchanged Native public operation",
+    "signature": "pub fn set_drawingml_image_watermark_for(&mut self, section_index: usize, hdr_type: HdrFtrType, image_data: &[u8], image_filename: &str, options: ImageWatermarkOptions) -> Result<()>"
+  },
+  {
+    "state": "one substantive post-preflight mandatory-parent algorithm, no acquire or finish",
+    "signature": "fn prepare_drawingml_image_watermark_in(&self, section_index: usize, hdr_type: HdrFtrType, image_data: &[u8], image_filename: &str, options: ImageWatermarkOptions, capture: &rdocx_oxml::document::ParseCaptureWork<'_>) -> Result<Document>"
+  },
+  {
+    "state": "material proposed lower public concrete Vec output, no new generic",
+    "signature": "#[doc(hidden)] pub fn CT_Drawing::to_xml_with_body_work(&self, capture: &crate::document::ParseCaptureWork<'_>) -> Result<Vec<u8>>"
+  },
+  {
+    "state": "actual existing lower substantive private core, signature and algorithm unchanged",
+    "signature": "pub(crate) fn CT_Drawing::write_xml_role_in<W: std::io::Write>(&self, writer: &mut Writer<W>, role: crate::text::XmlWriteRole, source_context: Option<&[(&str, &str)]>, emission: Option<&crate::text::FieldXmlEmission>, capture: Option<&crate::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "state": "exact shared prospective Q1827/Q1828 supplemental core, not implemented authority",
+    "signature": "fn create_section_story_in(&mut self, section_index: usize, kind: HeaderFooterKind, hdr_type: HdrFtrType, parent: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<StoryId>"
+  },
+  {
+    "state": "existing private append algorithm optional inherited parent",
+    "signature": "fn append_authored_paragraph_to_story(&mut self, story: &StoryId, mut paragraph: CT_P, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "state": "existing private fragment factory optional inherited parent",
+    "signature": "fn ContentFragment::from_body_content(content: BodyContent, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Self>"
+  },
+  {
+    "state": "existing private serializer optional inherited parent",
+    "signature": "fn serialize_content_fragment(content: BodyContent, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>>"
+  },
+  {
+    "state": "existing private substantive inventory optional inherited parent",
+    "signature": "fn story_source_owner_and_layout<'a>(&'a self, story: &StoryId, items: bool, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<(StorySource<'a>, StoryOwnerSpan, Option<MainStoryLayout>)>"
+  },
+  {
+    "state": "existing private append-fragment optional inherited parent",
+    "signature": "fn append_fragment_to_story(&mut self, story: &StoryId, mut fragment: ContentFragment, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<()>"
+  },
+  {
+    "state": "existing private relationship-first insertion optional inherited parent",
+    "signature": "fn content_fragment_for_insertion(document: &Document, destination: &StoryId, fragment: &ContentFragment, capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>) -> Result<Vec<u8>>"
+  }
+]
+```
+
+
+### Exact Q1828 caller dispositions
+
+```json
+[
+  {
+    "symbol": "set_drawingml_image_watermark_for",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 2056,
+    "text": "            .set_drawingml_image_watermark_for(",
+    "owner": {
+      "line": 2029,
+      "header": "fn set_image_watermark("
+    },
+    "disposition": "Unchanged Native public signature and actual call. Its original Native receiver supplies one owned Staging root after old geometry/media validation and before its own first candidate clone. The one substantive private mandatory-parent body borrows that account without acquisition/finish. Owned finish follows complete Native preparation/reopen and precedes Native commit. No prepared-result tuple, live-work bridge, Python-wide root or new Native public API is selected. Actual Python revision/owner/projection tail remains outside this finished Native account with unchanged caller behavior and mandatory final binding-preservation tests. Existing render regression operands/assertions preserved."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 2315,
+    "text": "                .create_section_story(self.index, self.kind, self.variant)",
+    "owner": {
+      "line": 2300,
+      "header": "fn set_is_linked_to_previous(&mut self, py: Python<'_>, value: bool) -> PyResult<()> {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 2414,
+    "text": "                .create_section_story(self.index, self.kind, self.variant)",
+    "owner": {
+      "line": 2374,
+      "header": "fn add_paragraph("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 2522,
+    "text": "                .create_section_story(self.index, self.kind, self.variant)",
+    "owner": {
+      "line": 2511,
+      "header": "fn add_table(&mut self, py: Python<'_>, rows: usize, cols: usize) -> PyResult<Py<PyTable>> {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 16602,
+    "text": "    fn create_section_story(",
+    "owner": {
+      "line": 16602,
+      "header": "fn create_section_story("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 16612,
+    "text": "            .detach(|| candidate.create_section_story(section_index, kind, variant))",
+    "owner": {
+      "line": 16602,
+      "header": "fn create_section_story("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx-py/src/document.rs",
+    "line": 16617,
+    "text": "            \"Document.create_section_story\",",
+    "owner": {
+      "line": 16602,
+      "header": "fn create_section_story("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "drawingml_watermark_span",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 932,
+    "text": "fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {",
+    "owner": {
+      "line": 932,
+      "header": "fn drawingml_watermark_span(xml: &[u8]) -> Result<Option<(Range<usize>, u32)>> {"
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "serialize_content_fragment",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 1803,
+    "text": "        let xml = serialize_content_fragment(content)?;",
+    "owner": {
+      "line": 1796,
+      "header": "fn from_body_content(content: BodyContent) -> Result<Self> {"
+    },
+    "disposition": "Existing substantive serializer gains optional capture. Existing private factory1803 forwards its optional parent. Other current product/test calls37513/37669/43778/75749 pass explicit ordinary None. Actual generated CTDoc uses existing to_xml_with_body_work only on Some, no acquisition from this generated model/output."
+  },
+  {
+    "symbol": "serialize_content_fragment",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18315,
+    "text": "fn serialize_content_fragment(content: BodyContent) -> Result<Vec<u8>> {",
+    "owner": {
+      "line": 18315,
+      "header": "fn serialize_content_fragment(content: BodyContent) -> Result<Vec<u8>> {"
+    },
+    "disposition": "Existing substantive serializer gains optional capture. Existing private factory1803 forwards its optional parent. Other current product/test calls37513/37669/43778/75749 pass explicit ordinary None. Actual generated CTDoc uses existing to_xml_with_body_work only on Some, no acquisition from this generated model/output."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 19290,
+    "text": "fn content_fragment_for_insertion(",
+    "owner": {
+      "line": 19290,
+      "header": "fn content_fragment_for_insertion("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 36419,
+    "text": "    fn add_image_relationship_checked(",
+    "owner": {
+      "line": 36419,
+      "header": "fn add_image_relationship_checked("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 36464,
+    "text": "        let relationship_id = self.add_image_relationship_checked(&owner, image_data, filename)?;",
+    "owner": {
+      "line": 36456,
+      "header": "pub(crate) fn add_html_image_relationship_to_story("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "story_source_owner_and_layout",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 36957,
+    "text": "        let (source, owner, _) = self.story_source_owner_and_layout(story, false)?;",
+    "owner": {
+      "line": 36953,
+      "header": "fn story_source_and_owner<'a>("
+    },
+    "disposition": "Existing substantive inventory core gains optional capture, passes it only to existing spanned_story_sources_with_body_work. Ordinary facade36957 and direct38414/38640/58546 retain explicit None. New selected common-append/append-fragment call this existing core directly with Some. Existing _in selection, lexical scans, typed_dispatch None and errors unchanged."
+  },
+  {
+    "symbol": "story_source_owner_and_layout",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 36961,
+    "text": "    fn story_source_owner_and_layout<'a>(",
+    "owner": {
+      "line": 36961,
+      "header": "fn story_source_owner_and_layout<'a>("
+    },
+    "disposition": "Existing substantive inventory core gains optional capture, passes it only to existing spanned_story_sources_with_body_work. Ordinary facade36957 and direct38414/38640/58546 retain explicit None. New selected common-append/append-fragment call this existing core directly with Some. Existing _in selection, lexical scans, typed_dispatch None and errors unchanged."
+  },
+  {
+    "symbol": "serialize_content_fragment",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 37513,
+    "text": "        let replacement = serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;",
+    "owner": {
+      "line": 37494,
+      "header": "pub(crate) fn insert_story_run_staged("
+    },
+    "disposition": "Existing substantive serializer gains optional capture. Existing private factory1803 forwards its optional parent. Other current product/test calls37513/37669/43778/75749 pass explicit ordinary None. Actual generated CTDoc uses existing to_xml_with_body_work only on Some, no acquisition from this generated model/output."
+  },
+  {
+    "symbol": "serialize_content_fragment",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 37669,
+    "text": "            let xml = serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;",
+    "owner": {
+      "line": 37519,
+      "header": "pub(crate) fn anchor_story_range("
+    },
+    "disposition": "Existing substantive serializer gains optional capture. Existing private factory1803 forwards its optional parent. Other current product/test calls37513/37669/43778/75749 pass explicit ordinary None. Actual generated CTDoc uses existing to_xml_with_body_work only on Some, no acquisition from this generated model/output."
+  },
+  {
+    "symbol": "story_source_owner_and_layout",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 38414,
+    "text": "        let (source, owner, layout) = self.story_source_owner_and_layout(&location.story, true)?;",
+    "owner": {
+      "line": 38410,
+      "header": "fn story_item_source<'a>("
+    },
+    "disposition": "Existing substantive inventory core gains optional capture, passes it only to existing spanned_story_sources_with_body_work. Ordinary facade36957 and direct38414/38640/58546 retain explicit None. New selected common-append/append-fragment call this existing core directly with Some. Existing _in selection, lexical scans, typed_dispatch None and errors unchanged."
+  },
+  {
+    "symbol": "story_source_owner_and_layout",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 38640,
+    "text": "        let (source, owner, layout) = self.story_source_owner_and_layout(story, true)?;",
+    "owner": {
+      "line": 38639,
+      "header": "pub fn story_items<'a>(&'a self, story: &StoryId) -> Result<Vec<StoryItemRef<'a>>> {"
+    },
+    "disposition": "Existing substantive inventory core gains optional capture, passes it only to existing spanned_story_sources_with_body_work. Ordinary facade36957 and direct38414/38640/58546 retain explicit None. New selected common-append/append-fragment call this existing core directly with Some. Existing _in selection, lexical scans, typed_dispatch None and errors unchanged."
+  },
+  {
+    "symbol": "append_fragment_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 39527,
+    "text": "    fn append_fragment_to_story(",
+    "owner": {
+      "line": 39527,
+      "header": "fn append_fragment_to_story("
+    },
+    "disposition": "Existing private helper gains final optional capture. Selected common append40365 forwards its actual optional parent. Direct external-hyperlink40400 keeps explicit ordinary None. Same old inventory/boundary/relationship/insert/setter order."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 39540,
+    "text": "        let fragment_xml = content_fragment_for_insertion(self, story, &fragment)?;",
+    "owner": {
+      "line": 39527,
+      "header": "fn append_fragment_to_story("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 39675,
+    "text": "        let relationship = candidate.add_image_relationship_checked(",
+    "owner": {
+      "line": 39588,
+      "header": "pub fn insert_picture_with_options_at("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 39986,
+    "text": "            candidate.add_image_relationship_checked(&part_name, image_data, image_filename)?;",
+    "owner": {
+      "line": 39918,
+      "header": "fn insert_picture_candidate("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40003,
+    "text": "        let fragment_xml = content_fragment_for_insertion(&candidate, story, &fragment)?;",
+    "owner": {
+      "line": 39918,
+      "header": "fn insert_picture_candidate("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40094,
+    "text": "            candidate.add_image_relationship_checked(&owner, image_data, image_filename)?;",
+    "owner": {
+      "line": 40075,
+      "header": "pub fn add_picture_with_options("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "append_authored_paragraph_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40105,
+    "text": "        candidate.append_authored_paragraph_to_story(story, paragraph)?;",
+    "owner": {
+      "line": 40075,
+      "header": "pub fn add_picture_with_options("
+    },
+    "disposition": "Existing private helper gains final optional capture. Image48480 Some. Text-watermark48355, picture40105 and text-box40340 remain explicit ordinary None, outside this operation root promise. Definition is actual algorithm, not another forwarding wrapper."
+  },
+  {
+    "symbol": "append_authored_paragraph_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40340,
+    "text": "        candidate.append_authored_paragraph_to_story(story, paragraph)?;",
+    "owner": {
+      "line": 40316,
+      "header": "pub fn add_text_box_to_story("
+    },
+    "disposition": "Existing private helper gains final optional capture. Image48480 Some. Text-watermark48355, picture40105 and text-box40340 remain explicit ordinary None, outside this operation root promise. Definition is actual algorithm, not another forwarding wrapper."
+  },
+  {
+    "symbol": "append_authored_paragraph_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40350,
+    "text": "    fn append_authored_paragraph_to_story(",
+    "owner": {
+      "line": 40350,
+      "header": "fn append_authored_paragraph_to_story("
+    },
+    "disposition": "Existing private helper gains final optional capture. Image48480 Some. Text-watermark48355, picture40105 and text-box40340 remain explicit ordinary None, outside this operation root promise. Definition is actual algorithm, not another forwarding wrapper."
+  },
+  {
+    "symbol": "append_fragment_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40365,
+    "text": "            self.append_fragment_to_story(story, ContentFragment::paragraph(paragraph)?)?;",
+    "owner": {
+      "line": 40350,
+      "header": "fn append_authored_paragraph_to_story("
+    },
+    "disposition": "Existing private helper gains final optional capture. Selected common append40365 forwards its actual optional parent. Direct external-hyperlink40400 keeps explicit ordinary None. Same old inventory/boundary/relationship/insert/setter order."
+  },
+  {
+    "symbol": "append_fragment_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40400,
+    "text": "            candidate.append_fragment_to_story(story, fragment)?;",
+    "owner": {
+      "line": 40371,
+      "header": "pub fn add_hyperlink_to_story(&mut self, story: &StoryId, text: &str, url: &str) -> Result<()> {"
+    },
+    "disposition": "Existing private helper gains final optional capture. Selected common append40365 forwards its actual optional parent. Direct external-hyperlink40400 keeps explicit ordinary None. Same old inventory/boundary/relationship/insert/setter order."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 41324,
+    "text": "        let replacement = content_fragment_for_insertion(&candidate, &location.story, &fragment)?;",
+    "owner": {
+      "line": 41276,
+      "header": "pub fn replace_story_content("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 41417,
+    "text": "        let replacement = content_fragment_for_insertion(&candidate, &location.story, &fragment)?;",
+    "owner": {
+      "line": 41350,
+      "header": "fn replace_checked_element_content("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 43702,
+    "text": "            content_fragment_for_insertion(&candidate, &destination.story, &fragment)?;",
+    "owner": {
+      "line": 43689,
+      "header": "pub fn insert_content("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "serialize_content_fragment",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 43778,
+    "text": "                fragment_xml.extend_from_slice(&serialize_content_fragment(content)?);",
+    "owner": {
+      "line": 43717,
+      "header": "pub fn insert_html_fragment("
+    },
+    "disposition": "Existing substantive serializer gains optional capture. Existing private factory1803 forwards its optional parent. Other current product/test calls37513/37669/43778/75749 pass explicit ordinary None. Actual generated CTDoc uses existing to_xml_with_body_work only on Some, no acquisition from this generated model/output."
+  },
+  {
+    "symbol": "content_fragment_for_insertion",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 43938,
+    "text": "            content_fragment_for_insertion(&candidate, &destination.story, &fragment)?;",
+    "owner": {
+      "line": 43909,
+      "header": "pub fn clone_content("
+    },
+    "disposition": "Existing private helper gains optional capture. Selected append39540 forwards actual Some to existing namespace close only on reached mismatch branch. Other direct40003/41324/41417/43702/43938 use explicit ordinary None. Preserve old relationship validation before bytecopy/closure and selected same-story metadata."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 47136,
+    "text": "            candidate.add_image_relationship_checked(&owner, image_data, image_filename)?;",
+    "owner": {
+      "line": 47126,
+      "header": "fn try_add_picture("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 47648,
+    "text": "            candidate.add_image_relationship_checked(&owner, image_data, filename)?;",
+    "owner": {
+      "line": 47640,
+      "header": "pub(crate) fn stage_embedded_image("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48130,
+    "text": "            candidate.create_section_story(section_index, HeaderFooterKind::Header, hdr_type)?;",
+    "owner": {
+      "line": 48120,
+      "header": "pub fn set_text_watermark_for("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48182,
+    "text": "                None => candidate.create_section_story(",
+    "owner": {
+      "line": 48158,
+      "header": "pub fn set_drawingml_text_watermark_for("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "drawingml_watermark_span",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48194,
+    "text": "        let owned = drawingml_watermark_span(&original)?;",
+    "owner": {
+      "line": 48158,
+      "header": "pub fn set_drawingml_text_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "prune_replaced_watermark_media",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48341,
+    "text": "            candidate.prune_replaced_watermark_media(",
+    "owner": {
+      "line": 48158,
+      "header": "pub fn set_drawingml_text_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "append_authored_paragraph_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48355,
+    "text": "            candidate.append_authored_paragraph_to_story(&story, paragraph)?;",
+    "owner": {
+      "line": 48158,
+      "header": "pub fn set_drawingml_text_watermark_for("
+    },
+    "disposition": "Existing private helper gains final optional capture. Image48480 Some. Text-watermark48355, picture40105 and text-box40340 remain explicit ordinary None, outside this operation root promise. Definition is actual algorithm, not another forwarding wrapper."
+  },
+  {
+    "symbol": "set_drawingml_image_watermark_for",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48364,
+    "text": "    pub fn set_drawingml_image_watermark_for(",
+    "owner": {
+      "line": 48364,
+      "header": "pub fn set_drawingml_image_watermark_for("
+    },
+    "disposition": "Unchanged Native public signature and actual call. Its original Native receiver supplies one owned Staging root after old geometry/media validation and before its own first candidate clone. The one substantive private mandatory-parent body borrows that account without acquisition/finish. Owned finish follows complete Native preparation/reopen and precedes Native commit. No prepared-result tuple, live-work bridge, Python-wide root or new Native public API is selected. Actual Python revision/owner/projection tail remains outside this finished Native account with unchanged caller behavior and mandatory final binding-preservation tests. Existing render regression operands/assertions preserved."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48389,
+    "text": "                None => candidate.create_section_story(",
+    "owner": {
+      "line": 48364,
+      "header": "pub fn set_drawingml_image_watermark_for("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "drawingml_watermark_span",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48401,
+    "text": "        let owned = drawingml_watermark_span(&original)?;",
+    "owner": {
+      "line": 48364,
+      "header": "pub fn set_drawingml_image_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "prune_replaced_watermark_media",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48415,
+    "text": "            candidate.prune_replaced_watermark_media(",
+    "owner": {
+      "line": 48364,
+      "header": "pub fn set_drawingml_image_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48421,
+    "text": "        let relationship = candidate.add_image_relationship_checked(",
+    "owner": {
+      "line": 48364,
+      "header": "pub fn set_drawingml_image_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "append_authored_paragraph_to_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48480,
+    "text": "            candidate.append_authored_paragraph_to_story(&story, paragraph)?;",
+    "owner": {
+      "line": 48364,
+      "header": "pub fn set_drawingml_image_watermark_for("
+    },
+    "disposition": "Existing private helper gains final optional capture. Image48480 Some. Text-watermark48355, picture40105 and text-box40340 remain explicit ordinary None, outside this operation root promise. Definition is actual algorithm, not another forwarding wrapper."
+  },
+  {
+    "symbol": "drawingml_watermark_span",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48505,
+    "text": "        let Some((span, _)) = drawingml_watermark_span(&original)? else {",
+    "owner": {
+      "line": 48489,
+      "header": "pub fn remove_drawingml_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "prune_replaced_watermark_media",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48513,
+    "text": "        candidate.prune_replaced_watermark_media(",
+    "owner": {
+      "line": 48489,
+      "header": "pub fn remove_drawingml_watermark_for("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "prune_replaced_watermark_media",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48524,
+    "text": "    fn prune_replaced_watermark_media(",
+    "owner": {
+      "line": 48524,
+      "header": "fn prune_replaced_watermark_media("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "serialize_hdr_ftr",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 49255,
+    "text": "    fn serialize_hdr_ftr(hdr_ftr: &CT_HdrFtr, is_header: bool) -> Result<Vec<u8>> {",
+    "owner": {
+      "line": 49255,
+      "header": "fn serialize_hdr_ftr(hdr_ftr: &CT_HdrFtr, is_header: bool) -> Result<Vec<u8>> {"
+    },
+    "disposition": "No duplicate selection. Reuse exact Q1827 optional-parent serializer and whole writer companions only where reached via shared create/flush. Other ordinary callers remain as explicitly classified by Q1827, not silently certified."
+  },
+  {
+    "symbol": "serialize_hdr_ftr",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 49277,
+    "text": "        let xml = Self::serialize_hdr_ftr(&hdr_ftr, is_header)?;",
+    "owner": {
+      "line": 49264,
+      "header": "fn set_header_footer_part("
+    },
+    "disposition": "No duplicate selection. Reuse exact Q1827 optional-parent serializer and whole writer companions only where reached via shared create/flush. Other ordinary callers remain as explicitly classified by Q1827, not silently certified."
+  },
+  {
+    "symbol": "add_image_relationship_checked",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 49365,
+    "text": "            .add_image_relationship_checked(&part_name, image_data, image_filename)",
+    "owner": {
+      "line": 49349,
+      "header": "fn set_header_footer_image_bg_part("
+    },
+    "disposition": "Current actual source/call retained. This lexical/media/graph helper gains no invented Body/Source operand, extra parser, credit or eligibility. Same original operation parent encloses its actual containing path and final acceptance."
+  },
+  {
+    "symbol": "serialize_hdr_ftr",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 49399,
+    "text": "        let xml = Self::serialize_hdr_ftr(&hdr_ftr, is_header)?;",
+    "owner": {
+      "line": 49349,
+      "header": "fn set_header_footer_image_bg_part("
+    },
+    "disposition": "No duplicate selection. Reuse exact Q1827 optional-parent serializer and whole writer companions only where reached via shared create/flush. Other ordinary callers remain as explicitly classified by Q1827, not silently certified."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 51743,
+    "text": "    pub fn create_section_story(",
+    "owner": {
+      "line": 51743,
+      "header": "pub fn create_section_story("
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "serialize_hdr_ftr",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 52043,
+    "text": "        let xml = Self::serialize_hdr_ftr(&CT_HdrFtr::new(), kind.is_header())?;",
+    "owner": {
+      "line": 52037,
+      "header": "fn install_empty_section_story("
+    },
+    "disposition": "No duplicate selection. Reuse exact Q1827 optional-parent serializer and whole writer companions only where reached via shared create/flush. Other ordinary callers remain as explicitly classified by Q1827, not silently certified."
+  },
+  {
+    "symbol": "story_source_owner_and_layout",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 58546,
+    "text": "        let (source, owner, layout) = self.story_source_owner_and_layout(&location.story, true)?;",
+    "owner": {
+      "line": 58534,
+      "header": "pub fn measure_content("
+    },
+    "disposition": "Existing substantive inventory core gains optional capture, passes it only to existing spanned_story_sources_with_body_work. Ordinary facade36957 and direct38414/38640/58546 retain explicit None. New selected common-append/append-fragment call this existing core directly with Some. Existing _in selection, lexical scans, typed_dispatch None and errors unchanged."
+  },
+  {
+    "symbol": "serialize_hdr_ftr",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 60115,
+    "text": "        let xml = Self::serialize_hdr_ftr(hf, is_header)?;",
+    "owner": {
+      "line": 60101,
+      "header": "fn save_header_footer(&mut self, rel_id: &str, hf: &CT_HdrFtr, is_header: bool) -> Result<()> {"
+    },
+    "disposition": "No duplicate selection. Reuse exact Q1827 optional-parent serializer and whole writer companions only where reached via shared create/flush. Other ordinary callers remain as explicitly classified by Q1827, not silently certified."
+  },
+  {
+    "symbol": "serialize_content_fragment",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 75749,
+    "text": "                let payload = serialize_content_fragment(Arc::unwrap_or_clone(Arc::clone(",
+    "owner": {
+      "line": 75408,
+      "header": "fn drop(&mut self) {"
+    },
+    "disposition": "Existing substantive serializer gains optional capture. Existing private factory1803 forwards its optional parent. Other current product/test calls37513/37669/43778/75749 pass explicit ordinary None. Actual generated CTDoc uses existing to_xml_with_body_work only on Some, no acquisition from this generated model/output."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/integration_test.rs",
+    "line": 28091,
+    "text": "        .create_section_story(0, rdocx::HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 27985,
+      "header": "fn content_control_create_round_trips_each_placement() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/integration_test.rs",
+    "line": 28295,
+    "text": "        .create_section_story(0, rdocx::HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 28290,
+      "header": "fn content_control_move_and_clone_keep_or_refresh_identity() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/integration_test.rs",
+    "line": 37856,
+    "text": "        .create_section_story(0, rdocx::HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 37735,
+      "header": "fn dense_authored_form_fill_reset_and_protect_share_one_model() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/integration_test.rs",
+    "line": 38170,
+    "text": "        .create_section_story(0, rdocx::HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 38150,
+      "header": "fn form_selection_and_updates_use_the_same_physical_story_owner() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/integration_test.rs",
+    "line": 38179,
+    "text": "        .create_section_story(0, rdocx::HeaderFooterKind::Footer, HdrFtrType::Default)",
+    "owner": {
+      "line": 38150,
+      "header": "fn form_selection_and_updates_use_the_same_physical_story_owner() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/integration_test.rs",
+    "line": 39691,
+    "text": "        .create_section_story(0, rdocx::HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 39680,
+      "header": "fn form_review2_source_part_ordinals() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 475,
+    "text": "            document.create_section_story(0, kind, variant).unwrap();",
+    "owner": {
+      "line": 459,
+      "header": "fn rich_content_reopens_in_every_header_and_footer_variant() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 711,
+    "text": "        let story = document.create_section_story(0, kind, hdr_type).unwrap();",
+    "owner": {
+      "line": 668,
+      "header": "fn f252_oracle_document() -> Document {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1138,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::First)",
+    "owner": {
+      "line": 1129,
+      "header": "fn rich_section_stories_survive_reopen_replace_and_unlink() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1145,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::First)",
+    "owner": {
+      "line": 1129,
+      "header": "fn rich_section_stories_survive_reopen_replace_and_unlink() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1154,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 1129,
+      "header": "fn rich_section_stories_survive_reopen_replace_and_unlink() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1211,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Default)",
+    "owner": {
+      "line": 1129,
+      "header": "fn rich_section_stories_survive_reopen_replace_and_unlink() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1222,
+    "text": "            .create_section_story(99, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 1129,
+      "header": "fn rich_section_stories_survive_reopen_replace_and_unlink() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1335,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 1318,
+      "header": "fn removing_one_variant_retains_shared_and_inherited_stories() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1344,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::First)",
+    "owner": {
+      "line": 1318,
+      "header": "fn removing_one_variant_retains_shared_and_inherited_stories() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 1354,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Even)",
+    "owner": {
+      "line": 1318,
+      "header": "fn removing_one_variant_retains_shared_and_inherited_stories() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 52119,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 52084,
+      "header": "fn f279_oracle_generate(case: &str) -> Document {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 52123,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Default)",
+    "owner": {
+      "line": 52084,
+      "header": "fn f279_oracle_generate(case: &str) -> Document {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 52204,
+    "text": "                let story = d.create_section_story(0, kind, variant).unwrap();",
+    "owner": {
+      "line": 52182,
+      "header": "fn f279_oracle_extended(case: &str) -> Document {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 52264,
+    "text": "                .create_section_story(0, kind, HdrFtrType::Default)",
+    "owner": {
+      "line": 52182,
+      "header": "fn f279_oracle_extended(case: &str) -> Document {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 53497,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::First)",
+    "owner": {
+      "line": 53477,
+      "header": "fn locked_and_unplaced_page_fields_keep_original_cache() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 53548,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 53528,
+      "header": "fn related_only_pageref_discovers_its_body_target() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 53980,
+    "text": "                .create_section_story(section, kind, HdrFtrType::Default)",
+    "owner": {
+      "line": 53925,
+      "header": "fn f279_continuous_oracle(case: &str) -> Document {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 55087,
+    "text": "            .create_section_story(0, kind, HdrFtrType::First)",
+    "owner": {
+      "line": 55076,
+      "header": "fn control_owned_section_furniture_is_active_and_inherited() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 404692,
+    "text": "            .create_section_story(4, HeaderFooterKind::Footer, HdrFtrType::Even)",
+    "owner": {
+      "line": 404686,
+      "header": "fn fx201_even_story_creation_publishes_settings_and_owner_together() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 404698,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Even)",
+    "owner": {
+      "line": 404686,
+      "header": "fn fx201_even_story_creation_publishes_settings_and_owner_together() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 404710,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Even)",
+    "owner": {
+      "line": 404686,
+      "header": "fn fx201_even_story_creation_publishes_settings_and_owner_together() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 404756,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Default)",
+    "owner": {
+      "line": 404752,
+      "header": "fn fx201_rich_related_paragraphs_and_note_boundaries_publish_atomically() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 404899,
+    "text": "        .create_section_story(0, HeaderFooterKind::Footer, HdrFtrType::Default)",
+    "owner": {
+      "line": 404888,
+      "header": "fn fx201_related_table_cells_resolve_physical_parts_and_nested_owners() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 405185,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 405144,
+      "header": "fn fx201_drawingml_watermark_styles_both_text_owners_and_paints_alpha() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "create_section_story",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 405531,
+    "text": "        .create_section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)",
+    "owner": {
+      "line": 405512,
+      "header": "fn fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal() {"
+    },
+    "disposition": "Reuse exact coordinated Q1827/Q1828 create_section_story_in optional-parent substantive shared body. Current selected image48390 missing-header call becomes same core Some. Existing public facade and all unrelated current public callers retain genuine independently owned None semantics per Q1827 plus separately named debt. No second implementation or parent finish."
+  },
+  {
+    "symbol": "set_drawingml_image_watermark_for",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 405546,
+    "text": "        .set_drawingml_image_watermark_for(",
+    "owner": {
+      "line": 405512,
+      "header": "fn fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal() {"
+    },
+    "disposition": "Unchanged Native public signature and actual call. Its original Native receiver supplies one owned Staging root after old geometry/media validation and before its own first candidate clone. The one substantive private mandatory-parent body borrows that account without acquisition/finish. Owned finish follows complete Native preparation/reopen and precedes Native commit. No prepared-result tuple, live-work bridge, Python-wide root or new Native public API is selected. Actual Python revision/owner/projection tail remains outside this finished Native account with unchanged caller behavior and mandatory final binding-preservation tests. Existing render regression operands/assertions preserved."
+  },
+  {
+    "symbol": "set_drawingml_image_watermark_for",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 405623,
+    "text": "            .set_drawingml_image_watermark_for(",
+    "owner": {
+      "line": 405512,
+      "header": "fn fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal() {"
+    },
+    "disposition": "Unchanged Native public signature and actual call. Its original Native receiver supplies one owned Staging root after old geometry/media validation and before its own first candidate clone. The one substantive private mandatory-parent body borrows that account without acquisition/finish. Owned finish follows complete Native preparation/reopen and precedes Native commit. No prepared-result tuple, live-work bridge, Python-wide root or new Native public API is selected. Actual Python revision/owner/projection tail remains outside this finished Native account with unchanged caller behavior and mandatory final binding-preservation tests. Existing render regression operands/assertions preserved."
+  },
+  {
+    "symbol": "set_drawingml_image_watermark_for",
+    "path": "crates/rdocx/tests/regression_test.rs",
+    "line": 405661,
+    "text": "            .set_drawingml_image_watermark_for(0, HdrFtrType::Default, PNG, \"bad.png\", invalid)",
+    "owner": {
+      "line": 405512,
+      "header": "fn fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal() {"
+    },
+    "disposition": "Unchanged Native public signature and actual call. Its original Native receiver supplies one owned Staging root after old geometry/media validation and before its own first candidate clone. The one substantive private mandatory-parent body borrows that account without acquisition/finish. Owned finish follows complete Native preparation/reopen and precedes Native commit. No prepared-result tuple, live-work bridge, Python-wide root or new Native public API is selected. Actual Python revision/owner/projection tail remains outside this finished Native account with unchanged caller behavior and mandatory final binding-preservation tests. Existing render regression operands/assertions preserved."
+  },
+  {
+    "symbol": "ContentFragment::from_body_content",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 1778,
+    "text": "        Self::from_body_content(BodyContent::Paragraph(Box::new(paragraph)))",
+    "owner": {
+      "line": 1777,
+      "header": "pub fn paragraph(paragraph: CT_P) -> Result<Self> {"
+    },
+    "disposition": "Existing substantive private factory gains optional capture. Three current public paragraph/table/control constructors pass explicit None unchanged ordinary behavior. Selected image common append40365 calls this same core with actual Some after old drawing closure. No new Native public fragment factory."
+  },
+  {
+    "symbol": "ContentFragment::from_body_content",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 1783,
+    "text": "        Self::from_body_content(BodyContent::Table(Box::new(table)))",
+    "owner": {
+      "line": 1782,
+      "header": "pub fn table(table: CT_Tbl) -> Result<Self> {"
+    },
+    "disposition": "Existing substantive private factory gains optional capture. Three current public paragraph/table/control constructors pass explicit None unchanged ordinary behavior. Selected image common append40365 calls this same core with actual Some after old drawing closure. No new Native public fragment factory."
+  },
+  {
+    "symbol": "ContentFragment::from_body_content",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 1788,
+    "text": "        Self::from_body_content(BodyContent::ContentControl(Box::new(control)))",
+    "owner": {
+      "line": 1787,
+      "header": "pub fn content_control(control: CT_Sdt) -> Result<Self> {"
+    },
+    "disposition": "Existing substantive private factory gains optional capture. Three current public paragraph/table/control constructors pass explicit None unchanged ordinary behavior. Selected image common append40365 calls this same core with actual Some after old drawing closure. No new Native public fragment factory."
+  },
+  {
+    "symbol": "ContentFragment::from_body_content",
+    "path": "crates/rdocx/src/document.rs",
+    "line": 1796,
+    "text": "    fn from_body_content(content: BodyContent) -> Result<Self> {",
+    "owner": {
+      "line": 1796,
+      "header": "fn from_body_content(content: BodyContent) -> Result<Self> {"
+    },
+    "disposition": "Existing substantive private factory gains optional capture. Three current public paragraph/table/control constructors pass explicit None unchanged ordinary behavior. Selected image common append40365 calls this same core with actual Some after old drawing closure. No new Native public fragment factory."
+  }
+]
+```
+
+
+### Exact Q1828 declaration output
+
+```json
+{
+  "actual_old_site": "crates/rdocx/src/document.rs:48440",
+  "one_old_replacen_with_five_attributes_not_five_replacen_calls": true,
+  "ordered_attributes": [
+    {
+      "key": "xmlns:w",
+      "preescaped_ascii_uri": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "actual_attribute_bytes": 71,
+      "cumulative": 71
+    },
+    {
+      "key": "xmlns:wp",
+      "preescaped_ascii_uri": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+      "actual_attribute_bytes": 82,
+      "cumulative": 153
+    },
+    {
+      "key": "xmlns:a",
+      "preescaped_ascii_uri": "http://schemas.openxmlformats.org/drawingml/2006/main",
+      "actual_attribute_bytes": 64,
+      "cumulative": 217
+    },
+    {
+      "key": "xmlns:pic",
+      "preescaped_ascii_uri": "http://schemas.openxmlformats.org/drawingml/2006/picture",
+      "actual_attribute_bytes": 69,
+      "cumulative": 286
+    },
+    {
+      "key": "xmlns:r",
+      "preescaped_ascii_uri": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+      "actual_attribute_bytes": 78,
+      "cumulative": 364
+    }
+  ],
+  "total_actual_output_demand": 364,
+  "not_a_quota_profile_or_input_credit": true
+}
+```
+
+
+### Q1828 producer closure
+
+```json
+[
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48436,
+    "producer": "Actual CT_Drawing anchor writer, Publication role, no emission/source_context. New concrete lower Vec companion forwards mandatory actual parent into existing substantive private writer. Fixed typed schema policy unchanged.",
+    "input": "Original HOST only, no binary/scalar/anchor/drawing output credit"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48440,
+    "producer": "One first exact literal replacement publishes five REAL ordered declarations. Inline actual BytesStart attribute pushes feed actual replacement opening. N364 if all five succeed, earlier succeeded prefix remains paid on later failure. No new helper or parser.",
+    "missing_literal": "Preserve old no-op, continue old later shape/error flow, no produced declaration charge"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 40364,
+    "producer": "Existing typed drawing namespace closure receives optional parent. Selected actual image paragraph has empty typed Drawing/alt_drawings, so no invented typed traversal occurs there.",
+    "ordinary": "Other selected symbol callers retain explicit None and separate debt"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 18320,
+    "producer": "Generated single-item CTDoc serializer inherits parent, never acquires from generated model. Existing namespace close uses actual Some helper after old exact scans/scope.",
+    "scanner": "typed_dispatch None is not capture"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 36782,
+    "producer": "Existing spanned main serialization uses actual Some, preserving real main-block/CTDoc/context/reference paths. Related raw package views gain no new root.",
+    "source": "Root still original host slots frozen beforeclone"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 39543,
+    "producer": "Existing fragment insertion keeps real relationship/boundary/declaration stripping and actual contextual story setter, no Source/scoped receipt selector.",
+    "preservation": "Raw surviving bytes and oddities retained"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 48483,
+    "producer": "Existing contextual preparation/reopen inherits mandatory original parent. Native actual owner finishes only before its own final commit.",
+    "binding": "Later Python tail is neither implicitly selected nor claimed covered"
+  },
+  {
+    "path": "crates/rdocx/src/document.rs",
+    "line": 23156,
+    "producer": "Pure byte fingerprint, not XML output/typed Body read. Old lexical owner/relationship/stripping scans likewise not relabeled as namespace budget interfaces.",
+    "scope": "No added capture/debit/Reader/Source permission"
+  }
+]
+```
+
+
+### Q1828 discriminating tests
+
+```json
+[
+  {
+    "case": "actual original Native entry",
+    "required": "All geometry/opacity invalid combinations and unsupported image preserve exact old error before acquisition, zero candidate clone/publication. Valid Native original-host Root acquired once before clone.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "existing header and owner",
+    "required": "Actual previously qualified old owner retains drawing id, exact replaced span, unmodified surrounding/raw XML, media retirement before new allocation, relationship/content-type identity and final byte/checksum rules.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "existing header no owner",
+    "required": "Actual header text/foreign raw nodes retained, one new empty-typed-content extra_xml paragraph, correct declared root and one checked relationship. No invented typed drawing reopen in alt_drawings empty path.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "missing header variants",
+    "required": "Default/First/Even reach exact shared create_section_story_in Some, zero second acquisition/finish, old lookup/settings/title-page/prune/comment/reopen/result errors and outer atomicity. Q1827 prerequisite tests remain separate.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "actual whole HdrFtr/context",
+    "required": "Inherited/ordinary writer partners, local/canonical/foreign alias and captured escaped URI order, root None/Some/current source proof branch preservation, no input from generated Hdrmodel.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "five actual attributes",
+    "required": "Old exact five-pair opening bytes/order, actual pending carrier used in splice, each attempt N71/82/64/69/78 and cumulative364, ordinary typed fixed-schema declarations not newly billed. Failed attribute absent and no old-literal fallback.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "exact missing literal",
+    "required": "Using actual supported directed writer fixture where premise can be reached, preserve first-literal-only/no-match behavior and old later writer-shape guard. No preemptive skip/return or charge for absent output. If premise not constructible as ordinary operation, classify lower directed control honestly, never fabricate a healthy full watermark.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "original UTF8 and shape errors",
+    "required": "Old real writer error and actual UTF8 conversion before manual root push, then old blip/a:xfrm guard and first replacement order, rotation/alpha/checksum behavior. No parser or Source-authority inference.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "source inventory append",
+    "required": "Actual existing inventory core passes Some to main serialization, old typed_dispatch Cells/scans unchanged, same source/owner/layout/error and old source acquisition limits. Dropped parent sensitivity observes actual reached output, not generic final error.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "fragment creation and insertion",
+    "required": "Same generated single-item document serializer Some, no account on generated model, same scanner/count/error/namespace close, actual relationship validation before insertion and contextual story setter. All ordinary private-call None arguments preserved.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "genuine healthy prerequisite",
+    "required": "Before any negative depletion claim, an actual fixed original-host fixture from existing Native construction/read inputs must return complete accepted candidate and old custody tails. Inspect actual original Staging model/XML roster. Binary/scalar/generated bytes give zero credit.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "cumulative real prefix and refusal",
+    "required": "Use actual original-host work and the SAME mandatory-parent private body with real output attempts/actual existing namespace producers. Retain/discarded outputs do not refund. Derive fixed input/actual invoices before execution, no setter/quota/profile tuning. Show real old prefix and any reached namespace charges before later actual refusal, zero live commit/media/revision install. Do not claim a positive/late placement if actual fixture stops earlier.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "old semantic/graph failures",
+    "required": "Invalid section/relationship/root, old opaque/fingerprint/id errors, media/id exhaustion and missing part/old namespace/planner errors retain actual order after new entry. Old comment errors only where actual shared creation/staging reaches them. Host/package/identifiers/layout unchanged on Err.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "actual final preparation and finish",
+    "required": "Same parent through prepare_current_field_models/flush/readers/package/reopen, no candidate-root acquisition. Preserve actual old errors before final owner finish and commit. Owned root finishes exactly once at Native acceptance, inherited shared create never finishes it.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "old render regression",
+    "required": "Preserve entire fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal function literals/assertions, opacity boundaries/half, saved roundtrip, relationship uniqueness, deterministic output/layout transforms, invalid opacity atomicity and opaque qualified-source refusal.",
+    "state": "prospective, uncompiled/unrun"
+  },
+  {
+    "case": "binding Q1839 separate",
+    "required": "Actual Python alias operands/user signature and old revision/owner errors unchanged. Do not implement tuple/snapshot companion guesses. Q1839 separate scope/complete closure review must decide actual same-operation lifetime and prove it before any binding bridge/file grant or combined approval.",
+    "state": "prospective, uncompiled/unrun"
+  }
+]
+```
+
+
+### Q1828 existing render test preservation
+
+```json
+{
+  "source_path": ".claude/scratch/F-X405-implementation-checkpoint1-20261130/after/crates/rdocx/tests/regression_test.rs",
+  "source_sha256": "10bc8862722f01cd6bac66d9623bd3be8bec5cd1d842c281065cabe58b2f2563",
+  "selector": "fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal",
+  "complete_existing_test_start_line": 405510,
+  "end_line_before_next_test": 405715,
+  "bytes": 7918,
+  "sha256": "f456c5c67fda637d8f8c7cf6b095c662ce5826b4a86e88a90c0581832af79311",
+  "preservation": "All existing fixture literals/old calls/assertions and render cfg retained. No runtime qualification claimed."
+}
+```
