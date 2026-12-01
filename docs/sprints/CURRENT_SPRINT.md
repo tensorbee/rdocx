@@ -10399,3 +10399,20 @@ Independent Source9 incremental pass1 D1 and actual ordinary CHECK identify one 
 Independent Source9 incremental pass1 D2 finds three actual SDT namespace producers in table.rs:3814, :4252 and :4820 passing None despite the held WordParseContext capture. Forward that actual parent before output allocation, preserving old discovery/arithmetic/reservation ordering and cursor/map independence. Add discriminating valid-SDT companions for all three reached owners with genuine paid, exhausted and sticky parent states. Preserve the same input and old errors, and qualify runtime separately without claiming the Source9 compiler failure as a semantic regression result.
 
 Q1748 affected contract pass2 retains one work-definition defect. The new temporary capacity unit includes local indexes and completed caches implemented as BTreeMap, whose backing capacity is not observable. Select explicit logical entry/payload units for those maps and keep actual Vec/HashMap capacity separate. Preserve unknown tree allocator overhead rather than estimating it, preserve all original31 meanings and real scan units, and obtain another affected assessment. Q1747 safe-point timing is prospectively closed, without input source approval or runtime credit.
+
+
+## Q-S961-INT-1752, F-X387 preserve actual row and table control placement in metadata routes
+
+Independent Source42 incremental pass1 D1 identifies current-model metadata traversal that visits all cells or rows before separate controls and drops their real boundary/raw-position operands. Normalize the new read-only routes using the actual existing publisher positions without changing old graph/getter/Result order or physical coverage. Keep ambiguity/completeness explicit. Add current-model-only controls moving a held control across real cell/row boundaries with values and other vectors fixed.
+
+
+## Q-S961-INT-1753, F-X387 observe every new metadata route and comparison operation
+
+Independent Source42 incremental pass1 D2 finds unobserved route-link writes and root-selection scans, plus derived node/vector equality hidden behind one per-control visit. Observe actual reached operations and node/value comparisons with existing selected units, preserving short-circuiting, failed-prefix costs, old Results and measurement-only overflow. No replay or success-derived invoice. Retain independent G/P additivity but add operation-specific growth and early mismatch/refusal discriminators.
+
+
+## Q-S961-INT-1754, F-X387 correct retained-input incorporation prose
+
+Explicit-file prose checking finds two prose-semicolon locations in the reviewed amendment1. Preserve that exact original and use sentence/list punctuation only in its canonical incorporated copy. No selected contract operation, work schema, timing, finding or runtime status changes. The canonical adoption records the corrections and both source epochs before source authority is expanded.
+
+Q1747/Q1748 prospective contract adoption: the ended independent composition and affected review chain now closes the two input-enrollment contract findings. The sole plan incorporates COMPLETE3, both amendments, final43-member work schema and caller inventories, preserving its entire prior metadata-adopted prefix. No input code lease, F405 provider readiness, LOCAL or current runtime is granted. Q1749 remains separately pending.
