@@ -11448,3 +11448,57 @@ Actual single CHECK author25270 waited101 with qualified guards, citing crates/r
 ## Q-S961-INT-1950, F-X358 source1 compiler E0061 ordinal30
 
 Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/styles.rs:6075:32: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1951, F-X387 coordinate-decline return omits actual copy descriptor
+
+Actual Source66 ordinary CHECK author19400 waited101 with qualified guards at crates/rdocx/src/comparison.rs:6346. This old coordinate-decline return still has four members after the adopted fifth local descriptor. INT adopts appending the actual already-produced copy variable from the same successful source_fragment event. Preserve all original four meanings, output, work and early return order. Do not replace the genuine descriptor with fabricated metadata or discard it as a typing shortcut. Retain failed32-member manifest7885c06a9845007a49b1bd0b89ff2033d1a58757a25feee07389de96154a004f. Require separate bounded source correction, different affected review and actual successor CHECK. No semantic RED or runtime success claim.
+
+
+## Q-S961-INT-1952, F-X387 coordinate-decline return omits actual copy descriptor
+
+Actual Source66 ordinary CHECK author19400 waited101 with qualified guards at crates/rdocx/src/comparison.rs:6350. This old coordinate-decline return still has four members after the adopted fifth local descriptor. INT adopts appending the actual already-produced copy variable from the same successful source_fragment event. Preserve all original four meanings, output, work and early return order. Do not replace the genuine descriptor with fabricated metadata or discard it as a typing shortcut. Retain failed32-member manifest7885c06a9845007a49b1bd0b89ff2033d1a58757a25feee07389de96154a004f. Require separate bounded source correction, different affected review and actual successor CHECK. No semantic RED or runtime success claim.
+
+
+## Q-S961-INT-1953, F-X405 refusal test requires Debug on Document
+
+Independent Source50 pass1 cites crates/rdocx/src/document.rs:110951. The new private preparation returns Result<Document>, whose success type has no Debug implementation. unwrap_err therefore cannot type-check. INT adopts explicit Err extraction with a let-else or equivalent match that still panics on unexpected success, preserving the same single call, namespace-cause assertion, parent refusal/finish and original custody checks. No Document Debug API or optional unchecked failure is selected. Preserve Source50 material34 manifest1d844b1ac6d58675e61943d1d3d5db95c7507748c50b209c31ed68a554861ac5. Require separate source repair, different affected review and actual compiler/runtime qualification. This is static analysis, not executed semantic RED.
+
+## Q-S961-INT-1954, F-X358 EPUB source sizing omits physical Ruby
+
+Actual Source2 single CHECK author53389 waited101 with qualified guards, citing crates/rdocx/src/epub.rs:3689. Library and library-test diagnostics report the same missing RunContent::Ruby match arm. Former30 diagnostics are absent, without implying full success. INT adopts the real Ruby branch in the existing EPUB source-sizing traversal, consistent with its selected base projection and original source-budget policy. Use the already adopted Q455 current-base-only query and concrete EpubMeasurementNodes global projected plus ruby_visits envelope. Actual base siblings consume the same remaining existing byte, node and relative-depth bounds. Do not charge unvisited annotation or baseline data, count the outer Ruby slot again, or add a physical-payload walk. Use the actual installed bounded method and preserve old non-Ruby error order and typed allocation boundary. No wildcard skip, invented price, new allowance, speculative limit, cloned model or serialization to manufacture source input. Preserve failed24-member manifest5c6362acfb5983d5d2b8f153f75fb97a0a766f6c3019421968dfdceff8a85b6f. Require bounded source repair with a meaningful existing-module discriminator, independent affected review and actual successor compilation.
+
+
+## Q-S961-INT-1955, F-X387 empty simple-field retained receipt is absent
+
+Actual Source67 finite25 runtime author1713 waited805026 exit1 with all child and source guards qualified. Fresh two-LIB build and all12 catalogues passed. Eleven complete bodies passed, including both protected Native formatting guards. BODY03 fails at crates/rdocx-oxml/src/text.rs:40328 with empty simple: complete original view. Later cases in that body are unvisited. Retain execution221 manifest0a6bf96ac9653ebaf5a525c0b5a680e50555c6b6ee7172abec9f3fee9b8dad6b. INT adopts tracing the actual old empty-field source kind, initial factory selection, same-read pairing, completion and retained-view join before selecting a repair. Preserve old model, Result, source identity and no-extra-read/copy contract. Do not fabricate raw source, weaken an assertion or call this shipping semantic RED without factual cause. If the old producer intentionally has no eligible retained view, report the contract and test premise separately for explicit Root reconciliation. Require independent affected review and actual changed-case qualification.
+
+
+## Q-S961-INT-1956, F-X358 regression helper uses the retired Ruby property field
+
+Actual Source3 single four-crate CHECK author12376 waited101 with qualified guards, citing crates/rdocx/tests/regression_test.rs:44673. EPUB exhaustiveness error is absent but the overall gate failed. INT adopts: Replace the old property-field assignment with the actual COW properties_mut accessor and the same complete Some value. Preserve every fixture value, source and assertion. The helper already uses numeric22 for signed raise, so do not alter it. Preserve failed22-member execution manifest4f9beb5490a989012eee88f527a6732964567cf84b4227314d7ae0011ead739f. Require separate bounded source repair, different affected review and actual successor compilation. No runtime GREEN or full G1/provider completion claim.
+
+
+## Q-S961-INT-1957, F-X358 integration assertion uses the retired raise wrapper type
+
+Actual Source3 single four-crate CHECK author12376 waited101 with qualified guards, citing crates/rdocx/tests/integration_test.rs:23004. EPUB exhaustiveness error is absent but the overall gate failed. INT adopts: Compare the current Option<i64> half-point raise with Some(22), preserving the exact old numeric22 expectation, current physical-owner assertions and all later tails. No cast, broad match, tolerance or product change. Preserve failed22-member execution manifest4f9beb5490a989012eee88f527a6732964567cf84b4227314d7ae0011ead739f. Require separate bounded source repair, different affected review and actual successor compilation. No runtime GREEN or full G1/provider completion claim.
+
+
+## Q-S961-INT-1958, F-X358 Ruby test uses unavailable default constructor
+
+Actual Source4 four-crate CHECK author63941 waited769ac4 exit101 with qualified guards cites crates/rdocx-oxml/src/ruby.rs:2127. CT_R has no Default implementation. INT adopts replacing only this test struct update with the existing CT_R::new("") constructor, retaining the explicit content vector, all remaining empty fields and every assertion. No new public API or production behavior. Preserve failed20-member manifest67074726c8cd1b7d12cb97faf4086e4b276a3a4cc15ce042b36b25871c538be1. Require separate bounded Source5 repair, independent review and actual compilation. No runtime GREEN or G1 completion claim.
+
+
+## Q-S961-INT-1959, F-X358 Ruby test uses unavailable default constructor
+
+Actual Source4 four-crate CHECK author63941 waited769ac4 exit101 with qualified guards cites crates/rdocx-oxml/src/ruby.rs:2132. CT_R has no Default implementation. INT adopts replacing only this test struct update with the existing CT_R::new("") constructor, retaining the explicit content vector, all remaining empty fields and every assertion. No new public API or production behavior. Preserve failed20-member manifest67074726c8cd1b7d12cb97faf4086e4b276a3a4cc15ce042b36b25871c538be1. Require separate bounded Source5 repair, independent review and actual compilation. No runtime GREEN or G1 completion claim.
+
+
+## Q-S961-INT-1960, F-X405 Source52 author script quoting interruption
+
+The preserved Source52 APPLY.initial.py and AUTHOR-INTERRUPTION.txt record a Python SyntaxError from quoting Rust lifetimes before any statement or worker source access. INT adopts correcting only that script quoting, then executing the guarded application once. Actual corrected application exited0, chunk28050c, and sealed29-member manifestcd39a6533d5357623e6e79ed5884f42c79fae7de4af405a6accc93d4fdefc214 preserves both attempts. This is an author tooling interruption, not semantic RED or product evidence. Independent source review and current-source compiler/runtime checks remain required.
+
+
+## Q-S961-INT-1961, F-X358 Source5 inverse guard matches pre-existing constructors
+
+Source5 author reports a pre-write static inverse assertion failure because a broad constructor replacement also matched pre-existing CT_R::new("") uses. Worker source and progress were not changed. INT adopts two exact complete content-anchored inverses for the two assigned test repairs, retaining the failed author epoch. No product finding, compiler or runtime outcome is inferred. Independent review and actual current-source qualification remain required.
