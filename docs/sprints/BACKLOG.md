@@ -10327,3 +10327,28 @@ Actual fresh Source47 Native BODY03 ended101 at crates/rdocx/src/document.rs:110
 ## Q-S961-INT-1906, F-X405 retired-target fixture does not exhaust frame funding
 
 Actual fresh Source47 Native BODY04 ended101 at crates/rdocx/src/document.rs:89721 in the existing repeated-frame exhaustion helper. Its earlier healthy retired-target checks completed, but later refused-install assertions were unvisited. Retain the same execution138 manifest779455a9139aa1d5a20d5a4c5a025a24a38fb14660149ad91ded1a8aab12a80a. INT adopts tracing the new fixture original input acquisition and real frame debit, then deriving an independently justified finite prefix without calibrating to counters or adding arbitrary retries. Preserve the production contract and earlier helper users. Require different affected review and actual changed-case execution, with all unvisited tails explicit.
+
+
+## Q-S961-INT-1907, F-X387 two-role test receiver ownership
+
+Independent full Source63 pass1 ae93d974a5e77c16c7a9b033e645a48bec6592b1f340ea37b081de0d241fd2ac cites crates/rdocx/src/comparison.rs:49821. INT adopts: Retain both original role assertions by enrolling the genuine single observed read once and sharing its existing private enrollment Arc across the two actual captures. Do not add Clone to the public observation, drop a role, reparse solely for metadata or create proof from equality. Preserve frozen Source63 75-member manifestd21ae0caa78367b39e6233c6305123a086d403c6682ce5bc5998b5828cee3c76. Remediate in a separate source epoch, then independent affected review and actual compiler and directed runtime qualification. This static review supplies no semantic RED, execution or LOCAL completion.
+
+
+## Q-S961-INT-1908, F-X387 incurred observed reads survive old errors
+
+Independent full Source63 pass1 ae93d974a5e77c16c7a9b033e645a48bec6592b1f340ea37b081de0d241fd2ac cites crates/rdocx/src/comparison.rs:2789. INT adopts: Retain every actually executed receiver through old second-reader, owner-correlation, HeldRevisions, first-side capture and story-span errors. Merge each incurred prefix once with the same surviving baseline, preserving the original error and evaluation order. Add directed failed-path controls distinguishing executed from unexecuted reads. No extra read, reset or invoice only on success. Preserve frozen Source63 75-member manifestd21ae0caa78367b39e6233c6305123a086d403c6682ce5bc5998b5828cee3c76. Remediate in a separate source epoch, then independent affected review and actual compiler and directed runtime qualification. This static review supplies no semantic RED, execution or LOCAL completion.
+
+
+## Q-S961-INT-1909, F-X387 direct-read temporary copy-map storage
+
+Independent full Source63 pass1 ae93d974a5e77c16c7a9b033e645a48bec6592b1f340ea37b081de0d241fd2ac cites crates/rdocx/src/comparison.rs:12226. INT adopts: Prefer avoiding the one-entry temporary Vec through the existing concrete placement construction or a concrete borrowed slice, preserving the genuine physical displacement map. If an allocation remains, observe its actual independent capacity at incidence including failed prefixes, without estimating from final storage or double counting. Add directed plain and BOM controls. No new public API or unnecessary generic is selected. Preserve frozen Source63 75-member manifestd21ae0caa78367b39e6233c6305123a086d403c6682ce5bc5998b5828cee3c76. Remediate in a separate source epoch, then independent affected review and actual compiler and directed runtime qualification. This static review supplies no semantic RED, execution or LOCAL completion.
+
+
+## Q-S961-INT-1910, F-X374 Native strict useless_format
+
+Actual Source20 strict Root31257 waited101 with qualified postguards, citing crates/rdocx/src/comparison.rs:32846. INT adopts: Use the identical literal owned String without format interpolation. Preserve every literal, assertion outcome and production path. Retain failed29-member receipt manifeste650dd4ac65e4342a0beb7b3d53486f7a6a1169ea48c5cc1c3a399a56a65f52e. Fix only in a separate source phase after a writer slot releases, then independent affected review and actual strict successor. No suppression, oracle weakening or semantic RED claim.
+
+
+## Q-S961-INT-1911, F-X374 Native strict cloned_ref_to_slice_refs
+
+Actual Source20 strict Root31257 waited101 with qualified postguards, citing crates/rdocx/src/field.rs:42499. INT adopts: Compare the same actual bookmark slice with std::slice::from_ref(&final_name), retaining length/order/value and later uses. Preserve every literal, assertion outcome and production path. Retain failed29-member receipt manifeste650dd4ac65e4342a0beb7b3d53486f7a6a1169ea48c5cc1c3a399a56a65f52e. Fix only in a separate source phase after a writer slot releases, then independent affected review and actual strict successor. No suppression, oracle weakening or semantic RED claim.
