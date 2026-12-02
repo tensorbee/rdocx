@@ -11750,3 +11750,8 @@ Independent Source16 applied review2401f0dd reports actual Simple text.rs:18868 
 ## Q-S961-INT-2014, F-X358 builds unconsumed Ruby cache display
 
 The same independent review identifies Complex Result handling at text.rs:21838 constructing an owned aggregate before checking separated Field consumers. Actual ordinary paragraph dispatch and Ruby-line parsing reach it without a consuming Field, including instruction-only state. INT adopts making only that display fragment/work lazy behind a real separated Field consumer while preserving all source events, mapping and current physical-run collection. Actual fieldless and instruction-only controls must reject unnecessary joined display work, with result positives retained. No skipped source proof, whole-parser bypass, new input or changed Field phase is selected.
+
+
+## Q-S961-INT-2015, F-X405 rich companion author guard undercounts actual wrappers
+
+Source61 reports its in-memory transformation stopped before any product write because remap_rich_record_companions has two actual wrap_fragment_companion seats, for notes and selected comments, while the guarded utility expected one. INT adopts preserving the failed preparation and correcting only that function-local expected count to two. Both actual producers are already in approved Q1829. No source epoch, widened scope, new permission or runtime result is inferred.

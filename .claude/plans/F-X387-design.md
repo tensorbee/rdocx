@@ -9942,3 +9942,55 @@ The additional private domain clone, hash-key copies and retained vector capacit
 The Q1993 plain-vector proposal is insufficient for a genuine supported Simple Field with leading fldData, followed by a control and a direct run. Existing simple ownership and comparison slice the result after fldData. The original control path can then equal the direct run path in the synthetic result paragraph. A changed real control payload and changed direct run properties would share an empty-domain address and fail the existing owner-kind check. This is an additional source-derived counterexample, with runtime still required.
 
 INT adopts ONE private run_domain field typed Option<Vec<(u8, usize)>> in the existing FieldPolicyAddress. RunProperties uses Some of its actual already captured domain, including Some(empty) for the direct root. Both ControlPayload and guard-site constructors use None, retaining their original full physical paths and meaning. This option discriminates existing owner kinds as well as actual run domains, without a new type, public API, source receipt, flag, role code or invented owner. It supersedes only Q1993's plain vector and empty-control construction. All previously selected validation, actual work accounting, original fixed fixtures and separate applied review/runtime obligations remain. Add the actual leading-fldData/control-before-direct mixed changed-payload/properties case to the meaningful existing-module regressions so a vector-only repair fails. Source75 author must acknowledge this exact successor before implementation.
+
+
+## Q2001 adopted actual readonly payload context transport
+
+Root read the complete cause4 proposal1b8c30d6 and corroborated actual child_source and both control callers. Adopt the following concrete private repair under the existing Q2001 shipping-failure remediation. It changes no public API, input authority or acceptance oracle. Source79 must ACK this exact canonical successor before source, preserve the old test literals and all predicates, and undergo a different applied review followed by real focused qualification. Original source0 absence remains unobserved. No final LOCAL or completion claim follows.
+
+# Q2001 missing readonly payload-view transport
+
+This is source-only causal diagnosis and a bounded shipping proposal. Current comparison4118280B SHAeb63f430ec0eda94c9c7fcf6b7aecd1b6e61ca895d58e7482d8e5e9bb6ea7003 is frozen. Actual Source78 finite3, owner65968 wait76543c exit1, proves policy2 selected=None and edited source[1]=None. Policies0 and1 satisfy their own complete readonly preconditions. Actual Source77 separately proved the main planner completed and readonly planner failed. No source, compiler or runtime action occurred in this analysis.
+
+## Actual association defect
+
+SourceSnapshots::control selects the actual sdtContent payload at crates/rdocx/src/comparison.rs:26604. Its child_source call uses owners(control,None). The existing child_source constructs readonly_child from the actual selected namespace producer at23281 through23288. However only owners.1=Some enters the storage block at23290 through23348. With None, the successfully produced readonly payload view is dropped rather than handed back. The return at23396 carries Core view/parser/copy data, but no readonly payload view.
+
+The same control subsequently enumerates spans relative to that namespace-closed payload at26639 and calls child_source on payload at26671. It explicitly supplies the correct Core payload_view. In contrast child_source unconditionally obtains readonly_parent from self.field_readonly_views[control] at23277 through23280. This map still holds the whole control-root view. Therefore the selected child span is relative to sdtContent while its readonly parent is relative to the enclosing w:sdt. These are different actual owners and coordinate origins.
+
+source_child_observed at6640 through6643 passes that same span into readonly parent.child. The borrowed parent implementation applies the span to its current retained metadata view at properties.rs:2085 through2120. It cannot infer that a caller meant the nested payload. Native FieldReadonlyControlSource::of at335 through350 requires a unique real whole child control span0..view.length and its matching record. A wrong-coordinate projection must not be forced into such a whole-root proof. child_source removes the missing child's readonly association at23337 through23345 when no child view survives, or cannot insert a control source at23320 when the real root qualifier declines. Either path correctly leaves the association unavailable after the wrong parent was supplied.
+
+The domain is separately inherited at23291 through23318, independent of obtaining a qualified readonly child source. Consequently record_field_readonly_control_policy at546 can have valid published domains and append a real expectation even when its own source[1] is None at580 and selected is None at607. This explains why pending remains false and a policy still exists, matching the actual failure. RunProperties original Input and domain proofs use the separately correct Core payload_view and remain valid. No Some-parent funding failure is implicated.
+
+## Control identity and emission order
+
+The fixture contains outer paragraph controls tagged first, second and parent, with nested inside parent. compare_paragraph_controls visits actual content_controls in order at35196 through35211. Each direct run-only first/second control finishes its content, then records its readonly expectation at40000. The parent's sole real child is a ContentControl. The general content path compares that paired child at39655, dispatching recursively through compare_control_content at40063 through40067. The nested control records its policy before the parent records at40000. Thus source-defined postorder is first, second, nested, parent. Actual four emitted policies and the successful preceding0/1 preconditions are consistent with this route. This is a call-tree reconstruction, not an inference from ordinal2 alone. Original source[0] for policy2 remains unobserved in Source78 and is not claimed absent.
+
+The fixture is supported modeled XML. SourceSnapshots::control explicitly descends SdtContent::ContentControl at26719 through26758, and the comparison publisher explicitly recurses into that same kind. No schema, layout or unmodeled-fragment exception justifies discarding the nested policy.
+
+## Smallest coherent private repair
+
+Keep the existing source_child_observed producer and readonly algorithms. Extend only existing private SourceSnapshots::child_source with one final concrete tuple operand:
+
+```rust
+readonly_context: (
+    Option<&Option<FieldReadonlyPublishedSourceView>>,
+    Option<&mut Option<FieldReadonlyPublishedSourceView>>,
+)
+```
+
+The first operand optionally selects an actual owned readonly parent Option for this actual parent string. None preserves the old owners.0 map lookup. Some(parent_slot) uses parent_slot.as_ref() even when that slot is None. This explicit missing selected parent must never fall back to the whole-control map. It is an ownership operand, not a feature or recording flag. The second receives the already-produced child view only on the actual owners.1=None handback path. Move that existing view into the supplied slot. Do not clone a neighboring source, fabricate a view, reread XML or repeat the namespace producer. Existing owners.1=Some storage and qualification remains the same when no handback is requested.
+
+In control, declare one local payload_readonly=None. The payload call at26604 passes (None,Some(&mut payload_readonly)): the existing map is the correct actual whole-control parent, and its real produced payload view is retained. The child call at26671 passes (Some(&payload_readonly),None): payload-relative spans now use that same actual payload readonly view. It still supplies the existing Core payload_view separately. Both view families follow the same actual source namespace producer and span. Missing readonly input remains missing and must not be inferred from equal XML or Core metadata.
+
+There are exactly eight existing child_source calls in SourceSnapshots. Six unaffected calls are paragraph26261, table26343 and26380, row26435 and26472, cell26520. They add only (None,None) and keep all old operands and results. The two actual control calls are26604 and26671. No new public API, type, helper, module, file, generic, account or observer is needed. The new final tuple keeps seven function operands including self. Its two real uses are payload handback and actual payload parent selection.
+
+## Lifetime, work and error preservation
+
+payload_readonly is an owned local view, alive across the actual content loop. Child calls borrow it only for their call, ending before any later mutation. The first mutable handback borrow ends at the successful payload call. The original whole-control view remains in its existing map, so siblings and recursive invocations each retain the correct local parent independently. No temporary replacement of that shared map is required.
+
+The payload view is already created, with existing capture/projection work observed, then currently discarded. Moving it into the local adds no new XML allocation or Arc clone. Observe the one additional real local payload Option/view header with the existing metadata_readonly_capacity_bytes work metric and size_of::<Option<FieldReadonlyPublishedSourceView>> before retaining it. Do not add fake vector capacity or count the existing captured heap twice. Existing child projection records its own real added metadata work and remains zero Body input authority. No extra input, quota, reservation or successful-output credit is created. The original namespace Result still runs exactly once and before handback. On an old producer error, propagate that exact error before metadata installation. Keep every source-domain, retained-operation/original-node/chosen-route, parser arena, currentness and equality predicate unchanged. Never force Some or suppress a pending policy.
+
+## Qualification direction
+
+Keep Source78's full unchanged test as the shipping regression, including its own per-policy retained-source proof, both fixtures, all original source and expected assertions, existing stage read, reconciliation and custody. The failed internal lower projection predicate is not separately observed, but the wrong owner-coordinate operand and dropped real payload handback are concrete source defects. A successful repair must reach all four complex readonly preconditions and actual reconciliation, then the complete Simple owner-kind case, without changing any literal or oracle. Nine complete Source75 partners retain their actual historical scope until the actual affected regression batch is granted. They do not become current repaired-source outcomes by assertion. Any current full provider, resource, F405 composition or final gate remains separate. No further diagnostic test loop is proposed before this concrete missing transport is reviewed and adopted.
