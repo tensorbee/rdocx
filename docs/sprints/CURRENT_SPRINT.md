@@ -11736,3 +11736,17 @@ Actual Source58 continuation BODY09 attempts24 main rows with22 passing. S-SOME 
 ## Q-S961-INT-2011, F-X358 parsed Field display omits its typed Ruby base
 
 Independent cause reviewf608a132 identifies one shipping defect across the ordinary Simple and plain Complex scalar/display producers. Both retain actual typed Ruby but omit its base from the initial cached display, so the correct scalar-equality selection hides an unchanged imported owner. Actual Simple missing-target RED remains Source15, while Complex cause is source-proved and runtime unvisited. INT adopts repairing those two real display producers through shared base-only fragments with unchanged non-Ruby spelling/error/budget/source behavior, real physical typed-owner matching, unchanged selection and strong both-form regression tails. No fixture retuning, force-selection or public API addition is permitted.
+
+
+## Q-S961-INT-2012, F-X358 author guard selects a duplicated result anchor
+
+Source16 author reports one guarded utility stop on a duplicate-anchor assertion before any product or progress write. INT adopts preserving that stopped preparation and selecting the actual Complex Result-specific anchor for the unchanged Q2011 repair. The source writer subsequently ends with scoped formatting and guards, while all new source bodies remain uncompiled and unrun. No hidden source epoch, product retry or broadened repair is inferred.
+
+
+## Q-S961-INT-2013, F-X358 physical Ruby matching repeats its search
+
+Independent Source16 applied review2401f0dd reports actual Simple text.rs:18868 and Complex:21861 restarting the source-span vector search for every Ruby. Valid multiple-owner runs require1+2+...+R comparisons, with raw gaps adding unsuccessful searches. INT adopts one ordered physical association schedule with checked monotonic advancement in both producers, preserving exact typed slot/span/source identity and raw/foreign gaps. Require a deterministic actual work discriminator through existing private test/work observations, with no timing claim, guessed ordinal or text-equality source inference.
+
+## Q-S961-INT-2014, F-X358 builds unconsumed Ruby cache display
+
+The same independent review identifies Complex Result handling at text.rs:21838 constructing an owned aggregate before checking separated Field consumers. Actual ordinary paragraph dispatch and Ruby-line parsing reach it without a consuming Field, including instruction-only state. INT adopts making only that display fragment/work lazy behind a real separated Field consumer while preserving all source events, mapping and current physical-run collection. Actual fieldless and instruction-only controls must reject unnecessary joined display work, with result positives retained. No skipped source proof, whole-parser bypass, new input or changed Field phase is selected.
