@@ -10852,3 +10852,56 @@ The same independent review identifies Complex Result handling at text.rs:21838 
 ## Q-S961-INT-2015, F-X405 rich companion author guard undercounts actual wrappers
 
 Source61 reports its in-memory transformation stopped before any product write because remap_rich_record_companions has two actual wrap_fragment_companion seats, for notes and selected comments, while the guarded utility expected one. INT adopts preserving the failed preparation and correcting only that function-local expected count to two. Both actual producers are already in approved Q1829. No source epoch, widened scope, new permission or runtime result is inferred.
+
+
+## Q-S961-INT-2016, F-X405 supplied building block roots still acquire too late
+
+Actual building_block.rs replace_building_block at359 and plain create_building_block at511 serialize the supplied block Body before a coherent original-host-plus-supplied-Body account. Replacement also synthesizes a declaration and reaches the ordinary glossary wrapper before late staging. The sole F405 plan at12550 already discloses the replacement sibling as unimplemented debt. Current lower Source33 supplies the actual purpose-bound for_document_with_building_block_body and inherited concrete Body writer, while the Native roots do not call that factory. INT adopts closing both actual supplied-Body mutators as one bounded next cohort, with original-host Staging inputs plus the actual supplied Body acquired before first selected producer, unchanged old stale/input/error frontiers except the explicitly selected new acquisition frontier, all real writers/readers/continuations inheriting one account, and final finish before commit. No generated XML/scalar/binary input, independent child root, new public API, baseline change or current completion credit is selected. Concrete sole-plan callable/caller/error/test closure and independent review precede implementation. The current rich/sectioned Source61 plus62 review remains its exact existing contract and source epoch.
+
+
+## Q-S961-INT-2017, F-X405 rich-data capacity contrast starts after sticky refusal
+
+Different combined Source61/62 review344fbabf identifies field.rs33262 and33284 using an already sticky-refused parent for both valid ordinary and binary-enlarged fragment imports. Those cases cannot detect forbidden additional input credit on that same parent. INT adopts preserving the useful ZIP/error-priority and sticky-parent cases, then adding a fresh demonstrably healthy original-host contrast with source-derived bounded remaining allowance and fixed host across varied uncredited fragment/binary data. Exercise the actual public rich or sectioned-rich root where needed to detect incorrect root acquisition. Existing observations or literal source equations must decide the real account cause, with a genuine one-axis forbidden-input sensitivity and exact restoration. No learned threshold, new quota, observer, input roster or production permission is selected. This is a test-discrimination finding, not proof that current production credits data. All original Source61/62 production and F380 consumer obligations remain.
+
+
+## Q-S961-INT-2018, F-X387 exact old work oracle omits newly retained witness headers
+
+Actual current lower properties.rs8208 through8217 retains the minimal Text emission exact fact_capacity_bytes equation, while approved Source80 emission_nodes now observes the actual namespace-child witness and unique-root Option headers. INT adopts adding exactly sizeof::<Option<(usize, Range<usize>)>>() and sizeof::<Option<usize>>() for those two real new locals to the existing source-derived equation, retaining its exact equality and all old segment, sentinel, vector, payload, overflow and failed-prefix checks. Update only the explanatory description to name the real additional storage. This is a statically established old test premise change, not an observed runtime failure or permission to loosen work accounting. No production, fixture, type, quota or behavioral predicate changes are selected. A different affected review and the complete old unit join the first fresh lower/Native batch.
+
+
+## Q-S961-INT-2019, F-X358 prepared carrier exposes mutable sibling fields
+
+Independent Source18 audit identifies document.rs11875 through11876 making PreparedMainRead content and children pub(crate), contrary to the sole plan's private carrier fields and borrowed sibling projections at8219. Actual field.rs4647 reads children directly. INT adopts restoring private fields and supplying only the concrete read-only children projection needed by that real sibling consumer, without unused projections or new public API. Keep generation ownership and ready/current source policy intact. This is remediation of the existing approved carrier contract. The full review is still in progress and no source fix, clean whole-cohort verdict, compilation or runtime follows from this preliminary finding.
+
+
+## Q-S961-INT-2020, F-X405 review utility expands an abbreviated hash without evidence
+
+Source63 reviewer reports a read-only authentication utility asserting against an invented full suffix for Root's abbreviated current-plan hash. INT adopts reading the actual complete authoritative pin, verifying the supplied prefix and exact governing d065 prefix, and preserving the stopped check plus corrected readback. Actual current sole-plan SHA7d2d669e6f44baa285fd8be615962a3508aa5a246d8d30a2bb4ad510f2745835 is confirmed. No genuine plan mismatch, product change, source repair, runtime result or pending-Q2016 approval is inferred from this utility failure. Never extend abbreviated identities by guessing.
+
+
+## Q-S961-INT-2021, F-X405 supplied-block proposal misses relationship validator producers
+
+Independent Q2016 contract audit identifies the proposed lexical-only description as false. Existing building_block.rs735 through743 first reaches ordinary validate_fragment_block_content, with real wrapper and child namespace output, then creates a two-declaration body wrapper for its own scan. INT adopts extending that existing substantive validator with a mandatory borrowed capture at its sole caller, using the actual existing captured validation companion and a real paid two-attribute BytesStart used by the unchanged scan. Preserve old call/error/scan order and every old relationship/companion predicate. No dummy invoice, new helper/facade or child account is selected. Full review remains in progress before sole-proposal remediation.
+
+## Q-S961-INT-2022, F-X405 supplied-block proposal names nonexistent HLD files
+
+The same independent audit identifies three invented paths in Q2016's HLD impact sentence. INT adopts the actual existing F405 work list: 03-architecture.md, 04-opc-and-packaging.md, 10-bindings-spec.md, 12-testing-strategy.md and14-development-backlog.md under docs/hld. No new file, alternate spec or expanded HLD scope is selected. Correct the sole proposal after audit end and re-review its affected closure.
+
+## Q-S961-INT-2023, F-X358 completion installs before all detached results are ready
+
+Independent Source18 audit identifies field.rs66 through95 completing and immediately installing each target, contrary to the approved all-results-first contract at sole-plan8215. INT adopts computing every detached target result into a checked work vector before any postorder installation, dropping all target borrows before the ready-only installer. Preserve actual occurrence coordinates, nested context, original order and all lock-before-font guards. A later failed completion must not leave an earlier target installed or change the input observed by subsequent completion. Actual directed failure and context controls are required, with no source fix or runtime claim from this preliminary finding.
+
+
+## Q-S961-INT-2024, F-X405 proposal correction guard uses the wrong literal case
+
+Root's Q2016 revision utility stopped before writing because it expected lowercase actual Body in the existing B4 row, whose real literal begins Actual Body. INT adopts reading that exact existing anchor and preserving the one-match guard for the unchanged Q2021/Q2022 correction. The stopped utility changed no plan, product, progress or runtime. The corrected sole-proposal revision retains its pending independent-review status.
+
+
+## Q-S961-INT-2025, hourly274 external reads did not qualify
+
+Actual timer12904 waited355e0c ends cleanup0 and GitHub0 at the outer inventory level, while all eleven actual gh requests report connection errors and all three exact rdocx Docker reads report socket permission denied. Root authentication retains these failed child outcomes and supplies no no-change or empty-Docker credit. INT adopts a separate explicitly authorized read-only catch-up275 in the required tool context, preserving failed274 and using last successful273 as the parsed comparison baseline. No remote write, broad Docker action, cache deletion or invented successful intake is selected.
+
+
+## Q-S961-INT-2026, F-X358 preliminary failure premise treats allowed whitespace as invalid
+
+Source19 remediation author reports source inspection disproved a preliminary ACK assumption that whitespace in generated language would fail. The existing XML range policy allows it, and no such fixture was added. INT adopts correcting that progress premise and using only the actual generated-language length limit at Layout engine18776 for the proposed later-target failure discriminator, with successful earlier target preparation proved before the actual failing completion. The proposed85-character language case remains uncompiled and unrun. No input policy, synthetic failure flag, fixture waiver or runtime credit is selected.
