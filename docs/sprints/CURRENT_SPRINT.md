@@ -12135,3 +12135,58 @@ The Source24 implementer traces revision try_from_raw_with_read_output and parse
 ## Q-S961-INT-2091, Hour282 handover confuses linked version with dependency count
 
 Root reads the sealed282 preparation handover's phrase thirteen linked dependencies. Actual authenticated F345 reader closure is three packages, cmarkgfm and two dependencies, while its linked library version is0.29.0.gfm.13. INT adopts an explicit separate factual erratum preserving the sealed six-member preparation and all scripts. This wording does not affect cleanup scope, hourly timing, source or reader qualification. Root launched the authenticated unchanged timer while retaining the documentary correction requirement. No new acquisition or replay is warranted.
+
+
+## Q-S961-INT-2092, F-X387 initial sibling application lacked its scoped filesystem permission
+
+The Source92 author reports that its first worker application stopped before worker mutation when the sandbox denied a sibling-worktree progress write. INT adopts retrying only the already authorized exact comparison/progress application with the required scoped filesystem escalation, preserving the failed permission receipt and repeating all comparison/lower/progress baseline checks. No product retry, compiler, test, permission expansion beyond that worker or new user approval is selected. The actual semantic candidate and source scope stay unchanged.
+
+
+## Q-S961-INT-2093, F-X358 interface check finds two missing private work-field initializers
+
+Actual Root42706 personally waited809b98 outer1. One scoped Cargo check exits101, with all7807 source/mode/index and progress/canonical guards exact. The lower compiler reports E0063 at text.rs38379 and40599: two FieldXmlRecord::Ordinary constructors omit ruby_handback_work. INT adopts initializing each from its real existing active or inactive work path, preserving inactive None without dropping a required active collector, then continuing the coherent implementation. Both lib and lib-test stop on those same sites. Later packages and all behavior remain unvisited. This is inner-loop type feedback, not a behavioral gate or complete implementation. Preserve the actual diagnostic epoch and release the source freeze for the sole author.
+
+
+## Q-S961-INT-2094, F-X387 newly reached conversion inventory work is not fully represented
+
+Independent Source92 applied pass29,00c0b6bf20ebc8cc678f0e38fd6d9031fa0ee31b198af72af1cd42c86b01e942,D1 cites new inventory calls12285/12287 and unmetered native traversal/closure/result builders, including a disabled existing capture at42623. Boundary copy/index accounting does not cover a failed inventory prefix. INT adopts a bounded actual-producer work handback through existing corresponding metadata units, preserving failed prefixes and checked overflow, with each inventory tuple reused once. No replay, final-byte estimate, flat charge, source credit or allowance is permitted. Any necessary private instrumentation scope must be concretely designed and adopted before source. Qualification remains pending.
+
+
+## Q-S961-INT-2095, F-X387 readonly atom-index test has no populated readonly reference
+
+The same independent pass29 D2 traces leading Simple fldData invalidating readonly boundary capture, leaving the vector checked at73907 empty. Other index families also lack explicit populated premises. INT adopts genuine independently parsed fixtures with nonempty applicable references, including at least one Some readonly atom index, before testing actual shifts and unchanged physical/source/model fields. Retain the existing control/provenance/property fixture where valid and split fixtures if one wire cannot populate all families. No fabricated source/receipt or qualification relaxation is allowed. This is a missing test discriminator, not proof of a wrong production shift.
+
+
+## Q-S961-INT-2096, F-X387 readonly map values are fact indices rather than display-atom indices
+
+The D2 remediation trace finds a real production-coordinate error. FieldReadonlyBoundaryCapture::push stores atoms[display_atom]=fact_index at comparison.rs18769. The consumer11483 indexes that vector by display atom, then uses its Some value to select readonly_boundaries. INT adopts shifting vector positions for the new metadata atom while preserving every boundary-fact value, not incrementing Some values. The existing leading-data fixture made the erroneous loop unobservable. A genuine populated mapping and consumer-consistent assertions must prove the corrected relation. Preserve absent capture, physical/source facts, three other actual atom-index families and staged overflow/refusal. Different changed-contract assessment precedes the production correction.
+
+
+## Q-S961-INT-2097, F-X358 reader author utility used a wrong private-field anchor
+
+The Source24 author reports a read-only exact-anchor assertion failure before product mutation. Its utility expected pub(crate) tokens while the existing ReadRun field is private tokens. INT adopts correcting only that author anchor after preserving RUN-READ.initial.py and the failed receipt, then continuing actual reader population. The successful checkpoint2 epoch remains immutable. No compiler/product failure, signature change or qualification credit is inferred from this setup correction.
+
+
+## Q-S961-INT-2098, F-X358 author script reused inner and outer splice indices
+
+The sole Source24 author catches an invalid latest-stage text splice immediately after its own utility, before any compiler. RUBY-READ.py reused index names for an inner match and outer function splice. INT adopts preserving that exact bad stage and script, restoring only this latest owned text/ruby stage from its immediate complete preimages, then correcting distinct indices and reapplying. No unrelated edit, earlier checkpoint, history, compiler result or source evidence may be reset or relabeled. This is a bounded author-stage recovery under the same sole-writer lease.
+
+
+## Q-S961-INT-2099, Hourly283 preparation guard included a generated handover label
+
+The preparation author preserves an equality-guard failure before any write. Its boundary accidentally included a generated handover label. INT adopts comparing the actual entire preservation/inspection block up to that generated prose, retaining the exact failure/correction and byte-identical protected loop, including f270. No script, cleanup or remote execution was repeated.
+
+
+## Q-S961-INT-2100, INT hourly283 preflight assumed a wrong filename and manifest schema
+
+Root first used the wrong manifest filename, then assumed a flat map instead of the actual members list. The latter shell invocation still started the scheduled launcher after its preflight failed. INT adopts separating dependent validation and launch operations, preserving actual0a6954/7effc8 errors, and authenticating the correct six members at d6201d before their scheduled execution. Exactly one Root timer56017 remains, due15:23:05.036323UTC. No duplicate launcher or resource operation occurred during correction. Root acknowledges this orchestration error and retains the actual sequence.
+
+
+## Q-S961-INT-2101, F-X387 appended work-transport scope contained a prose semicolon
+
+The fresh Source95 contract review reports a separate prose gate failure at plan10793. Root retains its own before-failure output and complete beforeimage, replaces only that semicolon with a sentence boundary, then records actual prose0. Contract review remains0 defects/0 smells/0 nitpicks, with no semantic change or confirmation pass. No source or runtime outcome is implied.
+
+
+## Q-S961-INT-2102, Existing Rust clients do not cover the changed namespace helper
+
+The Source95 maintained-client census343199c6 identifies real historical lower/core positive clients and tracked OPC canaries, but none references this helper or work carrier. INT adopts a selected successor of the existing lower positive recipe, preserving all historical artifacts/scenarios and adding genuine public None/Some calls with the real published carrier. Its exact current-source external compilation, API inventory and final3-host SemVer/F321 reconciliation remain required. No old metadata compile is relabeled new coverage, no direct binding export is claimed and no runtime is granted by this source selection.
