@@ -12190,3 +12190,53 @@ The fresh Source95 contract review reports a separate prose gate failure at plan
 ## Q-S961-INT-2102, Existing Rust clients do not cover the changed namespace helper
 
 The Source95 maintained-client census343199c6 identifies real historical lower/core positive clients and tracked OPC canaries, but none references this helper or work carrier. INT adopts a selected successor of the existing lower positive recipe, preserving all historical artifacts/scenarios and adding genuine public None/Some calls with the real published carrier. Its exact current-source external compilation, API inventory and final3-host SemVer/F321 reconciliation remain required. No old metadata compile is relabeled new coverage, no direct binding export is claimed and no runtime is granted by this source selection.
+
+
+## Q-S961-INT-2103, Buffered inventory readers omit actual caller-owned copy bytes
+
+Independent Source95 applied pass30,bd17061ce7fe0e8f4aa67c612dc9e3b5c3fcbba654f5e4aa7da113065521418f,D1 traces actual caller-owned quick-xml Vec copies in direct_element_spans and direct_word_element_spans_in_scope. Current code records buffer capacity/events but omits actual copied bytes on successful reads and observable failed prefixes. This continues Q2094 rather than introducing a semantic source defect. INT adopts measuring actual returned buffer bytes once per existing read before clear/error propagation, with checked existing fact_copy_bytes, preserving old byte/error/event order and independent metadata None. Do not use consumed input length, replay, synthetic receipts or hidden-library estimates. Add source-derived discriminators for both walkers, reused capacity and a real exposed partial-copy error where supported. Only the existing comparison source and progress may change. Independent applied31 and refreshed actual-source qualification follow.
+
+
+## Q-S961-INT-2104, Namespace closure caller misses optional work migration
+
+Actual Root92680 personally waitedef1ac9 outer1. One fresh combined lower/Native library build exits101, with all3 pre/post guards qualified. Lower lib and lib-test both report E0061 at document.rs8911: the preexisting closure.write(raw,&self.declarations) omits the new optional work operand. INT adopts adding None at this old non-inventory Source/allowance path, preserving the existing source-map, accounting and mutation order. Only the actual one call and append-only progress may change. No public/API, behavior, test expectation or allowance alteration is needed. Catalogue,24 bodies and external client remain unvisited. Independent bounded applied review and new actual build follow.
+
+
+## Q-S961-INT-2105, F-X358 marker author anchor is not unique
+
+The Source24 author reports PRODUCER-MARKERS.py stopped its exact-anchor assertion before any product write because several old Start branches share the generic contexts.push suffix. INT adopts preserving that script and complete preimage, anchoring only the actual field_xml_emission and encoded.clone marker-producer context, and retaining function/prefix/suffix uniqueness guards. Continue the same sole-author source phase without replaying earlier stages or inferring compiler/runtime outcomes.
+
+
+## Q-S961-INT-2106, Deep property census utility assumed the wrong checkpoint schema
+
+The independent design-readiness author reports its initial metadata utility treated checkpoint4 SOURCE355 as a map instead of the actual355-element array. It stopped before artifact writes. INT adopts the explicitly checked array schema, actual path index and full selected-source hashes, retaining the failure provenance. No product, compiler or runtime failure is inferred.
+
+
+## Q-S961-INT-2107, Deep property readiness carried stale checkpoint citations
+
+The readiness final citation check finds carried checkpoint3 text offsets and three-line helper offsets. INT adopts the separately corrected FINAL-HANDOVER and CITATION-ERRATUM while preserving the sealed original four-member packet. Actual declaration/hash equations and mechanism remain unchanged. Read the final handover first, without rewriting historical evidence or counting this as implementation qualification.
+
+
+## Q-S961-INT-2108, Review index check mixed two Git representations
+
+The independent Source97 reviewer initially compared the worker raw Git index file to a packet file that actually contains the git ls-files --stage -z stream, then its read-only attempt to load that text as GIT_INDEX_FILE rejected the signature. No file was mutated and no actual index drift was established. INT adopts correcting the representation boundary and recording the review-method correction. Root independently confirms all698875 stage-stream bytes exact at29af4e. The refreshed qualification binds that full path/stage/mode/blob-object stream in addition to actual tracked bytes/modes. Do not report a fabricated product finding or relabel stat-cache bytes as the packet format.
+
+
+## Q-S961-INT-2109, F-X358 scalar utility applied two incompatible in-memory argument passes
+
+The Source24 author reports the scalar-token utility stopped its exact-argument assertion before its final product write. One in-memory rewrite had already changed a new final None before a second pass. INT adopts preserving the initial utility/receipt and using one balanced-call migration pass, with full immediate beforeimage and matched-function guards. No worker source was written by that attempt, and no compiler or behavior result is inferred.
+
+
+## Q-S961-INT-2110, F-X387 fixture document binding needs mutable serialization
+
+Actual Root9961 personally waited78f9f2 outer1. Compiler E0596 at comparison.rs74408 traces let document at74407 in the focused conversion fixture closure. INT adopts adding only mut to that binding because Document::to_bytes takes a mutable receiver. Preserve the exact fixture and all assertions.
+
+
+## Q-S961-INT-2111, F-X387 current fixture binding needs mutable serialization
+
+The same actual guarded compiler prefix reports E0596 at comparison.rs74464. INT adopts adding only mut to current in the74444 fixture destructuring, preserving bytes, actual guard and every assertion/operation order.
+
+
+## Q-S961-INT-2112, F-X387 refusal fixture document needs mutable serialization
+
+The same actual guarded compiler prefix reports E0596 at comparison.rs74515. INT adopts adding only mut to document in the74507 capture destructuring, preserving fixture/oracle/error and all subsequent assertions. All24 bodies and external client remain unvisited until the fresh successful build.

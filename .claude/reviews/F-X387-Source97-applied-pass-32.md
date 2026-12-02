@@ -1,0 +1,15 @@
+# F-X387 Source97 applied microscope pass32
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent bounded review of Source97 only. The sole six-byte change at `crates/rdocx-oxml/src/document.rs:8911` adds the final None operand to the existing closure.write call. The substantive method at :5582 accepts optional FieldControlMetadataCaptureWork. This old scoped-source path therefore continues without inventory work output. Its output allocation/copies and Result remain the existing method's operations.
+
+The unchanged checks and admitted source/capture/insertion accounting at :8883-8907 precede source-map and constructor adjustment at :8908-8910. Closure writing remains before registry/accounting mutations at :8912-8927. The insertion changes neither source operands nor their eligibility, checks, failure order or mutation frontier. It adds no API, observer, test or expectation. No production behavior defect was found in this migration.
+
+Authenticated the actual15 flat packet members and manifest SHA-256 `f12541a46e388d5cc2fd5790562e07cecc74ab94eb6355f9ad53fb0fd2883550`. Reproduced the complete one-line diff and exact inverse, recovering the entire original document by removing precisely the six inserted bytes. Current lower document1561191B is `c501e844f657ee33788639120b78b67fce65f0ccc6f4109d5e0f7999f376b2de`. Both7109-path maps have identical membership/modes and exactly this one source change. Independently rehashed all current7109 files and all355 source-map entries, with the same sole source difference. CONFIG30, all other source/HLD bytes and the four-member selected external client remain exact. Current Source96 comparison is4227932B `8206200ab0292221a051d8aa3ad7e9e970a063a36b80c762d38f7f1a890c7901`.
+
+Progress is the exact prior363085-byte prefix plus1230-byte append, and its current364315B hash is `5200ae4e7d4abf9c752ab66134d5895b2c60e8cded5be48de10b03122bf57a8d`. Work branch/HEAD match the handover, and registered Base50ffcf4f remains an ancestor. Sole canonical1257905B is `ec35e3770bd0ad8eb0f9740a18eab4574081de3799a48ade936d3440461e93df`.
+
+Index representation clarification: the packet INDEX files contain the actual git ls-files stage/path/mode/OID stream, not raw .git/index storage. Their before/after bytes and the current698875-byte logical stream are exactly equal. My preliminary comparison mixed that stream with raw index storage and was invalid. A subsequent read-only Git attempt rejected the textual stream as an index. No mutation occurred, and the correct direct stream comparison established exact logical identity. There is no supported index drift finding.
+
+This pass ran no compiler, catalogue, body, client or runtime. The reported predecessor E0061 is historical failed-build evidence, with later checks unvisited, not a current result. Fresh build,24 named bodies, actual external metadata-client compilation and every inherited LOCAL/final gate remain due. This is no new whole-source approval of Source95/96. No file outside this review was modified. END.
