@@ -11211,3 +11211,8 @@ Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified 
 ## Q-S961-INT-1902, F-X405 literal text assertion uses CT_Text payload
 
 The actual single Source46 Native CHECK ended 101 at crates/rdocx/src/document.rs:110792. RunContent::Text holds CT_Text, whose text payload is defined at crates/rdocx-oxml/src/text.rs:2146. INT adopts comparing value.text with the unchanged original body literal. Preserve fixture, production and all other assertions. Retain the failed 21-member receipt manifest43889eac0254ec80ba2180bcb0999466b19f7c73ea851c970008f5b15561efad. This compiler failure is not a semantic RED. Require a separate bounded source repair, different affected review and actual successor CHECK before running the four new bodies.
+
+
+## Q-S961-INT-1903, F-X374 retained context result tuple strict complexity
+
+Actual Source19 strict Clippy ended101 with qualified guards and one distinct diagnostic at crates/rdocx-oxml/src/text.rs:32991. The four-position raw_with_external_bindings_and_context_map Result still exceeds the strict type-complexity lint after concrete leaf aliases. INT adopts a concrete private alias for that exact existing result payload, preserving all four positions, actual types, callers, Result and work order. No generic parameter, public type, wrapper, suppression, semantic or test change is selected. Retain failed32-member receipt fd578175608ee35428e6a2d08db42972c226601a4ed8fe2bcd08c31222d4815f. Require separate source authority after a writer slot releases, independent affected review and actual strict successor. Native strict and full LOCAL remain pending.
