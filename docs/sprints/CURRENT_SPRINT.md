@@ -95,7 +95,7 @@
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | done | - |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | in-progress | codex |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | in-progress | codex |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
