@@ -10313,3 +10313,17 @@ The actual single Source46 Native CHECK ended 101 at crates/rdocx/src/document.r
 ## Q-S961-INT-1903, F-X374 retained context result tuple strict complexity
 
 Actual Source19 strict Clippy ended101 with qualified guards and one distinct diagnostic at crates/rdocx-oxml/src/text.rs:32991. The four-position raw_with_external_bindings_and_context_map Result still exceeds the strict type-complexity lint after concrete leaf aliases. INT adopts a concrete private alias for that exact existing result payload, preserving all four positions, actual types, callers, Result and work order. No generic parameter, public type, wrapper, suppression, semantic or test change is selected. Retain failed32-member receipt fd578175608ee35428e6a2d08db42972c226601a4ed8fe2bcd08c31222d4815f. Require separate source authority after a writer slot releases, independent affected review and actual strict successor. Native strict and full LOCAL remain pending.
+
+
+## Q-S961-INT-1904, F-X374 Source20 author test-module guard boundary
+
+The actual Source20 author script ended1 at .claude/scratch/F-X374-Source20-apply-20261202.py:29 after its exact alias edit, successful formatter and whole inverse check. Its first cfg(test) marker precedes production code, so that suffix is not the main test module. INT adopts the unique actual mod tests boundary for this documentary preservation assertion, retaining exact whole inverse and expected entire afterimage checks. No further source edit or formatter is needed. Preserve failed55654 wait and original script. This is a static author proof correction, not product runtime failure or a passed strict gate. Independent affected review must include this correction.
+
+
+## Q-S961-INT-1905, F-X405 empty-retirement refusal fixture does not reach refusal
+
+Actual fresh Source47 Native BODY03 ended101 at crates/rdocx/src/document.rs:110921. The selected prune returns success after the fixed prefix, so later terminal refusal and custody assertions were unvisited. Retain actual finite15 execution138 manifest779455a9139aa1d5a20d5a4c5a025a24a38fb14660149ad91ded1a8aab12a80a. INT adopts tracing the fixture original staging inputs and actual reached producer debit before selecting the smallest invariant-preserving correction. Do not increase allowance, invent input, tune production to the assertion or count this as shipping semantic RED without cause proof. Require independent affected review and actual rerun of changed cases after a separate bounded fix.
+
+## Q-S961-INT-1906, F-X405 retired-target fixture does not exhaust frame funding
+
+Actual fresh Source47 Native BODY04 ended101 at crates/rdocx/src/document.rs:89721 in the existing repeated-frame exhaustion helper. Its earlier healthy retired-target checks completed, but later refused-install assertions were unvisited. Retain the same execution138 manifest779455a9139aa1d5a20d5a4c5a025a24a38fb14660149ad91ded1a8aab12a80a. INT adopts tracing the new fixture original input acquisition and real frame debit, then deriving an independently justified finite prefix without calibrating to counters or adding arbitrary retries. Preserve the production contract and earlier helper users. Require different affected review and actual changed-case execution, with all unvisited tails explicit.
