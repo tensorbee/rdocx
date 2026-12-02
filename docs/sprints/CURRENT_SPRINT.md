@@ -12405,3 +12405,98 @@ Independent applied35,93133bb062e36f3ea751416932ffceb738e58b9b7b50d44f0efbc4beef
 ## Q-S961-INT-2143, INT disposition contains a prose semicolon
 
 Actual prose check Root34172 personally waited5aeba5 exits1 on one prose semicolon in the new F387 Source100 disposition at plan11728. INT adopts replacing that sentence boundary with a full stop and capitalized next sentence, preserving the source/test/work contract. No product file changes. Rerun prose check before local checkpoint and retain the failed result as its actual epoch.
+
+
+## Q-S961-INT-2144, Source101 preparation compares full configuration rows as digest pairs
+
+The Source101 controller preparer caught a schema mismatch before execution because CONFIG/HLD source rows include mode/symlink while inherited guards compare bytes/hash pairs. INT adopts derived digest-only guard views while retaining the original authenticated source packet and full tracked mode guards. Final actual RED preparation completed and Root22605 later ran with all9 guards exact. No source, compiler result or weakened mode validation follows from the initial preparation failure.
+
+
+## Q-S961-INT-2145, Source101 finalization references an unwritten reported-preflight file
+
+The final preparation utility initially stopped at missing ROOT-PREFLIGHT-REPORTED after only scratch preparation writes. INT adopts writing the accurately labeled Root-message provenance receipt, preserving the stopped attempt, then completing all actual source/review guards before separate grant. This is not a preparer-authored Root wait or an independent review. Root subsequently read the real helper/test and owned actual22605/fce33c semantic RED.
+
+
+## Q-S961-INT-2146, Hour286 service reads fail inside the sandbox
+
+Actual hour286 Root12535 personally waited7fc274 outer0, but all11 underlying GitHub GETs and3 Docker socket reads failed. Root auth5929cd ran exactly once and supplies no nochange/empty-Docker credit. INT adopts preserving those failures and a separate scoped read-only service reread with required service access. Actual Root56199 personally waited8f7f63 exit0, all14 reads0, Root93567d authenticates60members, all11 complete parsed streams unchanged against285 and3 exact rdocx Docker lists empty. No deletion or remote mutation. Next due uses actual successful service completion, not failed-wrapper status.
+
+
+## Q-S961-INT-2147, Hour287 draft replacement would alter a protected feature literal
+
+Hour287 preparation detected that a broad numeric replacement would change the protected f286 literal. The preservation assertion stopped before any287 script write. INT adopts identity-only hour/path replacements, actual protected-block byte equality and six AST checks. Root8d2753 independently authenticated all6 preparation members plus50 qualified adapter members and44 actual source/copy identities before separate launcher281cfd Root81471. No inspection eligibility expansion or deletion is selected, and287 outcome/auth remain pending.
+
+
+## Q-S961-INT-2148, F-X358 canonical-slot author utility has a quoting error
+
+The Source24 canonical-slot actor stopped at Python parse on an apostrophe in a generated comment string, actual e04f46 exit1, before worker or evidence-directory writes. INT adopts preserving that exact bad actor/receipt, correcting only quoting and AST-parsing before any application. Prefer literal data artifacts or safe encoded data to nested generated-code strings, retaining file-bound full-before/prefix/suffix guards. No source or runtime result follows from the failed utility, and the already approved canonical numeric representation scope stays unchanged.
+
+
+## Q-S961-INT-2149, F-X345 convenience reader enables a wider Markdown dialect
+
+Readiness8a7a32b1 and acquired cmark wrapper source show the convenience GitHub renderer enables autolink, tagfilter and tasklist beyond the HLD CommonMark tables/strike contract. INT adopts the existing explicit-extension renderer with table and strikethrough only, preserving writer-owned inline HTML through its existing rendering option, paired with pulldown tables/strike options. Both actual invocations/outcomes remain unverified final oracle debt. No new product API, package, dialect feature or approval is inferred.
+
+
+## Q-S961-INT-2150, F-X345 draft places external reader outcomes before approval
+
+The sole draft repeats a preapproval both-reader outcome requirement while WORKFLOW35-36 and differential execution timing227-232 place external comparisons once in the final integrated union. INT adopts explicit reconciliation in that same draft: actual source-qualified in-repo provider/consumer representative and callable current-owner closure before approval, pinned reader invocations/inputs/independent expected tokens during design, actual external two-reader acceptance retained for the final union. Acquisition or prepared harness is not an outcome, local RED/GREEN and provider completion barriers remain, and design stays draft.
+
+
+## Q-S961-INT-2151, F-X345 readiness prose initially contains a semicolon
+
+The readiness author reports its first prose check failed on one prose semicolon, preserved the before-image and corrected only that sentence boundary. Final readiness packet reports prose0, no canonical plan/source/prototype/runtime changes. INT adopts retaining the initial failure and exact corrected packet identity without treating a prose pass as design approval or reader qualification.
+
+
+## Q-S961-INT-2152, F-X387 deep ancestor regression creates no projection stages
+
+Actual Source102 cohort Root43323 personally waited2e8656, all3children END and9guards exact, build0/CAT10/BODY101. The deep/reversible selector fails at comparison76062 because the expected two independently flattened ancestor stages are actually zero. INT adopts a source-supported shared-invariant trace of genuine scan records, physical binding, produced data and stage preflight before any bounded repair. Keep the independent baseline, expected two stages, global/full parent Eq, source budgets and old errors unchanged. This is a real failed control, with later assertions unvisited.
+
+
+## Q-S961-INT-2153, F-X387 coordinate regression also creates no selected stages
+
+The same ended Source102 cohort reaches projection_coordinates_work_and_refusals and fails at comparison76562, actual stages0 versus independent expected2. INT adopts reconciling this with the deep-stage failure through one shared actual constructor/capture/preflight invariant, preserving real control-domain, disjoint-child and available coordinate requirements. Do not fabricate proof, infer Source from equal bytes or lower the expected count. Later coordinate/refusal/overflow assertions in that whole function are unvisited.
+
+
+## Q-S961-INT-2154, F-X387 journal healthy baseline still fails independent parent equality
+
+The same ended Source102 cohort reaches journal_restores_later_root_and_host_refusals and fails at comparison76249 while unwrapping its required healthy real-witness baseline, with nested source exception changed independent parent semantic facts. Its later journal refusal contrasts are therefore unvisited. The unchanged complete original issue425 also fails at77169 with that same old parent error, retaining Q2114 as unresolved. INT adopts a coherent shared causal proposal before another implementation attempt. The key accounting regression and metadata undo controls actually pass, without qualifying the parent repair or full feature.
+
+
+### Q2142 actual RED and GREEN checkpoint
+
+Root22605 personally waitedfce33c produced the intended key copied-byte0-versus5 RED. After the separately reviewed exact key fix, Root43323 personally waited2e8656 and the complete key function PASS includes absent and occupied branches and later assertions. All9 source/config/artifact guards were exact and Root444b83 rehashed original/current copy after END. This qualifies the bounded key repair only. The same Native10 batch has6PASS4FAIL and does not qualify full F387.
+
+
+## Q-S961-INT-2155, F-X358 publication vector copy omits element visits
+
+Independent interim reader/constructor review1,02cb407bb1093773fb15736c1ec91e7785e3a1a917994e1107d7a3d04027785e,D1 cites CP6 document893-907 and text6560-6561. The substantive six-vector clone counts one vector visit but omits adopted4.8 actual initialized element visits, and its new length3 arithmetic assertion fixes that undercount. INT adopts checked vector-plus-length accounting through existing range_visits at the actual copy core, with no replay clone or extra payload traversal, and truthful zero/one/many/merge/overflow expectations. Ordinary Clone/None, payload/capacity/Weak semantics and all open real handback work remain. Root check6 type success does not close this source defect.
+
+
+## Q-S961-INT-2156, INT check6 grant utility assumes an uppercase schema field
+
+Root preflight4effc4 authenticated the actual25 preparation and33 source members but stopped on KeyError for SCHEMA_ONLY_NOT_AUTHORITY before writing authority or executing any child. The actual schema uses lowercase schema_only_not_authority. INT adopts reading that actual schema, correcting only its field name, reauthenticating in171504 and launching separately78ecee. No failed preflight fell through into execution and no source behavior changed.
+
+
+## Q-S961-INT-2157, F-X358 type checkpoint retains an unused mapped-source operand
+
+Actual Root96372 personally waited852cd9 outer0, CHECKchild0 and all7807 guards exact. Cargo warns at revision1292 that mapped_source is unused, alongside explicitly unfinished graph dead-code warnings. INT adopts completing the real selected owner/source forwarding path where the approved contract requires it, preserving old model-only None behavior and Result order. Do not hide the missing use with an underscore or allow attribute. All9 library and6test warnings with5duplicates remain completion debt until the coherent graph and strict gates actually qualify them, with no behavior or provider credit from the type check.
+
+
+### Q2149 and Q2150 bounded draft review checkpoint
+
+Root fully read independent F345 reader/timing contract1 `d9ceb98e65e7fba16ac7e6a42d761e334266bb688231b918a4075454bd055a4d`,0D/S/N in the bounded reconciliation. The actual sole draft85314B933084b1 incorporates the selected dialect and timing. F345 remains draft, pending and unclaimed until its actual source-qualified in-repo representative and independent design closure, with provider completion and final actual reader outcomes retained.
+
+
+## Q-S961-INT-2158, F-X387 stage test repeats an indexed mutable owner borrow
+
+Independent Source103 applied38,57ce55c1874bc4a19cf97a38240cea1810bbd33ad07996a8553799e5ef8f0dbf,D1 cites comparison77097 and77102. One migrated coordinate-test call separately indexes the same Vec for mutable fields and immutable observations, preventing Rust disjoint-field borrowing. INT adopts binding the real GuardItem once and borrowing its fields/field_observations as distinct members. Preserve all inputs, expected2 stages, assertions and production bytes. Do not clone observations or payloads to evade the borrow. This is a source-inspected correction, not an observed compiler error, with independent review and actual cohort still required.
+
+
+## Q-S961-INT-2159, F-X358 namespace transcript has no current product consumer
+
+Independent routing contract15,52ebd041e19edf06bb5e5e415a222fffab876c4f33eb0f09b9103acc8215df47,D1 proves the proposed namespace-copy operands have no selected product Some consumer in the bounded direct paragraph/recursive-control chain. INT adopts deferring those operands, collector machinery, caller churn and helper-only Some controls until a real wider ancestor caller is scoped. Keep actual direct facts routing, old Empty model, numeric constructor associations, Simple completion and all required wider ancestor duties. Root proposed a precise correction for different review before source grant. No namespace positive or Source24 acceptance is waived.
+
+
+## Q-S961-INT-2160, F-X387 rollback control reaches only one changed child instruction
+
+Root actual Source104 Native10 session12318, personally waited f0bf23 outer1 and authenticated8a05ed after all three children ended, reaches comparison.rs:76697 with one conversion versus the required two authored changed child instructions. This is a newly reached failure beyond the previous healthy-baseline refusal. The same actual cohort passes seven complete bodies and fails three, with deep staging still0 versus2 at76538 and original issue425 expected Field source policy refusal at77683. INT adopts author factual causal handback followed by a genuinely different independent assessment of shared invariants before any further source repair. Preserve original inputs, required counts, rollback assertions and old source-policy checks. This second actual parent-repair failure requires design escalation, not another example-specific patch. No full LOCAL qualification or integration is claimed.

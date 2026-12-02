@@ -11740,3 +11740,337 @@ real populated readonly atom-position versus fact-value prepend law. Do not
 fabricate Some parent capture, erase a real fact or waive the generic coordinate
 and Some-index preservation rule. This is an applicability clarification, not
 an executed positive or a reduced public-source gate.
+
+
+## Adopted A4, A8 and A10 material delivery contract
+
+The following exact packet is adopted by the independent disposition after it. Its original proposed label preserves its review epoch. No blanket source lease is inferred.
+
+# F-X387 A4, A8 and A10 material delivery contract
+
+PROPOSAL for different-agent material review and INT adoption. This normal read-only task supplies the concrete existing-module fixture and delivery scope for registered Q2119, Q2121 and Q2122. It is not another design plan, tracker, source lease, test implementation or acceptance claim. A7's host/leaf recipe is separate. Nothing here grants an unavailable Some provider, new Source capability, product API or module.
+
+## Fixed basis and preservation
+
+Source99 comparison.FINAL.rs is4229765B SHA-256 `511ceec5ac102c459f4054e168b77c53d2813688c9ce5d68d3f5229feb5fac94` in the sealed Source99 parent-diagnostic packet. All comparison citations below refer to that exact image. Prior crosswalks are A4/A7 HANDOVER12740B `553e61c80c0511fbaa9bfbf4be57da6174a0e48c7386473cc3e0513c8fa69b59` and A8/A10 HANDOVER12237B `630d726842510a3225f12689de96248d9b6f70d89088f5c23e7c44755eb40725`. Their Q2080 erratum remains operative. There is no2/13/4 suite to recover or schedule.
+
+Current inspected consumer sources are test_core.py1492175B `8374ea938049ec98ce4f16b993c136091e743a08969db63fdd19bb1a84c18c03`, Python document.rs899843B `e6ba9c7ac30b7ee5da491443b7045ddc141136ca6451220321abf9d2deeae8b9`, and CLI integration.rs448442B `195ec44ac663a5253a2948a1c59abaa7675c44d3a0d313f235f43ed8dd0cbb3c`. These are read identities, not compiled artifact identities.
+
+Keep all six original protected publication functions and their literal bodies byte-exact. Their fixed4+4+12+4+4+16 cells, independent baselines, Q195 and repeat-resolution tails remain. Add only the missing conjunctions in new functions inside the existing comparison.rs test module. Do not replace those bodies with a generated bank. Existing F386 ordinary property helpers/refusal tests, F385 consumer cases and CLI ordinary property state rows remain exact. The new consumer material belongs in the existing test_core.py and integration.rs entrypoints, not new test files/binaries.
+
+Historical Native44 is a bounded union: Source86 Root82465/waitd358e0 supplied43 passes and Source87 Root28997/waitd6aaca supplied the corrected local-domain pass. Source98/L6 supplied26 lower plus3 Native distinct whole passes. These are their actual historical epochs. They do not qualify newly added material or blanket current Source99 production. No in-flight marker, executable, target or new runtime result was read for this proposal.
+
+## A4 finite protected state fixture
+
+Use the existing protected bookmark paragraph constructor from comparison.rs:92823. Its independent literal cardinality is1 for default, explicit Run, Word and Character. Reuse the F386 two-paragraph input and destination conventions at comparison.rs:64228-64399 by placing the existing bookmark start/end around the first paragraph's one direct target run. Keep its unchanged paired-empty/opaque sentinel paragraph exactly. Add opaque namespace/owner attributes on the retained bookmark/run shell or sentinel, not on a property node that the positive intends to remove. Keep the target text the same literal `A` on both sides.
+
+The selected state pairs are exactly:
+
+| Case | Original literal/model | Edited literal/model | Actual pending provenance state | Reject destination | Accept destination |
+| --- | --- | --- | --- | --- | --- |
+| prior-absent | no rPr, None | paired bold rPr, Some | prior-absent | absent/None | paired bold/Some |
+| current-absent | paired bold, Some | no rPr, None | current-absent | paired bold/Some | absent/None |
+| current-self-closing | paired bold, Some | self-closing rPr, None | current-self-closing | paired bold/Some | self-closing/None |
+| prior-paired-empty | paired empty rPr, Some(empty) | paired bold, Some | no absence marker | paired empty/Some(empty) | paired bold/Some |
+| current-paired-empty | paired bold, Some | paired empty, Some(empty) | no absence marker | paired bold/Some | paired empty/Some(empty) |
+
+The provenance namespace is exactly `urn:rdocx:comparison:run-property-provenance:1`, as exercised by the actual selected resolver at comparison.rs:63131-63224. Assert the expanded attribute URI and state, not a preferred emitted prefix. Do not require an absence marker on the paired-empty cases. The old absent-versus-self-closing pair has model None on both sides and is a no-modeled-delta control with zero revisions, not a new fourth marker state. Preserve the raw original authority selected by the existing no-op policy, independently of the edited spelling.
+
+Run the five changed rows for default and explicit Run/Word/Character, with ignore_fields=false and ignore_formatting=false. Each has one actual RunPropertyChange and no text insertion/deletion. Use actual story_revisions and separately inspect pending XML. The intended prior property child, state and parent property order must match the existing F386 grammar. Save/reopen pending before resolution. Both destinations assert raw absence versus Empty versus paired form, typed None versus Some(empty)/Some(bold), literal text, bookmark/source order, opaque owner/sentinel bytes and all-story revisions. The existing fx386_assert_property_destination at comparison.rs:64228 is callable because this bookmark shape still has one direct run in its first physical paragraph and the existing sentinel second paragraph. Add explicit retained bookmark/owner checks beside it. Do not use that helper on an SDT as if it were a direct run.
+
+For each resolved/reopened result, compare against a separately constructed literal policy baseline of the same bookmark package. Require the actual returned comparison diagnostics and actual all-story revision collection empty, then save/reopen and require no revision elements. Separately repeat the same resolution operation and require its returned count0. This preserves Q195's distinction from a repeated resolver no-op.
+
+Keep opaque property loss as a refusal: reuse the actual changed_property_absence_and_empty_conflicts_preserve_inputs at comparison.rs:63302 and generated_property_provenance_refuses_conflicts_atomically at :63227. Do not make the changed target rPr carry x:note in a supposedly healthy removal row and then weaken an error to success. The original nonempty bold-to-italic x:note protected bank remains the independent positive opaque-preservation case.
+
+## A4 actual selected and unselected protected owners
+
+Add one two-owner bookmark package built from the same one-revision-per-owner constructor. Give the paragraphs distinct literal text and bookmark identity, for example Left/Bookmark387Left and Right/Bookmark387Right. Left is original absent to edited bold. Right is original bold to edited self-closing. Unchanged sentinel/opaque payload follows. Expected actual pending total is2 in all four mode choices, each RunPropertyChange. It is the sum of two independent existing bookmark routes, not a first observed runtime count.
+
+Bind each actual generated revision ID to its own parsed rPrChange within the actual bookmark paragraph before using selection. Require two distinct IDs and the expected expanded provenance states. Do not assume17 or infer the owner from equal text, ordinal alone or a revision-list ordering guarantee. Cross-check the actual StoryId and exact raw owner region.
+
+For accept and reject separately, load the original pending package afresh. An unselected author request returns0 and preserves every package part and actual revisions. Resolve only Left's actual ID using accept_revision_id/reject_revision_id. Require returned count1, Left's independent target state and no Left pending revision, while Right's pending raw rPrChange/state/opaque owner bytes remain exact and its actual revision remains. Repeat Left ID and require0 while Right still remains. Resolve Right by its actual ID and require count1, then the full destination and Q195/repeat-resolution tails. Also perform the inverse Right-first ordering from the same saved pending input. This supplies true selection plus unselected preservation without mixing ownership with the larger inline-control counts.
+
+## A8 finite actual owner placements
+
+Use the real part/rels/content-type/body-reference recipe from comparison_reference_leaves_preserve_each_physical_story at comparison.rs:64901-64975, replacing its selected paragraph payload with the unchanged protected bookmark bold-to-italic paragraph, not injecting raw property XML as a text string. Use the actual related story collector, not generated body copies. Retain a foreign/opaque leading item and independent unchanged sentinel in the part when the owning reader permits it. Only the actual selected Word owner changes.
+
+| Placement | Genuine construction | Independent pending count per default/Run/Word/Character |
+| --- | --- | --- |
+| main body bookmark | Existing original protected bookmark literal, reused rather than recreated | 1/1/1/1 |
+| header bookmark | /word/header1.xml hdr, HEADER relation, real sectPr headerReference selectedStory | 1/1/1/1 |
+| footer bookmark | /word/footer1.xml ftr, FOOTER relation, real sectPr footerReference selectedStory | 1/1/1/1 |
+| footnote bookmark | /word/footnotes.xml with actual footnote id2, FOOTNOTES relation and body footnoteReference id2 | 1/1/1/1 |
+| endnote bookmark | /word/endnotes.xml with actual endnote id2, ENDNOTES relation and body endnoteReference id2 | 1/1/1/1 |
+| nested table bookmark | Existing admitted same-grid nested-table/cell skeleton at comparison.rs:80242 with exactly one changed inner bookmark paragraph and all outer paragraphs/shells unchanged | 1/1/1/1 |
+| nested inline control | Reuse the original inline-control literal at :93017 inside one actual same-grid table cell, preserving its same one two text and surrounding unchanged table source | 1/1/3/7 |
+
+The counts are property-only counts from the same one bookmark route and the existing literal inline1/3/7 route. There are no grid, paragraph-count, text, SDT-boundary or table-property changes to add structural revisions. compare_table at comparison.rs:38585 preserves the unchanged grid/boundary branch, and the existing paragraph/control publisher at :35832 applies the same owner-local granularity. If actual source admission takes a different branch, preserve that actual refusal/frontier for remediation. Do not replace these counts with a learned result or claim the wrapper itself is a new formatted owner.
+
+Every new placement first asserts its actual model/graph admission and selected owner. Bind the StoryId from Document.stories by kind, part name and actual owner identity. Note ID2 is the XML item ID, not a guessed StoryId.owner_index2. With one qualified note item, its API owner ordinal follows the real collection. Assert actual all-story revisions are only at that selected story/owner and all are RunPropertyChange. Unchanged main Anchor, unselected related owners, part order, outer table/cell/control structure, relationships/content types, opaque bytes and unrelated parts remain exact. Preserve actual note/comment/header/footer source routes, rather than making a raw part with no live relationship.
+
+A/R and pending/resolved reopen use the same Q195 lifecycle as A4, with independent whole-package baselines for original and edited supported formatting. Assert property model and raw order at the selected owner's real paragraph, using the existing source_child/story_document namespace-closing/read routes rather than a new public accessor. Existing reference-only/raw-range witness and lower all-story refresh cases remain their separate already earned controls, not these public lifecycle results.
+
+Comments remain a real graph baseline and policy control: keep an unchanged related comments part with its actual relation/body range/reference in selected note/header/footer packages, and use ignored_stories or ignore_comments partners through existing options where selected. This amendment does not claim a new comment-formatting positive or textbox owner support. Include one genuine ignored related-story partner, expected0 with original raw selected part retained, to distinguish supported changes from policy omission. A7's VML/DrawingML protected placement and leaf assertions remain separately reviewed material.
+
+## A10 exact same-input delivery
+
+The ordinary Native functions above produce package inputs using actual OpcPackage/Document::from_package and to_bytes, not hand-stamped provenance or consumer-specific reconstructions. Under a separately authorized ordinary test-material export, capture each actual original and edited package once, retain their exact bytes, and export them along with the Native pending package for each selected option row and independent accept/reject baseline packages. This is test data output, not a new product endpoint or source role. No currently callable F387 export endpoint is claimed. The proposed concrete test-only delivery operand is F387_FIXTURE_DIR, interpreted only inside these existing test modules as a caller-selected artifact directory. In the Native material functions it selects where those exact fixture packages and the finite manifest are written. In Python and CLI tests it selects those same already sealed input files. It never selects a different semantic fixture, alters product behavior or grants Source. Root must approve this bounded test-data operand in the material contract before implementation. The exporter writes original/edited/baseline packages from their independently authored constructors and actual pending packages only after their literal assertions succeed. A failed cell preserves its actual error/frontier and cannot export a forged successful pending record.
+
+Deliver the selected Native rows to both existing consumer modules through one Root-owned durable validation packet, copied identically to its bounded execution directory only after hashes authenticate. A fixture manifest contains case ID, option tuple, original/edited/pending/baseline paths and SHA-256, complete per-part hashes and rels/content-type roster, expected count/kinds/StoryId owner, independent destination raw/model state, actual provenance URI/state and unchanged opaque slices. Expected values are authored from the literals and existing fixed banks before runtime. Actual generated IDs are output identities bound to physical owners after production, not a fixed expected number. The manifest is data provenance, not another sprint tracker or source of semantic expected XML generated from the pending output.
+
+The finite cross-consumer row set is the five A4 changed pairs, A4 mixed selected package and no-op partner, the existing inline-control1/3/7 representative, existing mixed cached Field/MX2/4/8 representative with its actual ignore-fields/formatting policy partners, and the A8 related/nested placements above. Reuse identical underlying Native package bytes when a case serves more than one criterion. Default and explicit Run remain separate API calls on the same inputs. Every selected case exercises Run/Word/Character and both A/R. Do not add a parallel literal fixture bank in Python or CLI. The separate A7 textbox representative is added to this same packet only after its actual material and source qualification exists, with its own independently reviewed policy counts. Its absent package is explicit remaining material and cannot be silently counted as passed here.
+
+Python uses Document.from_bytes, Document.compare and its existing granularity/ignore options at crates/rdocx-py/src/document.rs:15243, revisions at :17315, accept_all/reject_all and actual counted ID selectors at :17380/:17386. Revision.kind is `run_property_change`, not Native's Debug spelling. Revision.story uses the existing kind/part_name/owner_index fields at :1116/:1164 and the public footer example at test_core.py:1148. Add one focused parametrized F387 function to the existing test_core.py. The existing F385 Native-input directory convention at test_core.py:26588 is a material-delivery pattern, not F387 data or a new product flag. For the focused installed gate require the sealed Native packet. A missing packet is an unsatisfied preparation requirement, not a successful skip. For the integrated full-suite route, Root stages the exact already reviewed Native packet durably, sets F387_FIXTURE_DIR for the installed Python and CLI children through the verification runner, and authenticates the manifest before launching them. The full suite therefore uses the identical Native bytes, with no Python-only factory fallback and no skipped missing-material case. This explicit runner input is part of the proposed test-material scope, not a claimed currently implemented export endpoint.
+
+CLI uses existing compare_record at integration.rs:4578, actual compare options/JSON at :4858, revision list JSON, revision accept/reject --output --json, and --id at :4301. Add protected-package rows to the existing integration.rs entrypoint, preserving ordinary compare_run_property_presence_survives_cli_resolution at :10569. Validate schema1, scope all-supported-stories, actual per-story totals/main_story_revisions, kinds/IDs/owners and resolver returned counts. No new flag/command or binary is required. Do not substitute empty diagnostics for actual pending revision counts.
+
+Each consumer compares a fresh load of the exact original/edited Native bytes and checks its OWN pending revisions/output. The exported Native pending package is separately loadable compatibility material, not a replacement for making that consumer actually compare. Save/reopen consumer pending output, A/R its own fresh saved output, verify independent destination raw/semantic facts and graph, and save/reopen resolved output. Perform a real second comparison against the independently authored policy baseline with the same options, require actual revisions0, then separately repeat resolution0. Native reopens every Python/CLI resolved and second-comparison output and verifies typed None/Some(empty)/Some(nonempty), physical property spelling and unchanged ownership/graph against the same expected record. Python has no invented CT_RPr-presence getter. Its raw ZIP checks plus actual public properties/text are supplemented by this Native typed reread, without widening bindings.
+
+The mixed-owner packet exercises actual generated ID selection in both consumers and preserves the other owner's pending bytes. Donor inputs remain exact before/after comparison. Python uses the existing held paragraph behavior at test_core.py:2284-2321: an actual changed comparison invalidates the old handle, while the no-op partner leaves it usable. Do not invent CLI held handles or a new Python lifecycle rule. Keep the actual held-revision donor refusal as its existing negative, not a supported-formatting success.
+
+## LOCAL and final gates
+
+LOCAL requires reviewed implemented material, authenticated input delivery, the finite affected Native bodies and focused installed Python/CLI checks on applicable coherent source/artifacts. Root owns any necessary build/install, serial compiler session and evidence. Batch related selectors, preserve per-whole-body outcomes and first failures, and do not replay every original fixed bank merely to rename it. A missing local public owner/input conjunction remains real local work. A consumer artifact build or metadata-only Rust client is not that consumer execution.
+
+The integrated final /verify --full union still runs the complete required installed suites and external/oracle/resource/schema/hash49/Word16.115/three-host SemVer riders once at the final source, with F-X321 and sprint review/close/release duties unchanged. Local packet hashes do not replace those gates. There is no baseline re-recording, full installed-suite repetition per worker, inferred provider success or current whole Source99/resource acceptance. END.
+
+
+## INT adoption of acceptance material after actual Source101 RED END
+
+Root fully read independent material contract1, `38b10287ab661ceae7862a0a1f266ce3095815375314982804a33ac29401083d`, 0 defects, 0 smells and 0 nitpicks across A7 and A4/A8/A10. Adopt the existing A7 recipe `779aa5361422898d09df427b3a38dbb8986472580fb5a79afee4da38c6f6c862` and the exact A4/A8/A10 delivery packet copied above. A7 preserves the original direct3/3/5/9 bank and uses actual public ignore-formatting forced-Field2/2/4/8 capture with independent outer2 revisions, actual eligible leaves and no production override. Adopt the bounded test-only F387_FIXTURE_DIR Native packet export and identical installed Python/CLI delivery in existing modules and runner, with missing material an unsatisfied preparation requirement. Preserve genuine owner identities, independent A/R and Q195 baselines, all existing fixed banks and old refusals. Implementation needs a separate bounded source grant and independent review plus real applicable local execution. No actual material, public provider, full LOCAL, resource or final gate is claimed. Root22605 personally waitedfce33c before this canonical change, all3 actual children ended, intended key RED observed and compiler lane released.
+
+
+## Proposed Q2114 result-lineage correction after actual Source102 failure
+
+PROPOSED ONLY. Root fully read the source-proved causal packet below. Its actual descendant owner paths require a concrete adjacent result-lineage predicate instead of parent/child equality in the two new gates. Independent changed-contract assessment and INT adoption precede source grant. Existing counterpart equality remains unchanged. Historical failures and six whole passes retain their actual epochs.
+
+# F387 Q2114, Source102 zero-projection causal proposal
+
+NORMAL read-only causal design END. Scratch proposal only. No source, plan,
+progress, tracker, diagnostic, parser/Eq/inventory replay, compiler/runtime,
+target, executable or process probe was performed. Root must obtain different
+changed-contract assessment and adopt the bounded repair before any source edit.
+This preserves the genuine failed qualification rather than replacing its inputs.
+
+## Actual execution and source
+
+Read Source102 author HANDOVER first. Its final frozen comparison4308615B is
+2c2c50e55f0cfc0b9958262cb17ade828869fc07714f039ecd62957de1d0948a.
+The only Source102 product change is the actual entry-key work. Source101 tests
+and all Source100 parent-projection production remain their preserved epochs.
+
+Root reports43323/personallywait2e8656, outer1, all3 children END and9guards.
+The complete ten-body batch returned6PASS4FAIL after105.708s. Original/copied
+artifacts were rehashed by Root after END. Root final37-member seal is
+6f2a51022f5ece7f7b144c97080d9e91c31445cfc0537c772e816801e1c70482.
+This task reads ended text, not binaries. Exact source/log pins are in READ-PINS.
+
+Actual BODY-01.stdout at3853-3869 records:
+
+- journal76000-family healthy validation fails at source76249 with the existing
+  independent parent semantic Err, before its later-refusal contrasts.
+- deep control fails at source76062, stages.len0 versus required2.
+- coordinate control fails at source76562, display_nested.len0 versus required2,
+  BEFORE its stage call.
+
+At stdout145521-145522, the complete original issue425 fails at source77169
+with the same existing parent semantic Err. It is not a diagnostic member dump.
+Its earlier successful cases and unvisited later tails retain their real limits.
+Key whole-body GREEN reaches both presence states. Three prior focused and both
+undo bodies pass. Those six whole passes are retained. No whole10 GREEN exists.
+
+Rust citations below refer to frozen Source102 comparison.FINAL.rs under
+.claude/scratch/F-X387-Source102-owned-key-work-20261202/.
+
+## Source-proved causal blocker, distinct from runtime observation
+
+The new field_nested_marker_part at19155-19180 rejects whenever
+parent.owner_path != child.owner_path at19163. The stage repeats this same
+parent-versus-child equality at12947. They confuse a counterpart identity test
+with a descendant relationship. The existing same_occurrence counterpart test
+in map_nested_conversion_metadata remains correct and is NOT a repair target.
+
+The actual child producer deliberately constructs a DIFFERENT path. At26847-
+26849, capture_result_descendants starts its genuine result frame with the
+outer.owner_path and appends (7, outer.field_slot). At26919-26921 it clones the
+outer.result_ancestors and appends the actual selected result interval. Actual
+container descendants inherit further physical owner steps at25655-25664 while
+retaining that same result-ancestor chain. At25868-25888 capture_field_occurrence
+retains those actual frame paths and ancestor intervals on each child occurrence.
+At26989 and27213-27219 the actual prepared-child bind transfers the occurrence
+to the already selected original typed child and recurses through its real
+cached children. It does not flatten the recorded child path into the parent's.
+
+Therefore an immediate direct result child has at least the appended7 step.
+A deeper result descendant has each real intermediate Field's appended step.
+Neither can satisfy the new equal-path predicate. A containing control may add
+more actual path steps, making equality still less appropriate. The extra steps
+are intended source ownership, not stale metadata to clear or overwrite.
+
+The qualifier obtains the actual typed next child from the current frame's
+cached_fields_in_source_order and then sources.field_occurrences at21999-22010.
+Even on that genuine route, the new physical helper drops the optional row
+before pushing nested_boundaries. The coordinate test's actual len0 proves the
+problem occurs before leaf normalization or rollback staging in that fixture.
+The deep stage len0 is consistent with this producer failure. Fixing only this
+producer equality is insufficient because the later stage equality would still
+reject its genuinely different child path.
+
+The exact failing predicate was not printed by this epoch. Its falsity follows
+from the actual source construction and the required direct/deep relation, not
+from an invented runtime marker. Other optional predicates were not observed.
+No current claim is made about which controlled/ignore iteration reaches the
+original whole failure, or whether every subsequent condition will qualify after
+this repair. The prior Source99 member dump remains historical causal evidence,
+not a newly executed Source102 Eq inspection.
+
+## Bounded repair using already retained actual lineage
+
+No new Source factory, relationship ledger, metadata struct or source payload
+is needed. Existing owner_path and result_ancestors encode the actual producer
+edge. The live qualifier field stack and the existing observation result_path
+provide the actual typed chain. Do not replace equality by an unrestricted
+starts_with test, drop ownership checking or compare cached values to find a row.
+
+Introduce this one substantive private direct-edge predicate:
+
+field_result_occurrence_edge(parent: &FieldSourceOccurrence,
+child: &FieldSourceOccurrence) -> bool
+
+Its concrete checks are conjunctive:
+
+1. Preserve actual input role and physical story, actual same physical-part Arc,
+   nonmissing equal part hash and existing selected parent/child source extents.
+   Each occurrence has its real part_span and part_projection, with matching
+   physical_owner and part_hash and view_len equal to that source's length.
+   These are retained numerical/association facts, not a view/hash replay. Pointer identity remains only a conjunct.
+2. Let n be the actual parent.owner_path.len. Child path has a checked index n,
+   its prefix of EXACT length n equals that parent path, and entry n is exactly
+   (7, parent.field_slot), the actual producer's result-frame edge. Remaining
+   physical container steps stay their actual captured path. Do not erase them,
+   invent them from the display domain or assume a naked ordinal is authority.
+3. Let m be the actual parent.result_ancestors.len. Child has EXACTLY m+1 entries,
+   its first m intervals equal the parent's retained intervals, and its last
+   interval is ordered and lies within parent.source.len. This is the actual
+   interval already produced at26919, not a new result scan. A skipped Field
+   level has another ancestor interval and cannot masquerade as an immediate
+   edge. The pair checks describe a real source-result frame, not equal text.
+
+Do not require the whole child physical run envelope to lie inside the parent's
+result byte cut. Shared run envelopes can contain outside shell/marker bytes.
+Keep the existing actual marker-in-selected-child-extent proof at entry and close.
+Do not add shared-marker grammar or a fallback bounding interval in this repair.
+
+A descendant must satisfy EVERY adjacent edge. Do not compare root and deep
+leaf as if they were immediate. The two actual callers construct the chain as
+follows, using borrowed occurrence references only.
+
+### Same-scan producer operands
+
+Use this exact changed private helper signature:
+
+field_nested_marker_part(ancestors: &[&FieldSourceOccurrence],
+child: &FieldSourceOccurrence, marker: Range<usize>) -> Option<Range<usize>>
+
+The ancestors slice contains the actual chain root through immediate parent.
+The final two operands are the actual selected child and observed marker range. The qualifier's already
+live fields frames provide those exact keys. Resolve them from that SAME
+SourceSnapshots, require the actual cached-result phases for this row, and
+check each adjacent edge followed by the final parent-to-child edge. The root
+of the chain remains this qualifier's actual occurrence. No pointer search,
+XML rescan, extra child getter or value-based association is introduced.
+
+After lineage succeeds, retain the old helper's root part-projection mapping
+of the actual marker range, same physical allocation/hash/role/story and
+marker-contained-in-child extent. Return the same selected child part extent
+used by the existing row. The actual typed owner/domain, parent_view_stamp,
+start atom and exact matching close stay unchanged.
+
+At Complex and Simple close, use the surviving actual ancestor stack plus the
+just-popped actual child, and recheck its observed closing marker using that
+same relation before filling the existing optional close coordinates. A root
+close has no nested row and needs no new work. Missing occurrence, association,
+map or relationship remains unavailable. Do not promote display/capture None.
+Check actual child field_display_associations against its captured occurrence,
+including the existing ambiguity bit, before claiming a new qualified row.
+
+Use one local Vec<&FieldSourceOccurrence> to supply that concrete borrowed
+slice. It owns no source, guard, Field or Arc. Its header, actual pushes/capacity,
+reference-copy bytes, depth visits and lifetime are real work. It ends at that
+entry/close call. Do not introduce a generic iterator parameter, global witness
+map or model payload clone to avoid naming this actual storage.
+
+### Postqualification stage operands
+
+Add one final private operand to stage_nested_conversion_display:
+current_observations: &[GuardFieldObservation], the already existing current
+field_observations slice. prepare_nested_conversion_displays already has it.
+For each selected child, locate the unique current observation at each ACTUAL
+intermediate result_path prefix between parent and child, with the same actual
+field_index. Use the existing retained root/child paths, not a reconstructed
+Source path guessed from a result ordinal. Require one observation per level,
+then apply the same direct-edge predicate to every adjacent occurrence.
+
+This optional observer lookup does not run descendant source budgets, inventory,
+Eq or old Result checks early. Missing/ambiguous chain declines projection and
+leaves the old check order intact. It cannot consume a claim or confer Source.
+The real current observations, role/story/part/hash and row's exact typed route,
+child_part and parent_view_stamp remain bound together. Keep all old atom/token/
+coordinate/attached-fact checks and independent qualified-data transport.
+
+Replace only the invalid root-versus-child equal-path condition in this stage
+with that complete chain proof. Existing private direct tests must supply their
+actual current observation slice from the genuinely parsed package. Do not make
+a synthetic parent record or modify any fixture content, expected2 count or
+independent Simple baseline to force admission. No new row fields are required.
+
+## Preserved errors, work and scope
+
+Source102's key work remains exact. Global parent/GuardField Eq, strict outside
+source budgets and old preorder error priority are unchanged. Keep all descendant
+projections visible before root recursive Eq, the whole-call owned journal,
+actual coarse-record inverse and original bucket-presence rule, and deferred
+coordinate commit only after every old Result succeeds. Both actual values and
+metadata still restore on refusal. No wanted payload or guard/model clone.
+
+Meter real new edge comparisons, actual inspected path/ancestor entries and
+borrowed-reference storage through existing units. Use checked work additions,
+sticky invalidity and actual failed prefixes. Update private frame/local storage
+sizes where reached. No flat credit, new counter, allowance, extra Source read,
+source hash, inventory replay, XML reader/writer or input grant. Physical scope
+and actual None/refusal remain explicit. Existing complete records and positions
+remain current through control insertion and child-data prepend.
+
+Production scope is existing comparison.rs only. Exact private signature callers
+are the actual three entry/Complex-close/Simple-close helper seats and the
+existing stage caller in preparation plus its direct tests. All old source
+counterpart identity checks remain exact elsewhere. HLD occurrence-bound encoding
+intent is unchanged. Any unforeseen caller/scope need returns to Root before
+source edit. This proposal supplies no implementation grant.
+
+## Decisive next qualification and remaining unknowns
+
+Preserve all10 actual selectors and original whole issue425. On the reviewed
+repair, genuine coordinate fixtures must first retain2 closed rows, and deep
+fixtures must stage2 actual ancestor views before unchanged root Eq. Their
+physical/control/empty/metadata/work/undo tails then need actual completion.
+Whole journal must reach its later root/host and coarse-record refusal contrasts.
+Add a bounded assertion on the existing producer facts: immediate child paths
+are deliberately different, the captured7 edge and ancestor prefix/length match,
+and a two-level leaf requires the real intermediate observation. Wrong/skipped
+parent and unrelated sibling/source/part evidence must still decline. These
+assertions accompany real parsed positive premises, not fabricated Source.
+
+Key plus the other five completed bodies retain their actual Source1026PASS
+history. New parent qualification changes shared metadata/qualifier inputs and
+requires Root's affected current cohort after independent review. It does not
+authorize a lower26/Native44/full-workspace replay. Current source/compiler lane
+is not granted by this causal packet. No diagnostic epoch is needed to establish
+the encoded parent-path mismatch. If another genuine condition then fails,
+preserve that outcome and trace it without relaxing these source relationships.
+No repaired GREEN, LOCAL, resource, provider/client or final gate is claimed. END.
+
+
+## INT adoption of actual adjacent result lineage
+
+Root fully read independent changed-lineage contract1, `e5591b98edd194cced9a686993dc8a2623c77929e13f95dff0ff3a960e58d8c6`,0defects,0smells and0nitpicks. Adopt the exact causal proposal above. Its historical proposed label preserves the review epoch. The next explicitly granted Source103 author may replace only the two invalid parent/child path equalities with the concrete actual adjacent-edge and complete-chain proof, migrating only the named private callers and additive genuine lineage controls. Keep counterpart equality, physical part/hash/marker bounds, old errors/full Eq, None, actual work, whole-call rollback and coordinate laws unchanged. No Source, observer, fixture content, expected2 count, original whole issue425 body or key-accounting change. Actual source, independent applied review and affected qualification remain required. Any further genuine failing conjunct keeps its observed outcome and requires a source-supported trace, without weakening the relationship. No parent GREEN, full LOCAL or final credit is supplied by this adoption.

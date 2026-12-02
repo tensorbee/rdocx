@@ -10173,3 +10173,184 @@ module, API, parser, source role or allowance is selected.
 ## INT adoption of genuine origin fixture revisions 4.9 and 4.10
 
 Root fully read independent contract13, `7fa8ba4938815583ca1a38993aef58d9bf733d234afd02387d7259b7b3b6fce2`, which validated the per-vector split and retained duties while finding G1 invalid, then independent changed-G1 contract14, `fc16d504e84eb608d23c5bf4159bebb12bfab922ed0d33067c2c6377e46f40c5`, 0 defects, 0 smells and 0 nitpicks. Adopt4.9 together with4.10, with4.10 winning on G1 actual direct initial admission and private observation. Historical proposed labels preserve review epochs. The sole Source24 author may implement these exact finite genuine controls after acknowledging canonical hash in existing progress. Real drained-origin facts/forwarding and separate producer-specific vector controls replace the impossible conjunction. Preserve actual roles, no new registry snapshot or Source, unchanged old errors, exact executing work and complete public handback/LOCAL duties. No executed or end-to-end claim follows.
+
+
+## Proposed revision 4.11, independent control and Simple read routing
+
+PROPOSED ONLY. Root fully read the exact closure packet below. Independent changed-contract review and INT adoption precede affected new private operand work. The approved1827351-byte e4b1917e prefix and existing author scope remain unchanged. Review must distinguish actual selected Some callers from deferred ancestor paths and avoid speculative capability. This proposal supplies no whole Source24 or runtime approval.
+
+# F-X358 Source24 reader routing closure proposal, revision 2
+
+Normal design-closure proposal END. This makes one concrete private implementation choice for Root's prospective4.11 reconciliation. It is not a new plan, source grant, contract adoption, successful test or provider completion. Retire retains sole source ownership and continues only its separately authorized unaffected work. No source/tree/plan, compiler, runtime, target, network or environment action occurred.
+
+## Frozen basis and scope
+
+Use only immutable checkpoint6 SOURCE, under `.claude/scratch/F-X358-implementation-source24-20261202/INTERFACE-CHECKPOINT6/`. Actual33-entry array manifest3ceffd712a07d9fe59651e19893d2111489f7d6378c4c5fa5903dbb1d11bbccc and canonical1827351Be4b1917e authenticate the basis. The preceding read-routing readiness is16561B25872d0d3a8111a813902cf41798e0b2b8b70a51f186d644f3b242052dee7aa6. CP6 text is3184986Bdcfe60318ef4dd14b7a2b67cc66851343d4ee835dbafb494aefcf58f15d0984f. Do not read the mutable worker to fill a gap in this proposal.
+
+Source line citations below name CP6/SOURCE/crates/rdocx-oxml/src/ files. Contract citations name CP6/canonical.md. These are source pins, not a current compiler claim. No stopped or held material was used.
+
+## 1. One empty-run factual constructor, preserving the old control model
+
+The actual old control Empty r branch is content_control.rs:3390. It constructs CT_R with None properties and five empty payload collections, then captures the Empty source. In particular it does not populate root attribute metadata. Existing text.rs:16401 CT_R::from_empty_root_with_facts DOES preserve root attributes into extra_xml. Replacing the old control model constructor with that method would change behavior. Do not do so, even only on the selected Some path.
+
+Select one substantive existing-type method in text.rs:
+
+`WordBlockSourceMaps::record_empty_ruby_run(&mut self, span: Range<usize>, raw_slots: usize)`
+
+This is a new private method on an existing owner, not a forwarding wrapper, observer or parser. It performs the actual factual construction: validate the real nonempty event extent, reserve/push one RubyPublicationReadRun into the actual bag, set full and opening to that actual Empty extent, leave properties/occurrences/selected-property/tokens/token-contents empty, and create exactly raw_slots synthetic None entries. Use RubyPublicationReadRun::raw_slot and existing checked work units. Count real destination vector growth, raw-slot storage and reached visits at their executing seats. On unavailable size/reserve geometry set sticky invalid/failed metadata and retain reached work. It returns unit and does not introduce a product Result or change the old parser Result.
+
+Call this substantive method from the existing text.rs:16401 helper after its old model construction, with the actual run.extra_xml.len. Replace only that helper's current inline factual-construction block at16433-16461 with the substantive method. Its semantic root-attribute handling, parsed facts and old Result remain unchanged. This gives the constructor a second actual caller today and avoids a duplicate physical-row implementation.
+
+At the control Empty r seat, retain the old CT_R literal and capture_empty_element exactly. When the independent factual operand is Some, call record_empty_ruby_run with the exact already retained event extent and raw_slots=that actual old run.extra_xml.len, which is0. Do not use the raw element's attribute count as synthetic slots. For root attributes such as rsidRPr or foreign x:a, the factual row still describes the exact physical opening bytes while its typed property snapshot remains None and its returned model remains the actual old empty model. Append under the actual content index only after the old capture succeeds. None does not invoke the method or allocate factual storage.
+
+The containing run/source scalar semantics are not changed. Empty physical facts cannot manufacture fldChar slots, typed properties or a paired Simple closing event.
+
+## 2. Namespace closing uses the real old copy geometry
+
+There is no `bound_raw` function or identifier in the frozen content_control.rs or text.rs. The actual existing namespace-closing owner is text.rs:44443 raw_with_external_bindings_and_map, which delegates at44456 to raw_with_root_bindings_and_map_in:44766. Retain those exact byte producers and their existing source-map behavior. Do not add an independent closer or parse the result again for coordinates.
+
+Add one final private operand to BOTH existing functions:
+
+`copies: Option<(&mut Vec<WordRewriteCopy>, &mut RubyPublicationWork)>`
+
+Its Vec is an ordinary temporary numeric byte-copy transcript, with input/output Range pairs in the already existing WordRewriteCopy type. It is not a SourceMap, ledger or authority. The old public-return tuple is unchanged. All old callers pass None. Only an actual selected factual transport call supplies Some. Thread the operand through the existing call, independently of source_map, emission and namespace options.
+
+Record actual old copy events at the existing executing seats, not by diffing output or scanning it later:
+
+- bindings-empty fast path at44450, and root-EOF old-copy path at44781: record the one actual identity copy0..raw.len to0..raw.len after successful old output construction.
+- At44820 onward, record raw prefix0..start copied into its actual output interval, the exact existing element payload copy into its actual output interval, actual delimiter when identical, and untouched suffix end..raw.len copied at the actual output start saved immediately before extend_from_slice. Capture `before=output.len()` at these existing byte writes. Namespace literals/escaped values are generated gaps and create no incoming copy.
+- Use the existing lexical predicates at44845-44859 to certify whether root '<'+payload+delimiter pieces really match original intervals. A quick-xml-canonicalized opening that fails those checks has no invented incoming root copy. Its actual unchanged suffix still receives its real copy. Do not suppress suffix mapping merely because its root declaration was generated.
+
+The existing source_map.map closure already computes closely related numeric boundaries but is conditional on real Source authority. Move no source-map predicate or work frontier. The selected no-Source transcript records the same actual byte-write geometry independently. Do not turn source_map on to get it. Extra transcript reserves and entries are Some-only and use checked storage/visit accounting. A transcript failure marks factual unavailability, retaining work, without replacing an earlier old helper error. No second namespace pass is introduced.
+
+For transport from a reader of the closed output back to the original captured parent source, reverse each actual pair's input/output ranges, checked, into the existing range relocation operation. Transport only exact whole covered intervals. CT_Sdt descendant physical runs and their marker/property/token spans lie after the SDT root opening, so the actual untouched root suffix gives a complete contiguous inverse route even when inherited canonical W_NS was installed on the root. This route is required positive. Do not mark every inherited namespace positive unavailable just because the root itself contains a generated declaration.
+
+A physical root run whose opening/full crosses a generated root gap is a different case. Do not represent that entire closed-root interval as copied. Selected direct control r parsing does not need namespace closure because its existing parser already receives inherited prefixes. It reads the actual captured original run, then rebases its real local ranges by that original child extent. Do not add closing for this branch. If another existing caller needs a root-run envelope across closure, it requires the separately adopted exact shell/envelope mechanism, not a bounding range or this suffix-only assertion.
+
+### Exact caller disposition
+
+Keep text.rs:44440 raw_with_external_bindings_in and text.rs:44763 raw_with_root_bindings_in on None. Mechanical old raw_with_external_bindings_and_map callers are text.rs:18176, document.rs:4647,17619,21205,21229,21239, table.rs:3806,4224,4772 and placeholder.rs:3414. All remain None at this bounded chain unless they are the specifically selected ancestor transport with a real independent bag. Changing a mechanical signature is not a grant to collect facts there.
+
+The selected paragraph inline-control call at text.rs:30535 parses its actual captured raw directly with inherited prefixes. Its child-to-parent geometry is the existing raw capture interval, so use its real identity/capture offset, not an invented bound_raw. Recursive control parsing at content_control.rs:3725 is likewise direct captured raw. For the existing table/body/placeholder namespace-closing paths, no Some is enabled in this bounded proposal. Their old bytes and SourceMap remain unchanged. If Root later selects independent facts through one of those actual ancestor lanes, the helper's optional transcript is now concretely available and must be attached at that real call rather than copied from a different occurrence.
+
+## 3. One numeric mapping through the existing inline constructor
+
+Choose temporary rekey and exact restoration of the existing canonical physical row slots. Do not add a new physical selector operand or alternate projection algorithm. Canonical row slots remain stable and no CT_RPr/property/token snapshot is cloned. Only temporary path prefixes move.
+
+The relevant facts are content_control.rs:3656 parse_content, content.len event seats at3683 and physical_spans at3854, then text.rs:22067 inline_field_paragraph_from_facts. Actual child index i and actual paragraph index j differ after controls/raw. Record them where the model is really moved:
+
+- In the existing text constructor, create a Some-only `Vec<Option<WordBlockComponent>>` of the input content cardinality. Fill each entry from that same match branch and actual destination len BEFORE its old push. Direct run: ParagraphRun(paragraph.runs.len()) at22109-22110. Control: ParagraphControl(paragraph.content_controls.len()) at22121 onward. Revision: ParagraphRevision(paragraph.revisions.len()) in its actual raw/revision branch. Non-modeled raw/comment/bookmark entries have no physical run substitution. No speculative destination index is filled.
+- Before invoking the existing project_complex_fields, traverse the local physical Ruby bag once. For each row whose root is actual SdtContent(i), look up that constructed entry, save `(canonical_slot, original_root_component)` in a Some-only Vec, and replace only its first path component. Preserve every suffix. Immediate direct runs become ParagraphRun(j), which ruby_physical_read_at:6436 already understands. Nested Ruby rows keep longer suffixes and cannot substitute for a missing immediate run. Rows under actual controls/revisions retain their real constructed owner prefixes rather than being flattened into the direct run inventory.
+- Apply the same content-to-paragraph prefix mapping once to existing nested publication bag keys. Pending row.path descent inside a Field stays unchanged. The actual project_complex_fields has the adopted independent bag and binds new direct Field roots at its actual group/splitter pushes. No value/source/Arc matching is performed.
+- Wrap the old existing constructor body in one lexical result closure. Outside that closure, restore saved physical root components by canonical slot on ALL exits, before returning the same old Result. Do not search for equal rows. This is rollback of temporary metadata path names only. It is not model rollback, writer replay or a new ledger. All facts remain in the local pending bag owned by the outer CT_Sdt read until semantic success.
+
+In project_complete_inline_fields, record one second Some-only actual mapping for reconstructed logical owners: actual projected run/control/revision ordinal to final SdtContent index. Use its real `runs.next`/`controls.next`/`remaining_revisions.next` and `new_index=content.len()` seats at3566-3612 and3634 onward. This is the chosen final mapping, not another scan of source text. Require every emitted logical row root to have one actual mapping and all returned iterators to satisfy the old exhausted check at3643.
+
+For a newly completed direct Field row whose path begins AcceptedRun(Run(j)), replace only that root ordinal with final SdtContent index at its actual SdtContent::Run push. This corresponds to the actual CT_Sdt writer at2930, which uses AcceptedRun(Run(content_index)), not a paragraph-only ordinal. Existing nested publication keys rooted in ParagraphRun/ParagraphControl/ParagraphRevision map through their corresponding actual reconstruction entry to SdtContent(final_index), preserving descent. For revision/control physical occurrences, restore original physical SdtContent indices from the saved physical-slot vector, separately from these final logical publication paths.
+
+Commit final logical rows only after the actual old constructor and reconstruction succeed. If an old Result fails, restore any temporary physical rekeys, merge reached factual work once and discard local successful-row candidates. If metadata association alone fails, keep the old semantic result while setting sticky factual unavailability for the approved later refusal frontier. A missing mapping cannot silently count as a successful observed Field. The genuine canonical/inherited-namespace direct run and complete inline Complex fixtures must remain positive, not selectively disabled.
+
+Storage is finite and numeric: one input-index map, one saved physical-root vector and one final constructor-index map for the actually selected inline constructor. Reserve/measure actual concrete element sizes and exposed capacities, visits and rekey operations once. No map of pointers, text, hashes or registry entries is created. No raw child is re-read. Ordinary None creates none of these collections and keeps all old source-map flags and parser work unchanged.
+
+## 4. Fixed independent-bag operand roster
+
+Add trailing `ruby_output: Option<&mut WordBlockSourceMaps>` on the existing CT_Sdt private entry:content_control.rs2463, internal reader:2551, parse_content:3656, append_modeled_content_child:3185, parse_inline_run_with_property:3109 and project_complete_inline_fields:3497. Add the same independent operand on text.rs:22067 inline_field_paragraph_from_facts. Existing WordParagraphReadOutput.ruby_publication and ComplexFieldProjection.ruby_publication are the actual endpoints. Reborrow them through the existing substantive owners, with separately owned local pending output when old Option fallback requires it. Do not overload source_maps or introduce another result carrier.
+
+CT_Sdt exact11-call boundary remains:
+
+- content_control.rs2453 facade: None.
+- content_control.rs3725 recursive actual control: the parent independent operand.
+- text.rs30535 paragraph inline control: the actual WordParagraphReadOutput.ruby_publication operand only.
+- table.rs3820/4238/4786: None in this bounded closure.
+- document.rs17632: None in this bounded closure.
+- document.rs21159/35121 existing tests: None.
+- placeholder.rs3360/3724: None in this bounded closure.
+
+content_control.rs1776 writer-side inline_field_paragraph_from_facts stays None. content_control.rs3542 reader-side projection receives the real Some bag. Ordinary parse_inline_run wrapper3106 stays None. Keep every existing mapped/Word/property predicate and all old parser return types.
+
+If the full Source24 acceptance graph needs table/body/placeholder Some, that is explicit remaining ancestor closure, not a completed row or implied scope grant from these mechanical None migrations. This proposal closes the specifically selected paragraph/inline-control chain, and refuses to pretend the wider graph is complete.
+
+## 5. Simple: three constructor branches and old registration frontier
+
+Add trailing `ruby_output: Option<&mut WordBlockSourceMaps>` to existing text.rs parse_simple_field18799, parse_simple_field_with_summary18810 and parse_simple_field_body18830. Body receives a local pending factual bag, plus existing actual same-read root/header coordinates. The wrapper owns unconditional work handback and successful-row commit only AFTER the old mapped.register(field) at18826 succeeds. Registration failure is still that old Result, with no successful returned Field row. Do not add an early metadata error.
+
+For paired root, record actual opening at the old Start event and closing start at the old selected ownership boundary. initial_result_start18875 is opening.end. result_bounds.end is outer closing.start. result_bounds.start may exclude fldData. The paired Simple row's physical full/opening/closing and whole interior are independent of selected cache bounds. No new End is inferred for Empty Simple.
+
+Reuse the existing result parser seats, without adding a parser:
+
+1. Ordered branch18894 passes Some to existing parse_ordered_field_result19927. That helper already removes its actual constructed paragraph prefix by copy at19979. Rebase its result-local physical ranges to the existing result_bounds.start and attach actual child logical owner paths under Cache/AcceptedRun. The Field/OrderedFieldResult construction at18925 is the completion seat.
+2. Nested/note branch18974 uses the same canonical paragraph result parser with Some. Its actual paragraph.runs are moved to simple_cached_runs at19010. Map each returned child path from that actual move to Cache/Run where this actual storage/constructor dictates. Keep current ordered/logical authority distinct from physical source coordinates.
+3. Flat branch19035 calls the existing parse_run_raw_with_prepared_observation instead of its old no-facts facade, with exactly the same previous operands and new Some only. Capture each actual child local range using existing event_start/capture end, then append canonical physical facts by the actual result_runs.len BEFORE push19050. Keep actual content-slot indices and cached_segments.result_run_index distinct. The old Field construction at19088 remains the completion seat.
+
+Use one actual paired Simple root row with no marker Separator, complete own opening/closing and actual result interval, plus numeric references to the same canonical result-run inventory. Keep nested pending rows with their actual Field and constructor positions. No duplicated property snapshot per root or nested Field. Body may hold pending rows until the real outer caller supplies its final logical owner root.
+
+The paragraph consumer at30736 binds root at its actual runs.len/field_run push30744. The SDT consumer at3368 binds root at actual content.len/field_run and InlineRunSource push3376. The convenience Simple branch in parse_inline_run_with_property3130 preserves its old mapped=None and old unsupported error even if independently selected facts are passed. Public/internal convenience and validation callers elsewhere remain explicit None, including text.rs parse_field paths19992/24397/26276 and existing direct tests. No new caller silently enables collection.
+
+parse_empty_simple_field18753 keeps old model/Result and gains no manufactured paired closing/root-row promise. Adopted4.7:9883 explicitly excludes a new Empty-Simple positive. When encountered under Some, old semantic output remains, while paired-observation availability is separately governed. Genuine existing paired Simple positives must produce complete rows, not be made unavailable to simplify implementation.
+
+## 6. Genuine finite controls before acceptance
+
+Implement only in existing modules and preserve existing full controls. All are prospective, not observed outcomes:
+
+- Direct inline run under an actual SDT, canonical w inherited from enclosing paragraph without a local declaration. Complex begin/separate/end plus real result token must produce complete physical facts and actual final logical path. Add equivalent q alias and default-namespace positive, and a valid equal foreign local shadow outside the selected owner. Genuine namespace closure's untouched descendant suffix remains positive.
+- At the real existing namespace-closing helper, compare None and Some identical returned bytes/SourceMap/old errors. Assert recorded original/output copied slices from executing events, generated namespace gaps excluded, identity fast path and exact inverse descendant range. Include root lexical/canonicalization partner whose unsupported root envelope is not misclassified as copied, with intact suffix still transported. No second parse builds the expected map.
+- Attributed Empty control run, e.g real rsidRPr plus foreign x:a, preserves exactly old returned CT_R/root-attribute model with None and Some, while Some has one correct Empty physical full/opening, zero typed properties/tokens and only actual synthetic slots. Contrast the existing CT_R::from_empty_root_with_facts caller, whose old retained root metadata remains unchanged. Empty paragraph and Empty Simple are distinct shapes.
+- Inline raw/control/revision interleaving before two actual Fields gives content indices different from temporary paragraph run indices. Assert direct physical slots stable, final logical SDT indices exact, fields' own token references distinct, and all temporary root prefixes restored. Use actual constructor/splitter outcomes, not matching equal Fields.
+- A genuine nested SDT and actual revision child carry independent Some facts with old Word/text/property outputs disabled. None keeps those outputs/work unchanged. A later old parse/registration failure preserves its exact old error, no successful rows, prior reached work and original outer pending metadata ownership.
+- Paired Simple ordered, nested/note and flat fixtures each pass their real old constructors/register path and yield independent complete own root geometry and selected child paths. Include leading fldData to distinguish full interior from cache slice, multiple result runs, no-map and actual mapped input, and genuine later failure. Empty Simple retains its old semantics with no invented paired End.
+- Private sticky invalid/checked overflow controls retain actual semantic result and preceding work. They do not force an allocator failure. Real positive completeness, meaningful failed-prefix work, alias/source predicates and unchanged None remain mandatory.
+
+## Disposition and limits
+
+This selects ONE rekey/restore scheme, ONE substantive empty-row constructor and ONE actual optional copy-transcript owner. It adds no public API/file/module/trait/generic, SourceMap flag, source permission, observer, ledger, parser or value-matching authority. All ordinary callsites remain None unless explicitly listed as the selected actual read chain.
+
+The added existing private-method operands, substantive empty-row method and numeric constructor mappings are extra concrete private closure beyond merely forwarding4.7's ComplexFieldProjection operand. Root must reconcile this exact scope into the sole canonical plan and obtain independent assessment before granting affected source work. The known unfinished postorder/crop/fact-hold/strict-predicate/G1-public graph is neither repaired nor waived. This packet supplies no compiled or executed qualification. END.
+
+
+## Proposed revision 4.11 correction, defer unused namespace transcript
+
+PROPOSED ONLY. Root fully read independent contract15,
+`52ebd041e19edf06bb5e5e415a222fffab876c4f33eb0f09b9103acc8215df47`,
+1 defect, 0 smells and 0 nitpicks. Adopt its recommendation for separate changed
+contract assessment. This correction supersedes section2 of the appended routing
+revision2 and its closer-specific control, leaving all other bounded direct
+routing, empty-run, constructor mapping and Simple duties operative.
+
+Do NOT add the optional copies operand to raw_with_external_bindings_and_map or
+raw_with_root_bindings_and_map_in in this increment. Do not add transcript
+collection, migrate those helper callers, or add their hypothetical Some-only
+controls. Their existing signatures, bytes, SourceMap behavior and errors remain
+unchanged. The selected paragraph inline-control and recursive-control callers
+already read actual captured raw with inherited prefixes. Their physical facts
+use actual captured extents and the existing direct reader, with no closer or
+second parser. Canonical inherited W_NS, alias/default namespace and valid local
+shadow cases remain required genuine positives for this selected direct chain.
+The earlier phrase about namespace-closed suffix transport does not assert that
+these direct callers execute a closer.
+
+A body, table or placeholder ancestor that actually needs a namespace-copy
+transcript remains explicit full Source24 work. Before such an additional Some
+lane is implemented, name its real current product caller, complete bag/owner
+path and executing byte-copy events, then reconcile that complete scope. This
+is a deferral of unused machinery, not permission to omit required supported
+ancestor facts or call the current bounded None migrations provider completion.
+No future-only optional capability is added now.
+
+Keep the substantive record_empty_ruby_run constructor and its two actual
+consumers, old attributed Empty SDT model, independent Some/None operands through
+the eleven named CT_Sdt callers, actual numeric SdtContent-to-paragraph temporary
+rekey and all-exit physical restoration, final real SDT logical constructor map,
+and all three paired Simple branches with old registration before row commit.
+Keep complete physical Simple interior distinct from its selected cache bounds,
+Empty Simple without an invented End, real namespace/direct-run positives,
+current/source separation, reached work and old error priority. None enables no
+new collection or source-map flags. No additional parser, public API, module,
+Source, observer, logical value matcher or authority is selected.
+
+Independent review and INT adoption are required before affected new source.
+The existing approved e4b1917e prefix and unrelated author work stay operative.
+
+
+## INT adoption of bounded read routing revision 4.11
+
+Root fully read independent contract15 `52ebd041e19edf06bb5e5e415a222fffab876c4f33eb0f09b9103acc8215df47` and corrected-scope contract16 `05cbde3863089c80681facab30ce062f04cab9b608f28c859680396dc26aa984`,0defects,0smells and0nitpicks in the correction. Adopt the routing revision2 above together with the later correction, which removes its unused namespace transcript section and closer-specific controls. Historical proposed labels preserve review epochs. The sole Source24 author may implement the exact remaining private Empty fact constructor, independent CT_Sdt and Simple operands, actual numeric mappings/restoration and finite controls after acknowledging this canonical hash in existing progress. Keep all specified old models/errors/None and full wider ancestor duties. Do not add either namespace helper operand, future transcript machinery, parser, Source or public API. Retained raw producer insufficiency is a separate unresolved contract boundary, with no scan or inferred expected facts granted here. No implementation or runtime acceptance follows from this adoption.
