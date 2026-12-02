@@ -10618,3 +10618,8 @@ Actual Source69 CHECK author65602 waited9694da exit101 with all guards exact. Ca
 ## Q-S961-INT-1965, Source70 review prose contains a semicolon
 
 Actual Root prose check returned1 at .claude/reviews/F-X387-Source70-applied-pass-7.md:9. INT adopts replacing the single prose semicolon with a full stop, preserving the review assessment and all product evidence. Run the affected prose gate again before the local checkpoint. No source or acceptance result changes.
+
+
+## Q-S961-INT-1966, F-X387 deferred test bypasses standalone read setup
+
+Actual Source70 finite9 runtime author83370 waiteddf5aeb exit1 with all9 children ended and22 guards qualified. Fresh build and all4 catalogues pass. Original seven-case body and both protected Native guards pass. The new direct-empty unit reaches text.rs:40429 then unwraps None from default observation.begin. Earlier source/COW/receipt/parser-error controls passed, final deferred assertions remain unvisited. The actual begin requires attempt and old source admission, as in the real standalone paragraph endpoint. INT adopts adding assert!(read.attempt()) and actual admit_reader_source(deferred_xml.as_bytes(),StandaloneParagraph) before that unchanged begin. Retain actual same-byte consumed-root reader, all deferred/raw/pair/weak assertions and failed91-member manifest7d2a632c5f84925a87561023aa726adb304b6234ada85d6b3e9128770a5bc7da. No product read-admission policy or observer suppression. Require separate Source71 repair, different review and current changed-case runtime qualification.
