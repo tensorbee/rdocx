@@ -11808,3 +11808,57 @@ Actual timer12904 waited355e0c ends cleanup0 and GitHub0 at the outer inventory 
 ## Q-S961-INT-2026, F-X358 preliminary failure premise treats allowed whitespace as invalid
 
 Source19 remediation author reports source inspection disproved a preliminary ACK assumption that whitespace in generated language would fail. The existing XML range policy allows it, and no such fixture was added. INT adopts correcting that progress premise and using only the actual generated-language length limit at Layout engine18776 for the proposed later-target failure discriminator, with successful earlier target preparation proved before the actual failing completion. The proposed85-character language case remains uncompiled and unrun. No input policy, synthetic failure flag, fixture waiver or runtime credit is selected.
+
+
+## Q-S961-INT-2027, F-X405 new Field tests access a private model payload
+
+Actual Source63 protocol Root75439 waita68404 stops at its first Native test compilation with eight E0616 errors from new Field tests reading DocumentModel.value. No catalogue, body, semantic mutation kill or GREEN ran. Exact original Source63 bytes and mode were restored and rehashed after the actual wait. INT adopts holding the existing DocumentModel clone and comparing the dereferenced CT_Document addresses through its existing Deref implementation, preserving real allocation-identity custody without exposing the private Arc or weakening to value equality. Correct all eight new test accesses only, retain production/fixtures/oracles and meaningful observer behavior, then independent affected review and a separately rebound protocol. No new getter, public field, type, quota or policy is selected.
+
+
+## Q-S961-INT-2028, F-X405 freeze utility compares descriptive diff headers as source changes
+
+Source64's documentary freeze stopped after product editing and successful zero-delta formatting because SEMANTIC.diff and FULL.diff used different intentional target labels, semantic/field.rs and after/field.rs. The failed comparison wrote no additional product source and no compiler ran. INT adopts preserving that failed script/trace, comparing the actual patch hunks independently of descriptive header labels, and retaining whole-image equality plus forward/inverse recovery. Author reports the corrected documentary guard ended successfully with unchanged Field414828e5 and complete original scope checks. This is an evidence-wrapper correction, not a hidden source epoch, fixture waiver or runtime result.
+
+
+## Q-S961-INT-2029, F-X358 scoped replacement drops the owner before its borrowed related sources
+
+Actual Native Source19 build Root62335 wait30d9fb stops with E0505 at document.rs56633. Production replace_scoped_candidate obtains related sources through read.owner, then drops read before related. INT adopts the correct dependency order: drop canonical, related, then read, before ending the read phase and mutating the candidate. Preserve all existing scopes, source/currentness and custody behavior without adding Clone, widening lifetimes or changing APIs. No catalogue or test body ran. Independent affected review and a rebound first Native batch remain due.
+
+## Q-S961-INT-2030, INT compiler-stop handover misclassifies a production site as a test
+
+Root's sealed Source19 compiler-stop HANDOVER incorrectly calls the E0505 location a readonly-generation test. Actual source identifies production replace_scoped_candidate at document.rs56306. INT adopts preserving the original sealed evidence and adding CLASSIFICATION-ERRATUM.md plus its separate manifest to correct that classification. Actual raw diagnostics, owner wait, one compiler child, zero test bodies and released lane are unchanged. This reporting correction supplies no compilation or runtime credit.
+
+
+## Q-S961-INT-2031, F-X405 successor helper renames a historical restoration receipt key
+
+Root pre-execution review finds the Source64 preparation1 history condition reading exact_Source64_restoration_verified_after_wait from actual Root75439's immutable owner receipt. That receipt correctly records exact_Source63_restoration_verified_after_wait and the restored8ba6 preimage. Source64 was authored afterward. INT adopts preserving preparation1 as unused, correcting the historical key in a separately sealed preparation2, and checking the condition's actual field schema against the real receipt. Keep the same26-child scope, current Source64 images, exact restoration and deciding semantic kill checks. No receipt rewrite, source change, authority, compiler or runtime is selected by this wrapper correction.
+
+
+## Q-S961-INT-2032, delegated test-helper branch interrupted by platform content filter
+
+The Source64 preparation2 helper task ended with a platform content-filter block before any execution grant. INT stops that temporary production-alteration test branch under the user instruction to avoid work that triggers such restrictions. No broader-access route or repeated attempt is selected. Root rehashed current Field414828e5 unchanged, with no active temporary alteration. Continue ordinary document implementation, compilation and unmodified-source regression tests. Preserve existing evidence and leave the unperformed sensitivity explicitly pending, without representing a filter failure as a code defect, semantic result, gate waiver or whole-story completion.
+
+
+## Q-S961-INT-2033, F-X387 Simple address-collision premise disagrees with actual paths
+
+Actual Source82 batch Root29094 waitc1ba0a qualifies five whole partner bodies and reaches the Native domain test's complete complex iteration before entering Simple. The Simple assertion at comparison.rs50692 claims equal untagged addresses, while actual control physical path[0,0] differs from RunProperties[0,1]. Its later tail is unvisited. INT adopts tracing the real fldData/control/run coordinate construction and correcting the factual fixture or contract with true source-kind/context/custody requirements retained. Do not invent equal coordinates, silently delete the deciding requirement or relabel the whole failed body as passing. The source-cited complex iteration progress and five complete passes remain actual qualified evidence.
+
+
+## Q-S961-INT-2034, F-X358 raw related producers lack the actual context callback they need
+
+Read-only Native next-cohort mapping identifies lower placeholder.rs3977 try_edit_header_footer and4774 rewrite_notes taking paragraph-only edit callbacks, while raw block/text-box writers serialize owned paragraphs and tables at3162,3219 and4993 before Native save. CT_HdrFtr and note/comment roots retain such children as raw XML, so root-only Native completion cannot supply their table context or repair output after the first write. INT adopts a bounded sole-plan callable/consumer/error/work design for genuine context transport at those actual producer seats, independently reviewed before any additional public API. Preserve old global traversal, parse only once, retain raw XML, use actual destination/table style and existing Layout policy, and introduce no lower-to-Native/Layout dependency or invented table=None context. Already approved root-owned, REF/evaluator and lifecycle work remains separate and due.
+
+
+## Q-S961-INT-2035, F-X405 sectioned test attributes recurring work to the part root
+
+Actual ordinary Source64 batch Root28208 wait11332b has nine complete bodies PASS and two assertion failures. BODY02 stops at field.rs33127 before its section metadata and custody tails. The new fixture assumes part-root xmlns:host is charged on every rich record. Actual lower document.rs17026 writes that namespace as ordinary root metadata, while the repeated plain paragraph has no retained declaration to emit. INT adopts a genuine parsed paragraph with a used namespaced attribute, independently asserted original storage and source-derived input allowance, separately labeled flat and rich negatives, and all original healthy controls and unvisited tails retained. The detailed proposal in F-X405-Source64-ordinary-two-failures-cause-20261202/REPORT.md needs independent contract review before implementation. No production quota or accounting change is selected.
+
+
+## Q-S961-INT-2036, F-X405 empty-note test expects zero real work to refuse
+
+The same actual ordinary batch BODY07 stops at document.rs113424 when healthy zero-input parent successfully creates empty footnotes. Existing lower footnotes.rs282 emits fixed scaffold without dynamic namespace work, and Native document.rs114049 already specifies this healthy-zero success. INT adopts exact ordinary empty-note bytes and successful inherited-parent status under that healthy input, plus a separate genuinely refused-parent negative retaining invalid-kind, existing-part and name-assignment priority. Test both note kinds and retain all custody tails. Independent contract review and actual affected whole-body rerun remain due. No artificial fixed-root charge, waiver or production change is selected.
+
+
+## Q-S961-INT-2037, F-X358 template no-change return drops completed properties
+
+Actual first Native Source20 batch Root9692 wait9cc7ed compiles and qualifies11 complete bodies, while BODY04 fails at document.rs63000 because the unchanged template call leaves required Ruby properties absent. Production template.rs2791 discards complete_current_ruby_properties Boolean, and the changed decision at3060 excludes that actual materialization before the no-change return at3292. INT adopts retaining the actual completion Boolean and including it in the existing publication decision, without changing the public replacement count, callback behavior, original operation/input owner or validation/reopen/commit ordering. Keep the complete existing legacy and both versioned/formatter assertions, add an already-complete no-op custody contrast where necessary, then independent affected review and the actual failed whole-body rerun. The11 passed partners retain exact prior source scope. No fabricated fixture, new API or unconditional commit is selected.

@@ -10038,3 +10038,91 @@ Then execute the unchanged full Native Source78/79 domain body: actual four comp
 ## Q2018 exact current witness-storage oracle
 
 Root corroborated the existing minimal Text emission equation at lower properties.rs8208 through8217 and Source80's two actual fixed locals observed at emission_nodes entry. Adopt the exact addition of std::mem::size_of::<Option<(usize, std::ops::Range<usize>)>>() plus std::mem::size_of::<Option<usize>>() to expected_fact_capacity. Keep every old term, exact equality, vector-capacity check, overflow and failed-prefix predicate. Amend only the description to include actual namespace-child witness headers. No production or fixture change, relaxed bound, computed-afterward observation, quota or new API follows. This is an actual source-derived expected-work update before the first affected batch, not an observed RED. Different applied review and complete existing legacy-ownership/work unit execution remain mandatory alongside the new lower unit and unchanged Native domain body.
+
+
+## Q2001 adopted retention of the verified current child view
+
+Root read the complete cause6 proposal and corroborated Native record selection/retained projection and lower retained_control's unconditional plain copy. Actual Source81 qualifies the edited chosen nested route but not original channel or retained selection. Adopt this bounded existing-state retainer repair under the same Q2001 remediation. Factor the substantive child schedule predicate for its two actual consumers, retain only the real chosen whole current namespace-child view, preserve exact copy identities and all original/internal source proofs, and count actual retained metadata work without new Body input. Keep every arbitrary/partial copy behavior unchanged. Implementation must ACK this exact successor, pass a different applied review, and qualify actual retained lower counterparts plus the full unchanged Native body. No diagnostic-only rerun, new public API/permission or current GREEN follows.
+
+# Q2001 retaining an already-qualified namespace-child root
+
+Normal read-only shipping diagnosis after actual Source81 combined run. Native comparison remains7016a667, lower properties8afb16e4. Actual Root97356 waited1ba53c exit1, immutable execution122-member manifest a47bf76c17b1a2c68d3de15213a267c00190972e7ec1df21221cf56ab0b985c7. Five whole lower/Native partner bodies pass, including the new complete-child root and all missing-source controls. The full Native body still fails policy2 selected source, with chosen route now Some([(Control,2),(Control,0)]). This proves the edited source channel now exists with that correct route. Source0 and later policy2 checks remain unvisited. No dynamic inner lower return site is claimed.
+
+## Concrete remaining loss
+
+Native FieldReadonlyControlSource::retained at comparison.rs643 through678 derives a real retained-control result and emits it through the existing projected capture. Lower retained_control at properties.rs3127 first calls chosen_control_node, which requires successful current emission and an unambiguous real original control association at3209 through3250. It then unconditionally calls copy_parts at3141. copy_parts at1978 through1995 calls next_view with frame=None and a one-Prior schedule, so even the correctly selected whole current namespace-child root loses its actual producer frame and three-piece schedule.
+
+The new Source80 witness intentionally refuses to give arbitrary copy_parts a missing-parent privilege. Consequently the retainer's plain copy cannot keep the nested root available when its original immediate parent is omitted. The unchanged missing-parent guard at2846 rejects that new unframed current root. Native projected capture may retain the tree, but emit supplies no metadata, so Self::of cannot supply selected. This is a deterministic source incompatibility on the already-qualified whole-child path, independent of whether a different earlier absence also exists. It is not proof that a specific uninstrumented return executed. In particular, source0 is not claimed observed.
+
+## Bounded private implementation
+
+Factor only the substantive current namespace-child schedule predicate from emission_nodes into one private method on the existing captured tree:
+
+```rust
+fn current_namespace_child_span(
+    &self,
+    work: &mut FieldControlMetadataCaptureWork,
+) -> Option<(usize, std::ops::Range<usize>)>
+```
+
+It keeps every existing frame, exact Prior/Generated/Prior, same-prior, contiguous-range, checked-length and attained-end test. Emission and retention are two actual consumers. The existing emission caller keeps its same witness header accounting and unique whole closed/covered root walk. There is no second forest walk, public API, new type or permission flag.
+
+In retained_control, after existing chosen_control_node succeeds, use the preserved-view branch only when its selected range is exactly0..current.output_len AND the shared real namespace-child predicate succeeds. The selected control is thus the actual complete current root that emission already proved closed, covered and unique. An arbitrary frame-less copy, nonwhole selection, malformed schedule or unavailable chosen association keeps the existing copy_parts path and its existing success or refusal. Do not promote such a view or synthesize a namespace frame.
+
+The preserved-view branch clones the actual existing captured tree state, not a new XML projection. Use existing clone_views, actual Arc::clone(data), current=self.current, pending state and the existing result type. Keep the original view indexes, three-piece schedule, frame, namespace gaps, closed-run evidence and all original copy edges EXACT. Do not call copy_parts and discard its new view, append a dummy copy, call child with invented insertion operands or manufacture a new Generated piece.
+
+The result.covered must stay in actual current-output coordinates. Derive it using the existing segments_for(current,0..len) and actual data.covered filtering pattern already used by close_run at1995 through2030, observing its real vector growth and predicates. Generated namespace gaps remain uncovered. If that actual projection unexpectedly fails, return pending with its real incurred work, not invented full coverage. Existing successful chosen_control_node already used the same immutable current projection, so no new source acquisition is required.
+
+After either branch, keep the existing optional actual root-selection attribute/scope/name handling and final work merge at3142 through3202 unchanged. All Native retained-operation, original_node, chosen-route, published-domain, role, captured source/model, expected reconciliation and pending guards remain. Native comparison and its complete regression test require no edits.
+
+## Storage, copy identity and errors
+
+The new retained-current result has actual cloned metadata ownership. Existing clone_views accounts real pieces/ends/frames/binding strings and vector capacities. Record the real Arc copy and captured-tree header as the existing close_run cloning pattern does. Count the new chosen-range/schedule predicates with existing source_route_steps. Any new retained witness Option header uses actual size_of in the existing fact-capacity unit, once at the real caller. Emission's old witness header equation stays unchanged, preserving the precise Source81 minimal Text expectation.
+
+No XML parse, writer, Source/Input acquisition, additional Body capacity or new budget is introduced. No clone occurs merely to satisfy an invoice. Keeping current indexes means chosen_source's original copy-edge identities remain the same, rather than being replaced by an unqualified one-Prior view. Current metadata can still select the actual restored root attributes through the existing root_selections logic. All failed prefix work survives through the old final merge. Public retained_control and every existing caller signature remain unchanged.
+
+## Required directed qualification
+
+Extend the existing new lower unit only with actual retained-control counterparts for its already-qualified nested and tc-owned whole child views. Use each view's own real selected control and own optional restored root. Require actual successful current metadata, exact original forest/closed bitmap/route and the SAME actual copy edges and current view identity as before retention. This directly rejects the old copy_parts regression. No hand-constructed identity is accepted.
+
+Keep all existing arbitrary-copy, partial-root, non-whole-root missing ancestor, multiple-copy, malformed-frame and malformed-schedule negatives unchanged. They must remain unavailable rather than inherit this branch. Keep top-level legacy copy/retention and all exact work equations. Then run the unchanged full Native domain body through all four policies, reconciliation/custody and Simple case. Current Source81 five passing partners remain their actual prior epoch until requalified on the changed lower implementation. No further diagnostic-only rerun is proposed before this concrete retainer loss is reviewed and adopted.
+
+
+## Q2033 proposed factual correction to the Q1994 Simple path premise
+
+Root read this complete source-cited proposal after actual Source82 reached the Simple assertion. It is a concrete recommendation for different changed-contract review before adoption or test edits. Preserve the original fixture and production, true kind/context/physical ownership requirements and all subsequent tails. The unsupported necessity and collision claims must be withdrawn explicitly, without manufacturing a different case or claiming unperformed evidence. Existing five current partner passes and reached complex-iteration assertions retain their factual scope.
+
+# Q1994 Simple coordinate-premise erratum
+
+Read-only factual contract and test correction proposal. Current lower Source82 and unchanged Native comparison7016a667 remain frozen. Actual Root Source82 combined29094 waitedc1ba0a exit1 has five complete partner passes. The whole complex iteration now completes all four readonly policies, unchanged reconciliation and custody. The Simple iteration reaches the existing full-key equality at comparison.rs50692 and reports actual control physical_path[0,0] versus direct RunProperties[0,1]. Its later expected/read-only/reconciliation/custody assertions remain unvisited. The existing error does not print the role index. No source, progress, runtime, formatter or production mutation occurred in this analysis.
+
+## Source-defined coordinate construction
+
+Lower simple_ownership_action at text.rs18107 treats qualified leading fldData as LeadingData. simple_result_ownership at18273 consumes it and advances the selected result start. parse_simple_field_body at17288 through17315 obtains result_bounds, inherits the real producer's current physical prefix and passes only raw[result_bounds] into parse_ordered_field_result_observed. That function at18348 through18396 wraps only this subset in a paragraph and forwards the existing producer.
+
+The real CT_P parser starts producer_element_ordinal at0 at text.rs27749 and advances it for actual result children at27764. Its first control gets that current ordinal through physical_path.push at27883 and the actual adopt_control at27902. The genuine origin preserves that path at4650, the producer receipt copies it at3727, and Native FieldMetadataProjection uses control.original_path unchanged at comparison.rs15082 through15086. For this sole outer Simple Field, the inherited prefix is[0] and its first actual result control is child0, giving[0,0]. The excluded leading fldData does not turn it into child1.
+
+Native comparison independently starts the Simple result after the actual fldData at comparison.rs41776 through41779 and passes only that remaining result slice at41817 through41822. field_result_source_paragraph at42889 wraps that actual result. RunSource::capture at22740 through22819 walks that paragraph's real element children with its own ordinary path counter. The control is first, the following direct A run is second, so the run path is[0,1]. This agrees with the observed tuples. Moving a synthetic ordinal or counting removed fldData only on one side would corrupt the source facts.
+
+## Explicit withdrawal and preserved contract
+
+Canonical F-X387-design.md9942 asserts a source-derived leading-fldData cross-kind collision and9944 demands this fixture reject a vector-only repair. That factual counterexample is disproved for the actual supported fixture. Withdraw its old-vector collision, necessity and any associated discrimination or sensitivity credit. Earlier Source75 static claims were unverified, and earlier runtime failed before reaching this Simple assertion. Preserve those sealed records and append an operative erratum, rather than relabeling them successful.
+
+The current production kind law remains None for ControlPayload/guard and Some(actual domain) for RunProperties. This proposal does not remove that approved discriminator or claim a universal absence of cross-kind aliases. It does not prove that this fixture needs the Option to prevent a collision. No different supported collision fixture has been identified. A different genuine independently established example would be necessary for that withdrawn necessity claim, but inventing or retuning one is not required to qualify the true same-Field mixed control/Run behavior of this unchanged fixture.
+
+## Exact bounded replacement assertions
+
+Change only the failing Simple branch of the existing test. Keep both full literals, parsed models, actual owner extraction, current kind-tag assertions, all previous source/coverage/domain checks and every pending/expected/readonly/reconciliation/custody tail.
+
+Replace full-context-plus-physical-path equality with exact equality of the genuinely shared Field context only: story, owner_path, field_slot and result_route. Keep ControlPayload.run_domain=None and RunProperties.run_domain=Some(empty). Independently require control.address.physical_path==[0,0] and run.address.physical_path==[0,1], with simple/role labels. Require the two complete addresses to differ. This preserves a substantive positive joint-owner test and rejects fabricated or shifted coordinates instead of silently deleting coverage.
+
+Add the actual existing record/part proof for that control. For each actual role, borrow its existing original or edited Document and inputs[role], then get that document's genuine package part by doc_part_name. Derive the expected control interval independently from the unchanged literal's unique <w:sdt> through </w:sdt>. Obtain control.record.control_physical_proof(control.site, part.as_slice()) and require Some. Require proof.0==control.original, proof.1==the independently literal-derived interval, and a nonempty actual opening-source proof. Require control.association.part_range(control.original.source.clone())==that same interval, control.address.physical_path==control.original.path, and the held part bytes over the interval equal the original input bytes. Keep actual input_role and association.role equal to this loop role.
+
+The existing direct-run coverage loop already proves the real A text interval and complete scalar coverage independently in both roles and requires the actual run path[0,1]. Keep it exact. Do not reconstruct a parser, edit the fixture, fabricate keys, borrow another policy source, reset counters or weaken a shipping predicate. Added proof observations precede the existing stage baseline, preserving truthful work interpretation.
+
+This is a concrete test and contract premise correction, not a production fix, deliberate production weakening, observed mutant result or new source permission. The next independent changed-contract review should approve only this truthful invariant and explicit withdrawal. A separate test-only source grant and actual complete Simple/body qualification remain required. No current whole Native PASS or LOCAL is claimed.
+
+
+### Q2033 INT adoption after independent contract pass 1
+
+INT adopts the preceding factual path-premise erratum and replacement proof contract. Independent review `.claude/reviews/F-X387-Q2033-simple-path-contract-pass-1.md` is819ad78ae74ae43165ea8e9579fa28a145a18d1c472c58df9db097e245c41617 with0 defects,0 smells and0 nitpicks. The old collision claim is withdrawn. Source83 may change only the affected test assertions and add the cited real physical-proof observations. Production remains Source82. Actual complete affected-body qualification remains pending.
