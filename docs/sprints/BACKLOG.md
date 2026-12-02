@@ -11109,3 +11109,35 @@ Source23 pinned two-file formatting exits0 with empty stderr. Its documentary pr
 ### Q2051 formal stopped-worker status and policy evidence
 
 The canonical run state now records F405 blocked, preserving its owner, original Base, dirty worktree and the interrupted partial source. This is the existing stopped implementation condition, not a new product finding or permission to resume that task. F358 and F387 continue independently. The mandatory post-status policy successor passes256 tests with2 expected skips, actual Root5364 personally waitedebfc6e exit0. The first sandbox-restricted attempt remains failed environment evidence under Q2065. No completion, provider ancestry, dependent unblocking, broader access or final gate credit is granted.
+
+
+## Q-S961-INT-2067, F-X358 persistent font fixture cannot reconstruct an unstored main part
+
+Actual Source23 Root71507 personally waited2853b0 outer1,54END114guards23 wholePASS3FAIL. BODY02 stops at document.rs62969 with NoDocumentPart during its new genuine from_package prerequisite. The fresh fixture does not establish its intended font refusal or later note/custody tails. INT adopts tracing the actual minimal-package storage state and preserving real normal publication before reconstructing the package, with no loader/error waiver. Independent bounded correction and affected qualification remain due.
+
+## Q-S961-INT-2068, F-X358 revision replacement reaches changed Ruby source identity
+
+Source23 BODY04 now passes earlier strict ordinary replacement checks and reaches placeholder.rs5585, where the revision case fails the genuine source-fact Weak identity assertion. INT adopts tracing the actual revision edit/refresh ownership path before selecting a correction. Retain strict source/Ruby value/raw invariants and distinguish actual original-source identity from reparsed source-equivalent state. No copied source receipt or softened identity oracle is authorized. Later cases remain unvisited after the actual panic.
+
+## Q-S961-INT-2069, F-X358 existing anchor test sees two typed runs instead of three
+
+Source23 BODY22 reaches placeholder.rs6760 and fails the existing typed-run count assertion, actual2 versus expected3, after count1 succeeds. Output serialization/order assertions are unvisited. INT adopts source-defined diagnosis of the actual paragraph Ruby representation, anchor placement and matched-run removal before changing product or an oracle. Do not infer loss or correctness solely from typed vector length, discard the old output checks or attribute this old partner to Source23 without evidence. Actual complete mapped endpoint/fallback/raw-block tests pass separately.
+
+
+## Q-S961-INT-2070, F-X387 local-domain test reaches a missing actual root Field
+
+Actual Source86 Root82465 personally waitedd358e0 outer1,3END9guards. Fresh Native build and exact44 catalogue pass. The coherent batch has43 complete PASS,1 FAIL and0 ignored. Both new Source86 families, the original nested acceptance body and all14 original protected-formatting partners PASS. The old local-domain body progresses beyond its former bare-result assertion and fails at comparison.rs49100 in its actual-root helper. INT adopts source-defined diagnosis of the reached fixture and caller before selecting a bounded correction. Preserve the old whole body, domain checks, current typed/raw distinctions and unvisited tails. No automatic retry, output waiver, Source86-only attribution or LOCAL completion is authorized.
+
+
+## Q-S961-INT-2071, F-X387 proposed control-owned empty Run has zero getter rows
+
+Independent Source87 contract pass1,cf41cb17a93d7d10b45b3834209b9ae01090b461e12b3fb6c253110588f4fa0d, identifies one proposal defect. A result control selects actual ordered-result ownership. Its paired empty Run has no RunContent, so the ordered getter returns a present zero-row vector rather than the standalone root singleton fallback. INT adopts preserving the exact selected wire, asserting real ordered ownership and typed empty physical Run, and requiring zero getter rows/owners. Original G0, missing-child Source, physical path/span, incomplete display and custody checks remain exact. No production change or runtime pass is inferred.
+
+
+## Q-S961-INT-2072, F-X358 Ruby handback needs concrete current-state and namespace operands
+
+Independent Source24 contract pass1,8dd912085d8d72e9502095fa638d308f0558c4c2d64380d556ce6ca924b83fe5, reports1 defect. INT adopts specifying the exact private published-current-state predicate, all three actual writer/parser context operands and permitted namespace restoration/refusal relation before source grant. Ordinary CT_Ruby equality omits fact/context and inherits weaker nested Field equality. Exact source-state equality requires the original fact and cannot validate a fresh parsed output. Pair actual same-publication paths/slots first, then use value/context only as coherence guards before cloning that actual prior owner with its state/fact. Keep Field-only behavior, aliases/work and all strict Weak tests. Source24 revision2 and different contract review remain due, with no source implementation or runtime permission inferred.
+
+## Q-S961-INT-2073, F-X345 readiness amendment introduced a prose semicolon
+
+The F345 design-author gate finds one newly authored prose semicolon in its representative table row at plan386. INT adopts the punctuation-only correction and preserving the first failed prose epoch in the existing readiness handover. Final author prose check is0 violations. The plan remains draft, with genuine missing source-pinned both-direction Ruby/Field prototype and both-reader outcomes still required before approval, plus actual F358 LOCAL/integrated dependency completion before claim. No product, test, status or approval change is granted by punctuation cleanup.
