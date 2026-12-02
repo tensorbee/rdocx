@@ -12112,3 +12112,26 @@ Source91 author utility stops after its bounded test append and successful pinne
 ## Q-S961-INT-2087, F-X358 fresh New nested Fields cannot receive Parsed origin registration
 
 The Source24 implementer identifies a concrete eligibility seam in the required whole previous Ruby clone. A fresh nested Field::from_instruction remains FieldSource::New, while existing register_forwarded delegates to register, which requires a Parsed receiver and exact retained raw-source/map length. INT adopts explicitly reconciling generated New coherence facts versus genuine retained Parsed origin transfer before that affected integration. Preserve New as New and existing source-role/length/path checks. Do not mint incoming Source, reclassify the receiver, import a generated map as Original or silently omit required eligible Parsed rows. A bounded contract case table and different independent review must close the condition. Existing fixture fixes and unaffected producer/read integration can continue with the affected handback checkpoint preserved. No compiler, API or source-permission workaround is selected.
+
+
+Q2087 also applies to retained Parsed owners: the whole previous Ruby clone keeps its actual old raw_xml and source allocation. A newly emitted/read map may have a different length/view and must not overwrite that allocation's existing map. Preserve the actual matching prior source/registry record. Any forwarding must prove the final retained allocation, raw view, role and exact length, while missing genuinely required Parsed authority remains a refusal. Produced numeric/current coherence rows are not incoming source authority. This is the same source-view eligibility correction, not a new source permission.
+
+
+## Q-S961-INT-2088, F-X358 ordinary model-only callers can pass Some with no prior registry record
+
+Independent Source24 contract pass5,d371a4fbdc9ec714b926769c73ed43af78804dd8ff819a6333ce1c751dc49a93, finds one missing real eligibility case. rebuild_ruby_property_field creates model_field work with an empty origin registry and budget membership only, then passes Some to handback. Existing parsed Ruby setter fixtures contain genuine unregistered Parsed descendants from ordinary no-map construction. The revision4.2 origins=None row does not classify this supported route. INT adopts explicit actual caller/admission/source-role classification for model-only Some, preserving its Parsed/current/raw state and absent registry disposition after complete coherence. Some alone supplies neither authority nor universal refusal. Preserve strict refusal for genuinely required mapped authority that is missing. No generated map, Original record, source-role promotion or silent required-Parsed fallback is allowed. Different revised contract assessment precedes the affected source branch, while unaffected implementation continues.
+
+
+## Q-S961-INT-2089, F-X387 deferred test counts constructor rows before finalization
+
+Actual Root29680 personally waiteda21eec outer1,3END9guards. Fresh lower LIB and exact19 catalogue PASS. Complete lower batch yields18PASS/1FAIL/0ignored. Extended hyperlink/revision body fails at text.rs43019, constructor.controls.len actual2 versus expected1 in its first new ins continuation. Its original Complex prefix and the new deferred Simple own binding/same-open-empty-holder/source recipe checks precede the failure. Finalization, whole refresh, inactive and moveTo tails remain unvisited. INT adopts tracing actual current versus superseded constructor-row lifetime before any correction. Preserve the actual failure and require independently justified current-origin predicates, without learning an expected count from2, weakening completion or changing production. No full deferred or19PASS claim is made.
+
+
+## Q-S961-INT-2090, F-X358 new Ruby read output would enable old source collection
+
+The Source24 implementer traces revision try_from_raw_with_read_output and parse_revision_content_with_facts. The latter gates old extra_maps/text_facts/nested_maps collection on its existing output Option before the later output/input append conjunction. Reusing this operand for new ordinary Ruby facts would activate old source-bearing collection when mapped is None. Gating every old output on input would instead alter existing ordinary output=Some/input=None wrappers. INT adopts a separate optional private Ruby factual output on the existing revision read cores, preserving old source-output operands and old wrapper staging/observing modes exactly. No new public API, wrapper framework, source role or observer flag is selected. Different contract review precedes the affected read branch, while other implementation continues.
+
+
+## Q-S961-INT-2091, Hour282 handover confuses linked version with dependency count
+
+Root reads the sealed282 preparation handover's phrase thirteen linked dependencies. Actual authenticated F345 reader closure is three packages, cmarkgfm and two dependencies, while its linked library version is0.29.0.gfm.13. INT adopts an explicit separate factual erratum preserving the sealed six-member preparation and all scripts. This wording does not affect cleanup scope, hourly timing, source or reader qualification. Root launched the authenticated unchanged timer while retaining the documentary correction requirement. No new acquisition or replay is warranted.
