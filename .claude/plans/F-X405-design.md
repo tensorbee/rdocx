@@ -24487,3 +24487,41 @@ The original source/read/error/Word/Source/map/currentness and input-fold contra
 INT adopts the different shared error-boundary escalation06dc609d48b5a546eaef2af557c2a0105bb6ffa7ad6f3418f913313411fb7fe5. Source43 actual Root43978wait1/37memberab7cdc40 reaches live ownership equality and a real22-byte producer Err, then fails only because the direct lower error is compared with Native Display. The lower public Result carries rdocx_oxml::OxmlError::InvalidValue with exact payload Body raw namespace output exceeds admitted source work. The later Native graph converts that error and retains its OXML parsing error prefix.
 
 Permit Source44 to change ONLY the direct producer assertion to that existing public variant and exact payload, plus worker progress. Keep the original28/K124/216/16/22 setup, live graph, later Native display, old finalizer/custody/None assertions, every production byte and both passed partner tests. Preserve both failed epochs and unvisited tails. No new public API, error type, allowance, namespace/copy/Source policy or relaxed generic is_err oracle is selected. Different affected source review and actual changed-test qualification still precede a new PASS claim. All full F405 acceptance and final debts remain.
+
+
+## Q1991 contextual DocPart constructor closure amendment, 2026-12-02
+
+Root selects this bounded missing callable under the standing S96.1 ruling, subject to actual different-agent contract assessment and adoption before affected implementation. The complete1749166Bcec1 prefix remains historical and operative except for this explicit additional seam. Existing Q1810/D2/Q1815/Q1817, every original acceptance/caller/profile/LOCAL/input/Word/resource/HLD/final requirement and all unresolved real root implementation debt remain. This is part of this sole plan, not a second design.
+
+Actual Native create_from_fragment calls CT_DocPart::from_body_xml on the actual extracted fragment Body. Existing lower glossary.rs:369 only offers from_body_xml(content: &[u8]) -> Result<Self>. Its fixed docPart namespace wrapper, declaration/doctype validation and parse_doc_part(...,None) do not accept the genuine original host-plus-fragment parent. The already existing replacement method is a different mutating operation and must not be used with a dummy entry merely to simulate creation. No generic fresh account or generated Body is a substitute for the selected original input roster.
+
+Add exactly one doc-hidden public companion in existing lower glossary.rs:
+
+```rust
+impl CT_DocPart {
+    #[doc(hidden)]
+    pub fn from_body_xml_with_body_work(
+        content: &[u8],
+        parent: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Self>;
+}
+```
+
+Share the actual existing substantive construction once through a private optional-parent implementation. Its two real modes are the unchanged ordinary public constructor and this inherited Native create path. Ordinary from_body_xml keeps its signature and its exact existing fixed wrapper, validation, body parse, resulting properties/raw bytes and source_span=None. It does not silently acquire or finish a new operation. The new companion borrows the caller's real parent and supplies Some(parent) to the existing parse_doc_part and actual body WordParseContext continuation, never a parsed replacement's own account.
+
+For the inherited fixed-root producer, create the actual pending BytesStart(w:docPart) and push the original fixed xmlns:w/W_NS with the existing checked preescaped declaration API before appending it. The serialized Start event must be the real emitted opening. Keep the exact following docPartPr and docPartBody bytes, supplied content, closing bytes and original double-quoted namespace spelling. No dummy debit followed by an unrelated literal, output-derived input, synthetic wrapper parse or extra reader. Failure must not append the refused declaration. Fixed operands do not supply a dynamically exercised arithmetic-overflow claim.
+
+The original validation and parse remain once, after that actual root construction at their old relative positions. A newly refused inherited namespace producer fails at its actual earlier producer seat, before a later validation or parse can be reached. Do not claim that an unreached later malformed-content error won. With a clear adequately funded parent, old malformed-content/declaration errors and their existing payloads remain unchanged. After successful parsing retain source_span=None and check that borrowed parent before returning the actual entry. Never finish a borrowed parent or install a partially parsed entry. Candidate-local allocation and old failure behavior remain the existing domains, not a new rollback or universal OOM promise.
+
+Only the actual already selected Native create_from_fragment root supplies the genuine original host-plus-supplied-DocumentFragment work through this companion. Its earlier metadata/checked-entry guards, original acquisition-before-clone and owned finish-before-commit remain as selected. The distinct building_block_fragment extraction at B639 uses ORIGINAL self Staging work and no dummy supplied Body. Actual replacement B353 keeps its existing purpose-bound replacement account. Existing Q1817 drawing continuation and selected glossary load/ensure/setter contexts retain their real owner and error positions rather than inferring funding from this constructor alone.
+
+The D2 retained XML roster/from_written_package/three actual factory sites/six negative literals and shared field_body_work_for_fragment collector remain the already approved mechanism. Existing lower ParseCaptureWork::for_document accepts actual borrowed original XML Arc handles, so this amendment adds no acquisition factory. Do not introduce a production helper used only by tests or suppress temporary dead-code warnings. Implement roster, its real shared collector and original-root consumers as a coherent phase, retaining literal and clone/Weak/classification tests. Native Root acquisition may never use compressed ZIP length, later normalized output or an invented supplied Body as input.
+
+Count this ONE additional public Rust constructor companion despite doc-hidden in the complete F405 public API/HLD10/client/three-host SemVer/F321 inventory. It is separate from F358's eleven coordination callables. No public state/type, trait, generic, crate, module, feature, Source role or quota is selected. Product files are existing lower glossary.rs and existing Native document.rs/field.rs/building_block.rs with other real existing selected caller seats only. Existing HLD03/04/10/12/14 work list remains.
+
+Local evidence must prove ordinary and inherited successful constructor bytes/models agree under a genuine original parent, sticky/shared paid-prefix refusal with no output-funded renewal, clear zero-input refusal at the actual declaration, inherited nested Body reader work, old clear-parent validation/error payloads, held-original custody and the actual Native create caller with original acquisition/finish/commit ordering. Preserve independent existing replacement and extraction positives. No compiled counterexample, public availability, root completion, roster proof or full provider LOCAL follows from this proposal. Different-agent contract review and Root adoption precede the new companion's source implementation. Already approved independent roster work may continue toward a coherent closure without claiming missing steps implemented.
+
+
+### Q1991 actual independent review and Root adoption
+
+Actual different contract pass1 reports0defects0smells0nitpicks, reportdceee4cae1300a3a135dba83120286a23c4e5d2ab40057d47906da83865bde51. Root adopts this exact bounded constructor companion and coherent original-roster/root closure direction under the standing ruling. The worker must ACK this precise canonical successor before affected constructor/root implementation. Existing shared-cohort runtime remains its actual prior epoch. No public source implementation, current root/roster/GREEN/provider/LOCAL or final acceptance is supplied by this design adoption.

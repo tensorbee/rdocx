@@ -11536,3 +11536,111 @@ Actual Source53 CHECK author54847 waited6c114d exit101 with all guards qualified
 ## Q-S961-INT-1968, F-X358 checked property installation misses current raw roots
 
 Independent Source6 pass6 f21622fab2092871f89485d9308d6c24fb3a36a3893e22dcdf1f036a0ddce1fc cites ruby.rs:649,668,671 and text.rs:3087. The new gate checks only the first root against five names, missing modeled/raw dirty cardinality and later current roots. Source-proved duplicate dirty or a later required root can commit before a later unrelated writer. INT adopts the approved shared substantive recognizer and complete direct-root walk, current namespace shadowing, required occupancy, combined optional cardinality and real parse errors before affected-slot commit. Retain qualified unchanged no-op and old lock/readiness/error boundaries. Add checked-installer duplicate/later-root/malformed negatives and foreign-root/opaque-descendant positives. This is static evidence, not an executed RED. Source7 separate remediation and different affected review follow. Native/layout/REF/evaluator and all whole-feature acceptance debts remain open.
+
+
+## Q-S961-INT-1969, F345 reader preparation assumes a custody handover filename
+
+Read-only preparation attempted ~/rdocx-temp-custody-20261112/s961-f337-design-1/HANDOVER.md and received ENOENT. F337 design line9 identifies that custody directory, but does not promise this exact filename. INT adopts locating actual durable completed F337 records and directory evidence before binding either reader. Do not infer the directory, source, reader or runtime artifact is absent, and do not invent an executable identity. Both real pinned readers and source-pinned representative composition remain required. No product, plan status or runtime result changes.
+
+
+## Q-S961-INT-1970, F-X358 captured Ruby property replay retains a new tuple
+
+Actual Source7 four-crate CHECK author15200 waited7b9084 exit101 with all4 guards reports E0308 at lower document.rs:5376, duplicated in lib/lib-test. Different Source7 pass7 d0f58c84298e001f31f311734ba749b62bd65abf634822abe46d5dcfc5940928 confirms this actual Result-only caller of the widened shared recognizer. INT adopts: Select only .1 inside the existing outer Ok, preserving the independent reader/context Result and original inner constructor Result. Do not question-mark the inner failure into the outer boundary. Root Source8 is the separate bounded author correction, no new grammar or source proof. Preserve failed20-member manifest13147826a325d9fd5770facb996e28a6095ba4898d8cb67e1db79b67e2199d68. Require different affected review and actual successor CHECK. No runtime or whole G1 claim.
+
+
+## Q-S961-INT-1971, F-X358 Empty Ruby property recorder receives a new tuple
+
+Actual Source7 four-crate CHECK author15200 waited7b9084 exit101 with all4 guards reports E0308 at lower document.rs:5797, duplicated in lib/lib-test. Different Source7 pass7 d0f58c84298e001f31f311734ba749b62bd65abf634822abe46d5dcfc5940928 confirms this actual Result-only caller of the widened shared recognizer. INT adopts: Select only .1 from the actual Empty-event decoder call before the existing record_ruby_property. Keep aliases, deferred Started capture and original negative constructor/error chronology. Root Source8 is the separate bounded author correction, no new grammar or source proof. Preserve failed20-member manifest13147826a325d9fd5770facb996e28a6095ba4898d8cb67e1db79b67e2199d68. Require different affected review and actual successor CHECK. No runtime or whole G1 claim.
+
+
+## Q-S961-INT-1972, F-X387 MX public comparison loses expected Field source correlation
+
+Actual Source71 support7 finite15 author54951 waitedf922e4 exit1 with all15 children ended and33 guards qualified. Fresh Native build and all7 catalogues pass, five complete bodies pass. This family fails its first Word public compare at comparison.rs:88726 with comparison cannot correlate expected Field source policy. Dependent lifecycle and later cells remain unvisited. Together the actual six publication bodies yield24 complete cells,2 failed frontiers and18 unvisited cells, with Q194 maps independently passing. INT adopts tracing the shared actual correlation invariant and original/source/observer/registry interactions before selecting a repair. Preserve both failures, every old assertion and independent Q195 baselines, and137-member manifestd5c7a1a08b0283aa2f6ce90013b755cb39ae9da8aa5ffd958044b7e1ea0aa2f3. No fixture relaxation, fabricated Source, blanket None or assumption that these ordinary failures are the separate missing F405 provider hook. Separate cause, remediation, independent review and actual changed-case qualification remain required.
+
+
+## Q-S961-INT-1973, F-X387 MX-plus-Z public comparison loses expected Field source correlation
+
+Actual Source71 support7 finite15 author54951 waitedf922e4 exit1 with all15 children ended and33 guards qualified. Fresh Native build and all7 catalogues pass, five complete bodies pass. This family fails its first Word public compare at comparison.rs:89126 with comparison cannot correlate expected Field source policy. Dependent lifecycle and later cells remain unvisited. Together the actual six publication bodies yield24 complete cells,2 failed frontiers and18 unvisited cells, with Q194 maps independently passing. INT adopts tracing the shared actual correlation invariant and original/source/observer/registry interactions before selecting a repair. Preserve both failures, every old assertion and independent Q195 baselines, and137-member manifestd5c7a1a08b0283aa2f6ce90013b755cb39ae9da8aa5ffd958044b7e1ea0aa2f3. No fixture relaxation, fabricated Source, blanket None or assumption that these ordinary failures are the separate missing F405 provider hook. Separate cause, remediation, independent review and actual changed-case qualification remain required.
+
+
+## Q-S961-INT-1974, F-X405 Source55 lexical preparation repeats source slicing
+
+Source19 stopped only its owned private census helper56920 with Ctrl-C, actual8423ab exit130, after identifying repeated slicing of the remaining large source in its masker. No product or progress write, process query, target or compiler occurred. INT adopts preserving the failed helper/trace and replacing that private preparation with positional compiled matching and existing bounded caller anchors. This is tooling preparation, not a product or runtime retry. Actual finite graph implementation and review still require their normal evidence.
+
+
+## Q-S961-INT-1975, F-X405 Source55 pre-write guard assumes the wrong map schema
+
+Source19 reports actual stopped4149fd1 KeyError before product or progress writes. F405 Source54 tracked rows use fs_mode, while the earlier F358 map used mode. INT adopts reading and honoring the actual7563 tracked rows,355 hash-dict inputs and config/HLD pin schema. Preserve the failed helper and correct only its guard, without overwriting source or evidence. This is preparation, not compiler/runtime evidence.
+
+## Q-S961-INT-1976, F-X358 decoder test assumes an intentionally tolerated input fails
+
+Actual Source8 lower14 finite29 author72439 waited3ed41c exit1 with all29 children ended and61 guards qualified. Fresh build and all14 catalogues pass, thirteen complete bodies pass. The decoder/lock body fails at text.rs:72911 before installer and lock tails because an unknown reference is intentionally retained by attribute_text and the toggle parser is permissive. INT adopts using an actual ordinary attribute decoding error in that same test, preserving the real shared-decoder error comparison, installer atomicity and lock priority. No product tolerance change or fabricated error hook. Source9 is a separate test-only correction using one non-UTF8 value byte with the same ASCII root framing. Preserve248-member manifest6d9964d461bdec40a1c547b10f0f1bd2ef5870dfd619ab67bf4c50c27c41d76e, independent review and actual affected-body requalification. Native/G1/LOCAL and all final acceptance debts remain open.
+
+## Q-S961-INT-1977, Source55 scope ruling assigns replacement input to an extraction root
+
+Root's initial scope wording incorrectly selected the supplied-Body factory for building_block_fragment extraction. Actual building_block.rs:639 and canonical F405 plan:12537 select ORIGINAL self.field_body_work(Staging) after checked_building_block and before its clone. There is no supplied replacement Body on this operation. INT adopts Source19's correction. The real Source33 for_document_with_building_block_body stays reserved for actual replace_building_block with its real replacement operand. Source55 extends the already approved selected B639 extraction, contextual factory and omission caller migration only. Retained fragment roster and independent fragment-root acquisition remain explicit later work. Do not count a dummy or unused snapshot Body as input, invent a compatibility account or claim full factory completion.
+
+
+## Q-S961-INT-1978, F-X405 Source55 repeats an already migrated closure
+
+Source55 Step2 preparation stopped before its writes because the generic finite-scope pass had already migrated fragment_note_dependency_in, and a later special-case expected the old closure. Step1's actual product changes remain preserved. INT adopts verifying the current closure carries the genuine inherited parent and old error order, then removing only the redundant transformation. Preserve the failed script and trace. No compiler, runtime or full-source acceptance follows.
+
+## Q-S961-INT-1979, F-X405 selected note publisher omits inherited transport
+
+Source55 actual importer closure reaches publish_fragment_note_staged_in, but the selected signature table omitted this core. Its Raw replacement parses CT_Footnotes and its append path performs old lexical splicing. INT adopts one final optional borrowed parent on the existing substantive core, explicit None on the unrelated ordinary facade and genuine effective-parent forwarding at both selected Raw importer calls. Contextualize the actual typed replacement read, preserve the lexical append without inventing a parser/wrapper/price, and check the same supplied parent after old success before package installation. Source work keeps its actual existing operation authoritative. Preserve old errors and no acquisition/finish/new input. Existing-file implementation, actual caller dispositions, independent review and qualification remain required.
+
+## Q-S961-INT-1980, F-X405 selected scoped tests use a zero-Body constructor
+
+The two existing selected omission tests use ScopedWordOperation::with_inputs, whose actual Body limit is zero. Their new inherited Body borrow cannot fund the old successful namespace output. INT adopts using the existing with_template_word_inputs_with_body_work constructor with the genuine original document Staging parent, actual original models/parts and empty actual template data. Keep every fixture byte, Source selection and old assertion. Retain real zero-Body refusal as a negative contrast where applicable. No dummy input, invented capacity, tuned quota or production account renewal is selected. Actual source and runtime proof remain required.
+
+## Q-S961-INT-1981, F-X358 Layout cannot access per-Ruby completion eligibility
+
+Actual existing Ruby eligibility and source_matches are lower-private. Layout's borrowed CT_Ruby cannot distinguish qualified unchanged incomplete legacy data from fresh incomplete data without duplicating that policy. The public CT_P aggregate predicate and Field rows cannot decide an individual owner in a mixed paragraph. INT adopts a bounded contract amendment to promote the existing substantive property_completion_required method to doc-hidden public, retaining its exact bool body and existing lower selector plus actual Layout consumers. False supplies no validation, Source, ready, publication or font-tier certificate. Explicit reset still forces selected recompletion even when baseline None would return false. Count eleven coordination callables and the additional method in HLD10/clients/SemVer/F321. Root appended the sole plan and invoked a real different-agent contract review before affected implementation. No new public type/state, allowance, clone or source role is selected, and no provider completion is claimed.
+
+
+## Q-S961-INT-1982, F-X358 Layout author utility repeats slow lexical iteration
+
+The Layout author reports an owned lexical iteration helper was interrupted before its first Engine source write, with its exit130 epoch retained. INT adopts preserving that actual helper/trace and using bounded positional source work, without a process query or product/runtime retry. Other earlier applied resolver/table/pass-context source remains explicit. Final coherent source and actual compiler/runtime qualification are still required.
+
+## Q-S961-INT-1983, F-X358 Layout author utility is invoked twice
+
+The Layout author reports one accidental duplicate author utility invocation, with intermediate images retained and the exact duplicate removed. INT adopts the bounded inverse and final outside-scope/current-source proof, preserving the intermediate author epoch rather than replacing history. No compiler, formatter or runtime success follows from that correction. Independent affected review must inspect the final semantic delta and actual caller transport.
+
+## Q-S961-INT-1984, F-X405 imported ZIP test requires Debug on a scoped source
+
+Post-freeze Source55 inspection identifies the new field.rs:33001 unwrap_err on import_document_fragment_content, whose successful tuple includes Arc<ScopedWordSource> without Debug. INT adopts one explicit let Err(error) extraction from the same single invocation, with panic on unexpected success, preserving original ZIP error and custody assertions. No new Debug implementation or weakened optional failure. Source55 frozen72-member manifestdc99a907318f74c87c7b2030ae57a6b1584011be9d215617d5d78b899c1df909 remains immutable with this known static debt. Source56 is the separately sealed17-member repair0743dece19e2fe5cd1a00a8300dec796e377c5ab5ab0f21be542aae45b895ada. Actual successor compilation and different complete affected review remain required before runtime or acceptance.
+
+
+## Q-S961-INT-1985, F-X405 comments branch rematches an unwrapped parent
+
+Actual Source56 CHECK99171 personally waitedf623b8 exit101 and different full pass6c8561d7a establish one root at field.rs:7287. The enclosing Some arm already holds a borrowed parent, while the nested writer incorrectly matches it as Option, producing4 E0308 lib/lib-test emissions. INT adopts direct comments.to_xml_with_body_work(capture) at that seat, preserving one writer, note-ID patch, contextual read, ordinary None behavior and all errors/tests. Source57 is the separately sealed correction1991660d. Actual Source57 CHECK17719/2c1112/0 and affected clean review compose with the prior full review, without rewriting its failed epoch. Full selected finite21 later completed all10 bodies under83804/4eb9b1/0,190-member manifest22332a2dcf88206902b88be1eef74011851872264d720d277b8838b6a54be5a5. This qualifies the bounded shared cohort, not remaining roster/roots/rich/provider/LOCAL/final work.
+
+## Q-S961-INT-1986, F-X358 furniture transport overlaps Engine and field borrows
+
+Source10 independent pass10 and actual four-crate CHECK75871/96429b/101 cite engine.rs:5560,5569 and5666,5675. Whole mutable Engine and its completion field are borrowed concurrently. INT adopts passing only actual Engine through the private furniture wrappers and borrowing its painting/completion fields disjointly at the real uncached measurement. Retain one actual operation context, all cache/error/drop/reset/public semantics and tests. No new manager, clone, TLS or public parameter. Source11 is separate remediation, old failed compiler evidence retained.
+
+## Q-S961-INT-1987, F-X358 spacing-only helper carries unused completion context
+
+Source10 independent pass10 and actual compiler warning cite engine.rs:17194. The helper only prices already laid-out spacing and borders. INT adopts removing its unused context operand and matching argument while preserving actual measurement seats. Do not rename it to suppress warnings or invent work to consume it. Source11 separately implements this bounded correction, with actual scoped qualification still required.
+
+## Q-S961-INT-1988, F-X358 retained table collector leaves error type ambiguous
+
+Source10 independent pass10 and actual CHECK101 cite table.rs:2034, E0282/E0283 from one closure. INT adopts explicit existing OxmlError on the retained collector result. Preserve both concrete collector instantiations, old rendering continuation skip, shared conditional/grid algorithm and checked growth. No new error type or duplicate traversal. Source11 is separate remediation, not a relabeled successful Source10 gate.
+
+## Q-S961-INT-1989, F-X387 directed test requires a policy for unchanged control payload
+
+Actual Source73 unit71654/e04549/1 fails the first ControlPayload presence assertion. Cause3 establishes that the modeled and captured payload includes control properties/openings, not child run formatting. Exact MX literals change only descendant b/i. The real recorder intentionally appends no policy for equal pieces at comparison.rs:39906. INT adopts an explicit test-premise correction: prove actual cached-owner control payload Some/equality and physical ownership, then assert the qualified no-claim disposition and reach existing RunProperties coverage. Correct both old/new mandatory presence oracles with that reasoning. Keep all4 literals, strict pending guard and expected/reconcile/custody tails. Original Q1972/Q1973 publisher-pending failures remain real and unresolved. No product guard, Source requirement, count or fixture is weakened. Source74 separate author/review/runtime is required.
+
+## Q-S961-INT-1990, F-X358 old test retains a removed furniture operand
+
+Actual Source11 CHECK32198 personally waitecd1fa exit101 reports one E0061 in the old header/footer test engine.rs:29296/29305. The three earlier roots are absent, but the private test call still passes an obsolete ninth context. INT adopts removing only that temporary operand, using the same actual Engine-owned context and preserving every fixture/assertion/production byte. Source12 is the separate correction5419c95c. Actual successor53810 personally waiteb8b69 exit0 with all guards and no errors/warnings plus different combined review are bounded compiler/source evidence. Five new Layout families remain unrun until their actual finite execution.
+
+
+## Q-S961-INT-1991, F-X405 fragment create lacks an inherited DocPart constructor
+
+Actual Native create_from_fragment calls ordinary lower CT_DocPart::from_body_xml, whose wrapper and parse_doc_part(...None) cannot carry the selected original host-plus-fragment account. Existing replacement mutates a different owner and cannot substitute through a dummy entry. INT adopts one doc-hidden public from_body_xml_with_body_work(content,parent) companion sharing the actual constructor, checked real pending namespace opening, same inherited body reader, source_span=None and borrowed post-success refusal check. No acquisition/finish/output input, new type or lower acquisition factory. Ordinary old constructor remains exact, and new producer failure priority is explicitly documented. D2 XML Arc roster/three factories/six negative literals/shared collector/real original-root consumers form a coherent closure, not unused warning-suppressed seams. Different actual contract pass1dceee4cae1300a3a135dba83120286a23c4e5d2ab40057d47906da83865bde51 is clean and Root adopts canonical1756005B463955d97ff8308928dff8d6af912bd87a620585b962cc0c45861c63a9a6a2b3. Count the extra public method in complete F405 HLD10/clients/SemVer/F321. Source58 must ACK before implementation, and no actual provider/root/LOCAL qualification is inferred.
+
+
+## Q-S961-INT-1992, F-X405 contract prose gate correction
+
+Actual Root prose_check reports one prose semicolon in the Q1991 contract amendment at F-X405-design.md:24522. INT adopts replacing that punctuation with a full stop and sentence capitalization. Contract meaning, reviewed implementation scope and prior source ACK remain historical facts. Root reruns the prose gate and notifies the active author of the exact successor plan identity. This editorial repair does not authorize additional implementation or claim runtime qualification.
