@@ -11649,3 +11649,38 @@ Actual Root prose_check reports one prose semicolon in the Q1991 contract amendm
 ## Q-S961-INT-1993, F-X387 local RunProperties addresses collide across control domains
 
 Actual Source74 finite5 reaches direct A coverage and genuine equal control payload/no-claim, then reports zero selected formatting coverage for the seven-scalar control child. Independent source inspection identifies FieldPolicyAddress using the same Field association plus parent-local physical_path for both owners. INT adopts the already captured genuine domain as a new private run_domain key component, empty only for the two unchanged control/guard constructors. Preserve all role/domain/Input/observation/pending checks and account actual cloned domain storage. Different applied review and focused original discriminators decide the correction. A source-derived collision is not a claim of direct observation of the exact prior failing branch.
+
+
+## Q-S961-INT-1994, F-X387 run and control owner kinds can share a path
+
+Root's mixed-owner review question yields an actual source-derived Simple Field counterexample with leading fldData, a changed control before a changed direct run and equal original-control versus synthetic-run paths. Q1993's vector-only domain would remain empty for both kinds. INT adopts Option<Vec<(u8, usize)>> for the one private run_domain: Some(actual domain) for RunProperties and None for old control/guard constructors. This keeps original controls and same-run reuse while distinguishing real owner kinds without a new type or Source claim. The actual mixed case must discriminate the vector-only repair, alongside unchanged original fixtures and complete validation/custody tails. Runtime qualification remains pending.
+
+
+## Q-S961-INT-1995, hourly template replacement changed a preserved prefix
+
+Root's pre-execution diff of the scheduled hour272 helper finds that broad numeric replacement changed the existing omitted retired prefix f270 to f271. The timer has not reached its due time and no hour272 inventory has executed. INT restores only the exact original f270 omission in the unexecuted helper, checks its syntax and retains the pre-execution diff. Future hourly generation must replace explicit timer, evidence-path and prose labels rather than every matching digit substring. All other omitted prefixes, existing evidence and the due time remain unchanged. No path traversal or deletion is credited to this correction.
+
+
+## Q-S961-INT-1996, F-X387 source author utility fails before writing
+
+The Source75 author reports an outer Python utility construction failed to parse because of nested triple quotes. The failure precedes creation of its apply utility and all worker source or progress writes. INT adopts preserving that failed preparation and using a direct quoted utility file write with syntax validation before applying the unchanged Q1994 source remedy. No source rollback, compilation, runtime, retry credit or new product scope follows from the pre-write failure.
+
+
+## Q-S961-INT-1997, F-X358 automatic Ruby work cannot classify locked no-op targets
+
+Actual existing lower batch API returns every Ruby coordinate, but its known-target borrow rejects a locked target before exposing the Ruby for automatic completion eligibility. Native therefore cannot implement the approved mixed fresh/no-op behavior through unchanged outputs without duplicating the shared selector. INT selects a required-only first work vector from the existing shared inventory with original gaps/postorder, unchanged full Field rows/signature and exact explicit lock/reset paths. Reuse one retained private predicate result and account its actual storage. Two named test premises and meaningful mixed/locked controls require explicit updates. Different contract review and Root adoption precede source implementation. No additional public API is selected.
+
+
+## Q-S961-INT-1998, F-X387 author utility assumes a nonexistent control key clone
+
+The guarded Source75 utility stops before its worker ACK or source writes because it expects a ControlPayload stored-key clone where the actual code moves that key. Only the RunProperties branch has the additional rollback-key clone. INT adopts correcting that exact transformation against the actual source and accounting real moves versus clones, preserving the failed preparation. No product epoch, rollback, Cargo or runtime follows from the stopped guard.
+
+
+## Q-S961-INT-1999, F-X405 final source wrapper imports an unused absent module
+
+The Source58 final private freeze wrapper fails immediately on an inherited unused import lex with ModuleNotFoundError before writing progress or freeze results. Actual scoped formatting of the four owned product files had already succeeded with empty logs and remains that epoch. INT adopts preserving the stopped wrapper and removing only its unused import before completing actual source guards and documentary freeze. No product rollback, code retry, compiler or runtime credit follows.
+
+
+## Q-S961-INT-2000, F-X387 packet prose contains a semicolon
+
+Source75 final prose gate reports one semicolon in its private constructor/work disclosure. INT adopts the author's punctuation-only correction, preserving its failed gate result and subsequent actual passing gate. Product source, progress, scope and runtime remain unchanged. The sealed source packet carries the corrected prose and both actual outcomes.
