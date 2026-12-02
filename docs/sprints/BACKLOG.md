@@ -11194,3 +11194,18 @@ The Source90 preparation author reports a setup-only FileNotFoundError caused by
 ## Q-S961-INT-2084, F-X387 observed Simple deferred handback lacks a joint assertion
 
 The Q2080 remaining-evidence census15b3bcaba31acf1a05382936d91e931e0daa4b471783a26b1bc3061510221395 identifies one concrete assertion gap. Existing text.rs42562 Complex revision coverage proves observed source custody, while revision.rs4520 materialized Simple revision coverage proves the semantic transition through legacy None wrappers. Neither jointly asserts the real deferred Simple continuation with a live Completed observer, genuine original nested-control input/path/range and final constructor lifetime after identity and aliases. INT adopts a bounded extension of an existing carrier, preserving both old controls and old errors/work/custody, under independently reviewed concrete fixture/branch contracts. No production failure is alleged, no receipt is borrowed from an immediate pass and no new module, public API, source override or forced-failure machinery is selected. Current result links for existing lower controls remain a separate evidence task.
+
+
+## Q-S961-INT-2085, F-X358 Source23 manifests were first inspected with the wrong schema
+
+The Source24 author reports two read-only utility AttributeErrors from assuming a dictionary for actual list manifests. Both commands ended before any mutation. INT adopts explicitly inspecting the actual list schema and authenticating every real member, which the author then completed for Source23 list51 manifest2ab21e34. Preserve both failed inspection receipts. This is a documentary utility correction, not a product failure or qualification result. Actual source ACK and complete beforeimages precede implementation.
+
+
+## Q-S961-INT-2086, F-X387 test author utility compared incompatible configuration pin shapes
+
+Source91 author utility stops after its bounded test append and successful pinned formatter because it compares a bytes/hash digest against a richer CONFIG30 Cargo.lock record. Actual author session42338 personally waited25e339 exit1. Full tracked/source comparisons already identify only the authorized text.rs change and preserve the original function prefix and suffix. INT adopts finishing metadata authentication with the actual schema while retaining the failed utility and receipt. Do not reapply source, rerun the formatter, alter configuration or claim a product test result. No Cargo or runtime occurred.
+
+
+## Q-S961-INT-2087, F-X358 fresh New nested Fields cannot receive Parsed origin registration
+
+The Source24 implementer identifies a concrete eligibility seam in the required whole previous Ruby clone. A fresh nested Field::from_instruction remains FieldSource::New, while existing register_forwarded delegates to register, which requires a Parsed receiver and exact retained raw-source/map length. INT adopts explicitly reconciling generated New coherence facts versus genuine retained Parsed origin transfer before that affected integration. Preserve New as New and existing source-role/length/path checks. Do not mint incoming Source, reclassify the receiver, import a generated map as Original or silently omit required eligible Parsed rows. A bounded contract case table and different independent review must close the condition. Existing fixture fixes and unaffected producer/read integration can continue with the affected handback checkpoint preserved. No compiler, API or source-permission workaround is selected.
