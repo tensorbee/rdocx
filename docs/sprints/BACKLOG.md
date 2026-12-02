@@ -10741,3 +10741,8 @@ Actual Native create_from_fragment calls ordinary lower CT_DocPart::from_body_xm
 ## Q-S961-INT-1992, F-X405 contract prose gate correction
 
 Actual Root prose_check reports one prose semicolon in the Q1991 contract amendment at F-X405-design.md:24522. INT adopts replacing that punctuation with a full stop and sentence capitalization. Contract meaning, reviewed implementation scope and prior source ACK remain historical facts. Root reruns the prose gate and notifies the active author of the exact successor plan identity. This editorial repair does not authorize additional implementation or claim runtime qualification.
+
+
+## Q-S961-INT-1993, F-X387 local RunProperties addresses collide across control domains
+
+Actual Source74 finite5 reaches direct A coverage and genuine equal control payload/no-claim, then reports zero selected formatting coverage for the seven-scalar control child. Independent source inspection identifies FieldPolicyAddress using the same Field association plus parent-local physical_path for both owners. INT adopts the already captured genuine domain as a new private run_domain key component, empty only for the two unchanged control/guard constructors. Preserve all role/domain/Input/observation/pending checks and account actual cloned domain storage. Different applied review and focused original discriminators decide the correction. A source-derived collision is not a claim of direct observation of the exact prior failing branch.
