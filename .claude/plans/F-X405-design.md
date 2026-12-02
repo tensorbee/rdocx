@@ -24667,3 +24667,18 @@ The actual failure occurs in the FIRST Footnote iteration. Its remaining refusal
 ## Retained outcomes and scope
 
 Nine complete bodies PASS: nested rich/callback custody, real nonbody prelude, ZIP-priority control, nested old-error/callback prefixes, shared/nonshared companions, both fresh Source63 input controls, FULL F380 aggregate/all numbering tails and the old rich/sectioned owner-graph partner. No passed tail is rerun or relabeled by this diagnosis. Additional sensitivity remains pending. Both mismatches need bounded independently reviewed test corrections and actual affected reruns. No production bug, LOCAL/INPUT/scoped/HLD/Q2016/provider/full sprint or whole F405 acceptance is established by this read-only report.
+
+
+### Q2042 revised ordinary fixture qualification, revision 2
+
+The Q2035/Q2036 proposal retains its complete input, parsed-storage and old-tail assertions. To resolve independent contract pass1 D1, the existing whole `document::tests::fx405_fragment_note_materialization_keeps_inherited_parent_and_no_output_priority` is MANDATORY in the affected ordinary qualification batch, alongside both corrected whole bodies. It must actually prove invalid-kind priority and existing-part no-output return under the genuinely refused parent, sticky refusal, missing-part no-install and the original name-assignment frontier. Source citations alone supply no test pass. The corrected R6 body also retains both healthy-zero exact ordinary note outputs, separate genuine refused-parent no-install, both note kinds and all custody tails. No production change, budget adjustment or broader additional sensitivity experiment is selected. Independent affected contract assessment remains due before authoring.
+
+
+### Q2035 Q2036 Q2042 INT adoption after contract pass 2
+
+INT adopts the complete ordinary test-only fixture and expectation correction with the mandatory three-body qualification specified in revision2. Independent report `.claude/reviews/F-X405-ordinary-two-fixture-contract-pass-2.md` is0bc0a94de3a280415402ddd16b905829217088d9d432b02cae6576862d3c16c3 with0 defects,0 smells and0 nitpicks. Source-derived B442 and the73-byte record remain conditional on every actual parsed-input/storage assertion. No production accounting change, quota adjustment or additional sensitivity experiment is authorized. The two corrected whole bodies and complete refused-parent priority partner must actually pass. All nine earlier passing partners retain their exact original production epoch.
+
+
+### Q2046 INT test typing correction after Source65 applied pass 14
+
+Different applied review a93d1fe3dab913b1a7ac15bf5fd1ee8ebc3ab2bd7471327142ebc86e876d01b3 identifies one static test type error,0 smells and0 nitpicks. INT adopts changing only `RunContent::Text(text)` guard comparison from `text == "original body"` to `text.text == "original body"`. Preserve the exact string and every parsed-input/record/allowance/refusal/custody assertion. Production and all other tests remain unchanged. Source65 and its never-executed ordinary preparation are preserved. Normal source freeze, different affected review and the mandatory three whole bodies remain due. No compiler failure or test result is invented.

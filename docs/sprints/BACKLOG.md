@@ -10959,3 +10959,48 @@ The same actual ordinary batch BODY07 stops at document.rs113424 when healthy ze
 ## Q-S961-INT-2037, F-X358 template no-change return drops completed properties
 
 Actual first Native Source20 batch Root9692 wait9cc7ed compiles and qualifies11 complete bodies, while BODY04 fails at document.rs63000 because the unchanged template call leaves required Ruby properties absent. Production template.rs2791 discards complete_current_ruby_properties Boolean, and the changed decision at3060 excludes that actual materialization before the no-change return at3292. INT adopts retaining the actual completion Boolean and including it in the existing publication decision, without changing the public replacement count, callback behavior, original operation/input owner or validation/reopen/commit ordering. Keep the complete existing legacy and both versioned/formatter assertions, add an already-complete no-op custody contrast where necessary, then independent affected review and the actual failed whole-body rerun. The11 passed partners retain exact prior source scope. No fabricated fixture, new API or unconditional commit is selected.
+
+
+## Q-S961-INT-2038, F-X358 late namespace fallback follows proposed completion
+
+Independent Q2034 contract pass1 D1 cites lower placeholder.rs3293,3306 and3311. The proposed first-writer completion can run before an existing namespace fallback, contrary to the proposed priority claim. INT adopts an explicit actual-frontier reconciliation with old ordinary facades unchanged and genuine late-fallback coverage. Do not claim pre-writer fallback already happened or serialize an incomplete root merely to discover eligibility.
+
+
+## Q-S961-INT-2039, F-X358 ordinary companions do not close template and REF context
+
+The same independent report D2 cites template.rs2645/2704, lower document.rs10482 and field.rs26429. Six ordinary companions do not intercept template transient writers or provide immutable REF destination rows. INT adopts concrete separate prerequisite seats and explicit bounded inventory before claiming their closure, with same-owner table context and original operation ownership. No new public symbol is presumed necessary or approved.
+
+
+## Q-S961-INT-2040, F-X358 Native note join still fixes the lower error type
+
+The same report D3 cites document.rs58619/58621 and the two real note callers. INT adopts specifying the private note callback migration to Native Result, preserving old part lookup, zero-count reload and package publication. Underlying XML errors must convert through the actual lower error boundary, without invented sentinel errors or transitive From assumptions.
+
+
+## Q-S961-INT-2041, F-X358 manager lifetime conflicts with intermediate part writes
+
+The same report D4 cites document.rs58277/58444/58720/58635. INT adopts distinguishing an ended callback invocation from the owned operation manager and intermediate candidate writes from final public commit. Specify real font/style ownership without immutable self borrows across mutable writes, retain old inter-part order and qualify two changed parts sharing one lazy extraction. Candidate remains unapproved.
+
+
+## Q-S961-INT-2042, F-X405 refused-parent priority lacks explicit qualification
+
+Independent ordinary two-fixture contract pass1 D1 cites sole plan24663 and document.rs113374/114068. INT adopts explicit mandatory whole-body qualification of document::tests::fx405_fragment_note_materialization_keeps_inherited_parent_and_no_output_priority alongside both corrected bodies. This existing body must prove actual refused-parent invalid-kind and already-present-part priority and sticky refusal. Healthy-parent checks cannot substitute. No execution is claimed from source inspection.
+
+
+## Q-S961-INT-2043, F-X358 preparation asserts an absent documentary label
+
+Root preparation1 stops before helper execution on an asserted documentary Native12 label that is absent from the original ordinary helper. No Cargo, source change, authority or EXECUTION was created. INT adopts preserving that failed preparation, using a separately named preparation2 with exact substantive replacements, and retaining actual Source20 target history plus clean Source21 review. Scope remains seven ordinary children and three complete affected bodies. No test outcome or source repair follows from this preparation guard.
+
+
+## Q-S961-INT-2044, F-X358 post-run readback assumes runtime logs are empty
+
+Source21 ordinary Native3 actually passes all three complete bodies under Root69522 waitb93a96 outer0. Initial Root post-run readback utilities incorrectly asserted empty runtime stderr, then FX211-only stderr. Existing successful tests also emit F365 source diagnostics. Both utilities stopped before receipt creation and reran no product test. INT adopts honest nonempty-log classification, preserving and hashing all raw lines and exact actual PASS results. The final actual owner receipt and73-member manifest ce202911a4c66b005379ecc32cbb51399068dd785a3e5d6a93af409a8b193970 record three passes,17 qualified guards and released compiler lane. No source change, test retry or invented empty-log claim is selected.
+
+
+## Q-S961-INT-2045, F-X405 three-body preparation inherits an eleven-body description
+
+Root pre-seal inspection of the ordinary Source65 three-body preparation catches inherited Source64 expected_total_tests11 and its obsolete eleven-body scope description, while actual groups/order and seven-child cap are already correct. INT adopts preserving that unsealed request as REQUEST-INHERITED-PRESEAL.json, correcting it to3 and the true affected scope, and requiring that exact count in the execution helper. No manifest, authority, EXECUTION, compiler or test has run. This is preparation metadata reconciliation, not a changed product epoch or runtime result.
+
+
+## Q-S961-INT-2046, F-X405 new fixture guard compares CT_Text with a string
+
+Independent Source65 applied assessment identifies field.rs33159 matching RunContent::Text(text) and comparing the borrowed CT_Text directly with a string. Actual lower text.rs9936 stores CT_Text, whose equality at2147 is only for its own type and whose text payload is a String. This is a static test compilation defect, not an executed compiler failure. INT adopts comparing text.text with the same exact original body string, preserving every parsed-shape, input, arithmetic, refusal and custody assertion. Add no trait, Deref, public API or product change. Wait for review END, preserve Source65 and its unused preparation, then separately freeze and independently review the one-expression correction before actual ordinary qualification.
