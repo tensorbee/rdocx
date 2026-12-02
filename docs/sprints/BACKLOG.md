@@ -10352,3 +10352,196 @@ Actual Source20 strict Root31257 waited101 with qualified postguards, citing cra
 ## Q-S961-INT-1911, F-X374 Native strict cloned_ref_to_slice_refs
 
 Actual Source20 strict Root31257 waited101 with qualified postguards, citing crates/rdocx/src/field.rs:42499. INT adopts: Compare the same actual bookmark slice with std::slice::from_ref(&final_name), retaining length/order/value and later uses. Preserve every literal, assertion outcome and production path. Retain failed29-member receipt manifeste650dd4ac65e4342a0beb7b3d53486f7a6a1169ea48c5cc1c3a399a56a65f52e. Fix only in a separate source phase after a writer slot releases, then independent affected review and actual strict successor. No suppression, oracle weakening or semantic RED claim.
+
+
+## Q-S961-INT-1912, F-X405 intermediate fixture retained one extra space
+
+Post-write Source48 inspection found one unintended space before the Document root close in the moved namespace literal at crates/rdocx/src/document.rs:110771. Intermediate document5743174B c4c83a267f48287d77973693570877cb6f2088212ae167fc299b6102c93e80cd and script remain preserved in Source48 material. INT adopted removing only that space under an explicitly reacquired continuation lease. Final document5743173B dc91908723b0ba65736eaa3b91ccb6889b9d49dc363ad3729a380fb04b153a3e restores the independently specified main lengths290/347. Different affected review and actual runtime remain required. No intermediate qualification is claimed.
+
+## Q-S961-INT-1913, F-X405 source author anchor was not fixture scoped
+
+The initial Source48 author guard in .claude/scratch/F-X405-Source48-body-root-fixture-20261202/APPLY.initial.py:54 found two identical Body-root None assertions and stopped before source write. INT adopted scoping the anchor to the actual shared fixture and preserving the original stopped script and progress ACK. No unrelated assertion was changed. Final inverse and full source preservation remain mandatory, with different affected review. This author guard correction supplies no product runtime outcome or allowance change.
+
+
+## Q-S961-INT-1914, F-X374 singleton expected value was already borrowed
+
+Actual Source21 strict Root22980 waited101 with qualified guards. Native field.rs:42501 passes an extra reference to from_ref, while final_name is already a borrowed String at:42474. INT adopts removing exactly that extra reference, preserving the actual singleton String slice, complete bookmark cardinality/order/value assertion and later final_name uses. Retain failed28-member receipt manifestc7fabe5d6a425a92b825c44f58ff4ae7e54b46e736677f17b693d5b7019c7934. This corrects Root test code only and supplies no semantic RED. Run the actual successor strict gate and different combined affected review before qualification.
+
+
+## Q-S961-INT-1915, F-X387 immutable aggregate read-seat census
+
+Source65 author preparation found69 actual immutable F387 aggregate read seats rather than the preliminary66. The count assertion stopped before candidate or product write. INT adopts preserving the stopped author evidence, using the actual69-seat inventory and migrating every actual consumer. The exact source packet and independent affected review must authenticate that census. This correction changes no product input, allowance or runtime result. No missing consumer may be omitted merely to satisfy the earlier count.
+
+## Q-S961-INT-1916, F-X405 charged refusal fixture is not the public healthy fixture
+
+Actual Source48 finite9 execution91 manifest611e95e650a6c075b8e7d744fba07fbf0c6c4a6026d806e062c188a50a0e39e9 has full guards, fresh build0 and four catalogues0. BODY04 passed fully. BODY01 and02 fail at Native document.rs:110816 and:110843 with the existing shadowed-host diagnostic. BODY03 reaches its paid-prefix/prune/refusal/custody tails and fails only its final healthy create is_ok at:110929, without exposing that Result error. The existing unsafe_serializer_namespace_prefix at document.rs:3393 rejects any Body declaration before considering roots. INT adopts preserving this old refusal contract and separating the genuine charged Body-root refusal fixture from the original Document-root public healthy control through the existing concrete test fixture. Do not weaken production, add namespace padding or reinterpret unknown Err values. Derive both original-source variants explicitly, retain paid N344/681 and the completed refusal evidence, and obtain different affected review plus actual changed-family qualification.
+
+
+## Q-S961-INT-1917, F-X387 source input manifest schema
+
+Private Source65 CHECK preparation assumed355 outer keys in retained SOURCE-355.json. Actual schema has one source_files member containing355 inputs. The guard stopped before any compiler child or product write. INT adopts explicit source_files selection and preserving the stopped preparation. The actual later check34-member b7038ec0 authenticates the corrected actual355 membership, without rewriting older receipts.
+
+
+## Q-S961-INT-1918, F-X387 actual configuration membership count
+
+Private Source65 CHECK preparation at PREPARE-STOPPED-CONFIG.py.txt:10 assumed29 configs. The retained configuration_files has30 actual members. INT adopts consuming and recording the actual membership and count without a guessed constant. Preserve both stopped preparation epochs. No configuration or product input was changed, and the actual later ordinary check binds all30.
+
+
+## Q-S961-INT-1919, F-X387 receipt control iterator borrows self through its predicate
+
+Actual Source65 ordinary CHECK author57313 waited101 with qualified guards. Seven E0502 diagnostics at lower text.rs:3476, :3481, :3489, :3511, :3518, :3526 and :3531 share the take_while self borrow at:3458. INT adopts an ordinary explicit loop with the same predicate work visit before its same comparison and a break on the first false predicate. Preserve the separate old accepted-body visit, first-false visit, control order, branches, source identity, Results and all work increments. No clone, collection, allocation, input or allowance change. Retain failed34-member manifestb7038ec0a174e85119f74e38acb208d3a5fc3c9bb30a08eb9884634894e9589d. Require separate bounded source repair, different affected review and actual successor check.
+
+
+## Q-S961-INT-1920, F-X387 mutable test access to actual BodyContent Arc
+
+The same actual Source65 check emits E0599 at crates/rdocx-oxml/src/text.rs:40268 because Arc<BodyContent> has no as_mut method. INT adopts existing Arc::make_mut on the actual mutable body slot, preserving the actual same-read fixture and raw Field Arc custody. No new observation Clone, reparse, raw-source reconstruction or weakened receipt assertion. Preserve all existing clone/COW/default/foreign controls. The compiler failure is not semantic RED. Require different affected review and actual changed-source qualification.
+
+
+## Q-S961-INT-1921, F-X358 source1 compiler E0433 ordinal1
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:10637:48: cannot find `PreparedReadRetention` in `placeholder`. INT adopts: Reconcile the real PreparedReadRetention and PreparedTemplateInputs lifecycle coherently with actual current Base template semantics and the approved source and clone ancestry contract. Use the substantive retained prototype only through bounded current-file rebinding. No dummy type, empty retention field, blanket None or old whole-file overwrite. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1922, F-X358 source1 compiler E0425 ordinal2
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7116:43: cannot find type `PreparedReadRetention` in module `crate::placeholder`. INT adopts: Reconcile the real PreparedReadRetention and PreparedTemplateInputs lifecycle coherently with actual current Base template semantics and the approved source and clone ancestry contract. Use the substantive retained prototype only through bounded current-file rebinding. No dummy type, empty retention field, blanket None or old whole-file overwrite. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1923, F-X358 source1 compiler E0061 ordinal3
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/borders.rs:279:36: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1924, F-X358 source1 compiler E0061 ordinal4
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/borders.rs:718:36: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1925, F-X358 source1 compiler E0308 ordinal5
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7193:45: arguments to this function are incorrect. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1926, F-X358 source1 compiler E0308 ordinal6
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7386:54: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1927, F-X358 source1 compiler E0308 ordinal7
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7407:13: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1928, F-X358 source1 compiler E0308 ordinal8
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7418:25: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1929, F-X358 source1 compiler E0308 ordinal9
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7430:51: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1930, F-X358 source1 compiler E0308 ordinal10
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7445:58: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1931, F-X358 source1 compiler E0308 ordinal11
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7461:29: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1932, F-X358 source1 compiler E0308 ordinal12
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:7467:57: mismatched types. INT adopts: Restore actual borrowed current and frozen model references through the real retention types before pointer or source comparisons. Preserve model lifetimes and real identity. Do not borrow an ephemeral owned clone, add equality authority or clone just to satisfy the signature. This diagnostic may cascade from missing retention declarations and remains bound to its exact ordinal. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1933, F-X358 source1 compiler E0560 ordinal13
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/document.rs:10684:17: struct `PreparedTemplateInputs<'_, '_>` has no field named `retention`. INT adopts: Reconcile the real PreparedReadRetention and PreparedTemplateInputs lifecycle coherently with actual current Base template semantics and the approved source and clone ancestry contract. Use the substantive retained prototype only through bounded current-file rebinding. No dummy type, empty retention field, blanket None or old whole-file overwrite. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1934, F-X358 source1 compiler E0061 ordinal14
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/glossary.rs:40:54: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1935, F-X358 source1 compiler E0061 ordinal15
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/glossary.rs:2048:63: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1936, F-X358 source1 compiler E0061 ordinal16
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/numbering.rs:507:32: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1937, F-X358 source1 compiler E0061 ordinal17
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/numbering.rs:2629:32: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1938, F-X358 source1 compiler E0061 ordinal18
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/numbering.rs:2929:33: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1939, F-X358 source1 compiler E0061 ordinal19
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/numbering.rs:3022:47: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1940, F-X358 source1 compiler E0061 ordinal20
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/paragraph_properties.rs:844:31: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1941, F-X358 source1 compiler E0061 ordinal21
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/paragraph_properties.rs:2084:40: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1942, F-X358 source1 compiler E0061 ordinal22
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:1145:34: this function takes 5 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1943, F-X358 source1 compiler E0061 ordinal23
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:1400:9: this function takes 5 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1944, F-X358 source1 compiler E0061 ordinal24
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:3054:48: this function takes 4 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1945, F-X358 source1 compiler E0061 ordinal25
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:3108:48: this function takes 4 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1946, F-X358 source1 compiler E0061 ordinal26
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:3161:48: this function takes 4 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1947, F-X358 source1 compiler E0061 ordinal27
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:4001:17: this function takes 5 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1948, F-X358 source1 compiler E0061 ordinal28
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/placeholder.rs:4895:9: this function takes 4 arguments but 2 arguments were supplied. INT adopts: Migrate this actual template caller to the complete real registry, Ruby read and output contract, with the selected NormalizedWordOutput and actual optional direct-output owner. Preserve old Result and callback order, genuine source ancestry and borrowed lifetime. No fabricated registry, discarded required proof or blanket missing metadata. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1949, F-X358 source1 compiler E0061 ordinal29
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/run_properties.rs:1897:40: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
+
+
+## Q-S961-INT-1950, F-X358 source1 compiler E0061 ordinal30
+
+Actual single CHECK author25270 waited101 with qualified guards, citing crates/rdocx-oxml/src/styles.rs:6075:32: this method takes 1 argument but 0 arguments were supplied. INT adopts: Migrate this actual writer result call to its explicit optional DirectRubyOutputBatch disposition. Use ordinary None only when that substantive serializer does not request or produce such proof, and forward the genuine output where required. Preserve exact bytes, current source maps, work and old errors. Do not invent source evidence or silently discard required positive coverage. Preserve failed24-member execution manifestbffec6a482b3b00a5d477d291b45ebe6ad349ef1d00ff741db26b1522ad6344d. Registering individual diagnostics does not assert independent root causes. Remediate in a separate coherent source epoch, then independent affected review and actual successor compilation. No runtime GREEN, G1 completion or provider claim.
