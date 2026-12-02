@@ -11907,3 +11907,77 @@ Root pre-seal inspection of the ordinary Source65 three-body preparation catches
 ## Q-S961-INT-2046, F-X405 new fixture guard compares CT_Text with a string
 
 Independent Source65 applied assessment identifies field.rs33159 matching RunContent::Text(text) and comparing the borrowed CT_Text directly with a string. Actual lower text.rs9936 stores CT_Text, whose equality at2147 is only for its own type and whose text payload is a String. This is a static test compilation defect, not an executed compiler failure. INT adopts comparing text.text with the same exact original body string, preserving every parsed-shape, input, arithmetic, refusal and custody assertion. Add no trait, Deref, public API or product change. Wait for review END, preserve Source65 and its unused preparation, then separately freeze and independently review the one-expression correction before actual ordinary qualification.
+
+
+## Q-S961-INT-2047, F-X387 author utility finds a repeated test anchor
+
+The Source84 author utility stops before any product edit because its expected-control anchor appears in two existing test bodies. The uniqueness assertion preserves current comparison0b1a30d2. INT adopts retaining that failed setup and selecting the exact Source75-named domain test range before applying its already approved nonvacuous expected-control assertion. No contract, fixture, production rule, compiler or runtime result changes. Preserve full before/after/inverse and all outside-owned-range guards.
+
+
+## Q-S961-INT-2048, F-X387 Source84 handover labels HEAD as registered Base
+
+Root reads Source84 HANDOVER and finds current worker HEADbef4ff6611 labeled as Base. The shared run state retains actual registered Base50ffcf4fb237ab8f41f3adb6d9367340e859169e. INT adopts preserving the original sealed25-member source packet and adding a separate BASE-ERRATUM.json and erratum manifest. Keep the real branch HEAD and original Base ancestry check distinct in review and runtime authority. No source, contract, history or actual test result changes, and no HEAD is relabeled an integrated provider ancestor.
+
+
+## Q-S961-INT-2049, Hourly cleanup timer is not observable through the INT session
+
+The delegated277 launcher was created by a different agent as21666. Root write_stdin at09:20:41 reports Unknown process id, and after the actual09:20:53 due time no277 child logs or completion files exist. No completed cleanup or GitHub intake is claimed. INT adopts an overdue Root-owned takeover using the same exact launcher and exclusive-create child log/output directories. That exclusivity prevents a later original launcher from starting a second child for either mode. Preserve original launch evidence and unknown owner outcome, use a separate actual Root wait/receipt, then authenticate actual results once. No process probe, signal, broad Docker action or deletion is selected.
+
+
+## Q-S961-INT-2050, F-X387 preparation static evaluator omits its file path
+
+The Source84 runtime preparer reports a static-only utility NameError because its isolated namespace lacks __file__ when evaluating the unchanged ordinary helper prefix. No authority, EXECUTION, Cargo, target or product edit occurred. INT adopts preserving that utility stop and supplying the actual helper file path in the static evaluator namespace. The actual runtime helper receives its normal __file__ on invocation and needs no semantic change. All finite42 roster, source/review/predecessor and no-retry runtime requirements remain unchanged.
+
+
+## Q-S961-INT-2051, F-X405 ordinary building-block implementation interrupted by platform filter
+
+The delegated Source67 ordinary Word building-block implementation ends with a platform content-filter error. INT stops that task branch and does not retry, rephrase or request broader access. Current partial helper source and progress are preserved durably in F-X405-Source67-platform-stop-20261202 and the dirty worker remains intact. No new F405 compiler ran. Prior Source66 three-body PASS is historical at its exact prior source, not current partial-code proof. Q2016 remains incomplete, without waiver or a security-work claim. Continue unaffected F358 and F387.
+
+
+## Q-S961-INT-2052, F-X387 coherent Native batch finds incomplete local-domain display source
+
+Actual Root73960 personally waiteda7dbce outer1 after fresh Native build, exact42 catalogue and serial42 complete tests. Forty PASS, including full Complex/Simple domain reconciliation and all14 protected-formatting partners. f387_cached_control_local_domains_exclude_real_enclosing_and_sibling_containers fails at comparison.rs49904 asserting guard.display_source_complete. Its later tail is unvisited. INT adopts source-cited ordinary diagnosis and correction with original test expectations retained unless an actual incorrect premise is independently established. No Source84 regression attribution or fabricated inner-return cause is inferred.
+
+
+## Q-S961-INT-2053, F-X387 coherent Native batch finds nested diagnostic acceptance mismatch
+
+The same actual42-test batch fails f387_nested_field_diagnostics_keep_actual_run_and_child_control_order at comparison.rs51815 with comparison acceptance does not reproduce edited stories at body story item[0]. Its later public diagnostic and custody tail is unvisited. INT adopts tracing the genuine nested owner/run/control ordering and ordinary consumer invariant, then independently reviewed repair and affected qualification. Preserve the forty complete passing bodies at their actual source. No broad fallback, hidden acceptance waiver or output-derived source permission is selected.
+
+
+## Q-S961-INT-2054, F-X358 author utility assumes a dictionary source census
+
+The Source22 author utility stops before worker source/progress ACK or product write because it treats Source21 SOURCE355.AFTER.json as a dictionary. Actual retained file is a list of path/hash rows. Complete tracked7807 before-image checks already passed. INT adopts preserving the exact setup stop and reading the actual list schema before constructing its source census. Semantic special-note completion and ordinary invariant test scope remains unchanged. No Cargo, runtime, authority or current-source success follows from this utility correction.
+
+
+## Q-S961-INT-2055, F-X358 supplied special-note descendants need their own context
+
+Source22 implementation and independent applied pass21 identify an additional genuine owned context boundary. Public set_note_special_record accepts CT_P values that may contain typed control/table or drawing text-box paragraph descendants. Document.rs44995 iterates only the actual root note paragraphs, while lower text.rs2872 Ruby/Field run-owner inventory does not transport those distinct paragraph/table contexts. INT adopts retaining this as mandatory F-X358 owned-descendant completion work, using each actual held owner and real destination context before its first writer. Do not use table=None for a descendant, broaden the unrelated global lazy domain, identify an occurrence by equal text or claim the clean root-only cohort completes G1. Ordinary parsed source-equivalent raw tests are distinct. Concrete source-bound callable/context/lifetime design and independent review remain due before implementing this follow-up. Source22 qualification stays bounded and its pending runtime is not disturbed.
+
+
+## Q-S961-INT-2056, F-X358 new special-note contrast does not reach the expected font refusal
+
+Actual Source22 Root98426 personally waited417583 outer1, all26 children ended and12 whole bodies completed,9 PASS and3 FAIL. The genuine fresh-owned destination body and all6 existing partners PASS. The new no-font/prior-error family stops at document.rs62942 when the expected font refusal instead returns special-note ID-2. INT adopts tracing the actual staged model and font-table state before selecting a bounded ordinary correction. Do not assume a manually marked table remains unmodeled through flush/reopen or fabricate a required target. Later assertions in the failed body are unvisited.
+
+
+## Q-S961-INT-2057, F-X358 same-run matches edit only the first Text component
+
+Actual Source22 failures at lower placeholder.rs5260 and5297 expose a real ordinary replacement defect. The character map includes both Text components, but first_run==last_run at1790 calls replace_in_single_run2389, which edits only first.content_index and derives its endpoint from that first Text. Matching across AA and BB therefore leaves ordinary BB behind after replacing AA with Z. The initial Ruby-base oracle suspicion is withdrawn. The strict ordinary-text expectation Z remains correct, and Ruby properties/base/annotation/source retention must remain exact. INT adopts a bounded same-run multi-component replacement correction with actual first/last Text byte boundaries, preserved non-Text components, UTF-8/spacing and existing literal/regex/Field/control behavior, without flattening the run or changing the matcher domain. Independent contract/source review and complete affected qualification remain due. No Source22 regression attribution is inferred for this preexisting implementation.
+
+
+## Q-S961-INT-2058, F-X387 preparation asserts an unverified full plan digest
+
+The Source85 preparation utility stops before helper execution because it asserts an unjustified full canonical digest rather than reading the actual file pin. INT adopts preserving the failed unsealed preparation stop and using the genuine1143234-byte8e2a13a2788c6edc4bdbcd6f138ed3e1a26c902e1af4b3a0d990aca6804f62ad canonical from the actual file and author ACK. No source/progress/target, authority, compiler or runtime changed. Complete source-material20 and actual predecessor/review requirements remain binding.
+
+
+## Q-S961-INT-2059, F-X358 existing regression freezes the faulty multi-Text splice
+
+Independent Source23 contract pass1 identifies placeholder.rs5512 to5527 requiring xba for replacement of ab with x across Text(a), Text(ba). INT adopts the truthful mapped-interval result xa and Text(x), Text(a), retaining count1, both Text slots, unavailable direct retention, invalid=false, actual legacy work observations and all later function cases. Revise the bounded Source23 contract explicitly and independently review before implementation. No runtime or repaired outcome is inferred.
+
+## Q-S961-INT-2060, F-X358 cross-run endpoint Text components remain matched but unremoved
+
+Independent Source23 contract pass1 identifies replace_across_runs at placeholder.rs2464 and2486 updating only one Text component per endpoint run. Accepted matcher ranges can include later Text in the first run or earlier Text in the last run, leaving matched text behind. INT adopts a concrete bounded endpoint-range and non-Text retention correction in the existing replacement machinery, with symmetric ordinary regressions, UTF-8 and spacing controls, source-derived work and strict Ruby retention. Source23 revision2 must define this additional scope and receive independent approval before edits. Source inspection alone is not execution evidence or whole-feature closure.
+
+
+## Q-S961-INT-2061, F-X358 adopted contract review contains a prose semicolon
+
+The first staged-file prose gate finds one prohibited semicolon in Q2034 context-transport contract pass2 line17. INT adopts a punctuation-only full-stop correction. The substantive independent review and0-finding verdict remain unchanged. Original review digest 5b326c822b391edb72f539a8b3cd9c7b0af39e5031f3f1b8337b4157f4b32d32 is historical, corrected review digest b7d0d5556c109761302dd716441743edfa74486556276df6c554573eda24947e is current. Prose and staged whitespace gates must pass before checkpoint. No product, test or formal status changes.

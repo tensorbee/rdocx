@@ -10187,3 +10187,178 @@ Qualification must make the existing expected qualified-control assertions nonva
 ### Q2001 cause7 INT adoption after independent contract pass 1
 
 INT adopts the complete preceding cause7 proposal and concrete private predicate/refinement after different contract review `.claude/reviews/F-X387-cause7-contract-pass-1.md` reports0 defects,0 smells and0 nitpicks at4f451e9e24284b23ca20707a9fb37c6159677ba4e436e68a72daba9fff27f99b. Author may implement the substantive two-consumer raw-owner cover proof and exact retained opening join with preserved legacy fallback and old guards. All nonvacuous canonical/source proofs, complete existing domain body, ordinary conflict/atomicity partner and affected existing lower controls remain mandatory. No budget adjustment, broader fallback, new source permission or completion credit is granted.
+
+
+### Q2052 bare empty-result semantic row proposal
+
+PENDING independent changed-contract review. Source84 Native42 actually qualifies40 whole bodies, including the former Q2001 Complex/Simple reconciliation and all14 original partners, while the bare-empty tail fails at49904. This bounded proposal does not relax a test or manufacture a physical run.
+
+
+The failure is in the bare root instruction-only phase at comparison.rs49877-49915, after the earlier nested-control tests. Both variants construct a real complex Field with no cached result run, one with an additional real instruction run. The test requires cached_result empty, no instruction/cached child Field, complete display source, no qualified controls/nodes and instruction-independent selected-node counts. Those requirements do not invent a physical empty run.
+
+GuardField::of at18858 takes effective_display_field_segments and records the actual returned owner. The lower semantic getter at text.rs13833 can reach cached_display_field_segments, whose final getter fallback at13429 is one empty semantic row owned by self even when there is no real cached run. The existing display qualifier acknowledges exactly this distinction at comparison.rs19616. Its reconcile_empty_owner closure consumes a getter empty row only when the actual model coverage has at least one run and all run slots/raw are empty, comparison.rs19642-19652. Its only invocation sites are real empty-run handling at20316 and20941. A bare empty result has neither event, and its zero physical-run coverage cannot satisfy the closure's nonempty-runs condition.
+
+The final display commit at20988 requires segment==self.segments.len. Thus the genuine zero-result owner can leave one getter-only empty row unconsumed, despite a complete reader/root/Field traversal. It is not safe to add a physical empty run, fabricated Input, boundary atom or Source record to satisfy that getter. Nor is it safe to clear the segment vector globally or make display_source_complete unconditional.
+
+Minimal proposed repair, requiring Root adoption before source: add one explicit getter-only zero-result reconciliation at the completed source-reader frontier, immediately before the existing final display commit. Require the old successful supported/root_seen/root_done/fields-empty/used0 conditions, actual expected getter-only single empty/no-properties row owned by this exact root, actual empty cached value and real zero cached-run model coverage, with complete existing model/control/source qualification still authoritative. Consume only that semantic fallback row. Create no slot, atom, physical run, readonly boundary fact or Source proof. Keep actual empty-run/empty-text handling and its presence distinctions unchanged. In particular this decision must not turn a failed physical run binding, raw content, pending capture or missing model coverage into known empty. If source inspection finds a genuine ordered owner whose effective getter already returns zero rows, retain it unchanged instead of applying the fallback rule.
+
+Discriminating qualification should retain the entire existing test and its instruction-only contrast. Add a focused bare-empty versus actual empty-run versus actual paired-empty-text control, preserving different source/boundary facts and real model-run counts. Include empty cached child and nonempty result partners so a root-only getter adjustment cannot consume a child's row or skip a physical model run. No numeric bound or test expectation is loosened.
+
+Attribution: this is not established as a Source84 regression. Actual ordinary Source35-native-preparation1 BODY14 already failed this same test, at its earlier geometry assertion42899. Source39-native-preparation2 BODY01 likewise failed earlier enclosed=true/depth1 ownership geometry43036, with complete display and missing logical owners. Those earlier failures did not visit the current bare-empty tail. Source84 now reaches a later old assertion after geometry passes. No previous complete PASS of this test was found in the inspected ordinary Source30-39/84 requests and END cases.
+
+
+#### Concrete completed-reader refinement
+
+Use an inline reconciliation immediately before the existing final display commit. Reuse actual boundary_eligible, which already proves exactly one empty/no-properties semantic row owned by this exact root and empty cached value. Require segment0, used0, supported/root_seen/root_done/fields-empty, nonpending capture and actual existing root model coverage with ZERO physical runs and ZERO modeled controls. Require no actual display atoms or observed control records so opaque/raw or controlled output cannot be relabeled empty. All source admission, root binding, completed reader and later typed/cursor/source qualification remain mandatory. Only then consume that existing getter-only row by advancing segment to1. No atom, slot, boundary, input, Field or Source is created. Keep actual empty-run and empty-text handling unchanged.
+
+Observe the actual new presence/coverage checks through existing work conventions without changing a numeric limit or clearing incurred work. A missing coverage record, failed binding, pending capture, child-owned row, nonempty result or actual physical run cannot use this branch. A genuine getter returning zero rows already needs no reconciliation and remains unchanged. Do not add a helper/type/public callable or a broader fallback.
+
+Retain the complete existing local-domain body and its two instruction-only contrasts. Add meaningful current normal controls for bare empty versus actual empty-run versus paired-empty-text and child-owned empty/nonempty cache, preserving their different real source and boundary facts. The original source-less and real producer-None partners remain required. Independent applied source review and coherent ordinary qualification remain due. Q2053 is separate and unresolved, without an invented repair or altered acceptance predicate.
+
+
+### Q2052 INT adoption after independent contract pass 1
+
+INT adopts the preceding bounded getter-only empty-row mechanism and complete qualification after different review08e2bb1c50d0d5ef65a88b3894523e8390277da47ea6c397c58f673bcd953264 reports0 defects,0 smells and0 nitpicks. Implementation and actual affected qualification remain due. Preserve every real source/model/cursor/pending and presence distinction. No physical run or new authority may be fabricated.
+
+### Q2053 test-only actual acceptance readback proposal
+
+PENDING different contract/source-scope review. The following is ordinary test diagnosis only. It changes no shipping comparison behavior and grants no compiler lease. Q2052 implementation is deliberately not mixed into this one-original-body readback source epoch. After its actual output, propose any real Q2053 repair from observed values before a subsequent coherent production phase.
+
+# Q2053 exact borrowed acceptance readback proposal
+
+NORMAL read-only proposal ENDED. Root adoption and different review/source authority required before implementation. Only this scratch handover is written. No product/progress/plan/status, Cargo, formatter, runtime, counter reset, parser/writer, metadata mutation, sensitivity experiment or F405 action occurred. Q2052 remains separate.
+
+## Actual branch and current source
+
+Actual Source84 Native42 Root73960/personallywaita7dbce outer1 completed40PASS/2FAIL, all3END. Root sealed40 manifest035672c9. Q2053's captured original failure is Other("comparison acceptance does not reproduce the edited stories at body story item[0]"). That identifies current body index0, without exposing the differing member. It occurs in compare_with_options at comparison.rs3317, after actual accepted_body and edited_package were constructed and reconcile_field_expected_policy completed. The existing return calls comparison_postcondition_error, whose unchanged formatter11485 calls first_normalized_mismatch at11490 and returns the original Error::Other. No actual inside-GuardItem mismatch has been observed.
+
+The current comparison is4129365B8024d2a9bf17d7208cc547b696316bcaa27c810d5f79b2207c2b2f283d153a77, lower properties409571Bfcc22876eae2f33815eb6f9d4f52dfa0e5bafa0deb9a912700e9e5185352d126 and progress339552Bfbfd1485d977532979a23635965ca4aefedd8f7d05c0f3850274af17c34dd0e5. These were rehashed in this read-only phase. Worker citations below are rdocx-s961-f-x387-codex.
+
+## Minimal exact proposed code
+
+Insert only this cfg(test) block at the existing acceptance failure branch, immediately before its existing return Err. Preserve that condition, error arguments, subsequent code and every test fixture/assertion exactly:
+
+```rust
+        if accepted_body != edited_package {
+            #[cfg(test)]
+            {
+                let actual = accepted_body.0.first().map(|item| {
+                    (
+                        &item.content,
+                        &item.property_markers,
+                        &item.hosts,
+                        &item.fields,
+                        &item.content_metadata,
+                    )
+                });
+                let wanted = edited_package.0.first().map(|item| {
+                    (
+                        &item.content,
+                        &item.property_markers,
+                        &item.hosts,
+                        &item.fields,
+                        &item.content_metadata,
+                    )
+                });
+                eprintln!(
+                    "F387_Q2053_ACCEPTANCE_BODY0 actual={actual:#?} wanted={wanted:#?}"
+                );
+            }
+            return Err(comparison_postcondition_error(
+                "acceptance",
+                "edited",
+                &accepted_body,
+                &edited_package,
+            ));
+        }
+```
+
+This intentionally reads the real first body item, the exact location printed by this actual failure. It does not introduce a general scanner or rerun an equality to discover it. It must not claim to identify an arbitrary different body index or a related story in another case. If either actual first item is absent, the existing Option Debug prints None honestly. No manufactured item replaces it.
+
+The tuple contains exactly GuardItem's compared members, in their existing order: content, property_markers, hosts, fields, content_metadata. Its non-equality field_observations is omitted. No new Eq/PartialEq call is made, so private readonly equality work is not repeated. Only references and stack tuples/Options are formed. No clone, getter, source receipt, borrowed source escape, XML allocation/parse/write, canonicalization, accepted-state mutation, metadata construction or counter adjustment occurs. eprintln has the ordinary diagnostic formatting/output cost, which is not claimed free or used as a resource measurement. Production compilation excludes the entire block. The original failing condition, return, Error display and later acceptance/rejection logic remain byteexact.
+
+No environment gate is added. In particular the existing debug-only RDOCX_POLICY_DIAGNOSTICS gate at11479 stays unchanged and is not enabled. The new cfg(test) block executes only on the already failing acceptance branch. One original whole body is selected for the qualification below, so it reports that branch once at the first actual failure. No automatic retry or forced failure. If the original body instead passes or fails earlier, retain that real frontier and do not force readback.
+
+## Existing Debug source proof
+
+NormalizedPackage at comparison.rs11467 is an ordinary tuple of Vec<GuardItem> and related story tuples, not an opaque handle. GuardItem at21055 has derived Debug. Its PartialEq at21065 compares exactly the five selected members. GuardHost at21075 derives Debug and PartialEq and recursively contains the same GuardItems plus CT_Drawing, whose Debug is derived at lower drawing.rs2144. Strings, Vecs, tuples, BTreeMap ContentMetadata at comparison.rs16565 and Option formatting borrow their values.
+
+GuardField at18616 has derived Debug, so the readback includes actual instruction/cache/flags, display atoms, readonly boundaries/source/model and nested Fields alongside its existing observational fields. Actual field_guard_display_eq remains untouched. FieldReadonlySourceMetadata/Control and FieldReadonlyModelMetadata have derived Debug at15718/15692/13508. These expose the values involved in their custom PartialEq without invoking that equality or work macros.
+
+The custom Debug reachable through retained metadata has been read: FieldControlLogicalOwner13953 prints stored record/domain, FieldControlCanonicalCell13962 prints stored record/domain/cursor/width/cell, FieldSourceMetadata16551 prints stored legacy and vector lengths, and NativeFieldInputEnrollment13096 prints stored lengths/hash/coordinate vector. None calls a parser, writer, source getter, observation macro, clone or mutator. Their non-exhaustive formatting omits held source bodies not required for the selected GuardItem equality. CT_RPr's Debug is derived at lower run_properties.rs599. CT_Revision357 and RevisionReadContext407 in lower revision.rs format stored fields/lengths only. Lower Field Debug at text.rs5639 and OrderedFieldResult6317 likewise format stored data, not effective-display getters or current preparation. There is no new Debug implementation or serialization helper.
+
+The readback may include extra observational GuardField members beyond its Eq. They are not automatically attributed as the cause: assess the exact compared member/branch after ordinary output is captured. In particular pointer-valued segment_owners or omitted metadata Debug bodies are not an equality authority. The printed actual five tuple positions are directly associated with the known failed body item and its real retained owners.
+
+## One bounded ordinary qualification
+
+After Root adopts this exact diagnostic source scope, a different affected source review checks only the cfg(test) insertion and full source/progress preservation. Then request one fresh Native rdocx LIB build on the actual F387-owned target with pinned Rust1.97.1, stack8388608, locked/offline/jobs2/all-features, its actual CargoJSON artifact, sole positive exact catalogue then whole body:
+
+`comparison::tests::f387_nested_field_diagnostics_keep_actual_run_and_child_control_order`
+
+One build, one catalogue, one original whole body, maximum3 children. No separate CHECK, other forty-one tests, broad suite, new fixture, parser-only exercise or diagnostics sweep. The build supplies actual compilation of the test-only code. Preserve current source355/tracked7109/modes/config30/HLD5/branch/Base/progress/plan and actual same-target/global release/artifact guards through real owned wait. Root grants and sequences execution separately. No permission is inferred from a free lane.
+
+A qualified101 is expected only because the unchanged original test currently fails, not manufactured as a success target. Read the actual one marker and whole original error/stdout/stderr. Stop after that ordinary body, retain its actual exit and unvisited tails, and release the compiler lane. If build/setup/catalogue/guard fails, stop at that actual frontier without running or tuning the body. Do not repeat automatically. Diagnose the observed compared value before proposing a real source repair, then remove this bounded readback only under a later reviewed source phase with its historical evidence retained. This proposal establishes neither current root cause nor repaired behavior.
+
+
+### Q2053 INT diagnostic scope adoption after independent pass 1
+
+INT adopts only the exact cfg(test) borrowed five-member first-item readback after different contract reviewfdaafe11b19cea0496a52afe83cb78c97ab789e6792b182e8de3e897fbc74a92 reports0 defects,0 smells and0 nitpicks. No shipping comparison, condition, equality, counter, source, test fixture or error may change. Preserve the one original whole-body finite3 qualification, real first-failure output and unvisited tails, with no automatic retry or forced result. Q2052 implementation stays separate until after the diagnostic epoch. A different applied review and an actual Root compiler grant remain required before running.
+
+
+## Q2053 Source86 counterpart synchronization proposal, pending independent contract
+
+Actual Source85 Root89859 personally waitedaf5a43 outer1. All3 children ended with9 guards. Native build and exact catalogue passed, original whole body failed. Root sealed42 members under manifest8d8b3fcffe9df4ee6b5aeccd80eb6f71a18396a2d66b1742991e3547001c9bce, rehashing original and durable-copy executables. The observed nested case has stale parent readonly source and stale child display. This is actual failure evidence, not LOCAL qualification.
+
+The following bounded read-only cause proposal is selected for independent contract review. No implementation grant exists until INT adopts a clean different-agent review. It composes with the already approved Q2052 bare-empty completed-reader correction, while removing only the Source85 cfg(test) borrowed readback after preserving its durable evidence. Source84's40 passing whole bodies and both original failures remain mandatory affected qualification.
+
+# Q2053 actual acceptance mismatch and bounded repair proposal
+
+This is a read-only diagnosis. No product, progress, plan or runtime change was made. The actual Source85 one-body run remains a failure. Root owned session 89859 and personally waited af5a43 with outer exit 1. The fresh Native LIB and sole catalogue succeeded. The unchanged original body failed at acceptance, and the borrowed diagnostic marker appeared once.
+
+## Actual mismatching values and equality
+
+The evidence is `.claude/scratch/F-X387-Source85-onebody-preparation1-20261202/EXECUTION1/BORROWED-ACTUAL.txt`, `BORROWED-WANTED.txt` and `BORROWED-DEBUG.diff`. The ordinary test includes both flat and nested fixtures at `crates/rdocx/src/comparison.rs:51750`. The captured guard has a result child and therefore identifies the nested iteration. No fixture was changed.
+
+The parent display already contains original-first and original-second on both sides. The parent's readonly_source controls still contain edited-first and edited-second in WANTED, whereas ACTUAL retains the original tags. The child readonly_source and readonly_model retain original values on both sides. The child's display Control atoms instead retain the edited tags in WANTED. Both parent and child have display_source_complete true and qualified controls, with corresponding canonical cell numbers 0 and 1. Those printed cell numbers alone are not identity proof. The global content_metadata field-control facts already retain the original tags in WANTED.
+
+These are operative equality differences. `GuardField::eq` recursively compares result_fields, then uses display equality when both displays exist, and also compares both present readonly_source and readonly_model values at `crates/rdocx/src/comparison.rs:18740`. Control display equality compares owner and pieces at `crates/rdocx/src/comparison.rs:18797`. Readonly source equality compares routes, pieces and node topology at `crates/rdocx/src/comparison.rs:15726`. It does not merely compare a Debug rendering. The observation-only source ranges, pointer identities and qualifier dump are not cause authority. The language extra-attribute differences in segments and display_properties also do not establish an additional equality cause: segments are bypassed for two present displays, and the existing field_display_properties normalization clears language_extra_attributes at `crates/rdocx/src/comparison.rs:18225`.
+
+This disproves an opaque-run writer-loss diagnosis for the captured first mismatch. The already passing first three GuardItem tuple members and the original-biased global control metadata do not excuse the inconsistent fourth member.
+
+## Source-backed split in expectation planning
+
+The ordinary reconciliation builds main display/global metadata stages and readonly source/model stages independently, before installing either. See `crates/rdocx/src/comparison.rs:10857`, `:11378` and `:11487`.
+
+The readonly planner selects exactly one occurrence whose role, story, owner_path and field_slot match the policy's edited domain at `crates/rdocx/src/comparison.rs:717`. It validates the captured source, original retained selection and model, then stages that target's source/model. Its installer changes only readonly_source and readonly_model at `crates/rdocx/src/comparison.rs:953`. It has no closure for an enclosing Field's distinct readonly_source representation of the same selected physical controls. This directly explains the scope of the stale parent readonly representation.
+
+The main planner separately indexes display sites using each target's occurrence part projection at `crates/rdocx/src/comparison.rs:10913`. It installs only display, boundary and global metadata values at `crates/rdocx/src/comparison.rs:11427`. Existing control claims update indexed representations and require a direct or proven nested association plus one canonical metadata destination at `crates/rdocx/src/comparison.rs:11181`. Success requires at least one representation, not complete coverage of every already qualified counterpart. The captured result proves the parent representation was reconciled while the child's corresponding display was not. No new instrumentation observed which earlier index or association excluded that child. This report does not claim a specific unobserved conditional return.
+
+The actionable defect is incomplete counterpart closure across the existing main and readonly representations. Fixing only the first parent readonly_source mismatch would leave the independently evidenced child display mismatch.
+
+## Concrete repair scope
+
+Keep the shipping output, comparison policy, all equality functions and all retained-source admission rules unchanged. Extend expected-control staging in the existing comparison.rs only. Reuse the current paired control policy's genuine original and edited records, rather than converting strings between the display and readonly encodings.
+
+1. Build an operation-local counterpart index over actual `field_policy_guard_refs` targets and their already qualified sites. Retain FieldPolicyTargetKey and local site record. Use existing canonical source/record/physical-part ownership and full control_physical_proof to connect parent and child representations. Require actual same physical-part Arc, role, story, part hash, original control identity, full physical control range and all opening ranges. Validate each local proof against its canonical proof. Cell number, payload equality, descendant position or source text alone is insufficient. Preserve the ordinary noncanonical branch with its existing stricter direct association. Existing substantive proof is at `crates/rdocx/src/comparison.rs:16350`, and canonical construction/alias verification is at `:21746` and `:21883`.
+2. For each already validated paired main control claim, retain its original display payload and edited payload. Apply the replacement to every admitted counterpart's existing display Control atom using that target's local domain and atom index. Keep the unique canonical global metadata destination and conflict checks. This adds the missing child display update without making an unqualified Field eligible or bypassing its old part/source guards. Missing or ambiguous proof remains a correlation refusal.
+3. Stage readonly_source replacements for those same proven local records using the original policy record's own readonly metadata, not the display payload. `FieldControlPolicySource` already retains record plus site at `crates/rdocx/src/comparison.rs:14610`, populated from the real source pair and actual typed control at `:40937`. Source batch construction uses the same control base for readonly record numbers and FieldSourceMetadata.controls at `:16870`. Therefore select original readonly_source.controls by unique record == original.site, and the destination readonly control by unique record == local site.record. Validate destination against the edited record's corresponding source representation before replacement. Copy the original readonly pieces/nodes, but preserve the destination's real frame, record and route. Do not transplant original routes across different Field scopes, or copy display pieces into readonly pieces. These encodings are deliberately different.
+4. Merge these source updates with the existing readonly planner's stages before any install. Require agreeing claims for the same actual destination. Preserve the existing direct-child model replacement and its real route/model proof. An enclosing model with no admitted model control stays empty. Do not fabricate a model counterpart from source membership or copy a child's model topology into the parent. All stages must validate before the existing installation phase mutates expected values.
+
+The paired main control claim is a real current consumer: it supplies the correct original display payload and the correct original readonly record. The expected parent and child guards are the real existing counterpart consumers. No parser, writer, source capture, new public symbol, new observation route, refunded work or new allowance is needed. All lookup, proof, copy, capacity, Arc and traversal work must be charged at actual operations through existing work holders. Use indexed bounded traversal rather than a policy-by-all-targets uncharged sweep.
+
+## Discriminators and qualification
+
+Preserve the complete original failing body and all its diagnostics order, save/reopen, donor custody and work assertions. Add a bounded existing-module staging test using its actual nested input and genuine captured records. Before reconciliation, prove the root and child refer to the same physical control through the actual canonical proofs. After reconciliation, independently assert parent readonly_source and child display retain the original first/second control values, while parent display, child readonly source/model and the one global metadata cell retain their existing correct values. Keep scope-specific routes and owners unchanged. Include the existing flat fixture as a non-nested control. Use existing available-versus-absent/foreign source controls to show that a missing or foreign physical-part/canonical proof still refuses rather than granting a fallback. Do not manufacture Source or toggle a production failure switch.
+
+After a separate applied review, the smallest actual runtime is one fresh Native LIB, one exact catalogue and the whole original `comparison::tests::f387_nested_field_diagnostics_keep_actual_run_and_child_control_order` body. A new staging test, if added, requires its own catalogue/body. The Source85 cfg(test) borrowed readback must be removed in a separately reviewed bounded change after diagnosis is accepted. Broader affected control/custody/work partners remain required before LOCAL. This proposal is not an execution grant or a claim that the repair passed.
+
+## Attribution and exclusions
+
+The same complete original test passed in Source35 (`F-X387-Source35-native-preparation1-20261130/EXECUTION1/BODY-07.stdout`). Its literals and substantive expectations remain unchanged. The regression window is Source35 to the current coherent source, not specifically Source84. Source84's current 40 passing partners and the Source85 failed run remain distinct evidence. Q2052's separate bare-empty repair is not included. F405 Source67 was not accessed. No additional runtime or diagnostic loop was performed.
+
+
+## INT adoption, Source86 Q2052 and Q2053 composition
+
+INT read and adopts independent Q2053 channel-sync contract pass1,956cb4a78c92751bb2ee3c320408ca1a15f590f66e73f44b0370862019b5e6ca,0 defects,0 smells,0 nitpicks. The complete operative report above and its proof, encoding, local-route, conflict and work requirements are approved. Q2052 remains independently approved under08e2bb1c50d0d5ef65a88b3894523e8390277da47ea6c397c58f673bcd953264. Source86 may implement both disjoint corrections in existing comparison.rs and add the named discriminating tests in its existing test module, preserving all original42 bodies and assertions.
+
+The separately bounded diagnostic-removal part must remove exactly Source85's cfg(test) borrowed tuple block and preserve its sealed actual evidence. Applied review must identify this removal independently from both product corrections. No equality, source admission, budget, counter or acceptance relaxation is granted. No new file, module, trait, generic or public API is selected. Existing current worktree Base and HEAD remain unchanged. Author must ACK the actual canonical bytes/hash and frozen Source85 source/progress before edits. The compiler remains serial and separately granted only after independent applied review. Initial affected qualification must include both complete original failures and each added discriminating test, then affected partners before LOCAL. F405 provider composition and all named final gates remain pending.
