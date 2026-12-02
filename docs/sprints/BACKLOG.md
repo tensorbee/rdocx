@@ -10781,3 +10781,55 @@ The Source58 final private freeze wrapper fails immediately on an inherited unus
 ## Q-S961-INT-2000, F-X387 packet prose contains a semicolon
 
 Source75 final prose gate reports one semicolon in its private constructor/work disclosure. INT adopts the author's punctuation-only correction, preserving its failed gate result and subsequent actual passing gate. Product source, progress, scope and runtime remain unchanged. The sealed source packet carries the corrected prose and both actual outcomes.
+
+
+## Q-S961-INT-2001, F-X387 new nested and owner-kind test fails expected reconciliation
+
+Actual Source75 finite21 owned23697 personally waited a1de3d exits1 with all21 children ended and45 guards exact. The unchanged strict mixed discriminator, changed-control partner and all seven original support bodies now pass. The new domain/kind body reaches its domain, complete coverage, owner-kind and strict pending assertions, then fails comparison.rs:50703 in actual expected-policy reconciliation with the existing correlation error. The exact false-or-true loop state and post-reconcile custody or later iteration remain unqualified until source-bounded inspection. INT adopts preserving this actual frontier, determining the earliest failed expected-side correspondence with the original fixtures and source checks intact, then fixing the concrete cause through the normal separate remediation and independent review. No public success, broad gate waiver, test weakening or Some-parent blame follows from this result.
+
+
+## Q-S961-INT-2002, F-X358 mixed locked fixture assumes one cache storage
+
+Actual Source13 lower finite9 owned63653 personally waited ef6d5c exits1 with all9 children ended and21 guards exact. Both revised old bodies and the new direct-gap body pass. The new mixed-Field body stops at text.rs:72746 because parsed_cached_runs is absent after actual preparation. Earlier required-work, three real rows, original indices, locked partners, zero-Ruby and raw-source assertions reached. Later legacy qualification, explicit lock and required-target mutation/custody checks remain unqualified. INT adopts inspecting the actual shared selected cache and replacing the fixture's storage assumption through the existing private current selector and receiver, preserving both Field forms, original raw custody, all strict expectations and unchanged product code. Any later old normalization or lock refusal must be reported at its actual frontier rather than hidden by weakening the test.
+
+
+## Q-S961-INT-2003, Root misidentifies a source manifest format
+
+Root incorrectly reports that the Source58 source manifest is a dictionary and that the prepared runtime would stop on its list guard. The author challenges that claim. Root then personally reads all four actual source manifests and authenticates every member, confirming lists72,17,17,58 with their exact prior hashes. The original helper is correct. INT withdraws the false helper finding, preserves that unexecuted preparation and cancels unnecessary schema changes or successor preparation. Actual source, selection and scope remain unchanged. Root must inspect each actual JSON shape before asserting a mismatch, instead of recalling the shape of another receipt. No execution, source failure or qualification is inferred from the mistaken assessment.
+
+
+## Q-S961-INT-2004, F-X387 author utility guesses source-map filenames
+
+Source76 guarded preparation reports a missing TRACKED7109.json before any worker ACK or source writes. The actual Source75 source packet names its maps TRACKED.AFTER.json, SOURCE355.AFTER.json and CONFIG30.json. INT adopts preserving the stopped preparation, inspecting the actual packet inventory and correcting only those documentary filenames before applying the unchanged bounded test-only patch. No product source rollback, compiler or runtime follows from that pre-write stop.
+
+
+## Q-S961-INT-2005, F-X387 author guard assumes a richer source-map schema
+
+Source76 second guarded preparation stops before ACK or worker writes because the actual SOURCE355 map stores hash strings rather than tracked-file pin objects. INT adopts preserving that stop and validating the actual hash-only schema separately from tracked-file byte/mode pins. Only the documentary guard changes, with identical selected test patch and no product epoch, compiler or runtime.
+
+## Q-S961-INT-2006, F-X405 runtime readback rejects interleaved successful test output
+
+Actual Source58 finite24 owned24776 personally waited e477c8 exits1 after16 ended children and36 exact guards. Both builds, all11 catalogues and two lower bodies pass. Native roster BODY03 exits0 with1 passed,0 failed,0 ignored, but its nocapture println occurs between the named test header and standalone ok. The helper's whole-line result regex rejects that valid libtest output and stops before the remaining8 bodies. INT adopts preserving the actual execution, qualifying its successful roster from exact selected catalogue, command, complete raw output and summary without rerunning it, correcting bounded readback and executing only the8 genuinely unvisited bodies on the same authenticated fresh current artifacts. No redundant rebuild, fixture change, source edit or silent overwrite of the stopped helper follows.
+
+
+## Q-S961-INT-2007, F-X358 revised test retains a mutable-return borrow too long
+
+Actual Source14 finite3 owned16567 personally waited d831f4 exits1 on lower LIB compilation before catalogue or body. The single E0502 at text.rs:72743 shows that returned Field rows still carry the mutable preparation borrow through the later drop, blocking the new immutable paragraph inventory borrow. All one actual child and three guards end, with no other errors or warnings. Root's applied review also missed that borrow lifetime. INT adopts moving the existing drop(rows) immediately after the final row-based raw clone and before the shared inventory borrow. Every row assertion, fixture, product byte and later test remains unchanged. Preserve the failed compiler and prior review as historical facts, then independently review and compile the separate test-only correction. No body result or Native readiness follows.
+
+
+## Q-S961-INT-2008, F-X405 roster test assumes a HashMap position
+
+Actual Source58 continuation97301 personally waited fe3e5e reports BODY04 failure at document.rs:113463 after a real exhaustion/refusal loop. The test requires roster element0 to be the main Arc. Actual OpcPackage.parts at oxml-opc/src/package.rs:253 is a HashMap and the selected roster preserves its actual iteration order, with no main-first contract. INT adopts replacing that position assumption with exact identity multiplicity of the two real main/shared aliases while preserving all budget, equal-distinct, binary, loop and lifetime assertions. Root's earlier review missed this test premise. No product order, sort or budget changes are selected.
+
+## Q-S961-INT-2009, F-X381 Source-None publication lacks the expected importer observation
+
+Actual Source58 continuation BODY06 attempts all51 modern-comment subcases, with50 passing and S-NONE primary failing at document.rs:65443 because observations.len() is0 instead of1. The publication Result is not yet asserted or decoded, and the later ownership, mapping and custody tail is unvisited. INT adopts retaining the required observation and healthy case, exposing the existing Result's bounded error or success status at that assertion and tracing the actual earlier failure before any shipping correction. Do not fabricate an observation or drop the Source-None positive.
+
+## Q-S961-INT-2010, F-X380 public channel copy refuses a retained comment root
+
+Actual Source58 continuation BODY09 attempts24 main rows with22 passing. S-SOME and S-NONE reach their healthy candidate/identity work, then CHANNELS_PUBLIC_CALL returns orphan retained comment root0 at document.rs:72074. The aggregate gate at74542 leaves all14 oldP numbering,7 original-numbering and7 paired-numbering tails unvisited. All six migrated negative-literal seats reach their actual old controls. INT adopts tracing the actual channel-copy and retained comment ownership through the selected current provider composition before a concrete repair. Preserve both Source variants, original comment custody and every old negative gate. Do not omit the public channel call or claim blocked numbering tails passed.
+
+
+## Q-S961-INT-2011, F-X358 parsed Field display omits its typed Ruby base
+
+Independent cause reviewf608a132 identifies one shipping defect across the ordinary Simple and plain Complex scalar/display producers. Both retain actual typed Ruby but omit its base from the initial cached display, so the correct scalar-equality selection hides an unchanged imported owner. Actual Simple missing-target RED remains Source15, while Complex cause is source-proved and runtime unvisited. INT adopts repairing those two real display producers through shared base-only fragments with unchanged non-Ruby spelling/error/budget/source behavior, real physical typed-owner matching, unchanged selection and strong both-form regression tails. No fixture retuning, force-selection or public API addition is permitted.
