@@ -9770,3 +9770,406 @@ INT fully read final readinessaef3f0df and independent changed-contract pass8,20
 The sole Source24 author may implement this exact expanded mechanism after ACK of this canonical and its own current source/progress checkpoint. Preserve the actual old clone algorithms, ordinary None behavior and event order, including cached Field runs constructed directly without inventing extra CT_R clone events. Real dropped Field scratch must be measured while alive, with no result-only substitute. Every selected private unit reaches the real operation before late refusal. No new public API/type, Source role, allowance, file/module/crate, generic observer or global TLS is granted.
 
 This author source grant includes only the six named existing lower files in addition to the already owned source. No compiler/runtime/target/commit or final acceptance permission is conferred. The author should finish one coherent Source24 implementation and existing-module matrix, then checkpoint actual source END for independent applied review and separate Root qualification. Current F387 actual batch Root9961 holds the global compiler/runtime lane until Root personally waits its END. No implementation, exact count or runtime result is inferred from this design adoption.
+
+
+### Source24 revision4.6 proposed private read-bag mutability
+
+PROPOSED ONLY pending different changed-contract review and INT adoption. Q2113 corrects both revision4.1 helper read operands to read:&mut WordBlockSourceMaps. Every previous/current/origins/writer_scope/reader_scope/produced operand and Result stays unchanged. retain_ordered_field_source_identities passes the same actual mutable read bag to retain_ordered_field_source_identities_in. The latter forwards that bag into its already required late prepare_semantic_paragraph_projection construction so actual new read facts replace the rebuilt subtree rows before handback. All three root publishers already own those mutable local outputs. No snapshot clone, second read, semantic fallback, source admission, public method or allowance is added. Old semantic preparation and its errors still occur at their old frontier before identity refusal. Existing source/read-output selection and sticky work merging remain binding. No affected helper/source expansion from this proposal before adoption.
+
+
+### INT Source24 revision4.6 adoption
+
+INT fully read independent contractpass9,711bd302bb39b3f2704746f04ec0aae04dad891db14d8be47877c867cf2afccd,0 defects/0 smells/0 nitpicks. Adopt Q2113 exactly: both private same-publication identity helper read operands become &mut WordBlockSourceMaps, forwarded as the same actual local bag into the old-required late semantic preparation and retained for subsequent handback. All other operands, Result, source/namespace/error/allowance rules stay binding. No bag clone, extra read or new fallback is introduced.
+
+The sole Source24 author may implement this correction under the existing source lease after ACK. Actual semantic reconstruction must still replace only its affected provisional subtree facts, preserve current rows, complete parent prefixes and real work, and never duplicate facts. Mutability alone does not prove those details. Existing revision4.1 through4.5 producer/handback/current/source/clone/alias and full matrix obligations remain. No compiler/runtime/target/commit or gate waiver is granted.
+
+
+### Source24 revision4.7 proposed isolated-crop fragment transport
+
+PROPOSED ONLY. INT fully read stable AUTHORING-SNAPSHOT2 crop/parent assembly readinessfd379e55 below. This corrects a concrete new-metadata handback boundary while preserving the old byte producer. Keep complete-row relocation strict and complete incoming source/coherence requirements. A different changed-contract review precedes affected crop/fragment/shell-sidecar edits. All other approved Source24 implementation continues under its existing source lease. No live source freeze, Cargo request, new parser/writer/Source, bounding-range fallback or test expectation change is inferred.
+
+# F-X358 Source24 nested crop and parent assembly readiness
+
+This is a bounded read-only design recommendation, not a source change, review verdict, freeze, compile request or executed qualification. All source citations below use the immutable AUTHORING-SNAPSHOT2 image at `.claude/scratch/F-X358-implementation-source24-20261202/AUTHORING-SNAPSHOT2/SOURCE/crates/rdocx-oxml/src/text.rs`. Retire retains the live source lease. No live author-owned source was used as a stable basis.
+
+## Authenticated basis
+
+The first reads were the snapshot HANDOVER and manifest. HANDOVER is 2269 bytes, SHA-256 `63ffe0bfb6716952ee55eee8a119542ad666ecfcad99aa9bbd2dc88c900a1f83`. The manifest is a 22-member array, 3398 bytes, SHA-256 `02ac6d3c5fb6fd371577fc8ffc1f8fe4298e3b3982f6776dead76109e20a9ec3`. All 22 members were independently checked against their declared sizes and complete hashes. Text is 3138454 bytes, SHA-256 `3c5831dd612566c5761936dc675e0bdacc11adf9806df594467693061c33237b`. Snapshot END records progress 96918 bytes, `5e8a4eebb34af9fb0a7bb3bdb3329b68aa30cf3cb4bedb0fef9b12f664a1ce33`, and canonical plan 1771735 bytes, `89e2f1f0ced676b080829ac3956afd2e759daafd56f13c8cc26d2a5f532ad3e7`. These are historical snapshot identities, not assertions that the live writer stopped.
+
+## Actual byte chain and the missing fact
+
+1. `scan_complex_source` records each actual run opening/end and its content boundaries during the existing scan at text.rs:36935-37036. `content_start` is the reader position immediately after the run opening at text.rs:36963. It is not a position after run properties. The existing Start/Empty classification explicitly excludes `rPr` from `field_content` at text.rs:36972 and text.rs:37001. The current RunSourceSpan at text.rs:36910 has no property range.
+2. `isolated_nested_source_bytes` at text.rs:35891-35907 constructs one actual temporary record. For a shared run it copies parent opening, exactly the nested marker span, then parent closing. For multiple runs it copies first opening, the selected inner span across real intermediate run boundaries, then last closing. It does not copy a parent first-run `rPr` before the nested begin marker. `isolated_nested_source_frame` at text.rs:35910-36027 preserves those same three or five actual slices and their real maps. Its source-envelope checks must remain.
+3. The instruction caller at text.rs:36219-36252 and cached-complex caller at text.rs:36328-36355 both produce an edit replacing only `span.start..span.end`. They do not replace the real parent's outer run opening, property prefix or closing. The cached caller's actual stored-source identity check at text.rs:36328 must remain.
+4. The existing isolated rewrite runs the selected old instruction, nested, legacy, scalar or typed-cache producer before its existing final scan at text.rs:37155-37321. The crop is precisely `first_run.content_start..last_run.content_end` at text.rs:37321. `CachedSourceFrame::cropped` at text.rs:35806-35864 retains the old allocation behavior, truncating and draining owned bytes in place. Its current maps and DirectRubyOutputBatch require complete selected intervals. A new scalar row whose `full` is `0..record.len()` cannot honestly pass that selection.
+5. `assemble_cached_source_edits` at text.rs:36680-36760 copies actual parent prefix, replacement, parent suffix pieces, after the old `reserve_xml_pieces` Result. The prefix and suffix retain the real parent shell. Its actual piece writer is the genuine assembly seat. The existing pointer/length checked DirectRuby recipe at text.rs:36500-36590 is an example of actual copy identity, not permission to equate different buffers by bytes.
+6. The later parent partition transport at text.rs:36841-36885 describes THIS parent. Its first_run_properties cannot be substituted for an arbitrary nested child's first or last shell. It deliberately does not describe a child's emitted shells.
+
+Consequently, isolated `properties=None` is not final absence. A real parent `rPr` before the nested begin never entered the isolated first run, but remains in the assembled result. The opposite shortcut is also wrong: assigning every nested child the outer parent's partition properties or enlarging an interval to cover matching marker numbers does not establish the actual physical owner.
+
+## Proposed minimal private transport
+
+Keep `RubyFieldPublication::relocate` at text.rs:6522 strict for completed rows and keep the whole synchronous-copy requirements in `copy_ruby_publication_rows` at text.rs:6750. Do not teach either to clip arbitrary partial rows. Add private numeric fragment state to the existing CachedSourceFrame/CachedSourceEdit flow in text.rs. This is distinct from `emitted: Option<DirectRubyOutputBatch>` at text.rs:35582. That batch is an existing different Ruby observation carrier and does not carry the new scalar publication rows.
+
+A fragment needs the existing genuine scalar row's receiver, path, marker/result/token facts, plus the exact selected crop window and two boundary obligations. Each obligation records which actual UPDATED scanned boundary run it belongs to, which end was removed, and the actual retained content interval. An internal run retains its complete emitted full/opening/properties/token ranges. An edge run is explicitly incomplete until assembly. No incomplete full or opening interval is disguised as a completed RubyPublicationRun. If one updated run is both first and last, store one owner with two edge obligations, not two fictitious physical runs. Marker and token ranges must be wholly inside the crop. A token crossing the crop is a real failed correspondence, not a clipped token.
+
+Carry actual old parent run shell facts alongside each edit from the already available scan and NestedComplexSpan. The needed data is the selected parent's real first/last run start, opening end, closing start and end, and each directly encountered actual `rPr` extent needed to reproduce the existing run reader's selected property. Capture those property ranges in `scan_complex_source`'s EXISTING Start/Empty handling, including the range after its already required read_to_end_into. Do not add a second scan or parse. Parent properties inside the retained prefix are measured from that actual event, not inferred from the isolated record or copied from a typed model. Preserve order when multiple properties are physically encountered. If the existing reader selects the last property, the handback must describe the same selected occurrence or fail, rather than assume schema rejection that the old reader does not perform.
+
+The edit's shell facts are numeric facts about the exact borrowed parent bytes for this same invocation. Keep them tied to the actual edit range, parent input pointer/length and selected first/last run indices until the synchronous assembly ends. They are not persistent Source authority or a new receipt. Use the actual replacement pointer/length and exact prefix/replacement/suffix copies, as the existing recipe does. Store no second XML buffer.
+
+At the actual successful assembly, relocate wholly retained parent shell/property ranges through the parent copy pieces. Relocate fragment marker/result/token and complete interior-run ranges through the replacement copy. Close only the two explicit crop-edge obligations using the real output opening/closing that the parent pieces deliver. The final full physical run spans are derived from those identified actual run boundaries and actual emitted piece lengths. The complete Field envelope is derived from its identified first and last physical run owners, not the shortest interval surrounding begin/end markers. Check all adjacency, order, bounds and shared-owner consistency before producing a completed row. An edit that crosses an expected parent shell or prevents the required join leaves correspondence failed. It does not receive a bounding-range fallback.
+
+## Dedicated cache insertion must participate at its real producer
+
+`insert_legacy_cache_before_end_run` at text.rs:39088-39217 creates an actual cache run, writes its actual start/properties/result/end, then performs the actual splice at text.rs:39196-39202. Its `properties` slice is the actual already emitted content_start..current-output boundary at text.rs:39098, not an invented CT_RPr. The real generated opening, produced property span, scalar token spans, end and insertion interval must be captured during those existing writes. The current call passes None for the scalar row at text.rs:39183 and converts the cache with no new-row output at text.rs:39196. Those are concrete additional transport seats.
+
+Use the actual splice offset and inserted length to relocate existing scalar metadata in the parent record and move the generated cache row into that record. Do not mark this run RetainedRun. Report DedicatedBeforeEnd only at this actual producer and only after the actual splice succeeds. Then apply the ordinary crop-edge classification to the actual updated scan, even if this generated run becomes the first scanned run. Do not assume the first cropped run is the original parent's first run.
+
+For an ordinary dedicated cache between existing first and last runs, its full shell survives the crop and remains a complete interior row. For a one-run shared begin/separate/cache/end input, keep the real single-parent shell identity and the actual updated run ordering after insertion. If insertion changes which emitted run is the cropped first run, the physical parent opening closes that actual fragment edge, not an origin guessed from the old run number. Any copied generated properties and any original parent prefix properties must retain their actual order and the old reader's property selection. This report makes no claim that every such legacy wire passes current semantic admission. The existing byte producer and old errors decide that independently.
+
+## Carry the result all the way to the actual output
+
+The row cannot stop at the crop or assembly. `update_complex_field_frame` at text.rs:39269-39324 converts its actual FieldXmlRecord with `into_word_mapped_parts(..., None)` at text.rs:39316. The other affected record-to-frame conversions, including nested simple/cache/lock branches, likewise must move or truthfully refuse real new rows. The existing `FieldXmlRecord::into_word_mapped_parts` at text.rs:9079 marks a nonempty new-row batch failed if no output receives it. Add a separate new-row sidecar on CachedSourceFrame, move it at conversions, and preserve it through genuine unchanged operations. Do not store it in DirectRubyOutputBatch or silently discard it.
+
+The main Complex frame route at text.rs:33326-33446 eventually calls `write_field_raw_output_in`. Its private FieldOutputMapping at text.rs:32101 currently has only word_map, keep_rewrite_map and old ruby_output. A separate optional scalar handback operand there is needed, feeding the existing substantive mapped-source transport's new-row operand, currently None at text.rs:32180. For transformed namespace/publication branches, carry rows only using the actual existing producer's recipe. If that actual recipe cannot close a range, retain failed correspondence and the old byte/error behavior. Merely copying the final length or comparing equal buffers is insufficient. `write_field_lock_frame` at text.rs:41237-41345 must likewise preserve or invalidate the same new sidecar through its existing actual plan/observed pieces.
+
+Preserve the original receiver/path identity installed by the selected current Field route at text.rs:31748-31757 and captured at text.rs:7124-7158. Shell assembly changes coordinates, not which Field the row denotes. New child association must follow actual existing child traversal/path scopes, not copy the parent's receiver as a substitute. This report does not certify the author's other unfinished descendant/path wiring.
+
+## Work, failures and None
+
+Use the existing operation-local RubyPublicationWork and sticky failed flag. Charge every reached fragment/shell/path/range visit, actual vector capacity growth times its real private type size, actual copied metadata payload and actual Arc/Weak copy if one is needed. Prefer moving the existing row/path/token Vecs rather than cloning them. Fragment metadata has no authority to reserve XML or grant data credit. Do not bill the same already moved capacity as a fresh allocation. Count failed-prefix work before setting sticky invalid. Checked extent arithmetic, actual try_reserve failures and missing required shell facts make the new handback unavailable. They do not replace old producer errors or move metadata checks ahead of the old XML reservation at text.rs:36703. Keep the old result first when it already failed.
+
+When handback is disabled, do not allocate fragment rows or capture a second property representation. Preserve the current isolated byte construction, crop, scalar insertion, edit order, reserve, piece writer and final output byte-for-byte. Keep the old keep_correspondence=false route unchanged. A handback-enabled but malformed/unjoinable fragment must preserve actual old byte/error production while refusing new metadata. It must not invent a positive row or silently convert failure into absence.
+
+## Smallest concrete additional scope and qualification
+
+The genuine extra private scope is text.rs only: RunSourceSpan's captured shell/property facts and its existing scanner, CachedSourceFrame/CachedSourceEdit sidecars, isolated crop, existing edit assembly, actual dedicated-cache writer/splice, relevant record-to-frame conversions, and FieldOutputMapping/raw-output transport. No new file, module, public API, parser, writer, Source object or observer framework is needed for this bounded handback. This is material enough to need Root adoption and different-agent contract review before implementation. No grant is implied here.
+
+Use existing-module controls for: a nested Field sharing one parent run with a nonempty parent rPr before its begin, a multi-run nested Field with distinct first/last shells and complete interior runs, a real dedicated-before-end cache, and the one-run shared-marker variant that actually reaches that old producer. Assert actual output bytes and old errors unchanged with handback off/on, actual receiver/path and exact marker/result/token intervals, parent property range selected from the real final run, one physical owner when both edges join the same run, and actual complete dedicated-run geometry when it survives. Preserve prefix/suffix siblings and foreign attributes. Unjoinable partial-token or replaced-shell cases must retain old production and fail metadata. These are proposed controls, not executed outcomes. No forced-positive route or old constructor/oracle weakening is proposed.
+
+Remaining uncertainty is explicit: the snapshot does not complete these sidecars or final current-read pairing, and this report does not supply a fabricated end-to-end PASS. The precise final read-field envelope convention and duplicate-property selection must be aligned with the existing actual reader before its matching assertion is written. This readiness establishes the concrete source seats and the missing parent property fact, not a blanket Source24 audit.
+
+
+
+## Proposed Q2132 crop closure revision 2
+
+PROPOSED ONLY. Independent changed-contract review and INT adoption remain pending. No source lease or evidence promotion is granted. Historical contract text remains preserved.
+
+Packet: `.claude/scratch/F-X358-Source24-crop-contract-revision2-20261202/HANDOVER.md`, SHA-256 `1d1a3609008878cae852ece82af61274fc75c1262194ebeff297173d855fe845`.
+
+# F-X358 Source24 crop contract closure, revision 2
+
+PROPOSAL for independent changed-contract review and INT adoption. This is the bounded Q2132 correction to revision4.7 and the earlier fd379e55 readiness. The accepted crop, parent shell, actual copy, separate sidecar, work, old-error and None duties remain. This replaces the earlier explicitly deferred final Field/read-envelope and property-selection clauses. No product, test, plan, progress, compiler, runtime or target change was made.
+
+## Immutable basis
+
+Read the complete contract pass10 first, SHA-256 `49127fd5a8bd322594e5f99362aa510e2ec031ed153bf9ea0d9b2a8b84d989af`. Source citations below use AUTHORING-SNAPSHOT2 text.rs unless marked CP5. Its HANDOVER is 2269 bytes, `63ffe0bfb6716952ee55eee8a119542ad666ecfcad99aa9bbd2dc88c900a1f83`. All22 array-manifest members authenticated under `02ac6d3c5fb6fd371577fc8ffc1f8fe4298e3b3982f6776dead76109e20a9ec3`. Text is 3138454 bytes, `3c5831dd612566c5761936dc675e0bdacc11adf9806df594467693061c33237b`. INTERFACE-CHECKPOINT5 supplies the independently reviewed later snapshot-meter implementation, not live source. Its25 array-manifest members authenticated under `f63c4f76dc220a652df912393eacc43fe7c52a6e590e1f7080b8fe0643c73e07`, text3141919B a1370c62. Neither historical packet implies a live writer freeze or a runtime outcome. The author confirmed that no known admitted one-run own-bookmark DedicatedBeforeEnd control was found. The real existing positive is native_legacy_empty_cache_keeps_end_marker_run_pure at snapshot2 text.rs:61314.
+
+## Exact physical and logical convention
+
+All paired rows use coordinates in the SAME actual final emitted root buffer supplied to the existing root reader. Before parent assembly, a fragment's coordinates are explicitly local and incomplete. The actual old parent prefix/replacement/suffix copies close it into parent coordinates. Subsequent existing outer record and reader-child WordRewriteCopy schedules move every range into root coordinates. Do not obtain offsets by summing run lengths across unknown wrappers or by treating an assembled Field.source Vec as the root buffer.
+
+For a Complex Field the following meanings are mandatory on both the completed writer row and same-read Field row:
+
+| Member | Exact meaning |
+| --- | --- |
+| full | Start of its identified first actual physical run opening through end of its identified last actual physical run closing in the final root. This includes physical prefix/suffix content outside this Field when the run is shared. It is not marker-to-marker and does not confer ownership of every byte in the envelope. |
+| opening | The whole actual selected begin fldChar element, including its paired body/end when paired. It is not the run opening. |
+| separate | The whole actual own separate fldChar element, when the actual constructor encountered one. A nested child's separator does not supply this member. |
+| closing | The whole actual own end fldChar element, including its paired end when paired. It is not the run closing. |
+| result | Some(separate.end..closing.start) when the actual own separator exists, including its genuine empty interval. Otherwise None. This byte cut can contain physical run transitions and nested Fields. It is not itself a typed token list. |
+| runs | Explicit references to the actual participating physical run occurrences, in emitted order, plus this Field's own selected result-token references. A shared physical run has one physical occurrence, even when several Fields or an outside part refer to it. |
+
+For the generated paired Simple route already implemented by write_simple_field at text.rs:40483-40581, full is the complete actual fldSimple element, opening is its actual Start extent, separate is None, closing is its actual End extent, and result is Some(opening.end..closing.start). Read these from the existing parse_simple_field_body header and old selected result bounds at text.rs:18584-18643. This crop amendment does not convert a retained Empty Simple into a generated paired element, does not manufacture an End for it, and introduces no additional Empty-Simple success claim. The new crop/join mechanism applies to the Complex isolated route.
+
+A shared run containing PRE, begin/instruction/separate/cache/end and POST has one full run envelope, one opening/property selection and one physical occurrence key. The Field opening/result/closing refer only to the exact own markers and cut. PRE and POST remain outside typed Field result ownership. Two nested sibling Fields can have identical full envelopes but must have distinct actual marker extents and actual constructor/path associations. Equality of full, source Arc or display cannot identify them.
+
+Use a plain same-read physical key consisting of the existing container path and original physical run ordinal, carried through actual model projection. It grants no Source, origin, receipt or persistent object identity. Completed producer fragments bind their cropped boundary runs to the actual parent run occurrences selected by their edit. For a same-run crop, both missing edges close onto the SAME parent occurrence. For multiple runs, each edge closes onto the appropriate actual parent occurrence and complete interior runs retain their own identity. A generated dedicated cache is identified by its actual writer/splice occurrence, not by an original parent run number. Exact adjacency/order/whole-interval checks remain required. No bounding-range relocation is permitted.
+
+## Actual existing same-read seats and closure
+
+The canonical physical facts come from the already required CT_R::from_xml_with_prepared_observation at text.rs:16704, which has the exact reader, actual root opening and typed content being constructed. Its successful row is finalized at text.rs:17399-17422 and its reached work merges outside the old Result closure. The parent already rebases the child by the actual capture event range and appends ParagraphRun(runs.len()) at text.rs:29943-29962. Ruby's existing project_ruby_run_container_with_prepared_facts at text.rs:22587-22691 already receives ruby_output and validates the immediate RubyPhysicalRun indices. Preserve these actual physical rows before complex projection mutates logical runs.
+
+The final Field association is recorded during the existing project_complex_fields at text.rs:22719, not recovered by parsing Field.source or matching a model value afterward. Its existing complex_field_events call at text.rs:22848 supplies the actual Begin/Separate/End stream from the same typed run's real raw slots. ComplexFieldBuilder at text.rs:22049 retains the first physical run, own marker references and selected run references. On its actual Begin push, bind opening to that Begin's actual raw slot. On its own Separate event, bind separate. On its actual End pop at text.rs:23059, bind closing, determine full from those identified first/last canonical physical occurrences, and retain the actual source transcript only as a coordinate recipe, not Source authority. No row is completed for an invalid or unmaterialized Field merely because the markers looked balanced.
+
+Carry the pending read row with the ACTUAL parsed Field through parse_instruction_syntax/materialize, instruction nesting or cached-child placement at text.rs:23133 and text.rs:23388-23416, then grouped span materialization at text.rs:23419 onward. Assign its logical path from the successful constructor's actual argument/switch/cache/Field slot. The final replacement push/splice at text.rs:23763-23794 is the completion frontier. Rows for declined groups, discarded candidates or replaced subtrees cannot remain as successful returned Field rows. Use the already adopted actual deferred-subtree replacement and work handback rules. This is not a later tree walk to infer which equal Field was read.
+
+The exact physical run ranges remain in root coordinates even when the old field_span_parts later repeats shells into a separate Field.source Vec. Its existing ranges at text.rs:24365-24520 describe THAT source materialization. Keep that separate source-local transcript distinct. Do not substitute its lengths or repeated shells for the physical root row. This resolves the shared-prefix/suffix case: full refers to the physical parent run in the root, while the Field's stored isolated/split source may contain only a selected body with repeated shell/property bytes. The existing model/source-state guard still independently decides whether that old stored state is valid.
+
+For owned result tokens, use the actual ComplexFieldEvent::Result(content_index) and actual stack ownership at text.rs:22916 onward. Add a private content-index association to each physical read token at its existing real content push, where content.len() is already known. At the event, select the token belonging to that actual run/content index, and only the actual current Field stack owner receives its own token. Nested Field tokens do not become duplicate direct parent tokens. Retain raw result interval separately. Never select by equal token value or clip a partially overlapping text token. Prefix/suffix tokens are available in the canonical physical row but are not copied into the Field's own result-token subset. They retain their existing independent logical comparison.
+
+## Concrete private operand and row changes
+
+No new public API/file/module is needed. Make these additions on the existing private text.rs types and substantive functions:
+
+- Extend RubyPublicationRun's factual property representation with ordered occurrence ranges/kinds and the selected paired-property source index described below. Preserve its existing latest-encounter property range distinctly if retained for compatibility. Extend RubyPublicationReadRun with the same physical sequence/source index, actual raw-slot ranges and token-to-content indices. Its one actual typed property snapshot remains the one finalized by the old reader. Do not clone that snapshot per Field.
+- Change RubyPublicationReadField.runs from owned duplicate read-run snapshots to numeric references into the same WordBlockSourceMaps physical run rows, together with the Field-specific own result-token indices. The current declaration at text.rs:6282 has not implemented a completed Field-population path, so this chooses its concrete private relation rather than replacing an existing public result. Relocation must move the canonical physical ranges once and each Field's own marker/envelope ranges, not copy its CT_RPr for every reference.
+- Add a separate optional Ruby read-bag operand to ComplexFieldProjection. This remains independent of source_maps, which can be None for a genuine no-Source reader. Pass the existing ruby_publication bag from CT_P::from_xml_with_read_output at text.rs:29785/30608 and the existing ruby_output bag from project_ruby_run_container_with_prepared_facts at text.rs:22587/22646. The same old ordinary consumers use None. Update its constructors at text.rs:22002, :22646, :23561, :30608 and destructures at :21198, :21530, :22720. An internal owner projection must carry/reborrow the actual selected bag through its already required construction or leave its pending outer rows to that actual construction's final replacement. It cannot invent a second reader to populate it. inline_field_paragraph_from_facts at text.rs:21820 has no independent Ruby read bag today and keeps None unless its already selected caller genuinely has the adopted factual bag. No synthetic facts are obtained from its source map.
+- Extend private ComplexFieldEvent::Separate with the actual raw-slot index already available to push_field_char_event, as Begin/End already have. Preserve all semantic event order/matches and errors. Record actual raw-slot ranges in the first CT_R reader as its real extra_xml slots are pushed, padding nonphysical generated metadata slots with None as needed. Begin/Separate/End can then join to those same-read slot ranges without another XML reader or reliance on a failed legacy publication transcript.
+
+The last item matters for duplicate properties. complex_field_events at text.rs:20825-21085 treats only nonempty rPr as its `properties` branch and may make its legacy ComplexRunSources None when an ignored Empty rPr does not correspond to a retained raw slot. That legacy metadata outcome must remain unchanged. It must not make a genuine first-reader marker disappear from the new independent factual bag, and must not be repaired by changing semantic event order. The new raw-slot ranges come from the actual CT_R construction that already retained each fldChar raw child, not from fabricating a second interpretation of its XML.
+
+## Encountered properties versus selected typed property
+
+Use an ordered Vec of plain property occurrence facts: exact range plus kind Start or Empty. A Start occurrence range is recorded only after the existing capture/parse succeeds. Its extent covers the whole paired rPr. Its successful typed assignment becomes the selected-source occurrence index. An Empty occurrence has its exact empty-event extent, appends to encountered order, and does NOT replace that selected-source index or the typed properties. These are direct descriptions of text.rs:16776-16796 and text.rs:17140-17146, not a generic duplicate-property normalization rule. If a later Start parse fails, the old error escapes and no successful final run/snapshot is fabricated.
+
+After the old successful run construction, properties=None iff no successful paired assignment supplied a value. properties=Some(empty CT_RPr) is distinct from None, and is supplied by a successful paired empty rPr. The typed property snapshot is the old final selected value cloned at text.rs:17404-17407, with the actual selected-source index pointing to the matching successful Start. A later Empty can remain the latest encountered physical.properties range but is never represented as the source of a retained bold typed snapshot. Do not erase typed formatting because the last physical occurrence was Empty.
+
+The producer captures the corresponding ordered occurrence facts during its ACTUAL existing writes/copies. For source parent shell prefixes the existing scan captures all real rPr Start/Empty extents, rather than one optional range. For generated properties the real writer's event kind/ranges supply them. For copied property/content slices, including the dedicated-cache producer, move/remap only occurrence facts actually covered by that exact copy. No parse of the slice is added. Compute the producer's expected selected-source index using the same concrete Start-assignment/Empty-ignore rule and occurrence order. This selects a source extent, not a manufactured typed CT_RPr. Independently compare the actual reader's typed snapshot with the actual writer logical current properties through the previously adopted substantive comparison. Repeated raw occurrences and selected typed formatting are both required, and one cannot stand in for the other.
+
+The crop removes the isolated first opening, but NOT arbitrary content of that first run. A parent prefix rPr before nested begin was never in the isolated first run and remains in the parent piece. Its occurrence facts must precede any replacement-carried properties that actually reach that same physical run. Likewise preserve actual suffix occurrences if present. The assembly joins those ordered actual pieces. It must neither delete duplicate properties nor reorder them to satisfy schema expectations. If the old reader accepts them, preserve that accepted result. If it errors, preserve that error before metadata refusal.
+
+## Finite controls and their independent expected values
+
+Add assertions in the existing relevant modules/functions, preserving existing bodies and controls. These are prospective source-pinned controls, not executed outcomes.
+
+1. Standalone actual run read, paired then Empty. Use opening `<q:r xmlns:q="WORD_NS">`, A=`<q:rPr><q:b/></q:rPr>`, E=`<q:rPr/>`, token `<q:t>Z</q:t>`, closing `</q:r>`. Deliver opening+A+E+token+closing to the existing parse_run_raw_with_prepared_observation with and without the bag. Expected typed properties retain bold=true. Encountered order is [(A,Start),(E,Empty)], selected-source index0, latest-encounter physical property extent E, and the selected typed source extent A. Full/opening/token extents are literal concatenation boundaries, not learned from returned rows.
+2. The same actual reader with opening+E+A+token+closing. Expected encountered order [(E,Empty),(A,Start)], selected-source index1, final typed bold=true, latest extent A. Include a paired empty A variant to assert Some(empty CT_RPr), distinct from an E-only run's None. No second snapshot is taken merely to represent the earlier E.
+3. For each order above, append a mismatched later text end such as `<q:t>LATE</q:wrong>` before the run end. The existing reader must return the same old error with the bag disabled/enabled. No successful run row/final property snapshot is returned. Reached occurrence/token/capacity work remains merged. This is an ordinary malformed document input, not an allocator fault or a forced-result flag.
+4. Extend the existing genuine same-run nested update carrier at text.rs:59339. Put nonempty parent A before the outer begin in its existing q:r, keep x:before/x:after and both actual nested siblings, and use the two A/E orders as parent prefixes. Its real child edits still replace only nested marker spans, so parent properties are absent from each isolated first run and present in the final parent. Expected final physical owner count is1 for that run, and each nested Field's full is exactly that same original-root run envelope. Own opening/separate/closing intervals are the authored sibling's distinct literal marker positions. Keep preceding/succeeding sibling markers and opaque payload exact, and do not use envelope equality to associate either Field. Its original emitted literals and independently authored replacement lengths determine all expected offsets.
+5. Include a shared physical run with ordinary PRE and POST outside a single Field using the already existing admitted source shape at text.rs:66634/67393. The physical row retains PRE/POST token ranges and parent properties. The Field result-token references contain only the actual selected cache content, while full still spans the entire run. Assert the splitter's final Field/outside logical rows and stored source separately, because field_span_parts repeats shells and may select a different physical property occurrence for its own source materialization. Do not require a new typed result to be reconstructed from the repeated source. The actual current/source guard must refuse if the old model/source facts disagree.
+6. Keep the genuine DedicatedBeforeEnd positive at text.rs:61314 byte-for-byte as the existing baseline. Extend its actual bold end-run properties with the A/E order contrasts, preserving Legacy's real bookmark, field kind and set_legacy_form_value operation. The source-defined keep_end_run_pure predicate at text.rs:39337 is true only after its actual own-bookmark test and selected cached change. Capture the generated cache's real opening, copied content occurrence sequence, result and closing, and assert the actual splice length/order plus the final same-read physical occurrences and selected bold source. Keep its rsidRPr/bookmark counts, value/default values, reopen and end-run-purity assertions. At least the original three prefix modes and paired/Empty end controls remain. Do not assume a copied content_start slice contains only one rPr.
+
+A malformed later selected property or invalid Field program in those actual fixture families retains the old constructor/writer error and preceding real metadata work, with no successful completed row. For the partial-shell/token negative, use the existing private interval transport control to assert sticky unjoinable metadata without changing the old byte producer. No fabricated Field or Source role is used to turn an invalid document into the positive case.
+
+The ordinary shared-marker positive and genuine separate-run DedicatedBeforeEnd positive are distinct obligations. No existing source evidence establishes a one-run own-bookmark DedicatedBeforeEnd positive. Do not combine those premises and force success. A new one-run legacy candidate may be accepted only if its actual old constructor/source_contains_own_bookmark and actual insertion path are independently demonstrated from the chosen wire before the expected-positive assertion is authorized. Until then it is not a substituted required positive and supplies no claimed coverage. Both actual supported cases above remain mandatory.
+
+## Work, priority and scope preservation
+
+Every additional occurrence, raw-slot, token-index, pending row, physical reference and path allocation/visit is real operation-local work. Use actual typed sizes and actual capacity growth. Move existing property snapshots and vectors, do not clone CT_RPr once per Field reference. Failed prefixes merge before late metadata refusal, including declined projection and old-error paths. The completed reader snapshot remains at its original successful final seat, so a later malformed run does not earn an unperformed snapshot. None keeps the original enum/vector behavior and performs no new collection. Preserve old XML source selection, source roles, allowance, source admission, byte copies, reservation frontier, error priority and existing property selection.
+
+This delta closes the two specific Q2132 choices. It grants no blanket source approval, no second read, new parser/writer/Source/receipt/public API, no schema rejection of historically admitted duplicate properties and no end-to-end PASS. The exact private text.rs changes require independent review and INT adoption before source work. All unfinished broader Source24 obligations and final gates remain mandatory.
+
+
+## Proposed revision 4.8, prior publication metadata work
+
+PROPOSED ONLY. Independent contract review and INT adoption are pending. This
+is the bounded reconciliation requested by the sole Source24 author. It grants
+no source lease for the additional counters. Revision4.7 crop closure remains
+separate. The earlier approved strict origin, old-error priority and real
+producer/read handback requirements remain operative.
+
+Basis is the author's existing
+`.claude/scratch/F-X358-implementation-source24-20261202/PRIOR-SOURCE-WORK-READINESS/HANDOVER.md`
+and its READ-PINS. Immutable INTERFACE-CHECKPOINT5 document.rs:324 contains the
+six owned WordSourceMap Vecs. Its text.rs:4039 source_map validates a genuine
+Weak upgrade and Arc identity before map.clone. Its text.rs:6296-6440 defines
+the existing RubyPublicationWork and checked merge. The later author readiness
+reports the same concrete six-vector layout. Do not infer a stable live image
+from these historical source pins.
+
+Add exactly three private operation work units on existing RubyPublicationWork:
+publication_payload_bytes, publication_arc_copies and publication_weak_copies.
+These are distinct from property snapshot units. No public getter, public type,
+new module, file, trait, generic, allowance, parser, observer or Source capability
+is introduced. Existing generic row_capacity_bytes measures the actual retained
+destination vector capacity for this numeric publication metadata. It does not
+claim allocator overhead, shared backing, RSS or input consumption.
+
+At the genuine old-entry snapshot and its genuine retained-source forwarding
+copy, use one owner-local substantive clone/account implementation in existing
+document.rs. Keep ordinary derived Clone behavior unchanged. Preserve exact
+WordSourceMap values and its six vector clone behavior. For each completed
+actual destination vector, charge initialized length times the concrete element
+size to publication_payload_bytes and actual destination capacity times that
+size to row_capacity_bytes. Count its actual vector and element visits through
+the existing range_visits. Do not charge copied Vec headers as a second backing
+allocation. Any independently allocated retained holder or row uses its own
+actual size and capacity once through the existing generic units. Account each
+actual growth or distinct clone once, never replay an accounting clone or a
+second recursive tree walk. Retained capacity units are cumulative allocation
+exposure, not simultaneous peak memory or a promise that Clone preserves spare
+source capacity.
+
+WordPublicationPiece and WordCaptureWindow each contain one copied Weak. Charge
+actual copies from those concrete cloned entries to publication_weak_copies.
+Charge each actual retained OriginalFieldFacts Arc clone and successful Weak
+upgrade in the selected snapshot/revalidation path to publication_arc_copies.
+An upgrade that returns None creates no strong handle. Borrow the already held
+prior Field.source Arc through the operation when the existing lifetime permits
+it. Do not add a Source Arc/Weak merely to manufacture a counter observation.
+A forwarding copy that actually clones the retained original-facts Arc must
+charge that real copy, while a move must not. Do not traverse or clone shared
+backing payload. Do not relabel these as property_arc_copies or count XML bytes
+as a substitute. Any additional actual source-handle operation discovered in
+these selected paths must be accounted at its executing seat with the same
+meaning, not omitted because it was absent from this finite census.
+
+Snapshot only the validated genuine old entry before the real writer can replace
+registration. Hold its actual original-facts allocation, old map and numeric
+current path for later revalidation. Compare old versus actual current source,
+role, map and fact identity through the already approved strict predicates.
+No equal XML, pointer address without a live hold, generated map, registry Option
+or scoped bit supplies missing origin. New stays New. Positively admitted model
+absence stays absent, including a genuine Some(empty) origin set. Do not add an
+unconditional registry requirement to ordinary model-only inputs. Missing required
+facts mark late metadata refusal after reached work has merged. Preserve earlier
+writer/parser/resource errors and source budget. None performs no new clone,
+upgrade or accounting walk.
+
+Add the three units to every existing merge and reset/carry seat used by
+RubyPublicationWork. Use the existing checked add and sticky invalid behavior.
+Overflow cannot skip the actual old operation, replace its earlier error, create
+a budget allowance or lose reached sibling/child work. Operation finalization
+rejects invalid metadata only at its already approved late frontier. Preserve
+exact-once child/reader/operation handback, including discarded candidate work.
+
+Use existing test modules for these discriminating controls:
+
+1. A genuine retained origin with all six vectors nonempty, including publication
+   and window Weak entries. Verify cloned values, distinct vector backing where
+   nonempty, exact initialized bytes from actual types, actual destination
+   capacities and actual Arc/Weak handle counts. Give source vectors spare
+   capacity so source capacity cannot substitute for the measured destination.
+2. Actual retained-source forwarding by move versus copy. Verify only the real
+   copy increments payload/handle work, and both retain the same genuine fact
+   allocation while the previous source is still borrowed. No synthetic Source
+   or equal-byte substitute qualifies.
+3. Genuine no-source/model-only absence and optional None. Preserve old output,
+   old source selection and old errors. Additional publication units stay zero
+   for operations that perform no selected snapshot or handback copy.
+4. A genuine later writer/reader refusal after a successful snapshot preserves
+   that exact old error and all reached publication work. A replaced/expired or
+   role-mismatched required origin refuses at the approved late metadata seat
+   without accepting equal bytes. Preserve prior successful child work.
+5. Private existing work-counter boundary setup distinguishes checked overflow,
+   invalid propagation and exact-once merging for each new unit. This is a work
+   arithmetic control, not a forced allocator failure or fabricated semantic
+   success. No test claims deterministic out-of-memory coverage.
+
+These are prospective controls. They provide no compile, runtime, whole Source24
+qualification or final resource claim until actually executed and reviewed.
+
+
+## INT adoption of crop revision 4.7 and Q2132 revision 2
+
+Root fully read independent contract pass11, `689c96884ecc2eec3adecd50eea587772ce37303e67c65521b853ed440da5c0b`, 0 defects, 0 smells and 0 nitpicks. Adopt the crop revision4.7 proposal together with its Q2132 revision2 correction above. The correction wins on completed physical envelopes, shared-run references, same-read Field construction and encountered versus selected property source. Historical proposed labels identify the review epoch and do not undo this adoption. The sole F358 source author may implement this exact private scope after acknowledging the canonical hash in the existing progress record. All broader Source24, work, old-error, strict origin, meaningful local execution, independent applied review and final gates remain required. Proposed revision4.8 remains unapproved and carries no source grant. This is contract adoption, not a formal feature status change or executed test claim.
+
+
+## INT adoption of publication metadata work revision 4.8
+
+Root fully read independent contract pass12, `fbb56a425cda7a05708b1e9ed104eeb4ba1f69379eaf0c49ddc9125147e1c45a`, 0 defects, 0 smells and 0 nitpicks, bound to the exact6586-byte revision4.8 section `f07900829c76f41c9b8ceff32a86000826eae3fd581b6acc4c4237a1bbb032c4`. Adopt that private publication metadata work contract. Its historical proposed label preserves the reviewed epoch. The sole Source24 author may implement the exact three units, genuine snapshot/forwarding copy accounting and finite controls after acknowledging the canonical hash in existing progress. Preserve property-only units, actual destination capacities, live original-fact hold, old source/error behavior, no-source/None and checked exact-once work transport. No compile/runtime, complete implementation or final acceptance is claimed.
+
+
+## Proposed revision 4.9, genuine origin work controls
+
+PROPOSED ONLY. Independent assessment and INT adoption precede the changed test
+premise. The real three publication work units and executing-seat accounting
+from adopted4.8 remain binding. This correction replaces its first test group's
+impossible requirement that a genuine retained origin map have all six vectors
+nonempty together. Do not change registration to make that premise true.
+
+Root fully read the independent factual readiness packet
+`.claude/scratch/F-X358-Source24-origin-work-fixture-readiness-20261202/HANDOVER.md`,
+14877 bytes, `3d264f2cc05b614d208482ef2d3436dd78f2f89cc81941e0d333d07a01e3522c`,
+and rechecked immutable CP5 text.rs:4225 and document.rs:2132. Actual register
+moves publication and publication_windows out of the map before entry storage.
+Therefore both vectors are empty in a genuine retained entry.map. Separate old
+entry tape collections are real, but they are not the map's vectors.
+
+Use the packet's finite genuine G1 through G4 construction recipes as prospective
+controls in the existing modules, with the following exact division:
+
+1. G1 exercises real scoped original parsing, actual old-entry snapshot, live
+   OriginalFieldFacts hold, source/role/map revalidation and genuine forwarding
+   move versus copy. Assert the two drained map vectors are empty. Count the
+   actual successful upgrades and fact Arc copies at their executing seats,
+   not a nominal two if the implementation performs more operations. Preserve
+   actual incoming versus derived role and the existing forwarding refusal.
+2. G2 obtains real Word events from the existing scoped template writer and
+   actual completed reader map. G3 obtains numeric field and ordinary ownership
+   from actual collector/repeat source, with a genuine ordinary range outside
+   the Field. G4 uses the actual capture cursor before registration to obtain
+   real publication pieces and windows. Together these controls exercise every
+   one of the six vector kinds. Assert each actual producer's role and ranges.
+   Do not manually push fabricated entries or infer a genuine origin from them.
+3. No single map is required or claimed to have all six nonempty simultaneously.
+   Each reachable real shape has the exact initialized-byte sum from its actual
+   six lengths and concrete element sizes, completed destination capacity sum,
+   actual visits and Weak copies equal to publication plus window entry counts.
+   G1's map clone has zero Weak copies from its drained vectors, while G4 is the
+   positive Weak-copy control. Source spare capacity cannot be a destination
+   capacity oracle. Keep each source held while checking distinct nonempty
+   cloned backing. Moves create no copied payload or handles.
+
+This correction adds no saved whole-registry or separate entry-tape snapshot.
+Keep every existing required source-role/origin and publication validation.
+Inspect separate tape identity/value by genuine borrowed registry access where
+that existing contract requires it. A borrowed comparison is not a tape clone.
+If implementation proves a newly required selected tape retention copy beyond
+this scope, stop only that additional copy and present its exact ownership,
+consumer and work operation for independent contract reconciliation. Do not
+silently clone HashMaps or relabel new-reader tape as saved old tape. Actual
+already selected successful upgrades, copied handles, payload and capacities
+remain counted even on later refusal, with no zero-work waiver.
+
+All other4.8 controls remain mandatory: genuine forwarding copy versus move,
+None/no-source, old-error prefixes, required-origin mismatch, checked overflow
+and exact-once child/operation merges. These fixture recipes are not executed
+success claims. If an actual admitted constructor refuses, preserve its Result
+and repair the real premise without inventing Source or tuning expected counts.
+No public API, file, module, parser, allowance or new registry behavior is added.
+
+
+## Proposed revision 4.10, actual initial Field for G1
+
+PROPOSED ONLY. Independent review and INT adoption are pending. Root fully read
+contract13, `7fa8ba4938815583ca1a38993aef58d9bf733d234afd02387d7259b7b3b6fce2`,
+1 defect, 0 smells and 0 nitpicks. This replaces only the G1 healthy producer
+recipe in proposed4.9. G2-G4, exact per-vector work equations, real origin/fact
+hold, forwarding move/copy, existing negative roles and all other4.8/4.9 duties
+remain. No source grant is conferred by this proposal.
+
+Use the ACTUAL direct initial-admission prefix already exercised by immutable
+CP5 text.rs:51016 instruction_legacy_comparison_transport_requires_actual_input_owner.
+Place the new accounting control in the existing text.rs test module so it can
+use the genuine existing WordOperationWork registry and original_for without a
+new getter, observer or wider visibility. Keep the existing complete function
+and its derived-publication refusal byte-exact. The new control reuses its real
+input and existing constructor sequence, not its derived post-removal source.
+
+That prefix constructs the real namespace-qualified paragraph with direct CUSTOM
+fldSimple, opaque child and unchanged cache from actual input bytes. It uses
+WordOperationWork::empty, actual admit_word_source(raw.as_bytes(), &[], None,
+None), and CT_P::from_xml_fragment_admitted with the admitted controls bound to
+the actual work.field_origins and true FIRST initial delivery. It selects the
+returned Field at paragraph.runs[0].content[0], calls the existing successful
+register_original_fields and asserts actual incoming_record. This is the same
+real first-admission path as the existing test. It does not change a produced
+input's false flag, seed a registry, add allowance or admit equal XML as an
+existing prior identity. Preserve the actual old admission/parser Results.
+
+Hold this actual paragraph/Field source and work registry through snapshot and
+revalidation. Inside the existing text test module select its actual entry,
+retain the real OriginalFieldFacts Arc with the actual executing copy, and use
+the adopted substantive snapshot/forwarding implementation and its passed work
+carrier. All required observation is through these existing concrete owners and
+the new selected implementation under test, not a new public test endpoint.
+Assert actual source upgrade/identity, incoming role, original map/facts, drained
+publication/window vectors, real payload/capacity and handle copies. Exclude
+setup copies from the measured selected-operation window and count every actual
+copy/upgrade within that window. A move and a real retained forwarding copy
+remain distinct. Preserve the derived forwarded input's false incoming role and
+real refusal, without forcing it into a healthy first-input publication.
+
+The smartTag/sdt recipe from readiness G1 remains only its actual raw-extra plus
+WordFieldInput::produced/run_wrapper_paragraph_in capture/delivery control. Its
+fresh produced input has initial_delivery=false. No new OriginalFieldFacts or
+incoming-positive claim follows from it. Keep actual first wrapper capture,
+delivery and lack of renewed authority distinct from the healthy direct initial
+admission above. G4 retains its separate actual cursor-window positive.
+
+G1's accounting control is deliberately a genuine lower initial-admission
+control with directly accessible private work, not a claim of completed public
+ScopedWordOperation or end-to-end Source24 acceptance. G2/G3/G4 retain their
+actual scoped template/repeat/capture paths, and the approved complete producer,
+reader, real public handback and LOCAL matrix remain mandatory elsewhere. No
+existing required public-path case is replaced by this lower control. If this
+literal old constructor refuses in execution, preserve the real error and fix
+the premise without changing Source role or expected value. No new file,
+module, API, parser, source role or allowance is selected.
+
+
+## INT adoption of genuine origin fixture revisions 4.9 and 4.10
+
+Root fully read independent contract13, `7fa8ba4938815583ca1a38993aef58d9bf733d234afd02387d7259b7b3b6fce2`, which validated the per-vector split and retained duties while finding G1 invalid, then independent changed-G1 contract14, `fc16d504e84eb608d23c5bf4159bebb12bfab922ed0d33067c2c6377e46f40c5`, 0 defects, 0 smells and 0 nitpicks. Adopt4.9 together with4.10, with4.10 winning on G1 actual direct initial admission and private observation. Historical proposed labels preserve review epochs. The sole Source24 author may implement these exact finite genuine controls after acknowledging canonical hash in existing progress. Real drained-origin facts/forwarding and separate producer-specific vector controls replace the impossible conjunction. Preserve actual roles, no new registry snapshot or Source, unchanged old errors, exact executing work and complete public handback/LOCAL duties. No executed or end-to-end claim follows.

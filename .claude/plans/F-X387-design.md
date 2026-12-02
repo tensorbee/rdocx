@@ -10830,3 +10830,913 @@ The sole F387 author may make this exact existing lower-document call migration 
 ### INT Source98 three mutable test bindings
 
 Actual Root9961/78f9f2 outer1, one compiler child101 and all3guards exact, reports only three E0596 bindings in the existing focused conversion source/refusal test. Adopt Q2110 through2112: add mut to the existing document binding74407, current destructuring74444 and document destructuring74507. No source policy, fixture, assertion, operation order, test selector, API or allowance changes. Sole F387 author may make exactly these three binding edits and append progress after ACK of actual Source97 source/progress. No Cargo/runtime/target/commit or formatting expansion. Different bounded applied33 and actual fresh qualification follow.
+
+
+### INT Source98 actual qualification disposition
+
+Root33072 personally waited1d045f outer1, all6children END and17 source/config/tool/artifact guards exact. Actual lower20 completePASS, three focused Native controls completePASS, originalissue425FAIL at75235 in later nested parent semantic reconciliation. Source98 execution70MF4233f8064539d4c14aee14f3ee2c679f2c61a14e1ffe491b22fb693d805a1ba9 preserves every23PASS and all failure tails. Current external full-client metadata fails8 missing F355 API diagnostics, no runtime. Q2114 requires source-level causal design before remediation. Q2115 proposes a separate current helper companion while preserving all four inherited full-client scenarios and explicit F355/final composition debt. No product/API placeholder, test relaxation, public-client waiver or current/final success is authorized by this disposition.
+
+
+### Q2115 proposed current-helper companion and preserved provider debt
+
+PROPOSED ONLY pending different scope assessment and INT adoption. Select .claude/scratch/F-X387-current-namespace-client-20261202/positive.rs as an additional external current-helper probe. It copies the exact already reviewed namespace_inventory_work scenario, with public None/Some calls and returned bytes/work used after borrowing, into a standalone source using only actually present APIs. The Source95 full successor and all four historical F355 scenarios remain unchanged and explicitly failed/unqualified on this older worker. Their real current integrated compilation remains required once the actual F355 provider APIs exist. No missing product API is introduced or fabricated.
+
+For local F387 helper signature evidence, require actual metadata-only compilation of this companion with pinned rustc, edition2024, JSON diagnostics, deny-warnings and the actual normal lower rmeta/dependency inputs from the successful qualified Source98 combined build. Preserve its source/config/tool/metadata/421dependency/guard closure and actual original failed full-client diagnostics. This proves only current helper callability, not the future F355 scenarios, external runtime assertions, full public API acceptance, strict SemVer or final integration. No Cargo rebuild or link is needed while current source and artifact proof remains exact. Existing lower20 runtime checks already cover real namespace None/Some byte/error/work parity. A separate scope review must confirm this bounded validation split preserves every inherited contract obligation.
+
+
+### INT Q2115 current namespace companion adoption
+
+INT fully read independent scope/artifactpass1,9e18d8b2ed1e006bacafc058061e2bca418c5b6270969be97baa27c6befc6b22,0 defects/0 smells/0 nitpicks. Adopt the additional current-helper companion and the precise metadata-only proof above. Preserve the complete failed Source95 successor and all four F355 scenarios as actual provider/final composition debt. No old failure becomes success, no missing public API is filled by a placeholder and no inherited runtime/API/SemVer/final duty is waived.
+
+After exact guard and normal-lower metadata/dependency authentication, INT may run one external companion metadata compile using the reviewed755-byte source, pinned compiler and existing metadata recipe. No Cargo rebuild, link or runtime is needed. Its result qualifies only current helper callability. The original whole nested conversion failure and all other LOCAL gaps remain independent.
+
+
+### Q2114 proposed Source99 borrowed parent diagnostic
+
+PROPOSED ONLY. Root fully read the normal causal packet98b4228e. A different diagnostic contract review precedes any source change. This selects only the single cfg(test) failure-branch borrowed tuple below, not the separate unobserved representation repair. Preserve actual23 wholePASS and every original case/assertion. No production semantic/error/Source/account/allowance change, Eq replay, parse, inventory, guard clone or new parameter is proposed. Diagnostic execution is correctness readback only, not resource qualification.
+
+# F-X387 Q2114 parent reconciliation causal handover
+
+NORMAL read-only causal design END. No source lease, source/progress/status edit,
+diagnostic insertion, compiler/runtime/target/executable or product API change.
+Canonical Q2114 adoption1259463Ba605cbaa remains operative, with the separate
+Q2115 client-only proposal now appended in1261089Bdfd50bd8. That client proposal
+is outside this causal task. Exact current files/receipts are pinned separately.
+
+## Actual failure and earned prefix
+
+Root33072 personally waited1d045f outer1. The actual Source98 cohort has all6
+children END and17 guards, under70-member manifest4233f8064539d4c14aee14f3ee2c679f2c61a14e1ffe491b22fb693d805a1ba9.
+Lower20 complete whole bodies and the three focused Native conversion source,
+readonly mapping and inventory-work bodies pass. The original whole issue425
+body fails at comparison.rs75235 after106.93s with the error emitted at12746,
+`nested source exception changed independent parent semantic facts`.
+
+The original test reaches this call only after its preceding complete main matrix,
+then enters nested controlled/ignore_formatting loops at75209 onward. Its literal
+input is an unchanged Simple QUOTE parent, x:parent=exact, before/after Runs and
+one Simple DATE versus TIME child with lexical dirty=off and direct QUJD fldData.
+Both packages come through the existing destination_diagnostic_document parser,
+not manufactured guard objects. The returned failure is inside the actual parent
+strict check. It proves earlier physical/logical owner and parent carrier/result
+budget checks returned successfully. It does not identify the sole unequal
+GuardField member, the actual controlled Boolean or ignore_formatting iteration.
+The saved stdout has no GuardField/QUOTE/source/member readback. No later nested
+resolution/save/reopen assertion is credited. BODY-02-READBACK records3 pass/1 fail.
+
+## Source-supported mechanism, not an observed member diagnosis
+
+map_field_conversion_role at12408 selects the actual claimed child through its
+field_index/result_path, validates independent original/current source inventory,
+and installs the normalized actual child GuardField. It does not rewrite any
+ancestor flattened display. map_nested_conversion_metadata tree at12689 then
+checks actual parent budgets before its full parent inequality at12744-12748.
+
+GuardField::PartialEq at19244 compares instruction/form/cache/flags/legacy,
+instruction/result children, graphs, qualified display or legacy segments, and
+available readonly boundaries/source/model. It is not only child equality. Parent
+qualify_display independently walks all real nested display source at19988 onward,
+even after recursively qualifying the separate child guards at20013-20023.
+
+There are concrete encoding asymmetries in that independent parent display:
+
+- Nested Simple and Complex entry both append field:start at21023. Simple enters
+  cached phase immediately at21032, whereas Complex waits for separate at21062.
+- Direct fldData at21272 becomes a Boundary only while active. Thus a nested
+  Simple child can expose QUJD in the parent's flattened display while Complex
+  begin-marker metadata remains outside that active display phase.
+- Complex nested end appends field:end at21092. Simple End at21416-21423 pops
+  the field and does not append that token.
+
+These are definite source representation differences which the child-only
+normalization does not consume. They are a plausible parent-display cause, not
+proof that the actual failing parent has Some display or that no other Eq member
+also differs. A real changed parent cache/flags/children/opaque/control metadata
+must still fail. Existing display_nodes are explicitly discarded at21572 and
+cannot be used as retained diagnostic or repair evidence.
+
+## Bounded NEXT diagnostic proposal, no insertion yet
+
+Propose exactly one cfg(test) eprintln tuple inside the EXISTING
+`if input_field != current_field` failure branch at12744, immediately before its
+unchanged return Err. Preserve that if evaluation exactly once, all prior checks,
+recursion and old Err text/order. Do not add another Eq, getter, clone, observer,
+source parse, inventory, assertion, input, public API or function parameter.
+
+The exact conceptual call is:
+
+```rust
+#[cfg(test)]
+eprintln!(
+    "F387_Q2114_PARENT_EQ {:?}",
+    (
+        ("roots", &roots),
+        ("path", &*path),
+        ("input_target", (
+            &input.field_index, &input.result_path,
+            &input.occurrence.input_role, &input.occurrence.story,
+            &input.occurrence.owner_path, &input.occurrence.field_slot,
+            &input.occurrence.bounds, &input.occurrence.part_span,
+            &input.occurrence.part_hash, &input.occurrence.source,
+            &input.occurrence.scope,
+        )),
+        ("current_target", (
+            &current.field_index, &current.result_path,
+            &current.occurrence.input_role, &current.occurrence.story,
+            &current.occurrence.owner_path, &current.occurrence.field_slot,
+            &current.occurrence.bounds, &current.occurrence.part_span,
+            &current.occurrence.part_hash, &current.occurrence.source,
+            &current.occurrence.scope,
+        )),
+        ("wanted_parent", input_field),
+        ("actual_parent", current_field),
+    )
+);
+```
+
+All operands are already live borrows or references to actual scalar/index values.
+The targets identify actual root/path/story/owner/slot/current source and namespace
+context, without recursively printing FieldSourceMetadata/producer recorder state.
+Both already borrowed full GuardField parents expose every Eq-relevant member,
+including nested result_fields versus independent flattened display, fallback
+segments and optional readonly channels. This is sufficient to locate actual
+unequal fields offline without rerunning Eq and its work-observing comparisons.
+Debug-only physical ranges/addresses may differ without being Eq-relevant, so do
+not treat every printed difference as the cause. The exact Eq implementation
+remains the offline comparison authority.
+
+No outer options object is lexically live in tree. This marker therefore does not
+pretend to label ignore_formatting. Actual printed source establishes whether a
+real control surrounds the child, but the loop iteration remains unnamed unless
+its recorded values themselves establish it. Do not add a guessed case label or
+pass a new argument merely to hide this limitation.
+
+Debug formatting is not allocation-free, time-free or work qualification. Derived
+GuardField Debug recursively formats existing owned immutable fields and Arc
+contents. Formatting/I/O may allocate and incur its normal failure behavior. No
+new Arc clone, guard clone, Source read or retained observer is selected. Borrows
+exist only for the fmt call and end before the old return. This changes diagnostic
+cost and failure-readback bytes only under cfg(test), so its run supplies no new
+resource/memory/timing or measurement acceptance. A broken diagnostic write is
+not a product causal observation. No production semantic failure is relaxed.
+
+## Separate repair direction, explicitly not implementation-ready
+
+If the marker confirms only the independently flattened parent display differs,
+retain every existing source budget and full parent Eq. A future separately
+reviewed repair can consume only the already source-qualified child conversion's
+ancestor representation atoms, derived from current actual source rather than
+copying wanted display/receipts. It must address both data placement and nested
+end-token asymmetry, not globally drop fldData or field:end.
+
+The existing child result_path gives each ancestor's logical child route. Existing
+field_guard_part_range10973, actual parent provenance/slot source ranges and the
+current child physical part can prove actual child-owned atom/domain association.
+Cleared display_nodes, equal text and an ordinal alone cannot. Any required
+unavailable physical evidence must preserve refusal. A staged projected display
+must still pass the original full parent Eq, so a real cache/flag/child/graph/
+readonly/control/source change remains deciding. Actual insertion/removal must
+also retain correct provenance/control/property atom coordinates and readonly
+position/fact distinction, with real copying/capacity/movement/failed-prefix work.
+No concrete transformation is adopted before actual marker members are known.
+If the marker shows a genuine semantic difference, this representation-only
+avenue must not be applied to silence it.
+
+## Next exact sequence and limits
+
+A different agent should assess this bounded diagnostic contract. Root may adopt
+it and separately grant one source epoch with the single cfg(test) call and
+append-only checkpoint. Different applied assessment follows. Root then binds one
+current Native build, sole exact catalogue and COMPLETE original
+comparison::tests::issue425_ordinary_field_result_and_conversion_source_contract
+body. Preserve all64 preceding main cases and later nested tails. Its current
+known failure should yield one marker at the first reached parent Eq refusal.
+No marker or a different failure must retain that actual frontier, not imply
+causal closure. Keep the existing23 actual passes applicable through explicit
+unchanged shipping/test-function/config proof rather than replaying them solely
+for this diagnostic. The separate external-client failure remains Q2115.
+
+Read the actual marker after owned END and distinguish each Eq-relevant member.
+Only then select a bounded repair contract. Retain diagnostic source/removal as
+separate reviewed epochs, with removal before final product qualification. No
+current GREEN, LOCAL, provider, handoff, client, resource or final-gate success is
+supplied by this causal packet. END.
+
+
+INT requests different review of the exact existing branch seats and borrow/debug boundaries. No Source99 writer lease or compiler/runtime authority is conferred before actual review/adoption and independent applied assessment. Current Source98 remains frozen until the pending ordinary lower6 actual qualification has ended or INT explicitly serializes the source lease.
+
+
+### INT Source99 diagnostic contract adoption and serialized lease
+
+INT fully read independent diagnosticcontractpass1,8bd2fa01587521b278152f80e2248b1d0db9e2030416fd34fb1acd6bc51488a7,0 defects/0 smells/0 nitpicks. Adopt exactly the one cfg(test) borrowed failure-branch tuple above, preserving the existing single Eq and original Err/order. No representation repair, Eq replay, guard clone, source read/inventory, new parameter, source/account/allowance or production behavior change is selected. Debug/I/O cost is actual diagnostic overhead and supplies no resource acceptance.
+
+Keep Source98 frozen until Root completes the pending ordinary lower6 qualification. After its actual END and source/lane release, INT may grant the sole F387 author Source99 for only the single comparison insertion and append-only progress. Preserve all other production/test-function bytes, fixtures, assertions, modes/index/config/HLD/client and23 actual passes. Different applied assessment follows actual source END. Then INT may separately grant one current Native build, sole exact catalogue and complete original whole issue425 body, retaining the same actual marker/failure frontier. Diagnostic removal remains a separately reviewed epoch before final qualification. No source99 compiler/runtime authority or repaired product success is granted by this contract adoption.
+
+
+### Q2114 proposed Source100 actual-parent representation repair
+
+PROPOSED ONLY. INT fully read the actual one-marker Eq crosswalk and complete bounded proposal9b5fd7d2 below. A different changed-contract review precedes any source lease. Source99 remains frozen. This proposal is scoped to actual-qualified current child representation metadata in existing comparison.rs, not a global equality/source policy change. Diagnostic removal is a separate exact inverse before the product stage. Q2119 throughQ2122 material remains separate.
+
+# F387 Q2114 actual parent readback and repair proposal
+
+NORMAL read-only design END. No source/progress/status, diagnostic, compiler,
+runtime, target, executable or product/API change. Current Source99 comparison
+511ceec5 and its existing diagnostic remain frozen. This proposal requires a
+different changed-contract assessment and INT adoption before source work.
+Q2119-Q2122 acceptance banks and Q2115 client work are outside this repair.
+
+## Actual readback, every Eq-selected member
+
+Root54200 personally waited58b189 outer1. All3 children END and9 guards, build0,
+CAT0 and complete original issue425 body101 after104.2107s. The helper34-member
+seal and separate Root FINAL37-member66d97b51 remain distinct actual evidence.
+One marker was emitted at the expected parent refusal. ACTUAL-MARKER.txt preserves
+the7773-byte payload plus original newline,7774 bytes total. No Rust/Eq replay was
+used to interpret it. EQ-READBACK.json is the offline member crosswalk.
+
+Actual roots are[0,0], path[], body owner[(0,0)], slot0. The outer Simple QUOTE
+retains cached beforechildafter. Both selected child guards are TIME with cached
+child and normalized complex=false. Actual source has no surrounding child SDT.
+The outer ignore_formatting Boolean is still unobserved and is not inferred.
+
+Follow actual GuardField::PartialEq at comparison.rs19286, not every Debug field:
+
+| Eq-selected member | Actual wanted/current readback |
+|---|---|
+| instruction | raw/name QUOTE, empty arguments/switches, equal |
+| complex/cache/dirty/locked/legacy | false/beforechildafter/None/None/None, equal |
+| instruction_fields/graphs | both empty, equal |
+| result_fields | one TIME child on each side. Raw/name, form=false, cache=child, dirty=Some(false), lock/legacy, empty children/graphs and complete child display agree. Both child readonly sources are W_NS/p with empty controls. Child physical arrays/addresses differ but are outside Eq. |
+| display selection | both Some, so field_guard_display_eq is selected. This is the sole unequal Eq channel. |
+| segments | equal before/child/after with None properties, but not the selected fallback |
+| readonly_boundaries/model | both None, bypassed by existing Eq law |
+| readonly_source | both Some with equal W_NS/p frame and empty controls |
+
+Wanted display is before Text, child field:start, direct QUJD Boundary at owner[],
+child Text at[(7,0),(8,0)], after Text. Current is before Text, the same field:start,
+the same child Text, an extra child-owned field:end, after Text. The mismatch is
+therefore source-encoding metadata in the independently flattened ancestor,
+not a changed parent instruction/cache/flag/result-child or readonly value.
+
+Wanted display_source_complete=false and empty properties/slots/provenance,
+versus current true/populated, are real availability facts and must remain so.
+They are not Eq-selected causes. Different ranges, source lengths, hashes and
+segment-owner addresses are also not deciding semantic differences. No wanted
+physical observation is to be copied or fabricated to complete that side.
+
+## Why child-only mapping leaves this difference
+
+map_field_conversion_role12408 walks the actual field_index/result_path and
+normalizes only that selected child after independent input/current inventories.
+map_nested_conversion_metadata12657 subsequently compares full parents after
+strict physical/logical, carrier and result-hole budgets. The parent display was
+separately produced by qualify_display20030. Its active phase20331 makes leading
+Simple fldData a Boundary, while Complex begin data is outside the result phase.
+Both nested forms emit field:start21067. Complex nested close emits field:end21136,
+whereas Simple close21458 pops the frame without that atom. Source99 confirms
+exactly these two ancestor differences. Global Eq and the ordinary same-form
+fldData/source guard remain correct and must not be weakened.
+
+## Producer fact retention, including empty/control/nested cases
+
+Do not infer the insertion domain from first Text, cached values, pointer search
+or a child ordinal. That fails a genuine empty result and cannot prove a container
+owner. Do not reuse display_nodes, which are discarded at21611. Retain only the
+following concrete private facts during the SAME existing qualified display scan.
+No new reader, observer framework, source factory, input role or public API.
+
+Add one private FieldDisplayNestedBoundary record and one GuardField Vec of it:
+
+```rust
+struct FieldDisplayNestedBoundary {
+    owner: Vec<(u8, usize)>,
+    domain: Vec<(u8, usize)>,
+    child_part: Range<usize>,
+    parent_view_stamp: [u8; 32],
+    start_atom: usize,
+    end_cursor: Option<usize>,
+    end_atom: Option<usize>,
+    complex: bool,
+}
+```
+
+owner is the existing actual typed owner route from typed[next].1. domain is the
+existing container domain at the actual nested entry, before any child result
+container opens. child_part comes from that same next key's already-associated
+actual FieldSourceOccurrence, not from text/row matching. parent_view_stamp is
+the existing parent occurrence boundary_source_stamp. These numeric observations
+grant no Original/Source authority and own no Source or XML buffer.
+
+At the current nested begin handling20985-21072, after the unchanged old typed
+selection and occurrence checks, stage a row only for a real nested cached-result
+entry which actually emits field:start. Require the parent/child occurrences'
+existing same physical part Arc/hash, actual role/story/owner association and
+selected physical source relationship. The actual marker opening range mapped
+through the parent projection must lie inside the selected child's actual whole
+part extent. Pointer identity is only a conjunct of this existing source proof,
+never the source of membership. If that optional proof is absent, retain no row,
+without changing the old display, capture availability or reader Result.
+
+The local field stack gains only an optional row index in its existing frame.
+At the actual Simple close fill end_cursor=atoms.len and end_atom=None. At the
+actual Complex nested end record the existing generated field:end index, then
+fill end_cursor after that append. The row closes only when its exact old frame
+pops. Publish rows only with the existing successful balanced semantic display.
+An early reader error or unsupported walk drops the staged rows. Missing/partial
+rows are unavailable, not an empty successful proof. No current display None or
+source_complete=false channel is promoted by retaining independent closed facts.
+
+This works without any result Text: an empty child still has actual entry/exit,
+part binding and entry domain. A containing SDT/hyperlink/table domain is taken
+from the real active stack. Grandchildren retain distinct typed routes. No new
+inline Field/table grammar or shared-marker anchor permission is introduced.
+
+Two existing same-producer coordinate updates are mandatory:
+
+- qualify_control_sites inserts Control atoms at20003. Update the new rows' atom
+  indices and half-open cursors at each actual insertion, using checked arithmetic
+  and its actual cut. The later root core Boundary append stays outside a closed
+  child interval. Do not retain pre-insertion coordinates as if current.
+- prepend_conversion_data_boundary12523 must shift these new nested-row indices
+  together with its existing three atom families and readonly positions when a
+  converted Field itself contains nested results. Its current actual source,
+  coordinate and unavailable-channel behavior otherwise remains unchanged.
+
+GuardField::of, Clone and qualify_display reset/init/clone this private Vec with
+truthful storage work. It is observation, excluded from semantic Eq. Existing
+physical node, slot, property/source ranges and source roles remain unchanged.
+
+## Carry the already validated data, without another inventory
+
+validate_field_conversion_role12104 keeps one local sparse Vec<(usize,String)>
+for successful Simple witnesses in its existing role invocation. The usize is
+that actual witness loop index, not an inferred owner. It does not escape the
+postcondition or become model state. No eager per-Field/global map is added.
+
+Extend only the existing private map_field_conversion_role with final operand
+Option<&mut Option<String>>. Its shipping main/related calls share one local
+output for that actual witness. All four current direct unit callers pass None.
+Its host recursion reborrows the same optional output. The existing Result<usize>
+and old count/duplicate/error order remain. Only after both real inventories,
+full child semantic normalization and old metadata-record Result succeed, move
+produced.2 into Some output. Empty String means successfully proved absent data,
+not unavailable output. Some retained empty/paired/nonempty fldData remains its
+exact lexical nonempty XML String. No inventory replay or extra source copy.
+
+Only after the existing total count==1 check, retain that output with the witness
+index. Failed or multiple targets provide no usable parent claim. The existing
+source/transport/root/hash checks still precede this. Extend the private
+map_nested_conversion_metadata with borrowed &[(usize,String)] and migrate its
+main/related/host calls. Its relevant-path collection retains the actual matching
+witness index beside each existing result_path. Keep old duplicate/overlap and
+consumed-claim checks and their error order. No qualified data is fabricated from
+wanted display or a success flag.
+
+CURRENT-CALLER-CENSUS.json freezes textual sites. Current map_field_conversion_role
+has seven invocations plus declaration: main, related, host recursion and four
+unit sites. map_nested_conversion_metadata has three invocations plus declaration.
+GuardField has its declaration, impl and two actual Self initializers, with no
+new product file/module. Author must resolve every actual signature/destructure,
+including the changed local stack size used by its existing work observations.
+
+## Actual-derived projection with the original strict parent check
+
+Keep every old parent source/carrier/result budget before this step. Only the
+already-proved Simple child conversion can supply a projection candidate. Both
+parent displays must be Some. Otherwise keep the old fallback/equality path.
+No wanted provenance, slots, source-complete flag or nested-row record is required.
+
+A substantive private stage helper takes current parent &mut GuardField, its
+actual parent observation, the wanted parent only to select Some versus fallback,
+the current parent result path, and borrowed actual child-observation/data pairs
+selected from the qualified witness list. It returns an optional local rollback
+stage, not a new semantic Result/error or public capability. Observation lookup
+should borrow the existing field_observations slice separately from mutable
+fields, rather than cloning parents or observations to solve borrowing.
+
+The concrete new private stage interface is:
+
+```rust
+struct FieldDisplayConversionStage {
+    original: Vec<GuardFieldDisplayAtom>,
+    removed: Vec<(usize, GuardFieldDisplayAtom)>,
+    inserted: Vec<usize>,
+    coordinates: Vec<(Option<usize>, usize)>,
+}
+fn stage_nested_conversion_display(
+    current: &mut GuardField,
+    wanted: &GuardField,
+    parent: &GuardFieldObservation,
+    path: &[usize],
+    children: &[(&GuardFieldObservation, &str)],
+) -> Option<FieldDisplayConversionStage>;
+impl FieldDisplayConversionStage {
+    fn commit(self, current: &mut GuardField);
+    fn restore(self, current: &mut GuardField);
+}
+```
+
+coordinates has old display length+1 entries, checked before allocation. For old
+atom i, its first member is the new position or None only for a removed synthetic
+end. Its second member is the projected prefix cut before processing inserts at
+old cut i. The last entry is the final sentinel cut. Actual insertion positions
+record which newly owned data atoms to drop on rollback. removed keeps only the
+old end atoms and their original indices. The existing original Vec is drained
+but retains its old capacity, sufficient to reconstruct its exact old length.
+All allocation and inverse dimensions are preflighted. Methods own actual commit
+or inverse moves and coordinate changes, not forwarding wrappers. No new generic,
+trait, lifetime owner, public type or function is introduced.
+
+For each selected descendant relative to this parent, derive its typed route as
+[(7,0)] followed by actual cached-result path suffix entries(8,slot). Require one
+closed record with that route, matching parent stamp, actual current child part
+extent and same already-associated physical part/hash/context. Recheck record
+start/end indices against the actual field:start and generated field:end atoms,
+with exact owner and token. The end must be Complex and belong to this child's
+record. The closed record interval must contain no competing selected claim.
+Existing logical overlap refusal and actual disjoint display intervals both hold.
+Missing/stale/ambiguous data or correlation declines projection without changing
+the original guard or replacing the older eventual strict result.
+
+For a valid current Complex child, remove ONLY its recorded generated field:end.
+If its independently equal produced inventory has nonempty fldData XML, insert
+one Boundary immediately after its recorded field:start, with the captured actual
+entry domain and that actual produced XML. For proved absent data insert nothing.
+Every intervening Text/Properties/Control/opaque/grandchild atom, and every atom
+outside the selected interval, moves unchanged. No wanted atom is copied and no
+global fldData/end skip is allowed. This consumes both actual encoding differences,
+including empty, nested and enclosing-control cases, not a one-Text fixture rule.
+
+Preflight all edits, indices, coordinate arithmetic and physical associations
+before mutation. Sort nonoverlapping edits and apply with advancing cursors,
+not a whole-parent rescan per child. Build one old-atom and old-cut coordinate map.
+Old atoms map to retained indices or None only for the selected synthetic ends.
+Cuts map to projected half-open positions. Reject any real provenance/control/
+empty-property or populated readonly fact attached to a removed end. No source
+range, scalar range, node, slot, typed value, route or boundary-fact index changes.
+
+Avoid cloning parent trees or opaque/typed payloads. One private concrete stage
+can own the drained original display Vec retaining its capacity, removed end atoms
+with their old positions, inserted positions, and the old-atom/cut map. Move actual
+atoms into one projected Vec, retaining only removed synthetic atoms for rollback.
+The only new owned payloads are the actual data Boundary XML and captured domain
+copies. No Arc/GuardField/Field/model subtree clone is needed. This is substantive
+rollback storage used by the existing tree, not a forwarding abstraction.
+
+Temporarily install that projected display, then execute the EXISTING full parent
+input_field != current_field check exactly once, with global PartialEq unchanged.
+If the stage was unavailable, that check simply sees the exact old parent. On a
+failure, restore the complete old display by the inverse coordinate plan and
+return the same old parent Err. The staged new metadata never bypasses a changed
+instruction/cache/flag/child/graph/readonly/control or unrelated display atom.
+Restore/drop is before the unchanged error return. On success, commit numeric
+reindexing and discard rollback storage BEFORE descending to child tree checks.
+Thus only one parent's staging buffer is live, without N-times-depth payload copies.
+
+Commit applies the checked map to provenance.atom, display_controls.atom and
+properties.empty_atom, and to all new nested-row start/end/cursor positions.
+Readonly vector POSITIONS follow the same insertion/removal cuts, each Some fact
+index stays exact, and removed positions must be unavailable. Truly unavailable
+empty mapping stays empty. readonly facts/source/model Options, source-complete
+and all physical/copy/slot/scalar facts remain untouched. Expected/input arrays
+are never completed or copied. This preserves the meaningful wanted-unavailable
+versus current-populated boundary seen in the actual marker.
+
+## Work, errors, scope and directed controls
+
+Use existing109 guard units, not a new counter/allowance. Meter actual optional
+record creation/completion/lookups, route/domain copies and exposed capacities,
+record Vec growth/header and clones, changed actual stack/frame sizeof, qualified
+witness Vec storage/lifetime, each edit/cursor/index visit, projected/moved storage,
+inserted data/domain bytes and capacity, and rollback/commit movement. Checked
+measurement overflow marks existing invalid work. Do not charge moved String
+payload again or claim copy-free staging. No allocator-private node estimates.
+Update containing sizeof observations rather than freezing old struct totals.
+Record lifetime ends with the guard, qualified data with that role invocation,
+and stage before recursion. No observer or ownership is extended into models.
+
+All old reader/admission/namespace/transport, child inventory and metadata Results
+remain first. Optional new facts never turn None into Source or replace an old
+Err. Projection arithmetic/correlation failure leaves old display for the existing
+strict check. Every failed prefix is real work. No extra Source read, namespace
+parse, getter, hash/source replay or body-budget renewal is selected. The normalizer
+uses existing current-source associations and actual retained coordinates.
+
+Production scope is existing comparison.rs only: the private record/stage,
+GuardField init/clone, existing live qualify_display frame seats, actual control
+insert updates, leaf prepend update, qualified child-data transport and parent
+stage/strict check. No lower Rust/public signature/type, API client or provider
+change. Existing HLD occurrence-bound encoding intent remains the boundary, and
+review must confirm its five-file impact remains current rather than append an
+execution history. This grant is a proposal only.
+
+Source-derived controls in the existing test module should establish:
+
+1. The exact original whole issue425 selector remains unchanged, all64 main cases
+   and all four nested control/ignore combinations plus both destination/reopen
+   tails. Source99 diagnostic is removed, not converted into an assertion oracle.
+2. Real independently parsed Simple-input/Complex-current parents cover absent,
+   self-closing, paired-empty and QUJD data, nonempty/empty result, real EmptyRun/
+   EmptyText and same-scan complete entry/exit. Require actual current record/part
+   proof, preserve wanted unavailable arrays, and full parent Eq after projection.
+3. Enclosing SDT, a child result control, deep unchanged ancestors and repeated
+   equal sibling children prove actual domain/route/part ownership. Disjoint
+   multiple claims compose once. Existing overlap/duplicate claims still refuse.
+4. Obtain actual qualified data from the real leaf mapper, never a handmade
+   successful Source/producer flag. Helper-level contrasts may use literal parsed
+   Complex reference input while the untouched whole selector proves real
+   publication/selected resolution identity. No fake FieldConversionWitness.
+5. Only test-local observation corruption after a healthy real premise: absent/
+   stale/duplicate row, wrong route/domain/part/stamp, incomplete close, wrong end
+   token, real source/cell mismatch and missing qualified-data transport decline.
+   Keep actual early Source/inventory errors. A real changed parent property,
+   text/cache/opaque/control, field order or readonly value must fail full Eq and
+   restore the guard. This is ordinary unit refusal material, not a production
+   alteration or a resumed stopped sensitivity experiment.
+6. Four-family coordinates, current source/slot/ranges and unchanged fact values
+   are checked nonvacuously where genuinely available. Empty/current unavailable
+   channels remain so. Preflight overflow refuses without installation, work
+   overflow invalidates measurement and does not change old Result. Count actual
+   record/edit/move/drop prefixes and bound lifetime without a second parse.
+
+Remove Source99 through its exact saved inverse as a SEPARATE semantic image and
+scope proof before applying the product candidate. Preserve marker evidence and
+all failed epochs. Different changed-contract assessment precedes source lease,
+then a different complete applied review and actual qualification. Lower26 remain
+applicable if all lower source/config stay exact. Native3/Native44 remain real
+history but the new shared qualifier/GuardField storage and work require an
+explicit affected rebind or actual current runs. Full original issue425 and new
+projection/work controls must run on the final no-diagnostic composition. No
+current repair GREEN, LOCAL, provider, client or final acceptance is supplied. END.
+
+
+
+### Q2123 proposed A7 actual-public-route material clarification
+
+PROPOSED ONLY for independent material assessment. INT fully read the existing-capture recipe779aa536 and actual paired caller/inner resolver code. Select its no-production-change material reconciliation, preserving the direct nonignored3/3/5/9 bank and qualifying the real public paired leaf route with ignore_formatting=true, forced-Field inner2/2/4/8, eligible unchanged foreign TEXT attributes on outerZ/prefix/suffix and source-derived outer2 del/ins. Nonignored public host control must show no paired event and its independent destination policy. Do not force different options into the current publisher, invent a source/observer or tune counts from a candidate. No test/source lease is conferred before assessment/adoption.
+
+# A7 actual paired-publication leaf recipe
+
+Normal read-only material closure, not implementation, a review verdict, a new plan or an acceptance waiver. Basis is sealed Source99 comparison.FINAL.rs,4229765B511ceec5ac102c459f4054e168b77c53d2813688c9ce5d68d3f5229feb5fac94, and unchanged lower properties409571Bfcc22876. No source/test, compiler, runtime, target, in-flight diagnostic or source grant action. This refines the A7 part of553e61c8, not its separate A4/epoch crosswalk.
+
+## Existing output is sufficient, with no new seam
+
+The existing cfg(test) F388_PAIRED_PROJECTION_CAPTURE at comparison:1585 is an operation-scoped Option<Vec<Value>> on the test thread. Existing policy_diagnostic at :1652-1658 passively copies occurrence_projection_transport events into that actual destination. It works independently of the RDOCX_POLICY_DIAGNOSTICS environment variable. Do not set that variable or introduce another observer, callback, counter, function operand or plain out-value.
+
+The actual publisher at :48291-48328 enables inner leaf capture, obtains the one real compare_story_inner_impl result, takes the actual leaf vector, applies wrapper_offset, sorts its real ranges and calls the actual resolver with those ranges. Its existing event at :48373-48383 already returns tracked, wrapped, wrapper_offset, pre-restoration resolved, leaf_ranges, publications, mapped and temporary IDs. occurrence_leaf_diagnostic at :29742 returns range, source owner, content ordinal, scalar cut, complete source leaf/context, payload, physical/domain/action facts. These are executed producer outputs, not a test-side recreation.
+
+Existing terminal_link_real_textbox_projection_keeps_preceding_observations at :85927-86060 demonstrates the genuine public compare, capture replace/take and RAII restoration pattern, asserts one real host event, nonempty ranges, bounded cuts and mapped source preservation. Reuse that existing local scope pattern around each actual public call. Restore any previous capture on success and unwind. Keep the same-thread sink active only for that one compare. Its JSON copies and formatting are ordinary test evidence cost, not deterministic resource/RSS acceptance.
+
+The current gate accepts an empty vector: the :48335 loop is vacuous when empty and the resolver is called with that empty list. Therefore public compare success and correct outer revision count alone cannot establish nonempty leaf propagation. The existing event supplies the missing positive assertion directly.
+
+## Material premise that must be reconciled before authoring
+
+The only production caller is paired_run_replacement at :47567, INSIDE its ignore_formatting branch at :47561. The other direct call at :69023 is an existing private test. The publisher passes the SAME metadata into compare_story_inner_impl at :48296, with no ordinary-option override. tracked_field_result separately forces ignore_formatting=false at :44199 for Field results and deliberately sets its child metadata leaf_capture=false at :44208. Ordinary Z retains the outer ignore_formatting=true policy.
+
+Consequently actual public paired capture of MX-plus-Z earns inner2/2/4/8 forced-Field property changes, with ordinary Z's formatting ignored. It cannot honestly earn inner3/3/5/9 at this seat. The nonignored direct MX-plus-Z bank still requires its known3/3/5/9 and remains unchanged. For nonignored public textbox replacement this actual paired-capture publisher is not called. A direct private invocation with different options cannot substitute for the missing public conjunction.
+
+Recommend an explicit narrowly reviewed A7 material clarification: qualify nonempty leaf propagation through its real public ignore-formatting/forced-Field route with the exact2/2/4/8 inner oracle, preserve the original direct3/3/5/9 bank and add the nonignored host control described below. This changes no production policy or support. If the required contract instead insists on nonignored3/3/5/9 THROUGH this publisher, it needs a separately designed real production caller/gate change before tests, not an invented input or weakened count. Root must register/adopt the exact disposition after independent assessment. This report does not silently change the existing plan435 conjunction.
+
+## Two independent inputs, finite public cases
+
+Keep original MX and MX-plus-Z source-bank literals byteexact in their existing tests at :93425/:93817. Add two host counterparts in the existing comparison test module. The host constructor calls already exist:
+
+- Raw VML: issue425_guard_fixture(inner,"original") at :72688. It owns an actual raw pict/shape/textbox, fixed100pt/50pt geometry, opaque host attribute and an unchanged outside Anchor paragraph.
+- Typed DrawingML: issue425_anchored_policy_fixture(inner,false) at :72852. Use the genuine anchor/shape/text_body path, no AlternateContent and no raw-only inline claim. Keep its existing geometry, docPr, graph and outside paragraph.
+
+Deliver the independently authored ORIGINAL inner paragraph to make(false) and EDITED counterpart to make(true), then call each constructor once per actual input. Include the MX Field and its result-control exactly as in the original bank. Z is the ordinary control following the Field end. Add equal, unchanged ordinary prefix/suffix text runs around the Field/Z area. Prefix/suffix carry no supported formatting delta, so they add no expected property revisions. Give the prefix an equal retained obs:outside="literal" attribute in both inputs as the explicit opaque control outside the Field but inside the actual host. The existing Anchor paragraph outside the host remains unchanged. Do not pretend the DrawingML helper already contains a separate foreign outside-host element. Declare the original bank's x binding explicitly on the inner paragraph and an independent obs binding, so the host helper's existing x scope cannot silently change the bank's QName meaning.
+
+Leaf eligibility needs a real premise. emitted_fragment_leaves at :29972 skips a selected typed leaf whose source_content_metadata is empty. That classifier at :30520 uses the selected content child, not its sibling rPr. Do not assume x:note on rPr makes bare <w:t>Z</w:t> eligible. In the derived host counterparts, put the same actual retained foreign TEXT attribute on original and edited ordinary leaves, such as obs:leaf="prefix", obs:leaf="outerZ" and obs:leaf="suffix", with obs bound to urn:F387:A7:leaf. Do not add these attributes to Field text. This is an explicit test-input refinement, not a source certificate. It follows the existing actual preceding-text x:unknown fixture at :85945. Preserve both original banks as independent controls.
+
+One finite loop is sufficient: two host constructors x default/explicit Run/Word/Character x two option rows below,16 cells. This is not16 new test functions. Keep every old function/case unchanged and add only the selected host-loop material. Do not create another duplicate fixture bank or product helper.
+
+## Predetermined inner and outer oracles
+
+| Actual options, with ignore_fields=false | Existing paired event | Inner temporary property IDs | Final public pending revisions | Accept destination | Reject destination |
+|---|---|---|---|---|---|
+| ignore_formatting=true | Exactly one event for the one actual host |2/2/4/8 for default/Run/Word/Character | Exactly2, one Deletion then one Insertion | Field result and result-control italic, ordinary Z retains original bold, prefix/suffix and outside opaque original | Entire original Field/Z properties and original host |
+| ignore_formatting=false | Zero paired-transport events | No claim at this publisher. Original direct bank retains3/3/5/9 | Exactly2, one Deletion then one Insertion | Edited Field/Z supported values, original-policy opaque authority and retained host source | Entire original Field/Z properties and original host |
+
+These outer counts are source-derived BEFORE runtime. paired_run_replacement projects before allocating outer records (:47514). It restores the old ID set at :48434 after accepting the temporary inner IDs. This fixture contains no held revisions. The forced Field bold-to-italic change makes projected inserted source differ from original. For the shape anchor/raw host there is no image-identity candidate: the constructors add no image relationship, while the main-picture no-op requires its actual image/context candidate at :32887. The drawing no-op at :47383-47504 masks only the one docPr ID span and otherwise requires source head/tail equality, so it cannot erase the known inner b-to-i change. Neither applicable equality can make this healthy fixture a no-op.
+
+The selected host is one non-text run atom with no extra changed host. The old paired branch allocates one del and one ins at :47686-47714. All temporary rPrChange IDs were accepted before host publication and do not remain inside it. In the nonignored route the same outer pair is allocated without the paired inner call. Thus the pending package has exactly2 outer revisions in either row, not the inner property count. A refusal, unexpected equality/no-op, different count/kind or unsupported typed admission is a real unmet premise/finding to resolve, not a reason to learn a new oracle from that candidate.
+
+## Assertions from the existing actual event
+
+For each ignore_formatting=true cell, activate the existing capture before the sole public compare and take/restore it immediately after. Require compare success, supported-only diagnostics absent, one matching host event and the independently required inner temporary count. The nonignored control requires no event, proving this is actual option-selected execution rather than a second test invocation of the publisher.
+
+From that single event require nonempty leaf_ranges/publications and equal lengths with mapped. Every range is a nonempty valid UTF-8 byte interval of wrapped, ordered and disjoint. Each publication.range equals its same-index leaf_range. Require at least the actual outer-Z publication, with source containing the exact independent obs attribute/value and Z source child, scalar cut0..1, payloadZ and ordinal0 for that one-content physical run. Its owner must stay consistent across any fragments. These are whole source-child/namespace/scalar/payload assertions, not an owner selected by equal text.
+
+Use the fixture's unique literal outside-control tag and the event's already produced wrapped bytes to identify the physical outer sdtContent bounds. Require the Z range lies inside those bounds and after the Field end, not in the cached result-control interval. Its output start must include wrapper_offset plus the REAL changed Field/control prefix, not the original input byte offset. For each mapped Some, require a nonempty ordered interval within pre-restoration resolved. The emitted/mapped typed leaf may lack the original foreign attribute before restore, which is precisely why source/context are retained separately. Do not assert pre-restoration resolved equals already-restored source bytes. Require the exact Z payload/cut and valid containing output leaf using the actual produced strings.
+
+No publication may lie inside the independently bounded unchanged Field carrier, instruction or result-control text region. This asserts deliberate Field-side absence, rather than fabricating a leaf for A or one two. Prefix/suffix must remain literal outside the Field. Assert any actually captured prefix/suffix source/cut/mapping, but do not invent a fixed count for an unchanged branch that did not emit a leaf. The independently eligible changed Z positive makes an empty surrounding vector fail unconditionally.
+
+All these assertions consume the existing event and literal source/range searches. They do not execute another writer, model parser, inventory or private publisher to generate expected receipts. Existing producer checks remain deciding: deleted leaf has its selected wrapper at :48335-48359, resolver maps the actual ranges at :48366, source restoration at :48385 is real, and held/temporary revision checks at :48400-48412 remain intact. An existing check being vacuous for empty input is why the explicit positive/nonempty assertions are necessary.
+
+## Public pending, resolution and retained source
+
+After taking the event, save/reopen the actual compared package. Require exactly the two outer kinds/IDs from the table and no residual inner temporary IDs/rPrChange. For each destination start independently from those pending bytes, call actual accept_all/reject_all and require returned count2, actual all-story revisions empty, then save/reopen. Inspect actual host kind/namespace/geometry/graph, independent Field/ordinary-control policy, prefix/suffix TEXT attributes and the outside Anchor/opaque data. No id-only or visible-text signature stands in for exact retained source.
+
+Use independent literal destination packages for the option-specific table, not an output transformation. Require both destination and its baseline have no revisions before Q195. Perform the real second public comparison with identical options, assert zero actual revisions immediately and after save/reopen, and separately repeat the same resolver with returned count0. This is the old Q195 contract, not a second comparison used as measurement or source authority. Scope the passive capture only around the first compare so Q195 does not contaminate its one-event oracle.
+
+No product signature, caller list, data shape, work/account/allowance, None behavior or error frontier changes are required to OBSERVE these facts. The only unresolved design choice is the explicit real option/count reconciliation above. All Word16.115/schema/hash49/full/resource/SemVer/final duties remain separate. No runtime or current-source successful case is claimed. END.
+
+
+
+## Proposed Q2131 parent repair revision 2
+
+PROPOSED ONLY. Independent changed-contract review and INT adoption remain pending. No source lease or evidence promotion is granted. Historical contract text remains preserved.
+
+Packet: `.claude/scratch/F-X387-Q2114-parent-repair-revision2-20261202/HANDOVER.md`, SHA-256 `13efafbaa8490d0d81325e953d0874e02c96ce3a33cd64b53f40d17d62353d9d`.
+
+# F387 Q2114 parent repair revision 2
+
+NORMAL design END. This is an adoptable correction for Q2131, not a source lease,
+implementation, independent review or execution claim. Source99 remains frozen.
+The sealed revision 1 packet remains unchanged. All of its actual marker readback,
+same-scan physical/domain records, produced-data transport, source qualification,
+coordinate restrictions, None availability, controls and work requirements remain
+operative except for the staging lifetime and traversal replaced below.
+
+## Actual defect and unchanged checks
+
+Independent contract pass 1 is 2e006d83067d2e7b55b2df1440c91b6fd0fc7d8af568865ba79103d6217d1cf1,
+1 defect, 0 smells and 0 nitpicks. Its D1 is accepted. Actual comparison.rs:19295
+compares result_fields recursively before this parent's display. Staging only R
+before checking R cannot normalize an intermediate P's independently flattened
+view of converted C. Moving P's source checks ahead of R would change old error
+priority and is not this repair.
+
+Actual tree order at comparison.rs:12696-12745 is observation uniqueness, physical
+occurrence, claimed-leaf handling, unclaimed strict source budget, affected-parent
+carrier/result budgets, then full GuardField equality. Its child loop follows
+at :12791. Root candidate uniqueness and claim sorting/overlap checks precede
+that tree at :12817-12850. Consumed-count validation, expected metadata lookup and
+map_field_metadata_record follow it at :12860-12877. These deciding operations
+retain their order. The existing expected metadata clone remains the old clone,
+not a new guard/model/opaque payload copy. The global Eq implementation is exact.
+
+## One preparation, original traversal, one commit
+
+Use one private journal for the entire public invocation of the existing private
+map_nested_conversion_metadata, including its existing host recursion. Do not
+start a second independently committing journal inside a host or for another
+root. A private inner traversal receives the same journal. This adds no public
+function, file, module, trait, generic or Source capability.
+
+For each root, execute its existing observation/occurrence and carrier/result
+budget checks first. At the original seat immediately BEFORE its first full
+parent Eq, prepare all potentially affected ancestor displays under that root.
+This preparation does not call tree recursively, field_source_sequence_budget,
+GuardField Eq, inventory, parsing, hashing or metadata mapping. It runs no child
+budget check and returns no new semantic Result. It only attempts the already
+specified optional actual-derived display moves. Therefore a root shell/budget
+error remains ahead of preparation, and every child source/budget error stays
+after the same root Eq and preceding sibling checks as today.
+
+Enumerate actual field_observations for this root. An entry is a candidate only
+when its actual result_path is a strict prefix of an already selected claim.
+The converted leaf itself is excluded. Use the entry's existing observation
+index and existing result_path to locate the current guard and its unique wanted
+counterpart. No copied path bank or guard tree is needed. Stage at most once per
+actual guard. All projected display Vecs are installed before returning from this
+preparation to the original root Eq. R therefore reads projected P and projected
+R when its unchanged Eq recursively visits P, while the leaf C is already fully
+qualified and normalized by the existing leaf mapper. No extra Eq call is added.
+
+An optional record/path/physical/coordinate proof that is missing, ambiguous or
+unusable leaves that guard untouched. Do not surface a descendant observation
+error from preparation. The original tree still decides that error at its old
+seat if reached. A declined projection cannot bypass a source budget or force an
+otherwise absent error. In particular, no preparation helper may consume claims,
+set completeness or repair an unavailable parent display. All revision 1 exact
+part, stamp, role, route, entry/close domain and actual synthetic-token checks
+still apply before any move. The genuine closing marker projection must also
+lie within the same selected child part extent as its opening.
+
+After preparation, run the original tree in preorder with its original full Eq
+once at every previously reached affected-parent check. Do not skip the Eq of P
+because R already recursively read P. Do not add a preliminary/post-commit Eq or
+change full Eq into a display-only comparison. Claimed leaf handling, unclaimed
+source budgets, occurrence errors, consumed-count checks, expected metadata
+lookup and coarse metadata mapping remain in their original order. A new valid
+representation exception may allow the traversal to reach a formerly masked old
+error, but cannot reorder those old checks relative to one another.
+
+## Owned journal and exact rollback
+
+Retain the revision 1 substantive FieldDisplayConversionStage. Its original Vec
+keeps the old capacity, removed synthetic ends keep their actual owned atoms,
+and projected atoms live in the actual guard. Coordinates are precomputed but
+NOT applied yet. Thus all provenance/control/empty-property/readonly-position/
+nested-row metadata stays in its exact old epoch throughout every Eq and old
+Result. The Eq law does not read these coordinate bookkeeping arrays. Do not use
+those old coordinates to perform another projection or source capture after
+installation. All edits for a guard are preflighted together before its one move.
+
+Extend each stage with an actual owner key: the top slice item index, the host /
+body / item index steps through existing host recursion, and the stable actual
+field_observation index. The observation's root field index and result_path
+locate its guard on commit/restore. Host bodies, fields, result_fields and
+field_observations are not inserted or removed by this mapper. Content metadata
+mapping changes observation metadata_record indices but not observation order,
+field_index or result_path. No pointer cast, equal-value search or guessed slot
+binds an undo entry. The owner key copies only actual structural indices. Its
+checked length/capacity, copy bytes and actual lifetime are charged. Do not retain
+references into mutable trees across calls or retain a payload clone.
+
+A single flat Vec of these owned stages holds every installed projection in this
+role invocation. The outer function owns the journal and runs its existing body
+and host recursion in a Result-returning inner body. Every old question-mark
+returns to that one outer match, never directly past a live journal. Its Err arm
+restores all recorded mutations before returning that exact Err. Its Ok arm
+performs the nonfallible coordinate commit. No raw-pointer Drop guard or hidden
+panic-recovery claim is introduced. This is not one parent payload buffer at each recursion frame.
+Each touched guard contributes its already independent flattened display exactly
+once. Existing actual atoms are moved, not duplicated. Old retained capacity,
+projected Vec capacity, removed atoms, coordinate maps, inserted payloads, keys
+and journal capacity are simultaneously live and must all be measured. The real
+bound is the sum over touched guards of their display lengths, edits, coordinate
+metadata and actual host-route lengths. It is NOT a depth-independent constant
+and not copy-free. A deep input's independent ancestor displays already overlap
+in content. No new copied ancestor payload may multiply that overlap.
+
+On ANY Result refusal after the first installation, restore stages in reverse
+installation order. Inverse move each retained atom to its old position using
+the already checked inverse plan, drop only newly inserted data/domain atoms,
+reinsert retained actual end atoms, and install the original Vec with its old
+capacity. Every guard coordinate/availability/source/model/slot/property fact
+is already original because none was committed. This also restores earlier roots
+and host bodies when a later root or host refuses. The failure return is issued
+only after restoration. Restore is nonfallible after preflight and introduces
+no Result that can replace the actual old error. Measurement overflow is sticky
+invalid work, not an early semantic failure or skipped restore.
+
+## Coarse metadata undo, without copying original records
+
+Whole-call rollback must also cover the preexisting coarse parent metadata
+mapping performed after successful tree validation. Otherwise an earlier root's
+coarse mapping could remain changed when a later root refuses. Its actual two
+callers are comparison.rs:12505 and :12877, with definition :12586. Extend this
+existing private function by a final optional undo output. The leaf caller uses
+None and preserves its exact old behavior. The nested caller always supplies a
+local output and records it in the same transaction before advancing. This is
+a concrete additional private seam required by whole-call atomicity.
+
+One private substantive undo enum records the actual three mutations already
+present in this helper, plus a no-op state. It owns a replaced or removed actual
+(usize, usize, Vec<String>) record by move, its actual old index, any removed map
+key by move, and old (observation_index, Option<usize>) values only for indices
+that the old loop changes. Insert retains only the inserted index and those old
+index values. Replace uses mem::replace to retain the old actual record. Remove
+retains the returned actual record and, when the bucket becomes empty, its actual
+key and empty retained-capacity Vec by remove_entry. Insert removes only its own inserted record on
+undo. No original record strings or full metadata maps are cloned. The expected
+record's existing clone used for publication is unchanged and separately billed.
+
+Before each existing mutation, preflight the small undo storage and record its
+actual old index values. The same old validation Results still execute first.
+No helper branch returns an Err after its first actual mutation today. Publish
+its undo only after that successful mutation. On failure of any later operation,
+reverse coarse metadata mutations in exact invocation order, restoring removed
+buckets/records and each retained old observation index. Then inverse the display
+stages. Reinsertions have the original retained capacity available. Do not leave
+capacity-zero replacement buckets or copy expected records into old slots on
+undo. Record capacity exposure even when logical lengths return to their old
+values. Existing metadata observations outside this role's journal remain the
+exact pre-call values.
+
+This enum and the display stage are concrete rollback implementations with
+existing consumers, not an extensibility framework. No type or operand crosses
+the comparison.rs private boundary. The extra leaf caller operand is None and
+no other caller or producer changes. Root may narrow transaction lifetime only
+through a newly reviewed contract, not an implicit per-parent commit.
+
+After ALL root and host Results and consumed/metadata checks succeed, commit
+all display coordinate maps once. Preflight already established total numerical
+updates and that removed ends have no real attached facts. Commit cannot return
+a new Result. Apply the revision 1 exact four-family position changes and nested
+record cut maps, preserve Some fact indices and None unavailability, then drop
+actual undo records and original empty Vec capacities. No subsequent fallible
+operation belongs between the first coordinate commit and this mapper's success
+return. The leaf mapper's previous accepted normalization is the transaction's
+entry state and is not undone or re-proved here.
+
+## Work and tests, adopted delta
+
+All journal/preparation/owner lookup/commit/restore/index movement and capacity
+work is actual, checked and charged through existing 109 units. Charge actual
+failed prefixes, undo record/header storage, retained replaced/removed metadata
+payload lifetime, actual changed index lists, path-index copies and lookups,
+coordinate plans and moves. A local data Boundary copy remains a real allocation
+per independently flattened projected display. Do not call that shared ownership
+or estimate it from input length. Do not renew a budget or add an allowance.
+Original source reads, parsing and inventory call counts remain unchanged.
+
+Retain every revision 1 control and unchanged whole issue425 selector. Add these
+specific conjunctions in the same existing test module, using genuine parsed
+physical records and real qualified leaf output:
+
+1. R contains unchanged P which contains selected C, with genuine data-bearing
+   Simple input and Complex current representation. Assert both ancestor stages
+   are nonempty and installed before the first root Eq. Run the real mapper and
+   full root Eq, proving both independently flattened views and all actual
+   coordinate/fact/availability channels. Include a deeper result/control frame
+   and a second disjoint selected sibling without changing expected payloads.
+2. The same healthy premise with an independently changed outer R semantic
+   text/cache or readonly fact must refuse at the original root parent Eq. After
+   refusal assert exact original displays including owners/payloads/order and
+   original coordinate/source/model/slot metadata for R and P. Use independent
+   pre-call snapshots only in tests, never shipping GuardField payload clones.
+3. With an earlier successfully checked root/host followed by a genuine later
+   unclaimed source or parent-budget refusal, verify the same returned error and
+   complete restoration of all earlier staged guards and coarse field metadata,
+   including observation metadata indices. This detects premature per-root
+   commit. Exercise replace/remove/insert metadata undo with actual applicable
+   source-derived cases and exact logical pre-state, not invented Source authority.
+4. A descendant old budget/observation refusal stays after the old root Eq seat.
+   A simultaneous changed R semantic fact still produces the original parent Eq
+   error. Do not assert a new descendant-first error. Test metadata lookup failure
+   after tree success restores every stage. Preserve unavailable display/capture
+   facts, overflow and all old real source/opaque refusal frontiers.
+
+Test-only snapshots may clone for assertions with their ordinary accounting
+scope explicit. Production may not clone a GuardField/model to stage or restore.
+No final current-source execution is claimed. Different contract review and Root
+adoption precede source grant, then independent applied review and real affected
+qualification. Historical 26 lower and 3 Native passes keep their exact epochs.
+The additional shared guard/qualifier work still requires current Native evidence.
+Source99 diagnostic removal remains a separately preserved exact-inverse image.
+A4/A7/A8/A10 acceptance material, Q2115 client, full HLD/API/final gates, installed
+Word, hashes, resource measurements and SemVer/F321 debt are not waived. END.
+
+
+## Proposed Q2133 parent repair revision 3, exact Insert bucket undo
+
+PROPOSED ONLY. Independent changed-contract pass3 and INT adoption are pending.
+Root fully read contract pass2, `0849e210a91865425effb8da3459c7e36b721d41a8750d5b36eefc2d4836e138`,
+1 defect, 0 smells and 0 nitpicks. Its deep-ancestor and whole-call staging
+assessment remains applicable. This correction replaces only revision2's claim
+that Insert undo retains and removes only its inserted record/index. Every
+other revision1/2 source, staging, Eq, error, work and rollback rule remains.
+
+The concrete private Insert undo also records the actual original bucket
+presence BEFORE entry("field").or_default(). If the bucket already existed,
+undo removes exactly its own inserted record and restores changed observation
+indices while preserving the existing bucket, including a genuinely preexisting
+empty bucket. If this insertion created an absent bucket, undo removes its own
+record, then removes that newly created empty map entry. Do not remove a
+preexisting empty entry or leave a newly created empty key. Reverse invocation
+order means later mutations in the same bucket have already been undone before
+this creation undo runs. No invented invariant that empty buckets cannot exist
+is permitted. The existing helper validation Results remain before mutation.
+
+Retain the original key/record ownership and capacity rules from revision2.
+Inserting into an existing Vec can expose capacity growth, which remains real
+accounted work even after logical undo. A newly created key/vector dropped by
+creation undo is also real allocation/lifetime work and must be counted. This
+adds a concrete original-presence bit to the substantive Insert undo, not a
+map/string clone, new public API, source role or allowance. Existing vector
+capacity exposure is not falsely claimed to disappear on logical rollback.
+
+Add source-derived creation-then-later-root/host-refusal and preexisting-bucket
+insertion controls in the existing test module. Assert exact before/after map
+key presence, records and observation indices, alongside full display and old
+error restoration. Include genuinely preexisting empty and nonempty buckets at
+the private helper boundary, preserving its actual successful branch premises.
+Do not fabricate Source authority to force a public positive. Retain the actual
+returned old error and original whole issue425 body. Source99 stays frozen and
+no Source100 repair or executed acceptance is claimed by this amendment.
+
+
+## INT adoption of Q2114 parent repair revisions 1 through 3
+
+Root fully read independent contract pass3, `539b24f520b7e8b7f4a0c5e60938337ccb097ede0b2673cc8680f717e809077f`, 0 defects, 0 smells and 0 nitpicks. Adopt the actual-parent repair revision1, whole-call staging/coarse-undo revision2 and explicit original-bucket-presence revision3 together. Later revisions win on their bounded corrections. Historical proposed labels preserve review epochs. The sole F387 source author may implement this exact private scope after recording canonical and actual worker identities in existing progress. Preserve Source99 diagnostic removal as its own exact-inverse source image before product edits. Keep original parent/global equality, source/error order, all coordinate/fact/None laws, actual whole-call rollback and checked work. Original issue425 and discriminating local controls remain required, followed by independent applied review and affected current execution. No A4/A7/A8/A10 proposed material, unavailable provider, whole LOCAL, HLD/API/client/resource or final gate is waived or granted by this adoption.
+
+
+## Source100 applied35 disposition and actual readonly availability
+
+Root fully read independent applied35,
+`93133bb062e36f3ea751416932ffceb738e58b9b7b50d44f0efbc4beef4255da`,
+4 defects, 0 smells and 0 nitpicks. Q2139/Q2140/Q2141 adopt exact new-test
+imports, instruction spelling and absent-data marker corrections in the
+Source101 coverage batch. Q2142 adopts the named actual candidate-key work fix
+at the existing Insert entry seat. Its actual length and capacity are observed
+through existing metadata_readonly_copy_bytes and metadata_readonly_capacity_bytes
+when undo is Some, for both absent and occupied buckets. None retains its old
+allocation/behavior/order. No new unit, allowance or BTree overhead estimate.
+Source101 production stays unchanged for Root-owned RED. A later explicit
+production grant follows that actual result. New code needs independent applied
+review and affected GREEN qualification. Source100 remains a four-defect epoch.
+
+The review also establishes the real availability boundary: immutable Source100
+qualify_display clears readonly facts at20957, active nested begin invalidates
+capture at21944 and the parent projection record is on that active branch21994.
+Readonly publication at22651 requires valid capture. Real cached-result parent
+projection therefore has unavailable readonly facts in the named Simple and
+Complex nested routes. Assert that truthful None in parent journal controls.
+Keep the separate existing direct Complex empty-run control at75736 for the
+real populated readonly atom-position versus fact-value prepend law. Do not
+fabricate Some parent capture, erase a real fact or waive the generic coordinate
+and Some-index preservation rule. This is an applicability clarification, not
+an executed positive or a reduced public-source gate.
